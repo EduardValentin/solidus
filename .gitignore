@@ -1,0 +1,11 @@
+# Raw cached SEC filings, transcript HTML, etc. — reproducible, never committed.
+**/.raw/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Python caches (in case any scripts run inside this repo)
+__pycache__/
+*.pyc
+*.pyo
