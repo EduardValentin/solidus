@@ -1,6 +1,9 @@
 # Raw cached SEC filings, transcript HTML, etc. — reproducible, never committed.
 **/.raw/
 
+# Local settings — carries a personal SEC user agent. Copy .env.example.
+.env
+
 # OS files
 .DS_Store
 Thumbs.db
