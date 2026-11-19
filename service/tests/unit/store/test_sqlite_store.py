@@ -8,6 +8,10 @@ from research_data.aggregate.segments import SegmentFigure
 from research_data.domain.records import (
     CheckResult,
     Company,
+    Fact,
+    Filing,
+    Split,
+    TextFigure,
     FiledRow,
     InsiderTransaction,
     LineItemMapping,
@@ -81,7 +85,7 @@ def test_unknown_table_is_rejected(store):
         store.rows("sqlite_master")
 
 
-def test_identical_writes_produce_identical_bytes(tmp_path):
+def test_identical_write_sequences_on_fresh_files_produce_identical_bytes(tmp_path):
     assert file_bytes_after_writing(tmp_path / "a.sqlite") == file_bytes_after_writing(tmp_path / "b.sqlite")
 
 
@@ -221,3 +225,87 @@ def test_a_write_outside_a_transaction_is_committed_on_its_own(tmp_path):
     first.set_price("NKE", date(2026, 11, 19), 71.0, "yahoo")
     other = SqliteStore(tmp_path / "NKE.sqlite")
     assert [r["close"] for r in other.rows("price")] == [71.0]
+
+
+def _filing(accession, filed):
+    return Filing(accession, "10-K", filed, date(2026, 5, 31), "doc.htm", "")
+
+
+def _facts():
+    return [
+        Fact("us-gaap:Assets", "USD", Period(None, date(2026, 5, 31)), 9.0, "acc-1", "10-K", date(2026, 7, 1)),
+        Fact("us-gaap:Revenues", "USD", Period(date(2025, 6, 1), date(2026, 5, 31)), 4.0,
+             "acc-1", "10-K", date(2026, 7, 1)),
+    ]
+
+
+def test_replace_filings_replaces_only_its_ticker_and_sorts_by_filed_then_accession(store):
+    later = _filing("acc-b", date(2026, 7, 1))
+    earlier = _filing("acc-z", date(2025, 7, 1))
+    store.replace_filings("NKE", [later, earlier])
+    store.replace_filings("LULU", [_filing("acc-l", date(2026, 3, 1))])
+    store.replace_filings("NKE", [later, earlier, _filing("acc-a", date(2026, 7, 1))])
+    assert [r["accession"] for r in store.rows("filings", "NKE")] == ["acc-z", "acc-a", "acc-b"]
+    assert [r["accession"] for r in store.rows("filings", "LULU")] == ["acc-l"]
+
+
+def test_replace_facts_replaces_only_its_ticker_and_stores_instant_and_duration_facts(store):
+    store.replace_facts("NKE", _facts())
+    store.replace_facts("LULU", _facts())
+    store.replace_facts("NKE", _facts()[:1])
+    assert [r["concept"] for r in store.rows("facts", "NKE")] == ["us-gaap:Assets"]
+    lulu = store.rows("facts", "LULU")
+    assert [(r["concept"], r["period_start"], r["period_end"]) for r in lulu] == [
+        ("us-gaap:Assets", None, "2026-05-31"), ("us-gaap:Revenues", "2025-06-01", "2026-05-31")]
+
+
+def test_replace_splits_replaces_only_its_ticker_and_sorts_by_date(store):
+    store.replace_splits("NKE", [Split(date(2015, 12, 24), 2.0), Split(date(2012, 4, 2), 2.0)])
+    store.replace_splits("LULU", [Split(date(2020, 1, 1), 3.0)])
+    store.replace_splits("NKE", [Split(date(2024, 1, 1), 4.0), Split(date(2012, 4, 2), 2.0)])
+    assert [r["date"] for r in store.rows("splits", "NKE")] == ["2012-04-02", "2024-01-01"]
+    assert [r["ratio"] for r in store.rows("splits", "LULU")] == [3.0]
+
+
+def test_filtering_on_none_matches_null_columns(store):
+    quarter = LineItemValue("revenue", "Q", 2026, 3, date(2026, 2, 28), 5.0, "resolved", None, "")
+    store.replace_values("NKE", [fy_value("revenue", 2026, 1.0), quarter])
+    assert [r["period_type"] for r in store.rows("income_statement", fiscal_quarter=None)] == ["FY"]
+    assert [r["period_type"] for r in store.rows("quarters", fiscal_quarter=3)] == ["Q"]
+
+
+def test_add_document_replaces_the_same_path_and_adds_a_new_path(store):
+    store.add_document("NKE", "10-K", "acc-1", date(2026, 5, 31), "a.htm")
+    store.add_document("NKE", "10-K", "acc-2", date(2026, 5, 31), "a.htm")
+    store.add_document("NKE", "10-Q", "acc-3", None, "b.htm")
+    assert [(r["path"], r["accession"]) for r in store.rows("documents", "NKE")] == [
+        ("a.htm", "acc-2"), ("b.htm", "acc-3")]
+
+
+def test_add_text_figure_replaces_the_same_name_and_period(store):
+    figure = TextFigure("store_count", "FY2026", 100.0, "count", "doc.htm", "100 stores")
+    store.add_text_figure("NKE", figure)
+    store.add_text_figure("NKE", TextFigure("store_count", "FY2026", 110.0, "count", "doc.htm", "110 stores"))
+    store.add_text_figure("NKE", TextFigure("store_count", "FY2025", 90.0, "count", "doc.htm", "90 stores"))
+    assert [(r["period"], r["value"]) for r in store.rows("text_figures", "NKE")] == [
+        ("FY2025", 90.0), ("FY2026", 110.0)]
+
+
+def test_upsert_company_twice_updates_the_row(store):
+    store.upsert_company(company("NKE"), "peer", COLLECTED_AT)
+    renamed = Company("NKE", "0000320187", "Nike Renamed", "--05-31")
+    store.upsert_company(renamed, "subject", datetime(2026, 12, 1, 8, 0))
+    rows = store.rows("companies")
+    assert [(r["name"], r["role"], r["collected_at"]) for r in rows] == [
+        ("Nike Renamed", "subject", "2026-12-01T08:00:00")]
+
+
+def test_replace_segments_keeps_other_accessions(store):
+    def figure(value):
+        return SegmentFigure("us-gaap:Revenues", "Revenues", (("axis", "member", "Member"),),
+                             Period(date(2025, 6, 1), date(2026, 5, 31)), value)
+    store.replace_segments("NKE", "acc-old", [figure(1.0)])
+    store.replace_segments("NKE", "acc-new", [figure(2.0)])
+    store.replace_segments("NKE", "acc-new", [figure(3.0)])
+    assert [(r["accession"], r["value"]) for r in store.rows("segments", "NKE")] == [
+        ("acc-new", 3.0), ("acc-old", 1.0)]

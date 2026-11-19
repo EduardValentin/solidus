@@ -42,6 +42,9 @@ _SOURCES = {
     "documents": ("document", ("ticker", "path")),
     "text_figures": ("text_figure", ("ticker", "name", "period")),
     "price": ("price", ("ticker",)),
+    "filings": ("filing", ("ticker", "filed", "accession")),
+    "facts": ("fact", ("ticker", "concept", "period_end", "filed", "period_start", "unit", "accession", "value")),
+    "splits": ("split", ("ticker", "date")),
 }
 
 
@@ -246,10 +249,11 @@ class SqliteStore:
         unknown = [name for name in conditions if name not in columns]
         if unknown:
             raise UnknownColumn(f"{table} has no column {unknown[0]}")
-        where = " AND ".join(f"{name} = ?" for name in conditions)
+        where = " AND ".join(
+            f"{name} IS NULL" if value is None else f"{name} = ?" for name, value in conditions.items())
         sql = f"SELECT * FROM {source}"
         if where:
             sql += f" WHERE {where}"
         sql += " ORDER BY " + ", ".join(order)
-        cursor = self._connection.execute(sql, tuple(conditions.values()))
+        cursor = self._connection.execute(sql, tuple(v for v in conditions.values() if v is not None))
         return [dict(zip(columns, row)) for row in cursor]
