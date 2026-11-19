@@ -1,0 +1,108 @@
+from datetime import date, timedelta
+
+from research_data.aggregate.annual import AnnualFacts, fiscal_year_of, fiscal_year_reference
+from research_data.domain.records import Fact, Period
+
+INSTANT_CONCEPTS = {"us-gaap:Assets"}
+
+
+def annual(concept, fiscal_year, value, filed=None, accession="0001-00-000001", form="10-K"):
+    end = date(fiscal_year, 12, 31)
+    start = None if concept in INSTANT_CONCEPTS else date(fiscal_year, 1, 1)
+    return Fact(concept, "USD", Period(start, end), value, accession, form,
+                date.fromisoformat(filed) if filed else date(fiscal_year + 1, 2, 15))
+
+
+def duration(concept, start, end, value, form="10-K", filed=None, accession="0001-00-000001"):
+    return Fact(concept, "USD", Period(start, end), value, accession, form,
+                filed or end + timedelta(days=45))
+
+
+def test_later_filed_value_wins_for_a_restated_year():
+    facts = [annual("us-gaap:Revenues", 2024, 100.0, filed="2025-02-01", accession="A-2024"),
+             annual("us-gaap:Revenues", 2024, 90.0, filed="2026-02-01", accession="A-2025")]
+    assert AnnualFacts(facts, years=10).values("us-gaap:Revenues") == {2024: 90.0}
+
+
+def test_a_53_week_year_keeps_one_label_per_year():
+    ends = [date(2022, 12, 31), date(2023, 12, 30), date(2024, 12, 28), date(2026, 1, 3)]
+    facts = [duration("us-gaap:Revenues", end - timedelta(days=363), end, 1.0) for end in ends]
+    assert sorted(AnnualFacts(facts, years=10).values("us-gaap:Revenues")) == [2022, 2023, 2024, 2025]
+
+
+def test_quarterly_and_non_annual_report_facts_are_ignored():
+    facts = [duration("us-gaap:Revenues", date(2025, 10, 1), date(2025, 12, 31), 25.0, form="10-K"),
+             annual("us-gaap:Revenues", 2025, 100.0, form="10-Q")]
+    assert AnnualFacts(facts, years=10).values("us-gaap:Revenues") == {}
+
+
+def test_window_keeps_the_most_recent_years():
+    facts = [annual("us-gaap:Assets", year, float(year)) for year in range(2010, 2026)]
+    assert AnnualFacts(facts, years=10).fiscal_years == list(range(2016, 2026))
+
+
+def test_annual_report_accession_is_the_filing_for_that_year():
+    facts = [annual("us-gaap:Revenues", 2024, 100.0, filed="2025-02-01", accession="A-2024"),
+             annual("us-gaap:Revenues", 2024, 100.0, filed="2026-02-01", accession="A-2025"),
+             annual("us-gaap:Revenues", 2025, 120.0, filed="2026-02-01", accession="A-2025")]
+    assert AnnualFacts(facts, years=10).annual_report_accessions() == {2024: "A-2024", 2025: "A-2025"}
+
+
+def test_amended_annual_reports_are_not_the_annual_report_accession():
+    facts = [annual("us-gaap:Revenues", 2024, 100.0, filed="2025-02-01", accession="A-2024"),
+             annual("us-gaap:Revenues", 2024, 95.0, filed="2025-01-15", accession="A-AMEND", form="10-K/A")]
+    annual_facts = AnnualFacts(facts, years=10)
+    assert annual_facts.annual_report_accessions() == {2024: "A-2024"}
+    assert annual_facts.values("us-gaap:Revenues") == {2024: 100.0}
+
+
+def test_comparative_year_in_a_later_report_is_credited_to_its_own_year():
+    facts = [annual("us-gaap:Revenues", 2025, 120.0, accession="A-2025"),
+             duration("us-gaap:Revenues", date(2024, 1, 1), date(2024, 12, 31), 100.0, accession="A-2025")]
+    assert AnnualFacts(facts, years=10).values("us-gaap:Revenues") == {2024: 100.0, 2025: 120.0}
+
+
+def test_period_end_is_the_observed_year_end():
+    facts = [duration("us-gaap:Revenues", date(2023, 12, 31), date(2024, 12, 28), 1.0),
+             annual("us-gaap:Assets", 2025, 5.0)]
+    annual_facts = AnnualFacts(facts, years=10)
+    assert annual_facts.period_end(2024) == date(2024, 12, 28)
+    assert annual_facts.period_end(2025) == date(2025, 12, 31)
+
+
+def test_reference_is_the_latest_annual_year_end_across_taxonomies():
+    facts = [annual("us-gaap:Revenues", 2024, 1.0), annual("dei:Custom", 2025, 1.0)]
+    assert fiscal_year_reference(facts) == date(2025, 12, 31)
+
+
+def test_reference_falls_back_to_the_most_common_instant_month_and_day():
+    facts = [annual("us-gaap:Assets", 2023, 1.0), annual("us-gaap:Assets", 2024, 1.0),
+             Fact("us-gaap:Assets", "USD", Period(None, date(2025, 6, 30)), 1.0, "A", "10-K", date(2025, 8, 1))]
+    assert fiscal_year_reference(facts) == date(2024, 12, 31)
+
+
+def test_reference_is_none_without_annual_report_facts():
+    assert fiscal_year_reference([annual("us-gaap:Revenues", 2025, 1.0, form="10-Q")]) is None
+    assert AnnualFacts([], years=10).fiscal_years == []
+    assert AnnualFacts([], years=10).reference is None
+
+
+def test_fiscal_year_of_labels_a_early_january_year_end_with_the_prior_year():
+    assert fiscal_year_of(date(2022, 1, 1), date(2021, 12, 31)) == 2021
+    assert fiscal_year_of(date(2021, 12, 31), date(2021, 12, 31)) == 2021
+
+
+def test_fiscal_year_of_counts_whole_years_from_the_reference():
+    reference = date(2026, 5, 31)
+    assert fiscal_year_of(date(2026, 5, 31), reference) == 2026
+    assert fiscal_year_of(date(2024, 5, 31), reference) == 2024
+
+
+def test_fiscal_year_of_rejects_interim_dates():
+    assert fiscal_year_of(date(2025, 11, 30), date(2025, 12, 31)) is None
+
+
+def test_fiscal_year_of_handles_a_leap_day_reference_in_a_non_leap_year():
+    reference = date(2024, 2, 29)
+    assert fiscal_year_of(date(2023, 2, 28), reference) == 2023
+    assert fiscal_year_of(date(2024, 2, 29), reference) == 2024
