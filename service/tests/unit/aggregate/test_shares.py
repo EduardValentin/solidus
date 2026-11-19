@@ -1,0 +1,233 @@
+from datetime import date
+
+import pytest
+
+from research_data.aggregate.annual import AnnualFacts
+from research_data.aggregate.shares import _cover_page_counts, cover_page_shares, split_adjusted
+from research_data.domain.records import Fact, LineItemValue, Period
+
+REVENUE = "us-gaap:Revenues"
+DILUTED = "us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding"
+COVER = "dei:EntityCommonStockSharesOutstanding"
+
+
+def day(text: str) -> date:
+    return date.fromisoformat(text)
+
+
+def annual_fact(concept: str, fiscal_year: int, value: float, *, filed: str,
+                unit: str = "USD", form: str = "10-K") -> Fact:
+    period = Period(date(fiscal_year, 1, 1), date(fiscal_year, 12, 31))
+    return Fact(concept, unit, period, value, f"A-{filed}", form, day(filed))
+
+
+def instant_fact(concept: str, end: str, value: float, *, filed: str, unit: str = "shares",
+                 form: str = "10-K") -> Fact:
+    return Fact(concept, unit, Period(None, day(end)), value, f"A-{filed}", form, day(filed))
+
+
+def quarter_fact(concept: str, start: str, end: str, value: float, *, filed: str) -> Fact:
+    return Fact(concept, "shares", Period(day(start), day(end)), value, f"A-{filed}", "10-Q", day(filed))
+
+
+def share_value(line_item: str, fiscal_year: int, end: str, value: float | None, *,
+                period_type: str = "FY", fiscal_quarter: int | None = None,
+                expression: str = DILUTED, detail: str = "") -> LineItemValue:
+    status = "resolved" if value is not None else "unmapped"
+    return LineItemValue(line_item, period_type, fiscal_year, fiscal_quarter, day(end), value, status,
+                         expression, detail)
+
+
+def by_year(values: list[LineItemValue], line_item: str) -> dict[int, LineItemValue]:
+    return {v.fiscal_year: v for v in values if v.line_item == line_item and v.period_type == "FY"}
+
+
+TEN_FOR_ONE_FACTS = [
+    annual_fact(REVENUE, 2024, 39_000_966_000, filed="2025-01-27"),
+    annual_fact(REVENUE, 2025, 45_000_000_000, filed="2026-01-23"),
+    annual_fact(DILUTED, 2024, 439_260_800, filed="2025-01-27", unit="shares"),
+    annual_fact(DILUTED, 2024, 4_392_608_000, filed="2026-01-23", unit="shares"),
+    annual_fact(DILUTED, 2025, 4_343_863_000, filed="2026-01-23", unit="shares"),
+    instant_fact(COVER, "2024-12-31", 427_757_100, filed="2025-01-27"),
+    instant_fact(COVER, "2025-12-31", 4_222_162_150, filed="2026-01-23"),
+]
+
+
+def test_a_year_last_reported_before_a_split_is_restated_onto_the_current_basis():
+    facts = [
+        annual_fact(DILUTED, 2023, 100.0, filed="2024-02-01", unit="shares"),
+        annual_fact(DILUTED, 2024, 110.0, filed="2025-02-01", unit="shares"),
+        annual_fact(DILUTED, 2024, 440.0, filed="2026-02-01", unit="shares"),
+        annual_fact(DILUTED, 2025, 450.0, filed="2026-02-01", unit="shares"),
+    ]
+    values = [share_value("diluted_shares", 2023, "2023-12-31", 100.0),
+              share_value("diluted_shares", 2024, "2024-12-31", 440.0),
+              share_value("diluted_shares", 2025, "2025-12-31", 450.0)]
+
+    adjusted = by_year(split_adjusted(values, facts), "diluted_shares")
+
+    assert adjusted[2023].value == 400.0
+    assert adjusted[2023].detail == "restated for a 4-for-1 split"
+    assert adjusted[2024] == values[1]
+    assert adjusted[2025] == values[2]
+
+
+def test_restated_share_counts_win_over_the_original_filing():
+    facts = [
+        annual_fact(DILUTED, 2024, 4_392_600_000, filed="2026-01-23", unit="shares"),
+        annual_fact(DILUTED, 2024, 439_260_000, filed="2025-01-27", unit="shares"),
+    ]
+    value = share_value("diluted_shares", 2024, "2024-12-31", 4_392_600_000)
+
+    assert split_adjusted([value], facts) == [value]
+
+
+def test_cover_page_shares_are_restated_onto_the_current_split_base():
+    annual = AnnualFacts(TEN_FOR_ONE_FACTS, years=10)
+    values = [
+        share_value("diluted_shares", 2024, "2024-12-31", 4_392_608_000),
+        share_value("diluted_shares", 2025, "2025-12-31", 4_343_863_000),
+        *cover_page_shares(TEN_FOR_ONE_FACTS, annual),
+    ]
+
+    adjusted = split_adjusted(values, TEN_FOR_ONE_FACTS)
+    shares_outstanding = by_year(adjusted, "shares_outstanding")
+
+    assert shares_outstanding[2024].value == pytest.approx(4_277_571_000)
+    assert shares_outstanding[2024].detail == "as of 2024-12-31; restated for a 10-for-1 split"
+    assert shares_outstanding[2025].value == 4_222_162_150
+    assert shares_outstanding[2025].detail == "as of 2025-12-31"
+    assert by_year(adjusted, "diluted_shares")[2024].value == 4_392_608_000
+
+
+def test_a_reverse_split_is_described_as_one_for_n():
+    facts = [
+        annual_fact(DILUTED, 2024, 1000.0, filed="2025-02-01", unit="shares"),
+        annual_fact(DILUTED, 2024, 100.0, filed="2026-02-01", unit="shares"),
+        annual_fact(DILUTED, 2023, 900.0, filed="2024-02-01", unit="shares"),
+    ]
+    value = share_value("diluted_shares", 2023, "2023-12-31", 900.0)
+
+    [adjusted] = split_adjusted([value], facts)
+
+    assert adjusted.value == pytest.approx(90.0)
+    assert adjusted.detail == "restated for a 1-for-10 split"
+
+
+def test_a_restatement_within_the_tolerance_is_not_a_split():
+    facts = [
+        annual_fact(DILUTED, 2024, 100.0, filed="2025-02-01", unit="shares"),
+        annual_fact(DILUTED, 2024, 115.0, filed="2026-02-01", unit="shares"),
+        annual_fact(DILUTED, 2023, 95.0, filed="2024-02-01", unit="shares"),
+    ]
+    value = share_value("diluted_shares", 2023, "2023-12-31", 95.0)
+
+    assert split_adjusted([value], facts) == [value]
+
+
+def test_quarterly_share_counts_are_left_as_reported():
+    facts = [
+        annual_fact(DILUTED, 2024, 110.0, filed="2025-02-01", unit="shares"),
+        annual_fact(DILUTED, 2024, 220.0, filed="2026-02-01", unit="shares"),
+        quarter_fact(DILUTED, "2024-07-01", "2024-09-30", 105.0, filed="2024-11-01"),
+    ]
+    value = share_value("diluted_shares", 2024, "2024-09-30", 105.0, period_type="Q", fiscal_quarter=3)
+
+    assert split_adjusted([value], facts) == [value]
+
+
+def test_values_other_than_share_counts_and_missing_values_are_unchanged():
+    revenue = LineItemValue("revenue", "FY", 2024, None, day("2024-12-31"), 39e9, "resolved", REVENUE, "")
+    missing = share_value("diluted_shares", 2024, "2024-12-31", None)
+    facts = [*TEN_FOR_ONE_FACTS, annual_fact(REVENUE, 2024, 10.0, filed="2027-01-01")]
+
+    assert split_adjusted([revenue, missing], facts) == [revenue, missing]
+
+
+def test_cover_page_count_dated_after_the_year_end_is_matched_to_that_fiscal_year():
+    facts = [
+        annual_fact(REVENUE, 2023, 1.0, filed="2024-02-01"),
+        annual_fact(REVENUE, 2024, 1.0, filed="2025-02-01"),
+        instant_fact(COVER, "2024-02-20", 1_000.0, filed="2024-02-21"),
+        instant_fact(COVER, "2025-02-18", 990.0, filed="2025-02-19"),
+    ]
+
+    shares = by_year(cover_page_shares(facts, AnnualFacts(facts, years=10)), "shares_outstanding")
+
+    assert shares[2023] == LineItemValue("shares_outstanding", "FY", 2023, None, day("2023-12-31"), 1_000.0,
+                                         "resolved", COVER, "as of 2024-02-20")
+    assert shares[2024].value == 990.0
+    assert shares[2024].detail == "as of 2025-02-18"
+
+
+def test_cover_page_shares_use_the_instant_nearest_the_fiscal_year_end():
+    facts = [
+        Fact(REVENUE, "USD", Period(day("2021-09-26"), day("2022-09-24")), 1.0, "A", "10-K", day("2022-10-28")),
+        Fact(REVENUE, "USD", Period(day("2023-10-01"), day("2024-09-28")), 1.0, "B", "10-K", day("2024-11-01")),
+        instant_fact(COVER, "2022-10-14", 15_908_118_000, filed="2022-10-28"),
+        instant_fact(COVER, "2022-11-30", 15_000_000_000, filed="2022-12-01"),
+        instant_fact(COVER, "2024-10-18", 15_115_823_000, filed="2024-11-01"),
+    ]
+
+    shares = by_year(cover_page_shares(facts, AnnualFacts(facts, years=10)), "shares_outstanding")
+
+    assert (shares[2022].value, shares[2022].detail) == (15_908_118_000, "as of 2022-10-14")
+    assert (shares[2024].value, shares[2024].detail) == (15_115_823_000, "as of 2024-10-18")
+
+
+def test_cover_page_prefers_an_instant_at_or_after_the_fiscal_year_end():
+    facts = [
+        Fact(REVENUE, "USD", Period(day("2023-07-01"), day("2024-06-30")), 1.0, "A", "10-K", day("2024-08-20")),
+        instant_fact(COVER, "2024-06-15", 111.0, filed="2024-08-20"),
+        instant_fact(COVER, "2024-08-15", 222.0, filed="2024-08-20"),
+    ]
+
+    [shares] = cover_page_shares(facts, AnnualFacts(facts, years=10))
+
+    assert (shares.value, shares.detail) == (222.0, "as of 2024-08-15")
+
+
+def test_a_cover_page_instant_before_the_year_end_wins_when_nothing_follows_it():
+    facts = [
+        annual_fact(REVENUE, 2024, 1.0, filed="2025-02-01"),
+        instant_fact(COVER, "2024-12-15", 333.0, filed="2025-02-01"),
+    ]
+
+    [shares] = cover_page_shares(facts, AnnualFacts(facts, years=10))
+
+    assert (shares.value, shares.detail) == (333.0, "as of 2024-12-15")
+
+
+def test_one_cover_page_instant_is_never_assigned_to_two_fiscal_years():
+    facts = [instant_fact(COVER, "2024-04-10", 999.0, filed="2024-04-10")]
+
+    counts = _cover_page_counts(facts, {2023: day("2024-01-31"), 2024: day("2024-03-31")})
+
+    assert {year: count.value for year, count in counts.items()} == {2024: 999.0}
+
+
+def test_the_newest_filing_of_a_cover_page_instant_wins():
+    facts = [
+        annual_fact(REVENUE, 2024, 1.0, filed="2025-02-01"),
+        instant_fact(COVER, "2025-02-10", 500.0, filed="2025-02-11"),
+        instant_fact(COVER, "2025-02-10", 505.0, filed="2025-03-01", form="10-K/A"),
+    ]
+
+    [shares] = cover_page_shares(facts, AnnualFacts(facts, years=10))
+
+    assert shares.value == 505.0
+
+
+def test_a_year_without_a_cover_page_count_is_unmapped():
+    facts = [
+        annual_fact(REVENUE, 2023, 1.0, filed="2024-02-01"),
+        annual_fact(REVENUE, 2024, 1.0, filed="2025-02-01"),
+        instant_fact(COVER, "2025-02-18", 990.0, filed="2025-02-19"),
+        instant_fact(COVER, "2023-05-01", 1_000.0, filed="2023-05-02", form="10-Q"),
+    ]
+
+    shares = by_year(cover_page_shares(facts, AnnualFacts(facts, years=10)), "shares_outstanding")
+
+    assert shares[2023] == LineItemValue("shares_outstanding", "FY", 2023, None, day("2023-12-31"), None,
+                                         "unmapped", COVER, "no cover-page share count")
+    assert shares[2024].value == 990.0
