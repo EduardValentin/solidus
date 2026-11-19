@@ -107,6 +107,7 @@ def calendar_2024_facts(diluted_shares=(10.0, 10.0, 10.0, 10.0)) -> list[Fact]:
                                      ("2024-06-30", 6.0, "10-Q"), ("2024-09-30", 7.0, "10-Q"),
                                      ("2024-12-31", 8.0, "10-K"))]
     return [
+        fact(REVENUE, "2023-01-01", "2023-12-31", 90.0, form="10-K"),
         *reported_2024(REVENUE, (10.0, 20.0, 30.0, 100.0)),
         *reported_2024(CFO, (11.0, 21.0, 31.0, 100.0)),
         *reported_2024(SHARES, diluted_shares, unit="shares"),
@@ -147,7 +148,7 @@ def test_trailing_diluted_shares_are_weighted_by_quarter_length_not_the_latest_q
 @pytest.mark.parametrize("second_quarter_shares", [None, 0.0])
 def test_missing_or_non_positive_diluted_shares_leave_the_trailing_value_unmapped(second_quarter_shares):
     facts = calendar_2024_facts(diluted_shares=(10.0, second_quarter_shares, 6.0, 7.5))
-    second = [v for v in values_for(facts, "diluted_shares", "cash")
+    second = [v for v in values_for(facts, "revenue", "diluted_shares", "cash")
               if (v.line_item, v.fiscal_quarter) == ("diluted_shares", 2)]
     assert [(v.value, v.status) for v in second] == [(None, "unmapped")]
     shares = calendar_2024_ttm(facts)["diluted_shares"]
@@ -160,10 +161,11 @@ def test_quarterly_debt_reads_the_mapped_carrying_amount_not_the_fair_value_tag(
     def instants(concept: str, values) -> list[Fact]:
         return [fact(concept, None, end, value, form=form) for (end, form), value in zip(ends, values)]
 
-    facts = [*instants("us-gaap:LongTermDebtNoncurrent", (3.0, 4.0, 5.0, 6.0)),
+    facts = [*reported_2024(REVENUE, (10.0, 20.0, 30.0, 100.0)),
+             *instants("us-gaap:LongTermDebtNoncurrent", (3.0, 4.0, 5.0, 6.0)),
              *instants("us-gaap:LongTermDebtCurrent", (1.0, 1.0, 1.0, 2.0)),
              *instants("us-gaap:LongTermDebt", (5.0, 6.0, 7.0, 8.0))]
-    quarters = values_for(facts, "long_term_debt", "current_debt")
+    quarters = values_for(facts, "revenue", "long_term_debt", "current_debt")
     fourth = by_item(v for v in quarters if v.fiscal_quarter == 4)
     assert fourth["long_term_debt"].value == 6.0 and fourth["current_debt"].value == 2.0
     assert by_item(trailing_twelve_months(quarters, []))["long_term_debt"].value == 6.0
@@ -252,8 +254,9 @@ def test_a_single_tag_resolves_and_values_come_in_item_then_quarter_order():
 
 
 def test_only_the_most_recent_quarter_ends_are_kept():
-    facts = [fact(CASH, None, end, 1.0) for end in ("2024-12-31", "2025-03-31", "2025-06-30", "2025-09-30")]
-    result = quarterly_values(facts=facts, expressions_by_item={"cash": CASH}, reference=REFERENCE, quarters=2)
+    facts = [fact(REVENUE, str(day(end) - timedelta(days=90)), end, 1.0)
+             for end in ("2024-12-31", "2025-03-31", "2025-06-30", "2025-09-30")]
+    result = quarterly_values(facts=facts, expressions_by_item={"revenue": REVENUE}, reference=REFERENCE, quarters=2)
     assert [v.period_end for v in result] == [day("2025-06-30"), day("2025-09-30")]
 
 
@@ -264,10 +267,10 @@ def test_a_restated_quarter_takes_the_later_filed_value():
 
 
 def test_quarters_of_a_june_fiscal_year_are_numbered_from_july():
-    facts = [fact(CASH, None, end, 1.0, form=form)
-             for end, form in (("2025-06-30", "10-K"), ("2025-09-30", "10-Q"),
-                               ("2025-12-31", "10-Q"), ("2026-03-31", "10-Q"))]
-    result = values_for(facts, "cash", reference=day("2025-06-30"))
+    facts = [fact(REVENUE, start, end, 1.0, form=form)
+             for start, end, form in (("2024-07-01", "2025-06-30", "10-K"), ("2025-07-01", "2025-09-30", "10-Q"),
+                                      ("2025-10-01", "2025-12-31", "10-Q"), ("2026-01-01", "2026-03-31", "10-Q"))]
+    result = values_for(facts, "revenue", reference=day("2025-06-30"))
     assert [(v.period_end, v.fiscal_year, v.fiscal_quarter) for v in result] == [
         (day("2025-06-30"), 2025, 4), (day("2025-09-30"), 2026, 1),
         (day("2025-12-31"), 2026, 2), (day("2026-03-31"), 2026, 3),
@@ -288,10 +291,29 @@ def test_a_fourth_quarter_trailing_value_falls_back_to_the_fiscal_year_when_a_qu
     assert (revenue.period_type, revenue.value) == ("TTM", 50.0)
 
 
+def test_an_instant_on_a_date_no_period_ends_on_creates_no_quarter():
+    facts = [fact(REVENUE, "2025-07-01", "2025-09-30", 10.0), fact(CASH, None, "2025-09-30", 5.0),
+             fact(CASH, None, "2025-10-24", 6.0)]
+    assert [(v.line_item, v.period_end) for v in values_for(facts, "revenue", "cash")] == [
+        ("revenue", day("2025-09-30")), ("cash", day("2025-09-30"))]
+
+
+def test_two_ends_in_one_fiscal_quarter_keep_the_one_more_periods_end_on():
+    facts = [fact(REVENUE, "2025-07-01", "2025-09-30", 10.0), fact(CFO, "2025-07-01", "2025-09-30", 3.0),
+             fact(CFO, "2025-07-01", "2025-09-25", 2.0)]
+    result = values_for(facts, "revenue", "cfo")
+    assert [(v.line_item, v.fiscal_quarter, v.period_end) for v in result] == [
+        ("revenue", 3, day("2025-09-30")), ("cfo", 3, day("2025-09-30"))]
+
+
+def test_two_ends_in_one_fiscal_quarter_with_as_many_periods_keep_the_later():
+    facts = [fact(REVENUE, "2025-07-01", "2025-09-30", 10.0), fact(REVENUE, "2025-07-01", "2025-09-25", 9.0)]
+    assert [v.period_end for v in values_for(facts, "revenue")] == [day("2025-09-30")]
+
+
 def test_dates_from_concepts_outside_the_expressions_are_not_quarter_ends():
-    facts = [fact(CASH, None, "2025-09-30", 5.0),
-             fact("dei:EntityCommonStockSharesOutstanding", None, "2025-10-03", 1e6, unit="shares")]
-    assert [v.period_end for v in values_for(facts, "cash")] == [day("2025-09-30")]
+    facts = [fact(REVENUE, "2025-07-01", "2025-09-30", 10.0), fact(COST, "2025-07-01", "2025-10-03", 6.0)]
+    assert [v.period_end for v in values_for(facts, "revenue")] == [day("2025-09-30")]
 
 
 def test_trailing_diluted_shares_need_the_quarter_end_before_the_window_to_weigh_days():
@@ -303,12 +325,15 @@ def test_trailing_diluted_shares_need_the_quarter_end_before_the_window_to_weigh
 
 def fiscal_calendar(year_ends: tuple[str, ...], quarter_ends: tuple[str, ...]) -> list[Fact]:
     years = [fact(REVENUE, str(day(end) - timedelta(days=363)), end, 1.0, form="10-K") for end in year_ends]
-    return [*years, *(fact(CASH, None, end, 1.0) for end in (*year_ends, *quarter_ends))]
+    ends = sorted(day(end) for end in (*year_ends, *quarter_ends))
+    starts = [ends[0] - timedelta(days=90), *(end + timedelta(days=1) for end in ends[:-1])]
+    quarters = [fact(REVENUE, str(start), str(end), 1.0) for start, end in zip(starts, ends) if str(end) in quarter_ends]
+    return [*years, *quarters]
 
 
 def labels(facts: list[Fact], reference: str) -> list[tuple[date, int, int]]:
     return [(v.period_end, v.fiscal_year, v.fiscal_quarter)
-            for v in values_for(facts, "cash", reference=day(reference))]
+            for v in values_for(facts, "revenue", reference=day(reference))]
 
 
 def test_a_twelve_twelve_twelve_sixteen_week_calendar_numbers_every_quarter():

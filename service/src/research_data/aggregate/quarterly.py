@@ -1,4 +1,5 @@
 import math
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
@@ -7,7 +8,7 @@ from itertools import pairwise
 from research_data.aggregate.annual import DAYS_PER_YEAR, fiscal_year_of
 from research_data.domain.expressions import concepts, evaluate
 from research_data.domain.line_items import REGISTRY
-from research_data.domain.periods import is_annual, is_quarter
+from research_data.domain.periods import is_annual
 from research_data.domain.records import Fact, LineItemValue
 
 QUARTERLY_FORMS = frozenset({"10-Q", "10-K"})
@@ -170,12 +171,6 @@ def _label(end: date, year_ends: list[date], reference: date) -> _Quarter | None
     return _Quarter(fiscal_year, number, end)
 
 
-def _marks_quarter_end(fact: Fact) -> bool:
-    return fact.form in QUARTERLY_FORMS and (
-        fact.period.is_instant or is_quarter(fact.period) or is_annual(fact.period)
-    )
-
-
 def _filed_year_ends(facts: Sequence[Fact], reference: date) -> list[date]:
     return sorted({
         f.period.end for f in facts
@@ -185,8 +180,17 @@ def _filed_year_ends(facts: Sequence[Fact], reference: date) -> list[date]:
 
 def _quarter_ends(facts: Sequence[Fact], reference: date) -> list[_Quarter]:
     year_ends = _filed_year_ends(facts, reference)
-    ends = sorted({f.period.end for f in facts if _marks_quarter_end(f)})
-    return [quarter for end in ends if (quarter := _label(end, year_ends, reference)) is not None]
+    durations_ending = Counter(f.period.end for f in facts if f.form in QUARTERLY_FORMS and not f.period.is_instant)
+    by_label: dict[Label, _Quarter] = {}
+    for end in sorted({*durations_ending, *year_ends}):
+        quarter = _label(end, year_ends, reference)
+        if quarter is None:
+            continue
+        label = (quarter.fiscal_year, quarter.number)
+        kept = by_label.get(label)
+        if kept is None or durations_ending[end] >= durations_ending[kept.end]:
+            by_label[label] = quarter
+    return sorted(by_label.values(), key=lambda quarter: quarter.end)
 
 
 def _quarter_value(line_item: str, expression: str, quarter: _Quarter, figures: dict[str, float]) -> LineItemValue:

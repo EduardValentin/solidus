@@ -316,3 +316,47 @@ def test_filed_rows_of_filings_no_longer_collected_are_pruned(context_mini, mini
     assert store.rows("filed_statement", "MINI", accession=quarterly) == []
     assert store.rows("segments", "MINI", accession=quarterly) == []
     assert {row["accession"] for row in store.rows("filed_statement", "MINI")} == {MINI_ACCESSION, annual_2026}
+
+
+QUARTERLY_REPORTS_2025 = (
+    ("0000000000-25-000101", "2025-01-01", "2025-03-31", "2025-04-24", 240.0, 280.0),
+    ("0000000000-25-000102", "2025-04-01", "2025-06-30", "2025-07-21", 250.0, 290.0),
+    ("0000000000-25-000103", "2025-07-01", "2025-09-30", "2025-10-28", 255.0, 295.0),
+)
+
+
+def _entry(start, end, value, accession, form, filed):
+    return {**({"start": start} if start else {}), "end": end, "val": value, "accn": accession, "form": form,
+            "filed": filed}
+
+
+def _add_quarters_with_cover_counts(mini_sec):
+    path = mini_sec / "company_facts.json"
+    payload = json.loads(path.read_text())
+    gaap = payload["facts"]["us-gaap"]
+    for accession, start, end, cover_date, revenue, cash in QUARTERLY_REPORTS_2025:
+        filed = cover_date
+        gaap["Revenues"]["units"]["USD"].append(_entry(start, end, revenue, accession, "10-Q", filed))
+        gaap["CashAndCashEquivalentsAtCarryingValue"]["units"]["USD"].append(
+            _entry(None, end, cash, accession, "10-Q", filed))
+    cover = [_entry(None, cover_date, 1_000_000, accession, "10-Q", cover_date)
+             for accession, _, _, cover_date, _, _ in QUARTERLY_REPORTS_2025]
+    cover += [_entry(None, "2025-01-20", 1_000_000, "0000000000-25-000001", "10-K", "2025-02-14"),
+              _entry(None, "2026-01-20", 1_000_000, MINI_ACCESSION, "10-K", "2026-02-15")]
+    payload["facts"]["dei"] = {"EntityCommonStockSharesOutstanding": {"units": {"shares": cover}}}
+    path.write_text(json.dumps(payload))
+
+
+def test_cover_page_share_dates_never_become_quarter_ends(context_mini, mini_sec):
+    _add_quarters_with_cover_counts(mini_sec)
+    receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
+    quarters = context_mini.store("MINI").rows("quarters", "MINI", period_type="Q")
+    assert sorted({row["period_end"] for row in quarters}) == [
+        "2024-12-31", "2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31"]
+    labels = Counter((row["line_item"], row["fiscal_year"], row["fiscal_quarter"]) for row in quarters)
+    assert max(labels.values()) == 1
+    assert "shares_outstanding" not in {row["line_item"] for row in quarters}
+    [trailing] = context_mini.store("MINI").rows("quarters", "MINI", line_item="revenue", period_type="TTM")
+    assert trailing["value"] == 1000.0
+    assert receipt.periods["latest_period_end"] == "2025-12-31"
+    assert status(receipt, "shares_outstanding") == "resolved"

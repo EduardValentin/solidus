@@ -8,7 +8,7 @@ from datetime import datetime
 from research_data.aggregate.annual import AnnualFacts
 from research_data.aggregate.checks import ITEM_AGREEMENT_PREFIX, apply_check_failures, run_checks
 from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
-from research_data.aggregate.mapping import resolve
+from research_data.aggregate.mapping import COVER_STATEMENT, resolve
 from research_data.aggregate.metrics import MetricValue, compute_metrics
 from research_data.aggregate.quarterly import quarterly_values, trailing_twelve_months
 from research_data.aggregate.segments import SegmentFigure, segment_figures
@@ -284,6 +284,7 @@ def _derive(
     expressions_by_item = {
         v.line_item: v.expression for v in values
         if v.fiscal_year == latest_year and v.status in FOUND_STATUSES
+        and REGISTRY[v.line_item].statement != COVER_STATEMENT
     }
     quarters = quarterly_values(facts=facts, expressions_by_item=expressions_by_item, reference=annual.reference)
     trailing = trailing_twelve_months(quarters, values)
