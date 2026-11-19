@@ -1,6 +1,5 @@
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass
 from datetime import date
 
 from research_data.domain.periods import is_annual
@@ -53,24 +52,48 @@ def fiscal_year_of(end: date, reference: date) -> int | None:
     return reference_label + offset
 
 
+def _most_common(dates: Sequence[date]) -> date:
+    counts = Counter(dates)
+    return max(counts, key=lambda day: (counts[day], day))
+
+
+def _ends_by_year(labelled: Sequence[tuple[int, Fact]]) -> dict[int, list[date]]:
+    ends: dict[int, list[date]] = defaultdict(list)
+    for year, fact in labelled:
+        ends[year].append(fact.period.end)
+    return ends
+
+
+class UnknownFiscalYear(KeyError):
+    pass
+
+
 class AnnualFacts:
     def __init__(self, facts: Sequence[Fact], years: int):
         self.reference = fiscal_year_reference(facts)
-        self._labelled = self._label_annual_facts(facts)
-        labelled_years = {year for year, _ in self._labelled}
-        self.fiscal_years = sorted(labelled_years)[-years:]
+        durations, instants = self._candidates(facts)
+        duration_ends, instant_ends = _ends_by_year(durations), _ends_by_year(instants)
+        self._year_ends = {
+            year: _most_common(duration_ends.get(year) or instant_ends[year])
+            for year in {*duration_ends, *instant_ends}
+        }
+        self._labelled = [
+            *durations, *((year, fact) for year, fact in instants if fact.period.end == self._year_ends[year])
+        ]
+        self.fiscal_years = sorted(self._year_ends)[-years:]
 
-    def _label_annual_facts(self, facts: Sequence[Fact]) -> list[tuple[int, Fact]]:
+    def _candidates(self, facts: Sequence[Fact]) -> tuple[list[tuple[int, Fact]], list[tuple[int, Fact]]]:
+        durations: list[tuple[int, Fact]] = []
+        instants: list[tuple[int, Fact]] = []
         if self.reference is None:
-            return []
-        labelled = []
+            return durations, instants
         for fact in facts:
             if not _is_annual_report_fact(fact):
                 continue
             year = fiscal_year_of(fact.period.end, self.reference)
             if year is not None:
-                labelled.append((year, fact))
-        return labelled
+                (instants if fact.period.is_instant else durations).append((year, fact))
+        return durations, instants
 
     def values(self, concept: str) -> dict[int, float]:
         window = set(self.fiscal_years)
@@ -86,7 +109,9 @@ class AnnualFacts:
         return {year: value for year, _, value in rows}
 
     def period_end(self, fiscal_year: int) -> date:
-        return max(fact.period.end for year, fact in self._labelled if year == fiscal_year)
+        if fiscal_year not in self._year_ends:
+            raise UnknownFiscalYear(f"fiscal year {fiscal_year} has no annual report facts")
+        return self._year_ends[fiscal_year]
 
     def annual_report_accessions(self) -> dict[int, str]:
         window = set(self.fiscal_years)

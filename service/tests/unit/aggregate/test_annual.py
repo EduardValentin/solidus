@@ -1,5 +1,7 @@
 from datetime import date, timedelta
 
+import pytest
+
 from research_data.aggregate.annual import AnnualFacts, fiscal_year_of, fiscal_year_reference
 from research_data.domain.records import Fact, Period
 
@@ -63,12 +65,48 @@ def test_comparative_year_in_a_later_report_is_credited_to_its_own_year():
     assert AnnualFacts(facts, years=10).values("us-gaap:Revenues") == {2024: 100.0, 2025: 120.0}
 
 
-def test_period_end_is_the_observed_year_end():
+def test_period_end_is_the_most_common_end_of_the_years_annual_periods():
+    facts = [duration("us-gaap:Revenues", date(2024, 1, 1), date(2024, 12, 31), 1.0),
+             duration("us-gaap:NetIncomeLoss", date(2024, 1, 1), date(2024, 12, 31), 1.0),
+             duration("us-gaap:Custom", date(2024, 1, 4), date(2025, 1, 3), 1.0),
+             annual("us-gaap:Assets", 2024, 5.0)]
+    assert AnnualFacts(facts, years=10).period_end(2024) == date(2024, 12, 31)
+
+
+def test_a_year_without_annual_periods_ends_on_its_most_common_instant():
     facts = [duration("us-gaap:Revenues", date(2023, 12, 31), date(2024, 12, 28), 1.0),
-             annual("us-gaap:Assets", 2025, 5.0)]
+             annual("us-gaap:Assets", 2025, 5.0), annual("dei:Custom", 2025, 5.0),
+             Fact("us-gaap:Cash", "USD", Period(None, date(2026, 1, 2)), 1.0, "A", "10-K", date(2026, 2, 1))]
     annual_facts = AnnualFacts(facts, years=10)
     assert annual_facts.period_end(2024) == date(2024, 12, 28)
     assert annual_facts.period_end(2025) == date(2025, 12, 31)
+
+
+def test_a_stray_instant_after_the_year_end_neither_moves_the_year_nor_counts_for_it():
+    stray = Fact("us-gaap:StockholdersEquity", "USD", Period(None, date(2025, 1, 1)), 999.0, "A", "10-K",
+                 date(2025, 2, 15))
+    facts = [annual("us-gaap:Revenues", 2024, 100.0), annual("us-gaap:Assets", 2024, 5.0),
+             Fact("us-gaap:StockholdersEquity", "USD", Period(None, date(2024, 12, 31)), 50.0, "A", "10-K",
+                  date(2025, 2, 15)),
+             stray]
+    annual_facts = AnnualFacts(facts, years=10)
+    assert annual_facts.period_end(2024) == date(2024, 12, 31)
+    assert annual_facts.values("us-gaap:StockholdersEquity") == {2024: 50.0}
+
+
+def test_instants_at_the_year_ends_of_a_52_53_week_company_resolve():
+    ends = [date(2022, 12, 31), date(2023, 12, 30), date(2024, 12, 28), date(2026, 1, 3)]
+    facts = [*(duration("us-gaap:Revenues", end - timedelta(days=363), end, 1.0) for end in ends),
+             *(Fact("us-gaap:Assets", "USD", Period(None, end), float(end.year), "A", "10-K", end + timedelta(days=45))
+               for end in ends)]
+    assert AnnualFacts(facts, years=10).values("us-gaap:Assets") == {2022: 2022.0, 2023: 2023.0, 2024: 2024.0,
+                                                                      2025: 2026.0}
+
+
+def test_period_end_of_an_unknown_year_names_the_year():
+    annual_facts = AnnualFacts([annual("us-gaap:Revenues", 2024, 1.0)], years=10)
+    with pytest.raises(KeyError, match="2019"):
+        annual_facts.period_end(2019)
 
 
 def test_reference_is_the_latest_annual_year_end_across_taxonomies():

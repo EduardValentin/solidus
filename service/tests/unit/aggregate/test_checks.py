@@ -280,3 +280,21 @@ def test_a_value_taken_from_the_notes_is_not_compared_with_the_statement(mini_va
     checks = run_checks(values=[*mini_values, from_notes], annual=annual, filed=mini_filed)
     assert check(checks, "value_agreement", 2025).status == "pass"
     assert not [c for c in checks if c.name == "value_agreement:interest_expense"]
+
+
+def test_a_stray_equity_instant_after_the_year_end_changes_nothing(mini_annual_facts, mini_filed, mini_values,
+                                                                   mini_annual):
+    from research_data.aggregate.mapping import resolve
+    from research_data.domain.records import Fact
+
+    stray = Fact("us-gaap:StockholdersEquity", "USD", Period(None, date(2026, 1, 1)), 999.0,
+                 "0000000000-26-000001", "10-K", date(2026, 2, 15))
+    annual = AnnualFacts([*mini_annual_facts, stray], years=10)
+    values = resolve(annual=annual, filed=mini_filed, stored=[])
+    assert annual.period_end(2025) == date(2025, 12, 31)
+    assert (one(values, "book_equity", 2025).value, one(values, "book_equity", 2025).status) == (500.0, "resolved")
+    checks = run_checks(values=values, annual=annual, filed=mini_filed)
+    before = run_checks(values=mini_values, annual=mini_annual, filed=mini_filed)
+    assert [(c.name, c.status) for c in checks if c.fiscal_year == 2025] == [
+        (c.name, c.status) for c in before if c.fiscal_year == 2025]
+    assert check(checks, "value_agreement", 2025).status == "pass"

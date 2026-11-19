@@ -201,3 +201,11 @@ def test_a_stored_mapping_for_a_notes_allowed_item_is_accepted_off_the_statement
     stored = [LineItemMapping("interest_expense", "mini:InterestOnNotes", None, None, "agent")]
     item = one(resolve(annual=annual, filed=mini_filed, stored=stored), "interest_expense", 2025)
     assert (item.value, item.status, item.detail) == (7.0, "resolved", NOTES_DETAIL)
+
+
+def test_a_lease_adoption_balance_dated_after_the_year_end_is_not_that_years_value(mini_annual_facts, mini_filed):
+    adoption = Fact("us-gaap:OperatingLeaseRightOfUseAsset", "USD", Period(None, date(2026, 1, 1)), 75.0,
+                    "0000000000-26-000001", "10-K", date(2026, 2, 15))
+    values = resolve(annual=AnnualFacts([*mini_annual_facts, adoption], years=10), filed=mini_filed, stored=[])
+    [lease] = [v for v in values if v.line_item == "operating_lease_assets" and v.fiscal_year == 2025]
+    assert (lease.value, lease.status) == (None, "unmapped")
