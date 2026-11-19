@@ -1,6 +1,6 @@
 import json
 import sqlite3
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import date, datetime
 from importlib import resources
@@ -167,6 +167,14 @@ class SqliteStore:
              json.dumps([list(d) for d in f.dimensions]), LABEL_SEPARATOR.join(f.member_labels),
              _iso(f.period.start), _iso(f.period.end), f.value)
             for f in ordered], extra=("accession", accession))
+
+    def prune_filed(self, ticker: str, keep_accessions: Collection[str]) -> None:
+        keep = sorted(keep_accessions)
+        placeholders = ", ".join("?" for _ in keep)
+        with self.transaction():
+            for table in ("filed_row", "segment_figure"):
+                self._connection.execute(
+                    f"DELETE FROM {table} WHERE ticker = ? AND accession NOT IN ({placeholders})", (ticker, *keep))
 
     def replace_values(self, ticker: str, values: Sequence[LineItemValue]) -> None:
         ordered = sorted(values, key=lambda v: _order(

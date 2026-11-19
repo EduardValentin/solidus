@@ -16,5 +16,8 @@ class ServiceContext:
     years: int
     now: Callable[[], datetime]
 
+    def database_path(self, subject: str) -> Path:
+        return self.workspace / "tickers" / subject / f"{subject}.sqlite"
+
     def store(self, subject: str) -> SqliteStore:
-        return SqliteStore(self.workspace / "tickers" / subject / f"{subject}.sqlite")
+        return SqliteStore(self.database_path(subject))

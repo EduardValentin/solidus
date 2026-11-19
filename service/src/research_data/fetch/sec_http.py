@@ -80,7 +80,7 @@ class SecHttp:
                     headers={"User-Agent": self._user_agent},
                     timeout=REQUEST_TIMEOUT_SECONDS,
                 )
-            except (requests.ConnectionError, requests.Timeout) as network_error:
+            except requests.RequestException as network_error:
                 if attempt == MAX_ATTEMPTS:
                     raise SecUnavailable(0, url) from network_error
                 self._sleep(2 ** (attempt - 1))

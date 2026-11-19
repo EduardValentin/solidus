@@ -1,4 +1,5 @@
 import json
+import logging
 import shutil
 from collections import Counter
 
@@ -92,7 +93,7 @@ def test_receipt_dict_is_json_and_holds_no_figures(context_mini):
     receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
     data = json.loads(json.dumps(receipt.to_dict()))
     assert set(data) == {"status", "company", "periods", "line_items", "checks", "checks_summary",
-                         "sources", "reason"}
+                         "sources", "reason", "skipped_filings"}
     assert all(set(line) == {"name", "status", "detail"} for line in data["line_items"])
     assert all(set(c) == {"name", "fiscal_year", "status", "detail"} for c in data["checks"])
 
@@ -138,14 +139,16 @@ def test_a_filing_without_structured_data_is_skipped(context_mini, mini_sec):
     receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
     assert receipt.status == "complete_with_gaps"
     assert check(receipt, "balance_sheet_coverage", 2025).status == "not_checked"
+    assert receipt.skipped_filings == [MINI_ACCESSION]
     assert context_mini.store("MINI").rows("filed_statement", "MINI") == []
+    assert [row["accession"] for row in context_mini.store("MINI").rows("filings", "MINI")] == [MINI_ACCESSION]
 
 
 def test_a_malformed_payload_fails_and_writes_nothing(context_mini, mini_sec):
     (mini_sec / "company_facts.json").write_text("{}")
     receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
     assert receipt.status == "failed" and receipt.reason == "company facts payload is missing facts"
-    assert context_mini.store("MINI").rows("companies") == []
+    assert not (context_mini.workspace / "tickers" / "MINI").exists()
 
 
 def test_a_company_without_an_annual_report_fails(context_mini, mini_sec):
@@ -153,3 +156,132 @@ def test_a_company_without_an_annual_report_fails(context_mini, mini_sec):
     facts_path.write_text(facts_path.read_text().replace('"10-K"', '"10-Q"'))
     receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
     assert receipt.status == "failed" and receipt.reason == "MINI files no annual report on form 10-K"
+
+
+def _set_fact(mini_sec, concept, end, value):
+    path = mini_sec / "company_facts.json"
+    payload = json.loads(path.read_text())
+    taxonomy, name = concept.split(":")
+    for entries in payload["facts"][taxonomy][name]["units"].values():
+        for entry in entries:
+            if entry["end"] == end:
+                entry["val"] = value
+    path.write_text(json.dumps(payload))
+
+
+def _set_filed(mini_sec, concept, context, value):
+    path = mini_sec / MINI_ACCESSION / "mini-20251231_htm.xml"
+    text = path.read_text()
+    old = next(line for line in text.splitlines() if f"<{concept} contextRef=\"{context}\"" in line)
+    path.write_text(text.replace(old, f'  <{concept} contextRef="{context}" unitRef="usd" decimals="0">{value}</{concept}>'))
+
+
+def test_a_failed_value_agreement_reaches_the_receipt_without_figures(context_mini, mini_sec):
+    _set_fact(mini_sec, "us-gaap:Revenues", "2025-12-31", 1001)
+    _set_fact(mini_sec, "us-gaap:LiabilitiesAndStockholdersEquity", "2025-12-31", 1002)
+    _set_fact(mini_sec, "us-gaap:StockholdersEquity", "2025-12-31", 502)
+    receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
+    assert check(receipt, "value_agreement:revenue", 2025).detail == (
+        "us-gaap:Revenues disagrees with the filed statement")
+    assert check(receipt, "value_agreement:total_liabilities", 2025).detail == (
+        "us-gaap:LiabilitiesAndStockholdersEquity, us-gaap:StockholdersEquity disagree with the filed statement")
+    [stored] = context_mini.store("MINI").rows("checks", "MINI", name="value_agreement:revenue", fiscal_year=2025)
+    assert stored["detail"] == "us-gaap:Revenues: stored 1001, filed 1000.0"
+
+
+def test_a_failed_identity_reaches_the_receipt_without_figures(context_mini, mini_sec):
+    _set_fact(mini_sec, "us-gaap:Assets", "2025-12-31", 1100)
+    _set_filed(mini_sec, "us-gaap:Assets", "i-2025", 1100)
+    receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
+    assert check(receipt, "balance_sheet_foots", 2025).detail == "does not add up"
+    assert not any(character.isdigit() for c in receipt.checks for character in c.detail)
+    [stored] = context_mini.store("MINI").rows("checks", "MINI", name="balance_sheet_foots", fiscal_year=2025)
+    assert stored["detail"] == "total_assets 1100.0 vs 1000.0"
+
+
+def test_an_unexpected_error_fails_the_collection_and_writes_nothing(context_mini, monkeypatch, caplog):
+    collect_company(context_mini, subject="MINI", ticker="MINI")
+    before = context_mini.store("MINI").rows("income_statement", "MINI")
+
+    def broken(values):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr("research_data.usecases.collect_company.compute_metrics", broken)
+    with caplog.at_level(logging.ERROR):
+        receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
+    assert receipt.status == "failed" and receipt.reason == "internal error: RuntimeError: boom"
+    assert caplog.records[-1].exc_info is not None
+    assert context_mini.store("MINI").rows("income_statement", "MINI") == before
+
+
+def test_a_failure_on_a_fresh_workspace_creates_no_database(context_mini, monkeypatch):
+    monkeypatch.setattr("research_data.usecases.collect_company.compute_metrics", lambda values: 1 / 0)
+    assert collect_company(context_mini, subject="MINI", ticker="MINI").status == "failed"
+    assert not (context_mini.workspace / "tickers").exists()
+
+
+def test_subject_and_ticker_are_uppercased(context_mini):
+    receipt = collect_company(context_mini, subject="mini", ticker="mini")
+    assert receipt.company["ticker"] == "MINI"
+    [folder] = (context_mini.workspace / "tickers").iterdir()
+    assert folder.name == "MINI" and [path.name for path in folder.iterdir()] == ["MINI.sqlite"]
+    assert context_mini.store("MINI").rows("companies")[0]["role"] == "subject"
+
+
+def test_an_annual_report_on_an_older_submissions_page_is_found(context_mini, mini_sec):
+    page_name = "CIK0000000002-submissions-001.json"
+    submissions_path = mini_sec / "submissions.json"
+    submissions = json.loads(submissions_path.read_text())
+    (mini_sec / page_name).write_text(json.dumps(submissions["filings"]["recent"]))
+    submissions["filings"] = {
+        "recent": {"accessionNumber": ["0000000000-26-000009"], "filingDate": ["2026-10-01"],
+                   "reportDate": [""], "form": ["8-K"], "primaryDocument": ["a8k.htm"], "items": ["2.02"]},
+        "files": [{"name": page_name, "filingFrom": "2026-02-15", "filingTo": "2026-02-15"},
+                  {"name": "CIK0000000002-submissions-000.json", "filingFrom": "2001-01-01",
+                   "filingTo": "2010-12-31"}],
+    }
+    submissions_path.write_text(json.dumps(submissions))
+    receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
+    assert f"submissions page {page_name}" in [source["endpoint"] for source in receipt.sources]
+    assert [row["accession"] for row in context_mini.store("MINI").rows("filings", "MINI")] == [MINI_ACCESSION]
+
+
+def _add_quarterly_report(mini_sec, accession, filed):
+    shutil.copytree(mini_sec / MINI_ACCESSION, mini_sec / accession)
+    path = mini_sec / "submissions.json"
+    submissions = json.loads(path.read_text())
+    recent = submissions["filings"]["recent"]
+    for column, value in (("accessionNumber", accession), ("filingDate", filed), ("reportDate", "2026-03-31"),
+                          ("form", "10-Q"), ("primaryDocument", "q.htm"), ("items", "")):
+        recent[column].append(value)
+    path.write_text(json.dumps(submissions))
+
+
+def _add_annual_report_for_2026(mini_sec, accession):
+    shutil.copytree(mini_sec / MINI_ACCESSION, mini_sec / accession)
+    path = mini_sec / "company_facts.json"
+    payload = json.loads(path.read_text())
+    for concepts in payload["facts"].values():
+        for body in concepts.values():
+            for entries in body["units"].values():
+                entries.extend(
+                    {**entry, **{key: entry[key].replace("2025", "2026") for key in ("start", "end") if key in entry},
+                     "accn": accession, "filed": "2027-02-15"}
+                    for entry in list(entries) if entry["end"].startswith("2025")
+                )
+    path.write_text(json.dumps(payload))
+
+
+def test_filed_rows_of_filings_no_longer_collected_are_pruned(context_mini, mini_sec):
+    quarterly, annual_2026 = "0000000000-26-000002", "0000000000-27-000001"
+    _add_quarterly_report(mini_sec, quarterly, "2026-05-08")
+    collect_company(context_mini, subject="MINI", ticker="MINI")
+    assert context_mini.store("MINI").rows("filed_statement", "MINI", accession=quarterly)
+
+    _add_annual_report_for_2026(mini_sec, annual_2026)
+    receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
+    store = context_mini.store("MINI")
+    assert receipt.periods["annual"] == [2024, 2025, 2026]
+    assert store.rows("filed_statement", "MINI", accession=quarterly) == []
+    assert store.rows("segments", "MINI", accession=quarterly) == []
+    assert {row["accession"] for row in store.rows("filed_statement", "MINI")} == {MINI_ACCESSION, annual_2026}

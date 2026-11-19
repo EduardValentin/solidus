@@ -1,6 +1,7 @@
 import pytest
 
 from research_data.parse.filing_index import NoStructuredData, locate_files, parse_summary
+from research_data.parse.sec_json import MalformedPayload
 
 
 def _index(*names):
@@ -57,3 +58,9 @@ def test_a_structure_file_sharing_the_instance_stem_is_preferred():
     assert (files.presentation, files.labels) == ("a_pre.xml", "a_lab.xml")
     files = locate_files(_index("FilingSummary.xml", "a_htm.xml", "c_pre.xml", "b_pre.xml", "x_lab.xml"))
     assert files.presentation == "b_pre.xml"
+
+
+def test_an_index_entry_without_a_name_is_malformed():
+    index = {"directory": {"item": [{"name": "a_htm.xml"}, {"type": "text.gif"}]}}
+    with pytest.raises(MalformedPayload, match="filing index payload is missing name"):
+        locate_files(index)

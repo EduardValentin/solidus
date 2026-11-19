@@ -138,3 +138,13 @@ def test_three_network_failures_raise_unavailable_and_cache_nothing(http, sleeps
     responses.replace(responses.GET, URL, body=b"ok")
     assert http.get(URL, max_age=None) == b"ok"
     assert len(responses.calls) == 4
+
+
+def test_any_request_failure_is_retried_and_surfaces_as_unavailable(http, sleeps):
+    responses.get(URL, body=requests.exceptions.ChunkedEncodingError("cut off"))
+    with pytest.raises(SecUnavailable) as error:
+        http.get(URL, max_age=None)
+    assert error.value.status == 0
+    assert isinstance(error.value.__cause__, requests.exceptions.ChunkedEncodingError)
+    assert len(responses.calls) == 3
+    assert sleeps == [1, 2]

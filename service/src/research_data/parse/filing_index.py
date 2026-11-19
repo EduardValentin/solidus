@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from research_data.parse.sec_json import MalformedPayload
 from research_data.parse.xbrl_instance import parse_xml
 
 LINK_SUFFIXES = ("_cal.xml", "_def.xml", "_lab.xml", "_pre.xml")
@@ -42,7 +43,10 @@ def _structure_file(names: list[str], suffix: str, stem: str) -> str | None:
 
 
 def locate_files(index: dict) -> FilingFiles:
-    names = [item["name"] for item in index.get("directory", {}).get("item", [])]
+    items = index.get("directory", {}).get("item", [])
+    if any(not isinstance(item, dict) or "name" not in item for item in items):
+        raise MalformedPayload("filing index payload is missing name")
+    names = [item["name"] for item in items]
     instances = [n for n in names if _is_instance(n)]
     if not instances:
         raise NoStructuredData("no XBRL instance file in the filing folder")

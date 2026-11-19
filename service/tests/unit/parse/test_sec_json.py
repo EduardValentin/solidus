@@ -182,3 +182,18 @@ def test_ticker_entry_without_title_is_malformed(tickers):
     del tickers["0"]["title"]
     with pytest.raises(MalformedPayload, match="ticker list.*title"):
         find_company(tickers, "AAPL")
+
+
+@pytest.mark.parametrize("field", ["filingDate", "reportDate"])
+def test_a_filing_with_a_bad_date_is_malformed(field):
+    with pytest.raises(MalformedPayload, match="submissions payload has a bad date"):
+        parse_filings(columns(**{field: ["02/05/2024"]}))
+
+
+@pytest.mark.parametrize("field", ["start", "end", "filed"])
+def test_a_fact_with_a_bad_date_is_malformed(field):
+    entry = {"start": "2023-10-01", "end": "2024-09-28", "val": 5, "accn": "a", "form": "10-K", "filed": "2024-11-01"}
+    entry[field] = "28 Sep 2024"
+    payload = {"facts": {"us-gaap": {"Revenues": {"units": {"USD": [entry]}}}}}
+    with pytest.raises(MalformedPayload, match="company facts payload has a bad date"):
+        parse_company_facts(payload)

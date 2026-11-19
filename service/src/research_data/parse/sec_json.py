@@ -18,6 +18,13 @@ def _require(mapping: dict, field: str, endpoint: str):
     return mapping[field]
 
 
+def _date(text: str, endpoint: str) -> date:
+    try:
+        return date.fromisoformat(text)
+    except (TypeError, ValueError):
+        raise MalformedPayload(f"{endpoint} payload has a bad date {text!r}") from None
+
+
 def _cik(value: int | str) -> str:
     return str(value).zfill(10)
 
@@ -84,8 +91,8 @@ def parse_filings(submissions_or_page: dict) -> list[Filing]:
         Filing(
             accession=accession,
             form=form,
-            filed=date.fromisoformat(filed),
-            period_end=date.fromisoformat(report) if report else None,
+            filed=_date(filed, "submissions"),
+            period_end=_date(report, "submissions") if report else None,
             primary_document=document,
             items=item,
         )
@@ -131,13 +138,13 @@ def parse_company_facts(payload: dict, concepts: Collection[str] | None = None) 
                             concept=concept,
                             unit=unit,
                             period=Period(
-                                date.fromisoformat(start) if start else None,
-                                date.fromisoformat(_require(entry, "end", "company facts")),
+                                _date(start, "company facts") if start else None,
+                                _date(_require(entry, "end", "company facts"), "company facts"),
                             ),
                             value=_require(entry, "val", "company facts"),
                             accession=_require(entry, "accn", "company facts"),
                             form=_require(entry, "form", "company facts"),
-                            filed=date.fromisoformat(_require(entry, "filed", "company facts")),
+                            filed=_date(_require(entry, "filed", "company facts"), "company facts"),
                         )
                     )
     return facts

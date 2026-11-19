@@ -1,4 +1,7 @@
+import pytest
+
 from research_data.domain.records import CalculationArc
+from research_data.parse.sec_json import MalformedPayload
 from research_data.parse.xbrl_linkbases import parse_calculation, parse_labels, parse_presentation, parse_label_roles
 
 ANY_ROLE = "any-role"
@@ -147,3 +150,41 @@ def test_the_standard_label_is_found_even_when_listed_first():
 def test_a_preferred_verbose_label_becomes_the_row_label():
     rows = parse_presentation(SHARED_PRE, parse_labels(SHARED_LAB), parse_label_roles(SHARED_LAB))
     assert rows[1].label == "Revenues"
+
+
+def _calculation(arc_attributes: str, to: str = "c") -> bytes:
+    return f"""<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink">
+<link:calculationLink xlink:role="http://x/role/INCOME" xlink:type="extended">
+<link:loc xlink:type="locator" xlink:label="p" xlink:href="a.xsd#us-gaap_GrossProfit"/>
+<link:loc xlink:type="locator" xlink:label="c" xlink:href="a.xsd#us-gaap_CostOfRevenue"/>
+<link:calculationArc {arc_attributes} xlink:from="p" xlink:to="{to}" xlink:type="arc"/>
+</link:calculationLink></link:linkbase>""".encode()
+
+
+@pytest.mark.parametrize("xml, problem", [
+    (_calculation('weight="1" order="1"', to="missing"), "unknown locator missing"),
+    (_calculation('order="1"'), "missing or non-numeric weight"),
+    (_calculation('weight="one" order="1"'), "missing or non-numeric weight"),
+    (_calculation('weight="1" order="first"'), "missing or non-numeric order"),
+])
+def test_a_broken_calculation_arc_is_malformed(xml, problem):
+    with pytest.raises(MalformedPayload, match=f"^filing payload has an? {problem}$"):
+        parse_calculation(xml)
+
+
+def test_a_presentation_arc_to_an_unknown_locator_is_malformed():
+    xml = PREFERRED_PRE.replace(b'xlink:to="c"', b'xlink:to="gone"')
+    with pytest.raises(MalformedPayload, match="unknown locator gone"):
+        parse_presentation(xml, {})
+
+
+def test_a_presentation_arc_with_a_non_numeric_order_is_malformed():
+    with pytest.raises(MalformedPayload, match="non-numeric order"):
+        parse_presentation(PREFERRED_PRE.replace(b'order="2"', b'order="second"'), {})
+
+
+@pytest.mark.parametrize("parse", [parse_labels, parse_label_roles])
+def test_a_label_arc_from_an_unknown_locator_is_malformed(parse):
+    xml = PREFERRED_LAB.replace(b'xlink:from="c"', b'xlink:from="gone"')
+    with pytest.raises(MalformedPayload, match="unknown locator gone"):
+        parse(xml)

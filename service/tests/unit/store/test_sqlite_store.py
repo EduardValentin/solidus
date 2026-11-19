@@ -309,3 +309,17 @@ def test_replace_segments_keeps_other_accessions(store):
     store.replace_segments("NKE", "acc-new", [figure(3.0)])
     assert [(r["accession"], r["value"]) for r in store.rows("segments", "NKE")] == [
         ("acc-new", 3.0), ("acc-old", 1.0)]
+
+
+def test_prune_filed_drops_rows_and_segments_of_other_accessions_of_that_ticker_only(store):
+    figure = SegmentFigure("us-gaap:Revenues", "Revenues", (("axis", "member", "Member"),),
+                           Period(date(2025, 6, 1), date(2026, 5, 31)), 1.0)
+    for ticker in ("NKE", "LULU"):
+        for accession in ("acc-old", "acc-new"):
+            store.replace_filed_rows(ticker, 2026, accession, [filed_row(1)])
+            store.replace_segments(ticker, accession, [figure])
+    store.prune_filed("NKE", {"acc-new"})
+    assert [r["accession"] for r in store.rows("filed_statement", "NKE")] == ["acc-new"]
+    assert [r["accession"] for r in store.rows("segments", "NKE")] == ["acc-new"]
+    assert sorted(r["accession"] for r in store.rows("filed_statement", "LULU")) == ["acc-new", "acc-old"]
+    assert sorted(r["accession"] for r in store.rows("segments", "LULU")) == ["acc-new", "acc-old"]

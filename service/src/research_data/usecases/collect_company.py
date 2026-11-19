@@ -1,11 +1,12 @@
+import logging
 from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
 from contextlib import closing
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 
 from research_data.aggregate.annual import AnnualFacts
-from research_data.aggregate.checks import apply_check_failures, run_checks
+from research_data.aggregate.checks import ITEM_AGREEMENT_PREFIX, apply_check_failures, run_checks
 from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
 from research_data.aggregate.mapping import resolve
 from research_data.aggregate.metrics import MetricValue, compute_metrics
@@ -13,7 +14,7 @@ from research_data.aggregate.quarterly import quarterly_values, trailing_twelve_
 from research_data.aggregate.segments import SegmentFigure, segment_figures
 from research_data.aggregate.shares import cover_page_shares, split_adjusted
 from research_data.domain.expressions import concepts
-from research_data.domain.line_items import REGISTRY
+from research_data.domain.line_items import IDENTITIES, REGISTRY
 from research_data.domain.records import CheckResult, Company, Fact, Filing, LineItemMapping, LineItemValue
 from research_data.fetch.sec_http import SecUnavailable
 from research_data.fetch.sec_source import SecSource
@@ -22,6 +23,7 @@ from research_data.parse.sec_json import (
     MalformedPayload,
     UnknownTicker,
     find_company,
+    older_pages,
     parse_company,
     parse_company_facts,
     parse_filings,
@@ -36,6 +38,9 @@ SHARES_OUTSTANDING = "shares_outstanding"
 FOUND_STATUSES = ("resolved", "computed")
 GAP_STATUSES = ("mismatch", "unmapped")
 STATUS_SEVERITY = ("mismatch", "unmapped", "computed", "resolved")
+IDENTITY_NAMES = frozenset(identity.name for identity in IDENTITIES)
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -55,6 +60,7 @@ class Receipt:
     sources: list[dict]
     reason: str | None
     checks_summary: dict[str, int] = field(default_factory=dict)
+    skipped_filings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -81,6 +87,7 @@ class _Collection:
     company: Company
     filings: list[Filing]
     parsed: dict[str, _ParsedFiling]
+    skipped: list[str]
     facts: list[Fact]
     annual: AnnualFacts
     values: list[LineItemValue]
@@ -98,14 +105,22 @@ class _Collection:
 
 
 def collect_company(context: ServiceContext, *, subject: str, ticker: str) -> Receipt:
-    ticker = ticker.upper()
+    subject, ticker = subject.upper(), ticker.upper()
     sources = _Sources(context.now)
     try:
-        return _collect(context, subject, ticker, sources)
+        collection = _collect(context, subject, ticker, sources)
     except UnknownTicker:
         return _failed(sources, f"{ticker} is not a ticker the SEC lists")
     except (SecUnavailable, MalformedPayload) as error:
         return _failed(sources, str(error))
+    except Exception as error:
+        logger.exception("collecting %s failed", ticker)
+        return _failed(sources, f"internal error: {type(error).__name__}: {error}")
+    if collection is None:
+        return _failed(sources, f"{ticker} files no annual report on form 10-K")
+    with closing(context.store(subject)) as store:
+        _write(store, collection, "subject" if ticker == subject else "peer", context.now())
+    return _receipt(collection, sources)
 
 
 def _failed(sources: _Sources, reason: str) -> Receipt:
@@ -113,7 +128,7 @@ def _failed(sources: _Sources, reason: str) -> Receipt:
     return Receipt("failed", None, periods, [], [], sources.used, reason)
 
 
-def _collect(context: ServiceContext, subject: str, ticker: str, sources: _Sources) -> Receipt:
+def _collect(context: ServiceContext, subject: str, ticker: str, sources: _Sources) -> _Collection | None:
     sec = context.sec
     cik, _ = find_company(sec.company_tickers(), ticker)
     sources.add("ticker list")
@@ -125,13 +140,20 @@ def _collect(context: ServiceContext, subject: str, ticker: str, sources: _Sourc
     sources.add("company facts")
     annual = AnnualFacts(facts, context.years)
     if not annual.fiscal_years:
-        return _failed(sources, f"{ticker} files no annual report on form 10-K")
+        return None
 
-    parsed = _parse_filings(sec, cik, _filings_to_read(annual, facts, filings), sources)
+    for page in older_pages(submissions, annual.period_end(annual.fiscal_years[0])):
+        filings.extend(parse_filings(sec.submissions_page(page)))
+        sources.add(f"submissions page {page}")
+    parsed, skipped = _parse_filings(sec, cik, _filings_to_read(annual, facts, filings), sources)
+    return _derive(company, filings, parsed, skipped, facts, annual, _saved_mappings(context, subject, ticker))
+
+
+def _saved_mappings(context: ServiceContext, subject: str, ticker: str) -> list[LineItemMapping]:
+    if not context.database_path(subject).exists():
+        return []
     with closing(context.store(subject)) as store:
-        collection = _derive(company, filings, parsed, facts, annual, store.mappings(ticker))
-        _write(store, collection, "subject" if ticker == subject.upper() else "peer", context.now())
-    return _receipt(collection, sources)
+        return store.mappings(ticker)
 
 
 def _filings_to_read(annual: AnnualFacts, facts: Sequence[Fact], filings: Sequence[Filing]) -> dict[str, int]:
@@ -147,14 +169,18 @@ def _filings_to_read(annual: AnnualFacts, facts: Sequence[Fact], filings: Sequen
     return fiscal_year_by_accession
 
 
-def _parse_filings(sec: SecSource, cik: str, fiscal_years: dict[str, int], sources: _Sources) -> dict[str, _ParsedFiling]:
-    parsed = {}
+def _parse_filings(
+    sec: SecSource, cik: str, fiscal_years: dict[str, int], sources: _Sources
+) -> tuple[dict[str, _ParsedFiling], list[str]]:
+    parsed: dict[str, _ParsedFiling] = {}
+    skipped: list[str] = []
     for accession, fiscal_year in fiscal_years.items():
         index = sec.filing_index(cik, accession)
         sources.add(f"filing {accession}")
         try:
             names = locate_files(index)
         except NoStructuredData:
+            skipped.append(accession)
             continue
 
         def read(name: str) -> bytes:
@@ -170,13 +196,14 @@ def _parse_filings(sec: SecSource, cik: str, fiscal_years: dict[str, int], sourc
             facts=instance,
         )
         parsed[accession] = _ParsedFiling(fiscal_year, statements, segment_figures(instance, labels))
-    return parsed
+    return parsed, skipped
 
 
 def _derive(
     company: Company,
     filings: Sequence[Filing],
     parsed: dict[str, _ParsedFiling],
+    skipped: list[str],
     facts: Sequence[Fact],
     annual: AnnualFacts,
     stored_mappings: Sequence[LineItemMapping],
@@ -199,8 +226,9 @@ def _derive(
     all_values = [*values, *quarters, *trailing]
     return _Collection(
         company=company,
-        filings=[filing for filing in filings if filing.accession in parsed],
+        filings=[filing for filing in filings if filing.accession in parsed or filing.accession in skipped],
         parsed=parsed,
+        skipped=skipped,
         facts=list(facts),
         annual=annual,
         values=all_values,
@@ -215,6 +243,7 @@ def _write(store: SqliteStore, collection: _Collection, role: str, collected_at:
         store.upsert_company(collection.company, role, collected_at)
         store.replace_filings(ticker, collection.filings)
         store.replace_facts(ticker, collection.stored_facts)
+        store.prune_filed(ticker, collection.parsed.keys())
         for accession, filing in collection.parsed.items():
             rows = [row for statement_rows in filing.statements.rows.values() for row in statement_rows]
             store.replace_filed_rows(ticker, filing.fiscal_year, accession, rows)
@@ -238,6 +267,18 @@ def _line_item_statuses(annual_values: Sequence[LineItemValue]) -> list[LineItem
     return statuses
 
 
+def _figure_free(check: CheckResult) -> CheckResult:
+    if check.status != "fail":
+        return check
+    if check.name.startswith(ITEM_AGREEMENT_PREFIX):
+        names = [part.partition(": stored ")[0] for part in check.detail.split("; ")]
+        verb = "disagrees" if len(names) == 1 else "disagree"
+        return replace(check, detail=f"{', '.join(names)} {verb} with the filed statement")
+    if check.name in IDENTITY_NAMES:
+        return replace(check, detail="does not add up")
+    return check
+
+
 def _receipt(collection: _Collection, sources: _Sources) -> Receipt:
     company = collection.company
     annual_values = [v for v in collection.values if v.period_type == "FY"]
@@ -248,6 +289,7 @@ def _receipt(collection: _Collection, sources: _Sources) -> Receipt:
     has_gaps = (
         any(line.status in GAP_STATUSES for line in line_items)
         or any(check.status == "fail" for check in checks)
+        or bool(collection.skipped)
     )
     return Receipt(
         status="complete_with_gaps" if has_gaps else "complete",
@@ -259,8 +301,9 @@ def _receipt(collection: _Collection, sources: _Sources) -> Receipt:
             "latest_period_end": max(v.period_end for v in collection.values).isoformat(),
         },
         line_items=line_items,
-        checks=[c for c in checks if c.fiscal_year == latest_year or c.status == "fail"],
+        checks=[_figure_free(c) for c in checks if c.fiscal_year == latest_year or c.status == "fail"],
         sources=sources.used,
         reason=None,
         checks_summary=dict(Counter(check.status for check in checks)),
+        skipped_filings=list(collection.skipped),
     )
