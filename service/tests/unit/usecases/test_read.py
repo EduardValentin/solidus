@@ -45,7 +45,7 @@ def test_an_unknown_statement_is_rejected(collected_mini):
 
 def test_read_data_passes_filters_through_and_uppercases_names(collected_mini):
     [row] = read_data(collected_mini, subject="mini", table="income_statement", ticker="mini",
-                      line_item="revenue", fiscal_year=2025)
+                      filters={"line_item": "revenue", "fiscal_year": 2025})
     assert row["value"] == 1000.0 and row["ticker"] == "MINI"
 
 
@@ -60,7 +60,24 @@ def test_read_data_of_a_missing_database_is_empty_and_creates_nothing(context_mi
 ])
 def test_read_data_rejects_an_unknown_table_or_column(collected_mini, table, filters, error):
     with pytest.raises(error):
-        read_data(collected_mini, subject="MINI", table=table, **filters)
+        read_data(collected_mini, subject="MINI", table=table, filters=filters)
+
+
+def test_a_ticker_filter_is_an_ordinary_column_filter(collected_mini):
+    rows = read_data(collected_mini, subject="MINI", table="companies", filters={"ticker": "MINI"})
+    assert [row["ticker"] for row in rows] == ["MINI"]
+    assert read_data(collected_mini, subject="MINI", table="companies", ticker="MINI",
+                     filters={"ticker": "OTHER"}) == []
+
+
+def test_an_unknown_table_is_rejected_before_any_database_exists(context_mini):
+    with pytest.raises(UnknownTable, match="nope is not a table; use one of companies, "):
+        read_data(context_mini, subject="MINI", table="nope")
+    assert not (context_mini.workspace / "tickers").exists()
+
+
+def test_any_filter_on_a_known_table_without_a_database_reads_nothing(context_mini):
+    assert read_data(context_mini, subject="MINI", table="income_statement", filters={"colour": "red"}) == []
 
 
 def test_a_line_item_of_another_statement_does_not_assign_a_row(collected_mini):

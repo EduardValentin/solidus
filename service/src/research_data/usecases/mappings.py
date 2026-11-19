@@ -20,6 +20,7 @@ from research_data.usecases.context import ServiceContext
 
 AGENT_ORIGIN = "agent"
 FAILED = "fail"
+MAPPABLE_LINE_ITEMS = tuple(name for name, item in REGISTRY.items() if item.statement != COVER_STATEMENT)
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,10 @@ class ProposalResult:
     accepted: bool
     reasons: list[str]
     values: dict[int, float]
+
+    def to_dict(self) -> dict:
+        return {"accepted": self.accepted, "reasons": list(self.reasons),
+                "values": {str(year): value for year, value in self.values.items()}}
 
 
 @dataclass(frozen=True)
@@ -120,7 +125,7 @@ def _malformed(mapping: LineItemMapping) -> list[str]:
     reasons = []
     if mapping.line_item not in REGISTRY:
         reasons.append(f"{mapping.line_item} is not a line item")
-    elif REGISTRY[mapping.line_item].statement == COVER_STATEMENT:
+    elif mapping.line_item not in MAPPABLE_LINE_ITEMS:
         reasons.append(f"{mapping.line_item} comes from the filing cover page and cannot be mapped")
     try:
         concepts(mapping.expression)

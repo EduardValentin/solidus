@@ -9,9 +9,6 @@ from typing import Annotated, Any
 from mcp.server import MCPServer
 from pydantic import Field
 
-from research_data.aggregate.mapping import COVER_STATEMENT
-from research_data.domain.line_items import REGISTRY
-from research_data.store.sqlite_store import TABLES, UnknownTable
 from research_data.usecases import collect_company as company
 from research_data.usecases import documents, mappings, prices, read, text_figures
 from research_data.usecases.context import ServiceContext
@@ -19,23 +16,44 @@ from research_data.usecases.context import ServiceContext
 logger = logging.getLogger(__name__)
 
 SERVER_NAME = "research-data"
+INSTRUCTIONS = (
+    "Collects US-listed companies' SEC filings, prices and documents into one database per researched ticker. "
+    "The collecting tools return a receipt, never the data; read the data back with read_data. "
+    "Calls run one at a time."
+)
 DEFAULT_ROWS = 200
 MAXIMUM_ROWS = 1000
-MAPPABLE_LINE_ITEMS = tuple(name for name, item in REGISTRY.items() if item.statement != COVER_STATEMENT)
+TABLE_CONTENTS = (
+    "companies: the subject and its peers",
+    "income_statement, balance_sheet, cash_flow: annual line items of that statement",
+    "quarters: quarterly and trailing-twelve-month line items",
+    "metrics: ratios computed from the line items",
+    "segments: revenue and other figures broken down by segment, geography or product",
+    "filed_statement: statements as the company presented them",
+    "mappings: saved sources for line items",
+    "checks: results of the checks against the filed statements",
+    "insider_transactions: insider buys and sells",
+    "documents: the documents saved by collect_documents",
+    "text_figures: figures recorded from documents",
+    "price: the latest closing price",
+    "filings: the filings collected",
+    "facts: the raw tagged figures with the filing each came from",
+    "splits: share splits",
+)
 
 Result = dict[str, Any]
 
 Subject = Annotated[str, Field(description=(
     "The ticker being researched, such as NKE. Its database receives the data and is the one read."))]
 Company = Annotated[str, Field(description=(
-    "The company to work on: the same ticker as subject, or one of its peers, such as ADDYY."))]
+    "The company to work on: the same ticker as subject, or one of its peers, such as LULU."))]
 FiscalYear = Annotated[int, Field(description="A fiscal year as a whole number, such as 2025.")]
 
 _use_case_lock = threading.Lock()
 
 
 def build_server(context: ServiceContext) -> MCPServer:
-    server = MCPServer(SERVER_NAME)
+    server = MCPServer(SERVER_NAME, instructions=INSTRUCTIONS)
 
     def register(tool: Callable[..., Result]) -> Callable[..., Result]:
         server.add_tool(tool, description=inspect.cleandoc(tool.__doc__))
@@ -44,6 +62,7 @@ def build_server(context: ServiceContext) -> MCPServer:
     @register
     def collect_company(subject: Subject, ticker: Company) -> Result:
         """Collects a company's reported financial statements from the SEC for its most recent fiscal years and stores them in the subject's database.
+        Only companies that file annual reports on form 10-K with the SEC can be collected.
         Returns a receipt with the company, the periods found, each line item's status, the failed checks and the sources used, or a status of failed with the reason."""
         return _answer("collect_company", lambda: company.collect_company(
             context, subject=subject, ticker=ticker).to_dict())
@@ -69,8 +88,9 @@ def build_server(context: ServiceContext) -> MCPServer:
             f"Which statement to show: one of {', '.join(read.STATEMENT_TABLES)}."))],
         fiscal_year: FiscalYear,
     ) -> Result:
-        """Shows one financial statement of an already collected company exactly as the annual report presents it, line by line.
-        Returns the rows in order, each with its label, tag, value and the line item it feeds, or null when no line item uses it."""
+        """Shows one financial statement of a collected company line by line, exactly as its annual report presents it.
+        Returns the rows; each has position and depth (the line's order and indentation), label (the company's own wording), concept (the tag, used when proposing a mapping), is_total, negated (the company shows the line with its sign flipped; value is as tagged), value, and assigned_to (the line item it feeds, or null).
+        The rows are empty when that company and fiscal year have not been collected."""
         return _answer("read_statement_as_filed", lambda: {"rows": read.read_statement_as_filed(
             context, subject=subject, ticker=ticker, statement=statement, fiscal_year=fiscal_year)})
 
@@ -79,36 +99,35 @@ def build_server(context: ServiceContext) -> MCPServer:
         subject: Subject,
         ticker: Company,
         line_item: Annotated[str, Field(description=(
-            f"The line item to fill: one of {', '.join(MAPPABLE_LINE_ITEMS)}."))],
+            f"The line item to fill: one of {', '.join(mappings.MAPPABLE_LINE_ITEMS)}."))],
         expression: Annotated[str, Field(description=(
-            "The tags that make up the line item, as shown by read_statement_as_filed: one tag such as "
-            "us-gaap:GrossProfit, or tags joined by + and -. Never a number."))],
+            "The concept values from read_statement_as_filed that make up the line item: one concept such as "
+            "us-gaap:GrossProfit, or concepts joined by + and -. Never a number."))],
         fiscal_year_from: Annotated[int | None, Field(description=(
             "The first fiscal year the mapping covers, or null for every year up to fiscal_year_to."))] = None,
         fiscal_year_to: Annotated[int | None, Field(description=(
             "The last fiscal year the mapping covers, or null for every year from fiscal_year_from."))] = None,
     ) -> Result:
         """Tests a proposed source for a line item against the filed statements and, if every check passes, saves it and recomputes the company's figures.
-        Returns whether it was accepted, the reasons it was refused, and the resulting values keyed by fiscal year."""
-        def propose() -> Result:
-            proposal = mappings.propose_mapping(
-                context, subject=subject, ticker=ticker, line_item=line_item, expression=expression,
-                fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to)
-            return {"accepted": proposal.accepted, "reasons": proposal.reasons,
-                    "values": {str(year): value for year, value in proposal.values.items()}}
-
-        return _answer("propose_mapping", propose)
+        Returns whether it was accepted and the resulting values keyed by fiscal year.
+        A refused proposal stores nothing and returns the reasons, with the arithmetic of any failed check, and empty values."""
+        return _answer("propose_mapping", lambda: mappings.propose_mapping(
+            context, subject=subject, ticker=ticker, line_item=line_item, expression=expression,
+            fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to).to_dict())
 
     @register
     def record_text_figure(
         subject: Subject,
         ticker: Company,
         name: Annotated[str, Field(description="A short name for the figure, such as revenue_guidance.")],
-        period: Annotated[str, Field(description="The period the figure is for, such as FY2026 or Q4 FY2026.")],
+        period: Annotated[str, Field(description=(
+            "The period the figure is for, written as FY2026 or FY2026 Q4. The figure is identified by its name "
+            "and period together, so use the same spelling each time."))],
         number_as_written: Annotated[str, Field(description=(
             "The number exactly as the document writes it, such as 12.5, 11,697 or (0.14), without the scale word."))],
         scale: Annotated[str, Field(description=(
-            f"The scale the document gives the number in: one of {', '.join(text_figures.SCALES)}."))],
+            f"The scale the document gives the number in: one of {', '.join(text_figures.SCALES)}. "
+            "Use units for percentages and per-share figures."))],
         unit: Annotated[str, Field(description=f"The figure's unit: one of {', '.join(text_figures.UNITS)}.")],
         document: Annotated[str, Field(description=(
             "The path of a saved document under the subject's folder, as collect_documents reports it, "
@@ -120,6 +139,7 @@ def build_server(context: ServiceContext) -> MCPServer:
             "when the passage itself does not; otherwise null."))] = None,
     ) -> Result:
         """Records a figure quoted from a saved document, such as guidance in a press release, after checking that the passage, the number and its scale appear in the document.
+        Recording the same name and period again replaces the earlier figure.
         Returns whether it was stored, the reason it was refused, and the stored value with its scale applied."""
         return _answer("record_text_figure", lambda: text_figures.record_text_figure(
             context, subject=subject, ticker=ticker, name=name, period=period,
@@ -129,13 +149,15 @@ def build_server(context: ServiceContext) -> MCPServer:
     @register
     def read_data(
         subject: Subject,
-        table: Annotated[str, Field(description=f"The table to read: one of {', '.join(TABLES)}.")],
+        table: Annotated[str, Field(description=f"The table to read; one of {'; '.join(TABLE_CONTENTS)}.")],
         ticker: Annotated[str | None, Field(description=(
-            "Only rows for this company, the subject or a peer; null for every company in the database."))] = None,
+            "Only rows for this company, the subject or a peer; null for every company in the database. "
+            "This is the usual way to pick one company."))] = None,
         filters: Annotated[dict[str, str | int | float | None] | None, Field(description=(
-            "Only rows whose columns equal these values, such as {\"fiscal_year\": 2025, \"line_item\": "
-            "\"revenue\"}; a null value matches an empty column. Column names are the keys of the rows returned."))
-        ] = None,
+            "Only rows whose columns equal these values; column names are the keys of the rows returned, and a "
+            "null value matches an empty column. The most useful: line_item (such as revenue), fiscal_year "
+            "(such as 2025), period_type (FY, Q or TTM), status (resolved, computed, unmapped or mismatch) "
+            "and metric."))] = None,
         limit: Annotated[int, Field(description=(
             f"The most rows to return, from 1 to {MAXIMUM_ROWS}; larger values return {MAXIMUM_ROWS}."))
         ] = DEFAULT_ROWS,
@@ -144,7 +166,7 @@ def build_server(context: ServiceContext) -> MCPServer:
         """Reads stored rows from one table of the subject's database, optionally narrowed to one company and to column values.
         Returns the rows of the requested page, the total number of matching rows, and whether more rows follow the page."""
         def page() -> Result:
-            rows = read.read_data(context, subject=subject, table=table, ticker=ticker, **(filters or {}))
+            rows = read.read_data(context, subject=subject, table=table, ticker=ticker, filters=filters)
             start = max(offset, 0)
             shown = rows[start:start + min(max(limit, 1), MAXIMUM_ROWS)]
             return {"table": table, "rows": shown, "row_count": len(rows),
@@ -159,8 +181,6 @@ def _answer(tool: str, call: Callable[[], Result]) -> Result:
     try:
         with _use_case_lock, redirect_stdout(sys.stderr):
             return call()
-    except UnknownTable as error:
-        return {"error": f"{error} is not a table; use one of {', '.join(TABLES)}"}
     except ValueError as error:
         return {"error": str(error)}
     except Exception as error:

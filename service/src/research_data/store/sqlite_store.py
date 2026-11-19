@@ -57,6 +57,11 @@ class UnknownColumn(ValueError):
     pass
 
 
+def check_table(table: str) -> None:
+    if table not in _SOURCES:
+        raise UnknownTable(f"{table} is not a table; use one of {', '.join(TABLES)}")
+
+
 def _iso(value: date | None) -> str | None:
     return None if value is None else value.isoformat()
 
@@ -251,22 +256,19 @@ class SqliteStore:
         self._replace("split", ticker, "INSERT INTO split VALUES (?, ?, ?)", [
             (ticker, _iso(s.date), s.ratio) for s in ordered])
 
-    def rows(self, table: str, ticker: str | None = None, **filters) -> list[dict]:
-        if table not in _SOURCES:
-            raise UnknownTable(table)
+    def rows(self, table: str, ticker: str | None = None, /, **filters) -> list[dict]:
+        check_table(table)
         source, order = _SOURCES[table]
         columns = [row[1] for row in self._connection.execute(f"PRAGMA table_info({source})")]
-        conditions = dict(filters)
-        if ticker is not None:
-            conditions["ticker"] = ticker
-        unknown = [name for name in conditions if name not in columns]
+        conditions = [*filters.items(), *([("ticker", ticker)] if ticker is not None else [])]
+        unknown = [name for name, _ in conditions if name not in columns]
         if unknown:
             raise UnknownColumn(f"{table} has no column {unknown[0]}")
         where = " AND ".join(
-            f"{name} IS NULL" if value is None else f"{name} = ?" for name, value in conditions.items())
+            f"{name} IS NULL" if value is None else f"{name} = ?" for name, value in conditions)
         sql = f"SELECT * FROM {source}"
         if where:
             sql += f" WHERE {where}"
         sql += " ORDER BY " + ", ".join(order)
-        cursor = self._connection.execute(sql, tuple(v for v in conditions.values() if v is not None))
+        cursor = self._connection.execute(sql, tuple(value for _, value in conditions if value is not None))
         return [dict(zip(columns, row)) for row in cursor]

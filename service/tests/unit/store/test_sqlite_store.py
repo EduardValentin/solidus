@@ -81,7 +81,7 @@ def test_subject_and_peers_share_one_file(store):
 
 
 def test_unknown_table_is_rejected(store):
-    with pytest.raises(UnknownTable):
+    with pytest.raises(UnknownTable, match="^sqlite_master is not a table; use one of companies, .*splits$"):
         store.rows("sqlite_master")
 
 

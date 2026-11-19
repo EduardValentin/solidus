@@ -2,7 +2,6 @@ import logging
 import sys
 
 from research_data.config import ConfigError
-from research_data.interfaces.mcp_server import build_server
 from research_data.usecases.runtime import build_context
 
 MODES = ("mcp", "api")
@@ -19,6 +18,8 @@ def main(argv: list[str]) -> int:
 
 
 def _serve_mcp() -> int:
+    from research_data.interfaces.mcp_server import build_server
+
     try:
         context = build_context()
     except (ConfigError, ValueError) as error:

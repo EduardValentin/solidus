@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import closing
 
 from research_data.aggregate.annual import ANNUAL_REPORT_FORM
@@ -6,7 +6,7 @@ from research_data.aggregate.filed_statements import calculation_ancestors
 from research_data.domain.expressions import concepts
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.tickers import ticker_symbol
-from research_data.store.sqlite_store import SqliteStore
+from research_data.store.sqlite_store import SqliteStore, check_table
 from research_data.usecases.context import ServiceContext
 
 STATEMENT_TABLES = {"income": "income_statement", "balance": "balance_sheet", "cash_flow": "cash_flow"}
@@ -15,13 +15,17 @@ FOUND_STATUSES = ("resolved", "computed")
 REGISTRY_ORDER = list(REGISTRY)
 
 
-def read_data(context: ServiceContext, *, subject: str, table: str, ticker: str | None = None, **filters) -> list[dict]:
+def read_data(
+    context: ServiceContext, *, subject: str, table: str, ticker: str | None = None,
+    filters: Mapping[str, object] | None = None,
+) -> list[dict]:
     subject = ticker_symbol(subject)
     ticker = None if ticker is None else ticker_symbol(ticker)
+    check_table(table)
     if not context.database_path(subject).exists():
         return []
     with closing(context.store(subject)) as store:
-        return store.rows(table, ticker, **filters)
+        return store.rows(table, ticker, **(filters or {}))
 
 
 def read_statement_as_filed(

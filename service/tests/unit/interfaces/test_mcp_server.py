@@ -1,4 +1,6 @@
 import logging
+import subprocess
+import sys
 from datetime import UTC
 
 import pytest
@@ -9,6 +11,7 @@ from research_data.config import PLACEHOLDER_USER_AGENT
 from research_data.fetch.price_source import YahooPriceSource
 from research_data.fetch.sec_source import HttpSecSource
 from research_data.interfaces.mcp_server import build_server
+from research_data.store.sqlite_store import TABLES
 from research_data.usecases import prices, read
 from research_data.usecases.runtime import build_context
 
@@ -117,6 +120,20 @@ async def test_a_rejected_request_returns_an_error(collected_mini, name, argumen
 
 
 @pytest.mark.anyio
+async def test_a_filter_on_ticker_reads_that_company(collected_mini):
+    result = await call(build_server(collected_mini), "read_data", {
+        "subject": "MINI", "table": "companies", "filters": {"ticker": "MINI"}})
+    assert [row["ticker"] for row in result["rows"]] == ["MINI"]
+
+
+@pytest.mark.anyio
+async def test_an_unknown_table_is_an_error_before_any_database_exists(context_mini):
+    result = await call(build_server(context_mini), "read_data", {"subject": "ZZZZ", "table": "nope"})
+    assert result["error"].startswith("nope is not a table; use one of companies")
+    assert not (context_mini.workspace / "tickers").exists()
+
+
+@pytest.mark.anyio
 async def test_an_unexpected_failure_returns_an_internal_error_and_logs_it(context_mini, monkeypatch, caplog):
     def broken(*_, **__):
         raise RuntimeError("disk on fire")
@@ -173,6 +190,12 @@ async def test_every_tool_and_argument_is_described(context_mini):
         assert tool.description and tool.description.strip(), tool.name
         for argument, schema in tool.input_schema["properties"].items():
             assert schema.get("description", "").strip(), f"{tool.name}.{argument}"
+    described = [tool.description, *(schema["description"] for tool in tools
+                                     for schema in tool.input_schema["properties"].values())]
+    assert not any("ADDYY" in text for text in described)
+    assert "concept" in next(tool.description for tool in tools if tool.name == "read_statement_as_filed")
+    table_description = next(tool for tool in tools if tool.name == "read_data").input_schema["properties"]["table"]
+    assert all(f"{table}" in table_description["description"] for table in TABLES)
 
 
 def test_build_context_wires_the_real_adapters_from_the_environment(monkeypatch, tmp_path):
@@ -191,3 +214,9 @@ def test_mcp_mode_refuses_to_start_without_a_real_user_agent(monkeypatch, capsys
     captured = capsys.readouterr()
     assert captured.out == "" and "SR_SEC_USER_AGENT" in captured.err
     assert len(captured.err.strip().splitlines()) == 1
+
+
+def test_api_mode_does_not_load_the_mcp_sdk():
+    script = "import sys; from research_data.__main__ import main; main(['api']); print('mcp' in sys.modules)"
+    finished = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=True)
+    assert finished.stdout.strip() == "False"

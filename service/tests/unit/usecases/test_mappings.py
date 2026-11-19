@@ -8,7 +8,7 @@ from research_data.usecases import mappings as mappings_usecase
 
 from research_data.domain.records import LineItemMapping
 from research_data.usecases.collect_company import collect_company
-from research_data.usecases.mappings import ProposalResult, propose_mapping
+from research_data.usecases.mappings import MAPPABLE_LINE_ITEMS, ProposalResult, propose_mapping
 from research_data.usecases.read import read_data
 
 OPERATING_INCOME_FORMULA = "us-gaap:GrossProfit - us-gaap:SellingGeneralAndAdministrativeExpense"
@@ -16,7 +16,7 @@ OPERATING_INCOME_FORMULA = "us-gaap:GrossProfit - us-gaap:SellingGeneralAndAdmin
 
 def operating_income_status(context, fiscal_year):
     [row] = read_data(context, subject="MINI", table="income_statement", ticker="MINI",
-                      line_item="operating_income", fiscal_year=fiscal_year)
+                      filters={"line_item": "operating_income", "fiscal_year": fiscal_year})
     return row["status"]
 
 
@@ -25,7 +25,7 @@ def test_formula_for_an_unpresented_line_is_accepted_and_stored(collected_mini):
                              expression="us-gaap:GrossProfit - us-gaap:SellingGeneralAndAdministrativeExpense")
     assert result.accepted and result.values[2025] == 150.0
     assert read_data(collected_mini, subject="MINI", table="income_statement", ticker="MINI",
-                     line_item="operating_income", fiscal_year=2025)[0]["status"] == "computed"
+                     filters={"line_item": "operating_income", "fiscal_year": 2025})[0]["status"] == "computed"
 
 
 def test_a_formula_that_breaks_the_income_bridge_is_rejected(collected_mini_with_nonoperating):
@@ -55,7 +55,8 @@ def test_a_concept_from_outside_the_statement_is_rejected(collected_mini):
 def test_assigning_the_unclaimed_line_clears_the_coverage_failure(collected_mini):
     propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item="short_term_investments",
                     expression="mini:TreasuryBillsCurrent")
-    coverage = read_data(collected_mini, subject="MINI", table="checks", ticker="MINI", name="balance_sheet_coverage")
+    coverage = read_data(collected_mini, subject="MINI", table="checks", ticker="MINI",
+                         filters={"name": "balance_sheet_coverage"})
     assert "mini:TreasuryBillsCurrent" not in coverage[0]["detail"]
 
 
@@ -187,3 +188,12 @@ def test_a_failed_write_saves_nothing_and_says_why(collected_mini, monkeypatch):
     assert result == ProposalResult(False, ["could not store the mapping: RuntimeError: disk full"], {})
     assert collected_mini.store("MINI").mappings("MINI") == []
     assert collected_mini.store("MINI").rows("income_statement", "MINI") == before
+
+
+def test_a_proposal_result_reads_as_a_dictionary_keyed_by_fiscal_year_text():
+    result = ProposalResult(True, [], {2024: 75.0, 2025: 150.0})
+    assert result.to_dict() == {"accepted": True, "reasons": [], "values": {"2024": 75.0, "2025": 150.0}}
+
+
+def test_cover_page_items_are_not_mappable():
+    assert "shares_outstanding" not in MAPPABLE_LINE_ITEMS and "revenue" in MAPPABLE_LINE_ITEMS
