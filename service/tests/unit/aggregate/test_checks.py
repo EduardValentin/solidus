@@ -4,7 +4,7 @@ from datetime import date
 from research_data.aggregate.annual import AnnualFacts
 from research_data.aggregate.checks import apply_check_failures, run_checks
 from research_data.aggregate.filed_statements import FiledStatements
-from research_data.domain.records import CheckResult, LineItemValue
+from research_data.domain.records import CheckResult, FiledRow, LineItemValue, Period
 
 
 def check(checks: list[CheckResult], name: str, fiscal_year: int) -> CheckResult:
@@ -37,6 +37,7 @@ def claim(line_item: str, expression: str, status: str = "resolved") -> LineItem
     return LineItemValue(line_item, "FY", 2025, None, date(2025, 12, 31), 1.0, status, expression, "")
 
 
+FISCAL_2025_END = Period(None, date(2025, 12, 31))
 EQUITY_LEAVES = frozenset({"us-gaap:RetainedEarningsAccumulatedDeficit", "us-gaap:AdditionalPaidInCapital"})
 
 
@@ -46,7 +47,22 @@ def equity_subtotal_filing() -> dict[int, FiledStatements]:
         "us-gaap:AdditionalPaidInCapital": "us-gaap:StockholdersEquity",
         "us-gaap:StockholdersEquity": "us-gaap:LiabilitiesAndStockholdersEquity",
     }
-    return {2025: FiledStatements({"balance": []}, {"balance": EQUITY_LEAVES}, True, {"balance": parents})}
+    rows = [FiledRow("balance", position, 1, leaf, leaf, False, FISCAL_2025_END, 100.0)
+            for position, leaf in enumerate(sorted(EQUITY_LEAVES))]
+    return {2025: FiledStatements({"balance": rows}, {"balance": EQUITY_LEAVES}, True, {"balance": parents})}
+
+
+def mini_with_leaf(mini: FiledStatements, concept: str, value: float | None) -> dict[int, FiledStatements]:
+    rows = mini.rows["balance"]
+    if value is not None:
+        rows = [*rows, FiledRow("balance", 99, 1, concept, concept, False, FISCAL_2025_END, value)]
+    parents = {**mini.parents["balance"], concept: "us-gaap:LiabilitiesAndStockholdersEquity"}
+    return {2025: replace(
+        mini,
+        rows={**mini.rows, "balance": rows},
+        leaves={**mini.leaves, "balance": mini.leaves["balance"] | {concept}},
+        parents={**mini.parents, "balance": parents},
+    )}
 
 
 def test_an_unclaimed_balance_sheet_line_is_named(mini_values, mini_annual, mini_filed):
@@ -222,3 +238,34 @@ def test_a_failure_turns_only_that_item_and_year_into_a_mismatch(mini_values, mi
         "mismatch", None, "us-gaap:Revenues: stored 999.0, filed 1000.0")
     untouched = [v for v in applied if (v.line_item, v.fiscal_year) != ("revenue", 2025)]
     assert untouched == [v for v in mini_values if (v.line_item, v.fiscal_year) != ("revenue", 2025)]
+
+
+def test_a_leaf_without_a_filed_amount_is_not_counted(mini_values_fully_mapped, mini_annual, mini):
+    filed = mini_with_leaf(mini, "us-gaap:CommitmentsAndContingencies", None)
+    coverage = check(run_checks(values=mini_values_fully_mapped, annual=mini_annual, filed=filed),
+                     "balance_sheet_coverage", 2025)
+    assert (coverage.status, coverage.detail) == ("pass", "")
+
+
+def test_a_leaf_filed_at_zero_is_not_counted(mini_values_fully_mapped, mini_annual, mini):
+    filed = mini_with_leaf(mini, "us-gaap:TemporaryEquityCarryingAmountAttributableToParent", 0.0)
+    coverage = check(run_checks(values=mini_values_fully_mapped, annual=mini_annual, filed=filed),
+                     "balance_sheet_coverage", 2025)
+    assert (coverage.status, coverage.detail) == ("pass", "")
+
+
+def test_coverage_is_not_checked_when_no_leaf_has_an_amount(mini_annual):
+    filing = equity_subtotal_filing()[2025]
+    empty = {2025: replace(filing, rows={"balance": []})}
+    checks = run_checks(values=[claim("book_equity", "us-gaap:StockholdersEquity")], annual=mini_annual, filed=empty)
+    assert check(checks, "balance_sheet_coverage", 2025).status == "not_checked"
+
+
+def test_an_item_failing_on_several_concepts_lists_each_in_expression_order(
+        mini_values_with_operating_income, mini_annual, mini_filed):
+    drifted = with_fact(mini_annual, "us-gaap:GrossProfit", 2025, 401.0)
+    drifted = with_fact(drifted, "us-gaap:SellingGeneralAndAdministrativeExpense", 2025, 251.0)
+    checks = run_checks(values=mini_values_with_operating_income, annual=drifted, filed=mini_filed)
+    assert check(checks, "value_agreement:operating_income", 2025).detail == (
+        "us-gaap:GrossProfit: stored 401.0, filed 400.0; "
+        "us-gaap:SellingGeneralAndAdministrativeExpense: stored 251.0, filed 250.0")

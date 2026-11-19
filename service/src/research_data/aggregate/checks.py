@@ -21,9 +21,20 @@ IDENTITY_TOLERANCE = 0.001
 ConceptValues = Callable[[str], dict[int, float]]
 
 
-def _coverage(found: Sequence[LineItemValue], statements: FiledStatements | None, fiscal_year: int) -> CheckResult:
-    if (statements is None or not statements.has_calculation
-            or BALANCE not in statements.rows or not statements.leaves.get(BALANCE)):
+def _valued_leaves(statements: FiledStatements | None, period_end: date) -> list[str]:
+    if statements is None or not statements.has_calculation or BALANCE not in statements.rows:
+        return []
+    return sorted(
+        leaf for leaf in statements.leaves.get(BALANCE, ())
+        if statements.value(BALANCE, leaf, period_end) not in (None, 0)
+    )
+
+
+def _coverage(
+    found: Sequence[LineItemValue], statements: FiledStatements | None, fiscal_year: int, period_end: date
+) -> CheckResult:
+    leaves = _valued_leaves(statements, period_end)
+    if not leaves:
         return CheckResult(COVERAGE, fiscal_year, "not_checked", "")
     claims = {
         value.line_item: set(concepts(value.expression))
@@ -31,7 +42,7 @@ def _coverage(found: Sequence[LineItemValue], statements: FiledStatements | None
     }
     unassigned: list[str] = []
     assigned_twice: list[str] = []
-    for leaf in sorted(statements.leaves[BALANCE]):
+    for leaf in leaves:
         path = {leaf, *statements.ancestors(BALANCE, leaf)}
         covering = sorted(item for item, claimed in claims.items() if claimed & path)
         if not covering:
@@ -66,6 +77,7 @@ def _value_agreement(
         statement = REGISTRY[item.line_item].statement
         if statement not in CHECKED_STATEMENTS:
             continue
+        disagreements: list[str] = []
         for concept in concepts(item.expression):
             stored = values(concept).get(fiscal_year)
             reported = _latest_filed(filed, statement, concept, fiscal_year, period_end)
@@ -73,11 +85,11 @@ def _value_agreement(
                 continue
             compared = True
             if abs(stored - reported) >= AGREEMENT_TOLERANCE:
-                failures.append(CheckResult(
-                    f"{ITEM_AGREEMENT_PREFIX}{item.line_item}", fiscal_year, "fail",
-                    f"{concept}: stored {stored}, filed {reported}",
-                ))
-                break
+                disagreements.append(f"{concept}: stored {stored}, filed {reported}")
+        if disagreements:
+            failures.append(CheckResult(
+                f"{ITEM_AGREEMENT_PREFIX}{item.line_item}", fiscal_year, "fail", "; ".join(disagreements),
+            ))
     if failures:
         failing = ", ".join(sorted(f.name.removeprefix(ITEM_AGREEMENT_PREFIX) for f in failures))
         return [CheckResult(VALUE_AGREEMENT, fiscal_year, "fail", failing), *failures]
@@ -107,8 +119,9 @@ def run_checks(
         year_values = [v for v in values if v.fiscal_year == fiscal_year]
         found = [v for v in year_values if v.status in FOUND_STATUSES]
         figures = {v.line_item: v.value for v in year_values if v.value is not None}
-        results.append(_coverage(found, filed.get(fiscal_year), fiscal_year))
-        results.extend(_value_agreement(found, concept_values, filed, fiscal_year, annual.period_end(fiscal_year)))
+        period_end = annual.period_end(fiscal_year)
+        results.append(_coverage(found, filed.get(fiscal_year), fiscal_year, period_end))
+        results.extend(_value_agreement(found, concept_values, filed, fiscal_year, period_end))
         results.extend(_identity(identity, figures, fiscal_year) for identity in IDENTITIES)
     return sorted(results, key=lambda result: (result.fiscal_year, result.name))
 
