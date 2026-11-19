@@ -1,0 +1,149 @@
+from dataclasses import dataclass
+from datetime import date
+
+
+@dataclass(frozen=True)
+class Period:
+    start: date | None
+    end: date
+
+    @property
+    def is_instant(self) -> bool:
+        return self.start is None
+
+    @property
+    def days(self) -> int | None:
+        if self.start is None:
+            return None
+        return (self.end - self.start).days
+
+
+@dataclass(frozen=True)
+class Company:
+    ticker: str
+    cik: str
+    name: str
+    fiscal_year_end: str
+
+
+@dataclass(frozen=True)
+class Filing:
+    accession: str
+    form: str
+    filed: date
+    period_end: date | None
+    primary_document: str
+    items: str
+
+
+@dataclass(frozen=True)
+class Fact:
+    concept: str
+    unit: str
+    period: Period
+    value: float
+    accession: str
+    form: str
+    filed: date
+
+
+@dataclass(frozen=True)
+class InstanceFact:
+    concept: str
+    unit: str | None
+    period: Period
+    value: float
+    dimensions: tuple[tuple[str, str], ...]
+
+
+@dataclass(frozen=True)
+class PresentationRow:
+    role: str
+    position: int
+    depth: int
+    concept: str
+    label: str
+
+
+@dataclass(frozen=True)
+class CalculationArc:
+    role: str
+    parent: str
+    child: str
+    weight: float
+
+
+@dataclass(frozen=True)
+class FiledRow:
+    statement: str
+    position: int
+    depth: int
+    concept: str
+    label: str
+    is_total: bool
+    period: Period
+    value: float
+
+
+@dataclass(frozen=True)
+class LineItemMapping:
+    line_item: str
+    expression: str
+    fiscal_year_from: int | None
+    fiscal_year_to: int | None
+    origin: str
+
+
+@dataclass(frozen=True)
+class LineItemValue:
+    line_item: str
+    period_type: str
+    fiscal_year: int
+    fiscal_quarter: int | None
+    period_end: date
+    value: float | None
+    status: str
+    expression: str | None
+    detail: str
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    name: str
+    fiscal_year: int | None
+    status: str
+    detail: str
+
+
+@dataclass(frozen=True)
+class InsiderTransaction:
+    insider: str
+    role: str
+    date: date
+    code: str
+    shares: float
+    price: float | None
+    open_market: bool
+
+
+@dataclass(frozen=True)
+class TextFigure:
+    name: str
+    period: str
+    value: float
+    unit: str
+    document: str
+    passage: str
+
+
+@dataclass(frozen=True)
+class PriceQuote:
+    as_of: date
+    close: float
+    source: str
+
+
+@dataclass(frozen=True)
+class Split:
+    date: date
+    ratio: float
