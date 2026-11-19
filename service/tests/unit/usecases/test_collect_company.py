@@ -144,6 +144,37 @@ def test_a_filing_without_structured_data_is_skipped(context_mini, mini_sec):
     assert [row["accession"] for row in context_mini.store("MINI").rows("filings", "MINI")] == [MINI_ACCESSION]
 
 
+PLAIN_SCHEMA = b"""<?xml version="1.0"?>
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:link="http://www.xbrl.org/2003/linkbase"
+    xmlns:xlink="http://www.w3.org/1999/xlink" targetNamespace="http://mini/2025">
+  <xsd:annotation><xsd:appinfo>
+    <link:linkbaseRef xlink:type="simple" xlink:href="mini-20251231_def.xml"/>
+  </xsd:appinfo></xsd:annotation>
+</xsd:schema>"""
+
+
+def with_structure_files(mini_sec, *names):
+    folder = mini_sec / MINI_ACCESSION
+    (folder / "mini-20251231.xsd").write_bytes(PLAIN_SCHEMA)
+    kept = {"FilingSummary.xml", "mini-20251231_htm.xml", "mini-20251231.xsd", *names}
+    items = [{"name": name} for name in sorted(kept)]
+    (folder / "index.json").write_text(json.dumps({"directory": {"item": items}}))
+
+
+def test_a_filing_whose_schema_embeds_no_linkbases_is_skipped(context_mini, mini_sec):
+    with_structure_files(mini_sec)
+    receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
+    assert receipt.status == "complete_with_gaps" and receipt.skipped_filings == [MINI_ACCESSION]
+    assert context_mini.store("MINI").rows("filed_statement", "MINI") == []
+
+
+def test_a_filing_without_labels_in_its_files_or_schema_is_skipped(context_mini, mini_sec):
+    with_structure_files(mini_sec, "mini-20251231_pre.xml", "mini-20251231_cal.xml")
+    receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
+    assert receipt.status == "complete_with_gaps" and receipt.skipped_filings == [MINI_ACCESSION]
+    assert context_mini.store("MINI").rows("filed_statement", "MINI") == []
+
+
 def test_a_malformed_payload_fails_and_writes_nothing(context_mini, mini_sec):
     (mini_sec / "company_facts.json").write_text("{}")
     receipt = collect_company(context_mini, subject="MINI", ticker="MINI")

@@ -66,7 +66,7 @@ def locate_files(index: dict) -> FilingFiles:
     stem = instances[0].removesuffix("_htm.xml").removesuffix(".xml")
     found = {suffix: _structure_file(names, suffix, stem) for suffix in ("_pre.xml", "_cal.xml", "_lab.xml")}
     schema = _structure_file(names, SCHEMA_SUFFIX, stem)
-    if schema is not None and (found["_pre.xml"] is None or found["_lab.xml"] is None):
+    if schema is not None:
         found = {suffix: name or schema for suffix, name in found.items()}
     for suffix in ("_pre.xml", "_lab.xml"):
         if found[suffix] is None:

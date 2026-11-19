@@ -232,25 +232,31 @@ def _parse_filings(
         index = sec.filing_index(cik, accession)
         sources.add(f"filing {accession}")
         try:
-            names = locate_files(index)
+            parsed[accession] = _parse_filing(sec, cik, accession, index, fiscal_year)
         except NoStructuredData:
             skipped.append(accession)
-            continue
-
-        def read(name: str) -> bytes:
-            return sec.filing_file(cik, accession, name)
-
-        label_xml = read(names.labels)
-        labels = parse_labels(label_xml)
-        instance = parse_instance(read(names.instance))
-        statements = build_filed_statements(
-            statements=parse_summary(read(names.summary)),
-            presentation=parse_presentation(read(names.presentation), labels, parse_label_roles(label_xml)),
-            calculation=parse_calculation(read(names.calculation)) if names.calculation else [],
-            facts=instance,
-        )
-        parsed[accession] = _ParsedFiling(fiscal_year, statements, segment_figures(instance, labels))
     return parsed, skipped
+
+
+def _parse_filing(sec: SecSource, cik: str, accession: str, index: dict, fiscal_year: int) -> _ParsedFiling:
+    names = locate_files(index)
+
+    def read(name: str) -> bytes:
+        return sec.filing_file(cik, accession, name)
+
+    label_xml = read(names.labels)
+    labels = parse_labels(label_xml)
+    presentation = parse_presentation(read(names.presentation), labels, parse_label_roles(label_xml))
+    if not labels or not presentation:
+        raise NoStructuredData("the filing's linkbases hold no labels or no presentation")
+    instance = parse_instance(read(names.instance))
+    statements = build_filed_statements(
+        statements=parse_summary(read(names.summary)),
+        presentation=presentation,
+        calculation=parse_calculation(read(names.calculation)) if names.calculation else [],
+        facts=instance,
+    )
+    return _ParsedFiling(fiscal_year, statements, segment_figures(instance, labels))
 
 
 def _annual_statements(annual: AnnualFacts, parsed: dict[str, _ParsedFiling]) -> dict[int, FiledStatements]:

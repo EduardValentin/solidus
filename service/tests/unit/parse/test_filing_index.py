@@ -118,3 +118,10 @@ def test_the_schema_file_sharing_the_instance_stem_is_preferred():
 def test_a_folder_without_linkbases_or_schema_is_reported():
     with pytest.raises(NoStructuredData):
         locate_files(_index("FilingSummary.xml", "a_htm.xml"))
+
+
+def test_the_schema_file_supplies_a_missing_calculation_file():
+    files = locate_files(_index("FilingSummary.xml", "MetaLinks.json", "msft-20260630.xsd", "msft-20260630_htm.xml",
+                                "msft-20260630_lab.xml", "msft-20260630_pre.xml"))
+    assert (files.presentation, files.labels, files.calculation) == (
+        "msft-20260630_pre.xml", "msft-20260630_lab.xml", "msft-20260630.xsd")
