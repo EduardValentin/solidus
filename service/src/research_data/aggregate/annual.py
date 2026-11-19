@@ -74,9 +74,13 @@ class AnnualFacts:
 
     def values(self, concept: str) -> dict[int, float]:
         window = set(self.fiscal_years)
+        concept_facts = [(year, fact) for year, fact in self._labelled if fact.concept == concept]
+        if not concept_facts:
+            return {}
+        latest = max(concept_facts, key=lambda row: (row[1].period.end, row[1].filed))[1]
         rows = sorted(
-            ((year, fact.filed, fact.value) for year, fact in self._labelled
-             if fact.concept == concept and year in window),
+            ((year, fact.filed, fact.value) for year, fact in concept_facts
+             if fact.unit == latest.unit and year in window),
             key=lambda row: (row[0], row[1]),
         )
         return {year: value for year, _, value in rows}

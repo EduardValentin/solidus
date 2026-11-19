@@ -6,10 +6,10 @@ from research_data.domain.records import Fact, Period
 INSTANT_CONCEPTS = {"us-gaap:Assets"}
 
 
-def annual(concept, fiscal_year, value, filed=None, accession="0001-00-000001", form="10-K"):
+def annual(concept, fiscal_year, value, filed=None, accession="0001-00-000001", form="10-K", unit="USD"):
     end = date(fiscal_year, 12, 31)
     start = None if concept in INSTANT_CONCEPTS else date(fiscal_year, 1, 1)
-    return Fact(concept, "USD", Period(start, end), value, accession, form,
+    return Fact(concept, unit, Period(start, end), value, accession, form,
                 date.fromisoformat(filed) if filed else date(fiscal_year + 1, 2, 15))
 
 
@@ -32,8 +32,9 @@ def test_a_53_week_year_keeps_one_label_per_year():
 
 def test_quarterly_and_non_annual_report_facts_are_ignored():
     facts = [duration("us-gaap:Revenues", date(2025, 10, 1), date(2025, 12, 31), 25.0, form="10-K"),
-             annual("us-gaap:Revenues", 2025, 100.0, form="10-Q")]
-    assert AnnualFacts(facts, years=10).values("us-gaap:Revenues") == {}
+             annual("us-gaap:Revenues", 2025, 100.0, form="10-Q"),
+             annual("us-gaap:Revenues", 2024, 80.0)]
+    assert AnnualFacts(facts, years=10).values("us-gaap:Revenues") == {2024: 80.0}
 
 
 def test_window_keeps_the_most_recent_years():
@@ -106,3 +107,17 @@ def test_fiscal_year_of_handles_a_leap_day_reference_in_a_non_leap_year():
     reference = date(2024, 2, 29)
     assert fiscal_year_of(date(2023, 2, 28), reference) == 2023
     assert fiscal_year_of(date(2024, 2, 29), reference) == 2024
+
+
+def test_a_concept_is_read_in_the_unit_of_its_latest_year_only():
+    facts = [annual("us-gaap:Revenues", 2022, 70.0, unit="EUR"),
+             annual("us-gaap:Revenues", 2023, 80.0),
+             annual("us-gaap:Revenues", 2024, 90.0)]
+    assert AnnualFacts(facts, years=10).values("us-gaap:Revenues") == {2023: 80.0, 2024: 90.0}
+
+
+def test_a_later_filed_fact_in_another_unit_does_not_overwrite():
+    facts = [annual("us-gaap:Revenues", 2024, 90.0, filed="2025-02-01"),
+             annual("us-gaap:Revenues", 2024, 85.0, filed="2026-02-01", unit="EUR"),
+             annual("us-gaap:Revenues", 2025, 100.0, filed="2026-02-01")]
+    assert AnnualFacts(facts, years=10).values("us-gaap:Revenues") == {2024: 90.0, 2025: 100.0}
