@@ -368,6 +368,20 @@ def test_compose_publishes_the_port_on_loopback_only():
     assert re.findall(r'"([^"]*8321[^"]*)"', COMPOSE.read_text(encoding="utf-8")) == ["127.0.0.1:8321:8321"]
 
 
+def test_compose_listens_on_every_container_interface():
+    assert re.search(r"^\s*RESEARCH_API_HOST: 0\.0\.0\.0$", COMPOSE.read_text(encoding="utf-8"), re.MULTILINE)
+
+
+def test_an_unparseable_host_is_a_400(client):
+    response = client.get("/health", headers={"Host": "["})
+    assert response.status_code == 400 and response.json() == {"error": "this service only answers on localhost"}
+
+
+def test_an_unparseable_origin_is_a_403(client):
+    response = client.get("/health", headers={"Origin": "http://["})
+    assert response.status_code == 403 and response.json() == {"error": "requests from other websites are not accepted"}
+
+
 @pytest.mark.parametrize("query, name", [
     ("fiscal_year=2025&fiscal_year=2024", "fiscal_year"),
     ("limit=2&limit=5", "limit"),

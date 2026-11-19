@@ -1,12 +1,11 @@
 import logging
 import sys
 
-from research_data.config import ConfigError
+from research_data.config import ConfigError, api_host
 from research_data.usecases.context import ServiceContext
 from research_data.usecases.runtime import build_context
 
 MODES = ("mcp", "api")
-API_HOST = "0.0.0.0"
 API_PORT = 8321
 
 
@@ -39,7 +38,7 @@ def _serve_api() -> int:
     if context is None:
         return 2
     logging.basicConfig(stream=sys.stderr, level=logging.INFO)
-    uvicorn.run(build_app(context), host=API_HOST, port=API_PORT)
+    uvicorn.run(build_app(context), host=api_host(), port=API_PORT)
     return 0
 
 

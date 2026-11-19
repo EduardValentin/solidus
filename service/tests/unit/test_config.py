@@ -24,3 +24,13 @@ def test_unset_user_agent_is_rejected(monkeypatch):
 def test_years_of_history_defaults_to_ten(monkeypatch):
     monkeypatch.delenv("SR_YEARS_OF_HISTORY", raising=False)
     assert config.years_of_history() == 10
+
+
+def test_the_api_binds_to_localhost_by_default(monkeypatch):
+    monkeypatch.delenv("RESEARCH_API_HOST", raising=False)
+    assert config.api_host() == "127.0.0.1"
+
+
+def test_research_api_host_overrides_the_api_address(monkeypatch):
+    monkeypatch.setenv("RESEARCH_API_HOST", "0.0.0.0")
+    assert config.api_host() == "0.0.0.0"

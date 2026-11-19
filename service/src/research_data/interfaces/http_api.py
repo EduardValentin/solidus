@@ -59,10 +59,10 @@ def build_app(context: ServiceContext, allowed_hosts: Collection[str] = LOCAL_HO
     async def answer_local_requests_only(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        if urlsplit(f"//{request.headers.get('host', '')}").hostname not in allowed_hosts:
+        if _hostname(f"//{request.headers.get('host', '')}") not in allowed_hosts:
             return JSONResponse({"error": FOREIGN_HOST}, status_code=400)
         origin = request.headers.get("origin")
-        if origin is not None and urlsplit(origin).hostname not in allowed_hosts:
+        if origin is not None and _hostname(origin) not in allowed_hosts:
             return JSONResponse({"error": FOREIGN_ORIGIN}, status_code=403)
         return await call_next(request)
 
@@ -124,6 +124,13 @@ def build_app(context: ServiceContext, allowed_hosts: Collection[str] = LOCAL_HO
             context, subject=subject, table=table, ticker=ticker, filters=filters, limit=limit, offset=offset))
 
     return app
+
+
+def _hostname(url: str) -> str | None:
+    try:
+        return urlsplit(url).hostname
+    except ValueError:
+        return None
 
 
 def _answer(operation: str, call: Callable[[], Result]) -> Result | JSONResponse:

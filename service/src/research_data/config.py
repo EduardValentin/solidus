@@ -19,6 +19,10 @@ def years_of_history() -> int:
     return int(os.environ.get("SR_YEARS_OF_HISTORY") or 10)
 
 
+def api_host() -> str:
+    return os.environ.get("RESEARCH_API_HOST") or "127.0.0.1"
+
+
 def workspace_root() -> Path:
     return Path(os.environ.get("RESEARCH_WORKSPACE") or Path.cwd())
 

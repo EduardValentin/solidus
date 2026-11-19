@@ -5,6 +5,7 @@ services:
     volumes: [".:/workspace"]
     environment:
       RESEARCH_WORKSPACE: /workspace
+      RESEARCH_API_HOST: 0.0.0.0
       SR_SEC_USER_AGENT: ${SR_SEC_USER_AGENT:?set SR_SEC_USER_AGENT in .env}
       SR_YEARS_OF_HISTORY: ${SR_YEARS_OF_HISTORY:-10}
     ports: ["127.0.0.1:8321:8321"]
