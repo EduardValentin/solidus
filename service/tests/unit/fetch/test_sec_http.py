@@ -3,6 +3,7 @@ import time
 from datetime import timedelta
 
 import pytest
+import requests
 import responses
 
 from research_data.fetch.sec_http import RateLimiter, SecHttp, SecUnavailable
@@ -113,3 +114,27 @@ def test_the_rate_limiter_never_allows_more_than_the_limit_in_one_second():
     for i, start in enumerate(stamps):
         assert sum(1 for t in stamps[i:] if t - start < 1.0) <= 5
     assert stamps[-1] > 3.0
+
+
+def test_a_connection_error_is_retried_and_can_succeed(http, sleeps):
+    responses.get(URL, body=requests.ConnectionError("down"))
+    responses.get(URL, body=b"ok")
+    assert http.get(URL, max_age=None) == b"ok"
+    assert len(responses.calls) == 2
+    assert sleeps == [1]
+
+
+def test_three_network_failures_raise_unavailable_and_cache_nothing(http, sleeps):
+    responses.get(URL, body=requests.Timeout("slow"))
+    with pytest.raises(SecUnavailable) as error:
+        http.get(URL, max_age=None)
+    assert error.value.status == 0
+    assert error.value.url == URL
+    assert str(error.value) == f"SEC could not be reached for {URL}"
+    assert isinstance(error.value.__cause__, requests.Timeout)
+    assert len(responses.calls) == 3
+    assert sleeps == [1, 2]
+
+    responses.replace(responses.GET, URL, body=b"ok")
+    assert http.get(URL, max_age=None) == b"ok"
+    assert len(responses.calls) == 4

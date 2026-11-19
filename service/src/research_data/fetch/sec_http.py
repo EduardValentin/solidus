@@ -14,7 +14,9 @@ FAIL_AT_ONCE = {403, 404}
 
 class SecUnavailable(Exception):
     def __init__(self, status: int, url: str) -> None:
-        super().__init__(f"SEC returned {status} for {url}")
+        super().__init__(
+            f"SEC could not be reached for {url}" if status == 0 else f"SEC returned {status} for {url}"
+        )
         self.status = status
         self.url = url
 
@@ -72,11 +74,17 @@ class SecHttp:
     def _fetch(self, url: str) -> bytes:
         for attempt in range(1, MAX_ATTEMPTS + 1):
             self._limiter.acquire()
-            response = self._session.get(
-                url,
-                headers={"User-Agent": self._user_agent},
-                timeout=REQUEST_TIMEOUT_SECONDS,
-            )
+            try:
+                response = self._session.get(
+                    url,
+                    headers={"User-Agent": self._user_agent},
+                    timeout=REQUEST_TIMEOUT_SECONDS,
+                )
+            except (requests.ConnectionError, requests.Timeout) as network_error:
+                if attempt == MAX_ATTEMPTS:
+                    raise SecUnavailable(0, url) from network_error
+                self._sleep(2 ** (attempt - 1))
+                continue
             status = response.status_code
             if status < 400:
                 return response.content
