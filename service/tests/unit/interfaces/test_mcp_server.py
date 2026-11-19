@@ -1,5 +1,4 @@
 import logging
-import subprocess
 import sys
 from datetime import UTC
 
@@ -215,8 +214,3 @@ def test_mcp_mode_refuses_to_start_without_a_real_user_agent(monkeypatch, capsys
     assert captured.out == "" and "SR_SEC_USER_AGENT" in captured.err
     assert len(captured.err.strip().splitlines()) == 1
 
-
-def test_api_mode_does_not_load_the_mcp_sdk():
-    script = "import sys; from research_data.__main__ import main; main(['api']); print('mcp' in sys.modules)"
-    finished = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=True)
-    assert finished.stdout.strip() == "False"

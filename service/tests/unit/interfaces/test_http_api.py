@@ -1,0 +1,327 @@
+import logging
+import os
+import subprocess
+import sys
+
+import anyio
+import pytest
+from fastapi.testclient import TestClient
+from mcp import Client
+
+from research_data.__main__ import main
+from research_data.config import PLACEHOLDER_USER_AGENT
+from research_data.interfaces.http_api import build_app
+from research_data.interfaces.mcp_server import build_server
+from research_data.usecases import prices, read
+
+DOCUMENT = "tickers/MINI/.raw/documents/MINI/press-release-2025-12-31.md"
+PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
+COMPANY = "/subjects/MINI/companies/MINI"
+ROUTES = {
+    ("get", "/health"),
+    ("post", "/subjects/{subject}/companies/{ticker}/collect"),
+    ("post", "/subjects/{subject}/companies/{ticker}/documents/collect"),
+    ("post", "/subjects/{subject}/companies/{ticker}/price/collect"),
+    ("get", "/subjects/{subject}/companies/{ticker}/statements/{statement}/{fiscal_year}/as-filed"),
+    ("post", "/subjects/{subject}/companies/{ticker}/mappings"),
+    ("post", "/subjects/{subject}/companies/{ticker}/text-figures"),
+    ("get", "/subjects/{subject}/tables/{table}"),
+}
+
+
+@pytest.fixture
+def client(context_mini):
+    return TestClient(build_app(context_mini))
+
+
+@pytest.fixture
+def collected_client(collected_mini):
+    return TestClient(build_app(collected_mini))
+
+
+def mcp_call(context, name, arguments):
+    async def call():
+        async with Client(build_server(context)) as mcp_client:
+            result = await mcp_client.call_tool(name, arguments)
+        assert not result.is_error
+        return result.structured_content
+
+    return anyio.run(call)
+
+
+def write_document(context):
+    document = context.workspace / DOCUMENT
+    document.parent.mkdir(parents=True)
+    document.write_text(PASSAGE, encoding="utf-8")
+
+
+def test_collect_returns_the_same_receipt_as_the_use_case(client):
+    body = client.post("/subjects/MINI/companies/MINI/collect").json()
+    assert body["status"] == "complete_with_gaps" and {i["name"] for i in body["line_items"]} >= {"revenue"}
+
+
+def test_a_failed_collection_is_a_200_with_a_failed_receipt(client):
+    assert client.post("/subjects/MINI/companies/NOPE/collect").json()["status"] == "failed"
+
+
+def test_unknown_table_is_a_404(client):
+    assert client.get("/subjects/MINI/tables/sqlite_master").status_code == 404
+
+
+def test_a_rejected_mapping_is_a_200_that_says_why(client):
+    client.post("/subjects/MINI/companies/MINI/collect")
+    body = client.post("/subjects/MINI/companies/MINI/mappings",
+                       json={"line_item": "short_term_investments", "expression": "us-gaap:Revenues"}).json()
+    assert body["accepted"] is False and body["reasons"]
+
+
+def test_health_says_ok(client):
+    response = client.get("/health")
+    assert response.status_code == 200 and response.json() == {"status": "ok"}
+
+
+def test_collect_documents_returns_the_document_receipt(client):
+    response = client.post(f"{COMPANY}/documents/collect")
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"status", "written", "missing", "reason"} and body["written"]
+
+
+def test_collect_price_returns_the_quote_date(client):
+    response = client.post(f"{COMPANY}/price/collect")
+    assert response.status_code == 200
+    assert response.json() == {"status": "complete", "as_of": "2026-11-18", "source": "fake"}
+
+
+def test_statement_as_filed_returns_the_rows(collected_client):
+    response = collected_client.get(f"{COMPANY}/statements/income/2025/as-filed")
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"rows"} and body["rows"][0]["concept"] == "us-gaap:Revenues"
+
+
+def test_an_accepted_mapping_returns_values_by_fiscal_year(collected_client):
+    response = collected_client.post(f"{COMPANY}/mappings", json={
+        "line_item": "short_term_investments", "expression": "mini:TreasuryBillsCurrent"})
+    assert response.status_code == 200
+    assert response.json() == {"accepted": True, "reasons": [], "values": {"2024": 100.0, "2025": 200.0}}
+
+
+def test_record_text_figure_stores_a_quoted_figure(context_mini, client):
+    write_document(context_mini)
+    response = client.post(f"{COMPANY}/text-figures", json={
+        "name": "revenue", "period": "FY2025", "number_as_written": "1,000", "scale": "millions", "unit": "USD",
+        "document": DOCUMENT, "passage": PASSAGE})
+    assert response.status_code == 200
+    assert response.json() == {"stored": True, "reason": None, "value": 1_000_000_000.0}
+
+
+def test_a_refused_text_figure_is_a_200_that_says_why(context_mini, client):
+    write_document(context_mini)
+    response = client.post(f"{COMPANY}/text-figures", json={
+        "name": "revenue", "period": "FY2025", "number_as_written": "2,000", "scale": "millions", "unit": "USD",
+        "document": DOCUMENT, "passage": PASSAGE, "scale_passage": None})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["stored"] is False and body["reason"]
+
+
+def test_table_read_returns_a_page(collected_client):
+    response = collected_client.get("/subjects/MINI/tables/income_statement",
+                                    params={"ticker": "MINI", "line_item": "revenue", "fiscal_year": 2025})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["table"] == "income_statement" and body["row_count"] == 1 and body["truncated"] is False
+    assert body["rows"][0]["value"] == 1000.0 and body["rows"][0]["fiscal_year"] == 2025
+
+
+def test_table_read_pages_through_query_parameters(collected_client):
+    path = "/subjects/MINI/tables/income_statement"
+    everything = collected_client.get(path).json()
+    total = everything["row_count"]
+    assert total > 3 and len(everything["rows"]) == total
+    page = collected_client.get(path, params={"limit": 2, "offset": 1}).json()
+    assert page == {"table": "income_statement", "rows": everything["rows"][1:3], "row_count": total,
+                    "truncated": True}
+    last = collected_client.get(path, params={"limit": 2, "offset": total - 2}).json()
+    assert last["rows"] == everything["rows"][-2:] and last["truncated"] is False
+    smallest = collected_client.get(path, params={"limit": 0}).json()
+    assert smallest["rows"] == everything["rows"][:1] and smallest["truncated"] is True
+
+
+def test_table_read_returns_at_most_a_thousand_rows(client, monkeypatch):
+    monkeypatch.setattr(read, "read_data", lambda *_, **__: [{"n": n} for n in range(1500)])
+    body = client.get("/subjects/MINI/tables/facts", params={"limit": 5000}).json()
+    assert len(body["rows"]) == 1000 and body["row_count"] == 1500 and body["truncated"] is True
+
+
+def test_an_integer_column_filter_from_the_query_string_matches(collected_client):
+    body = collected_client.get("/subjects/MINI/tables/income_statement", params={"fiscal_year": "2025"}).json()
+    assert body["row_count"] > 0 and {row["fiscal_year"] for row in body["rows"]} == {2025}
+
+
+def test_collect_company_matches_the_mcp_tool(context_mini, client):
+    over_http = client.post(f"{COMPANY}/collect").json()
+    assert over_http == mcp_call(context_mini, "collect_company", {"subject": "MINI", "ticker": "MINI"})
+
+
+def test_statement_as_filed_matches_the_mcp_tool(collected_mini, collected_client):
+    over_http = collected_client.get(f"{COMPANY}/statements/balance/2025/as-filed").json()
+    over_mcp = mcp_call(collected_mini, "read_statement_as_filed",
+                        {"subject": "MINI", "ticker": "MINI", "statement": "balance", "fiscal_year": 2025})
+    assert over_http == over_mcp and over_http["rows"]
+
+
+def test_propose_mapping_matches_the_mcp_tool(collected_mini, collected_client):
+    proposal = {"line_item": "short_term_investments", "expression": "us-gaap:Revenues"}
+    over_http = collected_client.post(f"{COMPANY}/mappings", json=proposal).json()
+    over_mcp = mcp_call(collected_mini, "propose_mapping", {"subject": "MINI", "ticker": "MINI", **proposal})
+    assert over_http == over_mcp and over_http["accepted"] is False
+
+
+def test_table_read_matches_the_mcp_tool(collected_mini, collected_client):
+    over_http = collected_client.get("/subjects/MINI/tables/income_statement",
+                                     params={"ticker": "MINI", "fiscal_year": 2025, "limit": 3, "offset": 1}).json()
+    over_mcp = mcp_call(collected_mini, "read_data", {
+        "subject": "MINI", "table": "income_statement", "ticker": "MINI", "filters": {"fiscal_year": 2025},
+        "limit": 3, "offset": 1})
+    assert over_http == over_mcp and over_http["truncated"] is True
+
+
+def test_price_and_text_figure_match_the_mcp_tools(context_mini, client):
+    write_document(context_mini)
+    figure = {"name": "revenue", "period": "FY2025", "number_as_written": "1,000", "scale": "millions",
+              "unit": "USD", "document": DOCUMENT, "passage": PASSAGE}
+    company = {"subject": "MINI", "ticker": "MINI"}
+    assert client.post(f"{COMPANY}/price/collect").json() == mcp_call(context_mini, "collect_price", company)
+    assert client.post(f"{COMPANY}/text-figures", json=figure).json() == mcp_call(
+        context_mini, "record_text_figure", {**company, **figure})
+
+
+@pytest.mark.parametrize("path, error", [
+    ("/subjects/%2E%2E/tables/companies", ".. is not a valid ticker symbol"),
+    ("/subjects/ABCDEFGHIJK/tables/companies", "ABCDEFGHIJK is not a valid ticker symbol"),
+    ("/subjects/NOT%20A%20TICKER/tables/companies", "NOT A TICKER is not a valid ticker symbol"),
+    ("/subjects/MINI/tables/companies?ticker=../x", "../x is not a valid ticker symbol"),
+    ("/subjects/MINI/tables/companies?ticker=ABCDEFGHIJK", "ABCDEFGHIJK is not a valid ticker symbol"),
+    ("/subjects/MINI/companies/%2E%2E/statements/income/2025/as-filed", ".. is not a valid ticker symbol"),
+    ("/subjects/ABCDEFGHIJK/companies/MINI/statements/income/2025/as-filed",
+     "ABCDEFGHIJK is not a valid ticker symbol"),
+])
+def test_an_invalid_ticker_in_a_read_is_a_400(context_mini, client, path, error):
+    response = client.get(path)
+    assert response.status_code == 400 and response.json() == {"error": error}
+    assert not (context_mini.workspace / "tickers").exists()
+
+
+@pytest.mark.parametrize("subject, ticker, operation, tool", [
+    ("MINI", "ABCDEFGHIJK", "collect", "collect_company"),
+    ("%2E%2E", "MINI", "collect", "collect_company"),
+    ("MINI", "%2E%2E", "documents/collect", "collect_documents"),
+    ("ABCDEFGHIJK", "MINI", "price/collect", "collect_price"),
+])
+def test_an_invalid_ticker_in_a_collection_is_a_200_failed_receipt_like_the_mcp_tool(
+        context_mini, client, subject, ticker, operation, tool):
+    response = client.post(f"/subjects/{subject}/companies/{ticker}/{operation}")
+    assert response.status_code == 200 and response.json()["status"] == "failed"
+    over_mcp = mcp_call(context_mini, tool, {"subject": subject.replace("%2E", "."),
+                                             "ticker": ticker.replace("%2E", ".")})
+    assert response.json() == over_mcp
+    assert not (context_mini.workspace / "tickers").exists()
+
+
+def test_an_invalid_ticker_in_a_proposal_is_a_200_refusal(context_mini, client):
+    response = client.post("/subjects/MINI/companies/ABCDEFGHIJK/mappings", json={
+        "line_item": "short_term_investments", "expression": "us-gaap:Revenues"})
+    assert response.status_code == 200
+    assert response.json() == {"accepted": False, "reasons": ["ABCDEFGHIJK is not a valid ticker symbol"],
+                               "values": {}}
+
+
+def test_a_slash_in_a_ticker_never_reaches_the_use_case(context_mini, client):
+    assert client.post("/subjects/MINI/companies/..%2Fx/collect").status_code == 404
+    assert not (context_mini.workspace / "tickers").exists()
+
+
+def test_an_unknown_filter_column_is_a_400(collected_client):
+    response = collected_client.get("/subjects/MINI/tables/income_statement", params={"colour": "red"})
+    assert response.status_code == 400 and response.json() == {"error": "income_statement has no column colour"}
+
+
+def test_an_invalid_statement_is_a_400(collected_client):
+    response = collected_client.get(f"{COMPANY}/statements/equity/2025/as-filed")
+    assert response.status_code == 400 and response.json()["error"].startswith("equity is not a statement")
+
+
+def test_an_unknown_table_is_a_404_with_and_without_a_database(context_mini, collected_client, client):
+    with_database = collected_client.get("/subjects/MINI/tables/nope")
+    assert with_database.status_code == 404
+    assert with_database.json()["error"].startswith("nope is not a table; use one of companies")
+    without_database = client.get("/subjects/ZZZZ/tables/nope")
+    assert without_database.status_code == 404 and without_database.json() == with_database.json()
+    assert not (context_mini.workspace / "tickers" / "ZZZZ").exists()
+
+
+def test_a_missing_body_field_is_a_422(collected_client):
+    response = collected_client.post(f"{COMPANY}/mappings", json={"line_item": "short_term_investments"})
+    assert response.status_code == 422
+
+
+def test_an_unexpected_failure_is_a_500_and_is_logged(client, monkeypatch, caplog):
+    def broken(*_, **__):
+        raise RuntimeError("disk on fire")
+
+    monkeypatch.setattr(prices, "collect_price", broken)
+    with caplog.at_level(logging.ERROR):
+        response = client.post(f"{COMPANY}/price/collect")
+    assert response.status_code == 500
+    assert response.json() == {"error": "internal error: RuntimeError: disk on fire"}
+    assert any(record.exc_info for record in caplog.records)
+
+
+def test_the_openapi_document_lists_every_route_and_describes_every_body_field(client):
+    document = client.get("/openapi.json").json()
+    routes = {(method, path) for path, operations in document["paths"].items() for method in operations}
+    assert routes == ROUTES
+    for path, operations in document["paths"].items():
+        for method, operation in operations.items():
+            assert operation.get("summary", "").strip(), f"{method} {path}"
+    bodies = [operation["requestBody"]["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]
+              for operations in document["paths"].values() for operation in operations.values()
+              if "requestBody" in operation]
+    assert len(bodies) == 2
+    for body in bodies:
+        for field, schema in document["components"]["schemas"][body]["properties"].items():
+            assert schema.get("description", "").strip(), f"{body}.{field}"
+    statement = next(operation for path, operations in document["paths"].items() if "as-filed" in path
+                     for operation in operations.values())
+    assert "concept" in statement["description"]
+
+
+def run_mode_and_report_loaded(mode, module):
+    script = (f"import sys; from research_data.__main__ import main; code = main([{mode!r}]); "
+              f"print(code, {module!r} in sys.modules)")
+    environment = {**os.environ, "SR_SEC_USER_AGENT": PLACEHOLDER_USER_AGENT}
+    finished = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=True,
+                              env=environment)
+    return finished.stdout.strip()
+
+
+def test_api_mode_does_not_load_the_mcp_sdk():
+    assert run_mode_and_report_loaded("api", "mcp") == "2 False"
+
+
+def test_api_mode_loads_fastapi():
+    assert run_mode_and_report_loaded("api", "fastapi") == "2 True"
+
+
+def test_mcp_mode_does_not_load_fastapi():
+    assert run_mode_and_report_loaded("mcp", "fastapi") == "2 False"
+
+
+def test_api_mode_refuses_to_start_without_a_real_user_agent(monkeypatch, capsys):
+    monkeypatch.setenv("SR_SEC_USER_AGENT", PLACEHOLDER_USER_AGENT)
+    assert main(["api"]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == "" and "SR_SEC_USER_AGENT" in captured.err
+    assert len(captured.err.strip().splitlines()) == 1

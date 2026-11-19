@@ -1,0 +1,116 @@
+from research_data.usecases import mappings, read, text_figures
+
+TABLE_CONTENTS = (
+    "companies: the subject and its peers",
+    "income_statement, balance_sheet, cash_flow: annual line items of that statement",
+    "quarters: quarterly and trailing-twelve-month line items",
+    "metrics: ratios computed from the line items",
+    "segments: revenue and other figures broken down by segment, geography or product",
+    "filed_statement: statements as the company presented them",
+    "mappings: saved sources for line items",
+    "checks: results of the checks against the filed statements",
+    "insider_transactions: insider buys and sells",
+    "documents: the documents saved by collect_documents",
+    "text_figures: figures recorded from documents",
+    "price: the latest closing price",
+    "filings: the filings collected",
+    "facts: the raw tagged figures with the filing each came from",
+    "splits: share splits",
+)
+
+COLLECT_COMPANY = (
+    "Collects a company's reported financial statements from the SEC for its most recent fiscal years and stores "
+    "them in the subject's database.\n"
+    "Only companies that file annual reports on form 10-K with the SEC can be collected.\n"
+    "Returns a receipt with the company, the periods found, each line item's status, the failed checks and the "
+    "sources used, or a status of failed with the reason."
+)
+COLLECT_DOCUMENTS = (
+    "Saves a company's recent annual report sections, results press releases, proxy statement and insider "
+    "transactions as text files under the subject's folder.\n"
+    "Returns the status, the documents written with their kind, path and period, and the documents that could not "
+    "be found."
+)
+COLLECT_PRICE = (
+    "Stores a company's latest closing share price and its share split history in the subject's database.\n"
+    "Returns the status, the date of the closing price and its source, or a status of failed with the reason."
+)
+READ_STATEMENT_AS_FILED = (
+    "Shows one financial statement of a collected company line by line, exactly as its annual report presents it.\n"
+    "Returns the rows; each has position and depth (the line's order and indentation), label (the company's own "
+    "wording), concept (the tag, used when proposing a mapping), is_total, negated (the company shows the line with "
+    "its sign flipped; value is as tagged), value, and assigned_to (the line item it feeds, or null).\n"
+    "The rows are empty when that company and fiscal year have not been collected."
+)
+PROPOSE_MAPPING = (
+    "Tests a proposed source for a line item against the filed statements and, if every check passes, saves it and "
+    "recomputes the company's figures.\n"
+    "Returns whether it was accepted and the resulting values keyed by fiscal year.\n"
+    "A refused proposal stores nothing and returns the reasons, with the arithmetic of any failed check, and empty "
+    "values."
+)
+RECORD_TEXT_FIGURE = (
+    "Records a figure quoted from a saved document, such as guidance in a press release, after checking that the "
+    "passage, the number and its scale appear in the document.\n"
+    "Recording the same name and period again replaces the earlier figure.\n"
+    "Returns whether it was stored, the reason it was refused, and the stored value with its scale applied."
+)
+READ_DATA = (
+    "Reads stored rows from one table of the subject's database, optionally narrowed to one company and to column "
+    "values.\n"
+    "Returns the rows of the requested page, the total number of matching rows, and whether more rows follow the "
+    "page."
+)
+
+SUBJECT = "The ticker being researched, such as NKE. Its database receives the data and is the one read."
+COMPANY = "The company to work on: the same ticker as subject, or one of its peers, such as LULU."
+FISCAL_YEAR = "A fiscal year as a whole number, such as 2025."
+STATEMENT = f"Which statement to show: one of {', '.join(read.STATEMENT_TABLES)}."
+LINE_ITEM = f"The line item to fill: one of {', '.join(mappings.MAPPABLE_LINE_ITEMS)}."
+EXPRESSION = (
+    "The concept values from read_statement_as_filed that make up the line item: one concept such as "
+    "us-gaap:GrossProfit, or concepts joined by + and -. Never a number."
+)
+FISCAL_YEAR_FROM = "The first fiscal year the mapping covers, or null for every year up to fiscal_year_to."
+FISCAL_YEAR_TO = "The last fiscal year the mapping covers, or null for every year from fiscal_year_from."
+FIGURE_NAME = "A short name for the figure, such as revenue_guidance."
+PERIOD = (
+    "The period the figure is for, written as FY2026 or FY2026 Q4. The figure is identified by its name "
+    "and period together, so use the same spelling each time."
+)
+NUMBER_AS_WRITTEN = (
+    "The number exactly as the document writes it, such as 12.5, 11,697 or (0.14), without the scale word."
+)
+SCALE = (
+    f"The scale the document gives the number in: one of {', '.join(text_figures.SCALES)}. "
+    "Use units for percentages and per-share figures."
+)
+UNIT = f"The figure's unit: one of {', '.join(text_figures.UNITS)}."
+DOCUMENT = (
+    "The path of a saved document under the subject's folder, as collect_documents reports it, "
+    "such as tickers/NKE/.raw/documents/NKE/press-release-2026-06-30.md."
+)
+PASSAGE = "The sentence or table row containing the number, copied word for word from the document."
+SCALE_PASSAGE = (
+    "A table heading copied from the document that states the scale, such as (Dollars in millions), "
+    "when the passage itself does not; otherwise null."
+)
+TABLE = f"The table to read; one of {'; '.join(TABLE_CONTENTS)}."
+TICKER_FILTER = (
+    "Only rows for this company, the subject or a peer; null for every company in the database. "
+    "This is the usual way to pick one company."
+)
+USEFUL_FILTER_COLUMNS = (
+    "The most useful: line_item (such as revenue), fiscal_year (such as 2025), period_type (FY, Q or TTM), "
+    "status (resolved, computed, unmapped or mismatch) and metric."
+)
+FILTERS = (
+    "Only rows whose columns equal these values; column names are the keys of the rows returned, and a "
+    f"null value matches an empty column. {USEFUL_FILTER_COLUMNS}"
+)
+QUERY_FILTERS = (
+    "Any other query parameter keeps only rows whose column of that name equals its value; column names are the "
+    f"keys of the rows returned. {USEFUL_FILTER_COLUMNS}"
+)
+LIMIT = f"The most rows to return, from 1 to {read.MAXIMUM_ROWS}; larger values return {read.MAXIMUM_ROWS}."
+OFFSET = "How many matching rows to skip before the first one returned."

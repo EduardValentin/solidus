@@ -1,0 +1,119 @@
+import logging
+from collections.abc import Callable
+from typing import Annotated, Any
+
+from fastapi import FastAPI, Path, Query, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+from research_data.interfaces import descriptions
+from research_data.interfaces.serial import use_case_lock
+from research_data.store.sqlite_store import UnknownTable
+from research_data.usecases import collect_company as company
+from research_data.usecases import documents, mappings, prices, read, text_figures
+from research_data.usecases.context import ServiceContext
+
+logger = logging.getLogger(__name__)
+
+TITLE = "research-data"
+COMPANY_PATH = "/subjects/{subject}/companies/{ticker}"
+PAGING_PARAMETERS = {"ticker", "limit", "offset"}
+
+Result = dict[str, Any]
+
+Subject = Annotated[str, Path(description=descriptions.SUBJECT)]
+Company = Annotated[str, Path(description=descriptions.COMPANY)]
+
+
+class MappingProposal(BaseModel):
+    line_item: str = Field(description=descriptions.LINE_ITEM)
+    expression: str = Field(description=descriptions.EXPRESSION)
+    fiscal_year_from: int | None = Field(default=None, description=descriptions.FISCAL_YEAR_FROM)
+    fiscal_year_to: int | None = Field(default=None, description=descriptions.FISCAL_YEAR_TO)
+
+
+class QuotedFigure(BaseModel):
+    name: str = Field(description=descriptions.FIGURE_NAME)
+    period: str = Field(description=descriptions.PERIOD)
+    number_as_written: str = Field(description=descriptions.NUMBER_AS_WRITTEN)
+    scale: str = Field(description=descriptions.SCALE)
+    unit: str = Field(description=descriptions.UNIT)
+    document: str = Field(description=descriptions.DOCUMENT)
+    passage: str = Field(description=descriptions.PASSAGE)
+    scale_passage: str | None = Field(default=None, description=descriptions.SCALE_PASSAGE)
+
+
+def _described(description: str) -> dict[str, str]:
+    return {"summary": description.split("\n", 1)[0], "description": description}
+
+
+def build_app(context: ServiceContext) -> FastAPI:
+    app = FastAPI(title=TITLE)
+
+    @app.get("/health", summary="Says whether the service is running.")
+    def health() -> Result:
+        return {"status": "ok"}
+
+    @app.post(f"{COMPANY_PATH}/collect", **_described(descriptions.COLLECT_COMPANY))
+    def collect_company(subject: Subject, ticker: Company) -> Result:
+        return _answer("collect_company", lambda: company.collect_company(
+            context, subject=subject, ticker=ticker).to_dict())
+
+    @app.post(f"{COMPANY_PATH}/documents/collect", **_described(descriptions.COLLECT_DOCUMENTS))
+    def collect_documents(subject: Subject, ticker: Company) -> Result:
+        return _answer("collect_documents", lambda: documents.collect_documents(
+            context, subject=subject, ticker=ticker).to_dict())
+
+    @app.post(f"{COMPANY_PATH}/price/collect", **_described(descriptions.COLLECT_PRICE))
+    def collect_price(subject: Subject, ticker: Company) -> Result:
+        return _answer("collect_price", lambda: prices.collect_price(context, subject=subject, ticker=ticker))
+
+    @app.get(f"{COMPANY_PATH}/statements/{{statement}}/{{fiscal_year}}/as-filed",
+             **_described(descriptions.READ_STATEMENT_AS_FILED))
+    def read_statement_as_filed(
+        subject: Subject,
+        ticker: Company,
+        statement: Annotated[str, Path(description=descriptions.STATEMENT)],
+        fiscal_year: Annotated[int, Path(description=descriptions.FISCAL_YEAR)],
+    ) -> Result:
+        return _answer("read_statement_as_filed", lambda: {"rows": read.read_statement_as_filed(
+            context, subject=subject, ticker=ticker, statement=statement, fiscal_year=fiscal_year)})
+
+    @app.post(f"{COMPANY_PATH}/mappings", **_described(descriptions.PROPOSE_MAPPING))
+    def propose_mapping(subject: Subject, ticker: Company, proposal: MappingProposal) -> Result:
+        return _answer("propose_mapping", lambda: mappings.propose_mapping(
+            context, subject=subject, ticker=ticker, **proposal.model_dump()).to_dict())
+
+    @app.post(f"{COMPANY_PATH}/text-figures", **_described(descriptions.RECORD_TEXT_FIGURE))
+    def record_text_figure(subject: Subject, ticker: Company, figure: QuotedFigure) -> Result:
+        return _answer("record_text_figure", lambda: text_figures.record_text_figure(
+            context, subject=subject, ticker=ticker, **figure.model_dump()))
+
+    @app.get("/subjects/{subject}/tables/{table}", summary=descriptions.READ_DATA.split("\n", 1)[0],
+             description=f"{descriptions.READ_DATA}\n{descriptions.QUERY_FILTERS}")
+    def read_data(
+        request: Request,
+        subject: Subject,
+        table: Annotated[str, Path(description=descriptions.TABLE)],
+        ticker: Annotated[str | None, Query(description=descriptions.TICKER_FILTER)] = None,
+        limit: Annotated[int, Query(description=descriptions.LIMIT)] = read.DEFAULT_ROWS,
+        offset: Annotated[int, Query(description=descriptions.OFFSET)] = 0,
+    ) -> Result:
+        filters = {name: value for name, value in request.query_params.items() if name not in PAGING_PARAMETERS}
+        return _answer("read_data", lambda: read.read_page(
+            context, subject=subject, table=table, ticker=ticker, filters=filters, limit=limit, offset=offset))
+
+    return app
+
+
+def _answer(operation: str, call: Callable[[], Result]) -> Result | JSONResponse:
+    try:
+        with use_case_lock:
+            return call()
+    except UnknownTable as error:
+        return JSONResponse({"error": str(error)}, status_code=404)
+    except ValueError as error:
+        return JSONResponse({"error": str(error)}, status_code=400)
+    except Exception as error:
+        logger.exception("the %s operation failed", operation)
+        return JSONResponse({"error": f"internal error: {type(error).__name__}: {error}"}, status_code=500)

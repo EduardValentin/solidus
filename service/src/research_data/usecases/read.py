@@ -13,6 +13,18 @@ STATEMENT_TABLES = {"income": "income_statement", "balance": "balance_sheet", "c
 BALANCE = "balance"
 FOUND_STATUSES = ("resolved", "computed")
 REGISTRY_ORDER = list(REGISTRY)
+DEFAULT_ROWS = 200
+MAXIMUM_ROWS = 1000
+
+
+def read_page(
+    context: ServiceContext, *, subject: str, table: str, ticker: str | None = None,
+    filters: Mapping[str, object] | None = None, limit: int = DEFAULT_ROWS, offset: int = 0,
+) -> dict:
+    rows = read_data(context, subject=subject, table=table, ticker=ticker, filters=filters)
+    start = max(offset, 0)
+    shown = rows[start:start + min(max(limit, 1), MAXIMUM_ROWS)]
+    return {"table": table, "rows": shown, "row_count": len(rows), "truncated": start + len(shown) < len(rows)}
 
 
 def read_data(
