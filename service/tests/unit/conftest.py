@@ -1,15 +1,19 @@
+import shutil
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
 
+from fakes import FakePriceSource, FakeSecSource
 from research_data.aggregate.annual import AnnualFacts
 from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
 from research_data.domain.records import Fact, FiledRow, InstanceFact, LineItemValue, Period
 from research_data.parse.filing_index import parse_summary
 from research_data.parse.xbrl_instance import parse_instance
 from research_data.parse.xbrl_linkbases import parse_calculation, parse_label_roles, parse_labels, parse_presentation
+from research_data.usecases.collect_company import collect_company
+from research_data.usecases.context import ServiceContext
 
 MINI = Path(__file__).parent.parent / "fixtures" / "xbrl" / "mini"
 
@@ -159,3 +163,36 @@ SEC_FIXTURES = Path(__file__).parent.parent / "fixtures" / "sec"
 @pytest.fixture
 def form4_xml() -> bytes:
     return (SEC_FIXTURES / "mini" / "0000000000-26-000013" / "wk-form4_1.xml").read_bytes()
+
+
+FIXTURES = Path(__file__).parent.parent / "fixtures"
+COLLECTED_AT = datetime(2026, 11, 19, 12, 0, tzinfo=UTC)
+
+
+def _context(tmp_path: Path, sec_fixtures: Path, years: int) -> ServiceContext:
+    return ServiceContext(tmp_path / "workspace", FakeSecSource(sec_fixtures), FakePriceSource(), years,
+                          lambda: COLLECTED_AT)
+
+
+@pytest.fixture
+def mini_sec(tmp_path) -> Path:
+    folder = tmp_path / "sec"
+    shutil.copytree(FIXTURES / "sec" / "mini", folder)
+    shutil.copytree(FIXTURES / "xbrl" / "mini", folder / MINI_ACCESSION, dirs_exist_ok=True)
+    return folder
+
+
+@pytest.fixture
+def context_mini(tmp_path, mini_sec) -> ServiceContext:
+    return _context(tmp_path, mini_sec, years=10)
+
+
+@pytest.fixture
+def context_nike(tmp_path) -> ServiceContext:
+    return _context(tmp_path, FIXTURES / "sec" / "nke-fy2026", years=1)
+
+
+@pytest.fixture
+def collected_mini(context_mini) -> ServiceContext:
+    collect_company(context_mini, subject="MINI", ticker="MINI")
+    return context_mini

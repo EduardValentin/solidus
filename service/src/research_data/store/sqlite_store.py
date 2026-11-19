@@ -46,6 +46,7 @@ _SOURCES = {
     "facts": ("fact", ("ticker", "concept", "period_end", "filed", "period_start", "unit", "accession", "value")),
     "splits": ("split", ("ticker", "date")),
 }
+TABLES = tuple(_SOURCES)
 
 
 class UnknownTable(ValueError):

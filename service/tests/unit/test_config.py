@@ -3,9 +3,8 @@ import pytest
 from research_data import config
 
 
-def test_database_path_is_per_subject(monkeypatch, tmp_path):
+def test_cache_and_documents_live_under_the_workspace(monkeypatch, tmp_path):
     monkeypatch.setenv("RESEARCH_WORKSPACE", str(tmp_path))
-    assert config.database_path("NKE") == tmp_path / "tickers" / "NKE" / "NKE.sqlite"
     assert config.sec_cache_dir() == tmp_path / ".raw" / "sec"
     assert config.documents_dir("NKE") == tmp_path / "tickers" / "NKE" / ".raw" / "documents"
 

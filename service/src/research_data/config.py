@@ -27,10 +27,6 @@ def ticker_dir(subject: str) -> Path:
     return workspace_root() / "tickers" / subject
 
 
-def database_path(subject: str) -> Path:
-    return ticker_dir(subject) / f"{subject}.sqlite"
-
-
 def sec_cache_dir() -> Path:
     return workspace_root() / ".raw" / "sec"
 
