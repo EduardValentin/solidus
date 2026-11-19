@@ -1,0 +1,166 @@
+from contextlib import closing
+
+import pytest
+
+from research_data.usecases.text_figures import record_text_figure
+
+DOCUMENT = "tickers/NKE/.raw/documents/NKE/press-release-2026-06-30.md"
+GUIDANCE = "We expect full-year revenue of approximately $12.5 billion."
+TEXT = f"""NIKE, Inc. Reports Fiscal 2026 Fourth Quarter Results
+
+Revenues rose 3 percent to $11,697 million. Diluted loss per share was (0.14) dollars.
+{GUIDANCE} Gross margin is expected to reach 42.5 percent.
+Other revenue was $112.5 million and royalties $12.55 million.
+"""
+NBSP_TEXT = "Outlook: We expect full-year\nrevenue of approximately  $12.5\r\n billion. More text follows.\n"
+
+
+def record(context, **overrides):
+    arguments = {"subject": "NKE", "ticker": "NKE", "name": "revenue_guidance", "period": "FY2027",
+                 "number_as_written": "12.5", "scale": "billions", "unit": "USD", "document": DOCUMENT,
+                 "passage": GUIDANCE} | overrides
+    return record_text_figure(context, **arguments)
+
+
+def write_document(context, text, path=DOCUMENT):
+    file = context.workspace / path
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(text, encoding="utf-8")
+    return file
+
+
+def stored_figures(context):
+    with closing(context.store("NKE")) as store:
+        return store.rows("text_figures", "NKE")
+
+
+def refused(reason):
+    return {"stored": False, "reason": reason, "value": None}
+
+
+@pytest.fixture
+def context_with_document(context_mini):
+    write_document(context_mini, TEXT)
+    return context_mini
+
+
+@pytest.fixture
+def context_with_nbsp_document(context_mini):
+    write_document(context_mini, NBSP_TEXT)
+    return context_mini
+
+
+def test_a_quoted_figure_is_stored_with_the_value_computed_from_the_text(context_with_document):
+    result = record(context_with_document, number_as_written="12.5", scale="billions", unit="USD",
+                    passage="We expect full-year revenue of approximately $12.5 billion.")
+    assert result == {"stored": True, "reason": None, "value": 12_500_000_000.0}
+
+
+def test_a_passage_that_is_not_in_the_document_is_refused(context_with_document):
+    result = record(context_with_document, number_as_written="12.5", scale="billions", unit="USD",
+                    passage="We expect full-year revenue of approximately $12.5 billion next year.")
+    assert result["stored"] is False and result["reason"] == "the passage is not in the document"
+
+
+def test_a_number_that_is_not_in_the_passage_is_refused(context_with_document):
+    result = record(context_with_document, number_as_written="13.5", scale="billions", unit="USD",
+                    passage="We expect full-year revenue of approximately $12.5 billion.")
+    assert result["reason"] == "13.5 does not appear in the passage"
+
+
+def test_whitespace_differences_do_not_block_a_match(context_with_nbsp_document):
+    assert record(context_with_nbsp_document, number_as_written="12.5", scale="billions", unit="USD",
+                  passage="revenue of approximately $12.5 billion")["stored"] is True
+
+
+def test_a_document_outside_the_raw_folder_is_refused(context_with_document):
+    assert record(context_with_document, document="../../../etc/passwd", number_as_written="1",
+                  scale="units", unit="count", passage="1")["reason"] == "the document is not under the raw folder"
+
+
+def test_the_stored_figure_keeps_the_passage_and_document_as_given(context_with_document):
+    record(context_with_document, ticker="nke")
+    assert stored_figures(context_with_document) == [{
+        "ticker": "NKE", "name": "revenue_guidance", "period": "FY2027", "value": 12_500_000_000.0,
+        "unit": "USD", "document": DOCUMENT, "passage": GUIDANCE}]
+
+
+@pytest.mark.parametrize("overrides, reason", [
+    ({"subject": "NKE!"}, "NKE! is not a valid ticker symbol"),
+    ({"ticker": ""}, " is not a valid ticker symbol"),
+    ({"scale": "hundreds"}, "scale must be one of units, thousands, millions, billions"),
+    ({"unit": "EUR"}, "unit must be one of USD, USD per share, percent, count"),
+    ({"name": "  "}, "name and period are required"),
+    ({"period": ""}, "name and period are required"),
+    ({"document": "tickers/NKE/notes.md"}, "the document is not under the raw folder"),
+    ({"document": "tickers/AAPL/.raw/documents/AAPL/press-release.md"}, "the document is not under the raw folder"),
+    ({"document": "tickers/NKE/.raw/../THESIS.md"}, "the document is not under the raw folder"),
+    ({"document": "tickers/NKE/.raw/documents/NKE/missing.md"}, "the document does not exist"),
+    ({"document": "tickers/NKE/.raw/documents/NKE"}, "the document does not exist"),
+    ({"number_as_written": "12.5bn"}, "12.5bn is not a number"),
+    ({"number_as_written": "1,23"}, "1,23 is not a number"),
+    ({"number_as_written": "(12.5"}, "(12.5 is not a number"),
+    ({"number_as_written": ""}, " is not a number"),
+    ({"number_as_written": "3", "passage": "rose 3 percent"}, "the passage is too short to verify"),
+    ({"passage": "we expect full-year revenue of approximately $12.5 billion."}, "the passage is not in the document"),
+    ({"number_as_written": "12"}, "12 does not appear in the passage"),
+])
+def test_each_refusal_gives_its_reason_and_stores_nothing(context_with_document, overrides, reason):
+    assert record(context_with_document, **overrides) == refused(reason)
+    assert not context_with_document.database_path("NKE").exists()
+
+
+def test_an_absolute_path_is_refused(context_with_document):
+    absolute = str(context_with_document.workspace / DOCUMENT)
+    assert record(context_with_document, document=absolute) == refused("the document is not under the raw folder")
+
+
+def test_a_symlink_that_leaves_the_raw_folder_is_refused(context_with_document, tmp_path):
+    outside = tmp_path / "outside.md"
+    outside.write_text(TEXT, encoding="utf-8")
+    link = context_with_document.workspace / "tickers/NKE/.raw/documents/NKE/link.md"
+    link.symlink_to(outside)
+    assert record(context_with_document, document="tickers/NKE/.raw/documents/NKE/link.md") == refused(
+        "the document is not under the raw folder")
+
+
+@pytest.mark.parametrize("passage", [
+    "Other revenue was $112.5 million and royalties",
+    "and royalties $12.55 million.",
+])
+def test_a_number_inside_a_longer_number_does_not_match(context_with_document, passage):
+    assert record(context_with_document, scale="millions", passage=passage) == refused(
+        "12.5 does not appear in the passage")
+
+
+def test_a_parenthesised_negative_is_stored_negative(context_with_document):
+    result = record(context_with_document, name="diluted_eps", period="Q4 FY2026", number_as_written="(0.14)",
+                    scale="units", unit="USD per share", passage="Diluted loss per share was (0.14) dollars.")
+    assert result == {"stored": True, "reason": None, "value": -0.14}
+
+
+def test_a_number_with_thousands_commas_is_parsed(context_with_document):
+    result = record(context_with_document, name="revenue", period="Q4 FY2026", number_as_written="11,697",
+                    scale="millions", passage="Revenues rose 3 percent to $11,697 million.")
+    assert result == {"stored": True, "reason": None, "value": 11_697_000_000.0}
+
+
+def test_a_percent_figure_is_stored_in_percent(context_with_document):
+    result = record(context_with_document, name="gross_margin_guidance", number_as_written="42.5", scale="units",
+                    unit="percent", passage="Gross margin is expected to reach 42.5 percent.")
+    assert result == {"stored": True, "reason": None, "value": 42.5}
+    assert stored_figures(context_with_document)[0]["unit"] == "percent"
+
+
+def test_recording_the_same_figure_again_replaces_it(context_with_document):
+    record(context_with_document)
+    record(context_with_document, number_as_written="11,697", scale="millions",
+           passage="Revenues rose 3 percent to $11,697 million.")
+    figures = stored_figures(context_with_document)
+    assert [(f["name"], f["period"], f["value"]) for f in figures] == [
+        ("revenue_guidance", "FY2027", 11_697_000_000.0)]
+
+
+def test_a_transcript_saved_directly_under_the_raw_folder_is_accepted(context_mini):
+    write_document(context_mini, f"Operator: Welcome. CFO: {GUIDANCE}\n", "tickers/NKE/.raw/q4-fy2026-call.txt")
+    assert record(context_mini, document="tickers/NKE/.raw/q4-fy2026-call.txt")["stored"] is True
