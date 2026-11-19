@@ -2,6 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from research_data.aggregate.annual import fiscal_year_of
 from research_data.aggregate.quarterly import quarterly_values, trailing_twelve_months
 from research_data.domain.records import Fact, LineItemValue, Period
 
@@ -298,3 +299,53 @@ def test_trailing_diluted_shares_need_the_quarter_end_before_the_window_to_weigh
               for n, end in QUARTER_ENDS_2025]
     result = by_item(trailing_twelve_months(shares, []))["diluted_shares"]
     assert (result.value, result.status) == (None, "unmapped")
+
+
+def fiscal_calendar(year_ends: tuple[str, ...], quarter_ends: tuple[str, ...]) -> list[Fact]:
+    years = [fact(REVENUE, str(day(end) - timedelta(days=363)), end, 1.0, form="10-K") for end in year_ends]
+    return [*years, *(fact(CASH, None, end, 1.0) for end in (*year_ends, *quarter_ends))]
+
+
+def labels(facts: list[Fact], reference: str) -> list[tuple[date, int, int]]:
+    return [(v.period_end, v.fiscal_year, v.fiscal_quarter)
+            for v in values_for(facts, "cash", reference=day(reference))]
+
+
+def test_a_twelve_twelve_twelve_sixteen_week_calendar_numbers_every_quarter():
+    facts = fiscal_calendar(("2024-09-01", "2025-08-31"), ("2024-11-24", "2025-02-16", "2025-05-11"))
+    assert labels(facts, "2025-08-31")[1:] == [
+        (day("2024-11-24"), 2025, 1), (day("2025-02-16"), 2025, 2),
+        (day("2025-05-11"), 2025, 3), (day("2025-08-31"), 2025, 4),
+    ]
+
+
+def test_a_sixteen_week_first_quarter_calendar_numbers_every_quarter():
+    facts = fiscal_calendar(("2024-02-03", "2025-02-01"), ("2024-05-25", "2024-08-17", "2024-11-09"))
+    year = fiscal_year_of(day("2025-02-01"), day("2025-02-01"))
+    assert labels(facts, "2025-02-01")[1:] == [
+        (day("2024-05-25"), year, 1), (day("2024-08-17"), year, 2),
+        (day("2024-11-09"), year, 3), (day("2025-02-01"), year, 4),
+    ]
+
+
+def test_quarters_of_a_53_week_year_belong_to_that_year():
+    facts = fiscal_calendar(("2022-09-24", "2023-09-30"), ("2022-12-31", "2023-04-01", "2023-07-01"))
+    assert labels(facts, "2023-09-30")[1:] == [
+        (day("2022-12-31"), 2023, 1), (day("2023-04-01"), 2023, 2),
+        (day("2023-07-01"), 2023, 3), (day("2023-09-30"), 2023, 4),
+    ]
+
+
+def test_a_quarter_after_the_last_filed_year_end_opens_the_next_fiscal_year():
+    facts = fiscal_calendar(("2026-05-31",), ("2026-08-31",))
+    assert labels(facts, "2026-05-31") == [(day("2026-05-31"), 2026, 4), (day("2026-08-31"), 2027, 1)]
+
+
+def test_trailing_twelve_months_spans_uneven_quarters():
+    standalone = (("2024-09-02", "2024-11-24"), ("2024-11-25", "2025-02-16"), ("2025-02-17", "2025-05-11"))
+    facts = [*(fact(REVENUE, start, end, 60.0) for start, end in standalone),
+             fact(REVENUE, "2024-09-02", "2025-08-31", 260.0, form="10-K"),
+             fact(REVENUE, "2023-09-04", "2024-09-01", 200.0, form="10-K")]
+    quarters = quarterly_values(facts=facts, expressions_by_item={"revenue": REVENUE}, reference=day("2025-08-31"))
+    revenue = by_item(trailing_twelve_months(quarters, []))["revenue"]
+    assert (revenue.value, revenue.status) == (260.0, "computed")

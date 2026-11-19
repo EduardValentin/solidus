@@ -1,3 +1,4 @@
+import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
@@ -149,13 +150,24 @@ def _value_rule(line_item: str) -> ConceptValue:
     return _flow_value
 
 
-def _label(end: date, reference: date) -> _Quarter | None:
-    for quarters_to_year_end in range(4):
-        year_end = end + timedelta(days=round(quarters_to_year_end * DAYS_PER_QUARTER))
-        fiscal_year = fiscal_year_of(year_end, reference)
-        if fiscal_year is not None:
-            return _Quarter(fiscal_year, 4 - quarters_to_year_end, end)
-    return None
+def _following_year_end(end: date, year_ends: list[date], reference: date) -> date:
+    filed = next((year_end for year_end in year_ends if year_end > end), None)
+    if filed is not None and (filed - end).days < DAYS_PER_YEAR:
+        return filed
+    years_ahead = math.ceil((end - reference).days / DAYS_PER_YEAR)
+    return reference + timedelta(days=round(years_ahead * DAYS_PER_YEAR))
+
+
+def _label(end: date, year_ends: list[date], reference: date) -> _Quarter | None:
+    fiscal_year = fiscal_year_of(end, reference)
+    if fiscal_year is not None:
+        return _Quarter(fiscal_year, 4, end)
+    year_end = _following_year_end(end, year_ends, reference)
+    fiscal_year = fiscal_year_of(year_end, reference)
+    number = 4 - round((year_end - end).days / DAYS_PER_QUARTER)
+    if fiscal_year is None or not 1 <= number <= 3:
+        return None
+    return _Quarter(fiscal_year, number, end)
 
 
 def _marks_quarter_end(fact: Fact) -> bool:
@@ -164,9 +176,17 @@ def _marks_quarter_end(fact: Fact) -> bool:
     )
 
 
+def _filed_year_ends(facts: Sequence[Fact], reference: date) -> list[date]:
+    return sorted({
+        f.period.end for f in facts
+        if f.form == ANNUAL_REPORT_FORM and is_annual(f.period) and fiscal_year_of(f.period.end, reference) is not None
+    })
+
+
 def _quarter_ends(facts: Sequence[Fact], reference: date) -> list[_Quarter]:
+    year_ends = _filed_year_ends(facts, reference)
     ends = sorted({f.period.end for f in facts if _marks_quarter_end(f)})
-    return [quarter for end in ends if (quarter := _label(end, reference)) is not None]
+    return [quarter for end in ends if (quarter := _label(end, year_ends, reference)) is not None]
 
 
 def _quarter_value(line_item: str, expression: str, quarter: _Quarter, figures: dict[str, float]) -> LineItemValue:
