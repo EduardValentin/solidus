@@ -41,6 +41,16 @@ class FakeSecSource:
         raise SecUnavailable(404, name)
 
 
+def edit_recent_filings(fixtures: Path, *, drop: tuple[str, ...] = (), add: tuple[dict, ...] = ()) -> None:
+    path = fixtures / "submissions.json"
+    submissions = json.loads(path.read_text())
+    recent = submissions["filings"]["recent"]
+    kept = [i for i, accession in enumerate(recent["accessionNumber"]) if accession not in drop]
+    for column, values in recent.items():
+        recent[column] = [values[i] for i in kept] + [filing[column] for filing in add]
+    path.write_text(json.dumps(submissions))
+
+
 class FakePriceSource:
     def __init__(self, close: float = 100.0, as_of: date = date(2026, 11, 18),
                  splits: tuple[Split, ...] = ()) -> None:

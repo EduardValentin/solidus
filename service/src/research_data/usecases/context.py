@@ -23,3 +23,6 @@ class ServiceContext:
 
     def store(self, subject: str) -> SqliteStore:
         return SqliteStore(self.database_path(subject))
+
+    def documents_dir(self, subject: str, ticker: str) -> Path:
+        return self.workspace / "tickers" / ticker_symbol(subject) / ".raw" / "documents" / ticker_symbol(ticker)

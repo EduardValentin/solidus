@@ -1,7 +1,19 @@
+from pathlib import Path
+
 import pytest
 
-from research_data.parse.filing_index import NoStructuredData, locate_files, parse_summary
+from research_data.parse.filing_index import (
+    FilingDocument,
+    NoStructuredData,
+    locate_files,
+    parse_document_list,
+    parse_summary,
+)
 from research_data.parse.sec_json import MalformedPayload
+
+
+INDEX_HTML = (Path(__file__).parent.parent.parent / "fixtures" / "documents"
+              / "0000320187-26-000076-index.html").read_bytes()
 
 
 def _index(*names):
@@ -64,3 +76,21 @@ def test_an_index_entry_without_a_name_is_malformed():
     index = {"directory": {"item": [{"name": "a_htm.xml"}, {"type": "text.gif"}]}}
     with pytest.raises(MalformedPayload, match="filing index payload is missing name"):
         locate_files(index)
+
+
+def test_press_release_exhibit_is_found_by_type():
+    documents = parse_document_list(INDEX_HTML)
+    assert next(d.name for d in documents if d.type == "EX-99.1") == "q4fy26exhibit991er.htm"
+
+
+def test_every_listed_document_is_read_with_its_description():
+    documents = parse_document_list(INDEX_HTML)
+    assert documents[0] == FilingDocument("nke-20260630.htm", "8-K", "8-K")
+    assert FilingDocument("nke-20260630_lab.xml", "EX-101.LAB", "XBRL TAXONOMY EXTENSION LABEL LINKBASE DOCUMENT") \
+        in documents
+    assert FilingDocument("0000320187-26-000076.txt", "", "Complete submission text file") in documents
+    assert len(documents) == 9
+
+
+def test_a_page_without_a_document_table_lists_nothing():
+    assert parse_document_list(b"<html><body><p>Not found</p></body></html>") == []

@@ -151,3 +151,11 @@ def mini_values_with_operating_income(mini_annual, mini_filed) -> list[LineItemV
 @pytest.fixture
 def mini_filed_without_calculation(mini_inputs) -> dict[int, FiledStatements]:
     return {2025: build_filed_statements(**{**mini_inputs, "calculation": []})}
+
+
+SEC_FIXTURES = Path(__file__).parent.parent / "fixtures" / "sec"
+
+
+@pytest.fixture
+def form4_xml() -> bytes:
+    return (SEC_FIXTURES / "mini" / "0000000000-26-000013" / "wk-form4_1.xml").read_bytes()

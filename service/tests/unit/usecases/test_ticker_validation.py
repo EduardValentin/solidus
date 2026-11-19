@@ -4,6 +4,7 @@ import pytest
 
 from research_data.domain.tickers import InvalidTicker
 from research_data.usecases.collect_company import collect_company
+from research_data.usecases.documents import collect_documents
 from research_data.usecases.mappings import ProposalResult, propose_mapping
 from research_data.usecases.read import read_data, read_statement_as_filed
 
@@ -22,6 +23,16 @@ def test_collect_company_refuses_an_invalid_symbol(context_mini, text, role):
     names = {"subject": "MINI", "ticker": "MINI", role: text}
     receipt = collect_company(context_mini, **names)
     assert receipt.status == "failed" and receipt.reason == f"{text} is not a valid ticker symbol"
+    assert_nothing_created(context_mini)
+
+
+@pytest.mark.parametrize("text", INVALID)
+@pytest.mark.parametrize("role", ["subject", "ticker"])
+def test_collect_documents_refuses_an_invalid_symbol(context_mini, text, role):
+    names = {"subject": "MINI", "ticker": "MINI", role: text}
+    receipt = collect_documents(context_mini, **names)
+    assert receipt.status == "failed" and receipt.reason == f"{text} is not a valid ticker symbol"
+    assert receipt.written == [] and receipt.missing == []
     assert_nothing_created(context_mini)
 
 
@@ -51,4 +62,8 @@ def test_the_context_refuses_an_invalid_subject(context_mini, text):
         context_mini.database_path(text)
     with pytest.raises(InvalidTicker):
         context_mini.store(text)
+    with pytest.raises(InvalidTicker):
+        context_mini.documents_dir(text, "MINI")
+    with pytest.raises(InvalidTicker):
+        context_mini.documents_dir("MINI", text)
     assert_nothing_created(context_mini)

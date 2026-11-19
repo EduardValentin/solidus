@@ -1,10 +1,15 @@
 from dataclasses import dataclass
 
+from lxml import etree
+from lxml import html as lxml_html
+
 from research_data.parse.sec_json import MalformedPayload
 from research_data.parse.xbrl_instance import parse_xml
 
 LINK_SUFFIXES = ("_cal.xml", "_def.xml", "_lab.xml", "_pre.xml")
 NOT_INSTANCES = {"FilingSummary.xml", "defnref.xml"}
+DOCUMENT_TABLE_CLASS = "tableFile"
+DOCUMENT_COLUMNS = ("Document", "Type", "Description")
 
 
 class NoStructuredData(LookupError):
@@ -18,6 +23,13 @@ class FilingFiles:
     calculation: str | None
     labels: str
     summary: str
+
+
+@dataclass(frozen=True)
+class FilingDocument:
+    name: str
+    type: str
+    description: str
 
 
 @dataclass(frozen=True)
@@ -72,3 +84,42 @@ def parse_summary(xml: bytes) -> list[StatementRef]:
         for report in parse_xml(xml).iter("Report")
         if report.findtext("MenuCategory") == "Statements"
     ]
+
+
+def parse_document_list(index_html: bytes) -> list[FilingDocument]:
+    """<accession>-index.html: tables of class tableFile, a header row then one row per document.
+    Document: the file name, as link text; an inline XBRL document adds an iXBRL marker after the link
+    Type: the document type, such as 8-K or EX-99.1; blank for the complete submission text file
+    Description: free text, often blank
+    (Seq and Size are not read)
+    """
+    try:
+        page = lxml_html.document_fromstring(index_html)
+    except etree.ParserError:
+        raise MalformedPayload("filing index page is empty") from None
+    return [document for table in page.find_class(DOCUMENT_TABLE_CLASS) for document in _documents(table)]
+
+
+def _documents(table: etree._Element) -> list[FilingDocument]:
+    header, *rows = table.iter("tr")
+    titles = [_cell_text(cell) for cell in header.iterchildren("th", "td")]
+    if any(column not in titles for column in DOCUMENT_COLUMNS):
+        raise MalformedPayload("filing index page has a document table without Document, Type and Description")
+    position = {column: titles.index(column) for column in DOCUMENT_COLUMNS}
+    documents = []
+    for row in rows:
+        cells = list(row.iterchildren("td"))
+        if len(cells) != len(titles):
+            raise MalformedPayload("filing index page has a document row of the wrong width")
+        document_cell = cells[position["Document"]]
+        link = document_cell.find(".//a")
+        documents.append(FilingDocument(
+            name=_cell_text(document_cell if link is None else link),
+            type=_cell_text(cells[position["Type"]]),
+            description=_cell_text(cells[position["Description"]]),
+        ))
+    return documents
+
+
+def _cell_text(element: etree._Element) -> str:
+    return " ".join(element.text_content().split())

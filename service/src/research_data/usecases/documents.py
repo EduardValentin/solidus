@@ -1,0 +1,207 @@
+import json
+import logging
+import re
+from collections.abc import Sequence
+from contextlib import closing
+from dataclasses import asdict, dataclass, field
+from datetime import date
+
+from research_data.aggregate.annual import fiscal_year_of
+from research_data.aggregate.risk_changes import risk_changes
+from research_data.domain.records import Filing, InsiderTransaction
+from research_data.domain.tickers import InvalidTicker, ticker_symbol
+from research_data.fetch.sec_http import SecUnavailable
+from research_data.parse.annual_report import split_annual_report
+from research_data.parse.filing_index import parse_document_list
+from research_data.parse.form4 import parse_form4
+from research_data.parse.html_text import html_to_text
+from research_data.parse.sec_json import MalformedPayload, UnknownTicker, find_company, older_pages, parse_filings
+from research_data.usecases.context import ServiceContext
+
+ANNUAL_REPORT_FORM = "10-K"
+ANNUAL_REPORTS_KEPT = 2
+SECTIONS = ("business", "risk_factors", "management_discussion", "market_risk")
+CURRENT_REPORT_FORM = "8-K"
+RESULTS_ITEM = "2.02"
+PRESS_RELEASE_TYPE = "EX-99.1"
+PRESS_RELEASE_YEARS = 2
+PROXY_FORM = "DEF 14A"
+OWNERSHIP_FORMS = frozenset({"4", "4/A"})
+INSIDER_YEARS = 1
+XSL_RENDERING = re.compile(r"^xsl[^/]*/")
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class DocumentReceipt:
+    status: str
+    written: list[dict]
+    missing: list[str]
+    reason: str | None = None
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class _Document:
+    kind: str
+    accession: str
+    period_end: date | None
+    path: str
+
+
+@dataclass
+class _Collected:
+    documents: list[_Document] = field(default_factory=list)
+    missing: list[str] = field(default_factory=list)
+    transactions: list[InsiderTransaction] = field(default_factory=list)
+
+
+def collect_documents(context: ServiceContext, *, subject: str, ticker: str) -> DocumentReceipt:
+    try:
+        subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
+    except InvalidTicker as error:
+        return _failed(str(error))
+    try:
+        collected = _Collector(context, subject, ticker).collect()
+    except UnknownTicker:
+        return _failed(f"{ticker} is not a ticker the SEC lists")
+    except (SecUnavailable, MalformedPayload) as error:
+        return _failed(str(error))
+    except Exception as error:
+        logger.exception("collecting documents for %s failed", ticker)
+        return _failed(f"internal error: {type(error).__name__}: {error}")
+    _store(context, subject, ticker, collected)
+    return DocumentReceipt(
+        status="complete_with_gaps" if collected.missing else "complete",
+        written=[
+            {"kind": document.kind, "path": document.path,
+             "period": None if document.period_end is None else document.period_end.isoformat()}
+            for document in collected.documents
+        ],
+        missing=collected.missing,
+    )
+
+
+def _failed(reason: str) -> DocumentReceipt:
+    return DocumentReceipt("failed", [], [], reason)
+
+
+def _store(context: ServiceContext, subject: str, ticker: str, collected: _Collected) -> None:
+    with closing(context.store(subject)) as store, store.transaction():
+        for document in collected.documents:
+            store.add_document(ticker, document.kind, document.accession, document.period_end, document.path)
+        store.replace_insider_transactions(ticker, collected.transactions)
+
+
+def _years_before(day: date, years: int) -> date:
+    try:
+        return day.replace(year=day.year - years)
+    except ValueError:
+        return day.replace(year=day.year - years, day=28)
+
+
+def _newest_first(filings: Sequence[Filing]) -> list[Filing]:
+    return sorted(filings, key=lambda filing: filing.filed, reverse=True)
+
+
+def _period_end(filing: Filing) -> date:
+    if filing.period_end is None:
+        raise MalformedPayload(f"submissions payload has no report date for annual report {filing.accession}")
+    return filing.period_end
+
+
+class _Collector:
+    def __init__(self, context: ServiceContext, subject: str, ticker: str) -> None:
+        self._context = context
+        self._sec = context.sec
+        self._ticker = ticker
+        self._folder = context.documents_dir(subject, ticker)
+        self._cik = ""
+        self._collected = _Collected()
+
+    def collect(self) -> _Collected:
+        self._cik, _ = find_company(self._sec.company_tickers(), self._ticker)
+        submissions = self._sec.submissions(self._cik)
+        filings = parse_filings(submissions)
+        latest_filed = max((filing.filed for filing in filings), default=self._context.now().date())
+        for page in older_pages(submissions, _years_before(latest_filed, PRESS_RELEASE_YEARS)):
+            filings.extend(parse_filings(self._sec.submissions_page(page)))
+        self._annual_reports(filings)
+        self._press_releases(filings, _years_before(latest_filed, PRESS_RELEASE_YEARS))
+        self._proxy_statement(filings)
+        self._insider_transactions(filings, _years_before(latest_filed, INSIDER_YEARS))
+        return self._collected
+
+    def _annual_reports(self, filings: Sequence[Filing]) -> None:
+        reports = _newest_first([f for f in filings if f.form == ANNUAL_REPORT_FORM])[:ANNUAL_REPORTS_KEPT]
+        if not reports:
+            self._collected.missing.append("annual report")
+        risk_factors = []
+        for report in reports:
+            period_end = _period_end(report)
+            year = fiscal_year_of(period_end, _period_end(reports[0])) or period_end.year
+            sections = split_annual_report(self._fetch(report, report.primary_document))
+            for section in SECTIONS:
+                if section not in sections:
+                    self._collected.missing.append(f"{section} of the {year} annual report")
+                    continue
+                self._write(f"annual_report_{section}", report, period_end,
+                            f"annual-report-{year}/{section}.md", sections[section] + "\n")
+            risk_factors.append(sections.get("risk_factors"))
+        if len(risk_factors) < ANNUAL_REPORTS_KEPT or None in risk_factors:
+            self._collected.missing.append("risk-factor changes")
+            return
+        current, previous = risk_factors
+        changes = json.dumps(risk_changes(previous, current), indent=2, ensure_ascii=False) + "\n"
+        self._write("risk_factor_changes", reports[0], reports[0].period_end, "risk-factor-changes.json", changes)
+
+    def _press_releases(self, filings: Sequence[Filing], since: date) -> None:
+        results = [
+            f for f in filings
+            if f.form == CURRENT_REPORT_FORM and RESULTS_ITEM in f.items.split(",") and f.filed > since
+        ]
+        for filing in _newest_first(results):
+            released = (filing.period_end or filing.filed).isoformat()
+            documents = parse_document_list(self._fetch(filing, f"{filing.accession}-index.html"))
+            exhibit = next((d for d in documents if d.type == PRESS_RELEASE_TYPE), None)
+            if exhibit is None:
+                self._collected.missing.append(f"press release for {released}")
+                continue
+            text = html_to_text(self._fetch(filing, exhibit.name))
+            self._write("press_release", filing, filing.period_end, f"press-release-{released}.md", text + "\n")
+
+    def _proxy_statement(self, filings: Sequence[Filing]) -> None:
+        proxies = _newest_first([f for f in filings if f.form == PROXY_FORM])
+        if not proxies:
+            self._collected.missing.append("proxy statement")
+            return
+        proxy = proxies[0]
+        text = html_to_text(self._fetch(proxy, proxy.primary_document))
+        self._write("proxy_statement", proxy, proxy.period_end, f"proxy-statement-{proxy.filed.isoformat()}.md",
+                    text + "\n")
+
+    def _insider_transactions(self, filings: Sequence[Filing], since: date) -> None:
+        unreadable = 0
+        for filing in filings:
+            if filing.form not in OWNERSHIP_FORMS or filing.filed <= since:
+                continue
+            source = self._fetch(filing, XSL_RENDERING.sub("", filing.primary_document))
+            try:
+                self._collected.transactions.extend(parse_form4(source))
+            except MalformedPayload:
+                unreadable += 1
+        if unreadable:
+            self._collected.missing.append(f"{unreadable} insider filings could not be read")
+
+    def _fetch(self, filing: Filing, name: str) -> bytes:
+        return self._sec.filing_file(self._cik, filing.accession, name)
+
+    def _write(self, kind: str, filing: Filing, period_end: date | None, name: str, content: str) -> None:
+        path = self._folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        relative = path.relative_to(self._context.workspace).as_posix()
+        self._collected.documents.append(_Document(kind, filing.accession, period_end, relative))
