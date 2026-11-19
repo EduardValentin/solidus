@@ -2,6 +2,7 @@ from contextlib import closing
 
 import pytest
 
+from research_data.usecases import text_figures
 from research_data.usecases.text_figures import record_text_figure
 
 DOCUMENT = "tickers/NKE/.raw/documents/NKE/press-release-2026-06-30.md"
@@ -11,6 +12,11 @@ TEXT = f"""NIKE, Inc. Reports Fiscal 2026 Fourth Quarter Results
 Revenues rose 3 percent to $11,697 million. Diluted loss per share was (0.14) dollars.
 {GUIDANCE} Gross margin is expected to reach 42.5 percent.
 Other revenue was $112.5 million and royalties $12.55 million.
+Licensing revenue was $12.5 million in the quarter.
+(Dollars in millions, except per share data)
+Revenues | 11,697 | 12,500
+Operating margin fell -3.2 percent while guidance ranges 10-12 percent.
+Cash reached $11.2B at year end.
 """
 NBSP_TEXT = "Outlook: We expect full-year\nrevenue of approximately  $12.5\r\n billion. More text follows.\n"
 
@@ -164,3 +170,92 @@ def test_recording_the_same_figure_again_replaces_it(context_with_document):
 def test_a_transcript_saved_directly_under_the_raw_folder_is_accepted(context_mini):
     write_document(context_mini, f"Operator: Welcome. CFO: {GUIDANCE}\n", "tickers/NKE/.raw/q4-fy2026-call.txt")
     assert record(context_mini, document="tickers/NKE/.raw/q4-fy2026-call.txt")["stored"] is True
+
+
+@pytest.mark.parametrize("number, passage", [
+    ("12.5", "12.5 million and royalties"),
+    ("12.5", "million and royalties $12.5"),
+    ("112", "Other revenue was $112"),
+    ("12", "Revenues | 11,697 | 12,500"),
+])
+def test_a_passage_edge_cannot_hide_part_of_a_longer_number(context_with_document, number, passage):
+    assert record(context_with_document, number_as_written=number, scale="millions", passage=passage) == refused(
+        f"{number} does not appear in the passage")
+
+
+def test_a_positive_number_does_not_match_a_bracketed_negative(context_with_document):
+    assert record(context_with_document, number_as_written="0.14", scale="units", unit="USD per share",
+                  passage="Diluted loss per share was (0.14) dollars.") == refused(
+        "0.14 is written as a negative in the passage")
+
+
+def test_a_positive_number_does_not_match_a_minus_sign(context_with_document):
+    assert record(context_with_document, number_as_written="3.2", scale="units", unit="percent",
+                  passage="Operating margin fell -3.2 percent while") == refused(
+        "3.2 is written as a negative in the passage")
+
+
+def test_a_negative_quoted_as_written_is_stored_negative(context_with_document):
+    assert record(context_with_document, number_as_written="-3.2", scale="units", unit="percent",
+                  passage="Operating margin fell -3.2 percent while")["value"] == -3.2
+
+
+def test_the_end_of_a_range_stays_positive(context_with_document):
+    assert record(context_with_document, number_as_written="12", scale="units", unit="percent",
+                  passage="guidance ranges 10-12 percent.")["value"] == 12.0
+
+
+LICENSING = "Licensing revenue was $12.5 million in the quarter."
+TABLE_ROW = "Revenues | 11,697 | 12,500"
+HEADING = "(Dollars in millions, except per share data)"
+
+
+def test_a_scale_the_text_does_not_say_is_refused(context_with_document):
+    assert record(context_with_document, scale="billions", passage=LICENSING) == refused(
+        "the text does not say billions; quote the heading that does in scale_passage")
+
+
+def test_a_table_row_needs_the_heading_that_gives_its_scale(context_with_document):
+    assert record(context_with_document, number_as_written="11,697", scale="millions", passage=TABLE_ROW) == refused(
+        "the text does not say millions; quote the heading that does in scale_passage")
+    assert record(context_with_document, number_as_written="11,697", scale="millions", passage=TABLE_ROW,
+                  scale_passage=HEADING) == {"stored": True, "reason": None, "value": 11_697_000_000.0}
+
+
+def test_a_scale_passage_must_be_in_the_document(context_with_document):
+    assert record(context_with_document, number_as_written="11,697", scale="millions", passage=TABLE_ROW,
+                  scale_passage="(Dollars in millions)") == refused("the scale passage is not in the document")
+
+
+def test_a_scale_passage_must_say_the_scale(context_with_document):
+    assert record(context_with_document, number_as_written="11,697", scale="billions", passage=TABLE_ROW,
+                  scale_passage=HEADING) == refused(
+        "the text does not say billions; quote the heading that does in scale_passage")
+
+
+def test_an_abbreviated_scale_after_the_number_is_accepted(context_with_document):
+    assert record(context_with_document, number_as_written="11.2", scale="billions",
+                  passage="Cash reached $11.2B at year end.")["value"] == 11_200_000_000.0
+
+
+def test_a_scaled_number_recorded_as_units_is_refused(context_with_document):
+    assert record(context_with_document, scale="units") == refused("the passage says billions, not units")
+    assert record(context_with_document, number_as_written="11.2", scale="units",
+                  passage="Cash reached $11.2B at year end.") == refused("the passage says billions, not units")
+
+
+def test_a_document_too_large_to_verify_is_refused(context_with_document, monkeypatch):
+    monkeypatch.setattr(text_figures, "MAXIMUM_DOCUMENT_BYTES", 100)
+    assert record(context_with_document) == refused("the document is too large to verify")
+
+
+def test_the_document_is_stored_as_its_resolved_path(context_with_document):
+    record(context_with_document, document="tickers/NKE/.raw/documents/../documents/NKE/press-release-2026-06-30.md")
+    assert stored_figures(context_with_document)[0]["document"] == DOCUMENT
+
+
+@pytest.mark.parametrize("argument, value", [
+    ("passage", None), ("subject", None), ("number_as_written", 12.5), ("document", None), ("scale_passage", 5)])
+def test_an_argument_that_is_not_text_is_refused(context_with_document, argument, value):
+    assert record(context_with_document, **{argument: value}) == refused(f"{argument} must be text")
+    assert not context_with_document.database_path("NKE").exists()

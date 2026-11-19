@@ -1,4 +1,5 @@
 import logging
+import math
 from contextlib import closing
 
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
@@ -15,6 +16,8 @@ def collect_price(context: ServiceContext, *, subject: str, ticker: str) -> dict
         return _failed(str(error))
     try:
         quote = context.prices.latest_close(ticker)
+        if not math.isfinite(quote.close) or quote.close <= 0:
+            raise PriceUnavailable(ticker, f"the close {quote.close} is not a positive number")
         splits = context.prices.splits(ticker)
     except PriceUnavailable as error:
         return _failed(str(error))
@@ -23,7 +26,8 @@ def collect_price(context: ServiceContext, *, subject: str, ticker: str) -> dict
         return _failed(f"internal error: {type(error).__name__}: {error}")
     with closing(context.store(subject)) as store, store.transaction():
         store.set_price(ticker, quote.as_of, quote.close, quote.source)
-        store.replace_splits(ticker, splits)
+        if splits:
+            store.replace_splits(ticker, splits)
     return {"status": "complete", "as_of": quote.as_of.isoformat(), "source": quote.source}
 
 

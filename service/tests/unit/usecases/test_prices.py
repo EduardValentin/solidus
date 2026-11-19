@@ -62,3 +62,19 @@ def test_any_other_price_source_error_fails_without_writing(context_mini):
     assert collect_price(context, subject="NKE", ticker="NKE") == {
         "status": "failed", "reason": "internal error: ValueError: bad payload"}
     assert not context.database_path("NKE").exists()
+
+
+@pytest.mark.parametrize("close", [0.0, -1.0, float("nan"), float("inf")])
+def test_a_close_that_is_not_a_positive_number_fails_without_writing(context_mini, close):
+    context = replace(context_mini, prices=FakePriceSource(close=close))
+    assert collect_price(context, subject="NKE", ticker="NKE") == {
+        "status": "failed", "reason": f"price data for NKE is unavailable: the close {close} is not a positive number"}
+    assert not context.database_path("NKE").exists()
+
+
+def test_an_empty_split_history_keeps_the_stored_splits(context_with_fake_prices):
+    collect_price(context_with_fake_prices, subject="NKE", ticker="NKE")
+    context = replace(context_with_fake_prices, prices=FakePriceSource(close=150.0))
+    assert collect_price(context, subject="NKE", ticker="NKE")["status"] == "complete"
+    assert len(stored(context, "splits")) == 2
+    assert stored(context, "price")[0]["close"] == 150.0
