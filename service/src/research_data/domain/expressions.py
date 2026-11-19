@@ -2,9 +2,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-_CONCEPT = r"[a-z0-9-]+:[A-Za-z0-9]+"
-_EXPRESSION = re.compile(rf"\s*[+-]?\s*{_CONCEPT}(?:\s*[+-]\s*{_CONCEPT})*\s*")
-_TERM = re.compile(rf"([+-])?\s*({_CONCEPT})")
+_TERM = re.compile(r"\s*([+-])?\s*([a-z][a-z0-9-]*:[A-Za-z0-9]+)\s*")
 
 
 class ExpressionError(ValueError):
@@ -18,11 +16,17 @@ class Term:
 
 
 def parse(text: str) -> tuple[Term, ...]:
-    if _EXPRESSION.fullmatch(text) is None:
-        raise ExpressionError(f"not a signed sum of concepts: {text!r}")
-    return tuple(
-        Term(-1 if sign == "-" else 1, concept) for sign, concept in _TERM.findall(text)
-    )
+    terms: list[Term] = []
+    position = 0
+    while position < len(text):
+        match = _TERM.match(text, position)
+        if match is None or (terms and match.group(1) is None):
+            raise ExpressionError(f"not a signed sum of concepts: {text!r}")
+        terms.append(Term(-1 if match.group(1) == "-" else 1, match.group(2)))
+        position = match.end()
+    if not terms:
+        raise ExpressionError("empty expression")
+    return tuple(terms)
 
 
 def concepts(text: str) -> tuple[str, ...]:

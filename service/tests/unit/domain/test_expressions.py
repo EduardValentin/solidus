@@ -20,3 +20,24 @@ def test_missing_input_gives_none_not_zero():
 def test_anything_but_signed_concepts_is_rejected(bad):
     with pytest.raises(ExpressionError):
         expressions.parse(bad)
+
+
+@pytest.mark.parametrize("text", ["us-gaap:A -us-gaap:B", "us-gaap:A-us-gaap:B", "us-gaap:A\n-us-gaap:B"])
+def test_subtraction_without_spaces_keeps_its_sign(text):
+    assert expressions.parse(text) == (Term(1, "us-gaap:A"), Term(-1, "us-gaap:B"))
+
+
+def test_leading_sign_is_optional():
+    assert expressions.parse("-us-gaap:A") == (Term(-1, "us-gaap:A"),)
+    assert expressions.parse("+us-gaap:A") == (Term(1, "us-gaap:A"),)
+
+
+@pytest.mark.parametrize("bad", ["us-gaap:A + -x:B", "123:456", "-us-gaap:A us-gaap:B"])
+def test_malformed_sequences_are_rejected(bad):
+    with pytest.raises(ExpressionError):
+        expressions.parse(bad)
+
+
+def test_three_term_chain_evaluates():
+    values = {"us-gaap:A": 10.0, "us-gaap:B": 4.0, "us-gaap:C": 1.0}
+    assert expressions.evaluate("us-gaap:A - us-gaap:B + us-gaap:C", values) == 7.0
