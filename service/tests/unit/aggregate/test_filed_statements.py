@@ -66,8 +66,9 @@ def test_the_role_with_the_most_rows_wins(mini_inputs):
     role = "http://example.com/role/BALANCESHEETSALT"
     alt = [PresentationRow(role, 0, 0, "us-gaap:StatementOfFinancialPositionAbstract", "root"),
            PresentationRow(role, 1, 1, "us-gaap:Assets", "Assets")]
-    statements = build_filed_statements(**{**mini_inputs, "presentation": mini_inputs["presentation"] + alt})
+    statements = build_filed_statements(**{**mini_inputs, "presentation": alt + mini_inputs["presentation"]})
     assert len(statements.rows["balance"]) == 24
+    assert "us-gaap:CashAndCashEquivalentsAtCarryingValue" in statements.concepts("balance")
 
 
 def test_concepts_and_value_lookups(mini):
@@ -111,3 +112,36 @@ def test_rows_carry_the_negated_flag(mini_inputs):
     statements = build_filed_statements(**{**mini_inputs, "presentation": presentation})
     flags = {r.concept: r.negated for r in statements.rows["income"]}
     assert flags["us-gaap:CostOfRevenue"] is True and flags["us-gaap:Revenues"] is False
+
+
+NOTE_ROLE = "http://example.com/role/INCOMETAXESDetails"
+
+
+def note_role_rows(count=40):
+    rows = [PresentationRow(NOTE_ROLE, 0, 0, "mini:NoteAbstract", "Note")]
+    return rows + [PresentationRow(NOTE_ROLE, i + 1, 1, "us-gaap:NetIncomeLoss", "Net income") for i in range(count)]
+
+
+def test_a_root_classified_role_outranks_a_larger_name_classified_role(mini_inputs):
+    statements = build_filed_statements(**{
+        **mini_inputs,
+        "presentation": mini_inputs["presentation"] + note_role_rows(),
+        "statements": mini_inputs["statements"] + [StatementRef(NOTE_ROLE, "INCOME TAXES (Details)")],
+    })
+    assert "us-gaap:Revenues" in statements.concepts("income")
+    assert len(statements.rows["income"]) == 16
+
+
+def test_a_name_classified_role_is_used_when_no_root_role_exists(mini_inputs):
+    presentation = [r for r in mini_inputs["presentation"] if "BALANCE" in r.role] + note_role_rows(3)
+    statements = build_filed_statements(**{
+        **mini_inputs, "presentation": presentation,
+        "statements": [StatementRef(NOTE_ROLE, "INCOME TAXES (Details)")],
+    })
+    assert set(statements.rows) == {"balance", "income"}
+
+
+def test_a_fact_repeated_in_several_contexts_gives_one_row(mini_inputs):
+    repeated = [f for f in mini_inputs["facts"] if f.concept == "us-gaap:Revenues" and not f.dimensions]
+    statements = build_filed_statements(**{**mini_inputs, "facts": mini_inputs["facts"] + repeated})
+    assert len([r for r in statements.rows["income"] if r.concept == "us-gaap:Revenues"]) == 2

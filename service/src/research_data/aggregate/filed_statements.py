@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
 
-from research_data.domain.records import CalculationArc, FiledRow, InstanceFact, PresentationRow
+from research_data.domain.records import CalculationArc, FiledRow, InstanceFact, Period, PresentationRow
 from research_data.parse.filing_index import StatementRef
 
 ROOT_CONCEPTS = {
@@ -54,14 +54,15 @@ def _statement_from_name(name: str) -> str | None:
     return None
 
 
-def _classify(role: str, rows: Sequence[PresentationRow], names: dict[str, str]) -> str | None:
+def _classify(role: str, rows: Sequence[PresentationRow], names: dict[str, str]) -> tuple[str, int] | None:
     name = names.get(role)
     if "parenthetical" in role.lower() or (name and "parenthetical" in name.lower()):
         return None
     root = next((row for row in rows if row.depth == 0), None)
     if root is not None and root.concept in ROOT_CONCEPTS:
-        return ROOT_CONCEPTS[root.concept]
-    return _statement_from_name(name) if name else None
+        return ROOT_CONCEPTS[root.concept], 1
+    statement = _statement_from_name(name) if name else None
+    return (statement, 0) if statement else None
 
 
 def _roles_by_statement(
@@ -71,14 +72,16 @@ def _roles_by_statement(
     by_role: dict[str, list[PresentationRow]] = defaultdict(list)
     for row in presentation:
         by_role[row.role].append(row)
-    chosen: dict[str, str] = {}
+    chosen: dict[str, tuple[tuple[int, int], str]] = {}
     for role, rows in by_role.items():
-        statement = _classify(role, rows, names)
-        if statement is None:
+        classified = _classify(role, rows, names)
+        if classified is None:
             continue
-        if statement not in chosen or len(rows) > len(by_role[chosen[statement]]):
-            chosen[statement] = role
-    return chosen
+        statement, tier = classified
+        rank = (tier, len(rows))
+        if statement not in chosen or rank > chosen[statement][0]:
+            chosen[statement] = (rank, role)
+    return {statement: role for statement, (_, role) in chosen.items()}
 
 
 def _consolidated(facts: Sequence[InstanceFact], instant: bool) -> dict[str, list[InstanceFact]]:
@@ -87,6 +90,13 @@ def _consolidated(facts: Sequence[InstanceFact], instant: bool) -> dict[str, lis
         if not fact.dimensions and fact.period.is_instant == instant:
             by_concept[fact.concept].append(fact)
     return by_concept
+
+
+def _values_by_period(facts: Sequence[InstanceFact]) -> list[tuple[Period, float]]:
+    values: dict[Period, float] = {}
+    for fact in facts:
+        values.setdefault(fact.period, fact.value)
+    return list(values.items())
 
 
 def build_filed_statements(
@@ -109,9 +119,9 @@ def build_filed_statements(
         by_concept = _consolidated(facts, instant=statement == "balance")
         rows[statement] = [
             FiledRow(statement, row.position, row.depth, row.concept, row.label,
-                     row.concept in parent_concepts, fact.period, fact.value, row.negated)
+                     row.concept in parent_concepts, period, value, row.negated)
             for row in presentation
             if row.role == role
-            for fact in by_concept.get(row.concept, [])
+            for period, value in _values_by_period(by_concept.get(row.concept, []))
         ]
     return FiledStatements(rows, leaves, bool(calculation), parents)
