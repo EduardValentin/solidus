@@ -45,6 +45,8 @@ NIKE Direct stores | 1,018 | 1,034
 Summary Compensation Table
 Elliott Hill | 2026 | 1,500,000 | 25,000,000
 Loss per share was (US $0.14) in total. Adjusted earnings per share was $0.14 this year.
+Highlights \u2013 EPS $0.14 for the quarter. Earnings per share (EPS $0.14) rose. Loss was (CAD $0.14) overall.
+Fees \u2013 A $5 fee applies to each order.
 """
 NBSP_TEXT = "Outlook: We expect full-year\nrevenue of approximately  $12.5\r\n billion. More text follows.\n"
 
@@ -519,3 +521,17 @@ def test_a_currency_prefix_separated_by_a_space_keeps_the_negative(context_with_
         "0.14 is written as a negative in the passage")
     assert per_share("(0.14)", "Loss per share was (US $0.14) in total.")["value"] == -0.14
     assert per_share("0.14", "Adjusted earnings per share was $0.14 this year.")["value"] == 0.14
+
+
+def test_only_currency_codes_count_as_a_spaced_currency_prefix(context_with_document):
+    def per_share(number, passage):
+        return record(context_with_document, name="eps", number_as_written=number, scale="units",
+                      unit="USD per share", passage=passage)
+    assert per_share("0.14", "Highlights \u2013 EPS $0.14 for the quarter")["value"] == 0.14
+    assert per_share("0.14", "per share (EPS $0.14) rose")["value"] == 0.14
+    assert per_share("0.14", "Loss per share was (US $0.14) in total.") == refused(
+        "0.14 is written as a negative in the passage")
+    assert per_share("(0.14)", "Loss per share was (US $0.14) in total.")["value"] == -0.14
+    assert per_share("(0.14)", "Loss was (CAD $0.14) overall.")["value"] == -0.14
+    assert record(context_with_document, name="fee", number_as_written="5", scale="units",
+                  passage="\u2013 A $5 fee applies to each order")["value"] == 5.0

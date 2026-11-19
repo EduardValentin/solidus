@@ -1,5 +1,5 @@
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import dataclass
 from decimal import Decimal
@@ -18,6 +18,7 @@ MAXIMUM_PASSAGE_OCCURRENCES = 1_000
 TABLE_CELL_SEPARATOR = " | "
 CURRENCY_SYMBOLS = "$€£¥"
 CURRENCY_PREFIX_LETTERS = 3
+SPACED_CURRENCY_CODES = frozenset({"US", "USD", "CA", "CAD", "AU", "AUD", "HK", "HKD", "NZ", "NZD"})
 PLAIN_AMOUNT_UNITS = ("USD", "count")
 POSITIVE, NEGATIVE, EITHER = "positive", "negative", "either"
 DASHES = "-−–"
@@ -228,14 +229,16 @@ def _skip_currency_markers(left: int, text: str) -> int:
 
 
 def _skip_currency_prefix(left: int, text: str) -> int:
-    if text[left:left + 1] == " " and _is_ascii_letter(text, left - 1) and text[left - 1].isupper():
-        return _skip_letters(left - 1, text, str.isupper)
-    return _skip_letters(left, text, str.isalpha)
+    if text[left:left + 1] == " ":
+        code_start = _skip_letters(left - 1, text) + 1
+        if text[code_start:left] in SPACED_CURRENCY_CODES and not _is_ascii_letter(text, code_start - 1):
+            return code_start - 1
+    return _skip_letters(left, text)
 
 
-def _skip_letters(left: int, text: str, accepts: Callable[[str], bool]) -> int:
+def _skip_letters(left: int, text: str) -> int:
     for _ in range(CURRENCY_PREFIX_LETTERS):
-        if not (_is_ascii_letter(text, left) and accepts(text[left])):
+        if not _is_ascii_letter(text, left):
             break
         left -= 1
     return left
