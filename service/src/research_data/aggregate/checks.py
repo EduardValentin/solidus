@@ -57,7 +57,7 @@ def _coverage(
     return CheckResult(COVERAGE, fiscal_year, "fail" if parts else "pass", "; ".join(parts))
 
 
-def _latest_filed(
+def latest_filed_value(
     filed: Mapping[int, FiledStatements], statement: str, concept: str, fiscal_year: int, period_end: date
 ) -> float | None:
     for report_year in sorted((year for year in filed if year >= fiscal_year), reverse=True):
@@ -80,7 +80,7 @@ def _value_agreement(
         disagreements: list[str] = []
         for concept in concepts(item.expression):
             stored = values(concept).get(fiscal_year)
-            reported = _latest_filed(filed, statement, concept, fiscal_year, period_end)
+            reported = latest_filed_value(filed, statement, concept, fiscal_year, period_end)
             if stored is None or reported is None:
                 continue
             compared = True

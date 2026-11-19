@@ -29,7 +29,9 @@ def test_a_formula_that_breaks_the_income_bridge_is_rejected(collected_mini_with
     result = propose_mapping(collected_mini_with_nonoperating, subject="MINI", ticker="MINI",
                              line_item="operating_income", expression="us-gaap:GrossProfit")
     assert not result.accepted and "income_bridge" in result.reasons[0]
-    assert result.reasons == ["income_bridge fails in 2024, 2025"] and result.values == {}
+    assert result.reasons == ["income_bridge fails in 2024, 2025: in 2025 pretax_income is 160, "
+                              "but operating_income 400 + nonoperating_income 10 gives 410"]
+    assert result.values == {}
     assert collected_mini_with_nonoperating.store("MINI").mappings("MINI") == before
 
 
@@ -119,10 +121,18 @@ def test_a_value_that_disagrees_with_the_filed_statement_is_rejected(context_min
     collect_company(context_mini, subject="MINI", ticker="MINI")
     result = propose_mapping(context_mini, subject="MINI", ticker="MINI", line_item="short_term_investments",
                              expression="mini:TreasuryBillsCurrent")
-    assert result.reasons == ["short_term_investments disagrees with the filed statement in 2025"]
+    assert result.reasons == ["short_term_investments disagrees with the filed statement in 2025: "
+                              "in 2025 mini:TreasuryBillsCurrent is 201 in company facts and 200 in the filing"]
 
 
 def test_a_company_that_cannot_be_derived_gives_one_reason(collected_mini):
     result = propose_mapping(collected_mini, subject="MINI", ticker="NOPE", line_item="operating_income",
                              expression=OPERATING_INCOME_FORMULA)
     assert result == ProposalResult(False, ["NOPE is not a ticker the SEC lists"], {})
+
+
+def test_a_year_range_outside_the_collected_years_is_rejected(collected_mini):
+    result = propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item="operating_income",
+                             expression=OPERATING_INCOME_FORMULA, fiscal_year_from=2030)
+    assert result == ProposalResult(False, ["the year range covers no collected fiscal year"], {})
+    assert collected_mini.store("MINI").mappings("MINI") == []

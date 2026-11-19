@@ -3,9 +3,16 @@ from contextlib import closing
 from dataclasses import dataclass
 from functools import cached_property
 
-from research_data.aggregate.checks import BALANCE, FOUND_STATUSES, ITEM_AGREEMENT_PREFIX, valued_balance_leaves
+from research_data.aggregate.checks import (
+    AGREEMENT_TOLERANCE,
+    BALANCE,
+    FOUND_STATUSES,
+    ITEM_AGREEMENT_PREFIX,
+    latest_filed_value,
+    valued_balance_leaves,
+)
 from research_data.domain.expressions import ExpressionError, concepts
-from research_data.domain.line_items import IDENTITIES, REGISTRY, LineItem
+from research_data.domain.line_items import IDENTITIES, REGISTRY, Identity, LineItem
 from research_data.domain.records import LineItemMapping, LineItemValue
 from research_data.usecases.collect_company import CollectionFailed, DerivedCompany, collect_company, derive_company
 from research_data.usecases.context import ServiceContext
@@ -52,6 +59,12 @@ class _Simulation:
             v.fiscal_year: v.value for v in self.annual_values
             if v.line_item == self.mapping.line_item and v.value is not None
         }
+
+    def figure(self, line_item: str, fiscal_year: int) -> float | None:
+        return next(
+            (v.value for v in self.annual_values if v.line_item == line_item and v.fiscal_year == fiscal_year),
+            None,
+        )
 
     def failed_years(self, check_name: str) -> list[int]:
         return [
@@ -112,6 +125,12 @@ def _malformed(mapping: LineItemMapping) -> list[str]:
     return reasons
 
 
+def _number(value: float) -> str:
+    if value == int(value):
+        return str(int(value))
+    return f"{value:.10f}".rstrip("0")
+
+
 def _off_statement(simulation: _Simulation, fiscal_year: int, concept: str) -> bool:
     statements = simulation.derived.filed_by_year.get(fiscal_year)
     statement = simulation.item.statement
@@ -121,6 +140,8 @@ def _off_statement(simulation: _Simulation, fiscal_year: int, concept: str) -> b
 
 
 def _unsourced(simulation: _Simulation) -> list[str]:
+    if not simulation.years:
+        return ["the year range covers no collected fiscal year"]
     reasons = []
     statement = simulation.item.statement
     for concept in simulation.concepts:
@@ -175,14 +196,48 @@ def _broken_identities(simulation: _Simulation) -> list[str]:
             continue
         failed = simulation.failed_years(identity.name)
         if failed:
-            reasons.append(f"{identity.name} fails in {_years(failed)}")
+            reason = f"{identity.name} fails in {_years(failed)}"
+            arithmetic = _identity_arithmetic(simulation, identity, max(failed))
+            reasons.append(f"{reason}: {arithmetic}" if arithmetic else reason)
     return reasons
+
+
+def _identity_arithmetic(simulation: _Simulation, identity: Identity, fiscal_year: int) -> str | None:
+    participants = [identity.total, *(name for _, name in identity.parts)]
+    if any(simulation.figure(name, fiscal_year) is None for name in participants):
+        return None
+    total = simulation.figure(identity.total, fiscal_year)
+    terms = []
+    computed = 0.0
+    for sign, name in identity.parts:
+        value = simulation.figure(name, fiscal_year)
+        computed += sign * value
+        operator = "-" if sign < 0 else "+"
+        term = f"{name} {_number(value)}"
+        terms.append(f"{operator} {term}" if terms or sign < 0 else term)
+    return (f"in {fiscal_year} {identity.total} is {_number(total)}, "
+            f"but {' '.join(terms)} gives {_number(computed)}")
 
 
 def _disagreements(simulation: _Simulation) -> list[str]:
     line_item = simulation.mapping.line_item
     failed = simulation.failed_years(f"{ITEM_AGREEMENT_PREFIX}{line_item}")
-    return [f"{line_item} disagrees with the filed statement in {_years(failed)}"] if failed else []
+    if not failed:
+        return []
+    return [f"{line_item} disagrees with the filed statement in {_years(failed)}: "
+            f"{_first_disagreement(simulation, max(failed))}"]
+
+
+def _first_disagreement(simulation: _Simulation, fiscal_year: int) -> str:
+    derived = simulation.derived
+    period_end = derived.annual.period_end(fiscal_year)
+    for concept in simulation.concepts:
+        stored = derived.annual.values(concept).get(fiscal_year)
+        filed = latest_filed_value(derived.filed_by_year, simulation.item.statement, concept, fiscal_year, period_end)
+        if stored is not None and filed is not None and abs(stored - filed) >= AGREEMENT_TOLERANCE:
+            return (f"in {fiscal_year} {concept} is {_number(stored)} in company facts "
+                    f"and {_number(filed)} in the filing")
+    raise AssertionError(f"value_agreement failed in {fiscal_year} without a disagreeing concept")
 
 
 _RULES: tuple[Callable[[_Simulation], list[str]], ...] = (
