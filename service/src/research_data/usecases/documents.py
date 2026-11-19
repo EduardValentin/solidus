@@ -13,7 +13,7 @@ from research_data.domain.tickers import InvalidTicker, ticker_symbol
 from research_data.fetch.sec_http import SecUnavailable
 from research_data.parse.annual_report import split_annual_report
 from research_data.parse.filing_index import parse_document_list
-from research_data.parse.form4 import parse_form4
+from research_data.parse.form4 import parse_form4, parse_form4_issuer
 from research_data.parse.html_text import html_to_text
 from research_data.parse.sec_json import MalformedPayload, UnknownTicker, find_company, older_pages, parse_filings
 from research_data.usecases.context import ServiceContext
@@ -29,6 +29,7 @@ PROXY_FORM = "DEF 14A"
 OWNERSHIP_FORMS = frozenset({"4", "4/A"})
 INSIDER_YEARS = 1
 XSL_RENDERING = re.compile(r"^xsl[^/]*/")
+FILE_NAME = re.compile(r"[\w.\-]+")
 
 logger = logging.getLogger(__name__)
 
@@ -107,6 +108,25 @@ def _newest_first(filings: Sequence[Filing]) -> list[Filing]:
     return sorted(filings, key=lambda filing: filing.filed, reverse=True)
 
 
+def _is_file_name(name: str) -> bool:
+    return FILE_NAME.fullmatch(name) is not None and name.strip(".") != ""
+
+
+def _release_names(results: Sequence[Filing]) -> dict[str, str]:
+    names: dict[str, str] = {}
+    taken: set[str] = set()
+    for filing in sorted(results, key=lambda f: f.filed):
+        released = _release_date(filing)
+        names[filing.accession] = (
+            f"press-release-{released}-{filing.accession}.md" if released in taken else f"press-release-{released}.md")
+        taken.add(released)
+    return names
+
+
+def _release_date(filing: Filing) -> str:
+    return (filing.period_end or filing.filed).isoformat()
+
+
 def _period_end(filing: Filing) -> date:
     if filing.period_end is None:
         raise MalformedPayload(f"submissions payload has no report date for annual report {filing.accession}")
@@ -163,15 +183,15 @@ class _Collector:
             f for f in filings
             if f.form == CURRENT_REPORT_FORM and RESULTS_ITEM in f.items.split(",") and f.filed > since
         ]
+        names = _release_names(results)
         for filing in _newest_first(results):
-            released = (filing.period_end or filing.filed).isoformat()
             documents = parse_document_list(self._fetch(filing, f"{filing.accession}-index.html"))
             exhibit = next((d for d in documents if d.type == PRESS_RELEASE_TYPE), None)
-            if exhibit is None:
-                self._collected.missing.append(f"press release for {released}")
+            if exhibit is None or not _is_file_name(exhibit.name):
+                self._collected.missing.append(f"press release for {_release_date(filing)}")
                 continue
             text = html_to_text(self._fetch(filing, exhibit.name))
-            self._write("press_release", filing, filing.period_end, f"press-release-{released}.md", text + "\n")
+            self._write("press_release", filing, filing.period_end, names[filing.accession], text + "\n")
 
     def _proxy_statement(self, filings: Sequence[Filing]) -> None:
         proxies = _newest_first([f for f in filings if f.form == PROXY_FORM])
@@ -188,9 +208,14 @@ class _Collector:
         for filing in filings:
             if filing.form not in OWNERSHIP_FORMS or filing.filed <= since:
                 continue
-            source = self._fetch(filing, XSL_RENDERING.sub("", filing.primary_document))
+            name = XSL_RENDERING.sub("", filing.primary_document)
+            if not _is_file_name(name):
+                unreadable += 1
+                continue
+            source = self._fetch(filing, name)
             try:
-                self._collected.transactions.extend(parse_form4(source))
+                if parse_form4_issuer(source) == self._cik:
+                    self._collected.transactions.extend(parse_form4(source))
             except MalformedPayload:
                 unreadable += 1
         if unreadable:

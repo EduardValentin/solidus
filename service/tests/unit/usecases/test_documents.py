@@ -1,5 +1,8 @@
 import json
 import logging
+import shutil
+
+import pytest
 
 from fakes import edit_recent_filings
 from research_data.usecases.documents import collect_documents
@@ -7,6 +10,9 @@ from research_data.usecases.documents import collect_documents
 DOCUMENTS = "tickers/MINI/.raw/documents/MINI"
 PRIOR_ANNUAL_REPORT = "0000000000-25-000001"
 RESULTS_ACCESSION = "0000000000-26-000011"
+FORM4_ACCESSION = "0000000000-26-000013"
+EXTRA_ACCESSION = "0000000000-26-000015"
+UNSAFE_NAMES = ("../other/mini-ex991.htm", "https://example.com/mini-ex991.htm")
 SECTIONS = ("business", "risk_factors", "management_discussion", "market_risk")
 
 
@@ -52,6 +58,12 @@ def test_the_press_release_is_the_results_exhibit(context_with_filings):
     collect_documents(context_with_filings, subject="MINI", ticker="MINI")
     text = read(context_with_filings, f"{DOCUMENTS}/press-release-2025-12-31.md")
     assert text.startswith("MINI CORP REPORTS FOURTH QUARTER") and "Revenues | $ 260 | $ 236\n" in text
+
+
+def test_the_proxy_statement_holds_only_its_document_text(context_with_filings):
+    collect_documents(context_with_filings, subject="MINI", ticker="MINI")
+    text = read(context_with_filings, f"{DOCUMENTS}/proxy-statement-2026-03-20.md")
+    assert text.startswith("MINI CORP NOTICE OF 2026 ANNUAL MEETING")
 
 
 def test_risk_factor_changes_compare_the_two_annual_reports(context_with_filings):
@@ -152,3 +164,59 @@ def test_a_peer_is_stored_in_the_subjects_file_and_folder(context_with_filings):
     receipt = collect_documents(context_with_filings, subject="NKE", ticker="MINI")
     assert receipt.written[0]["path"] == "tickers/NKE/.raw/documents/MINI/annual-report-2025/business.md"
     assert context_with_filings.store("NKE").rows("documents", "MINI")
+
+
+def _add_form4(mini_sec, edit_xml, primary_document="xslF345X05/wk-form4_1.xml"):
+    folder = mini_sec / EXTRA_ACCESSION
+    shutil.copytree(mini_sec / FORM4_ACCESSION, folder)
+    source = folder / "wk-form4_1.xml"
+    source.write_text(edit_xml(source.read_text()))
+    edit_recent_filings(mini_sec, add=({
+        "accessionNumber": EXTRA_ACCESSION, "filingDate": "2026-03-04", "reportDate": "2026-03-03",
+        "form": "4", "primaryDocument": primary_document, "items": "",
+    },))
+
+
+def test_a_form4_about_another_issuer_contributes_nothing(context_with_filings, mini_sec):
+    _add_form4(mini_sec, lambda xml: xml.replace("<issuerCik>0000000002</issuerCik>", "<issuerCik>777</issuerCik>"))
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
+    assert receipt.status == "complete" and receipt.missing == []
+    assert len(context_with_filings.store("MINI").rows("insider_transactions", "MINI")) == 4
+
+
+def test_a_form4_without_an_issuer_identifier_is_unreadable(context_with_filings, mini_sec):
+    _add_form4(mini_sec, lambda xml: xml.replace("<issuerCik>0000000002</issuerCik>", ""))
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
+    assert receipt.missing == ["1 insider filings could not be read"]
+    assert len(context_with_filings.store("MINI").rows("insider_transactions", "MINI")) == 4
+
+
+@pytest.mark.parametrize("primary_document", ["xslF345X05/nested/wk-form4_1.xml", "xslF345X05/https://example.com/x.xml"])
+def test_a_form4_source_name_that_is_not_a_plain_file_name_is_unreadable(
+    context_with_filings, mini_sec, primary_document
+):
+    _add_form4(mini_sec, lambda xml: xml, primary_document)
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
+    assert receipt.missing == ["1 insider filings could not be read"]
+
+
+@pytest.mark.parametrize("name", UNSAFE_NAMES)
+def test_an_exhibit_name_that_is_not_a_plain_file_name_is_not_fetched(context_with_filings, mini_sec, name):
+    index = mini_sec / RESULTS_ACCESSION / f"{RESULTS_ACCESSION}-index.html"
+    index.write_text(index.read_text().replace(">mini-ex991.htm<", f">{name}<"))
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
+    assert receipt.missing == ["press release for 2025-12-31"]
+
+
+def test_two_results_filings_of_one_date_are_both_kept(context_with_filings, mini_sec):
+    folder = mini_sec / EXTRA_ACCESSION
+    shutil.copytree(mini_sec / RESULTS_ACCESSION, folder)
+    (folder / f"{RESULTS_ACCESSION}-index.html").rename(folder / f"{EXTRA_ACCESSION}-index.html")
+    edit_recent_filings(mini_sec, add=({
+        "accessionNumber": EXTRA_ACCESSION, "filingDate": "2026-02-10", "reportDate": "2025-12-31",
+        "form": "8-K", "primaryDocument": "mini-20260205.htm", "items": "2.02,9.01",
+    },))
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
+    releases = [w["path"] for w in receipt.written if w["kind"] == "press_release"]
+    assert sorted(releases) == [f"{DOCUMENTS}/press-release-2025-12-31-{EXTRA_ACCESSION}.md",
+                                f"{DOCUMENTS}/press-release-2025-12-31.md"]

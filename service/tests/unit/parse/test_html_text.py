@@ -39,3 +39,16 @@ def test_text_after_a_dropped_element_is_kept():
 
 def test_an_empty_document_has_no_text():
     assert html_to_text(b"") == ""
+
+
+def test_an_edgar_document_wrapper_and_its_title_are_dropped():
+    html = (
+        b"<DOCUMENT>\n<TYPE>EX-99.1\n<SEQUENCE>2\n<FILENAME>q1fy27exhibit991er.htm\n<DESCRIPTION>EX-99.1\n<TEXT>\n"
+        b"<html><head><title>Document</title></head><body><p>NIKE, Inc. Reports</p></body></html>\n</TEXT>\n</DOCUMENT>"
+    )
+    assert html_to_text(html) == "NIKE, Inc. Reports"
+
+
+def test_a_plain_document_gives_its_body_text_only():
+    html = b"<html><head><title>Exhibit 99.1</title></head><body><p>Body text.</p></body></html>"
+    assert html_to_text(html) == "Body text."

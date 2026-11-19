@@ -1,13 +1,17 @@
+import re
+
 from lxml import etree
 from lxml import html as lxml_html
 
-DROPPED = frozenset({"script", "style", "ix:header"})
+DROPPED = frozenset({"head", "title", "script", "style", "ix:header"})
 BLOCKS = frozenset({
     "address", "article", "aside", "blockquote", "body", "br", "caption", "center", "dd", "div", "dl", "dt",
     "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "li", "main",
     "nav", "ol", "p", "pre", "section", "ul",
 })
 CELL_SEPARATOR = " | "
+EDGAR_WRAPPER = re.compile(rb"<text>", re.I)
+HTML_START = re.compile(rb"<html", re.I)
 
 
 class _Paragraphs:
@@ -44,12 +48,20 @@ def _parser(html: bytes) -> lxml_html.HTMLParser:
 
 
 def html_to_text(html: bytes) -> str:
+    html = _without_edgar_wrapper(html)
     try:
         document = lxml_html.document_fromstring(html, parser=_parser(html))
     except etree.ParserError:
         return ""
     body = document.find("body")
     return "\n\n".join(_paragraphs(document if body is None else body))
+
+
+def _without_edgar_wrapper(html: bytes) -> bytes:
+    start = HTML_START.search(html)
+    if start is None or EDGAR_WRAPPER.search(html, 0, start.start()) is None:
+        return html
+    return html[start.start():]
 
 
 def _paragraphs(element: etree._Element) -> list[str]:

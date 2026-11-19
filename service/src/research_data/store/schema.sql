@@ -115,6 +115,7 @@ CREATE TABLE IF NOT EXISTS insider_transaction (
     role TEXT NOT NULL,
     date TEXT NOT NULL,
     code TEXT NOT NULL,
+    direction TEXT NOT NULL,
     shares REAL NOT NULL,
     price REAL,
     open_market INTEGER NOT NULL

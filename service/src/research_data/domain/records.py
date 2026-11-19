@@ -148,6 +148,7 @@ class InsiderTransaction:
     role: str
     date: date
     code: str
+    direction: str
     shares: float
     price: float | None
     open_market: bool

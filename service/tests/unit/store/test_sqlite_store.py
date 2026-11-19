@@ -118,7 +118,8 @@ def test_quarters_view_holds_quarterly_and_ttm_rows_only(store):
     ("metrics", lambda s, t: s.replace_metrics(t, [MetricValue("gross_margin", "FY", 2026, None, 0.4, ("a", "b"))]), "metrics"),
     ("checks", lambda s, t: s.replace_checks(t, [CheckResult("balance", 2026, "pass", "")]), "checks"),
     ("insiders", lambda s, t: s.replace_insider_transactions(
-        t, [InsiderTransaction("A B", "CEO", date(2026, 1, 2), "P", 10.0, 5.0, True)]), "insider_transactions"),
+        t, [InsiderTransaction("A B", "CEO", date(2026, 1, 2), "P", "acquired", 10.0, 5.0, True)]),
+     "insider_transactions"),
     ("filed", lambda s, t: s.replace_filed_rows(t, 2026, "acc-1", [filed_row(1)]), "filed_statement"),
     ("segments", lambda s, t: s.replace_segments(t, "acc-1", [SegmentFigure(
         "us-gaap:Revenues", "Revenues", (("axis", "member", "Member"),),
@@ -340,3 +341,10 @@ def test_calculation_parents_round_trip_per_accession_and_statement_and_are_prun
     store.prune_filed("NKE", {"acc-new"})
     assert store.calculation_parents("NKE", "acc-old", "balance") == {}
     assert store.calculation_parents("NKE", "acc-new", "balance") == {"cash": "current", "current": "assets"}
+
+
+def test_insider_transactions_round_trip_their_direction(store):
+    sale = InsiderTransaction("A B", "Director", date(2026, 1, 2), "S", "disposed", 10.0, 5.0, True)
+    store.replace_insider_transactions("NKE", [sale])
+    [row] = store.rows("insider_transactions", "NKE")
+    assert (row["code"], row["direction"], row["shares"]) == ("S", "disposed", 10.0)

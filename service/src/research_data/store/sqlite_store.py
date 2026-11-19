@@ -220,8 +220,9 @@ class SqliteStore:
 
     def replace_insider_transactions(self, ticker: str, rows: Sequence[InsiderTransaction]) -> None:
         ordered = sorted(rows, key=lambda r: _order(r.date, r.insider, r.code, r.shares, r.price))
-        self._replace("insider_transaction", ticker, "INSERT INTO insider_transaction VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
-            (ticker, r.insider, r.role, _iso(r.date), r.code, r.shares, r.price, int(r.open_market))
+        insert = "INSERT INTO insider_transaction VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        self._replace("insider_transaction", ticker, insert, [
+            (ticker, r.insider, r.role, _iso(r.date), r.code, r.direction, r.shares, r.price, int(r.open_market))
             for r in ordered])
 
     def add_document(self, ticker: str, kind: str, accession: str, period_end: date | None, path: str) -> None:
