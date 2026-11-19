@@ -170,12 +170,18 @@ def test_a_filter_value_with_a_quote_is_matched_as_data(store):
     assert len(store.rows("checks")) == 1
 
 
-def test_a_new_mapping_replaces_an_overlapping_one_and_keeps_a_disjoint_one(store):
+def test_a_new_mapping_trims_an_overlapping_one_and_keeps_a_disjoint_one(store):
     store.add_mapping("NKE", LineItemMapping("revenue", "old-early", None, 2019, "agent"))
     store.add_mapping("NKE", LineItemMapping("revenue", "old-late", 2020, None, "agent"))
     store.add_mapping("NKE", LineItemMapping("revenue", "new", 2022, 2024, "agent"))
     assert [(m.expression, m.fiscal_year_from, m.fiscal_year_to) for m in store.mappings("NKE")] == [
-        ("old-early", None, 2019), ("new", 2022, 2024)]
+        ("old-early", None, 2019), ("old-late", 2020, 2021), ("old-late", 2025, None), ("new", 2022, 2024)]
+
+
+def test_a_mapping_covering_another_entirely_replaces_it(store):
+    store.add_mapping("NKE", LineItemMapping("revenue", "old", 2020, 2022, "agent"))
+    store.add_mapping("NKE", LineItemMapping("revenue", "new", None, None, "agent"))
+    assert [m.expression for m in store.mappings("NKE")] == ["new"]
 
 
 def test_mappings_of_other_line_items_and_tickers_are_untouched(store):

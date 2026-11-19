@@ -16,6 +16,7 @@ from research_data.aggregate.shares import cover_page_shares, split_adjusted
 from research_data.domain.expressions import concepts
 from research_data.domain.line_items import IDENTITIES, REGISTRY
 from research_data.domain.records import CheckResult, Company, Fact, Filing, LineItemMapping, LineItemValue
+from research_data.domain.tickers import InvalidTicker, ticker_symbol
 from research_data.fetch.sec_http import SecUnavailable
 from research_data.fetch.sec_source import SecSource
 from research_data.parse.filing_index import NoStructuredData, locate_files, parse_summary
@@ -113,22 +114,35 @@ class DerivedCompany:
 
 
 def collect_company(context: ServiceContext, *, subject: str, ticker: str) -> Receipt:
-    subject, ticker = subject.upper(), ticker.upper()
     sources = _Sources(context.now)
+    try:
+        subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
+    except InvalidTicker as error:
+        return _failed(sources, str(error))
     try:
         collection = _derive_or_fail(context, subject, ticker, sources, ())
     except CollectionFailed as failure:
         return _failed(sources, str(failure))
-    with closing(context.store(subject)) as store:
-        _write(store, collection, "subject" if ticker == subject else "peer", context.now())
+    write_derived(context, subject, collection)
     return _receipt(collection, sources)
 
 
 def derive_company(
     context: ServiceContext, *, subject: str, ticker: str, extra_mappings: Sequence[LineItemMapping] = ()
 ) -> DerivedCompany:
-    subject, ticker = subject.upper(), ticker.upper()
+    subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
     return _derive_or_fail(context, subject, ticker, _Sources(context.now), extra_mappings)
+
+
+def write_derived(
+    context: ServiceContext, subject: str, derived: DerivedCompany, *, save_mapping: LineItemMapping | None = None
+) -> None:
+    subject = ticker_symbol(subject)
+    ticker = derived.company.ticker
+    with closing(context.store(subject)) as store, store.transaction():
+        if save_mapping is not None:
+            store.add_mapping(ticker, save_mapping)
+        _write(store, derived, "subject" if ticker == subject else "peer", context.now())
 
 
 def _derive_or_fail(
@@ -187,10 +201,12 @@ def _saved_mappings(context: ServiceContext, subject: str, ticker: str) -> list[
 
 
 def _with_extra(saved: Sequence[LineItemMapping], extra: Sequence[LineItemMapping]) -> list[LineItemMapping]:
-    kept = [
-        mapping for mapping in saved
-        if not any(mapping.line_item == new.line_item and mapping.overlaps(new) for new in extra)
-    ]
+    kept = list(saved)
+    for new in extra:
+        kept = [
+            remain for mapping in kept
+            for remain in (mapping.without_years_of(new) if mapping.line_item == new.line_item else [mapping])
+        ]
     return [*kept, *extra]
 
 

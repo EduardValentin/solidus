@@ -1,5 +1,4 @@
 from collections.abc import Callable, Iterable
-from contextlib import closing
 from dataclasses import dataclass
 from functools import cached_property
 
@@ -11,10 +10,12 @@ from research_data.aggregate.checks import (
     latest_filed_value,
     valued_balance_leaves,
 )
+from research_data.aggregate.mapping import COVER_STATEMENT
 from research_data.domain.expressions import ExpressionError, concepts
 from research_data.domain.line_items import IDENTITIES, REGISTRY, Identity, LineItem
 from research_data.domain.records import LineItemMapping, LineItemValue
-from research_data.usecases.collect_company import CollectionFailed, DerivedCompany, collect_company, derive_company
+from research_data.domain.tickers import InvalidTicker, ticker_symbol
+from research_data.usecases.collect_company import CollectionFailed, DerivedCompany, derive_company, write_derived
 from research_data.usecases.context import ServiceContext
 
 AGENT_ORIGIN = "agent"
@@ -83,7 +84,10 @@ def propose_mapping(
     fiscal_year_from: int | None = None,
     fiscal_year_to: int | None = None,
 ) -> ProposalResult:
-    subject, ticker = subject.upper(), ticker.upper()
+    try:
+        subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
+    except InvalidTicker as error:
+        return _rejected([str(error)])
     mapping = LineItemMapping(line_item, expression, fiscal_year_from, fiscal_year_to, AGENT_ORIGIN)
     malformed = _malformed(mapping)
     if malformed:
@@ -97,9 +101,10 @@ def propose_mapping(
         reasons = rule(simulation)
         if reasons:
             return _rejected(reasons)
-    with closing(context.store(subject)) as store:
-        store.add_mapping(ticker, mapping)
-    collect_company(context, subject=subject, ticker=ticker)
+    try:
+        write_derived(context, subject, derived, save_mapping=mapping)
+    except Exception as error:
+        return _rejected([f"could not store the mapping: {type(error).__name__}: {error}"])
     return ProposalResult(True, [], simulation.proposed_values)
 
 
@@ -115,6 +120,8 @@ def _malformed(mapping: LineItemMapping) -> list[str]:
     reasons = []
     if mapping.line_item not in REGISTRY:
         reasons.append(f"{mapping.line_item} is not a line item")
+    elif REGISTRY[mapping.line_item].statement == COVER_STATEMENT:
+        reasons.append(f"{mapping.line_item} comes from the filing cover page and cannot be mapped")
     try:
         concepts(mapping.expression)
     except ExpressionError:

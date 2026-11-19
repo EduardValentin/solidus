@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from research_data.domain.tickers import ticker_symbol
 from research_data.fetch.price_source import PriceSource
 from research_data.fetch.sec_source import SecSource
 from research_data.store.sqlite_store import SqliteStore
@@ -17,7 +18,8 @@ class ServiceContext:
     now: Callable[[], datetime]
 
     def database_path(self, subject: str) -> Path:
-        return self.workspace / "tickers" / subject / f"{subject}.sqlite"
+        symbol = ticker_symbol(subject)
+        return self.workspace / "tickers" / symbol / f"{symbol}.sqlite"
 
     def store(self, subject: str) -> SqliteStore:
         return SqliteStore(self.database_path(subject))

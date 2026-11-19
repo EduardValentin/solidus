@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 
@@ -105,6 +105,20 @@ class LineItemMapping:
             or other.fiscal_year_from <= self.fiscal_year_to
         )
         return starts_before_end and ends_after_start
+
+    def without_years_of(self, other: "LineItemMapping") -> list["LineItemMapping"]:
+        if not self.overlaps(other):
+            return [self]
+        remains = []
+        if other.fiscal_year_from is not None and (
+            self.fiscal_year_from is None or self.fiscal_year_from < other.fiscal_year_from
+        ):
+            remains.append(replace(self, fiscal_year_to=other.fiscal_year_from - 1))
+        if other.fiscal_year_to is not None and (
+            self.fiscal_year_to is None or self.fiscal_year_to > other.fiscal_year_to
+        ):
+            remains.append(replace(self, fiscal_year_from=other.fiscal_year_to + 1))
+        return remains
 
 
 @dataclass(frozen=True)

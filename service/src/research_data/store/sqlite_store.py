@@ -209,13 +209,14 @@ class SqliteStore:
             cursor = self._connection.execute(
                 "SELECT id, line_item, expression, fiscal_year_from, fiscal_year_to, origin "
                 "FROM mapping WHERE ticker = ? AND line_item = ?", (ticker, mapping.line_item))
-            overlapping = [row[0] for row in cursor if LineItemMapping(*row[1:]).overlaps(mapping)]
+            overlapping = {row[0]: saved for row in cursor if (saved := LineItemMapping(*row[1:])).overlaps(mapping)}
+            remains = [remain for saved in overlapping.values() for remain in saved.without_years_of(mapping)]
             self._connection.executemany("DELETE FROM mapping WHERE id = ?", [(i,) for i in overlapping])
-            self._connection.execute(
+            self._connection.executemany(
                 "INSERT INTO mapping (ticker, line_item, expression, fiscal_year_from, fiscal_year_to, origin) "
                 "VALUES (?, ?, ?, ?, ?, ?)",
-                (ticker, mapping.line_item, mapping.expression, mapping.fiscal_year_from,
-                 mapping.fiscal_year_to, mapping.origin))
+                [(ticker, m.line_item, m.expression, m.fiscal_year_from, m.fiscal_year_to, m.origin)
+                 for m in [*remains, mapping]])
 
     def replace_insider_transactions(self, ticker: str, rows: Sequence[InsiderTransaction]) -> None:
         ordered = sorted(rows, key=lambda r: _order(r.date, r.insider, r.code, r.shares, r.price))

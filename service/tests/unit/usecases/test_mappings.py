@@ -2,6 +2,10 @@ import json
 
 import pytest
 
+from research_data.fetch.sec_http import SecUnavailable
+from research_data.store.sqlite_store import SqliteStore
+from research_data.usecases import mappings as mappings_usecase
+
 from research_data.domain.records import LineItemMapping
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.mappings import ProposalResult, propose_mapping
@@ -66,6 +70,8 @@ def test_a_concept_already_used_by_another_balance_item_is_rejected(collected_mi
     ("operating_profit", "us-gaap:GrossProfit", (None, None), "operating_profit is not a line item"),
     ("operating_income", "us-gaap:GrossProfit * 2", (None, None), "the expression is not a signed sum of tags"),
     ("operating_income", "us-gaap:GrossProfit", (2025, 2024), "fiscal_year_from is after fiscal_year_to"),
+    ("shares_outstanding", "dei:EntityCommonStockSharesOutstanding", (None, None),
+     "shares_outstanding comes from the filing cover page and cannot be mapped"),
 ])
 def test_a_malformed_proposal_is_rejected_with_one_reason(collected_mini, line_item, expression, years, reason):
     result = propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item=line_item,
@@ -136,3 +142,48 @@ def test_a_year_range_outside_the_collected_years_is_rejected(collected_mini):
                              expression=OPERATING_INCOME_FORMULA, fiscal_year_from=2030)
     assert result == ProposalResult(False, ["the year range covers no collected fiscal year"], {})
     assert collected_mini.store("MINI").mappings("MINI") == []
+
+
+def test_a_year_limited_proposal_keeps_the_saved_mapping_for_its_other_years(collected_mini):
+    propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item="operating_income",
+                    expression=OPERATING_INCOME_FORMULA)
+    result = propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item="operating_income",
+                             expression=OPERATING_INCOME_FORMULA, fiscal_year_from=2025)
+    assert result == ProposalResult(True, [], {2025: 150.0})
+    assert collected_mini.store("MINI").mappings("MINI") == [
+        LineItemMapping("operating_income", OPERATING_INCOME_FORMULA, None, 2024, "agent"),
+        LineItemMapping("operating_income", OPERATING_INCOME_FORMULA, 2025, None, "agent"),
+    ]
+    assert operating_income_status(collected_mini, 2024) == operating_income_status(collected_mini, 2025) == "computed"
+
+
+def test_an_accepted_proposal_is_written_from_its_one_derivation(collected_mini, monkeypatch):
+    real_derive = mappings_usecase.derive_company
+
+    def offline(folder, name):
+        raise SecUnavailable(503, name)
+
+    def derive_then_go_offline(*args, **kwargs):
+        derived = real_derive(*args, **kwargs)
+        monkeypatch.setattr(collected_mini.sec, "_read", offline)
+        return derived
+
+    monkeypatch.setattr(mappings_usecase, "derive_company", derive_then_go_offline)
+    result = propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item="operating_income",
+                             expression=OPERATING_INCOME_FORMULA)
+    assert result.accepted
+    assert operating_income_status(collected_mini, 2025) == "computed"
+
+
+def test_a_failed_write_saves_nothing_and_says_why(collected_mini, monkeypatch):
+    before = collected_mini.store("MINI").rows("income_statement", "MINI")
+
+    def broken(self, ticker, values):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(SqliteStore, "replace_values", broken)
+    result = propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item="operating_income",
+                             expression=OPERATING_INCOME_FORMULA)
+    assert result == ProposalResult(False, ["could not store the mapping: RuntimeError: disk full"], {})
+    assert collected_mini.store("MINI").mappings("MINI") == []
+    assert collected_mini.store("MINI").rows("income_statement", "MINI") == before

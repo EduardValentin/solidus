@@ -61,3 +61,11 @@ def test_read_data_of_a_missing_database_is_empty_and_creates_nothing(context_mi
 def test_read_data_rejects_an_unknown_table_or_column(collected_mini, table, filters, error):
     with pytest.raises(error):
         read_data(collected_mini, subject="MINI", table=table, **filters)
+
+
+def test_a_line_item_of_another_statement_does_not_assign_a_row(collected_mini):
+    collected_mini.store("MINI").add_mapping("MINI", LineItemMapping(
+        "interest_expense", "mini:TreasuryBillsCurrent", None, None, "agent"))
+    collect_company(collected_mini, subject="MINI", ticker="MINI")
+    rows = read_statement_as_filed(collected_mini, subject="MINI", ticker="MINI", statement="balance", fiscal_year=2025)
+    assert next(r for r in rows if r["concept"] == "mini:TreasuryBillsCurrent")["assigned_to"] is None

@@ -5,6 +5,7 @@ from research_data.aggregate.annual import ANNUAL_REPORT_FORM
 from research_data.aggregate.filed_statements import calculation_ancestors
 from research_data.domain.expressions import concepts
 from research_data.domain.line_items import REGISTRY
+from research_data.domain.tickers import ticker_symbol
 from research_data.store.sqlite_store import SqliteStore
 from research_data.usecases.context import ServiceContext
 
@@ -15,11 +16,12 @@ REGISTRY_ORDER = list(REGISTRY)
 
 
 def read_data(context: ServiceContext, *, subject: str, table: str, ticker: str | None = None, **filters) -> list[dict]:
-    subject = subject.upper()
+    subject = ticker_symbol(subject)
+    ticker = None if ticker is None else ticker_symbol(ticker)
     if not context.database_path(subject).exists():
         return []
     with closing(context.store(subject)) as store:
-        return store.rows(table, None if ticker is None else ticker.upper(), **filters)
+        return store.rows(table, ticker, **filters)
 
 
 def read_statement_as_filed(
@@ -27,7 +29,7 @@ def read_statement_as_filed(
 ) -> list[dict]:
     if statement not in STATEMENT_TABLES:
         raise ValueError(f"{statement} is not a statement; use one of {', '.join(STATEMENT_TABLES)}")
-    subject, ticker = subject.upper(), ticker.upper()
+    subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
     if not context.database_path(subject).exists():
         return []
     with closing(context.store(subject)) as store:
@@ -41,7 +43,8 @@ def read_statement_as_filed(
         parents = store.calculation_parents(ticker, rows[0]["accession"], statement)
     claims = {
         row["line_item"]: set(concepts(row["expression"]))
-        for row in annual_values if row["status"] in FOUND_STATUSES and row["expression"]
+        for row in annual_values
+        if row["statement"] == statement and row["status"] in FOUND_STATUSES and row["expression"]
     }
     return [
         {
@@ -76,8 +79,8 @@ def _annual_report_rows(
     return [longest_by_position[position] for position in sorted(longest_by_position)]
 
 
-def _preference(line_item: str, statement: str, claimed: set[str]) -> tuple:
-    return REGISTRY[line_item].statement != statement, len(claimed) > 1, REGISTRY_ORDER.index(line_item)
+def _preference(line_item: str, claimed: set[str]) -> tuple:
+    return len(claimed) > 1, REGISTRY_ORDER.index(line_item)
 
 
 def _assigned_to(concept: str, statement: str, claims: dict[str, set[str]], parents: dict[str, str]) -> str | None:
@@ -90,4 +93,4 @@ def _assigned_to(concept: str, statement: str, claims: dict[str, set[str]], pare
         ]
     if not candidates:
         return None
-    return min(candidates, key=lambda item: _preference(item, statement, claims[item]))
+    return min(candidates, key=lambda item: _preference(item, claims[item]))
