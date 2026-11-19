@@ -71,29 +71,34 @@ def _value_agreement(
     found: Sequence[LineItemValue], values: ConceptValues, filed: Mapping[int, FiledStatements],
     fiscal_year: int, period_end: date,
 ) -> list[CheckResult]:
-    compared = False
+    with_found_items: set[str] = set()
+    compared: set[str] = set()
     failures: list[CheckResult] = []
     for item in found:
         statement = REGISTRY[item.line_item].statement
         if statement not in CHECKED_STATEMENTS:
             continue
+        with_found_items.add(statement)
         disagreements: list[str] = []
         for concept in concepts(item.expression):
             stored = values(concept).get(fiscal_year)
             reported = latest_filed_value(filed, statement, concept, fiscal_year, period_end)
             if stored is None or reported is None:
                 continue
-            compared = True
+            compared.add(statement)
             if abs(stored - reported) >= AGREEMENT_TOLERANCE:
                 disagreements.append(f"{concept}: stored {stored}, filed {reported}")
         if disagreements:
             failures.append(CheckResult(
                 f"{ITEM_AGREEMENT_PREFIX}{item.line_item}", fiscal_year, "fail", "; ".join(disagreements),
             ))
+    uncompared = [statement for statement in CHECKED_STATEMENTS if statement in with_found_items - compared]
+    not_compared = f"not compared: {', '.join(uncompared)}" if uncompared else ""
     if failures:
         failing = ", ".join(sorted(f.name.removeprefix(ITEM_AGREEMENT_PREFIX) for f in failures))
-        return [CheckResult(VALUE_AGREEMENT, fiscal_year, "fail", failing), *failures]
-    return [CheckResult(VALUE_AGREEMENT, fiscal_year, "pass" if compared else "not_checked", "")]
+        detail = f"{failing}; {not_compared}" if not_compared else failing
+        return [CheckResult(VALUE_AGREEMENT, fiscal_year, "fail", detail), *failures]
+    return [CheckResult(VALUE_AGREEMENT, fiscal_year, "pass" if compared else "not_checked", not_compared)]
 
 
 def _identity(identity: Identity, figures: Mapping[str, float], fiscal_year: int) -> CheckResult:

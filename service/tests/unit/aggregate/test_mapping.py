@@ -209,3 +209,26 @@ def test_a_lease_adoption_balance_dated_after_the_year_end_is_not_that_years_val
     values = resolve(annual=AnnualFacts([*mini_annual_facts, adoption], years=10), filed=mini_filed, stored=[])
     [lease] = [v for v in values if v.line_item == "operating_lease_assets" and v.fiscal_year == 2025]
     assert (lease.value, lease.status) == (None, "unmapped")
+
+
+def test_a_year_without_that_filed_statement_says_the_check_did_not_run(mini_annual, mini_filed, mini_resolved):
+    assert one(mini_resolved, "revenue", 2025).detail == ""
+    revenue = one(mini_resolved, "revenue", 2024)
+    assert (revenue.status, revenue.detail) == ("resolved", "not checked: no filed income statement for this year")
+    stored = [LineItemMapping("short_term_investments", "mini:TreasuryBillsCurrent", None, None, "agent")]
+    bills = one(resolve(annual=mini_annual, filed=mini_filed, stored=stored), "short_term_investments", 2024)
+    assert (bills.status, bills.detail) == (
+        "resolved", "stored mapping; not checked: no filed balance statement for this year")
+
+
+def test_an_unclassified_statement_marks_its_items_not_checked(annual_with_note_only_debt, mini):
+    filed = {2025: replace(mini, rows={"balance": mini.rows["balance"]})}
+    revenue = one(resolve(annual=annual_with_note_only_debt, filed=filed, stored=[]), "revenue", 2025)
+    assert revenue.detail == "not checked: no filed income statement for this year"
+
+
+def test_a_cover_item_never_carries_the_not_checked_note(mini_annual_facts):
+    shares = Fact("dei:EntityCommonStockSharesOutstanding", "shares", Period(None, date(2025, 12, 31)), 42.0,
+                  "0000000000-26-000001", "10-K", date(2026, 2, 15))
+    result = resolve(annual=AnnualFacts([*mini_annual_facts, shares], years=10), filed={}, stored=[])
+    assert one(result, "shares_outstanding", 2025).detail == ""

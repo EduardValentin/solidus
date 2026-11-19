@@ -298,3 +298,14 @@ def test_a_stray_equity_instant_after_the_year_end_changes_nothing(mini_annual_f
     assert [(c.name, c.status) for c in checks if c.fiscal_year == 2025] == [
         (c.name, c.status) for c in before if c.fiscal_year == 2025]
     assert check(checks, "value_agreement", 2025).status == "pass"
+
+
+def test_value_agreement_names_statements_with_found_items_but_nothing_compared(mini_values, mini_annual, mini):
+    filed = {2025: replace(mini, rows={"balance": mini.rows["balance"]})}
+    agreement = check(run_checks(values=mini_values, annual=mini_annual, filed=filed), "value_agreement", 2025)
+    assert (agreement.status, agreement.detail) == ("pass", "not compared: income")
+
+
+def test_value_agreement_detail_is_empty_when_every_statement_was_compared(mini_values, mini_annual, mini_filed):
+    assert check(run_checks(values=mini_values, annual=mini_annual, filed=mini_filed),
+                 "value_agreement", 2025).detail == ""

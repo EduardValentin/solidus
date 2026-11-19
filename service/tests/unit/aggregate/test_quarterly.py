@@ -1,8 +1,10 @@
+from dataclasses import replace
 from datetime import date, timedelta
 
 import pytest
 
 from research_data.aggregate.annual import fiscal_year_of
+from research_data.aggregate.metrics import compute_metrics
 from research_data.aggregate.quarterly import quarterly_values, trailing_twelve_months
 from research_data.domain.records import Fact, LineItemValue, Period
 
@@ -141,8 +143,8 @@ def test_fourth_quarter_diluted_shares_are_the_year_less_the_weighted_earlier_qu
 
 
 def test_trailing_diluted_shares_are_weighted_by_quarter_length_not_the_latest_quarter():
-    ttm = calendar_2024_ttm(calendar_2024_facts(diluted_shares=(10.0, 8.0, 6.0, 7.5)))
-    assert ttm["diluted_shares"].value == pytest.approx(7.5)
+    ttm = calendar_2024_ttm(calendar_2024_facts(diluted_shares=(10.0, 9.0, 8.0, 8.75)))
+    assert ttm["diluted_shares"].value == pytest.approx(8.75)
 
 
 @pytest.mark.parametrize("second_quarter_shares", [None, 0.0])
@@ -374,3 +376,53 @@ def test_trailing_twelve_months_spans_uneven_quarters():
     quarters = quarterly_values(facts=facts, expressions_by_item={"revenue": REVENUE}, reference=day("2025-08-31"))
     revenue = by_item(trailing_twelve_months(quarters, []))["revenue"]
     assert (revenue.value, revenue.status) == (260.0, "computed")
+
+
+def test_a_fourth_quarter_from_the_year_less_nine_months_is_computed_and_says_so():
+    fourth = quarter(Q4_FACTS, "revenue", fiscal_year=2025, fiscal_quarter=4)
+    assert (fourth.status, fourth.detail) == ("computed", "full year minus the first nine months")
+
+
+def test_a_fourth_quarter_from_the_year_less_three_quarters_is_computed_and_says_so():
+    facts = calendar_2024_facts(diluted_shares=(10.0, 8.0, 6.0, 7.5))
+    for item in ("revenue", "diluted_shares"):
+        fourth = quarter(facts, item, fiscal_year=2024, fiscal_quarter=4)
+        assert (fourth.status, fourth.detail) == ("computed", "full year minus the first three quarters")
+
+
+def test_a_quarter_from_year_to_date_totals_is_computed_and_a_reported_quarter_resolved():
+    reported = (("2025-03-31", 12.0), ("2025-06-30", 30.0), ("2025-09-30", 50.0))
+    facts = [fact(CFO, "2025-01-01", end, value) for end, value in reported]
+    cfo = [(v.fiscal_quarter, v.status, v.detail) for v in values_for(facts, "cfo")]
+    assert cfo == [(1, "resolved", ""), (2, "computed", "year to date minus earlier quarters"),
+                   (3, "computed", "year to date minus earlier quarters")]
+
+
+def test_a_formula_over_a_derived_quarter_carries_the_derivation():
+    facts = [*Q4_FACTS, fact(COST, "2025-10-01", "2025-12-31", 20.0)]
+    [fourth] = [v for v in quarterly_values(facts=facts, expressions_by_item={"gross_profit": f"{REVENUE} - {COST}"},
+                                            reference=REFERENCE) if v.fiscal_quarter == 4]
+    assert (fourth.value, fourth.status, fourth.detail) == (10.0, "computed", "full year minus the first nine months")
+
+
+def diluted_window(counts: tuple[float, float, float, float]) -> list[LineItemValue]:
+    before = LineItemValue("diluted_shares", "Q", 2024, 4, day("2024-12-31"), counts[0], "resolved", SHARES, "")
+    return [before, *(LineItemValue("diluted_shares", "Q", 2025, n, day(end), count, "resolved", SHARES, "")
+                      for (n, end), count in zip(QUARTER_ENDS_2025, counts))]
+
+
+def test_a_share_split_inside_the_trailing_window_leaves_trailing_shares_and_eps_unmapped():
+    net_income = [quarter_value("revenue", 2025, n, end, 5.0) for n, end in QUARTER_ENDS_2025]
+    trailing = by_item(trailing_twelve_months(diluted_window((10.0, 10.0, 100.0, 100.0)), []))
+    shares = trailing["diluted_shares"]
+    assert (shares.value, shares.status, shares.detail) == (
+        None, "unmapped", "a share split falls inside the trailing twelve months")
+    renamed = [replace(v, line_item="net_income") for v in trailing_twelve_months(net_income, [])]
+    [eps] = [m for m in compute_metrics([*renamed, shares]) if m.metric == "eps"]
+    assert eps.value is None
+
+
+def test_buybacks_inside_the_trailing_window_still_give_trailing_shares():
+    shares = by_item(trailing_twelve_months(diluted_window((100.0, 98.0, 96.0, 94.0)), []))["diluted_shares"]
+    assert shares.status == "computed"
+    assert shares.value == pytest.approx((100.0 * 90 + 98.0 * 91 + 96.0 * 92 + 94.0 * 92) / 365)

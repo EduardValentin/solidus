@@ -23,6 +23,11 @@ INSTANT_STATEMENTS = frozenset({"balance", "cover"})
 WEIGHTED_AVERAGE_ITEMS = frozenset({"diluted_shares"})
 TRAILING_QUARTERS = 4
 INCOMPLETE_TRAILING_DETAIL = "fewer than four quarters with a value"
+SPLIT_IN_WINDOW_DETAIL = "a share split falls inside the trailing twelve months"
+SPLIT_SHARE_RATIO = 1.5
+YEAR_LESS_NINE_MONTHS = "full year minus the first nine months"
+YEAR_LESS_THREE_QUARTERS = "full year minus the first three quarters"
+YEAR_TO_DATE_LESS_EARLIER = "year to date minus earlier quarters"
 
 Label = tuple[int, int]
 
@@ -34,7 +39,13 @@ class _Quarter:
     end: date
 
 
-ConceptValue = Callable[[list[Fact], _Quarter], float | None]
+@dataclass(frozen=True)
+class _Figure:
+    value: float
+    derivation: str = ""
+
+
+ConceptValue = Callable[[list[Fact], _Quarter], _Figure | None]
 
 
 def _days(fact: Fact) -> int | None:
@@ -76,36 +87,38 @@ def _standalone_quarters_before(facts: list[Fact], fiscal_start: date, end: date
     return quarters
 
 
-def _nine_month_value(facts: list[Fact], fiscal_start: date, end: date) -> float | None:
+def _first_nine_months(facts: list[Fact], fiscal_start: date, end: date) -> _Figure | None:
     year_to_date = _latest([
         f for f in facts
         if f.period.start == fiscal_start and f.period.end < end
         and NINE_MONTH_MIN_DAYS <= (_days(f) or 0) <= NINE_MONTH_MAX_DAYS
     ])
     if year_to_date is not None:
-        return year_to_date.value
+        return _Figure(year_to_date.value, YEAR_LESS_NINE_MONTHS)
     quarters = _standalone_quarters_before(facts, fiscal_start, end)
-    return None if quarters is None else sum(q.value for q in quarters)
+    return None if quarters is None else _Figure(sum(q.value for q in quarters), YEAR_LESS_THREE_QUARTERS)
 
 
-def _flow_value(facts: list[Fact], quarter: _Quarter) -> float | None:
+def _flow_value(facts: list[Fact], quarter: _Quarter) -> _Figure | None:
     exact = _period_facts(facts, quarter.end)
     short = _short_duration_fact(exact)
     if short is not None:
-        return short.value
+        return _Figure(short.value)
 
     if quarter.number == 4:
         annual = _fiscal_year_fact(exact)
         if annual is None:
             return None
-        nine_months = _nine_month_value(facts, annual.period.start, quarter.end)
-        return None if nine_months is None else annual.value - nine_months
+        nine_months = _first_nine_months(facts, annual.period.start, quarter.end)
+        if nine_months is None:
+            return None
+        return _Figure(annual.value - nine_months.value, nine_months.derivation)
 
     current_ytd = _latest([f for f in exact if (_days(f) or 0) > SHORT_DURATION_MAX_DAYS])
     if current_ytd is None:
         return None
     if quarter.number == 1:
-        return current_ytd.value
+        return _Figure(current_ytd.value)
     previous_ytd = max(
         (f for f in facts if f.period.start == current_ytd.period.start and f.period.end < quarter.end),
         key=lambda f: (f.period.end, f.filed),
@@ -113,14 +126,14 @@ def _flow_value(facts: list[Fact], quarter: _Quarter) -> float | None:
     )
     if previous_ytd is None or _days(current_ytd) - _days(previous_ytd) > SHORT_DURATION_MAX_DAYS:
         return None
-    return current_ytd.value - previous_ytd.value
+    return _Figure(current_ytd.value - previous_ytd.value, YEAR_TO_DATE_LESS_EARLIER)
 
 
-def _average_value(facts: list[Fact], quarter: _Quarter) -> float | None:
+def _average_value(facts: list[Fact], quarter: _Quarter) -> _Figure | None:
     exact = _period_facts(facts, quarter.end)
     short = _short_duration_fact(exact)
     if short is not None and short.value > 0:
-        return short.value
+        return _Figure(short.value)
     if quarter.number != 4:
         return None
 
@@ -135,12 +148,12 @@ def _average_value(facts: list[Fact], quarter: _Quarter) -> float | None:
     if fourth_quarter_days <= 0:
         return None
     fourth_quarter_shares = (annual.value * _days(annual) - prior_weighted_shares) / fourth_quarter_days
-    return fourth_quarter_shares if fourth_quarter_shares > 0 else None
+    return _Figure(fourth_quarter_shares, YEAR_LESS_THREE_QUARTERS) if fourth_quarter_shares > 0 else None
 
 
-def _instant_value(facts: list[Fact], quarter: _Quarter) -> float | None:
+def _instant_value(facts: list[Fact], quarter: _Quarter) -> _Figure | None:
     latest = _latest(_period_facts(facts, quarter.end))
-    return None if latest is None else latest.value
+    return None if latest is None else _Figure(latest.value)
 
 
 def _value_rule(line_item: str) -> ConceptValue:
@@ -193,13 +206,14 @@ def _quarter_ends(facts: Sequence[Fact], reference: date) -> list[_Quarter]:
     return sorted(by_label.values(), key=lambda quarter: quarter.end)
 
 
-def _quarter_value(line_item: str, expression: str, quarter: _Quarter, figures: dict[str, float]) -> LineItemValue:
-    value = evaluate(expression, figures)
+def _quarter_value(line_item: str, expression: str, quarter: _Quarter, figures: dict[str, _Figure]) -> LineItemValue:
+    value = evaluate(expression, {concept: figure.value for concept, figure in figures.items()})
     if value is None:
         missing = next(c for c in concepts(expression) if c not in figures)
         status, detail = "unmapped", f"no quarterly value for {missing}"
     else:
-        status, detail = ("resolved" if len(concepts(expression)) == 1 else "computed"), ""
+        detail = next((figures[c].derivation for c in concepts(expression) if figures[c].derivation), "")
+        status = "resolved" if len(concepts(expression)) == 1 and not detail else "computed"
     return LineItemValue(line_item, "Q", quarter.fiscal_year, quarter.number, quarter.end,
                          value, status, expression, detail)
 
@@ -263,6 +277,9 @@ def _duration_weighted(latest: LineItemValue, labelled: Mapping[Label, LineItemV
     window = [labelled.get(label) for label in labels[1:]]
     if not _has_values(window) or any(v.value <= 0 for v in window):
         return _trailing(latest, None, INCOMPLETE_TRAILING_DETAIL)
+    counts = [v.value for v in window]
+    if max(counts) >= SPLIT_SHARE_RATIO * min(counts):
+        return _trailing(latest, None, SPLIT_IN_WINDOW_DETAIL)
     before = labelled.get(labels[0])
     if before is None:
         return _trailing(latest, None, f"no quarter end before {window[0].period_end} to weigh its days")

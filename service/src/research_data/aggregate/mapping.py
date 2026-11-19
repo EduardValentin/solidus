@@ -1,6 +1,6 @@
 import re
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 
 from research_data.aggregate.annual import AnnualFacts
@@ -10,6 +10,7 @@ from research_data.domain.line_items import REGISTRY, LineItem
 from research_data.domain.records import FiledRow, LineItemMapping, LineItemValue
 
 COVER_STATEMENT = "cover"
+FOUND_STATUSES = ("resolved", "computed")
 
 ConceptValues = Callable[[str], dict[int, float]]
 
@@ -105,6 +106,13 @@ def _from_defaults(year: _Year) -> _Outcome:
     return first_mismatch or _Outcome(None, "unmapped", None, "no source found")
 
 
+def _noting_an_unchecked_year(year: _Year, outcome: _Outcome) -> _Outcome:
+    if year.item.statement == COVER_STATEMENT or year.filed_rows is not None or outcome.status not in FOUND_STATUSES:
+        return outcome
+    note = f"not checked: no filed {year.item.statement} statement for this year"
+    return replace(outcome, detail=f"{outcome.detail}; {note}" if outcome.detail else note)
+
+
 def _covering(mappings: Sequence[LineItemMapping], fiscal_year: int) -> LineItemMapping | None:
     covering = [
         m for m in mappings
@@ -129,7 +137,7 @@ def resolve(
         for fiscal_year in annual.fiscal_years:
             year = _Year(fiscal_year, item, filed.get(fiscal_year), values)
             mapping = _covering(mappings, fiscal_year)
-            outcome = _from_stored(year, mapping) if mapping else _from_defaults(year)
+            outcome = _noting_an_unchecked_year(year, _from_stored(year, mapping) if mapping else _from_defaults(year))
             results.append(LineItemValue(
                 item.name, "FY", fiscal_year, None, annual.period_end(fiscal_year),
                 outcome.value, outcome.status, outcome.expression, outcome.detail,
