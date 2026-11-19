@@ -1,0 +1,139 @@
+import json
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from research_data.parse.sec_json import (
+    UnknownTicker,
+    find_company,
+    older_pages,
+    parse_company,
+    parse_company_facts,
+    parse_filings,
+)
+
+FIXTURES = Path(__file__).parents[2] / "fixtures" / "sec"
+
+
+def load(name):
+    return json.loads((FIXTURES / name).read_text())
+
+
+@pytest.fixture
+def tickers():
+    return load("company_tickers_sample.json")
+
+
+@pytest.fixture
+def submissions():
+    return load("submissions_AAPL_sample.json")
+
+
+@pytest.fixture
+def company_facts():
+    return load("company_facts_prior_year_comparatives_sample.json")
+
+
+def columns(**overrides):
+    base = {
+        "accessionNumber": ["0000320193-24-000001"],
+        "form": ["8-K"],
+        "filingDate": ["2024-05-02"],
+        "reportDate": [""],
+        "primaryDocument": ["a8k.htm"],
+        "items": ["2.02,9.01"],
+    }
+    return base | overrides
+
+
+def test_ticker_resolves_to_a_ten_digit_identifier(tickers):
+    assert find_company(tickers, "aapl") == ("0000320193", "Apple Inc.")
+    with pytest.raises(UnknownTicker):
+        find_company(tickers, "NOPE")
+
+
+def test_company_reads_name_cik_and_fiscal_year_end(submissions):
+    company = parse_company(submissions | {"fiscalYearEnd": "0928"}, "aapl")
+    assert company.ticker == "AAPL"
+    assert company.cik == "0000320193"
+    assert company.name == "Apple Inc."
+    assert company.fiscal_year_end == "0928"
+
+
+def test_filings_keep_form_dates_and_items(submissions):
+    filings = parse_filings(submissions)
+    annual = next(f for f in filings if f.form == "10-K")
+    assert annual.filed > annual.period_end and annual.accession.count("-") == 2
+
+
+def test_filing_items_are_kept_as_listed():
+    filing = parse_filings({"filings": {"recent": columns()}})[0]
+    assert filing.items == "2.02,9.01"
+
+
+def test_empty_report_date_becomes_no_period_end():
+    filing = parse_filings({"filings": {"recent": columns()}})[0]
+    assert filing.period_end is None
+
+
+def test_a_page_is_parsed_from_its_top_level_arrays():
+    filings = parse_filings(columns(items=[""]))
+    assert [(f.accession, f.form, f.filed, f.items) for f in filings] == [
+        ("0000320193-24-000001", "8-K", date(2024, 5, 2), "")
+    ]
+
+
+def test_older_pages_keep_only_those_reaching_the_date():
+    submissions = {
+        "filings": {
+            "files": [
+                {"name": "CIK-submissions-001.json", "filingFrom": "2015-01-01", "filingTo": "2019-12-31"},
+                {"name": "CIK-submissions-002.json", "filingFrom": "2010-01-01", "filingTo": "2014-12-31"},
+                {"name": "CIK-submissions-003.json", "filingFrom": "2019-06-01", "filingTo": "2020-01-01"},
+            ]
+        }
+    }
+    assert older_pages(submissions, date(2019, 12, 31)) == [
+        "CIK-submissions-001.json",
+        "CIK-submissions-003.json",
+    ]
+
+
+def test_facts_carry_the_filing_they_came_from(company_facts):
+    facts = parse_company_facts(
+        company_facts, concepts={"us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax"}
+    )
+    assert {f.concept for f in facts} == {"us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax"}
+    assert all(f.accession and f.filed and f.form and f.unit == "USD" for f in facts)
+
+
+def test_an_entry_without_start_is_an_instant():
+    payload = {
+        "facts": {
+            "us-gaap": {
+                "Assets": {
+                    "units": {
+                        "USD": [
+                            {"end": "2024-09-28", "val": 5, "accn": "0000320193-24-000123", "form": "10-K", "filed": "2024-11-01"}
+                        ]
+                    }
+                }
+            }
+        }
+    }
+    (fact,) = parse_company_facts(payload)
+    assert fact.period.is_instant and fact.period.end == date(2024, 9, 28)
+    assert fact.value == 5 and fact.filed == date(2024, 11, 1)
+
+
+def test_duration_facts_keep_their_start(company_facts):
+    revenue = parse_company_facts(
+        company_facts, concepts={"us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax"}
+    )
+    assert all(f.period.start is not None for f in revenue)
+
+
+def test_every_concept_is_returned_when_none_is_requested(company_facts):
+    concepts = {f.concept for f in parse_company_facts(company_facts, concepts=None)}
+    assert len(concepts) > 1
