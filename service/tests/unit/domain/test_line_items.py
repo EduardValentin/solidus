@@ -12,11 +12,12 @@ def test_short_term_investments_covers_the_tags_nike_uses():
     assert "us-gaap:AvailableForSaleSecuritiesCurrent" in defaults
 
 
-def test_total_liabilities_can_be_computed_when_untagged():
-    assert REGISTRY["total_liabilities"].defaults == (
-        "us-gaap:Liabilities",
-        "us-gaap:LiabilitiesAndStockholdersEquity - us-gaap:StockholdersEquity",
-    )
+def test_total_liabilities_comes_only_from_the_liabilities_tag():
+    assert REGISTRY["total_liabilities"].defaults == ("us-gaap:Liabilities",)
+
+
+def test_dividends_paid_never_include_dividends_to_minority_holders():
+    assert "us-gaap:PaymentsOfDividendsMinorityInterest" not in REGISTRY["dividends_paid"].defaults
 
 
 def test_every_default_parses_and_every_balance_item_has_a_side():

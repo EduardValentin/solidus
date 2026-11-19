@@ -208,6 +208,10 @@ def _set_filed(mini_sec, concept, context, value):
 
 
 def test_a_failed_value_agreement_reaches_the_receipt_without_figures(context_mini, mini_sec):
+    collect_company(context_mini, subject="MINI", ticker="MINI")
+    context_mini.store("MINI").add_mapping("MINI", LineItemMapping(
+        "total_liabilities", "us-gaap:LiabilitiesAndStockholdersEquity - us-gaap:StockholdersEquity", None, None,
+        "agent"))
     _set_fact(mini_sec, "us-gaap:Revenues", "2025-12-31", 1001)
     _set_fact(mini_sec, "us-gaap:LiabilitiesAndStockholdersEquity", "2025-12-31", 1002)
     _set_fact(mini_sec, "us-gaap:StockholdersEquity", "2025-12-31", 502)

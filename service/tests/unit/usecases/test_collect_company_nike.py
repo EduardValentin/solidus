@@ -30,7 +30,7 @@ def test_nike_fy2026_figures(context_nike):
     rows = context_nike.store("NKE")
     assert fy(rows, "revenue", 2026) == 46_398e6
     assert fy(rows, "short_term_investments", 2026) == 1_464e6
-    assert fy(rows, "total_liabilities", 2026) == 38_410e6 - 14_865e6
+    assert fy(rows, "total_liabilities", 2026) is None
     assert metric(rows, "net_debt", 2026) == -1_085e6
     assert status(receipt, "operating_income") == "unmapped"
     assert check(receipt, "balance_sheet_coverage", 2026).status == "fail"
@@ -56,5 +56,5 @@ def test_nike_shares_outstanding_is_unmapped_and_the_collection_has_gaps(context
     receipt = collect_company(context_nike, subject="NKE", ticker="NKE")
     assert receipt.status == "complete_with_gaps"
     assert status(receipt, "shares_outstanding") == "unmapped"
-    assert status(receipt, "total_liabilities") == "computed"
+    assert status(receipt, "total_liabilities") == "unmapped"
     assert receipt.periods["annual"] == [2026] and receipt.periods["latest_period_end"] == "2026-08-31"

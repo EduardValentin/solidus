@@ -110,7 +110,8 @@ def test_an_accepted_mapping_returns_values_by_fiscal_year(collected_client):
     response = collected_client.post(f"{COMPANY}/mappings", json={
         "line_item": "short_term_investments", "expression": "mini:TreasuryBillsCurrent"})
     assert response.status_code == 200
-    assert response.json() == {"accepted": True, "reasons": [], "values": {"2024": 100.0, "2025": 200.0}}
+    assert response.json() == {"accepted": True, "reasons": [], "values": {"2024": 100.0, "2025": 200.0},
+                               "labels": {"mini:TreasuryBillsCurrent": "Treasury bills"}}
 
 
 def test_record_text_figure_stores_a_quoted_figure(context_mini, client):
@@ -241,7 +242,7 @@ def test_an_invalid_ticker_in_a_proposal_is_a_200_refusal(context_mini, client):
         "line_item": "short_term_investments", "expression": "us-gaap:Revenues"})
     assert response.status_code == 200
     assert response.json() == {"accepted": False, "reasons": ["ABCDEFGHIJK is not a valid ticker symbol"],
-                               "values": {}}
+                               "values": {}, "labels": {}}
 
 
 def test_a_slash_in_a_ticker_never_reaches_the_use_case(context_mini, client):

@@ -29,8 +29,8 @@ def test_a_line_the_company_does_not_present_is_unmapped_not_guessed(mini_resolv
     assert value(mini_resolved, "operating_income", 2025) == (None, "unmapped")
 
 
-def test_default_formula_gives_a_computed_figure(mini_resolved):
-    assert value(mini_resolved, "total_liabilities", 2025) == (500.0, "computed")
+def test_total_liabilities_without_its_tag_is_unmapped_not_derived_from_equity(mini_resolved):
+    assert value(mini_resolved, "total_liabilities", 2025) == (None, "unmapped")
 
 
 def test_a_tag_that_only_appears_in_a_note_is_a_mismatch(annual_with_note_only_debt, mini_filed):

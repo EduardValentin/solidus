@@ -41,7 +41,7 @@ def test_collect_documents_refuses_an_invalid_symbol(context_mini, text, role):
 def test_propose_mapping_refuses_an_invalid_symbol(context_mini, text, role):
     names = {"subject": "MINI", "ticker": "MINI", role: text}
     result = propose_mapping(context_mini, line_item="operating_income", expression=OPERATING_INCOME_FORMULA, **names)
-    assert result == ProposalResult(False, [f"{text} is not a valid ticker symbol"], {})
+    assert result == ProposalResult(False, [f"{text} is not a valid ticker symbol"], {}, {})
     assert_nothing_created(context_mini)
 
 

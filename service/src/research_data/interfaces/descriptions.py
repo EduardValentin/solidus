@@ -52,6 +52,8 @@ PROPOSE_MAPPING = (
     "Tests a proposed source for a line item against the filed statements and, if every check passes, saves it and "
     "recomputes the company's figures.\n"
     "Returns whether it was accepted and the resulting values keyed by fiscal year.\n"
+    "It also returns labels keyed by tag: the labels show the company's wording for each tag, so the caller can "
+    "confirm it mapped the line it meant.\n"
     "A refused proposal stores nothing and returns the reasons, with the arithmetic of any failed check, and empty "
     "values."
 )

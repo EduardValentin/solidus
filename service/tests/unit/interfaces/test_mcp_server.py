@@ -81,7 +81,8 @@ async def test_propose_mapping_tool_keys_values_by_fiscal_year_text(collected_mi
     result = await call(build_server(collected_mini), "propose_mapping",
                         {"subject": "MINI", "ticker": "MINI", "line_item": "short_term_investments",
                          "expression": "mini:TreasuryBillsCurrent"})
-    assert result == {"accepted": True, "reasons": [], "values": {"2024": 100.0, "2025": 200.0}}
+    assert result == {"accepted": True, "reasons": [], "values": {"2024": 100.0, "2025": 200.0},
+                      "labels": {"mini:TreasuryBillsCurrent": "Treasury bills"}}
 
 
 @pytest.mark.anyio
@@ -214,3 +215,10 @@ def test_mcp_mode_refuses_to_start_without_a_real_user_agent(monkeypatch, capsys
     assert captured.out == "" and "SR_SEC_USER_AGENT" in captured.err
     assert len(captured.err.strip().splitlines()) == 1
 
+
+
+@pytest.mark.anyio
+async def test_the_proposal_tool_explains_the_labels_it_returns(context_mini):
+    async with Client(build_server(context_mini)) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+    assert "the labels show the company's wording for each tag" in tools["propose_mapping"].description

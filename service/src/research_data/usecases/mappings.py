@@ -28,10 +28,12 @@ class ProposalResult:
     accepted: bool
     reasons: list[str]
     values: dict[int, float]
+    labels: dict[str, str]
 
     def to_dict(self) -> dict:
         return {"accepted": self.accepted, "reasons": list(self.reasons),
-                "values": {str(year): value for year, value in self.values.items()}}
+                "values": {str(year): value for year, value in self.values.items()},
+                "labels": dict(self.labels)}
 
 
 @dataclass(frozen=True)
@@ -72,6 +74,20 @@ class _Simulation:
             None,
         )
 
+    @cached_property
+    def labels(self) -> dict[str, str]:
+        return {concept: self._label(concept) for concept in self.concepts}
+
+    def _label(self, concept: str) -> str:
+        filed = self.derived.filed_by_year
+        for fiscal_year in sorted(filed, reverse=True):
+            rows = filed[fiscal_year].rows
+            for statement in sorted(rows, key=lambda name: name != self.item.statement):
+                label = next((row.label for row in rows[statement] if row.concept == concept), None)
+                if label is not None:
+                    return label
+        return ""
+
     def failed_years(self, check_name: str) -> list[int]:
         return [
             check.fiscal_year for check in self.derived.checks
@@ -105,16 +121,16 @@ def propose_mapping(
     for rule in _RULES:
         reasons = rule(simulation)
         if reasons:
-            return _rejected(reasons)
+            return _rejected(reasons, simulation.labels)
     try:
         write_derived(context, subject, derived, save_mapping=mapping)
     except Exception as error:
-        return _rejected([f"could not store the mapping: {type(error).__name__}: {error}"])
-    return ProposalResult(True, [], simulation.proposed_values)
+        return _rejected([f"could not store the mapping: {type(error).__name__}: {error}"], simulation.labels)
+    return ProposalResult(True, [], simulation.proposed_values, simulation.labels)
 
 
-def _rejected(reasons: list[str]) -> ProposalResult:
-    return ProposalResult(False, reasons, {})
+def _rejected(reasons: list[str], labels: dict[str, str] | None = None) -> ProposalResult:
+    return ProposalResult(False, reasons, {}, labels or {})
 
 
 def _years(years: Iterable[int]) -> str:

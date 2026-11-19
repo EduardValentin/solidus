@@ -108,7 +108,6 @@ _ITEMS = (
     LineItem("dividends_paid", "cash_flow", "USD", _gaap(
         "PaymentsOfDividends",
         "PaymentsOfDividendsCommonStock",
-        "PaymentsOfDividendsMinorityInterest",
     )),
     LineItem("depreciation_amortization", "cash_flow", "USD", _gaap(
         "DepreciationDepletionAndAmortization",
@@ -135,10 +134,7 @@ _ITEMS = (
     LineItem("general_admin", "income", "USD", _gaap("GeneralAndAdministrativeExpense"), notes_allowed=True),
     LineItem("selling_general_admin", "income", "USD", _gaap("SellingGeneralAndAdministrativeExpense")),
     LineItem("total_assets", "balance", "USD", _gaap("Assets")),
-    LineItem("total_liabilities", "balance", "USD", (
-        *_gaap("Liabilities"),
-        "us-gaap:LiabilitiesAndStockholdersEquity - us-gaap:StockholdersEquity",
-    )),
+    LineItem("total_liabilities", "balance", "USD", _gaap("Liabilities")),
     LineItem("book_equity", "balance", "USD", _gaap(
         "StockholdersEquity",
         "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
