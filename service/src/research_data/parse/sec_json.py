@@ -8,6 +8,16 @@ class UnknownTicker(LookupError):
     pass
 
 
+class MalformedPayload(ValueError):
+    pass
+
+
+def _require(mapping: dict, field: str, endpoint: str):
+    if not isinstance(mapping, dict) or field not in mapping:
+        raise MalformedPayload(f"{endpoint} payload is missing {field}")
+    return mapping[field]
+
+
 def _cik(value: int | str) -> str:
     return str(value).zfill(10)
 
@@ -20,8 +30,8 @@ def find_company(tickers_payload: dict, ticker: str) -> tuple[str, str]:
     """
     wanted = ticker.upper()
     for entry in tickers_payload.values():
-        if entry["ticker"].upper() == wanted:
-            return _cik(entry["cik_str"]), entry["title"]
+        if _require(entry, "ticker", "ticker list").upper() == wanted:
+            return _cik(_require(entry, "cik_str", "ticker list")), _require(entry, "title", "ticker list")
     raise UnknownTicker(ticker)
 
 
@@ -31,11 +41,14 @@ def parse_company(submissions: dict, ticker: str) -> Company:
     cik: the company identifier, padded to ten digits
     fiscalYearEnd: month and day the fiscal year ends, MMDD
     """
+    fiscal_year_end = _require(submissions, "fiscalYearEnd", "submissions")
+    if not fiscal_year_end:
+        raise MalformedPayload("submissions payload is missing fiscalYearEnd")
     return Company(
         ticker=ticker.upper(),
-        cik=_cik(submissions["cik"]),
-        name=submissions["name"],
-        fiscal_year_end=submissions["fiscalYearEnd"],
+        cik=_cik(_require(submissions, "cik", "submissions")),
+        name=_require(submissions, "name", "submissions"),
+        fiscal_year_end=fiscal_year_end,
     )
 
 
@@ -48,8 +61,25 @@ def parse_filings(submissions_or_page: dict) -> list[Filing]:
     primaryDocument: the file name of the main document
     items: comma-separated 8-K item numbers; empty for other forms
     """
-    columns = submissions_or_page.get("filings", {}).get("recent", submissions_or_page)
-    items = columns.get("items") or [""] * len(columns["accessionNumber"])
+    if "filings" in submissions_or_page:
+        columns = _require(submissions_or_page["filings"], "recent", "submissions")
+    else:
+        columns = submissions_or_page
+    accessions, forms, filed_dates, report_dates, documents, items = (
+        _require(columns, field, "submissions")
+        for field in (
+            "accessionNumber",
+            "form",
+            "filingDate",
+            "reportDate",
+            "primaryDocument",
+            "items",
+        )
+    )
+    try:
+        rows = list(zip(accessions, forms, filed_dates, report_dates, documents, items, strict=True))
+    except ValueError:
+        raise MalformedPayload("submissions payload has columns of different lengths") from None
     return [
         Filing(
             accession=accession,
@@ -59,14 +89,7 @@ def parse_filings(submissions_or_page: dict) -> list[Filing]:
             primary_document=document,
             items=item,
         )
-        for accession, form, filed, report, document, item in zip(
-            columns["accessionNumber"],
-            columns["form"],
-            columns["filingDate"],
-            columns["reportDate"],
-            columns["primaryDocument"],
-            items,
-        )
+        for accession, form, filed, report, document, item in rows
     ]
 
 
@@ -76,10 +99,11 @@ def older_pages(submissions: dict, since: date) -> list[str]:
     filingTo: the date of the newest filing on that page
     (filingFrom, the oldest filing on the page, is not read)
     """
+    pages = _require(_require(submissions, "filings", "submissions"), "files", "submissions")
     return [
-        page["name"]
-        for page in submissions["filings"]["files"]
-        if date.fromisoformat(page["filingTo"]) >= since
+        _require(page, "name", "submissions")
+        for page in pages
+        if date.fromisoformat(_require(page, "filingTo", "submissions")) >= since
     ]
 
 
@@ -94,12 +118,12 @@ def parse_company_facts(payload: dict, concepts: Collection[str] | None = None) 
     (fy, fp and frame describe the filing, not the fact, and are not read)
     """
     facts = []
-    for taxonomy, taxonomy_concepts in payload["facts"].items():
+    for taxonomy, taxonomy_concepts in _require(payload, "facts", "company facts").items():
         for name, concept_body in taxonomy_concepts.items():
             concept = f"{taxonomy}:{name}"
             if concepts is not None and concept not in concepts:
                 continue
-            for unit, entries in concept_body["units"].items():
+            for unit, entries in _require(concept_body, "units", "company facts").items():
                 for entry in entries:
                     start = entry.get("start")
                     facts.append(
@@ -108,12 +132,12 @@ def parse_company_facts(payload: dict, concepts: Collection[str] | None = None) 
                             unit=unit,
                             period=Period(
                                 date.fromisoformat(start) if start else None,
-                                date.fromisoformat(entry["end"]),
+                                date.fromisoformat(_require(entry, "end", "company facts")),
                             ),
-                            value=entry["val"],
-                            accession=entry["accn"],
-                            form=entry["form"],
-                            filed=date.fromisoformat(entry["filed"]),
+                            value=_require(entry, "val", "company facts"),
+                            accession=_require(entry, "accn", "company facts"),
+                            form=_require(entry, "form", "company facts"),
+                            filed=date.fromisoformat(_require(entry, "filed", "company facts")),
                         )
                     )
     return facts

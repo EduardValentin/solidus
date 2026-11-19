@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from research_data.parse.sec_json import (
+    MalformedPayload,
     UnknownTicker,
     find_company,
     older_pages,
@@ -65,6 +66,9 @@ def test_filings_keep_form_dates_and_items(submissions):
     filings = parse_filings(submissions)
     annual = next(f for f in filings if f.form == "10-K")
     assert annual.filed > annual.period_end and annual.accession.count("-") == 2
+    current_report = next(f for f in filings if f.form == "8-K")
+    assert current_report.items == "2.02,9.01"
+    assert current_report.period_end is None
 
 
 def test_filing_items_are_kept_as_listed():
@@ -137,3 +141,44 @@ def test_duration_facts_keep_their_start(company_facts):
 def test_every_concept_is_returned_when_none_is_requested(company_facts):
     concepts = {f.concept for f in parse_company_facts(company_facts, concepts=None)}
     assert len(concepts) > 1
+
+
+def test_submissions_without_items_are_malformed(submissions):
+    del submissions["filings"]["recent"]["items"]
+    with pytest.raises(MalformedPayload, match="submissions.*items"):
+        parse_filings(submissions)
+
+
+def test_columns_of_different_lengths_are_malformed():
+    with pytest.raises(MalformedPayload, match="different lengths"):
+        parse_filings(columns(form=["8-K", "10-K"]))
+
+
+@pytest.mark.parametrize("missing", ["absent", None, ""])
+def test_fiscal_year_end_must_be_present_and_filled(submissions, missing):
+    if missing == "absent":
+        payload = submissions
+    else:
+        payload = submissions | {"fiscalYearEnd": missing}
+    with pytest.raises(MalformedPayload, match="submissions.*fiscalYearEnd"):
+        parse_company(payload, "AAPL")
+
+
+def test_fact_without_accession_is_malformed(company_facts):
+    entry = company_facts["facts"]["us-gaap"][
+        "RevenueFromContractWithCustomerExcludingAssessedTax"
+    ]["units"]["USD"][0]
+    del entry["accn"]
+    with pytest.raises(MalformedPayload, match="company facts.*accn"):
+        parse_company_facts(company_facts)
+
+
+def test_filings_without_recent_are_malformed():
+    with pytest.raises(MalformedPayload, match="submissions.*recent"):
+        parse_filings({"filings": {"files": []}})
+
+
+def test_ticker_entry_without_title_is_malformed(tickers):
+    del tickers["0"]["title"]
+    with pytest.raises(MalformedPayload, match="ticker list.*title"):
+        find_company(tickers, "AAPL")
