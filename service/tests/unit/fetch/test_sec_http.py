@@ -1,0 +1,115 @@
+import os
+import time
+from datetime import timedelta
+
+import pytest
+import responses
+
+from research_data.fetch.sec_http import RateLimiter, SecHttp, SecUnavailable
+
+URL = "https://data.sec.gov/submissions/CIK0000320187.json"
+
+
+def age_entry(cache, key, hours):
+    old = time.time() - timedelta(hours=hours).total_seconds()
+    os.utime(cache.path_for(key), (old, old))
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+def test_every_request_carries_the_user_agent(http):
+    responses.get(URL, body=b"{}")
+    http.get(URL, max_age=None)
+    assert responses.calls[0].request.headers["User-Agent"] == "Test Agent test@example.com"
+
+
+def test_every_request_has_a_30_second_timeout(http):
+    responses.get(URL, body=b"{}")
+    http.get(URL, max_age=None)
+    assert responses.calls[0].request.req_kwargs["timeout"] == 30
+
+
+def test_a_cached_filing_file_is_not_fetched_twice(http):
+    responses.get(URL, body=b"x")
+    assert http.get(URL, max_age=None) == http.get(URL, max_age=None) == b"x"
+    assert len(responses.calls) == 1
+
+
+def test_expired_entries_are_refetched(http, cache):
+    cache.put(URL, b"old")
+    age_entry(cache, URL, hours=25)
+    responses.get(URL, body=b"new")
+    assert http.get(URL, max_age=timedelta(hours=24)) == b"new"
+
+
+def test_a_cached_response_does_not_use_a_rate_limit_slot(cache):
+    clock = FakeClock()
+    http = SecHttp("UA", cache, max_per_second=1, sleep=clock.sleep, clock=clock)
+    responses.get(URL, body=b"x")
+    http.get(URL, max_age=None)
+    before = clock.now
+    http.get(URL, max_age=None)
+    assert clock.now == before
+
+
+def test_403_fails_at_once(http):
+    responses.get(URL, status=403)
+    with pytest.raises(SecUnavailable) as error:
+        http.get(URL, max_age=None)
+    assert error.value.status == 403
+    assert error.value.url == URL
+    assert str(error.value) == f"SEC returned 403 for {URL}"
+    assert len(responses.calls) == 1
+
+
+def test_404_fails_at_once(http):
+    responses.get(URL, status=404)
+    with pytest.raises(SecUnavailable) as error:
+        http.get(URL, max_age=None)
+    assert error.value.status == 404
+    assert len(responses.calls) == 1
+
+
+def test_a_429_is_retried_and_can_succeed(http, sleeps):
+    responses.get(URL, status=429)
+    responses.get(URL, body=b"ok")
+    assert http.get(URL, max_age=None) == b"ok"
+    assert len(responses.calls) == 2
+    assert sleeps == [1]
+
+
+def test_three_429s_raise_after_three_requests(http, sleeps):
+    responses.get(URL, status=429)
+    with pytest.raises(SecUnavailable) as error:
+        http.get(URL, max_age=None)
+    assert error.value.status == 429
+    assert len(responses.calls) == 3
+    assert sleeps == [1, 2]
+
+
+def test_a_5xx_is_retried(http):
+    responses.get(URL, status=503)
+    responses.get(URL, body=b"ok")
+    assert http.get(URL, max_age=None) == b"ok"
+    assert len(responses.calls) == 2
+
+
+def test_the_rate_limiter_never_allows_more_than_the_limit_in_one_second():
+    clock = FakeClock()
+    limiter = RateLimiter(max_per_second=5, clock=clock, sleep=clock.sleep)
+    stamps = []
+    for _ in range(23):
+        limiter.acquire()
+        stamps.append(clock.now)
+    for i, start in enumerate(stamps):
+        assert sum(1 for t in stamps[i:] if t - start < 1.0) <= 5
+    assert stamps[-1] > 3.0
