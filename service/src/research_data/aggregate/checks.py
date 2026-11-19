@@ -21,7 +21,7 @@ IDENTITY_TOLERANCE = 0.001
 ConceptValues = Callable[[str], dict[int, float]]
 
 
-def _valued_leaves(statements: FiledStatements | None, period_end: date) -> list[str]:
+def valued_balance_leaves(statements: FiledStatements | None, period_end: date) -> list[str]:
     if statements is None or not statements.has_calculation or BALANCE not in statements.rows:
         return []
     return sorted(
@@ -33,7 +33,7 @@ def _valued_leaves(statements: FiledStatements | None, period_end: date) -> list
 def _coverage(
     found: Sequence[LineItemValue], statements: FiledStatements | None, fiscal_year: int, period_end: date
 ) -> CheckResult:
-    leaves = _valued_leaves(statements, period_end)
+    leaves = valued_balance_leaves(statements, period_end)
     if not leaves:
         return CheckResult(COVERAGE, fiscal_year, "not_checked", "")
     claims = {

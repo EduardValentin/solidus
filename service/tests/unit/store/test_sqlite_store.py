@@ -323,3 +323,14 @@ def test_prune_filed_drops_rows_and_segments_of_other_accessions_of_that_ticker_
     assert [r["accession"] for r in store.rows("segments", "NKE")] == ["acc-new"]
     assert sorted(r["accession"] for r in store.rows("filed_statement", "LULU")) == ["acc-new", "acc-old"]
     assert sorted(r["accession"] for r in store.rows("segments", "LULU")) == ["acc-new", "acc-old"]
+
+
+def test_calculation_parents_round_trip_per_accession_and_statement_and_are_pruned(store):
+    store.replace_calculation_parents("NKE", "acc-old", {"balance": {"cash": "current"}})
+    store.replace_calculation_parents("NKE", "acc-new", {"balance": {"cash": "current", "current": "assets"},
+                                                         "income": {"cost": "expenses"}})
+    assert store.calculation_parents("NKE", "acc-new", "balance") == {"cash": "current", "current": "assets"}
+    assert store.calculation_parents("NKE", "acc-new", "income") == {"cost": "expenses"}
+    store.prune_filed("NKE", {"acc-new"})
+    assert store.calculation_parents("NKE", "acc-old", "balance") == {}
+    assert store.calculation_parents("NKE", "acc-new", "balance") == {"cash": "current", "current": "assets"}

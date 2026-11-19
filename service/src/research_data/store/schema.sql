@@ -47,6 +47,14 @@ CREATE TABLE IF NOT EXISTS filed_row (
     negated INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS calculation_parent (
+    ticker TEXT NOT NULL,
+    accession TEXT NOT NULL,
+    statement TEXT NOT NULL,
+    concept TEXT NOT NULL,
+    parent TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS segment_figure (
     ticker TEXT NOT NULL,
     accession TEXT NOT NULL,

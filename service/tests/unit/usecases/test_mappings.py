@@ -1,0 +1,128 @@
+import json
+
+import pytest
+
+from research_data.domain.records import LineItemMapping
+from research_data.usecases.collect_company import collect_company
+from research_data.usecases.mappings import ProposalResult, propose_mapping
+from research_data.usecases.read import read_data
+
+OPERATING_INCOME_FORMULA = "us-gaap:GrossProfit - us-gaap:SellingGeneralAndAdministrativeExpense"
+
+
+def operating_income_status(context, fiscal_year):
+    [row] = read_data(context, subject="MINI", table="income_statement", ticker="MINI",
+                      line_item="operating_income", fiscal_year=fiscal_year)
+    return row["status"]
+
+
+def test_formula_for_an_unpresented_line_is_accepted_and_stored(collected_mini):
+    result = propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item="operating_income",
+                             expression="us-gaap:GrossProfit - us-gaap:SellingGeneralAndAdministrativeExpense")
+    assert result.accepted and result.values[2025] == 150.0
+    assert read_data(collected_mini, subject="MINI", table="income_statement", ticker="MINI",
+                     line_item="operating_income", fiscal_year=2025)[0]["status"] == "computed"
+
+
+def test_a_formula_that_breaks_the_income_bridge_is_rejected(collected_mini_with_nonoperating):
+    before = collected_mini_with_nonoperating.store("MINI").mappings("MINI")
+    result = propose_mapping(collected_mini_with_nonoperating, subject="MINI", ticker="MINI",
+                             line_item="operating_income", expression="us-gaap:GrossProfit")
+    assert not result.accepted and "income_bridge" in result.reasons[0]
+    assert result.reasons == ["income_bridge fails in 2024, 2025"] and result.values == {}
+    assert collected_mini_with_nonoperating.store("MINI").mappings("MINI") == before
+
+
+def test_a_correct_formula_passes_the_income_bridge(collected_mini_with_nonoperating):
+    result = propose_mapping(collected_mini_with_nonoperating, subject="MINI", ticker="MINI",
+                             line_item="operating_income", expression=OPERATING_INCOME_FORMULA)
+    assert result == ProposalResult(True, [], {2024: 75.0, 2025: 150.0})
+
+
+def test_a_concept_from_outside_the_statement_is_rejected(collected_mini):
+    result = propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item="short_term_investments",
+                             expression="us-gaap:Revenues")
+    assert not result.accepted and "not on the balance statement" in result.reasons[0]
+    assert result.reasons == ["us-gaap:Revenues is not on the balance statement in 2024, 2025"]
+
+
+def test_assigning_the_unclaimed_line_clears_the_coverage_failure(collected_mini):
+    propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item="short_term_investments",
+                    expression="mini:TreasuryBillsCurrent")
+    coverage = read_data(collected_mini, subject="MINI", table="checks", ticker="MINI", name="balance_sheet_coverage")
+    assert "mini:TreasuryBillsCurrent" not in coverage[0]["detail"]
+
+
+def test_a_concept_already_used_by_another_balance_item_is_rejected(collected_mini):
+    result = propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item="other_assets",
+                             expression="us-gaap:CashAndCashEquivalentsAtCarryingValue")
+    assert not result.accepted and "already used by cash" in result.reasons[0]
+    assert result.reasons == ["us-gaap:CashAndCashEquivalentsAtCarryingValue is already used by cash"]
+
+
+@pytest.mark.parametrize("line_item, expression, years, reason", [
+    ("operating_profit", "us-gaap:GrossProfit", (None, None), "operating_profit is not a line item"),
+    ("operating_income", "us-gaap:GrossProfit * 2", (None, None), "the expression is not a signed sum of tags"),
+    ("operating_income", "us-gaap:GrossProfit", (2025, 2024), "fiscal_year_from is after fiscal_year_to"),
+])
+def test_a_malformed_proposal_is_rejected_with_one_reason(collected_mini, line_item, expression, years, reason):
+    result = propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item=line_item,
+                             expression=expression, fiscal_year_from=years[0], fiscal_year_to=years[1])
+    assert result == ProposalResult(False, [reason], {})
+
+
+def test_a_concept_without_an_annual_value_is_rejected(collected_mini):
+    result = propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item="operating_income",
+                             expression="us-gaap:OperatingIncomeLoss")
+    assert result.reasons[0] == "us-gaap:OperatingIncomeLoss has no annual value in 2024, 2025"
+
+
+def test_a_rejected_proposal_leaves_the_mappings_and_values_unchanged(collected_mini):
+    before = collected_mini.store("MINI").rows("income_statement", "MINI")
+    result = propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item="short_term_investments",
+                             expression="us-gaap:Revenues")
+    assert not result.accepted
+    assert collected_mini.store("MINI").mappings("MINI") == []
+    assert collected_mini.store("MINI").rows("income_statement", "MINI") == before
+
+
+def test_an_accepted_proposal_is_stored_as_an_agent_mapping_and_survives_a_later_collection(collected_mini):
+    propose_mapping(collected_mini, subject="mini", ticker="mini", line_item="operating_income",
+                    expression=OPERATING_INCOME_FORMULA)
+    collect_company(collected_mini, subject="MINI", ticker="MINI")
+    assert collected_mini.store("MINI").mappings("MINI") == [
+        LineItemMapping("operating_income", OPERATING_INCOME_FORMULA, None, None, "agent")]
+    assert operating_income_status(collected_mini, 2024) == operating_income_status(collected_mini, 2025) == "computed"
+
+
+def test_a_mapping_limited_to_a_year_range_leaves_other_years_unmapped(collected_mini):
+    result = propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item="operating_income",
+                             expression=OPERATING_INCOME_FORMULA, fiscal_year_from=2025, fiscal_year_to=2025)
+    assert result == ProposalResult(True, [], {2025: 150.0})
+    assert operating_income_status(collected_mini, 2025) == "computed"
+    assert operating_income_status(collected_mini, 2024) == "unmapped"
+
+
+def test_a_notes_item_may_use_a_concept_off_its_statement(collected_mini):
+    result = propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item="interest_expense",
+                             expression="us-gaap:LongTermDebtCurrent")
+    assert result == ProposalResult(True, [], {2024: 25.0, 2025: 50.0})
+
+
+def test_a_value_that_disagrees_with_the_filed_statement_is_rejected(context_mini, mini_sec):
+    path = mini_sec / "company_facts.json"
+    payload = json.loads(path.read_text())
+    for entry in payload["facts"]["mini"]["TreasuryBillsCurrent"]["units"]["USD"]:
+        if entry["end"] == "2025-12-31":
+            entry["val"] = 201
+    path.write_text(json.dumps(payload))
+    collect_company(context_mini, subject="MINI", ticker="MINI")
+    result = propose_mapping(context_mini, subject="MINI", ticker="MINI", line_item="short_term_investments",
+                             expression="mini:TreasuryBillsCurrent")
+    assert result.reasons == ["short_term_investments disagrees with the filed statement in 2025"]
+
+
+def test_a_company_that_cannot_be_derived_gives_one_reason(collected_mini):
+    result = propose_mapping(collected_mini, subject="MINI", ticker="NOPE", line_item="operating_income",
+                             expression=OPERATING_INCOME_FORMULA)
+    assert result == ProposalResult(False, ["NOPE is not a ticker the SEC lists"], {})

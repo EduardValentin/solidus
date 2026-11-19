@@ -1,5 +1,5 @@
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -15,6 +15,14 @@ BALANCE_NAMES = ("BALANCE SHEET", "FINANCIAL POSITION", "FINANCIAL CONDITION")
 INCOME_NAMES = ("INCOME", "OPERATIONS", "EARNINGS")
 
 
+def calculation_ancestors(parents: Mapping[str, str], concept: str) -> tuple[str, ...]:
+    chain: list[str] = []
+    while concept in parents and parents[concept] not in chain:
+        concept = parents[concept]
+        chain.append(concept)
+    return tuple(chain)
+
+
 @dataclass(frozen=True)
 class FiledStatements:
     rows: dict[str, list[FiledRow]]
@@ -26,12 +34,7 @@ class FiledStatements:
         return frozenset(row.concept for row in self.rows.get(statement, []))
 
     def ancestors(self, statement: str, concept: str) -> tuple[str, ...]:
-        parents = self.parents.get(statement, {})
-        chain: list[str] = []
-        while concept in parents and parents[concept] not in chain:
-            concept = parents[concept]
-            chain.append(concept)
-        return tuple(chain)
+        return calculation_ancestors(self.parents.get(statement, {}), concept)
 
     def value(self, statement: str, concept: str, period_end: date) -> float | None:
         matches = [

@@ -5,6 +5,8 @@ from pathlib import Path
 import pytest
 
 from fakes import FakePriceSource, FakeSecSource
+from research_data.domain.records import LineItemMapping
+from research_data.usecases.collect_company import collect_company
 from research_data.usecases.context import ServiceContext
 
 FIXTURES = Path(__file__).parent.parent.parent / "fixtures"
@@ -33,3 +35,17 @@ def context_mini(tmp_path, mini_sec) -> ServiceContext:
 @pytest.fixture
 def context_nike(tmp_path) -> ServiceContext:
     return _context(tmp_path, FIXTURES / "sec" / "nke-fy2026", years=1)
+
+
+@pytest.fixture
+def collected_mini(context_mini) -> ServiceContext:
+    collect_company(context_mini, subject="MINI", ticker="MINI")
+    return context_mini
+
+
+@pytest.fixture
+def collected_mini_with_nonoperating(collected_mini) -> ServiceContext:
+    collected_mini.store("MINI").add_mapping("MINI", LineItemMapping(
+        "nonoperating_income", "us-gaap:InterestIncomeExpenseNonoperatingNet", None, None, "agent"))
+    collect_company(collected_mini, subject="MINI", ticker="MINI")
+    return collected_mini

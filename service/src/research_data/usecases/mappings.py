@@ -1,0 +1,190 @@
+from collections.abc import Callable, Iterable
+from contextlib import closing
+from dataclasses import dataclass
+from functools import cached_property
+
+from research_data.aggregate.checks import BALANCE, FOUND_STATUSES, ITEM_AGREEMENT_PREFIX, valued_balance_leaves
+from research_data.domain.expressions import ExpressionError, concepts
+from research_data.domain.line_items import IDENTITIES, REGISTRY, LineItem
+from research_data.domain.records import LineItemMapping, LineItemValue
+from research_data.usecases.collect_company import CollectionFailed, DerivedCompany, collect_company, derive_company
+from research_data.usecases.context import ServiceContext
+
+AGENT_ORIGIN = "agent"
+FAILED = "fail"
+
+
+@dataclass(frozen=True)
+class ProposalResult:
+    accepted: bool
+    reasons: list[str]
+    values: dict[int, float]
+
+
+@dataclass(frozen=True)
+class _Simulation:
+    derived: DerivedCompany
+    mapping: LineItemMapping
+
+    @property
+    def item(self) -> LineItem:
+        return REGISTRY[self.mapping.line_item]
+
+    @cached_property
+    def concepts(self) -> tuple[str, ...]:
+        return tuple(dict.fromkeys(concepts(self.mapping.expression)))
+
+    @cached_property
+    def years(self) -> list[int]:
+        start, end = self.mapping.fiscal_year_from, self.mapping.fiscal_year_to
+        return [
+            year for year in self.derived.annual.fiscal_years
+            if (start is None or start <= year) and (end is None or year <= end)
+        ]
+
+    @cached_property
+    def annual_values(self) -> list[LineItemValue]:
+        return [v for v in self.derived.values if v.period_type == "FY" and v.fiscal_year in self.years]
+
+    @property
+    def proposed_values(self) -> dict[int, float]:
+        return {
+            v.fiscal_year: v.value for v in self.annual_values
+            if v.line_item == self.mapping.line_item and v.value is not None
+        }
+
+    def failed_years(self, check_name: str) -> list[int]:
+        return [
+            check.fiscal_year for check in self.derived.checks
+            if check.name == check_name and check.status == FAILED and check.fiscal_year in self.years
+        ]
+
+
+def propose_mapping(
+    context: ServiceContext,
+    *,
+    subject: str,
+    ticker: str,
+    line_item: str,
+    expression: str,
+    fiscal_year_from: int | None = None,
+    fiscal_year_to: int | None = None,
+) -> ProposalResult:
+    subject, ticker = subject.upper(), ticker.upper()
+    mapping = LineItemMapping(line_item, expression, fiscal_year_from, fiscal_year_to, AGENT_ORIGIN)
+    malformed = _malformed(mapping)
+    if malformed:
+        return _rejected(malformed)
+    try:
+        derived = derive_company(context, subject=subject, ticker=ticker, extra_mappings=[mapping])
+    except CollectionFailed as failure:
+        return _rejected([str(failure)])
+    simulation = _Simulation(derived, mapping)
+    for rule in _RULES:
+        reasons = rule(simulation)
+        if reasons:
+            return _rejected(reasons)
+    with closing(context.store(subject)) as store:
+        store.add_mapping(ticker, mapping)
+    collect_company(context, subject=subject, ticker=ticker)
+    return ProposalResult(True, [], simulation.proposed_values)
+
+
+def _rejected(reasons: list[str]) -> ProposalResult:
+    return ProposalResult(False, reasons, {})
+
+
+def _years(years: Iterable[int]) -> str:
+    return ", ".join(str(year) for year in sorted(years))
+
+
+def _malformed(mapping: LineItemMapping) -> list[str]:
+    reasons = []
+    if mapping.line_item not in REGISTRY:
+        reasons.append(f"{mapping.line_item} is not a line item")
+    try:
+        concepts(mapping.expression)
+    except ExpressionError:
+        reasons.append("the expression is not a signed sum of tags")
+    start, end = mapping.fiscal_year_from, mapping.fiscal_year_to
+    if start is not None and end is not None and start > end:
+        reasons.append("fiscal_year_from is after fiscal_year_to")
+    return reasons
+
+
+def _off_statement(simulation: _Simulation, fiscal_year: int, concept: str) -> bool:
+    statements = simulation.derived.filed_by_year.get(fiscal_year)
+    statement = simulation.item.statement
+    if simulation.item.notes_allowed or statements is None or statement not in statements.rows:
+        return False
+    return concept not in statements.concepts(statement)
+
+
+def _unsourced(simulation: _Simulation) -> list[str]:
+    reasons = []
+    statement = simulation.item.statement
+    for concept in simulation.concepts:
+        valued = simulation.derived.annual.values(concept)
+        missing = [year for year in simulation.years if year not in valued]
+        if missing:
+            reasons.append(f"{concept} has no annual value in {_years(missing)}")
+        off = [year for year in simulation.years if _off_statement(simulation, year, concept)]
+        if off:
+            reasons.append(f"{concept} is not on the {statement} statement in {_years(off)}")
+    return reasons
+
+
+def _balance_claims(values: Iterable[LineItemValue], fiscal_year: int) -> dict[str, set[str]]:
+    return {
+        v.line_item: set(concepts(v.expression)) for v in values
+        if v.fiscal_year == fiscal_year and v.status in FOUND_STATUSES and v.expression
+        and REGISTRY[v.line_item].balance_side is not None
+    }
+
+
+def _double_claims(simulation: _Simulation) -> list[str]:
+    if simulation.item.balance_side is None:
+        return []
+    line_item = simulation.mapping.line_item
+    conflicts: set[tuple[str, str]] = set()
+    for year in simulation.years:
+        claims = _balance_claims(simulation.annual_values, year)
+        if line_item not in claims:
+            continue
+        others = {item: claimed for item, claimed in claims.items() if item != line_item}
+        statements = simulation.derived.filed_by_year.get(year)
+        for leaf in valued_balance_leaves(statements, simulation.derived.annual.period_end(year)):
+            path = {leaf, *statements.ancestors(BALANCE, leaf)}
+            conflicts.update(
+                (concept, other)
+                for concept in simulation.concepts if concept in path
+                for other, claimed in others.items() if claimed & path
+            )
+    order = simulation.concepts
+    return [
+        f"{concept} is already used by {other}"
+        for concept, other in sorted(conflicts, key=lambda pair: (order.index(pair[0]), pair[1]))
+    ]
+
+
+def _broken_identities(simulation: _Simulation) -> list[str]:
+    line_item = simulation.mapping.line_item
+    reasons = []
+    for identity in IDENTITIES:
+        if line_item != identity.total and line_item not in (name for _, name in identity.parts):
+            continue
+        failed = simulation.failed_years(identity.name)
+        if failed:
+            reasons.append(f"{identity.name} fails in {_years(failed)}")
+    return reasons
+
+
+def _disagreements(simulation: _Simulation) -> list[str]:
+    line_item = simulation.mapping.line_item
+    failed = simulation.failed_years(f"{ITEM_AGREEMENT_PREFIX}{line_item}")
+    return [f"{line_item} disagrees with the filed statement in {_years(failed)}"] if failed else []
+
+
+_RULES: tuple[Callable[[_Simulation], list[str]], ...] = (
+    _unsourced, _double_claims, _broken_identities, _disagreements,
+)

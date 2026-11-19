@@ -95,6 +95,17 @@ class LineItemMapping:
     fiscal_year_to: int | None
     origin: str
 
+    def overlaps(self, other: "LineItemMapping") -> bool:
+        starts_before_end = (
+            self.fiscal_year_from is None or other.fiscal_year_to is None
+            or self.fiscal_year_from <= other.fiscal_year_to
+        )
+        ends_after_start = (
+            other.fiscal_year_from is None or self.fiscal_year_to is None
+            or other.fiscal_year_from <= self.fiscal_year_to
+        )
+        return starts_before_end and ends_after_start
+
 
 @dataclass(frozen=True)
 class LineItemValue:

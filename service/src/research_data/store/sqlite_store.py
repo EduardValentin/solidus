@@ -1,6 +1,6 @@
 import json
 import sqlite3
-from collections.abc import Collection, Iterable, Iterator, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from datetime import date, datetime
 from importlib import resources
@@ -66,18 +66,6 @@ def _date(text: str | None) -> date | None:
 
 def _order(*parts):
     return tuple((part is not None, part) for part in parts)
-
-
-def _overlap(first: LineItemMapping, second: LineItemMapping) -> bool:
-    starts_before_end = (
-        first.fiscal_year_from is None or second.fiscal_year_to is None
-        or first.fiscal_year_from <= second.fiscal_year_to
-    )
-    ends_after_start = (
-        second.fiscal_year_from is None or first.fiscal_year_to is None
-        or second.fiscal_year_from <= first.fiscal_year_to
-    )
-    return starts_before_end and ends_after_start
 
 
 class SqliteStore:
@@ -168,11 +156,25 @@ class SqliteStore:
              _iso(f.period.start), _iso(f.period.end), f.value)
             for f in ordered], extra=("accession", accession))
 
+    def replace_calculation_parents(self, ticker: str, accession: str,
+                                    parents: Mapping[str, Mapping[str, str]]) -> None:
+        ordered = sorted((statement, child, parent)
+                         for statement, by_child in parents.items() for child, parent in by_child.items())
+        self._replace("calculation_parent", ticker, "INSERT INTO calculation_parent VALUES (?, ?, ?, ?, ?)", [
+            (ticker, accession, statement, child, parent) for statement, child, parent in ordered],
+            extra=("accession", accession))
+
+    def calculation_parents(self, ticker: str, accession: str, statement: str) -> dict[str, str]:
+        cursor = self._connection.execute(
+            "SELECT concept, parent FROM calculation_parent WHERE ticker = ? AND accession = ? AND statement = ?",
+            (ticker, accession, statement))
+        return dict(cursor.fetchall())
+
     def prune_filed(self, ticker: str, keep_accessions: Collection[str]) -> None:
         keep = sorted(keep_accessions)
         placeholders = ", ".join("?" for _ in keep)
         with self.transaction():
-            for table in ("filed_row", "segment_figure"):
+            for table in ("filed_row", "segment_figure", "calculation_parent"):
                 self._connection.execute(
                     f"DELETE FROM {table} WHERE ticker = ? AND accession NOT IN ({placeholders})", (ticker, *keep))
 
@@ -207,7 +209,7 @@ class SqliteStore:
             cursor = self._connection.execute(
                 "SELECT id, line_item, expression, fiscal_year_from, fiscal_year_to, origin "
                 "FROM mapping WHERE ticker = ? AND line_item = ?", (ticker, mapping.line_item))
-            overlapping = [row[0] for row in cursor if _overlap(LineItemMapping(*row[1:]), mapping)]
+            overlapping = [row[0] for row in cursor if LineItemMapping(*row[1:]).overlaps(mapping)]
             self._connection.executemany("DELETE FROM mapping WHERE id = ?", [(i,) for i in overlapping])
             self._connection.execute(
                 "INSERT INTO mapping (ticker, line_item, expression, fiscal_year_from, fiscal_year_to, origin) "

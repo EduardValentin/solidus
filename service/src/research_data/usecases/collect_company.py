@@ -82,8 +82,12 @@ class _ParsedFiling:
     segments: list[SegmentFigure]
 
 
+class CollectionFailed(Exception):
+    pass
+
+
 @dataclass(frozen=True)
-class _Collection:
+class DerivedCompany:
     company: Company
     filings: list[Filing]
     parsed: dict[str, _ParsedFiling]
@@ -93,6 +97,10 @@ class _Collection:
     values: list[LineItemValue]
     metrics: list[MetricValue]
     checks: list[CheckResult]
+
+    @property
+    def filed_by_year(self) -> dict[int, FiledStatements]:
+        return _annual_statements(self.annual, self.parsed)
 
     @property
     def stored_facts(self) -> list[Fact]:
@@ -108,19 +116,37 @@ def collect_company(context: ServiceContext, *, subject: str, ticker: str) -> Re
     subject, ticker = subject.upper(), ticker.upper()
     sources = _Sources(context.now)
     try:
-        collection = _collect(context, subject, ticker, sources)
-    except UnknownTicker:
-        return _failed(sources, f"{ticker} is not a ticker the SEC lists")
-    except (SecUnavailable, MalformedPayload) as error:
-        return _failed(sources, str(error))
-    except Exception as error:
-        logger.exception("collecting %s failed", ticker)
-        return _failed(sources, f"internal error: {type(error).__name__}: {error}")
-    if collection is None:
-        return _failed(sources, f"{ticker} files no annual report on form 10-K")
+        collection = _derive_or_fail(context, subject, ticker, sources, ())
+    except CollectionFailed as failure:
+        return _failed(sources, str(failure))
     with closing(context.store(subject)) as store:
         _write(store, collection, "subject" if ticker == subject else "peer", context.now())
     return _receipt(collection, sources)
+
+
+def derive_company(
+    context: ServiceContext, *, subject: str, ticker: str, extra_mappings: Sequence[LineItemMapping] = ()
+) -> DerivedCompany:
+    subject, ticker = subject.upper(), ticker.upper()
+    return _derive_or_fail(context, subject, ticker, _Sources(context.now), extra_mappings)
+
+
+def _derive_or_fail(
+    context: ServiceContext, subject: str, ticker: str, sources: _Sources,
+    extra_mappings: Sequence[LineItemMapping],
+) -> DerivedCompany:
+    try:
+        collection = _collect(context, subject, ticker, sources, extra_mappings)
+    except UnknownTicker as error:
+        raise CollectionFailed(f"{ticker} is not a ticker the SEC lists") from error
+    except (SecUnavailable, MalformedPayload) as error:
+        raise CollectionFailed(str(error)) from error
+    except Exception as error:
+        logger.exception("collecting %s failed", ticker)
+        raise CollectionFailed(f"internal error: {type(error).__name__}: {error}") from error
+    if collection is None:
+        raise CollectionFailed(f"{ticker} files no annual report on form 10-K")
+    return collection
 
 
 def _failed(sources: _Sources, reason: str) -> Receipt:
@@ -128,7 +154,10 @@ def _failed(sources: _Sources, reason: str) -> Receipt:
     return Receipt("failed", None, periods, [], [], sources.used, reason)
 
 
-def _collect(context: ServiceContext, subject: str, ticker: str, sources: _Sources) -> _Collection | None:
+def _collect(
+    context: ServiceContext, subject: str, ticker: str, sources: _Sources,
+    extra_mappings: Sequence[LineItemMapping],
+) -> DerivedCompany | None:
     sec = context.sec
     cik, _ = find_company(sec.company_tickers(), ticker)
     sources.add("ticker list")
@@ -146,7 +175,8 @@ def _collect(context: ServiceContext, subject: str, ticker: str, sources: _Sourc
         filings.extend(parse_filings(sec.submissions_page(page)))
         sources.add(f"submissions page {page}")
     parsed, skipped = _parse_filings(sec, cik, _filings_to_read(annual, facts, filings), sources)
-    return _derive(company, filings, parsed, skipped, facts, annual, _saved_mappings(context, subject, ticker))
+    mappings = _with_extra(_saved_mappings(context, subject, ticker), extra_mappings)
+    return _derive(company, filings, parsed, skipped, facts, annual, mappings)
 
 
 def _saved_mappings(context: ServiceContext, subject: str, ticker: str) -> list[LineItemMapping]:
@@ -154,6 +184,14 @@ def _saved_mappings(context: ServiceContext, subject: str, ticker: str) -> list[
         return []
     with closing(context.store(subject)) as store:
         return store.mappings(ticker)
+
+
+def _with_extra(saved: Sequence[LineItemMapping], extra: Sequence[LineItemMapping]) -> list[LineItemMapping]:
+    kept = [
+        mapping for mapping in saved
+        if not any(mapping.line_item == new.line_item and mapping.overlaps(new) for new in extra)
+    ]
+    return [*kept, *extra]
 
 
 def _filings_to_read(annual: AnnualFacts, facts: Sequence[Fact], filings: Sequence[Filing]) -> dict[str, int]:
@@ -199,6 +237,11 @@ def _parse_filings(
     return parsed, skipped
 
 
+def _annual_statements(annual: AnnualFacts, parsed: dict[str, _ParsedFiling]) -> dict[int, FiledStatements]:
+    accessions = annual.annual_report_accessions()
+    return {year: parsed[accession].statements for year, accession in accessions.items() if accession in parsed}
+
+
 def _derive(
     company: Company,
     filings: Sequence[Filing],
@@ -207,9 +250,8 @@ def _derive(
     facts: Sequence[Fact],
     annual: AnnualFacts,
     stored_mappings: Sequence[LineItemMapping],
-) -> _Collection:
-    accessions = annual.annual_report_accessions()
-    filed = {year: parsed[accession].statements for year, accession in accessions.items() if accession in parsed}
+) -> DerivedCompany:
+    filed = _annual_statements(annual, parsed)
     values = resolve(annual=annual, filed=filed, stored=stored_mappings)
     checks = run_checks(values=values, annual=annual, filed=filed)
     values = apply_check_failures(values, checks)
@@ -224,7 +266,7 @@ def _derive(
     quarters = quarterly_values(facts=facts, expressions_by_item=expressions_by_item, reference=annual.reference)
     trailing = trailing_twelve_months(quarters, values)
     all_values = [*values, *quarters, *trailing]
-    return _Collection(
+    return DerivedCompany(
         company=company,
         filings=[filing for filing in filings if filing.accession in parsed or filing.accession in skipped],
         parsed=parsed,
@@ -237,7 +279,7 @@ def _derive(
     )
 
 
-def _write(store: SqliteStore, collection: _Collection, role: str, collected_at: datetime) -> None:
+def _write(store: SqliteStore, collection: DerivedCompany, role: str, collected_at: datetime) -> None:
     ticker = collection.company.ticker
     with store.transaction():
         store.upsert_company(collection.company, role, collected_at)
@@ -248,6 +290,7 @@ def _write(store: SqliteStore, collection: _Collection, role: str, collected_at:
             rows = [row for statement_rows in filing.statements.rows.values() for row in statement_rows]
             store.replace_filed_rows(ticker, filing.fiscal_year, accession, rows)
             store.replace_segments(ticker, accession, filing.segments)
+            store.replace_calculation_parents(ticker, accession, filing.statements.parents)
         store.replace_values(ticker, collection.values)
         store.replace_metrics(ticker, collection.metrics)
         store.replace_checks(ticker, collection.checks)
@@ -279,7 +322,7 @@ def _figure_free(check: CheckResult) -> CheckResult:
     return check
 
 
-def _receipt(collection: _Collection, sources: _Sources) -> Receipt:
+def _receipt(collection: DerivedCompany, sources: _Sources) -> Receipt:
     company = collection.company
     annual_values = [v for v in collection.values if v.period_type == "FY"]
     quarter_labels = sorted({(v.fiscal_year, v.fiscal_quarter) for v in collection.values if v.period_type == "Q"})
