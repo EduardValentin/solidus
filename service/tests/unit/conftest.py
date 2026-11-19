@@ -119,3 +119,35 @@ def mini_annual_with_custom_operating_income(mini_annual_facts) -> AnnualFacts:
 def filed_with_label(mini) -> dict[int, FiledStatements]:
     row = FiledRow("income", 99, 1, "mini:IncomeFromOperations", "Income from operations", False, FISCAL_2025, 150.0)
     return {2025: replace(mini, rows={**mini.rows, "income": [*mini.rows["income"], row]})}
+
+
+def _mini_resolve(annual: AnnualFacts, filed: dict[int, FiledStatements], *mappings: tuple[str, str]):
+    from research_data.aggregate.mapping import resolve
+    from research_data.domain.records import LineItemMapping
+
+    stored = [LineItemMapping(line_item, expression, None, None, "agent") for line_item, expression in mappings]
+    return resolve(annual=annual, filed=filed, stored=stored)
+
+
+@pytest.fixture
+def mini_values(mini_resolved) -> list[LineItemValue]:
+    return mini_resolved
+
+
+@pytest.fixture
+def mini_values_fully_mapped(mini_annual, mini_filed) -> list[LineItemValue]:
+    return _mini_resolve(mini_annual, mini_filed, ("short_term_investments", "mini:TreasuryBillsCurrent"))
+
+
+@pytest.fixture
+def mini_values_with_operating_income(mini_annual, mini_filed) -> list[LineItemValue]:
+    return _mini_resolve(
+        mini_annual, mini_filed,
+        ("operating_income", "us-gaap:GrossProfit - us-gaap:SellingGeneralAndAdministrativeExpense"),
+        ("nonoperating_income", "us-gaap:InterestIncomeExpenseNonoperatingNet"),
+    )
+
+
+@pytest.fixture
+def mini_filed_without_calculation(mini_inputs) -> dict[int, FiledStatements]:
+    return {2025: build_filed_statements(**{**mini_inputs, "calculation": []})}
