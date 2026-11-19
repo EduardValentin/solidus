@@ -1,0 +1,106 @@
+from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date
+
+from research_data.domain.records import CalculationArc, FiledRow, InstanceFact, PresentationRow
+from research_data.parse.filing_index import StatementRef
+
+ROOT_CONCEPTS = {
+    "us-gaap:IncomeStatementAbstract": "income",
+    "us-gaap:StatementOfFinancialPositionAbstract": "balance",
+    "us-gaap:StatementOfCashFlowsAbstract": "cash_flow",
+}
+BALANCE_NAMES = ("BALANCE SHEET", "FINANCIAL POSITION", "FINANCIAL CONDITION")
+INCOME_NAMES = ("INCOME", "OPERATIONS", "EARNINGS")
+
+
+@dataclass(frozen=True)
+class FiledStatements:
+    rows: dict[str, list[FiledRow]]
+    leaves: dict[str, frozenset[str]]
+    has_calculation: bool
+
+    def concepts(self, statement: str) -> frozenset[str]:
+        return frozenset(row.concept for row in self.rows.get(statement, []))
+
+    def value(self, statement: str, concept: str, period_end: date) -> float | None:
+        matches = [
+            row for row in self.rows.get(statement, [])
+            if row.concept == concept and row.period.end == period_end
+        ]
+        if not matches:
+            return None
+        return max(matches, key=lambda row: row.period.days or 0).value
+
+
+def _statement_from_name(name: str) -> str | None:
+    upper = name.upper()
+    if "CASH FLOW" in upper:
+        return "cash_flow"
+    if any(word in upper for word in BALANCE_NAMES):
+        return "balance"
+    if any(word in upper for word in INCOME_NAMES) and "COMPREHENSIVE" not in upper:
+        return "income"
+    return None
+
+
+def _classify(role: str, rows: Sequence[PresentationRow], names: dict[str, str]) -> str | None:
+    name = names.get(role)
+    if "parenthetical" in role.lower() or (name and "parenthetical" in name.lower()):
+        return None
+    root = next((row for row in rows if row.depth == 0), None)
+    if root is not None and root.concept in ROOT_CONCEPTS:
+        return ROOT_CONCEPTS[root.concept]
+    return _statement_from_name(name) if name else None
+
+
+def _roles_by_statement(
+    statements: Sequence[StatementRef], presentation: Sequence[PresentationRow]
+) -> dict[str, str]:
+    names = {ref.role: ref.name for ref in statements}
+    by_role: dict[str, list[PresentationRow]] = defaultdict(list)
+    for row in presentation:
+        by_role[row.role].append(row)
+    chosen: dict[str, str] = {}
+    for role, rows in by_role.items():
+        statement = _classify(role, rows, names)
+        if statement is None:
+            continue
+        if statement not in chosen or len(rows) > len(by_role[chosen[statement]]):
+            chosen[statement] = role
+    return chosen
+
+
+def _consolidated(facts: Sequence[InstanceFact], instant: bool) -> dict[str, list[InstanceFact]]:
+    by_concept: dict[str, list[InstanceFact]] = defaultdict(list)
+    for fact in facts:
+        if not fact.dimensions and fact.period.is_instant == instant:
+            by_concept[fact.concept].append(fact)
+    return by_concept
+
+
+def build_filed_statements(
+    *,
+    statements: Sequence[StatementRef],
+    presentation: Sequence[PresentationRow],
+    calculation: Sequence[CalculationArc],
+    facts: Sequence[InstanceFact],
+) -> FiledStatements:
+    roles = _roles_by_statement(statements, presentation)
+    rows: dict[str, list[FiledRow]] = {}
+    leaves: dict[str, frozenset[str]] = {}
+    for statement, role in roles.items():
+        arcs = [arc for arc in calculation if arc.role == role]
+        parents = {arc.parent for arc in arcs}
+        if arcs:
+            leaves[statement] = frozenset({arc.child for arc in arcs} - parents)
+        by_concept = _consolidated(facts, instant=statement == "balance")
+        rows[statement] = [
+            FiledRow(statement, row.position, row.depth, row.concept, row.label,
+                     row.concept in parents, fact.period, fact.value)
+            for row in presentation
+            if row.role == role
+            for fact in by_concept.get(row.concept, [])
+        ]
+    return FiledStatements(rows, leaves, has_calculation=bool(calculation))

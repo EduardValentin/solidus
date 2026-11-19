@@ -2,7 +2,11 @@ from pathlib import Path
 
 import pytest
 
-from research_data.parse.xbrl_linkbases import parse_labels
+from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
+from research_data.domain.records import InstanceFact
+from research_data.parse.filing_index import parse_summary
+from research_data.parse.xbrl_instance import parse_instance
+from research_data.parse.xbrl_linkbases import parse_calculation, parse_labels, parse_presentation
 
 MINI = Path(__file__).parent.parent / "fixtures" / "xbrl" / "mini"
 
@@ -34,3 +38,23 @@ def mini_summary() -> bytes:
 @pytest.fixture
 def mini_labels() -> dict[str, str]:
     return parse_labels(_mini_bytes("mini-20251231_lab.xml"))
+
+
+@pytest.fixture
+def mini_facts(mini_instance) -> list[InstanceFact]:
+    return parse_instance(mini_instance)
+
+
+@pytest.fixture
+def mini_inputs(mini_summary, mini_pre, mini_cal, mini_labels, mini_facts) -> dict:
+    return {
+        "statements": parse_summary(mini_summary),
+        "presentation": parse_presentation(mini_pre, mini_labels),
+        "calculation": parse_calculation(mini_cal),
+        "facts": mini_facts,
+    }
+
+
+@pytest.fixture
+def mini(mini_inputs) -> FiledStatements:
+    return build_filed_statements(**mini_inputs)
