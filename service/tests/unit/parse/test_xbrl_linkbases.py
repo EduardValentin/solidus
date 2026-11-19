@@ -111,3 +111,39 @@ def test_rows_use_the_preferred_label_role():
     assert (by_concept["us-gaap:Revenues"].label, by_concept["us-gaap:Revenues"].negated) == ("Revenues", False)
     assert (by_concept["us-gaap:CostOfRevenue"].label, by_concept["us-gaap:CostOfRevenue"].negated) == ("Cost of sales (negated)", True)
     assert (by_concept["us-gaap:GrossProfit"].label, by_concept["us-gaap:GrossProfit"].negated) == ("Gross profit", False)
+
+
+SHARED_LAB = b"""<?xml version="1.0"?>
+<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <link:labelLink xlink:role="http://www.xbrl.org/2003/role/link" xlink:type="extended">
+    <link:loc xlink:type="locator" xlink:label="loc_us-gaap_Revenues" xlink:href="x.xsd#us-gaap_Revenues"/>
+    <link:label xlink:label="lab_us-gaap_Revenues" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource">Revenue from Contract with Customer, Excluding Assessed Tax</link:label>
+    <link:label xlink:label="lab_us-gaap_Revenues" xlink:role="http://www.xbrl.org/2003/role/verboseLabel" xlink:type="resource">Revenues</link:label>
+    <link:label xlink:label="lab_us-gaap_Revenues" xlink:role="http://www.xbrl.org/2003/role/terseLabel" xlink:type="resource">Revenues</link:label>
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_us-gaap_Revenues" xlink:to="lab_us-gaap_Revenues" xlink:type="arc"/>
+  </link:labelLink>
+</link:linkbase>"""
+
+SHARED_PRE = b"""<?xml version="1.0"?>
+<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <link:presentationLink xlink:role="http://example.com/role/R" xlink:type="extended">
+    <link:loc xlink:type="locator" xlink:label="r" xlink:href="x.xsd#us-gaap_IncomeStatementAbstract"/>
+    <link:loc xlink:type="locator" xlink:label="a" xlink:href="x.xsd#us-gaap_Revenues"/>
+    <link:presentationArc order="1" xlink:from="r" xlink:to="a" xlink:type="arc" preferredLabel="http://www.xbrl.org/2003/role/verboseLabel"/>
+  </link:presentationLink>
+</link:linkbase>"""
+
+
+def test_every_role_sharing_one_link_label_is_kept():
+    assert parse_label_roles(SHARED_LAB) == {"us-gaap:Revenues": {
+        "verboseLabel": "Revenues", "terseLabel": "Revenues",
+        "label": "Revenue from Contract with Customer, Excluding Assessed Tax"}}
+
+
+def test_the_standard_label_is_found_even_when_listed_first():
+    assert parse_labels(SHARED_LAB) == {"us-gaap:Revenues": "Revenue from Contract with Customer, Excluding Assessed Tax"}
+
+
+def test_a_preferred_verbose_label_becomes_the_row_label():
+    rows = parse_presentation(SHARED_PRE, parse_labels(SHARED_LAB), parse_label_roles(SHARED_LAB))
+    assert rows[1].label == "Revenues"

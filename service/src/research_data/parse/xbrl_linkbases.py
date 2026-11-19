@@ -100,12 +100,10 @@ def parse_label_roles(xml: bytes) -> dict[str, dict[str, str]]:
     roles: dict[str, dict[str, str]] = {}
     for link in parse_xml(xml).iter(f"{{{LINK}}}labelLink"):
         concepts = _concepts_by_label(link)
-        texts = {
-            _attr(label, "label"): (_role_name(_attr(label, "role")), (label.text or "").strip())
-            for label in link.findall(f"{{{LINK}}}label")
-        }
+        texts: dict[str, dict[str, str]] = defaultdict(dict)
+        for label in link.findall(f"{{{LINK}}}label"):
+            texts[_attr(label, "label")].setdefault(_role_name(_attr(label, "role")), (label.text or "").strip())
         for arc in link.findall(f"{{{LINK}}}labelArc"):
-            if _attr(arc, "to") in texts:
-                name, text = texts[_attr(arc, "to")]
+            for name, text in texts.get(_attr(arc, "to"), {}).items():
                 roles.setdefault(concepts[_attr(arc, "from")], {}).setdefault(name, text)
     return roles
