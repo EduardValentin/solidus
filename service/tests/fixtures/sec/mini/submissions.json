@@ -1,0 +1,31 @@
+{
+ "cik": "0000000002",
+ "name": "Mini Corp",
+ "tickers": [
+  "MINI"
+ ],
+ "fiscalYearEnd": "1231",
+ "filings": {
+  "recent": {
+   "accessionNumber": [
+    "0000000000-26-000001"
+   ],
+   "filingDate": [
+    "2026-02-15"
+   ],
+   "reportDate": [
+    "2025-12-31"
+   ],
+   "form": [
+    "10-K"
+   ],
+   "primaryDocument": [
+    "mini-20251231.htm"
+   ],
+   "items": [
+    ""
+   ]
+  },
+  "files": []
+ }
+}

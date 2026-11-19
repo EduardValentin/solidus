@@ -1,0 +1,113 @@
+{
+ "cik": "0000320187",
+ "entityType": "operating",
+ "sic": "3021",
+ "sicDescription": "Rubber & Plastics Footwear",
+ "ownerOrg": "04 Manufacturing",
+ "insiderTransactionForOwnerExists": 0,
+ "insiderTransactionForIssuerExists": 1,
+ "name": "NIKE, Inc.",
+ "tickers": [
+  "NKE"
+ ],
+ "exchanges": [
+  "NYSE"
+ ],
+ "ein": "930584541",
+ "lei": null,
+ "description": "",
+ "website": "",
+ "investorWebsite": "",
+ "category": "Large accelerated filer",
+ "fiscalYearEnd": "0531",
+ "stateOfIncorporation": "OR",
+ "stateOfIncorporationDescription": "OR",
+ "addresses": {
+  "mailing": {
+   "street1": "ONE BOWERMAN DR",
+   "street2": null,
+   "city": "BEAVERTON",
+   "stateOrCountry": "OR",
+   "zipCode": "97005-6453",
+   "stateOrCountryDescription": "OR",
+   "isForeignLocation": 0,
+   "foreignStateTerritory": null,
+   "country": null,
+   "countryCode": null
+  },
+  "business": {
+   "street1": "ONE BOWERMAN DR",
+   "street2": null,
+   "city": "BEAVERTON",
+   "stateOrCountry": "OR",
+   "zipCode": "97005-6453",
+   "stateOrCountryDescription": "OR",
+   "isForeignLocation": null,
+   "foreignStateTerritory": null,
+   "country": null,
+   "countryCode": null
+  }
+ },
+ "phone": "5036713173",
+ "flags": "",
+ "formerNames": [
+  {
+   "name": "NIKE INC",
+   "from": "1995-01-20T05:00:00.000Z",
+   "to": "2019-08-05T04:00:00.000Z"
+  }
+ ],
+ "filings": {
+  "recent": {
+   "accessionNumber": [
+    "0000320187-26-000088"
+   ],
+   "filingDate": [
+    "2026-07-15"
+   ],
+   "reportDate": [
+    "2026-05-31"
+   ],
+   "acceptanceDateTime": [
+    "2026-07-15T20:43:49.000Z"
+   ],
+   "act": [
+    "34"
+   ],
+   "form": [
+    "10-K"
+   ],
+   "fileNumber": [
+    "001-10635"
+   ],
+   "filmNumber": [
+    "261177839"
+   ],
+   "items": [
+    ""
+   ],
+   "core_type": [
+    "XBRL"
+   ],
+   "size": [
+    29122493
+   ],
+   "isXBRL": [
+    1
+   ],
+   "isInlineXBRL": [
+    1
+   ],
+   "isXBRLNumeric": [
+    1
+   ],
+   "primaryDocument": [
+    "nke-20260531.htm"
+   ],
+   "primaryDocDescription": [
+    "10-K"
+   ]
+  },
+  "files": []
+ }
+}

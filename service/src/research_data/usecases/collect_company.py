@@ -1,0 +1,266 @@
+from collections import Counter, defaultdict
+from collections.abc import Callable, Sequence
+from contextlib import closing
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+
+from research_data.aggregate.annual import AnnualFacts
+from research_data.aggregate.checks import apply_check_failures, run_checks
+from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
+from research_data.aggregate.mapping import resolve
+from research_data.aggregate.metrics import MetricValue, compute_metrics
+from research_data.aggregate.quarterly import quarterly_values, trailing_twelve_months
+from research_data.aggregate.segments import SegmentFigure, segment_figures
+from research_data.aggregate.shares import cover_page_shares, split_adjusted
+from research_data.domain.expressions import concepts
+from research_data.domain.line_items import REGISTRY
+from research_data.domain.records import CheckResult, Company, Fact, Filing, LineItemMapping, LineItemValue
+from research_data.fetch.sec_http import SecUnavailable
+from research_data.fetch.sec_source import SecSource
+from research_data.parse.filing_index import NoStructuredData, locate_files, parse_summary
+from research_data.parse.sec_json import (
+    MalformedPayload,
+    UnknownTicker,
+    find_company,
+    parse_company,
+    parse_company_facts,
+    parse_filings,
+)
+from research_data.parse.xbrl_instance import parse_instance
+from research_data.parse.xbrl_linkbases import parse_calculation, parse_label_roles, parse_labels, parse_presentation
+from research_data.store.sqlite_store import SqliteStore
+from research_data.usecases.context import ServiceContext
+
+QUARTERLY_REPORT_FORM = "10-Q"
+SHARES_OUTSTANDING = "shares_outstanding"
+FOUND_STATUSES = ("resolved", "computed")
+GAP_STATUSES = ("mismatch", "unmapped")
+STATUS_SEVERITY = ("mismatch", "unmapped", "computed", "resolved")
+
+
+@dataclass(frozen=True)
+class LineItemStatus:
+    name: str
+    status: str
+    detail: str
+
+
+@dataclass(frozen=True)
+class Receipt:
+    status: str
+    company: dict | None
+    periods: dict
+    line_items: list[LineItemStatus]
+    checks: list[CheckResult]
+    sources: list[dict]
+    reason: str | None
+    checks_summary: dict[str, int] = field(default_factory=dict)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+class _Sources:
+    def __init__(self, now: Callable[[], datetime]) -> None:
+        self._now = now
+        self.used: list[dict] = []
+
+    def add(self, endpoint: str) -> None:
+        self.used.append({"endpoint": endpoint, "retrieved_at": self._now().isoformat()})
+
+
+@dataclass(frozen=True)
+class _ParsedFiling:
+    fiscal_year: int
+    statements: FiledStatements
+    segments: list[SegmentFigure]
+
+
+@dataclass(frozen=True)
+class _Collection:
+    company: Company
+    filings: list[Filing]
+    parsed: dict[str, _ParsedFiling]
+    facts: list[Fact]
+    annual: AnnualFacts
+    values: list[LineItemValue]
+    metrics: list[MetricValue]
+    checks: list[CheckResult]
+
+    @property
+    def stored_facts(self) -> list[Fact]:
+        used = {
+            concept for value in self.values
+            if value.status in FOUND_STATUSES and value.expression
+            for concept in concepts(value.expression)
+        }
+        return [fact for fact in self.facts if fact.concept in used]
+
+
+def collect_company(context: ServiceContext, *, subject: str, ticker: str) -> Receipt:
+    ticker = ticker.upper()
+    sources = _Sources(context.now)
+    try:
+        return _collect(context, subject, ticker, sources)
+    except UnknownTicker:
+        return _failed(sources, f"{ticker} is not a ticker the SEC lists")
+    except (SecUnavailable, MalformedPayload) as error:
+        return _failed(sources, str(error))
+
+
+def _failed(sources: _Sources, reason: str) -> Receipt:
+    periods = {"annual": [], "quarterly": [], "latest_period_end": None}
+    return Receipt("failed", None, periods, [], [], sources.used, reason)
+
+
+def _collect(context: ServiceContext, subject: str, ticker: str, sources: _Sources) -> Receipt:
+    sec = context.sec
+    cik, _ = find_company(sec.company_tickers(), ticker)
+    sources.add("ticker list")
+    submissions = sec.submissions(cik)
+    sources.add("submissions")
+    company = parse_company(submissions, ticker)
+    filings = parse_filings(submissions)
+    facts = parse_company_facts(sec.company_facts(cik))
+    sources.add("company facts")
+    annual = AnnualFacts(facts, context.years)
+    if not annual.fiscal_years:
+        return _failed(sources, f"{ticker} files no annual report on form 10-K")
+
+    parsed = _parse_filings(sec, cik, _filings_to_read(annual, facts, filings), sources)
+    with closing(context.store(subject)) as store:
+        collection = _derive(company, filings, parsed, facts, annual, store.mappings(ticker))
+        _write(store, collection, "subject" if ticker == subject.upper() else "peer", context.now())
+    return _receipt(collection, sources)
+
+
+def _filings_to_read(annual: AnnualFacts, facts: Sequence[Fact], filings: Sequence[Filing]) -> dict[str, int]:
+    fiscal_year_by_accession = {accession: year for year, accession in annual.annual_report_accessions().items()}
+    if not fiscal_year_by_accession:
+        return {}
+    latest_year = max(fiscal_year_by_accession.values())
+    latest_accession = next(a for a, year in fiscal_year_by_accession.items() if year == latest_year)
+    latest_filed = min(fact.filed for fact in facts if fact.accession == latest_accession)
+    for filing in filings:
+        if filing.form == QUARTERLY_REPORT_FORM and filing.filed > latest_filed:
+            fiscal_year_by_accession[filing.accession] = latest_year + 1
+    return fiscal_year_by_accession
+
+
+def _parse_filings(sec: SecSource, cik: str, fiscal_years: dict[str, int], sources: _Sources) -> dict[str, _ParsedFiling]:
+    parsed = {}
+    for accession, fiscal_year in fiscal_years.items():
+        index = sec.filing_index(cik, accession)
+        sources.add(f"filing {accession}")
+        try:
+            names = locate_files(index)
+        except NoStructuredData:
+            continue
+
+        def read(name: str) -> bytes:
+            return sec.filing_file(cik, accession, name)
+
+        label_xml = read(names.labels)
+        labels = parse_labels(label_xml)
+        instance = parse_instance(read(names.instance))
+        statements = build_filed_statements(
+            statements=parse_summary(read(names.summary)),
+            presentation=parse_presentation(read(names.presentation), labels, parse_label_roles(label_xml)),
+            calculation=parse_calculation(read(names.calculation)) if names.calculation else [],
+            facts=instance,
+        )
+        parsed[accession] = _ParsedFiling(fiscal_year, statements, segment_figures(instance, labels))
+    return parsed
+
+
+def _derive(
+    company: Company,
+    filings: Sequence[Filing],
+    parsed: dict[str, _ParsedFiling],
+    facts: Sequence[Fact],
+    annual: AnnualFacts,
+    stored_mappings: Sequence[LineItemMapping],
+) -> _Collection:
+    accessions = annual.annual_report_accessions()
+    filed = {year: parsed[accession].statements for year, accession in accessions.items() if accession in parsed}
+    values = resolve(annual=annual, filed=filed, stored=stored_mappings)
+    checks = run_checks(values=values, annual=annual, filed=filed)
+    values = apply_check_failures(values, checks)
+    values = [v for v in values if v.line_item != SHARES_OUTSTANDING] + cover_page_shares(facts, annual)
+    values = split_adjusted(values, facts)
+
+    latest_year = annual.fiscal_years[-1]
+    expressions_by_item = {
+        v.line_item: v.expression for v in values
+        if v.fiscal_year == latest_year and v.status in FOUND_STATUSES
+    }
+    quarters = quarterly_values(facts=facts, expressions_by_item=expressions_by_item, reference=annual.reference)
+    trailing = trailing_twelve_months(quarters, values)
+    all_values = [*values, *quarters, *trailing]
+    return _Collection(
+        company=company,
+        filings=[filing for filing in filings if filing.accession in parsed],
+        parsed=parsed,
+        facts=list(facts),
+        annual=annual,
+        values=all_values,
+        metrics=compute_metrics(all_values),
+        checks=checks,
+    )
+
+
+def _write(store: SqliteStore, collection: _Collection, role: str, collected_at: datetime) -> None:
+    ticker = collection.company.ticker
+    with store.transaction():
+        store.upsert_company(collection.company, role, collected_at)
+        store.replace_filings(ticker, collection.filings)
+        store.replace_facts(ticker, collection.stored_facts)
+        for accession, filing in collection.parsed.items():
+            rows = [row for statement_rows in filing.statements.rows.values() for row in statement_rows]
+            store.replace_filed_rows(ticker, filing.fiscal_year, accession, rows)
+            store.replace_segments(ticker, accession, filing.segments)
+        store.replace_values(ticker, collection.values)
+        store.replace_metrics(ticker, collection.metrics)
+        store.replace_checks(ticker, collection.checks)
+
+
+def _line_item_statuses(annual_values: Sequence[LineItemValue]) -> list[LineItemStatus]:
+    by_item: dict[str, list[LineItemValue]] = defaultdict(list)
+    for value in annual_values:
+        by_item[value.line_item].append(value)
+    order = list(REGISTRY)
+    statuses = []
+    for name in sorted(by_item, key=order.index):
+        worst = min((value.status for value in by_item[name]), key=STATUS_SEVERITY.index)
+        years = sorted(value.fiscal_year for value in by_item[name] if value.status == worst)
+        detail = f"{worst} in {', '.join(map(str, years))}" if worst in GAP_STATUSES else ""
+        statuses.append(LineItemStatus(name, worst, detail))
+    return statuses
+
+
+def _receipt(collection: _Collection, sources: _Sources) -> Receipt:
+    company = collection.company
+    annual_values = [v for v in collection.values if v.period_type == "FY"]
+    quarter_labels = sorted({(v.fiscal_year, v.fiscal_quarter) for v in collection.values if v.period_type == "Q"})
+    latest_year = collection.annual.fiscal_years[-1]
+    line_items = _line_item_statuses(annual_values)
+    checks = collection.checks
+    has_gaps = (
+        any(line.status in GAP_STATUSES for line in line_items)
+        or any(check.status == "fail" for check in checks)
+    )
+    return Receipt(
+        status="complete_with_gaps" if has_gaps else "complete",
+        company={"ticker": company.ticker, "name": company.name, "sec_identifier": company.cik,
+                 "fiscal_year_end": company.fiscal_year_end},
+        periods={
+            "annual": list(collection.annual.fiscal_years),
+            "quarterly": [f"FY{year}Q{quarter}" for year, quarter in quarter_labels],
+            "latest_period_end": max(v.period_end for v in collection.values).isoformat(),
+        },
+        line_items=line_items,
+        checks=[c for c in checks if c.fiscal_year == latest_year or c.status == "fail"],
+        sources=sources.used,
+        reason=None,
+        checks_summary=dict(Counter(check.status for check in checks)),
+    )
