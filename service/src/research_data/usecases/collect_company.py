@@ -8,20 +8,30 @@ from datetime import datetime
 from research_data.aggregate.annual import AnnualFacts
 from research_data.aggregate.checks import ITEM_AGREEMENT_PREFIX, apply_check_failures, run_checks
 from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
-from research_data.aggregate.mapping import COVER_STATEMENT, resolve
-from research_data.aggregate.metrics import MetricValue, compute_metrics
+from research_data.aggregate.claims import COVER_STATEMENT
+from research_data.aggregate.mapping import resolve
+from research_data.aggregate.metrics import compute_metrics
 from research_data.aggregate.quarterly import quarterly_values, trailing_twelve_months
-from research_data.aggregate.segments import SegmentFigure, segment_figures
+from research_data.aggregate.segments import segment_figures
 from research_data.aggregate.shares import cover_page_shares, split_adjusted
+from research_data.domain.errors import MalformedPayload
 from research_data.domain.expressions import concepts
 from research_data.domain.line_items import IDENTITIES, REGISTRY
-from research_data.domain.records import CheckResult, Company, Fact, Filing, LineItemMapping, LineItemValue
+from research_data.domain.records import (
+    CheckResult,
+    Company,
+    Fact,
+    Filing,
+    LineItemMapping,
+    LineItemValue,
+    MetricValue,
+    SegmentFigure,
+)
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
 from research_data.fetch.sec_http import SecUnavailable
 from research_data.fetch.sec_source import SecSource
 from research_data.parse.filing_index import NoStructuredData, locate_files, parse_summary
 from research_data.parse.sec_json import (
-    MalformedPayload,
     UnknownTicker,
     find_company,
     older_pages,

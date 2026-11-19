@@ -1,14 +1,11 @@
 from collections.abc import Collection
 from datetime import date
 
+from research_data.domain.errors import MalformedPayload
 from research_data.domain.records import Company, Fact, Filing, Period
 
 
 class UnknownTicker(LookupError):
-    pass
-
-
-class MalformedPayload(ValueError):
     pass
 
 

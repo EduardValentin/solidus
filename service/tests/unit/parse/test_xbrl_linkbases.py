@@ -1,7 +1,7 @@
 import pytest
 
 from research_data.domain.records import CalculationArc
-from research_data.parse.sec_json import MalformedPayload
+from research_data.domain.errors import MalformedPayload
 from research_data.parse.xbrl_linkbases import parse_calculation, parse_labels, parse_presentation, parse_label_roles
 
 ANY_ROLE = "any-role"

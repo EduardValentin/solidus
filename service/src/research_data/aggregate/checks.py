@@ -4,6 +4,7 @@ from datetime import date
 from functools import cache
 
 from research_data.aggregate.annual import AnnualFacts
+from research_data.aggregate.claims import FOUND_STATUSES, claims_of
 from research_data.aggregate.filed_statements import FiledStatements
 from research_data.domain.expressions import concepts
 from research_data.domain.line_items import IDENTITIES, REGISTRY, Identity
@@ -11,7 +12,6 @@ from research_data.domain.records import CheckResult, LineItemValue
 
 BALANCE = "balance"
 CHECKED_STATEMENTS = ("income", BALANCE, "cash_flow")
-FOUND_STATUSES = ("resolved", "computed")
 COVERAGE = "balance_sheet_coverage"
 VALUE_AGREEMENT = "value_agreement"
 ITEM_AGREEMENT_PREFIX = f"{VALUE_AGREEMENT}:"
@@ -36,15 +36,12 @@ def _coverage(
     leaves = valued_balance_leaves(statements, period_end)
     if not leaves:
         return CheckResult(COVERAGE, fiscal_year, "not_checked", "")
-    claims = {
-        value.line_item: set(concepts(value.expression))
-        for value in found if REGISTRY[value.line_item].balance_side is not None
-    }
     unassigned: list[str] = []
     assigned_twice: list[str] = []
     for leaf in leaves:
-        path = {leaf, *statements.ancestors(BALANCE, leaf)}
-        covering = sorted(item for item, claimed in claims.items() if claimed & path)
+        claims = claims_of(found, fiscal_year=fiscal_year, statement=BALANCE, concept=leaf,
+                           ancestors=statements.ancestors(BALANCE, leaf))
+        covering = [claim.line_item for claim in claims if claim.on_balance_side]
         if not covering:
             unassigned.append(leaf)
         elif len(covering) > 1:

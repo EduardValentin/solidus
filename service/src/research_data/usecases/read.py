@@ -1,17 +1,18 @@
 from collections.abc import Mapping, Sequence
 from contextlib import closing
+from datetime import date
 
 from research_data.aggregate.annual import ANNUAL_REPORT_FORM
+from research_data.aggregate.claims import Claim, claims_of
 from research_data.aggregate.filed_statements import calculation_ancestors
-from research_data.domain.expressions import concepts
 from research_data.domain.line_items import REGISTRY
+from research_data.domain.records import LineItemValue
 from research_data.domain.tickers import ticker_symbol
 from research_data.store.sqlite_store import SqliteStore, check_table
 from research_data.usecases.context import ServiceContext
 
 STATEMENT_TABLES = {"income": "income_statement", "balance": "balance_sheet", "cash_flow": "cash_flow"}
 BALANCE = "balance"
-FOUND_STATUSES = ("resolved", "computed")
 REGISTRY_ORDER = list(REGISTRY)
 DEFAULT_ROWS = 200
 MAXIMUM_ROWS = 1000
@@ -57,11 +58,7 @@ def read_statement_as_filed(
         if not rows:
             return []
         parents = store.calculation_parents(ticker, rows[0]["accession"], statement)
-    claims = {
-        row["line_item"]: set(concepts(row["expression"]))
-        for row in annual_values
-        if row["statement"] == statement and row["status"] in FOUND_STATUSES and row["expression"]
-    }
+    values = [_line_item_value(row) for row in annual_values]
     return [
         {
             "position": row["position"],
@@ -71,7 +68,7 @@ def read_statement_as_filed(
             "is_total": bool(row["is_total"]),
             "negated": bool(row["negated"]),
             "value": row["value"],
-            "assigned_to": _assigned_to(row["concept"], statement, claims, parents),
+            "assigned_to": _assigned_to(values, row["concept"], statement, fiscal_year, parents),
         }
         for row in rows
     ]
@@ -95,18 +92,22 @@ def _annual_report_rows(
     return [longest_by_position[position] for position in sorted(longest_by_position)]
 
 
-def _preference(line_item: str, claimed: set[str]) -> tuple:
-    return len(claimed) > 1, REGISTRY_ORDER.index(line_item)
+def _line_item_value(row: dict) -> LineItemValue:
+    return LineItemValue(row["line_item"], row["period_type"], row["fiscal_year"], row["fiscal_quarter"],
+                         date.fromisoformat(row["period_end"]), row["value"], row["status"], row["expression"],
+                         row["detail"])
 
 
-def _assigned_to(concept: str, statement: str, claims: dict[str, set[str]], parents: dict[str, str]) -> str | None:
-    candidates = [item for item, claimed in claims.items() if concept in claimed]
-    if not candidates and statement == BALANCE:
-        ancestors = set(calculation_ancestors(parents, concept))
-        candidates = [
-            item for item, claimed in claims.items()
-            if REGISTRY[item].balance_side is not None and claimed & ancestors
-        ]
+def _preference(claim: Claim) -> tuple:
+    return len(claim.concepts) > 1, REGISTRY_ORDER.index(claim.line_item)
+
+
+def _assigned_to(
+    values: Sequence[LineItemValue], concept: str, statement: str, fiscal_year: int, parents: dict[str, str]
+) -> str | None:
+    ancestors = calculation_ancestors(parents, concept) if statement == BALANCE else ()
+    claims = claims_of(values, fiscal_year=fiscal_year, statement=statement, concept=concept, ancestors=ancestors)
+    candidates = [claim for claim in claims if claim.direct] or [claim for claim in claims if claim.on_balance_side]
     if not candidates:
         return None
-    return min(candidates, key=lambda item: _preference(item, claims[item]))
+    return min(candidates, key=_preference).line_item

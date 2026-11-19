@@ -3,8 +3,14 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 
-from research_data.domain.records import CalculationArc, FiledRow, InstanceFact, Period, PresentationRow
-from research_data.parse.filing_index import StatementRef
+from research_data.domain.records import (
+    CalculationArc,
+    FiledRow,
+    InstanceFact,
+    Period,
+    PresentationRow,
+    StatementRef,
+)
 
 ROOT_CONCEPTS = {
     "us-gaap:IncomeStatementAbstract": "income",

@@ -9,7 +9,7 @@ from research_data.parse.filing_index import (
     parse_document_list,
     parse_summary,
 )
-from research_data.parse.sec_json import MalformedPayload
+from research_data.domain.errors import MalformedPayload
 
 
 INDEX_HTML = (Path(__file__).parent.parent.parent / "fixtures" / "documents"

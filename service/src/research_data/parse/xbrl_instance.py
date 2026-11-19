@@ -3,19 +3,11 @@ from datetime import date
 from lxml import etree
 
 from research_data.domain.records import InstanceFact, Period
-from research_data.parse.sec_json import MalformedPayload
+from research_data.parse.xml import parse_xml
 
 XBRLI = "http://www.xbrl.org/2003/instance"
 XBRLDI = "http://xbrl.org/2006/xbrldi"
 XSI = "http://www.w3.org/2001/XMLSchema-instance"
-
-
-def parse_xml(xml: bytes) -> etree._Element:
-    parser = etree.XMLParser(resolve_entities=False, no_network=True)
-    try:
-        return etree.fromstring(xml, parser)
-    except etree.XMLSyntaxError as error:
-        raise MalformedPayload(f"filing payload is not valid XML: {error}") from error
 
 
 def _local(name: str) -> str:

@@ -5,12 +5,11 @@ from functools import cached_property
 from research_data.aggregate.checks import (
     AGREEMENT_TOLERANCE,
     BALANCE,
-    FOUND_STATUSES,
     ITEM_AGREEMENT_PREFIX,
     latest_filed_value,
     valued_balance_leaves,
 )
-from research_data.aggregate.mapping import COVER_STATEMENT
+from research_data.aggregate.claims import COVER_STATEMENT, claims_of, concept_off_statement
 from research_data.domain.expressions import ExpressionError, concepts
 from research_data.domain.line_items import IDENTITIES, REGISTRY, Identity, LineItem
 from research_data.domain.records import LineItemMapping, LineItemValue
@@ -161,10 +160,7 @@ def _number(value: float) -> str:
 
 def _off_statement(simulation: _Simulation, fiscal_year: int, concept: str) -> bool:
     statements = simulation.derived.filed_by_year.get(fiscal_year)
-    statement = simulation.item.statement
-    if simulation.item.notes_allowed or statements is None or statement not in statements.rows:
-        return False
-    return concept not in statements.concepts(statement)
+    return not simulation.item.notes_allowed and concept_off_statement(simulation.item, statements, concept)
 
 
 def _unsourced(simulation: _Simulation) -> list[str]:
@@ -183,31 +179,24 @@ def _unsourced(simulation: _Simulation) -> list[str]:
     return reasons
 
 
-def _balance_claims(values: Iterable[LineItemValue], fiscal_year: int) -> dict[str, set[str]]:
-    return {
-        v.line_item: set(concepts(v.expression)) for v in values
-        if v.fiscal_year == fiscal_year and v.status in FOUND_STATUSES and v.expression
-        and REGISTRY[v.line_item].balance_side is not None
-    }
-
-
 def _double_claims(simulation: _Simulation) -> list[str]:
     if simulation.item.balance_side is None:
         return []
     line_item = simulation.mapping.line_item
     conflicts: set[tuple[str, str]] = set()
     for year in simulation.years:
-        claims = _balance_claims(simulation.annual_values, year)
-        if line_item not in claims:
-            continue
-        others = {item: claimed for item, claimed in claims.items() if item != line_item}
         statements = simulation.derived.filed_by_year.get(year)
         for leaf in valued_balance_leaves(statements, simulation.derived.annual.period_end(year)):
-            path = {leaf, *statements.ancestors(BALANCE, leaf)}
+            ancestors = statements.ancestors(BALANCE, leaf)
+            claims = [claim for claim in claims_of(simulation.annual_values, fiscal_year=year, statement=BALANCE,
+                                                   concept=leaf, ancestors=ancestors) if claim.on_balance_side]
+            if line_item not in (claim.line_item for claim in claims):
+                continue
+            path = {leaf, *ancestors}
             conflicts.update(
-                (concept, other)
+                (concept, claim.line_item)
                 for concept in simulation.concepts if concept in path
-                for other, claimed in others.items() if claimed & path
+                for claim in claims if claim.line_item != line_item
             )
     order = simulation.concepts
     return [

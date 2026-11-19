@@ -4,8 +4,6 @@ from pathlib import Path
 
 import pytest
 
-from research_data.aggregate.metrics import MetricValue
-from research_data.aggregate.segments import SegmentFigure
 from research_data.domain.records import (
     CheckResult,
     Company,
@@ -17,7 +15,9 @@ from research_data.domain.records import (
     InsiderTransaction,
     LineItemMapping,
     LineItemValue,
+    MetricValue,
     Period,
+    SegmentFigure,
 )
 from research_data.store.sqlite_store import SCHEMA_VERSION, SchemaMismatch, SqliteStore, UnknownColumn, UnknownTable
 

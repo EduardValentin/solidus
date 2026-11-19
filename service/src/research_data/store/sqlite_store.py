@@ -6,8 +6,6 @@ from datetime import date, datetime
 from importlib import resources
 from pathlib import Path
 
-from research_data.aggregate.metrics import MetricValue
-from research_data.aggregate.segments import SegmentFigure
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import (
     CheckResult,
@@ -18,8 +16,10 @@ from research_data.domain.records import (
     InsiderTransaction,
     LineItemMapping,
     LineItemValue,
+    MetricValue,
     Period,
     PriceQuote,
+    SegmentFigure,
     Split,
     TextFigure,
 )

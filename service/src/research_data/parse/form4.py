@@ -3,8 +3,8 @@ from datetime import date
 from lxml import etree
 
 from research_data.domain.records import InsiderTransaction
-from research_data.parse.sec_json import MalformedPayload
-from research_data.parse.xbrl_instance import parse_xml
+from research_data.domain.errors import MalformedPayload
+from research_data.parse.xml import parse_xml
 
 OPEN_MARKET_CODES = frozenset({"P", "S"})
 DIRECTIONS = {"A": "acquired", "D": "disposed"}

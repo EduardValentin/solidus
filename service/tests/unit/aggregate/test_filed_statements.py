@@ -1,8 +1,7 @@
 from datetime import date
 
 from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
-from research_data.domain.records import InstanceFact, Period, PresentationRow
-from research_data.parse.filing_index import StatementRef
+from research_data.domain.records import InstanceFact, Period, PresentationRow, StatementRef
 
 
 def test_statements_are_classified_by_their_root(mini):

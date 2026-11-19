@@ -3,7 +3,7 @@ from datetime import timedelta
 from typing import Protocol
 
 from research_data.fetch.sec_http import SecHttp
-from research_data.parse.sec_json import MalformedPayload
+from research_data.domain.errors import MalformedPayload
 
 DAILY = timedelta(hours=24)
 

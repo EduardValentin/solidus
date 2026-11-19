@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from research_data.domain.errors import MalformedPayload
 from research_data.parse.sec_json import (
-    MalformedPayload,
     UnknownTicker,
     find_company,
     older_pages,

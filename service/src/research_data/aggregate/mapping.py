@@ -4,13 +4,12 @@ from dataclasses import dataclass, replace
 from functools import cache
 
 from research_data.aggregate.annual import AnnualFacts
+from research_data.aggregate.claims import COVER_STATEMENT, FOUND_STATUSES, concept_off_statement
 from research_data.aggregate.filed_statements import FiledStatements
 from research_data.domain.expressions import concepts, evaluate
 from research_data.domain.line_items import REGISTRY, LineItem
 from research_data.domain.records import FiledRow, LineItemMapping, LineItemValue
 
-COVER_STATEMENT = "cover"
-FOUND_STATUSES = ("resolved", "computed")
 
 ConceptValues = Callable[[str], dict[int, float]]
 
@@ -40,11 +39,7 @@ class _Year:
         return next((c for c in concepts(expression) if self.fiscal_year not in self.values(c)), None)
 
     def concept_off_statement(self, expression: str) -> str | None:
-        rows = self.filed_rows
-        if rows is None:
-            return None
-        presented = {row.concept for row in rows}
-        return next((c for c in concepts(expression) if c not in presented), None)
+        return next((c for c in concepts(expression) if concept_off_statement(self.item, self.statements, c)), None)
 
     def found(self, expression: str, detail: str) -> _Outcome:
         figures = {c: self.values(c)[self.fiscal_year] for c in concepts(expression)}

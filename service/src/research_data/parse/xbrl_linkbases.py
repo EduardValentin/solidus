@@ -4,8 +4,8 @@ from collections.abc import Mapping
 from lxml import etree
 
 from research_data.domain.records import CalculationArc, PresentationRow
-from research_data.parse.sec_json import MalformedPayload
-from research_data.parse.xbrl_instance import parse_xml
+from research_data.domain.errors import MalformedPayload
+from research_data.parse.xml import parse_xml
 
 LINK = "http://www.xbrl.org/2003/linkbase"
 XLINK = "http://www.w3.org/1999/xlink"

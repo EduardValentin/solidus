@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from research_data.parse.sec_json import MalformedPayload
+from research_data.domain.errors import MalformedPayload
 from research_data.parse.xbrl_instance import parse_instance
 
 HEAD = ('<xbrl xmlns="http://www.xbrl.org/2003/instance" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" '

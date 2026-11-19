@@ -1,7 +1,6 @@
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 
-from research_data.domain.records import InstanceFact, Period
+from research_data.domain.records import InstanceFact, SegmentFigure
 
 SEGMENT_AXES = (
     "us-gaap:StatementBusinessSegmentsAxis",
@@ -10,19 +9,6 @@ SEGMENT_AXES = (
     "srt:MajorCustomersAxis",
 )
 MEMBER_SUFFIX = " [Member]"
-
-
-@dataclass(frozen=True)
-class SegmentFigure:
-    concept: str
-    concept_label: str
-    dimensions: tuple[tuple[str, str, str], ...]
-    period: Period
-    value: float
-
-    @property
-    def member_labels(self) -> tuple[str, ...]:
-        return tuple(label for _, _, label in self.dimensions)
 
 
 def _local(name: str) -> str:

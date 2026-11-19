@@ -3,8 +3,9 @@ from dataclasses import dataclass
 from lxml import etree
 from lxml import html as lxml_html
 
-from research_data.parse.sec_json import MalformedPayload
-from research_data.parse.xbrl_instance import parse_xml
+from research_data.domain.errors import MalformedPayload
+from research_data.domain.records import StatementRef
+from research_data.parse.xml import parse_xml
 
 SCHEMA_SUFFIX = ".xsd"
 LINK_SUFFIXES = ("_cal.xml", "_def.xml", "_lab.xml", "_pre.xml")
@@ -31,12 +32,6 @@ class FilingDocument:
     name: str
     type: str
     description: str
-
-
-@dataclass(frozen=True)
-class StatementRef:
-    role: str
-    name: str
 
 
 def _is_instance(name: str) -> bool:

@@ -4,7 +4,7 @@ import pytest
 
 from research_data.domain.records import InsiderTransaction
 from research_data.parse.form4 import parse_form4, parse_form4_issuer
-from research_data.parse.sec_json import MalformedPayload
+from research_data.domain.errors import MalformedPayload
 
 
 def _form4(owners: str, transactions: str) -> bytes:

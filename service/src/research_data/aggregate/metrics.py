@@ -2,23 +2,13 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
-from research_data.domain.records import LineItemValue
+from research_data.domain.records import LineItemValue, MetricValue
 
 DAYS_IN_YEAR = 365
 PERIOD_TYPE_ORDER = {"FY": 0, "Q": 1, "TTM": 2}
 TREND_MIN_YEARS = 3
 
 Figures = Mapping[str, float]
-
-
-@dataclass(frozen=True)
-class MetricValue:
-    metric: str
-    period_type: str
-    fiscal_year: int
-    fiscal_quarter: int | None
-    value: float | None
-    inputs: tuple[str, ...]
 
 
 @dataclass(frozen=True)

@@ -177,3 +177,32 @@ class PriceQuote:
 class Split:
     date: date
     ratio: float
+
+
+@dataclass(frozen=True)
+class StatementRef:
+    role: str
+    name: str
+
+
+@dataclass(frozen=True)
+class MetricValue:
+    metric: str
+    period_type: str
+    fiscal_year: int
+    fiscal_quarter: int | None
+    value: float | None
+    inputs: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class SegmentFigure:
+    concept: str
+    concept_label: str
+    dimensions: tuple[tuple[str, str, str], ...]
+    period: Period
+    value: float
+
+    @property
+    def member_labels(self) -> tuple[str, ...]:
+        return tuple(label for _, _, label in self.dimensions)

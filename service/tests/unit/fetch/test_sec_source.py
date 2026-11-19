@@ -1,7 +1,7 @@
 import pytest
 import responses
 
-from research_data.parse.sec_json import MalformedPayload
+from research_data.domain.errors import MalformedPayload
 
 
 def test_filing_urls_drop_dashes_and_leading_zeros(source):
