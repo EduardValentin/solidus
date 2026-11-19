@@ -1,0 +1,300 @@
+from datetime import date, timedelta
+
+import pytest
+
+from research_data.aggregate.quarterly import quarterly_values, trailing_twelve_months
+from research_data.domain.records import Fact, LineItemValue, Period
+
+REFERENCE = date(2025, 12, 31)
+REVENUE = "us-gaap:Revenues"
+COST = "us-gaap:CostOfRevenue"
+CFO = "us-gaap:NetCashProvidedByUsedInOperatingActivities"
+SHARES = "us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding"
+CASH = "us-gaap:CashAndCashEquivalentsAtCarryingValue"
+
+EXPRESSIONS = {
+    "revenue": REVENUE,
+    "cfo": CFO,
+    "diluted_shares": SHARES,
+    "cash": CASH,
+    "long_term_debt": "us-gaap:LongTermDebtNoncurrent",
+    "current_debt": "us-gaap:LongTermDebtCurrent",
+}
+
+
+def day(text: str) -> date:
+    return date.fromisoformat(text)
+
+
+def fact(concept: str, start: str | None, end: str, value: float, *, form: str = "10-Q",
+         filed: str | None = None, accession: str = "A", unit: str = "USD") -> Fact:
+    period = Period(day(start) if start else None, day(end))
+    filed_on = day(filed) if filed else period.end + timedelta(days=40)
+    return Fact(concept, unit, period, value, accession, form, filed_on)
+
+
+def values_for(facts: list[Fact], *items: str, reference: date = REFERENCE) -> list[LineItemValue]:
+    return quarterly_values(facts=facts, expressions_by_item={item: EXPRESSIONS[item] for item in items},
+                            reference=reference)
+
+
+def quarter(facts: list[Fact], item: str, *, fiscal_year: int, fiscal_quarter: int) -> LineItemValue:
+    [value] = [v for v in values_for(facts, item)
+               if v.line_item == item and (v.fiscal_year, v.fiscal_quarter) == (fiscal_year, fiscal_quarter)]
+    return value
+
+
+def by_item(values: list[LineItemValue]) -> dict[str, LineItemValue]:
+    return {value.line_item: value for value in values}
+
+
+def quarter_value(item: str, fiscal_year: int, fiscal_quarter: int, end: str, value: float | None) -> LineItemValue:
+    status = "resolved" if value is not None else "unmapped"
+    return LineItemValue(item, "Q", fiscal_year, fiscal_quarter, day(end), value, status, EXPRESSIONS[item], "")
+
+
+def annual_value(item: str, fiscal_year: int, end: str, value: float) -> LineItemValue:
+    return LineItemValue(item, "FY", fiscal_year, None, day(end), value, "resolved", EXPRESSIONS[item], "")
+
+
+QUARTER_ENDS_2025 = ((1, "2025-03-31"), (2, "2025-06-30"), (3, "2025-09-30"), (4, "2025-12-31"))
+
+Q4_FACTS = [
+    fact(REVENUE, "2025-01-01", "2025-09-30", 70.0),
+    fact(REVENUE, "2025-01-01", "2025-12-31", 100.0, form="10-K"),
+]
+
+CASH_AT_LATEST_QUARTER = 44.0
+
+FOUR_QUARTERS = [
+    *(quarter_value("revenue", 2025, n, end, v) for (n, end), v in zip(QUARTER_ENDS_2025, (10.0, 11.0, 12.0, 13.0))),
+    *(quarter_value("cash", 2025, n, end, v)
+      for (n, end), v in zip(QUARTER_ENDS_2025, (41.0, 42.0, 43.0, CASH_AT_LATEST_QUARTER))),
+]
+
+ANNUAL = [
+    annual_value("revenue", 2025, "2025-12-31", 50.0),
+    annual_value("cash", 2025, "2025-12-31", CASH_AT_LATEST_QUARTER),
+]
+
+
+def test_fourth_quarter_is_the_year_minus_nine_months():
+    assert quarter(Q4_FACTS, "revenue", fiscal_year=2025, fiscal_quarter=4).value == 100.0 - 70.0
+
+
+def test_trailing_twelve_months_sums_four_quarters_of_a_flow_and_takes_the_latest_balance():
+    ttm = by_item(trailing_twelve_months(FOUR_QUARTERS, ANNUAL))
+    assert ttm["revenue"].value == 10.0 + 11.0 + 12.0 + 13.0 and ttm["cash"].value == CASH_AT_LATEST_QUARTER
+
+
+CALENDAR_2024 = (
+    ("2024-01-01", "2024-03-31", "10-Q"),
+    ("2024-04-01", "2024-06-30", "10-Q"),
+    ("2024-07-01", "2024-09-30", "10-Q"),
+    ("2024-01-01", "2024-12-31", "10-K"),
+)
+
+
+def reported_2024(concept: str, values, unit: str = "USD") -> list[Fact]:
+    return [fact(concept, start, end, value, form=form, unit=unit)
+            for (start, end, form), value in zip(CALENDAR_2024, values) if value is not None]
+
+
+def calendar_2024_facts(diluted_shares=(10.0, 10.0, 10.0, 10.0)) -> list[Fact]:
+    cash = [fact(CASH, None, end, value, form=form)
+            for end, value, form in (("2023-12-31", 4.0, "10-Q"), ("2024-03-31", 5.0, "10-Q"),
+                                     ("2024-06-30", 6.0, "10-Q"), ("2024-09-30", 7.0, "10-Q"),
+                                     ("2024-12-31", 8.0, "10-K"))]
+    return [
+        *reported_2024(REVENUE, (10.0, 20.0, 30.0, 100.0)),
+        *reported_2024(CFO, (11.0, 21.0, 31.0, 100.0)),
+        *reported_2024(SHARES, diluted_shares, unit="shares"),
+        *cash,
+    ]
+
+
+def calendar_2024_ttm(facts: list[Fact]) -> dict[str, LineItemValue]:
+    quarters = values_for(facts, "revenue", "cfo", "diluted_shares", "cash")
+    return by_item(trailing_twelve_months(quarters, []))
+
+
+def test_fourth_quarter_subtracts_three_standalone_quarters_when_no_nine_month_total_exists():
+    facts = calendar_2024_facts()
+    assert quarter(facts, "revenue", fiscal_year=2024, fiscal_quarter=4).value == 100.0 - 60.0
+    assert quarter(facts, "cfo", fiscal_year=2024, fiscal_quarter=4).value == 100.0 - 63.0
+
+
+def test_trailing_twelve_months_of_a_calendar_year_equals_the_year():
+    ttm = calendar_2024_ttm(calendar_2024_facts())
+    assert ttm["revenue"].value == 100.0 and ttm["revenue"].status == "computed"
+    assert ttm["diluted_shares"].value == pytest.approx(10.0)
+    assert (ttm["revenue"].fiscal_year, ttm["revenue"].fiscal_quarter, ttm["revenue"].period_end) == (
+        2024, 4, day("2024-12-31"))
+
+
+def test_fourth_quarter_diluted_shares_are_the_year_less_the_weighted_earlier_quarters():
+    facts = calendar_2024_facts(diluted_shares=(10.0, 8.0, 6.0, 7.5))
+    fourth = quarter(facts, "diluted_shares", fiscal_year=2024, fiscal_quarter=4)
+    assert fourth.value == pytest.approx((7.5 * 366 - (10.0 * 91 + 8.0 * 91 + 6.0 * 92)) / 92)
+
+
+def test_trailing_diluted_shares_are_weighted_by_quarter_length_not_the_latest_quarter():
+    ttm = calendar_2024_ttm(calendar_2024_facts(diluted_shares=(10.0, 8.0, 6.0, 7.5)))
+    assert ttm["diluted_shares"].value == pytest.approx(7.5)
+
+
+@pytest.mark.parametrize("second_quarter_shares", [None, 0.0])
+def test_missing_or_non_positive_diluted_shares_leave_the_trailing_value_unmapped(second_quarter_shares):
+    facts = calendar_2024_facts(diluted_shares=(10.0, second_quarter_shares, 6.0, 7.5))
+    second = [v for v in values_for(facts, "diluted_shares", "cash")
+              if (v.line_item, v.fiscal_quarter) == ("diluted_shares", 2)]
+    assert [(v.value, v.status) for v in second] == [(None, "unmapped")]
+    shares = calendar_2024_ttm(facts)["diluted_shares"]
+    assert (shares.value, shares.status) == (None, "unmapped")
+
+
+def test_quarterly_debt_reads_the_mapped_carrying_amount_not_the_fair_value_tag():
+    ends = (("2024-03-31", "10-Q"), ("2024-06-30", "10-Q"), ("2024-09-30", "10-Q"), ("2024-12-31", "10-K"))
+
+    def instants(concept: str, values) -> list[Fact]:
+        return [fact(concept, None, end, value, form=form) for (end, form), value in zip(ends, values)]
+
+    facts = [*instants("us-gaap:LongTermDebtNoncurrent", (3.0, 4.0, 5.0, 6.0)),
+             *instants("us-gaap:LongTermDebtCurrent", (1.0, 1.0, 1.0, 2.0)),
+             *instants("us-gaap:LongTermDebt", (5.0, 6.0, 7.0, 8.0))]
+    quarters = values_for(facts, "long_term_debt", "current_debt")
+    fourth = by_item(v for v in quarters if v.fiscal_quarter == 4)
+    assert fourth["long_term_debt"].value == 6.0 and fourth["current_debt"].value == 2.0
+    assert by_item(trailing_twelve_months(quarters, []))["long_term_debt"].value == 6.0
+
+
+def reported_in_two_filings(concept: str, start: str, end: str, value: float, unit: str = "USD") -> list[Fact]:
+    form = "10-K" if (day(end) - day(start)).days > 300 else "10-Q"
+    year = day(end).year
+    return [fact(concept, start, end, value, form=form, unit=unit, accession=f"{form}-{year}",
+                 filed=f"{year + 1}-02-07" if form == "10-K" else None),
+            fact(concept, start, end, value, form=form, unit=unit, accession=f"{form}-{year + 1}",
+                 filed=f"{year + 2}-02-06" if form == "10-K" else f"{year + 1}-{day(end).month + 1:02d}-01")]
+
+
+def comparative_facts() -> list[Fact]:
+    revenue_2024 = (("2024-01-01", "2024-03-31", 143313.0), ("2024-04-01", "2024-06-30", 147977.0),
+                    ("2024-01-01", "2024-06-30", 291290.0), ("2024-07-01", "2024-09-30", 158877.0),
+                    ("2024-01-01", "2024-09-30", 450167.0), ("2024-01-01", "2024-12-31", 637959.0))
+    revenue_2025 = (("2025-01-01", "2025-03-31", 155667.0), ("2025-04-01", "2025-06-30", 167702.0),
+                    ("2025-01-01", "2025-06-30", 323369.0), ("2025-07-01", "2025-09-30", 180169.0),
+                    ("2025-01-01", "2025-09-30", 503538.0))
+    cfo_2024 = (("2024-01-01", "2024-03-31", 10.0), ("2024-01-01", "2024-06-30", 25.0),
+                ("2024-01-01", "2024-09-30", 45.0), ("2024-01-01", "2024-12-31", 70.0))
+    cfo_2025 = (("2025-01-01", "2025-03-31", 12.0), ("2025-01-01", "2025-06-30", 30.0),
+                ("2025-01-01", "2025-09-30", 50.0))
+    shares_2024 = (("2024-01-01", "2024-03-31", 100.0), ("2024-04-01", "2024-06-30", 100.0),
+                   ("2024-07-01", "2024-09-30", 100.0), ("2024-01-01", "2024-12-31", 100.0))
+    shares_2025 = (("2025-01-01", "2025-03-31", 90.0), ("2025-04-01", "2025-06-30", 90.0),
+                   ("2025-07-01", "2025-09-30", 90.0))
+    facts = []
+    for concept, unit, prior, current in ((REVENUE, "USD", revenue_2024, revenue_2025),
+                                          (CFO, "USD", cfo_2024, cfo_2025),
+                                          (SHARES, "shares", shares_2024, shares_2025)):
+        facts += [f for start, end, value in prior for f in reported_in_two_filings(concept, start, end, value, unit)]
+        facts += [fact(concept, start, end, value, unit=unit, accession="10-Q-2025") for start, end, value in current]
+    return facts
+
+
+def test_prior_year_fourth_quarter_subtracts_its_own_nine_months_not_the_comparative_filings():
+    quarters = values_for(comparative_facts(), "revenue", "cfo", "diluted_shares")
+    fourth = by_item(v for v in quarters if (v.fiscal_year, v.fiscal_quarter) == (2024, 4))
+    assert fourth["revenue"].value == 637959 - 450167
+    assert fourth["cfo"].value == 70 - 45
+    assert fourth["diluted_shares"].value == pytest.approx(100.0)
+
+    ttm = by_item(trailing_twelve_months(quarters, []))
+    assert (ttm["revenue"].fiscal_year, ttm["revenue"].fiscal_quarter) == (2025, 3)
+    assert ttm["revenue"].value == 187792 + 155667 + 167702 + 180169
+    assert ttm["cfo"].value == 25 + 12 + 18 + 20
+    assert ttm["diluted_shares"].value == pytest.approx((100 * 92 + 90 * 273) / 365)
+
+
+def test_cash_flow_reported_only_year_to_date_gives_middle_quarters_by_subtraction():
+    reported = (("2025-03-31", 12.0), ("2025-06-30", 30.0), ("2025-09-30", 50.0))
+    facts = [*(fact(CFO, "2025-01-01", end, value) for end, value in reported),
+             *(fact(CASH, None, end, 1.0) for end, _ in reported)]
+    cfo = [(v.fiscal_quarter, v.value) for v in values_for(facts, "cfo", "cash") if v.line_item == "cfo"]
+    assert cfo == [(1, 12.0), (2, 30.0 - 12.0), (3, 50.0 - 30.0)]
+
+
+def test_a_formula_is_evaluated_within_one_quarter():
+    facts = [fact(REVENUE, "2025-01-01", "2025-03-31", 100.0), fact(COST, "2025-01-01", "2025-03-31", 60.0),
+             fact(REVENUE, "2025-04-01", "2025-06-30", 120.0), fact(COST, "2025-04-01", "2025-06-30", 70.0)]
+    result = quarterly_values(facts=facts, expressions_by_item={"gross_profit": f"{REVENUE} - {COST}"},
+                              reference=REFERENCE)
+    assert [(v.fiscal_quarter, v.value, v.status) for v in result] == [(1, 40.0, "computed"), (2, 50.0, "computed")]
+
+
+def test_a_formula_missing_one_concept_in_a_quarter_is_unmapped_never_a_partial_sum():
+    facts = [fact(REVENUE, "2025-01-01", "2025-03-31", 100.0)]
+    [value] = quarterly_values(facts=facts, expressions_by_item={"gross_profit": f"{REVENUE} - {COST}"},
+                               reference=REFERENCE)
+    assert (value.value, value.status, value.detail) == (None, "unmapped", f"no quarterly value for {COST}")
+
+
+def test_a_single_tag_resolves_and_values_come_in_item_then_quarter_order():
+    facts = [fact(REVENUE, "2025-01-01", "2025-03-31", 10.0), fact(REVENUE, "2025-04-01", "2025-06-30", 11.0),
+             fact(CASH, None, "2025-03-31", 5.0), fact(CASH, None, "2025-06-30", 6.0)]
+    result = values_for(facts, "revenue", "cash")
+    assert [(v.line_item, v.period_type, v.period_end, v.value, v.status, v.expression) for v in result] == [
+        ("revenue", "Q", day("2025-03-31"), 10.0, "resolved", REVENUE),
+        ("revenue", "Q", day("2025-06-30"), 11.0, "resolved", REVENUE),
+        ("cash", "Q", day("2025-03-31"), 5.0, "resolved", CASH),
+        ("cash", "Q", day("2025-06-30"), 6.0, "resolved", CASH),
+    ]
+
+
+def test_only_the_most_recent_quarter_ends_are_kept():
+    facts = [fact(CASH, None, end, 1.0) for end in ("2024-12-31", "2025-03-31", "2025-06-30", "2025-09-30")]
+    result = quarterly_values(facts=facts, expressions_by_item={"cash": CASH}, reference=REFERENCE, quarters=2)
+    assert [v.period_end for v in result] == [day("2025-06-30"), day("2025-09-30")]
+
+
+def test_a_restated_quarter_takes_the_later_filed_value():
+    facts = [fact(REVENUE, "2025-01-01", "2025-03-31", 100.0, filed="2025-05-01", accession="Q1-2025"),
+             fact(REVENUE, "2025-01-01", "2025-03-31", 95.0, filed="2026-05-01", accession="Q1-2026")]
+    assert quarter(facts, "revenue", fiscal_year=2025, fiscal_quarter=1).value == 95.0
+
+
+def test_quarters_of_a_june_fiscal_year_are_numbered_from_july():
+    facts = [fact(CASH, None, end, 1.0, form=form)
+             for end, form in (("2025-06-30", "10-K"), ("2025-09-30", "10-Q"),
+                               ("2025-12-31", "10-Q"), ("2026-03-31", "10-Q"))]
+    result = values_for(facts, "cash", reference=day("2025-06-30"))
+    assert [(v.period_end, v.fiscal_year, v.fiscal_quarter) for v in result] == [
+        (day("2025-06-30"), 2025, 4), (day("2025-09-30"), 2026, 1),
+        (day("2025-12-31"), 2026, 2), (day("2026-03-31"), 2026, 3),
+    ]
+
+
+def test_trailing_twelve_months_with_three_valued_quarters_is_unmapped():
+    three = [quarter_value("revenue", 2025, n, end, v)
+             for (n, end), v in zip(QUARTER_ENDS_2025, (10.0, None, 12.0, 13.0))]
+    revenue = by_item(trailing_twelve_months(three, []))["revenue"]
+    assert (revenue.value, revenue.status, revenue.detail) == (None, "unmapped", "fewer than four quarters with a value")
+
+
+def test_a_fourth_quarter_trailing_value_falls_back_to_the_fiscal_year_when_a_quarter_is_missing():
+    three = [quarter_value("revenue", 2025, n, end, v)
+             for (n, end), v in zip(QUARTER_ENDS_2025, (10.0, None, 12.0, 13.0))]
+    revenue = by_item(trailing_twelve_months(three, ANNUAL))["revenue"]
+    assert (revenue.period_type, revenue.value) == ("TTM", 50.0)
+
+
+def test_dates_from_concepts_outside_the_expressions_are_not_quarter_ends():
+    facts = [fact(CASH, None, "2025-09-30", 5.0),
+             fact("dei:EntityCommonStockSharesOutstanding", None, "2025-10-03", 1e6, unit="shares")]
+    assert [v.period_end for v in values_for(facts, "cash")] == [day("2025-09-30")]
+
+
+def test_trailing_diluted_shares_need_the_quarter_end_before_the_window_to_weigh_days():
+    shares = [LineItemValue("diluted_shares", "Q", 2025, n, day(end), 10.0, "resolved", SHARES, "")
+              for n, end in QUARTER_ENDS_2025]
+    result = by_item(trailing_twelve_months(shares, []))["diluted_shares"]
+    assert (result.value, result.status) == (None, "unmapped")
