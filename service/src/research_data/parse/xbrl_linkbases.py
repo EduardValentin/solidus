@@ -33,7 +33,16 @@ def _children(link: etree._Element, arc_tag: str) -> dict[str, list[tuple[float,
     return children
 
 
-def parse_presentation(xml: bytes, labels: Mapping[str, str]) -> list[PresentationRow]:
+def _role_name(uri: str) -> str:
+    return uri.rpartition("/")[2]
+
+
+def parse_presentation(
+    xml: bytes,
+    labels: Mapping[str, str],
+    label_roles: Mapping[str, Mapping[str, str]] | None = None,
+) -> list[PresentationRow]:
+    label_roles = label_roles or {}
     rows = []
     for link in parse_xml(xml).iter(f"{{{LINK}}}presentationLink"):
         role = _attr(link, "role")
@@ -42,17 +51,22 @@ def parse_presentation(xml: bytes, labels: Mapping[str, str]) -> list[Presentati
         targets = {to for siblings in children.values() for _, to, _ in siblings}
         position = 0
 
-        def walk(label: str, depth: int) -> None:
+        def walk(label: str, depth: int, preferred: str | None) -> None:
             nonlocal position
             concept = concepts[label]
-            rows.append(PresentationRow(role, position, depth, concept, labels.get(concept, concept)))
+            text = label_roles.get(concept, {}).get(preferred) if preferred else None
+            rows.append(PresentationRow(
+                role, position, depth, concept, text or labels.get(concept, concept),
+                negated=bool(preferred) and preferred.startswith("negated"),
+            ))
             position += 1
-            for _, child, _ in children.get(label, []):
-                walk(child, depth + 1)
+            for _, child, arc in children.get(label, []):
+                preferred_uri = arc.get("preferredLabel")
+                walk(child, depth + 1, _role_name(preferred_uri) if preferred_uri else None)
 
         for label in concepts:
             if label in children and label not in targets:
-                walk(label, 0)
+                walk(label, 0, None)
     return rows
 
 
@@ -80,3 +94,18 @@ def parse_labels(xml: bytes) -> dict[str, str]:
             if text is not None:
                 labels.setdefault(concepts[_attr(arc, "from")], text)
     return labels
+
+
+def parse_label_roles(xml: bytes) -> dict[str, dict[str, str]]:
+    roles: dict[str, dict[str, str]] = {}
+    for link in parse_xml(xml).iter(f"{{{LINK}}}labelLink"):
+        concepts = _concepts_by_label(link)
+        texts = {
+            _attr(label, "label"): (_role_name(_attr(label, "role")), (label.text or "").strip())
+            for label in link.findall(f"{{{LINK}}}label")
+        }
+        for arc in link.findall(f"{{{LINK}}}labelArc"):
+            if _attr(arc, "to") in texts:
+                name, text = texts[_attr(arc, "to")]
+                roles.setdefault(concepts[_attr(arc, "from")], {}).setdefault(name, text)
+    return roles

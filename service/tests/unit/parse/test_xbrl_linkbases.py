@@ -1,5 +1,5 @@
 from research_data.domain.records import CalculationArc
-from research_data.parse.xbrl_linkbases import parse_calculation, parse_labels, parse_presentation
+from research_data.parse.xbrl_linkbases import parse_calculation, parse_labels, parse_presentation, parse_label_roles
 
 ANY_ROLE = "any-role"
 
@@ -64,3 +64,50 @@ def test_calculation_weight_can_be_negative():
 <link:calculationArc weight="-1" order="1" xlink:arcrole="http://www.xbrl.org/2003/arcrole/summation-item" xlink:from="p" xlink:to="c" xlink:type="arc"/>
 </link:calculationLink></link:linkbase>"""
     assert parse_calculation(xml) == [CalculationArc("http://x/role/INCOME", "us-gaap:GrossProfit", "us-gaap:CostOfRevenue", -1.0)]
+
+
+PREFERRED_PRE = b"""<?xml version="1.0"?>
+<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <link:presentationLink xlink:role="http://example.com/role/R" xlink:type="extended">
+    <link:loc xlink:type="locator" xlink:label="r" xlink:href="x.xsd#us-gaap_IncomeStatementAbstract"/>
+    <link:loc xlink:type="locator" xlink:label="a" xlink:href="x.xsd#us-gaap_Revenues"/>
+    <link:loc xlink:type="locator" xlink:label="b" xlink:href="x.xsd#us-gaap_CostOfRevenue"/>
+    <link:loc xlink:type="locator" xlink:label="c" xlink:href="x.xsd#us-gaap_GrossProfit"/>
+    <link:presentationArc order="1" xlink:from="r" xlink:to="a" xlink:type="arc" preferredLabel="http://www.xbrl.org/2003/role/terseLabel"/>
+    <link:presentationArc order="2" xlink:from="r" xlink:to="b" xlink:type="arc" preferredLabel="http://www.xbrl.org/2009/role/negatedLabel"/>
+    <link:presentationArc order="3" xlink:from="r" xlink:to="c" xlink:type="arc"/>
+  </link:presentationLink>
+</link:linkbase>"""
+
+PREFERRED_LAB = b"""<?xml version="1.0"?>
+<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <link:labelLink xlink:role="http://www.xbrl.org/2003/role/link" xlink:type="extended">
+    <link:loc xlink:type="locator" xlink:label="a" xlink:href="x.xsd#us-gaap_Revenues"/>
+    <link:label xlink:label="a1" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource">Revenue from Contract</link:label>
+    <link:label xlink:label="a2" xlink:role="http://www.xbrl.org/2003/role/terseLabel" xlink:type="resource">Revenues</link:label>
+    <link:labelArc xlink:from="a" xlink:to="a1" xlink:type="arc"/>
+    <link:labelArc xlink:from="a" xlink:to="a2" xlink:type="arc"/>
+    <link:loc xlink:type="locator" xlink:label="b" xlink:href="x.xsd#us-gaap_CostOfRevenue"/>
+    <link:label xlink:label="b1" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource">Cost of revenue</link:label>
+    <link:label xlink:label="b2" xlink:role="http://www.xbrl.org/2009/role/negatedLabel" xlink:type="resource">Cost of sales (negated)</link:label>
+    <link:labelArc xlink:from="b" xlink:to="b1" xlink:type="arc"/>
+    <link:labelArc xlink:from="b" xlink:to="b2" xlink:type="arc"/>
+    <link:loc xlink:type="locator" xlink:label="c" xlink:href="x.xsd#us-gaap_GrossProfit"/>
+    <link:label xlink:label="c1" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource">Gross profit</link:label>
+    <link:labelArc xlink:from="c" xlink:to="c1" xlink:type="arc"/>
+  </link:labelLink>
+</link:linkbase>"""
+
+
+def test_label_roles_are_keyed_by_the_last_path_segment():
+    roles = parse_label_roles(PREFERRED_LAB)
+    assert roles["us-gaap:Revenues"] == {"label": "Revenue from Contract", "terseLabel": "Revenues"}
+    assert roles["us-gaap:CostOfRevenue"]["negatedLabel"] == "Cost of sales (negated)"
+
+
+def test_rows_use_the_preferred_label_role():
+    rows = parse_presentation(PREFERRED_PRE, parse_labels(PREFERRED_LAB), parse_label_roles(PREFERRED_LAB))
+    by_concept = {r.concept: r for r in rows}
+    assert (by_concept["us-gaap:Revenues"].label, by_concept["us-gaap:Revenues"].negated) == ("Revenues", False)
+    assert (by_concept["us-gaap:CostOfRevenue"].label, by_concept["us-gaap:CostOfRevenue"].negated) == ("Cost of sales (negated)", True)
+    assert (by_concept["us-gaap:GrossProfit"].label, by_concept["us-gaap:GrossProfit"].negated) == ("Gross profit", False)

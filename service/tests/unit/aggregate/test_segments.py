@@ -8,23 +8,57 @@ YEAR = Period(date(2025, 1, 1), date(2025, 12, 31))
 
 def test_segment_figures_use_the_companys_member_labels(mini_facts, mini_labels):
     figures = segment_figures(mini_facts, mini_labels)
-    assert {(f.member_label, f.value) for f in figures if f.period.end.year == 2025} == {("North", 700.0), ("South", 300.0)}
+    assert {(f.member_labels, f.value) for f in figures if f.period.end.year == 2025} == {(("North",), 700.0), (("South",), 300.0)}
 
 
-def test_the_member_suffix_is_removed_from_labels():
-    fact = InstanceFact("us-gaap:Revenues", "USD", YEAR, 5.0, (("srt:StatementGeographicalAxis", "country:US"),))
-    [figure] = segment_figures([fact], {"country:US": "United States [Member]"})
-    assert (figure.axis, figure.member, figure.member_label) == ("srt:StatementGeographicalAxis", "country:US", "United States")
+SEG = "us-gaap:StatementBusinessSegmentsAxis"
+CONS = "us-gaap:ConsolidationItemsAxis"
 
 
-def test_an_unlabelled_member_uses_its_name():
-    fact = InstanceFact("us-gaap:Revenues", "USD", YEAR, 5.0, (("srt:ProductOrServiceAxis", "mini:WidgetMember"),))
-    assert segment_figures([fact], {})[0].member_label == "mini:WidgetMember"
+def fact(dimensions, value=1.0, period=YEAR, unit="USD", concept="us-gaap:Revenues"):
+    return InstanceFact(concept, unit, period, value, tuple(dimensions))
 
 
-def test_other_axes_and_multi_dimension_facts_are_ignored():
-    other = InstanceFact("us-gaap:Revenues", "USD", YEAR, 1.0, (("us-gaap:StatementClassOfStockAxis", "x"),))
-    pair = InstanceFact("us-gaap:Revenues", "USD", YEAR, 1.0, (
-        ("us-gaap:StatementBusinessSegmentsAxis", "a"), ("srt:ProductOrServiceAxis", "b")))
-    plain = InstanceFact("us-gaap:Revenues", "USD", YEAR, 1.0, ())
-    assert segment_figures([other, pair, plain], {}) == []
+def test_the_member_suffix_is_removed_and_labels_resolved():
+    f = fact((("srt:StatementGeographicalAxis", "country:US"),))
+    labels = {"country:US": "United States [Member]", "us-gaap:Revenues": "Revenues"}
+    [figure] = segment_figures([f], labels)
+    assert figure.dimensions == (("srt:StatementGeographicalAxis", "country:US", "United States"),)
+    assert figure.concept_label == "Revenues"
+
+
+def test_unlabelled_names_fall_back_to_the_names():
+    [figure] = segment_figures([fact((("srt:ProductOrServiceAxis", "mini:WidgetMember"),))], {})
+    assert figure.member_labels == ("mini:WidgetMember",)
+    assert figure.concept_label == "us-gaap:Revenues"
+
+
+def test_the_operating_segments_marker_is_dropped():
+    [figure] = segment_figures([fact(((CONS, "us-gaap:OperatingSegmentsMember"), (SEG, "n:A")))], {})
+    assert figure.dimensions == ((SEG, "n:A", "n:A"),)
+
+
+def test_other_consolidation_members_are_kept():
+    [figure] = segment_figures([fact(((CONS, "us-gaap:MaterialReconcilingItemsMember"), (SEG, "n:A")))], {})
+    assert [axis for axis, _, _ in figure.dimensions] == [CONS, SEG]
+
+
+def test_three_dimensions_keep_two_after_the_marker_is_dropped():
+    f = fact(((CONS, "us-gaap:OperatingSegmentsMember"), (SEG, "n:A"), ("srt:SubsegmentsAxis", "n:B")))
+    [figure] = segment_figures([f], {})
+    assert len(figure.dimensions) == 2
+
+
+def test_duplicates_collapse_to_one_figure():
+    f = fact(((SEG, "n:A"),))
+    assert len(segment_figures([f, f], {})) == 1
+
+
+def test_instant_and_non_usd_facts_are_excluded():
+    instant = fact(((SEG, "n:A"),), period=Period(None, date(2025, 12, 31)))
+    shares = fact(((SEG, "n:A"),), unit="shares")
+    assert segment_figures([instant, shares], {}) == []
+
+
+def test_a_fact_with_only_an_unlisted_axis_is_excluded():
+    assert segment_figures([fact((("us-gaap:StatementClassOfStockAxis", "x"),)), fact(())], {}) == []

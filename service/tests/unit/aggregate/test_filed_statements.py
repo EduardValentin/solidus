@@ -1,6 +1,6 @@
 from datetime import date
 
-from research_data.aggregate.filed_statements import build_filed_statements
+from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
 from research_data.domain.records import InstanceFact, Period, PresentationRow
 from research_data.parse.filing_index import StatementRef
 
@@ -89,3 +89,25 @@ def test_abstract_rows_and_dimensional_facts_produce_no_rows(mini):
     assert all(r.concept != "us-gaap:IncomeStatementAbstract" for r in mini.rows["income"])
     revenue = [r for r in mini.rows["income"] if r.concept == "us-gaap:Revenues"]
     assert len(revenue) == 2
+
+
+def test_ancestors_run_from_the_nearest_parent_to_the_root(mini):
+    assert mini.ancestors("balance", "us-gaap:CashAndCashEquivalentsAtCarryingValue") == (
+        "us-gaap:AssetsCurrent", "us-gaap:Assets")
+    assert mini.ancestors("balance", "us-gaap:StockholdersEquity") == ("us-gaap:LiabilitiesAndStockholdersEquity",)
+
+
+def test_ancestors_of_unknown_things_are_empty_and_cycles_terminate():
+    cyclic = FiledStatements({}, {}, True, {"balance": {"a": "b", "b": "a"}})
+    assert cyclic.ancestors("balance", "a") == ("b", "a")
+    assert cyclic.ancestors("balance", "zzz") == ()
+    assert cyclic.ancestors("income", "a") == ()
+    assert FiledStatements({}, {}, False).parents == {}
+
+
+def test_rows_carry_the_negated_flag(mini_inputs):
+    presentation = [PresentationRow(r.role, r.position, r.depth, r.concept, r.label, r.concept == "us-gaap:CostOfRevenue")
+                    for r in mini_inputs["presentation"]]
+    statements = build_filed_statements(**{**mini_inputs, "presentation": presentation})
+    flags = {r.concept: r.negated for r in statements.rows["income"]}
+    assert flags["us-gaap:CostOfRevenue"] is True and flags["us-gaap:Revenues"] is False

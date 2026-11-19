@@ -1,6 +1,6 @@
 from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 
 from research_data.domain.records import CalculationArc, FiledRow, InstanceFact, PresentationRow
@@ -20,9 +20,18 @@ class FiledStatements:
     rows: dict[str, list[FiledRow]]
     leaves: dict[str, frozenset[str]]
     has_calculation: bool
+    parents: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def concepts(self, statement: str) -> frozenset[str]:
         return frozenset(row.concept for row in self.rows.get(statement, []))
+
+    def ancestors(self, statement: str, concept: str) -> tuple[str, ...]:
+        parents = self.parents.get(statement, {})
+        chain: list[str] = []
+        while concept in parents and parents[concept] not in chain:
+            concept = parents[concept]
+            chain.append(concept)
+        return tuple(chain)
 
     def value(self, statement: str, concept: str, period_end: date) -> float | None:
         matches = [
@@ -90,17 +99,19 @@ def build_filed_statements(
     roles = _roles_by_statement(statements, presentation)
     rows: dict[str, list[FiledRow]] = {}
     leaves: dict[str, frozenset[str]] = {}
+    parents: dict[str, dict[str, str]] = {}
     for statement, role in roles.items():
         arcs = [arc for arc in calculation if arc.role == role]
-        parents = {arc.parent for arc in arcs}
+        parent_concepts = {arc.parent for arc in arcs}
         if arcs:
-            leaves[statement] = frozenset({arc.child for arc in arcs} - parents)
+            parents[statement] = {arc.child: arc.parent for arc in arcs}
+            leaves[statement] = frozenset({arc.child for arc in arcs} - parent_concepts)
         by_concept = _consolidated(facts, instant=statement == "balance")
         rows[statement] = [
             FiledRow(statement, row.position, row.depth, row.concept, row.label,
-                     row.concept in parents, fact.period, fact.value)
+                     row.concept in parent_concepts, fact.period, fact.value, row.negated)
             for row in presentation
             if row.role == role
             for fact in by_concept.get(row.concept, [])
         ]
-    return FiledStatements(rows, leaves, has_calculation=bool(calculation))
+    return FiledStatements(rows, leaves, bool(calculation), parents)

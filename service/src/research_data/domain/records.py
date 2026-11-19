@@ -63,6 +63,7 @@ class PresentationRow:
     depth: int
     concept: str
     label: str
+    negated: bool = False
 
 
 @dataclass(frozen=True)
@@ -83,6 +84,7 @@ class FiledRow:
     is_total: bool
     period: Period
     value: float
+    negated: bool = False
 
 
 @dataclass(frozen=True)
