@@ -16,14 +16,16 @@ MINIMUM_SCALE_PASSAGE_LENGTH = 10
 MAXIMUM_DOCUMENT_BYTES = 50 * 1024 * 1024
 MAXIMUM_PASSAGE_OCCURRENCES = 1_000
 TABLE_CELL_SEPARATOR = " | "
-CURRENCY_SYMBOLS = "$€£"
+CURRENCY_SYMBOLS = "$€£¥"
+CURRENCY_PREFIX_LETTERS = 3
+PLAIN_AMOUNT_UNITS = ("USD", "count")
 DASHES = "-−–"
 _MAGNITUDE = r"(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)"
 _NUMBER = re.compile(rf"[-−]?(?P<signed>{_MAGNITUDE})|\((?P<bracketed>{_MAGNITUDE})\)")
 _SCALE_WORDS = {
-    "thousands": re.compile(r"\bthousands?\b", re.IGNORECASE),
-    "millions": re.compile(r"\bmillions?\b", re.IGNORECASE),
-    "billions": re.compile(r"\bbillions?\b", re.IGNORECASE),
+    "thousands": re.compile(r"\bthousands?\b", re.IGNORECASE | re.ASCII),
+    "millions": re.compile(r"\bmillions?\b", re.IGNORECASE | re.ASCII),
+    "billions": re.compile(r"\bbillions?\b", re.IGNORECASE | re.ASCII),
 }
 _SCALE_TOKENS = {
     "thousand": "thousands", "thousands": "thousands", "k": "thousands",
@@ -31,9 +33,13 @@ _SCALE_TOKENS = {
     "mln": "millions",
     "billion": "billions", "billions": "billions", "b": "billions", "bn": "billions", "bln": "billions",
 }
-_SCALE_AFTER_NUMBER = re.compile(
-    rf"[ -]?(?P<token>{'|'.join(sorted(_SCALE_TOKENS, key=len, reverse=True))})(?![^\W_])", re.IGNORECASE)
-_TABLE_HEADING = re.compile(r"\bin (thousands|millions|billions)\b", re.IGNORECASE)
+_SCALE_TOKEN = rf"(?P<token>{'|'.join(sorted(_SCALE_TOKENS, key=len, reverse=True))})(?![^\W_])"
+_SCALE_AFTER_NUMBER = re.compile(rf"[ -]?{_SCALE_TOKEN}", re.IGNORECASE | re.ASCII)
+_SCALE_IN_BRACKETS = re.compile(_SCALE_TOKEN, re.IGNORECASE | re.ASCII)
+_TABLE_HEADING = re.compile(
+    r"\bin (?P<in>thousands|millions|billions)\b"
+    r"|\b(?P<of>thousands|millions|billions) of (?:\S+ ){0,2}(?:dollars|shares)\b",
+    re.IGNORECASE | re.ASCII)
 _TEXT_ARGUMENTS = ("subject", "ticker", "name", "period", "number_as_written", "scale", "unit", "document", "passage")
 
 
@@ -59,6 +65,7 @@ class _Claim:
     scale: str
     passage: str
     scale_passage: str | None
+    mentioned_scales: tuple[str, ...]
     table_scales: tuple[str, ...]
 
 
@@ -138,14 +145,23 @@ def _check_quote(number: _Number, scale: str, unit: str, passage: str, scale_pas
         heading = _normalise(scale_passage)
         if len(heading) < MINIMUM_SCALE_PASSAGE_LENGTH or heading not in text:
             raise _Refused("the scale passage is not in the document")
-    claim = _Claim(number, scale, quoted, scale_passage, _table_scales(unit, scale, quoted, text))
+    if number.digits not in quoted:
+        raise _Refused(f"{number.written} does not appear in the passage")
+    claim = _Claim(number, scale, quoted, scale_passage, _mentioned_scales(unit, scale, quoted),
+                   _table_scales(unit, scale, quoted, text))
     _find_supporting_occurrence(claim, text)
 
 
-def _table_scales(unit: str, scale: str, quoted: str, text: str) -> tuple[str, ...]:
-    if unit != "USD" or scale != "units" or TABLE_CELL_SEPARATOR not in quoted:
+def _mentioned_scales(unit: str, scale: str, quoted: str) -> tuple[str, ...]:
+    if unit not in PLAIN_AMOUNT_UNITS or scale != "units":
         return ()
-    found = {heading.lower() for heading in _TABLE_HEADING.findall(text)}
+    return tuple(name for name, word in _SCALE_WORDS.items() if word.search(quoted))
+
+
+def _table_scales(unit: str, scale: str, quoted: str, text: str) -> tuple[str, ...]:
+    if unit not in PLAIN_AMOUNT_UNITS or scale != "units" or TABLE_CELL_SEPARATOR not in quoted:
+        return ()
+    found = {(heading["in"] or heading["of"]).lower() for heading in _TABLE_HEADING.finditer(text)}
     return tuple(name for name in SCALES if name in found)
 
 
@@ -184,9 +200,7 @@ def _occurrence_refusal(claim: _Claim, match: re.Match, text: str) -> str | None
 
 
 def _written_as_negative(start: int, end: int, text: str) -> bool:
-    left = start - 1
-    while left >= 0 and (text[left] == " " or text[left] in CURRENCY_SYMBOLS):
-        left -= 1
+    left = _skip_currency_markers(start - 1, text)
     before = text[left] if left >= 0 else ""
     if before == "(":
         return _closing_bracket_follows(end, text)
@@ -195,15 +209,38 @@ def _written_as_negative(start: int, end: int, text: str) -> bool:
     return False
 
 
+def _skip_currency_markers(left: int, text: str) -> int:
+    while left >= 0:
+        if text[left] == " ":
+            left -= 1
+        elif text[left] in CURRENCY_SYMBOLS:
+            left -= 1
+            for _ in range(CURRENCY_PREFIX_LETTERS):
+                if not _is_ascii_letter(text, left):
+                    break
+                left -= 1
+        else:
+            return left
+    return left
+
+
+def _is_ascii_letter(text: str, index: int) -> bool:
+    return index >= 0 and text[index].isascii() and text[index].isalpha()
+
+
 def _closing_bracket_follows(end: int, text: str) -> bool:
     right = end
-    while right < len(text) and text[right] == " ":
-        right += 1
-    if right < len(text) and text[right] == "%":
-        right += 1
-    while right < len(text) and text[right] == " ":
-        right += 1
-    return right < len(text) and text[right] == ")"
+    percent_seen = scale_seen = False
+    while True:
+        while right < len(text) and text[right] == " ":
+            right += 1
+        if not percent_seen and text.startswith("%", right):
+            percent_seen, right = True, right + 1
+            continue
+        token = None if scale_seen else _SCALE_IN_BRACKETS.match(text, right)
+        if token is None:
+            return text.startswith(")", right)
+        scale_seen, right = True, token.end()
 
 
 def _scale_refusal(claim: _Claim, end: int, text: str) -> str | None:
@@ -212,6 +249,9 @@ def _scale_refusal(claim: _Claim, end: int, text: str) -> str | None:
         stated = _SCALE_TOKENS[token["token"].lower()]
         return None if stated == claim.scale else f"the passage says {stated}, not {claim.scale}"
     if claim.scale == "units":
+        if claim.mentioned_scales:
+            return (f"the passage mentions {', '.join(claim.mentioned_scales)}; "
+                    "record the figure with that scale, or quote a passage that does not mention one")
         if claim.table_scales:
             return (f"this document states table amounts in {', '.join(claim.table_scales)}; "
                     "record the row with that scale and quote the heading in scale_passage")

@@ -28,6 +28,15 @@ Other expense was (
 Segment revenue was $12.5 million, a billion-dollar goal.
 Backlog reached $12.5-billion in total. Debt fell to $12.5 mn this quarter. Cash rose to $12.5 bln this quarter.
 Download speed of 12 Mbps on average.
+We expect revenue of $12.5 to $13.0 billion next year.
+Range A was $12.5-$13.0 billion and range B was $12.5\u201313.0 billion in total.
+The net loss was (12.5) million for the period. The net loss was ($12.5 million) in the year.
+Loss per share was (US$0.14) and (\u00a50.14) and -US$0.14 overall.
+Weighted average diluted shares | 1,480.2 | 1,500.1
+Gross margin | 44.7% | 43.5%
+Its share of revenue was 12.5 percent of the $11 million total.
+Employees numbered 83,700 at the end of the year.
+Costs were 12.5 thou\u017fand and then 12.5 m\u0130llion overall.
 """
 NBSP_TEXT = "Outlook: We expect full-year\nrevenue of approximately  $12.5\r\n billion. More text follows.\n"
 
@@ -366,3 +375,93 @@ def test_a_passage_that_occurs_too_often_is_refused(context_mini):
     assert record(context_mini, number_as_written="1", scale="millions", unit="count",
                   passage="1 1 1 1 1 1 1 1 1 1 1") == refused(
         "the passage occurs too many times to verify; quote a longer passage")
+
+
+@pytest.mark.parametrize("passage", [
+    "We expect revenue of $12.5 to $13.0 billion next year.",
+    "Range A was $12.5-$13.0 billion and",
+    "range B was $12.5\u201313.0 billion in total.",
+])
+def test_a_range_with_its_scale_at_the_end_cannot_be_plain_dollars(context_with_document, passage):
+    assert record(context_with_document, scale="units", passage=passage) == refused(
+        "the passage mentions billions; record the figure with that scale, or quote a passage that does not mention one")
+    assert record(context_with_document, scale="billions", passage=passage)["value"] == 12_500_000_000.0
+
+
+def test_a_bracketed_figure_before_its_scale_word_needs_that_scale(context_with_document):
+    passage = "The net loss was (12.5) million for the period."
+    assert record(context_with_document, number_as_written="(12.5)", scale="units", passage=passage) == refused(
+        "the passage mentions millions; record the figure with that scale, or quote a passage that does not mention one")
+    assert record(context_with_document, number_as_written="(12.5)", scale="millions",
+                  passage=passage)["value"] == -12_500_000.0
+
+
+def test_a_percent_figure_beside_a_scale_word_is_stored(context_with_document):
+    assert record(context_with_document, name="share", number_as_written="12.5", scale="units", unit="percent",
+                  passage="Its share of revenue was 12.5 percent of the $11 million total.")["value"] == 12.5
+
+
+def test_a_count_without_a_scale_word_is_stored(context_with_document):
+    assert record(context_with_document, name="employees", number_as_written="83,700", scale="units", unit="count",
+                  passage="Employees numbered 83,700 at the end of the year.")["value"] == 83_700.0
+
+
+def test_a_scale_word_inside_the_brackets_keeps_the_negative(context_with_document):
+    passage = "The net loss was ($12.5 million) in the year."
+    assert record(context_with_document, scale="millions", passage=passage) == refused(
+        "12.5 is written as a negative in the passage")
+    assert record(context_with_document, number_as_written="-12.5", scale="millions",
+                  passage=passage)["value"] == -12_500_000.0
+
+
+@pytest.mark.parametrize("passage", ["Loss per share was (US$0.14) and", "and (\u00a50.14) and -US$0.14"])
+def test_a_currency_prefix_inside_the_brackets_keeps_the_negative(context_with_document, passage):
+    def per_share(number):
+        return record(context_with_document, name="eps", number_as_written=number, scale="units",
+                      unit="USD per share", passage=passage)
+    assert per_share("0.14") == refused("0.14 is written as a negative in the passage")
+    assert per_share("(0.14)")["value"] == -0.14
+
+
+def test_a_minus_before_a_currency_prefix_is_a_negative(context_with_document):
+    assert record(context_with_document, name="eps", number_as_written="-0.14", scale="units", unit="USD per share",
+                  passage="(\u00a50.14) and -US$0.14 overall.")["value"] == -0.14
+
+
+SHARES_ROW = "Weighted average diluted shares | 1,480.2 | 1,500.1"
+
+
+def test_a_share_count_in_a_scaled_table_cannot_be_a_plain_count(context_with_document):
+    assert record(context_with_document, name="diluted_shares", number_as_written="1,480.2", scale="units",
+                  unit="count", passage=SHARES_ROW) == refused(
+        "this document states table amounts in millions; record the row with that scale and quote the heading in "
+        "scale_passage")
+    assert record(context_with_document, name="diluted_shares", number_as_written="1,480.2", scale="millions",
+                  unit="count", passage=SHARES_ROW, scale_passage=HEADING)["value"] == 1_480_200_000.0
+
+
+def test_a_percent_row_in_a_scaled_table_is_accepted_in_units(context_with_document):
+    assert record(context_with_document, name="gross_margin", number_as_written="44.7", scale="units",
+                  unit="percent", passage="Gross margin | 44.7% | 43.5%")["value"] == 44.7
+
+
+def test_a_millions_of_dollars_heading_marks_a_scaled_table(context_mini):
+    path = "tickers/NKE/.raw/documents/NKE/annual-report-2026/financials.md"
+    write_document(context_mini, "(Millions of U.S. dollars)\nRevenues | 11,697 | 12,500\n", path)
+    assert record(context_mini, document=path, number_as_written="11,697", scale="units",
+                  passage=TABLE_ROW) == refused(
+        "this document states table amounts in millions; record the row with that scale and quote the heading in "
+        "scale_passage")
+
+
+def test_non_ascii_lookalikes_of_scale_words_are_refused_without_error(context_with_document):
+    assert record(context_with_document, scale="thousands",
+                  passage="Costs were 12.5 thou\u017fand and then") == refused(
+        "the text does not say thousands; quote the heading that does in scale_passage")
+    assert record(context_with_document, scale="units", passage="and then 12.5 m\u0130llion overall.")["stored"] is False
+
+
+def test_digits_missing_from_a_frequent_passage_do_not_appear(context_mini):
+    write_document(context_mini, "1 " * 1_100)
+    assert record(context_mini, number_as_written="2", scale="units", unit="count",
+                  passage="1 1 1 1 1 1 1 1 1 1 1") == refused("2 does not appear in the passage")
