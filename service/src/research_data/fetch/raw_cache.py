@@ -1,4 +1,6 @@
 import hashlib
+import os
+import tempfile
 import time
 from datetime import timedelta
 from pathlib import Path
@@ -21,4 +23,10 @@ class RawCache:
 
     def put(self, key: str, body: bytes) -> None:
         self._root.mkdir(parents=True, exist_ok=True)
-        self.path_for(key).write_bytes(body)
+        with tempfile.NamedTemporaryFile(dir=self._root, delete=False) as partial:
+            partial.write(body)
+        try:
+            os.replace(partial.name, self.path_for(key))
+        except BaseException:
+            os.unlink(partial.name)
+            raise

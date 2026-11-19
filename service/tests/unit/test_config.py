@@ -3,10 +3,9 @@ import pytest
 from research_data import config
 
 
-def test_cache_and_documents_live_under_the_workspace(monkeypatch, tmp_path):
+def test_the_sec_cache_lives_under_the_workspace(monkeypatch, tmp_path):
     monkeypatch.setenv("RESEARCH_WORKSPACE", str(tmp_path))
     assert config.sec_cache_dir() == tmp_path / ".raw" / "sec"
-    assert config.documents_dir("NKE") == tmp_path / "tickers" / "NKE" / ".raw" / "documents"
 
 
 def test_placeholder_user_agent_is_rejected(monkeypatch):
@@ -19,6 +18,13 @@ def test_unset_user_agent_is_rejected(monkeypatch):
     monkeypatch.delenv("SR_SEC_USER_AGENT", raising=False)
     with pytest.raises(config.ConfigError):
         config.sec_user_agent()
+
+
+@pytest.mark.parametrize("years", ["0", "-3"])
+def test_years_of_history_below_one_is_refused(monkeypatch, years):
+    monkeypatch.setenv("SR_YEARS_OF_HISTORY", years)
+    with pytest.raises(config.ConfigError, match="SR_YEARS_OF_HISTORY"):
+        config.years_of_history()
 
 
 def test_years_of_history_defaults_to_ten(monkeypatch):

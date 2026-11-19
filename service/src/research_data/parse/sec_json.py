@@ -107,7 +107,7 @@ def older_pages(submissions: dict, since: date) -> list[str]:
     return [
         _require(page, "name", "submissions")
         for page in pages
-        if date.fromisoformat(_require(page, "filingTo", "submissions")) >= since
+        if _date(_require(page, "filingTo", "submissions"), "submissions") >= since
     ]
 
 

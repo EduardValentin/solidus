@@ -16,7 +16,10 @@ def sec_user_agent() -> str:
 
 
 def years_of_history() -> int:
-    return int(os.environ.get("SR_YEARS_OF_HISTORY") or 10)
+    years = int(os.environ.get("SR_YEARS_OF_HISTORY") or 10)
+    if years < 1:
+        raise ConfigError("SR_YEARS_OF_HISTORY must be at least 1")
+    return years
 
 
 def api_host() -> str:
@@ -27,13 +30,6 @@ def workspace_root() -> Path:
     return Path(os.environ.get("RESEARCH_WORKSPACE") or Path.cwd())
 
 
-def ticker_dir(subject: str) -> Path:
-    return workspace_root() / "tickers" / subject
-
-
 def sec_cache_dir() -> Path:
     return workspace_root() / ".raw" / "sec"
 
-
-def documents_dir(subject: str) -> Path:
-    return ticker_dir(subject) / ".raw" / "documents"

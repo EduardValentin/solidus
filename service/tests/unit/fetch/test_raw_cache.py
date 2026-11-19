@@ -3,6 +3,8 @@ import os
 import time
 from datetime import timedelta
 
+import pytest
+
 from research_data.fetch.raw_cache import RawCache
 
 
@@ -28,3 +30,16 @@ def test_entries_are_stored_under_the_sha256_of_the_key(tmp_path):
     cache.put("k", b"body")
     name = hashlib.sha256(b"k").hexdigest()
     assert (tmp_path / name).read_bytes() == b"body"
+
+
+def test_an_interrupted_write_leaves_the_previous_entry_and_no_partial_file(cache, monkeypatch):
+    cache.put("k", b"old")
+
+    def interrupted(source, target):
+        raise OSError("disk full")
+
+    monkeypatch.setattr("research_data.fetch.raw_cache.os.replace", interrupted)
+    with pytest.raises(OSError):
+        cache.put("k", b"new")
+    assert cache.get("k", None) == b"old"
+    assert [path.name for path in cache.path_for("k").parent.iterdir()] == [cache.path_for("k").name]

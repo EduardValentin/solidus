@@ -10,10 +10,10 @@ YEAR_END = date(2024, 12, 31)
 M = 1_000_000
 
 ANNUAL_METRICS = {
-    "asset_turnover", "balance_sheet_gap", "book_value_per_share", "cfo_to_net_income",
+    "asset_turnover", "balance_sheet_gap", "book_value_per_diluted_share", "cfo_to_net_income",
     "deferred_revenue_days", "dpo_days", "dso_days", "ebitda", "ebitda_margin_pct",
     "effective_tax_rate_pct", "eps", "fcf", "fcf_conversion_pct", "fcf_margin_pct", "fcf_per_share",
-    "gross_margin_pct", "interest_coverage", "invested_capital", "net_debt", "net_debt_to_ebitda",
+    "gross_margin_pct", "ebitda_to_interest", "invested_capital", "net_debt", "net_debt_to_ebitda",
     "net_margin_pct", "nopat", "operating_margin_pct", "roe_pct", "roic_pct", "sbc_pct_of_revenue",
     "total_debt",
 }
@@ -118,8 +118,8 @@ def test_derived_metrics_are_computed_on_the_line_items():
     assert metric(metrics, "roe_pct").value == pytest.approx(93_736 / 56_950 * 100)
     assert metric(metrics, "eps").value == pytest.approx(93_736 * M / 15_408_095_000)
     assert metric(metrics, "fcf_per_share").value == pytest.approx((118_254 - 9_447) * M / 15_408_095_000)
-    assert metric(metrics, "book_value_per_share").value == pytest.approx(56_950 * M / 15_408_095_000)
-    assert metric(metrics, "interest_coverage").value == pytest.approx(ebitda / (3_933 * M))
+    assert metric(metrics, "book_value_per_diluted_share").value == pytest.approx(56_950 * M / 15_408_095_000)
+    assert metric(metrics, "ebitda_to_interest").value == pytest.approx(ebitda / (3_933 * M))
     assert metric(metrics, "fcf_conversion_pct").value == pytest.approx((118_254 - 9_447) / 93_736 * 100)
     assert metric(metrics, "cfo_to_net_income").value == pytest.approx(118_254 / 93_736)
     assert metric(metrics, "dso_days").value == pytest.approx(33_410 / 391_035 * 365)
@@ -172,7 +172,7 @@ def test_operating_income_is_never_replaced_by_pretax_income():
                            current_debt=0.0, book_equity=700.0, cash=100.0, short_term_investments=0.0)
     metrics = compute_metrics(values)
 
-    for name in ("operating_margin_pct", "ebitda", "ebitda_margin_pct", "nopat", "roic_pct", "interest_coverage"):
+    for name in ("operating_margin_pct", "ebitda", "ebitda_margin_pct", "nopat", "roic_pct", "ebitda_to_interest"):
         assert metric(metrics, name).value is None
     assert metric(metrics, "effective_tax_rate_pct").value == pytest.approx(25.0)
 
@@ -195,7 +195,7 @@ def test_a_zero_denominator_gives_none():
 def test_ebitda_is_none_without_depreciation():
     metrics = compute_metrics(annual_values(revenue=1000.0, operating_income=200.0, net_income=150.0,
                                             interest_expense=10.0))
-    for name in ("ebitda", "ebitda_margin_pct", "net_debt_to_ebitda", "interest_coverage"):
+    for name in ("ebitda", "ebitda_margin_pct", "net_debt_to_ebitda", "ebitda_to_interest"):
         assert metric(metrics, name).value is None
 
 
@@ -206,7 +206,7 @@ def test_roic_is_none_without_book_equity():
                                             diluted_shares=10.0))
 
     assert metric(metrics, "nopat").value == pytest.approx(200.0 * (1 - 50.0 / 200.0))
-    for name in ("invested_capital", "roic_pct", "roe_pct", "book_value_per_share"):
+    for name in ("invested_capital", "roic_pct", "roe_pct", "book_value_per_diluted_share"):
         assert metric(metrics, name).value is None
 
 

@@ -104,6 +104,16 @@ def test_older_pages_keep_only_those_reaching_the_date():
     ]
 
 
+@pytest.mark.parametrize("entry", [
+    {"name": "CIK-submissions-001.json", "filingTo": "end of 2019"},
+    {"name": "CIK-submissions-001.json"},
+    "CIK-submissions-001.json",
+])
+def test_a_malformed_older_page_entry_is_a_malformed_payload(entry):
+    with pytest.raises(MalformedPayload):
+        older_pages({"filings": {"files": [entry]}}, date(2019, 12, 31))
+
+
 def test_facts_carry_the_filing_they_came_from(company_facts):
     facts = parse_company_facts(
         company_facts, concepts={"us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax"}
