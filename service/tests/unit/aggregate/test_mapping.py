@@ -1,0 +1,131 @@
+from dataclasses import replace
+from datetime import date
+
+from research_data.aggregate.annual import AnnualFacts
+from research_data.aggregate.mapping import resolve
+from research_data.domain.records import Fact, FiledRow, LineItemMapping, LineItemValue, Period
+
+
+def one(result: list[LineItemValue], line_item: str, fiscal_year: int) -> LineItemValue:
+    [item] = [v for v in result if v.line_item == line_item and v.fiscal_year == fiscal_year]
+    return item
+
+
+def value(result: list[LineItemValue], line_item: str, fiscal_year: int) -> tuple[float | None, str]:
+    item = one(result, line_item, fiscal_year)
+    return item.value, item.status
+
+
+def annual_fact(concept: str, fiscal_year: int, amount: float) -> Fact:
+    period = Period(date(fiscal_year, 1, 1), date(fiscal_year, 12, 31))
+    return Fact(concept, "USD", period, amount, f"A-{fiscal_year}", "10-K", date(fiscal_year + 1, 2, 15))
+
+
+def test_standard_tag_on_the_statement_resolves(mini_resolved):
+    assert value(mini_resolved, "revenue", 2025) == (1000.0, "resolved")
+
+
+def test_a_line_the_company_does_not_present_is_unmapped_not_guessed(mini_resolved):
+    assert value(mini_resolved, "operating_income", 2025) == (None, "unmapped")
+
+
+def test_default_formula_gives_a_computed_figure(mini_resolved):
+    assert value(mini_resolved, "total_liabilities", 2025) == (500.0, "computed")
+
+
+def test_a_tag_that_only_appears_in_a_note_is_a_mismatch(annual_with_note_only_debt, mini_filed):
+    result = resolve(annual=annual_with_note_only_debt, filed=mini_filed, stored=[])
+    item = one(result, "long_term_debt", 2025)
+    assert item.status == "mismatch" and "outside the balance statement" in item.detail and item.value is None
+
+
+def test_a_stored_mapping_takes_precedence_and_respects_its_years(mini_annual, mini_filed):
+    stored = [LineItemMapping("operating_income",
+                      "us-gaap:GrossProfit - us-gaap:SellingGeneralAndAdministrativeExpense", 2025, None, "agent")]
+    result = resolve(annual=mini_annual, filed=mini_filed, stored=stored)
+    assert value(result, "operating_income", 2025) == (150.0, "computed")
+    assert value(result, "operating_income", 2024) == (None, "unmapped")
+
+
+def test_a_unique_label_match_maps_a_company_tag(mini_annual_with_custom_operating_income, filed_with_label):
+    result = resolve(annual=mini_annual_with_custom_operating_income, filed=filed_with_label, stored=[])
+    item = one(result, "operating_income", 2025)
+    assert item.status == "resolved" and item.expression == "mini:IncomeFromOperations"
+
+
+def test_every_value_is_an_annual_figure_in_registry_then_year_order(mini_resolved):
+    assert all(v.period_type == "FY" and v.fiscal_quarter is None for v in mini_resolved)
+    assert [(v.line_item, v.fiscal_year) for v in mini_resolved[:4]] == [
+        ("revenue", 2024), ("revenue", 2025), ("net_income", 2024), ("net_income", 2025)]
+    assert one(mini_resolved, "revenue", 2025).period_end == date(2025, 12, 31)
+
+
+def test_details_name_the_source(mini_resolved, mini_annual_with_custom_operating_income, filed_with_label):
+    assert one(mini_resolved, "revenue", 2025).detail == ""
+    assert one(mini_resolved, "operating_income", 2025).detail == "no source found"
+    labelled = resolve(annual=mini_annual_with_custom_operating_income, filed=filed_with_label, stored=[])
+    assert one(labelled, "operating_income", 2025).detail == 'matched the filed row "Income from operations"'
+
+
+def test_a_stored_mapping_off_the_statement_is_a_mismatch(mini_annual_with_custom_operating_income, mini_filed):
+    stored = [LineItemMapping("operating_income", "mini:IncomeFromOperations", None, None, "agent")]
+    result = resolve(annual=mini_annual_with_custom_operating_income, filed=mini_filed, stored=stored)
+    item = one(result, "operating_income", 2025)
+    assert (item.value, item.status) == (None, "mismatch")
+    assert item.detail == "mini:IncomeFromOperations is tagged outside the income statement"
+
+
+def test_a_stored_mapping_without_a_value_is_unmapped(mini_annual_with_custom_operating_income, filed_with_label):
+    stored = [LineItemMapping("operating_income", "mini:IncomeFromOperations", None, None, "agent")]
+    result = resolve(annual=mini_annual_with_custom_operating_income, filed=filed_with_label, stored=stored)
+    assert value(result, "operating_income", 2025) == (150.0, "resolved")
+    assert one(result, "operating_income", 2025).detail == "stored mapping"
+    item = one(result, "operating_income", 2024)
+    assert (item.value, item.status) == (None, "unmapped")
+    assert item.detail == "stored mapping has no value for mini:IncomeFromOperations"
+
+
+def test_the_last_stored_mapping_covering_a_year_wins(mini_annual, mini_filed):
+    stored = [LineItemMapping("cash", "us-gaap:CashAndCashEquivalentsAtCarryingValue", None, None, "agent"),
+              LineItemMapping("cash", "us-gaap:CashAndCashEquivalentsAtCarryingValue + mini:TreasuryBillsCurrent",
+                              2025, 2025, "agent")]
+    result = resolve(annual=mini_annual, filed=mini_filed, stored=stored)
+    assert value(result, "cash", 2024) == (150.0, "resolved")
+    assert value(result, "cash", 2025) == (500.0, "computed")
+
+
+def test_two_rows_matching_a_label_with_different_concepts_give_no_match(mini_annual_with_custom_operating_income, mini):
+    rows = [FiledRow("income", 98 + i, 1, concept, "Operating income", False,
+                     Period(date(2025, 1, 1), date(2025, 12, 31)), 150.0)
+            for i, concept in enumerate(("mini:IncomeFromOperations", "mini:OtherOperatingIncome"))]
+    filed = {2025: replace(mini, rows={**mini.rows, "income": [*mini.rows["income"], *rows]})}
+    result = resolve(annual=mini_annual_with_custom_operating_income, filed=filed, stored=[])
+    assert value(result, "operating_income", 2025) == (None, "unmapped")
+
+
+def test_a_company_that_switches_tags_resolves_each_year_from_its_own_default():
+    facts = [annual_fact("us-gaap:SalesRevenueNet", 2023, 80.0),
+             annual_fact("us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax", 2024, 90.0),
+             annual_fact("us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax", 2025, 100.0)]
+    result = resolve(annual=AnnualFacts(facts, years=10), filed={}, stored=[])
+    revenue = [(v.fiscal_year, v.value, v.expression) for v in result if v.line_item == "revenue"]
+    assert revenue == [
+        (2023, 80.0, "us-gaap:SalesRevenueNet"),
+        (2024, 90.0, "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax"),
+        (2025, 100.0, "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax"),
+    ]
+
+
+def test_an_other_bucket_needs_a_stored_mapping(mini_annual, mini_filed, mini_resolved):
+    assert not [v for v in mini_resolved if v.line_item == "other_assets"]
+    stored = [LineItemMapping("other_assets", "mini:TreasuryBillsCurrent", None, None, "agent")]
+    result = resolve(annual=mini_annual, filed=mini_filed, stored=stored)
+    assert value(result, "other_assets", 2024) == (100.0, "resolved")
+    assert value(result, "other_assets", 2025) == (200.0, "resolved")
+
+
+def test_a_cover_item_is_not_checked_against_the_statements(mini_annual_facts, mini_filed):
+    shares = Fact("dei:EntityCommonStockSharesOutstanding", "shares", Period(None, date(2025, 12, 31)), 42.0,
+                  "0000000000-26-000001", "10-K", date(2026, 2, 15))
+    result = resolve(annual=AnnualFacts([*mini_annual_facts, shares], years=10), filed=mini_filed, stored=[])
+    assert value(result, "shares_outstanding", 2025) == (42.0, "resolved")

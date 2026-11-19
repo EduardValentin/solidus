@@ -1,0 +1,126 @@
+import re
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from functools import cache
+
+from research_data.aggregate.annual import AnnualFacts
+from research_data.aggregate.filed_statements import FiledStatements
+from research_data.domain.expressions import concepts, evaluate
+from research_data.domain.line_items import REGISTRY, LineItem
+from research_data.domain.records import LineItemMapping, LineItemValue
+
+COVER_STATEMENT = "cover"
+
+ConceptValues = Callable[[str], dict[int, float]]
+
+
+@dataclass(frozen=True)
+class _Outcome:
+    value: float | None
+    status: str
+    expression: str | None
+    detail: str
+
+
+@dataclass(frozen=True)
+class _Year:
+    fiscal_year: int
+    item: LineItem
+    statements: FiledStatements | None
+    values: ConceptValues
+
+    @property
+    def checked(self) -> bool:
+        return self.statements is not None and self.item.statement != COVER_STATEMENT
+
+    def missing_concept(self, expression: str) -> str | None:
+        return next((c for c in concepts(expression) if self.fiscal_year not in self.values(c)), None)
+
+    def concept_off_statement(self, expression: str) -> str | None:
+        if not self.checked:
+            return None
+        presented = self.statements.concepts(self.item.statement)
+        return next((c for c in concepts(expression) if c not in presented), None)
+
+    def found(self, expression: str, detail: str) -> _Outcome:
+        figures = {c: self.values(c)[self.fiscal_year] for c in concepts(expression)}
+        status = "resolved" if len(figures) == 1 else "computed"
+        return _Outcome(evaluate(expression, figures), status, expression, detail)
+
+    def mismatch(self, expression: str, concept: str) -> _Outcome:
+        detail = f"{concept} is tagged outside the {self.item.statement} statement"
+        return _Outcome(None, "mismatch", expression, detail)
+
+
+def _from_stored(year: _Year, mapping: LineItemMapping) -> _Outcome:
+    expression = mapping.expression
+    missing = year.missing_concept(expression)
+    if missing is not None:
+        return _Outcome(None, "unmapped", expression, f"stored mapping has no value for {missing}")
+    off_statement = year.concept_off_statement(expression)
+    if off_statement is not None:
+        return year.mismatch(expression, off_statement)
+    return year.found(expression, "stored mapping")
+
+
+def _from_label(year: _Year) -> _Outcome | None:
+    if not year.checked or not year.item.label_patterns:
+        return None
+    matches = {
+        row.concept: row.label
+        for row in year.statements.rows.get(year.item.statement, [])
+        if any(re.fullmatch(pattern, row.label, re.IGNORECASE) for pattern in year.item.label_patterns)
+    }
+    if len(matches) != 1:
+        return None
+    [(concept, label)] = matches.items()
+    if year.missing_concept(concept) is not None:
+        return None
+    return year.found(concept, f'matched the filed row "{label}"')
+
+
+def _from_defaults(year: _Year) -> _Outcome:
+    first_mismatch: _Outcome | None = None
+    for expression in year.item.defaults:
+        if year.missing_concept(expression) is not None:
+            continue
+        off_statement = year.concept_off_statement(expression)
+        if off_statement is None:
+            return year.found(expression, "")
+        first_mismatch = first_mismatch or year.mismatch(expression, off_statement)
+    labelled = _from_label(year)
+    if labelled is not None:
+        return labelled
+    return first_mismatch or _Outcome(None, "unmapped", None, "no source found")
+
+
+def _covering(mappings: Sequence[LineItemMapping], fiscal_year: int) -> LineItemMapping | None:
+    covering = [
+        m for m in mappings
+        if (m.fiscal_year_from is None or m.fiscal_year_from <= fiscal_year)
+        and (m.fiscal_year_to is None or fiscal_year <= m.fiscal_year_to)
+    ]
+    return covering[-1] if covering else None
+
+
+def resolve(
+    *,
+    annual: AnnualFacts,
+    filed: Mapping[int, FiledStatements],
+    stored: Sequence[LineItemMapping],
+) -> list[LineItemValue]:
+    values: ConceptValues = cache(annual.values)
+    results: list[LineItemValue] = []
+    for item in REGISTRY.values():
+        mappings = [m for m in stored if m.line_item == item.name]
+        if not (item.defaults or item.label_patterns or mappings):
+            continue
+        for fiscal_year in annual.fiscal_years:
+            year = _Year(fiscal_year, item, filed.get(fiscal_year), values)
+            mapping = _covering(mappings, fiscal_year)
+            outcome = _from_stored(year, mapping) if mapping else _from_defaults(year)
+            results.append(LineItemValue(
+                item.name, "FY", fiscal_year, None, annual.period_end(fiscal_year),
+                outcome.value, outcome.status, outcome.expression, outcome.detail,
+            ))
+    return results

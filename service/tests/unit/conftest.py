@@ -1,9 +1,13 @@
+from dataclasses import replace
+from datetime import date
 from pathlib import Path
 
 import pytest
 
+from research_data.aggregate.annual import AnnualFacts
 from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
-from research_data.domain.records import InstanceFact
+from research_data.aggregate.mapping import resolve
+from research_data.domain.records import Fact, FiledRow, InstanceFact, LineItemValue, Period
 from research_data.parse.filing_index import parse_summary
 from research_data.parse.xbrl_instance import parse_instance
 from research_data.parse.xbrl_linkbases import parse_calculation, parse_label_roles, parse_labels, parse_presentation
@@ -63,3 +67,54 @@ def mini_inputs(mini_summary, mini_pre, mini_cal, mini_lab, mini_labels, mini_fa
 @pytest.fixture
 def mini(mini_inputs) -> FiledStatements:
     return build_filed_statements(**mini_inputs)
+
+
+MINI_ACCESSION = "0000000000-26-000001"
+MINI_FILED = date(2026, 2, 15)
+
+
+def _annual_report_fact(fact: InstanceFact) -> Fact:
+    return Fact(fact.concept, fact.unit, fact.period, fact.value, MINI_ACCESSION, "10-K", MINI_FILED)
+
+
+@pytest.fixture
+def mini_annual_facts(mini_facts) -> list[Fact]:
+    return [_annual_report_fact(fact) for fact in mini_facts if not fact.dimensions]
+
+
+@pytest.fixture
+def mini_annual(mini_annual_facts) -> AnnualFacts:
+    return AnnualFacts(mini_annual_facts, years=10)
+
+
+@pytest.fixture
+def mini_filed(mini) -> dict[int, FiledStatements]:
+    return {2025: mini}
+
+
+@pytest.fixture
+def mini_resolved(mini_annual, mini_filed) -> list[LineItemValue]:
+    return resolve(annual=mini_annual, filed=mini_filed, stored=[])
+
+
+@pytest.fixture
+def annual_with_note_only_debt(mini_annual_facts) -> AnnualFacts:
+    facts = [fact for fact in mini_annual_facts if fact.concept != "us-gaap:LongTermDebtNoncurrent"]
+    note_debt = Fact("us-gaap:LongTermDebt", "USD", Period(None, date(2025, 12, 31)), 320.0,
+                     MINI_ACCESSION, "10-K", MINI_FILED)
+    return AnnualFacts([*facts, note_debt], years=10)
+
+
+FISCAL_2025 = Period(date(2025, 1, 1), date(2025, 12, 31))
+
+
+@pytest.fixture
+def mini_annual_with_custom_operating_income(mini_annual_facts) -> AnnualFacts:
+    custom = Fact("mini:IncomeFromOperations", "USD", FISCAL_2025, 150.0, MINI_ACCESSION, "10-K", MINI_FILED)
+    return AnnualFacts([*mini_annual_facts, custom], years=10)
+
+
+@pytest.fixture
+def filed_with_label(mini) -> dict[int, FiledStatements]:
+    row = FiledRow("income", 99, 1, "mini:IncomeFromOperations", "Income from operations", False, FISCAL_2025, 150.0)
+    return {2025: replace(mini, rows={**mini.rows, "income": [*mini.rows["income"], row]})}
