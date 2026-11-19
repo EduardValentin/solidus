@@ -1,5 +1,11 @@
 from research_data.usecases import mappings, read, text_figures
 
+INSTRUCTIONS = (
+    "Collects US-listed companies' SEC filings, prices and documents into one database per researched ticker. "
+    "The collecting tools return a receipt, never the data; read the data back with read_data. "
+    "Calls run one at a time within one running service."
+)
+
 TABLE_CONTENTS = (
     "companies: the subject and its peers",
     "income_statement, balance_sheet, cash_flow: annual line items of that statement",
@@ -110,7 +116,8 @@ FILTERS = (
 )
 QUERY_FILTERS = (
     "Any other query parameter keeps only rows whose column of that name equals its value; column names are the "
-    f"keys of the rows returned. {USEFUL_FILTER_COLUMNS}"
+    "keys of the rows returned. Each parameter may be given once, and an empty column cannot be selected. "
+    f"{USEFUL_FILTER_COLUMNS}"
 )
 LIMIT = f"The most rows to return, from 1 to {read.MAXIMUM_ROWS}; larger values return {read.MAXIMUM_ROWS}."
 OFFSET = "How many matching rows to skip before the first one returned."

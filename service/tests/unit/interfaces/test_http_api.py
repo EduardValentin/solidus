@@ -1,7 +1,10 @@
+import inspect
 import logging
 import os
+import re
 import subprocess
 import sys
+from pathlib import Path
 
 import anyio
 import pytest
@@ -12,11 +15,14 @@ from research_data.__main__ import main
 from research_data.config import PLACEHOLDER_USER_AGENT
 from research_data.interfaces.http_api import build_app
 from research_data.interfaces.mcp_server import build_server
+from research_data.interfaces.serial import use_case_lock
 from research_data.usecases import prices, read
 
 DOCUMENT = "tickers/MINI/.raw/documents/MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
 COMPANY = "/subjects/MINI/companies/MINI"
+TEST_HOSTS = ("testserver", "localhost", "127.0.0.1")
+COMPOSE = Path(__file__).parents[4] / "compose.yaml"
 ROUTES = {
     ("get", "/health"),
     ("post", "/subjects/{subject}/companies/{ticker}/collect"),
@@ -31,12 +37,12 @@ ROUTES = {
 
 @pytest.fixture
 def client(context_mini):
-    return TestClient(build_app(context_mini))
+    return TestClient(build_app(context_mini, allowed_hosts=TEST_HOSTS))
 
 
 @pytest.fixture
 def collected_client(collected_mini):
-    return TestClient(build_app(collected_mini))
+    return TestClient(build_app(collected_mini, allowed_hosts=TEST_HOSTS))
 
 
 def mcp_call(context, name, arguments):
@@ -325,3 +331,55 @@ def test_api_mode_refuses_to_start_without_a_real_user_agent(monkeypatch, capsys
     captured = capsys.readouterr()
     assert captured.out == "" and "SR_SEC_USER_AGENT" in captured.err
     assert len(captured.err.strip().splitlines()) == 1
+
+
+def test_the_default_hosts_are_localhost_only(context_mini):
+    local = TestClient(build_app(context_mini), base_url="http://localhost:8321")
+    assert local.get("/health").json() == {"status": "ok"}
+    assert TestClient(build_app(context_mini), base_url="http://127.0.0.1:8321").get("/health").status_code == 200
+    assert TestClient(build_app(context_mini)).get("/health").status_code == 400
+
+
+def test_a_request_for_another_host_is_a_400(client):
+    response = client.get("/health", headers={"Host": "evil.example"})
+    assert response.status_code == 400 and response.json() == {"error": "this service only answers on localhost"}
+    assert client.get("/subjects/MINI/tables/companies", headers={"Host": "evil.example:8321"}).status_code == 400
+
+
+def test_a_request_from_another_website_is_a_403_and_collects_nothing(context_mini, client):
+    response = client.post(f"{COMPANY}/collect", headers={"Origin": "https://evil.example"})
+    assert response.status_code == 403
+    assert response.json() == {"error": "requests from other websites are not accepted"}
+    assert client.get("/health", headers={"Origin": "null"}).status_code == 403
+    assert not (context_mini.workspace / "tickers").exists()
+
+
+def test_a_request_from_a_local_page_is_accepted(client):
+    response = client.post(f"{COMPANY}/collect", headers={"Origin": "http://localhost:5173"})
+    assert response.status_code == 200 and response.json()["status"] == "complete_with_gaps"
+
+
+def test_a_request_without_an_origin_is_accepted(client):
+    response = client.post(f"{COMPANY}/price/collect")
+    assert response.status_code == 200 and response.json()["status"] == "complete"
+
+
+def test_compose_publishes_the_port_on_loopback_only():
+    assert re.findall(r'"([^"]*8321[^"]*)"', COMPOSE.read_text(encoding="utf-8")) == ["127.0.0.1:8321:8321"]
+
+
+@pytest.mark.parametrize("query, name", [
+    ("fiscal_year=2025&fiscal_year=2024", "fiscal_year"),
+    ("limit=2&limit=5", "limit"),
+    ("ticker=MINI&ticker=PEER", "ticker"),
+])
+def test_a_repeated_query_parameter_is_a_400(collected_client, query, name):
+    response = collected_client.get(f"/subjects/MINI/tables/income_statement?{query}")
+    assert response.status_code == 400 and response.json() == {"error": f"{name} is given more than once"}
+
+
+def test_health_answers_while_a_use_case_holds_the_lock(client):
+    health = next(route.endpoint for route in client.app.routes if getattr(route, "path", None) == "/health")
+    assert inspect.iscoroutinefunction(health)
+    with use_case_lock:
+        assert client.get("/health").json() == {"status": "ok"}

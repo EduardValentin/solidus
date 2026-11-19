@@ -1,9 +1,11 @@
 import logging
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import Awaitable, Callable, Collection
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Path, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from research_data.interfaces import descriptions
@@ -18,6 +20,9 @@ logger = logging.getLogger(__name__)
 TITLE = "research-data"
 COMPANY_PATH = "/subjects/{subject}/companies/{ticker}"
 PAGING_PARAMETERS = {"ticker", "limit", "offset"}
+LOCAL_HOSTS = ("localhost", "127.0.0.1")
+FOREIGN_HOST = "this service only answers on localhost"
+FOREIGN_ORIGIN = "requests from other websites are not accepted"
 
 Result = dict[str, Any]
 
@@ -47,11 +52,22 @@ def _described(description: str) -> dict[str, str]:
     return {"summary": description.split("\n", 1)[0], "description": description}
 
 
-def build_app(context: ServiceContext) -> FastAPI:
+def build_app(context: ServiceContext, allowed_hosts: Collection[str] = LOCAL_HOSTS) -> FastAPI:
     app = FastAPI(title=TITLE)
 
+    @app.middleware("http")
+    async def answer_local_requests_only(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if urlsplit(f"//{request.headers.get('host', '')}").hostname not in allowed_hosts:
+            return JSONResponse({"error": FOREIGN_HOST}, status_code=400)
+        origin = request.headers.get("origin")
+        if origin is not None and urlsplit(origin).hostname not in allowed_hosts:
+            return JSONResponse({"error": FOREIGN_ORIGIN}, status_code=403)
+        return await call_next(request)
+
     @app.get("/health", summary="Says whether the service is running.")
-    def health() -> Result:
+    async def health() -> Result:
         return {"status": "ok"}
 
     @app.post(f"{COMPANY_PATH}/collect", **_described(descriptions.COLLECT_COMPANY))
@@ -99,6 +115,10 @@ def build_app(context: ServiceContext) -> FastAPI:
         limit: Annotated[int, Query(description=descriptions.LIMIT)] = read.DEFAULT_ROWS,
         offset: Annotated[int, Query(description=descriptions.OFFSET)] = 0,
     ) -> Result:
+        counts = Counter(name for name, _ in request.query_params.multi_items())
+        repeated = [name for name, count in counts.items() if count > 1]
+        if repeated:
+            return JSONResponse({"error": f"{repeated[0]} is given more than once"}, status_code=400)
         filters = {name: value for name, value in request.query_params.items() if name not in PAGING_PARAMETERS}
         return _answer("read_data", lambda: read.read_page(
             context, subject=subject, table=table, ticker=ticker, filters=filters, limit=limit, offset=offset))

@@ -7,4 +7,4 @@ services:
       RESEARCH_WORKSPACE: /workspace
       SR_SEC_USER_AGENT: ${SR_SEC_USER_AGENT:?set SR_SEC_USER_AGENT in .env}
       SR_YEARS_OF_HISTORY: ${SR_YEARS_OF_HISTORY:-10}
-    ports: ["8321:8321"]
+    ports: ["127.0.0.1:8321:8321"]

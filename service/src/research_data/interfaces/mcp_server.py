@@ -16,11 +16,6 @@ from research_data.usecases.context import ServiceContext
 logger = logging.getLogger(__name__)
 
 SERVER_NAME = "research-data"
-INSTRUCTIONS = (
-    "Collects US-listed companies' SEC filings, prices and documents into one database per researched ticker. "
-    "The collecting tools return a receipt, never the data; read the data back with read_data. "
-    "Calls run one at a time."
-)
 
 Result = dict[str, Any]
 
@@ -30,7 +25,7 @@ FiscalYear = Annotated[int, Field(description=descriptions.FISCAL_YEAR)]
 
 
 def build_server(context: ServiceContext) -> MCPServer:
-    server = MCPServer(SERVER_NAME, instructions=INSTRUCTIONS)
+    server = MCPServer(SERVER_NAME, instructions=descriptions.INSTRUCTIONS)
 
     def register(description: str) -> Callable[[Callable[..., Result]], Callable[..., Result]]:
         def add(tool: Callable[..., Result]) -> Callable[..., Result]:
