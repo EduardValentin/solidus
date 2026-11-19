@@ -3,6 +3,7 @@ import logging
 import os
 import re
 import subprocess
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -412,3 +413,13 @@ def test_reads_do_not_take_the_use_case_lock(collected_client, monkeypatch):
     monkeypatch.setattr("research_data.interfaces.http_api.use_case_lock", _LockTakenByAReader())
     assert collected_client.get("/subjects/MINI/tables/income_statement").status_code == 200
     assert collected_client.get(f"{COMPANY}/statements/income/2025/as-filed").status_code == 200
+
+
+def test_a_database_of_another_schema_version_is_a_409_that_says_so(collected_mini, collected_client):
+    with sqlite3.connect(collected_mini.database_path("MINI")) as connection:
+        connection.execute("UPDATE schema_version SET version = 99")
+    connection.close()
+    response = collected_client.get("/subjects/MINI/tables/income_statement")
+    assert response.status_code == 409
+    assert response.json() == {"error": "this database was written with schema version 99; "
+                                        "this service uses version 1"}

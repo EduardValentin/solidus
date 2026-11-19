@@ -26,6 +26,7 @@ from research_data.domain.records import (
 
 SCHEMA_VERSION = 1
 LABEL_SEPARATOR = " | "
+BOOLEAN_COLUMNS = frozenset({"is_total", "negated", "open_market"})
 
 _SOURCES = {
     "companies": ("company", ("ticker",)),
@@ -38,7 +39,7 @@ _SOURCES = {
     "filed_statement": ("filed_row", ("ticker", "accession", "statement", "position", "period_end")),
     "mappings": ("mapping", ("id",)),
     "checks": ("check_result", ("ticker", "name", "fiscal_year")),
-    "insider_transactions": ("insider_transaction", ("ticker", "date", "insider", "code", "shares")),
+    "insider_transactions": ("insider_transaction", ("ticker", "date", "insider", "code", "shares", "accession")),
     "documents": ("document", ("ticker", "path")),
     "text_figures": ("text_figure", ("ticker", "name", "period")),
     "price": ("price", ("ticker",)),
@@ -50,6 +51,10 @@ TABLES = tuple(_SOURCES)
 
 
 class UnknownTable(ValueError):
+    pass
+
+
+class SchemaMismatch(Exception):
     pass
 
 
@@ -74,6 +79,17 @@ def _order(*parts):
     return tuple((part is not None, part) for part in parts)
 
 
+def _insert(table: str, columns: Sequence[str]) -> str:
+    return f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})"
+
+
+def _readable(columns: Sequence[str], row: tuple) -> dict:
+    return {
+        column: bool(value) if column in BOOLEAN_COLUMNS and value is not None else value
+        for column, value in zip(columns, row)
+    }
+
+
 class SqliteStore:
     def __init__(self, path: Path):
         is_new = not path.exists()
@@ -83,12 +99,15 @@ class SqliteStore:
         self._depth = 0
         if is_new:
             self._create_schema()
+        else:
+            self._check_schema_version()
 
     @classmethod
     def read_only(cls, path: Path) -> "SqliteStore":
         store = cls.__new__(cls)
         store._connection = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, isolation_level=None)
         store._depth = 0
+        store._check_schema_version()
         return store
 
     def _create_schema(self) -> None:
@@ -96,7 +115,14 @@ class SqliteStore:
         with self.transaction():
             for statement in schema.split(";\n\n"):
                 self._connection.execute(statement)
-            self._connection.execute("INSERT INTO schema_version VALUES (?)", (SCHEMA_VERSION,))
+            self._connection.execute(_insert("schema_version", ("version",)), (SCHEMA_VERSION,))
+
+    def _check_schema_version(self) -> None:
+        [(version,)] = self._connection.execute("SELECT version FROM schema_version").fetchall()
+        if version != SCHEMA_VERSION:
+            self.close()
+            raise SchemaMismatch(
+                f"this database was written with schema version {version}; this service uses version {SCHEMA_VERSION}")
 
     def close(self) -> None:
         self._connection.close()
@@ -125,7 +151,7 @@ class SqliteStore:
         finally:
             self._depth = 0
 
-    def _replace(self, table: str, ticker: str, insert_sql: str, rows: Iterable[tuple],
+    def _replace(self, table: str, ticker: str, columns: Sequence[str], rows: Iterable[tuple],
                  extra: tuple[str, str] | None = None) -> None:
         with self.transaction():
             if extra is None:
@@ -133,12 +159,13 @@ class SqliteStore:
             else:
                 self._connection.execute(
                     f"DELETE FROM {table} WHERE ticker = ? AND {extra[0]} = ?", (ticker, extra[1]))
-            self._connection.executemany(insert_sql, rows)
+            self._connection.executemany(_insert(table, ("ticker", *columns)), rows)
 
     def upsert_company(self, company: Company, role: str, collected_at: datetime) -> None:
         with self.transaction():
             self._connection.execute(
-                "INSERT INTO company VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(ticker) DO UPDATE SET "
+                f"{_insert('company', ('ticker', 'role', 'cik', 'name', 'fiscal_year_end', 'collected_at'))} "
+                "ON CONFLICT(ticker) DO UPDATE SET "
                 "role = excluded.role, cik = excluded.cik, name = excluded.name, "
                 "fiscal_year_end = excluded.fiscal_year_end, collected_at = excluded.collected_at",
                 (company.ticker, role, company.cik, company.name, company.fiscal_year_end,
@@ -146,14 +173,16 @@ class SqliteStore:
 
     def replace_filings(self, ticker: str, filings: Sequence[Filing]) -> None:
         ordered = sorted(filings, key=lambda f: _order(f.filed, f.accession))
-        self._replace("filing", ticker, "INSERT INTO filing VALUES (?, ?, ?, ?, ?, ?, ?)", [
+        self._replace("filing", ticker, (
+            "accession", "form", "filed", "period_end", "primary_document", "items"), [
             (ticker, f.accession, f.form, _iso(f.filed), _iso(f.period_end), f.primary_document, f.items)
             for f in ordered])
 
     def replace_facts(self, ticker: str, facts: Sequence[Fact]) -> None:
         ordered = sorted(facts, key=lambda f: _order(
             f.concept, f.period.end, f.period.start, f.unit, f.filed, f.accession, f.value))
-        self._replace("fact", ticker, "INSERT INTO fact VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+        self._replace("fact", ticker, (
+            "concept", "unit", "period_start", "period_end", "value", "accession", "form", "filed"), [
             (ticker, f.concept, f.unit, _iso(f.period.start), _iso(f.period.end), f.value,
              f.accession, f.form, _iso(f.filed))
             for f in ordered])
@@ -161,7 +190,9 @@ class SqliteStore:
     def replace_filed_rows(self, ticker: str, fiscal_year: int, accession: str,
                            rows: Sequence[FiledRow]) -> None:
         ordered = sorted(rows, key=lambda r: _order(r.statement, r.position, r.period.end, r.period.start))
-        self._replace("filed_row", ticker, "INSERT INTO filed_row VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+        self._replace("filed_row", ticker, (
+            "fiscal_year", "accession", "statement", "position", "depth", "concept", "label", "is_total",
+            "period_start", "period_end", "value", "negated"), [
             (ticker, fiscal_year, accession, r.statement, r.position, r.depth, r.concept, r.label,
              int(r.is_total), _iso(r.period.start), _iso(r.period.end), r.value, int(r.negated))
             for r in ordered], extra=("accession", accession))
@@ -169,7 +200,9 @@ class SqliteStore:
     def replace_segments(self, ticker: str, accession: str, figures: Sequence[SegmentFigure]) -> None:
         ordered = sorted(figures, key=lambda f: _order(
             f.concept, f.dimensions, f.period.end, f.period.start))
-        self._replace("segment_figure", ticker, "INSERT INTO segment_figure VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+        self._replace("segment_figure", ticker, (
+            "accession", "concept", "concept_label", "dimensions", "member_labels", "period_start", "period_end",
+            "value"), [
             (ticker, accession, f.concept, f.concept_label,
              json.dumps([list(d) for d in f.dimensions]), LABEL_SEPARATOR.join(f.member_labels),
              _iso(f.period.start), _iso(f.period.end), f.value)
@@ -179,7 +212,8 @@ class SqliteStore:
                                     parents: Mapping[str, Mapping[str, str]]) -> None:
         ordered = sorted((statement, child, parent)
                          for statement, by_child in parents.items() for child, parent in by_child.items())
-        self._replace("calculation_parent", ticker, "INSERT INTO calculation_parent VALUES (?, ?, ?, ?, ?)", [
+        self._replace("calculation_parent", ticker, (
+            "accession", "statement", "concept", "parent"), [
             (ticker, accession, statement, child, parent) for statement, child, parent in ordered],
             extra=("accession", accession))
 
@@ -200,7 +234,9 @@ class SqliteStore:
     def replace_values(self, ticker: str, values: Sequence[LineItemValue]) -> None:
         ordered = sorted(values, key=lambda v: _order(
             v.period_type, v.fiscal_year, v.fiscal_quarter, v.line_item))
-        self._replace("line_item_value", ticker, "INSERT INTO line_item_value VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+        self._replace("line_item_value", ticker, (
+            "line_item", "statement", "period_type", "fiscal_year", "fiscal_quarter", "period_end", "value", "status",
+            "expression", "detail"), [
             (ticker, v.line_item, REGISTRY[v.line_item].statement, v.period_type, v.fiscal_year,
              v.fiscal_quarter, _iso(v.period_end), v.value, v.status, v.expression, v.detail)
             for v in ordered])
@@ -208,13 +244,15 @@ class SqliteStore:
     def replace_metrics(self, ticker: str, metrics: Sequence[MetricValue]) -> None:
         ordered = sorted(metrics, key=lambda m: _order(
             m.metric, m.period_type, m.fiscal_year, m.fiscal_quarter))
-        self._replace("metric_value", ticker, "INSERT INTO metric_value VALUES (?, ?, ?, ?, ?, ?, ?)", [
+        self._replace("metric_value", ticker, (
+            "metric", "period_type", "fiscal_year", "fiscal_quarter", "value", "inputs"), [
             (ticker, m.metric, m.period_type, m.fiscal_year, m.fiscal_quarter, m.value, ",".join(m.inputs))
             for m in ordered])
 
     def replace_checks(self, ticker: str, checks: Sequence[CheckResult]) -> None:
         ordered = sorted(checks, key=lambda c: _order(c.name, c.fiscal_year, c.status, c.detail))
-        self._replace("check_result", ticker, "INSERT INTO check_result VALUES (?, ?, ?, ?, ?)", [
+        self._replace("check_result", ticker, (
+            "name", "fiscal_year", "status", "detail"), [
             (ticker, c.name, c.fiscal_year, c.status, c.detail) for c in ordered])
 
     def mappings(self, ticker: str) -> list[LineItemMapping]:
@@ -232,23 +270,24 @@ class SqliteStore:
             remains = [remain for saved in overlapping.values() for remain in saved.without_years_of(mapping)]
             self._connection.executemany("DELETE FROM mapping WHERE id = ?", [(i,) for i in overlapping])
             self._connection.executemany(
-                "INSERT INTO mapping (ticker, line_item, expression, fiscal_year_from, fiscal_year_to, origin) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
+                _insert("mapping", ("ticker", "line_item", "expression", "fiscal_year_from", "fiscal_year_to", "origin")),
                 [(ticker, m.line_item, m.expression, m.fiscal_year_from, m.fiscal_year_to, m.origin)
                  for m in [*remains, mapping]])
 
     def replace_insider_transactions(self, ticker: str, rows: Sequence[InsiderTransaction]) -> None:
-        ordered = sorted(rows, key=lambda r: _order(r.date, r.insider, r.code, r.shares, r.price))
-        insert = "INSERT INTO insider_transaction VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-        self._replace("insider_transaction", ticker, insert, [
-            (ticker, r.insider, r.role, _iso(r.date), r.code, r.direction, r.shares, r.price, int(r.open_market))
+        ordered = sorted(rows, key=lambda r: _order(r.date, r.insider, r.code, r.shares, r.price, r.accession))
+        self._replace("insider_transaction", ticker, (
+            "accession", "form", "insider", "role", "date", "code", "direction", "shares", "price", "open_market"), [
+            (ticker, r.accession, r.form, r.insider, r.role, _iso(r.date), r.code, r.direction, r.shares, r.price,
+             int(r.open_market))
             for r in ordered])
 
     def add_document(self, ticker: str, kind: str, accession: str, period_end: date | None, path: str) -> None:
         with self.transaction():
             self._connection.execute("DELETE FROM document WHERE ticker = ? AND path = ?", (ticker, path))
             self._connection.execute(
-                "INSERT INTO document VALUES (?, ?, ?, ?, ?)", (ticker, kind, accession, _iso(period_end), path))
+                _insert("document", ("ticker", "kind", "accession", "period_end", "path")),
+                (ticker, kind, accession, _iso(period_end), path))
 
     def add_text_figure(self, ticker: str, figure: TextFigure) -> None:
         with self.transaction():
@@ -256,17 +295,18 @@ class SqliteStore:
                 "DELETE FROM text_figure WHERE ticker = ? AND name = ? AND period = ?",
                 (ticker, figure.name, figure.period))
             self._connection.execute(
-                "INSERT INTO text_figure VALUES (?, ?, ?, ?, ?, ?, ?)",
+                _insert("text_figure", ("ticker", "name", "period", "value", "unit", "document", "passage")),
                 (ticker, figure.name, figure.period, figure.value, figure.unit, figure.document, figure.passage))
 
     def set_price(self, ticker: str, as_of: date, close: float, source: str) -> None:
         with self.transaction():
             self._connection.execute(
-                "INSERT OR REPLACE INTO price VALUES (?, ?, ?, ?)", (ticker, _iso(as_of), close, source))
+                "INSERT OR REPLACE INTO price (ticker, as_of, close, source) VALUES (?, ?, ?, ?)",
+                (ticker, _iso(as_of), close, source))
 
     def replace_splits(self, ticker: str, splits: Sequence[Split]) -> None:
         ordered = sorted(splits, key=lambda s: _order(s.date, s.ratio))
-        self._replace("split", ticker, "INSERT INTO split VALUES (?, ?, ?)", [
+        self._replace("split", ticker, ("date", "ratio"), [
             (ticker, _iso(s.date), s.ratio) for s in ordered])
 
     def rows(self, table: str, ticker: str | None = None, /, **filters) -> list[dict]:
@@ -284,4 +324,4 @@ class SqliteStore:
             sql += f" WHERE {where}"
         sql += " ORDER BY " + ", ".join(order)
         cursor = self._connection.execute(sql, tuple(value for _, value in conditions if value is not None))
-        return [dict(zip(columns, row)) for row in cursor]
+        return [_readable(columns, row) for row in cursor]

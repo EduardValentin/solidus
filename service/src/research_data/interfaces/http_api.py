@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from research_data.interfaces import descriptions
 from research_data.interfaces.serial import use_case_lock
-from research_data.store.sqlite_store import UnknownTable
+from research_data.store.sqlite_store import SchemaMismatch, UnknownTable
 from research_data.usecases import collect_company as company
 from research_data.usecases import documents, mappings, prices, read, text_figures
 from research_data.usecases.context import ServiceContext
@@ -143,6 +143,8 @@ def _read(operation: str, call: Callable[[], Result]) -> Result | JSONResponse:
         return call()
     except UnknownTable as error:
         return JSONResponse({"error": str(error)}, status_code=404)
+    except SchemaMismatch as error:
+        return JSONResponse({"error": str(error)}, status_code=409)
     except ValueError as error:
         return JSONResponse({"error": str(error)}, status_code=400)
     except Exception as error:

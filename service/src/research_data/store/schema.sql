@@ -111,6 +111,8 @@ CREATE TABLE IF NOT EXISTS check_result (
 
 CREATE TABLE IF NOT EXISTS insider_transaction (
     ticker TEXT NOT NULL,
+    accession TEXT NOT NULL,
+    form TEXT NOT NULL,
     insider TEXT NOT NULL,
     role TEXT NOT NULL,
     date TEXT NOT NULL,
@@ -151,6 +153,18 @@ CREATE TABLE IF NOT EXISTS split (
     date TEXT NOT NULL,
     ratio REAL NOT NULL
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS fact_key
+    ON fact (ticker, concept, unit, COALESCE(period_start, ''), period_end, accession);
+
+CREATE UNIQUE INDEX IF NOT EXISTS line_item_value_key
+    ON line_item_value (ticker, line_item, period_type, fiscal_year, COALESCE(fiscal_quarter, 0));
+
+CREATE UNIQUE INDEX IF NOT EXISTS metric_value_key
+    ON metric_value (ticker, metric, period_type, fiscal_year, COALESCE(fiscal_quarter, 0));
+
+CREATE UNIQUE INDEX IF NOT EXISTS check_result_key
+    ON check_result (ticker, name, COALESCE(fiscal_year, 0));
 
 CREATE VIEW IF NOT EXISTS income_statement AS
     SELECT * FROM line_item_value WHERE period_type = 'FY' AND statement = 'income';

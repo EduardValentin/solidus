@@ -3,7 +3,7 @@ import logging
 import re
 from collections.abc import Sequence
 from contextlib import closing
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 
 from research_data.aggregate.annual import fiscal_year_of
@@ -16,6 +16,7 @@ from research_data.parse.filing_index import parse_document_list
 from research_data.parse.form4 import parse_form4, parse_form4_issuer
 from research_data.parse.html_text import html_to_text
 from research_data.parse.sec_json import MalformedPayload, UnknownTicker, find_company, older_pages, parse_filings
+from research_data.store.sqlite_store import SchemaMismatch
 from research_data.usecases.context import ServiceContext
 
 ANNUAL_REPORT_FORM = "10-K"
@@ -74,7 +75,10 @@ def collect_documents(context: ServiceContext, *, subject: str, ticker: str) -> 
     except Exception as error:
         logger.exception("collecting documents for %s failed", ticker)
         return _failed(f"internal error: {type(error).__name__}: {error}")
-    _store(context, subject, ticker, collected)
+    try:
+        _store(context, subject, ticker, collected)
+    except SchemaMismatch as error:
+        return _failed(str(error))
     return DocumentReceipt(
         status="complete_with_gaps" if collected.missing else "complete",
         written=[
@@ -215,7 +219,8 @@ class _Collector:
             source = self._fetch(filing, name)
             try:
                 if parse_form4_issuer(source) == self._cik:
-                    self._collected.transactions.extend(parse_form4(source))
+                    self._collected.transactions.extend(
+                        replace(trade, accession=filing.accession, form=filing.form) for trade in parse_form4(source))
             except MalformedPayload:
                 unreadable += 1
         if unreadable:

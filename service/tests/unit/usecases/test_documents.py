@@ -83,6 +83,7 @@ def test_documents_and_insider_transactions_are_stored(context_with_filings):
     trades = store.rows("insider_transactions", "MINI")
     assert sorted(row["code"] for row in trades) == ["A", "F", "P", "S"]
     assert {row["insider"] for row in trades} == {"Doe Jane"}
+    assert {(row["accession"], row["form"]) for row in trades} == {("0000000000-26-000013", "4")}
 
 
 def test_the_ownership_form_is_read_from_its_source_xml(context_with_filings, monkeypatch):

@@ -9,6 +9,7 @@ from pydantic import Field
 
 from research_data.interfaces import descriptions
 from research_data.interfaces.serial import use_case_lock
+from research_data.store.sqlite_store import SchemaMismatch
 from research_data.usecases import collect_company as company
 from research_data.usecases import documents, mappings, prices, read, text_figures
 from research_data.usecases.context import ServiceContext
@@ -108,7 +109,7 @@ def _answer(tool: str, call: Callable[[], Result]) -> Result:
     try:
         with use_case_lock, redirect_stdout(sys.stderr):
             return call()
-    except ValueError as error:
+    except (ValueError, SchemaMismatch) as error:
         return {"error": str(error)}
     except Exception as error:
         logger.exception("the %s tool failed", tool)

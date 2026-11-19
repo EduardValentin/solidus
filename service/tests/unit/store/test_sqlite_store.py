@@ -19,7 +19,7 @@ from research_data.domain.records import (
     LineItemValue,
     Period,
 )
-from research_data.store.sqlite_store import SqliteStore, UnknownColumn, UnknownTable
+from research_data.store.sqlite_store import SCHEMA_VERSION, SchemaMismatch, SqliteStore, UnknownColumn, UnknownTable
 
 COLLECTED_AT = datetime(2026, 11, 19, 9, 30)
 
@@ -212,7 +212,7 @@ def test_a_segment_figure_with_two_dimensions_round_trips(store):
 
 def test_a_negated_filed_row_round_trips(store):
     store.replace_filed_rows("NKE", 2026, "acc-1", [filed_row(1, negated=True), filed_row(2)])
-    assert [r["negated"] for r in store.rows("filed_statement", "NKE")] == [1, 0]
+    assert [r["negated"] for r in store.rows("filed_statement", "NKE")] == [True, False]
 
 
 def test_nested_transactions_roll_back_together(store):
@@ -378,3 +378,54 @@ def test_a_committed_transaction_does_not_compact_the_file_until_asked(tmp_path)
     store.compact()
     store.close()
     assert path.stat().st_size < grown
+
+
+def written_with_version(path: Path, version: int) -> Path:
+    SqliteStore(path).close()
+    with sqlite3.connect(path) as connection:
+        connection.execute("UPDATE schema_version SET version = ?", (version,))
+    connection.close()
+    return path
+
+
+@pytest.mark.parametrize("open_store", [SqliteStore, SqliteStore.read_only])
+def test_a_database_of_another_schema_version_is_refused(tmp_path, open_store):
+    path = written_with_version(tmp_path / "NKE.sqlite", SCHEMA_VERSION + 1)
+    with pytest.raises(SchemaMismatch, match=(
+            f"^this database was written with schema version {SCHEMA_VERSION + 1}; "
+            f"this service uses version {SCHEMA_VERSION}$")):
+        open_store(path)
+
+
+@pytest.mark.parametrize("write", [
+    lambda s: s.replace_values("NKE", [fy_value("revenue", 2026, 1.0), fy_value("revenue", 2026, 2.0)]),
+    lambda s: s.replace_values("NKE", [
+        LineItemValue("revenue", "Q", 2026, None, date(2026, 2, 28), 5.0, "resolved", None, ""),
+        LineItemValue("revenue", "Q", 2026, None, date(2026, 2, 27), 6.0, "resolved", None, "")]),
+    lambda s: s.replace_metrics("NKE", [MetricValue("eps", "FY", 2026, None, 1.0, ()),
+                                        MetricValue("eps", "FY", 2026, None, 2.0, ())]),
+    lambda s: s.replace_checks("NKE", [CheckResult("x", None, "pass", ""), CheckResult("x", None, "fail", "")]),
+    lambda s: s.replace_facts("NKE", [*_facts()[:1], *_facts()[:1]]),
+])
+def test_a_duplicate_period_row_violates_the_unique_index(store, write):
+    with pytest.raises(sqlite3.IntegrityError):
+        write(store)
+
+
+def test_insider_rows_carry_the_filing_they_came_from(store):
+    original = InsiderTransaction("A B", "Director", date(2026, 1, 2), "S", "disposed", 10.0, 5.0, True,
+                                  "acc-1", "4")
+    amended = InsiderTransaction("A B", "Director", date(2026, 1, 2), "S", "disposed", 10.0, 5.0, True,
+                                 "acc-2", "4/A")
+    store.replace_insider_transactions("NKE", [original, amended])
+    assert [(row["accession"], row["form"]) for row in store.rows("insider_transactions", "NKE")] == [
+        ("acc-1", "4"), ("acc-2", "4/A")]
+
+
+def test_boolean_columns_read_back_as_booleans(store):
+    store.replace_filed_rows("NKE", 2026, "acc-1", [filed_row(1, negated=True)])
+    store.replace_insider_transactions("NKE", [
+        InsiderTransaction("A B", "CEO", date(2026, 1, 2), "P", "acquired", 10.0, 5.0, True, "acc-1", "4")])
+    [filed] = store.rows("filed_statement", "NKE")
+    [trade] = store.rows("insider_transactions", "NKE")
+    assert filed["is_total"] is False and filed["negated"] is True and trade["open_market"] is True

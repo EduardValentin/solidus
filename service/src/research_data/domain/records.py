@@ -152,6 +152,8 @@ class InsiderTransaction:
     shares: float
     price: float | None
     open_market: bool
+    accession: str = ""
+    form: str = ""
 
 
 @dataclass(frozen=True)
