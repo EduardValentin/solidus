@@ -1,0 +1,255 @@
+import json
+import sqlite3
+from collections.abc import Iterable, Iterator, Sequence
+from contextlib import contextmanager
+from datetime import date, datetime
+from importlib import resources
+from pathlib import Path
+
+from research_data.aggregate.metrics import MetricValue
+from research_data.aggregate.segments import SegmentFigure
+from research_data.domain.line_items import REGISTRY
+from research_data.domain.records import (
+    CheckResult,
+    Company,
+    Fact,
+    Filing,
+    FiledRow,
+    InsiderTransaction,
+    LineItemMapping,
+    LineItemValue,
+    Period,
+    PriceQuote,
+    Split,
+    TextFigure,
+)
+
+SCHEMA_VERSION = 1
+LABEL_SEPARATOR = " | "
+
+_SOURCES = {
+    "companies": ("company", ("ticker",)),
+    "income_statement": ("income_statement", ("ticker", "fiscal_year", "line_item")),
+    "balance_sheet": ("balance_sheet", ("ticker", "fiscal_year", "line_item")),
+    "cash_flow": ("cash_flow", ("ticker", "fiscal_year", "line_item")),
+    "quarters": ("quarters", ("ticker", "fiscal_year", "fiscal_quarter", "period_type", "line_item")),
+    "metrics": ("metric_value", ("ticker", "fiscal_year", "fiscal_quarter", "period_type", "metric")),
+    "segments": ("segment_figure", ("ticker", "accession", "concept", "dimensions", "period_end")),
+    "filed_statement": ("filed_row", ("ticker", "accession", "statement", "position", "period_end")),
+    "mappings": ("mapping", ("id",)),
+    "checks": ("check_result", ("ticker", "name", "fiscal_year")),
+    "insider_transactions": ("insider_transaction", ("ticker", "date", "insider", "code", "shares")),
+    "documents": ("document", ("ticker", "path")),
+    "text_figures": ("text_figure", ("ticker", "name", "period")),
+    "price": ("price", ("ticker",)),
+}
+
+
+class UnknownTable(ValueError):
+    pass
+
+
+class UnknownColumn(ValueError):
+    pass
+
+
+def _iso(value: date | None) -> str | None:
+    return None if value is None else value.isoformat()
+
+
+def _date(text: str | None) -> date | None:
+    return None if text is None else date.fromisoformat(text)
+
+
+def _order(*parts):
+    return tuple((part is not None, part) for part in parts)
+
+
+def _overlap(first: LineItemMapping, second: LineItemMapping) -> bool:
+    starts_before_end = (
+        first.fiscal_year_from is None or second.fiscal_year_to is None
+        or first.fiscal_year_from <= second.fiscal_year_to
+    )
+    ends_after_start = (
+        second.fiscal_year_from is None or first.fiscal_year_to is None
+        or second.fiscal_year_from <= first.fiscal_year_to
+    )
+    return starts_before_end and ends_after_start
+
+
+class SqliteStore:
+    def __init__(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self._connection = sqlite3.connect(path, isolation_level=None)
+        self._connection.execute("PRAGMA journal_mode=DELETE")
+        self._depth = 0
+        schema = resources.files("research_data.store").joinpath("schema.sql").read_text()
+        with self.transaction():
+            for statement in schema.split(";\n\n"):
+                self._connection.execute(statement)
+            if self._connection.execute("SELECT COUNT(*) FROM schema_version").fetchone()[0] == 0:
+                self._connection.execute("INSERT INTO schema_version VALUES (?)", (SCHEMA_VERSION,))
+
+    def close(self) -> None:
+        self._connection.close()
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        if self._depth > 0:
+            self._depth += 1
+            try:
+                yield
+            finally:
+                self._depth -= 1
+            return
+        self._connection.execute("BEGIN")
+        self._depth = 1
+        try:
+            yield
+        except BaseException:
+            self._connection.execute("ROLLBACK")
+            raise
+        else:
+            self._connection.execute("COMMIT")
+            self._connection.execute("VACUUM")
+        finally:
+            self._depth = 0
+
+    def _replace(self, table: str, ticker: str, insert_sql: str, rows: Iterable[tuple],
+                 extra: tuple[str, str] | None = None) -> None:
+        with self.transaction():
+            if extra is None:
+                self._connection.execute(f"DELETE FROM {table} WHERE ticker = ?", (ticker,))
+            else:
+                self._connection.execute(
+                    f"DELETE FROM {table} WHERE ticker = ? AND {extra[0]} = ?", (ticker, extra[1]))
+            self._connection.executemany(insert_sql, rows)
+
+    def upsert_company(self, company: Company, role: str, collected_at: datetime) -> None:
+        with self.transaction():
+            self._connection.execute(
+                "INSERT INTO company VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(ticker) DO UPDATE SET "
+                "role = excluded.role, cik = excluded.cik, name = excluded.name, "
+                "fiscal_year_end = excluded.fiscal_year_end, collected_at = excluded.collected_at",
+                (company.ticker, role, company.cik, company.name, company.fiscal_year_end,
+                 collected_at.isoformat()))
+
+    def replace_filings(self, ticker: str, filings: Sequence[Filing]) -> None:
+        ordered = sorted(filings, key=lambda f: _order(f.filed, f.accession))
+        self._replace("filing", ticker, "INSERT INTO filing VALUES (?, ?, ?, ?, ?, ?, ?)", [
+            (ticker, f.accession, f.form, _iso(f.filed), _iso(f.period_end), f.primary_document, f.items)
+            for f in ordered])
+
+    def replace_facts(self, ticker: str, facts: Sequence[Fact]) -> None:
+        ordered = sorted(facts, key=lambda f: _order(
+            f.concept, f.period.end, f.period.start, f.unit, f.filed, f.accession, f.value))
+        self._replace("fact", ticker, "INSERT INTO fact VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+            (ticker, f.concept, f.unit, _iso(f.period.start), _iso(f.period.end), f.value,
+             f.accession, f.form, _iso(f.filed))
+            for f in ordered])
+
+    def replace_filed_rows(self, ticker: str, fiscal_year: int, accession: str,
+                           rows: Sequence[FiledRow]) -> None:
+        ordered = sorted(rows, key=lambda r: _order(r.statement, r.position, r.period.end, r.period.start))
+        self._replace("filed_row", ticker, "INSERT INTO filed_row VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+            (ticker, fiscal_year, accession, r.statement, r.position, r.depth, r.concept, r.label,
+             int(r.is_total), _iso(r.period.start), _iso(r.period.end), r.value, int(r.negated))
+            for r in ordered], extra=("accession", accession))
+
+    def replace_segments(self, ticker: str, accession: str, figures: Sequence[SegmentFigure]) -> None:
+        ordered = sorted(figures, key=lambda f: _order(
+            f.concept, f.dimensions, f.period.end, f.period.start))
+        self._replace("segment_figure", ticker, "INSERT INTO segment_figure VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+            (ticker, accession, f.concept, f.concept_label,
+             json.dumps([list(d) for d in f.dimensions]), LABEL_SEPARATOR.join(f.member_labels),
+             _iso(f.period.start), _iso(f.period.end), f.value)
+            for f in ordered], extra=("accession", accession))
+
+    def replace_values(self, ticker: str, values: Sequence[LineItemValue]) -> None:
+        ordered = sorted(values, key=lambda v: _order(
+            v.period_type, v.fiscal_year, v.fiscal_quarter, v.line_item))
+        self._replace("line_item_value", ticker, "INSERT INTO line_item_value VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+            (ticker, v.line_item, REGISTRY[v.line_item].statement, v.period_type, v.fiscal_year,
+             v.fiscal_quarter, _iso(v.period_end), v.value, v.status, v.expression, v.detail)
+            for v in ordered])
+
+    def replace_metrics(self, ticker: str, metrics: Sequence[MetricValue]) -> None:
+        ordered = sorted(metrics, key=lambda m: _order(
+            m.metric, m.period_type, m.fiscal_year, m.fiscal_quarter))
+        self._replace("metric_value", ticker, "INSERT INTO metric_value VALUES (?, ?, ?, ?, ?, ?, ?)", [
+            (ticker, m.metric, m.period_type, m.fiscal_year, m.fiscal_quarter, m.value, ",".join(m.inputs))
+            for m in ordered])
+
+    def replace_checks(self, ticker: str, checks: Sequence[CheckResult]) -> None:
+        ordered = sorted(checks, key=lambda c: _order(c.name, c.fiscal_year, c.status, c.detail))
+        self._replace("check_result", ticker, "INSERT INTO check_result VALUES (?, ?, ?, ?, ?)", [
+            (ticker, c.name, c.fiscal_year, c.status, c.detail) for c in ordered])
+
+    def mappings(self, ticker: str) -> list[LineItemMapping]:
+        cursor = self._connection.execute(
+            "SELECT line_item, expression, fiscal_year_from, fiscal_year_to, origin "
+            "FROM mapping WHERE ticker = ? ORDER BY id", (ticker,))
+        return [LineItemMapping(*row) for row in cursor]
+
+    def add_mapping(self, ticker: str, mapping: LineItemMapping) -> None:
+        with self.transaction():
+            cursor = self._connection.execute(
+                "SELECT id, line_item, expression, fiscal_year_from, fiscal_year_to, origin "
+                "FROM mapping WHERE ticker = ? AND line_item = ?", (ticker, mapping.line_item))
+            overlapping = [row[0] for row in cursor if _overlap(LineItemMapping(*row[1:]), mapping)]
+            self._connection.executemany("DELETE FROM mapping WHERE id = ?", [(i,) for i in overlapping])
+            self._connection.execute(
+                "INSERT INTO mapping (ticker, line_item, expression, fiscal_year_from, fiscal_year_to, origin) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (ticker, mapping.line_item, mapping.expression, mapping.fiscal_year_from,
+                 mapping.fiscal_year_to, mapping.origin))
+
+    def replace_insider_transactions(self, ticker: str, rows: Sequence[InsiderTransaction]) -> None:
+        ordered = sorted(rows, key=lambda r: _order(r.date, r.insider, r.code, r.shares, r.price))
+        self._replace("insider_transaction", ticker, "INSERT INTO insider_transaction VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
+            (ticker, r.insider, r.role, _iso(r.date), r.code, r.shares, r.price, int(r.open_market))
+            for r in ordered])
+
+    def add_document(self, ticker: str, kind: str, accession: str, period_end: date | None, path: str) -> None:
+        with self.transaction():
+            self._connection.execute("DELETE FROM document WHERE ticker = ? AND path = ?", (ticker, path))
+            self._connection.execute(
+                "INSERT INTO document VALUES (?, ?, ?, ?, ?)", (ticker, kind, accession, _iso(period_end), path))
+
+    def add_text_figure(self, ticker: str, figure: TextFigure) -> None:
+        with self.transaction():
+            self._connection.execute(
+                "DELETE FROM text_figure WHERE ticker = ? AND name = ? AND period = ?",
+                (ticker, figure.name, figure.period))
+            self._connection.execute(
+                "INSERT INTO text_figure VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (ticker, figure.name, figure.period, figure.value, figure.unit, figure.document, figure.passage))
+
+    def set_price(self, ticker: str, as_of: date, close: float, source: str) -> None:
+        with self.transaction():
+            self._connection.execute(
+                "INSERT OR REPLACE INTO price VALUES (?, ?, ?, ?)", (ticker, _iso(as_of), close, source))
+
+    def replace_splits(self, ticker: str, splits: Sequence[Split]) -> None:
+        ordered = sorted(splits, key=lambda s: _order(s.date, s.ratio))
+        self._replace("split", ticker, "INSERT INTO split VALUES (?, ?, ?)", [
+            (ticker, _iso(s.date), s.ratio) for s in ordered])
+
+    def rows(self, table: str, ticker: str | None = None, **filters) -> list[dict]:
+        if table not in _SOURCES:
+            raise UnknownTable(table)
+        source, order = _SOURCES[table]
+        columns = [row[1] for row in self._connection.execute(f"PRAGMA table_info({source})")]
+        conditions = dict(filters)
+        if ticker is not None:
+            conditions["ticker"] = ticker
+        unknown = [name for name in conditions if name not in columns]
+        if unknown:
+            raise UnknownColumn(f"{table} has no column {unknown[0]}")
+        where = " AND ".join(f"{name} = ?" for name in conditions)
+        sql = f"SELECT * FROM {source}"
+        if where:
+            sql += f" WHERE {where}"
+        sql += " ORDER BY " + ", ".join(order)
+        cursor = self._connection.execute(sql, tuple(conditions.values()))
+        return [dict(zip(columns, row)) for row in cursor]
