@@ -1,5 +1,5 @@
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import closing
 from dataclasses import dataclass
 from decimal import Decimal
@@ -19,6 +19,7 @@ TABLE_CELL_SEPARATOR = " | "
 CURRENCY_SYMBOLS = "$€£¥"
 CURRENCY_PREFIX_LETTERS = 3
 PLAIN_AMOUNT_UNITS = ("USD", "count")
+POSITIVE, NEGATIVE, EITHER = "positive", "negative", "either"
 DASHES = "-−–"
 _MAGNITUDE = r"(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)"
 _NUMBER = re.compile(rf"[-−]?(?P<signed>{_MAGNITUDE})|\((?P<bracketed>{_MAGNITUDE})\)")
@@ -148,7 +149,7 @@ def _check_quote(number: _Number, scale: str, unit: str, passage: str, scale_pas
     if number.digits not in quoted:
         raise _Refused(f"{number.written} does not appear in the passage")
     claim = _Claim(number, scale, quoted, scale_passage, _mentioned_scales(unit, scale, quoted),
-                   _table_scales(unit, scale, quoted, text))
+                   _table_scales(unit, scale, quoted, scale_passage, text))
     _find_supporting_occurrence(claim, text)
 
 
@@ -158,11 +159,17 @@ def _mentioned_scales(unit: str, scale: str, quoted: str) -> tuple[str, ...]:
     return tuple(name for name, word in _SCALE_WORDS.items() if word.search(quoted))
 
 
-def _table_scales(unit: str, scale: str, quoted: str, text: str) -> tuple[str, ...]:
+def _table_scales(unit: str, scale: str, quoted: str, scale_passage: str | None, text: str) -> tuple[str, ...]:
     if unit not in PLAIN_AMOUNT_UNITS or scale != "units" or TABLE_CELL_SEPARATOR not in quoted:
+        return ()
+    if scale_passage is not None and not _names_a_scale(scale_passage):
         return ()
     found = {(heading["in"] or heading["of"]).lower() for heading in _TABLE_HEADING.finditer(text)}
     return tuple(name for name in SCALES if name in found)
+
+
+def _names_a_scale(text: str) -> bool:
+    return any(word.search(text) for word in _SCALE_WORDS.values()) or _TABLE_HEADING.search(text) is not None
 
 
 def _find_supporting_occurrence(claim: _Claim, text: str) -> None:
@@ -191,22 +198,22 @@ def _positions(needle: str, haystack: str) -> Iterator[int]:
 
 
 def _occurrence_refusal(claim: _Claim, match: re.Match, text: str) -> str | None:
-    written_negative = _written_as_negative(match.start(), match.end(), text)
-    if written_negative and not claim.number.negative:
+    sign = _written_sign(match.start(), match.end(), text)
+    if sign == NEGATIVE and not claim.number.negative:
         return f"{claim.number.written} is written as a negative in the passage"
-    if claim.number.negative and not written_negative:
+    if sign == POSITIVE and claim.number.negative:
         return f"{claim.number.written} is not written as a negative in the passage"
     return _scale_refusal(claim, match.end(), text)
 
 
-def _written_as_negative(start: int, end: int, text: str) -> bool:
+def _written_sign(start: int, end: int, text: str) -> str:
     left = _skip_currency_markers(start - 1, text)
     before = text[left] if left >= 0 else ""
     if before == "(":
-        return _closing_bracket_follows(end, text)
-    if before != "" and before in DASHES:
-        return left == 0 or not text[left - 1].isalnum()
-    return False
+        return _bracketed_sign(end, text)
+    if before != "" and before in DASHES and (left == 0 or not text[left - 1].isalnum()):
+        return NEGATIVE
+    return POSITIVE
 
 
 def _skip_currency_markers(left: int, text: str) -> int:
@@ -214,13 +221,23 @@ def _skip_currency_markers(left: int, text: str) -> int:
         if text[left] == " ":
             left -= 1
         elif text[left] in CURRENCY_SYMBOLS:
-            left -= 1
-            for _ in range(CURRENCY_PREFIX_LETTERS):
-                if not _is_ascii_letter(text, left):
-                    break
-                left -= 1
+            left = _skip_currency_prefix(left - 1, text)
         else:
             return left
+    return left
+
+
+def _skip_currency_prefix(left: int, text: str) -> int:
+    if text[left:left + 1] == " " and _is_ascii_letter(text, left - 1) and text[left - 1].isupper():
+        return _skip_letters(left - 1, text, str.isupper)
+    return _skip_letters(left, text, str.isalpha)
+
+
+def _skip_letters(left: int, text: str, accepts: Callable[[str], bool]) -> int:
+    for _ in range(CURRENCY_PREFIX_LETTERS):
+        if not (_is_ascii_letter(text, left) and accepts(text[left])):
+            break
+        left -= 1
     return left
 
 
@@ -228,7 +245,7 @@ def _is_ascii_letter(text: str, index: int) -> bool:
     return index >= 0 and text[index].isascii() and text[index].isalpha()
 
 
-def _closing_bracket_follows(end: int, text: str) -> bool:
+def _bracketed_sign(end: int, text: str) -> str:
     right = end
     percent_seen = scale_seen = False
     while True:
@@ -239,8 +256,11 @@ def _closing_bracket_follows(end: int, text: str) -> bool:
             continue
         token = None if scale_seen else _SCALE_IN_BRACKETS.match(text, right)
         if token is None:
-            return text.startswith(")", right)
+            break
         scale_seen, right = True, token.end()
+    if not text.startswith(")", right):
+        return POSITIVE
+    return EITHER if scale_seen else NEGATIVE
 
 
 def _scale_refusal(claim: _Claim, end: int, text: str) -> str | None:
@@ -254,7 +274,8 @@ def _scale_refusal(claim: _Claim, end: int, text: str) -> str | None:
                     "record the figure with that scale, or quote a passage that does not mention one")
         if claim.table_scales:
             return (f"this document states table amounts in {', '.join(claim.table_scales)}; "
-                    "record the row with that scale and quote the heading in scale_passage")
+                    "record the row with that scale and quote the heading in scale_passage, or, if this row's "
+                    "table is not in that scale, quote that table's own heading in scale_passage")
         return None
     word = _SCALE_WORDS[claim.scale]
     if word.search(claim.passage) or (claim.scale_passage is not None and word.search(claim.scale_passage)):

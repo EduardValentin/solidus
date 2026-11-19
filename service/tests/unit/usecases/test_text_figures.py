@@ -37,6 +37,14 @@ Gross margin | 44.7% | 43.5%
 Its share of revenue was 12.5 percent of the $11 million total.
 Employees numbered 83,700 at the end of the year.
 Costs were 12.5 thou\u017fand and then 12.5 m\u0130llion overall.
+We repurchased 10.2 million shares ($1.1 billion) during the quarter.
+The remaining amount ($12.5 million) will be paid next year.
+Interest expense was (14) for the year.
+NIKE Direct store count by region
+NIKE Direct stores | 1,018 | 1,034
+Summary Compensation Table
+Elliott Hill | 2026 | 1,500,000 | 25,000,000
+Loss per share was (US $0.14) in total. Adjusted earnings per share was $0.14 this year.
 """
 NBSP_TEXT = "Outlook: We expect full-year\nrevenue of approximately  $12.5\r\n billion. More text follows.\n"
 
@@ -362,8 +370,7 @@ def test_a_unit_that_starts_with_a_scale_letter_is_not_a_scale(context_with_docu
 
 def test_a_table_row_in_a_scaled_document_cannot_be_plain_dollars(context_with_document):
     assert record(context_with_document, number_as_written="11,697", scale="units", passage=TABLE_ROW) == refused(
-        "this document states table amounts in millions; record the row with that scale and quote the heading in "
-        "scale_passage")
+        TABLE_REASON)
     assert record(context_with_document, number_as_written="11,697", scale="millions", passage=TABLE_ROW,
                   scale_passage=HEADING)["stored"] is True
     assert record(context_with_document, name="eps", number_as_written="3.95", scale="units", unit="USD per share",
@@ -406,10 +413,9 @@ def test_a_count_without_a_scale_word_is_stored(context_with_document):
                   passage="Employees numbered 83,700 at the end of the year.")["value"] == 83_700.0
 
 
-def test_a_scale_word_inside_the_brackets_keeps_the_negative(context_with_document):
+def test_a_scale_word_inside_the_brackets_allows_either_sign(context_with_document):
     passage = "The net loss was ($12.5 million) in the year."
-    assert record(context_with_document, scale="millions", passage=passage) == refused(
-        "12.5 is written as a negative in the passage")
+    assert record(context_with_document, scale="millions", passage=passage)["value"] == 12_500_000.0
     assert record(context_with_document, number_as_written="-12.5", scale="millions",
                   passage=passage)["value"] == -12_500_000.0
 
@@ -428,14 +434,16 @@ def test_a_minus_before_a_currency_prefix_is_a_negative(context_with_document):
                   passage="(\u00a50.14) and -US$0.14 overall.")["value"] == -0.14
 
 
+TABLE_REASON = (
+    "this document states table amounts in millions; record the row with that scale and quote the heading in "
+    "scale_passage, or, if this row's table is not in that scale, quote that table's own heading in scale_passage")
 SHARES_ROW = "Weighted average diluted shares | 1,480.2 | 1,500.1"
 
 
 def test_a_share_count_in_a_scaled_table_cannot_be_a_plain_count(context_with_document):
     assert record(context_with_document, name="diluted_shares", number_as_written="1,480.2", scale="units",
                   unit="count", passage=SHARES_ROW) == refused(
-        "this document states table amounts in millions; record the row with that scale and quote the heading in "
-        "scale_passage")
+        TABLE_REASON)
     assert record(context_with_document, name="diluted_shares", number_as_written="1,480.2", scale="millions",
                   unit="count", passage=SHARES_ROW, scale_passage=HEADING)["value"] == 1_480_200_000.0
 
@@ -450,8 +458,7 @@ def test_a_millions_of_dollars_heading_marks_a_scaled_table(context_mini):
     write_document(context_mini, "(Millions of U.S. dollars)\nRevenues | 11,697 | 12,500\n", path)
     assert record(context_mini, document=path, number_as_written="11,697", scale="units",
                   passage=TABLE_ROW) == refused(
-        "this document states table amounts in millions; record the row with that scale and quote the heading in "
-        "scale_passage")
+        TABLE_REASON)
 
 
 def test_non_ascii_lookalikes_of_scale_words_are_refused_without_error(context_with_document):
@@ -465,3 +472,50 @@ def test_digits_missing_from_a_frequent_passage_do_not_appear(context_mini):
     write_document(context_mini, "1 " * 1_100)
     assert record(context_mini, number_as_written="2", scale="units", unit="count",
                   passage="1 1 1 1 1 1 1 1 1 1 1") == refused("2 does not appear in the passage")
+
+
+def test_a_positive_aside_in_brackets_with_a_scale_can_be_recorded(context_with_document):
+    assert record(context_with_document, name="buyback", number_as_written="1.1", scale="billions",
+                  passage="We repurchased 10.2 million shares ($1.1 billion) during the quarter.")["value"] == 1.1e9
+    aside = "The remaining amount ($12.5 million) will be paid next year."
+    assert record(context_with_document, scale="millions", passage=aside)["value"] == 12_500_000.0
+    assert record(context_with_document, number_as_written="-12.5", scale="millions",
+                  passage=aside)["value"] == -12_500_000.0
+
+
+def test_brackets_without_a_scale_stay_negative(context_with_document):
+    assert record(context_with_document, name="eps", number_as_written="0.14", scale="units", unit="USD per share",
+                  passage="Net loss per share was ($0.14) and") == refused("0.14 is written as a negative in the passage")
+    assert record(context_with_document, name="interest", number_as_written="14", scale="units",
+                  passage="Interest expense was (14) for the year.") == refused(
+        "14 is written as a negative in the passage")
+
+
+STORES_ROW = "NIKE Direct stores | 1,018 | 1,034"
+
+
+def test_an_unscaled_table_row_needs_its_own_heading(context_with_document):
+    def stores(**overrides):
+        return record(context_with_document, name="stores", number_as_written="1,018", scale="units", unit="count",
+                      passage=STORES_ROW, **overrides)
+    assert stores() == refused(TABLE_REASON)
+    assert stores(scale_passage="NIKE Direct store count by region")["value"] == 1_018.0
+    assert stores(scale_passage=HEADING) == refused(TABLE_REASON)
+    assert stores(scale_passage="NIKE Direct store count by country") == refused(
+        "the scale passage is not in the document")
+
+
+def test_a_compensation_row_is_recorded_in_dollars_under_its_heading(context_with_document):
+    assert record(context_with_document, name="salary", period="2026", number_as_written="1,500,000", scale="units",
+                  passage="Elliott Hill | 2026 | 1,500,000 | 25,000,000",
+                  scale_passage="Summary Compensation Table")["value"] == 1_500_000.0
+
+
+def test_a_currency_prefix_separated_by_a_space_keeps_the_negative(context_with_document):
+    def per_share(number, passage):
+        return record(context_with_document, name="eps", number_as_written=number, scale="units",
+                      unit="USD per share", passage=passage)
+    assert per_share("0.14", "Loss per share was (US $0.14) in total.") == refused(
+        "0.14 is written as a negative in the passage")
+    assert per_share("(0.14)", "Loss per share was (US $0.14) in total.")["value"] == -0.14
+    assert per_share("0.14", "Adjusted earnings per share was $0.14 this year.")["value"] == 0.14
