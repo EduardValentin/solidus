@@ -1,0 +1,96 @@
+from collections import defaultdict
+from contextlib import closing
+from dataclasses import replace
+from datetime import date
+
+import pytest
+
+from research_data.domain.expressions import concepts
+from research_data.domain.periods import is_annual
+from research_data.domain.records import Period
+from research_data.usecases.collect_company import collect_company
+from research_data.usecases.context import ServiceContext
+
+FULL_WINDOW_YEARS = 10
+STATEMENT_TABLES = ("income_statement", "balance_sheet", "cash_flow")
+
+pytestmark = pytest.mark.live
+
+
+@pytest.fixture(scope="module")
+def full_window_context(live_context, tmp_path_factory) -> ServiceContext:
+    return replace(live_context, workspace=tmp_path_factory.mktemp("full-window"), years=FULL_WINDOW_YEARS)
+
+
+@pytest.fixture(scope="module", params=["AAPL", "COST", "NKE"])
+def collected(request, full_window_context):
+    ticker = request.param
+    receipt = collect_company(full_window_context, subject=ticker, ticker=ticker)
+    assert receipt.status != "failed", receipt.reason
+    with closing(full_window_context.read_store(ticker)) as store:
+        tables = {name: store.rows(name, ticker) for name in (*STATEMENT_TABLES, "quarters", "checks", "facts",
+                                                              "filed_statement")}
+    return receipt, tables
+
+
+def _annual_revenue_ends(tables) -> dict[int, set[date]]:
+    revenue_concepts = {
+        row["fiscal_year"]: set(concepts(row["expression"]))
+        for row in tables["income_statement"] if row["line_item"] == "revenue" and row["expression"]
+    }
+    ends: dict[int, set[date]] = defaultdict(set)
+    for fact in tables["facts"]:
+        if fact["period_start"] is None or not fact["form"].startswith("10-K"):
+            continue
+        period = Period(date.fromisoformat(fact["period_start"]), date.fromisoformat(fact["period_end"]))
+        for fiscal_year, claimed in revenue_concepts.items():
+            if fact["concept"] in claimed and is_annual(period):
+                ends[fiscal_year].add(period.end)
+    return ends
+
+
+def test_no_filing_is_skipped(collected):
+    receipt, _ = collected
+    assert receipt.skipped_filings == []
+
+
+def test_trailing_twelve_month_revenue_has_a_value(collected):
+    _, tables = collected
+    [trailing] = [row for row in tables["quarters"] if row["line_item"] == "revenue" and row["period_type"] == "TTM"]
+    assert trailing["value"] is not None, trailing["detail"]
+
+
+def test_each_stored_quarter_label_is_one_period(collected):
+    _, tables = collected
+    quarters = [row for row in tables["quarters"] if row["period_type"] == "Q"]
+    ends_by_label: dict[tuple[int, int], set[str]] = defaultdict(set)
+    for row in quarters:
+        ends_by_label[(row["fiscal_year"], row["fiscal_quarter"])].add(row["period_end"])
+    assert {label: ends for label, ends in ends_by_label.items() if len(ends) > 1} == {}
+    rows_by_item_and_label = defaultdict(int)
+    for row in quarters:
+        rows_by_item_and_label[(row["line_item"], row["fiscal_year"], row["fiscal_quarter"])] += 1
+    assert max(rows_by_item_and_label.values()) == 1
+
+
+def test_every_annual_row_ends_on_its_years_annual_revenue_period(collected):
+    _, tables = collected
+    revenue_ends = _annual_revenue_ends(tables)
+    ends_by_year: dict[int, set[date]] = defaultdict(set)
+    for table in STATEMENT_TABLES:
+        for row in tables[table]:
+            ends_by_year[row["fiscal_year"]].add(date.fromisoformat(row["period_end"]))
+    assert {year: ends for year, ends in ends_by_year.items() if len(ends) != 1} == {}
+    year_ends = {year: next(iter(ends)) for year, ends in sorted(ends_by_year.items())}
+    assert {year: end for year, end in year_ends.items() if end not in revenue_ends.get(year, set())} == {}
+    assert list(year_ends.values()) == sorted(year_ends.values())
+
+
+def test_every_year_with_a_parsed_annual_report_had_its_values_compared(collected):
+    _, tables = collected
+    parsed_years = {row["fiscal_year"] for row in tables["filed_statement"]}
+    unchecked = sorted(
+        row["fiscal_year"] for row in tables["checks"]
+        if row["name"] == "value_agreement" and row["status"] == "not_checked" and row["fiscal_year"] in parsed_years
+    )
+    assert unchecked == []
