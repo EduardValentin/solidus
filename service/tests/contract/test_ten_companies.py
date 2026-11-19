@@ -12,6 +12,7 @@ def status(receipt, item):
 def test_latest_annual_report_parses_and_its_balance_sheet_foots(live_context, ticker):
     receipt = collect_company(live_context, subject=ticker, ticker=ticker)
     assert receipt.status != "failed", receipt.reason
+    assert receipt.skipped_filings == []
     assert status(receipt, "revenue") == "resolved"
     foots = [c for c in receipt.checks if c.name == "balance_sheet_foots"]
     assert foots and all(c.status == "pass" for c in foots)

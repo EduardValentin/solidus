@@ -94,3 +94,27 @@ def test_every_listed_document_is_read_with_its_description():
 
 def test_a_page_without_a_document_table_lists_nothing():
     assert parse_document_list(b"<html><body><p>Not found</p></body></html>") == []
+
+
+def test_linkbases_embedded_in_the_schema_file_are_located():
+    files = locate_files(_index("0001193125-26-323660-xbrl.zip", "FilingSummary.xml", "MetaLinks.json",
+                                "msft-20260630.xsd", "msft-20260630_htm.xml"))
+    assert (files.instance, files.presentation, files.labels, files.calculation, files.summary) == (
+        "msft-20260630_htm.xml", "msft-20260630.xsd", "msft-20260630.xsd", "msft-20260630.xsd",
+        "FilingSummary.xml")
+
+
+def test_separate_linkbase_files_are_preferred_to_the_schema_file():
+    files = locate_files(_index("FilingSummary.xml", "a_htm.xml", "a.xsd", "a_pre.xml", "a_cal.xml", "a_lab.xml"))
+    assert (files.presentation, files.labels, files.calculation) == ("a_pre.xml", "a_lab.xml", "a_cal.xml")
+
+
+def test_the_schema_file_sharing_the_instance_stem_is_preferred():
+    files = locate_files(_index("FilingSummary.xml", "b_htm.xml", "a.xsd", "b.xsd", "c.xsd"))
+    assert files.presentation == "b.xsd"
+    assert locate_files(_index("FilingSummary.xml", "b_htm.xml", "c.xsd", "a.xsd")).presentation == "a.xsd"
+
+
+def test_a_folder_without_linkbases_or_schema_is_reported():
+    with pytest.raises(NoStructuredData):
+        locate_files(_index("FilingSummary.xml", "a_htm.xml"))

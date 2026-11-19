@@ -188,3 +188,46 @@ def test_a_label_arc_from_an_unknown_locator_is_malformed(parse):
     xml = PREFERRED_LAB.replace(b'xlink:from="c"', b'xlink:from="gone"')
     with pytest.raises(MalformedPayload, match="unknown locator gone"):
         parse(xml)
+
+
+EMBEDDED_SCHEMA = b"""<?xml version="1.0"?>
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:link="http://www.xbrl.org/2003/linkbase"
+    xmlns:xlink="http://www.w3.org/1999/xlink" targetNamespace="http://x/2026">
+  <xsd:annotation>
+    <xsd:appinfo>
+      <link:linkbase>
+        <link:presentationLink xlink:role="http://x/role/INCOME" xlink:type="extended">
+          <link:loc xlink:type="locator" xlink:label="r" xlink:href="https://xbrl.fasb.org/us-gaap.xsd#us-gaap_IncomeStatementAbstract"/>
+          <link:loc xlink:type="locator" xlink:label="g" xlink:href="https://xbrl.fasb.org/us-gaap.xsd#us-gaap_GrossProfit"/>
+          <link:presentationArc order="1" xlink:arcrole="http://www.xbrl.org/2003/arcrole/parent-child" xlink:from="r" xlink:to="g" xlink:type="arc"/>
+        </link:presentationLink>
+      </link:linkbase>
+      <link:linkbase>
+        <link:calculationLink xlink:role="http://x/role/INCOME" xlink:type="extended">
+          <link:loc xlink:type="locator" xlink:label="p" xlink:href="https://xbrl.fasb.org/us-gaap.xsd#us-gaap_GrossProfit"/>
+          <link:loc xlink:type="locator" xlink:label="c" xlink:href="https://xbrl.fasb.org/us-gaap.xsd#us-gaap_CostOfRevenue"/>
+          <link:calculationArc weight="-1" order="1" xlink:arcrole="http://www.xbrl.org/2003/arcrole/summation-item" xlink:from="p" xlink:to="c" xlink:type="arc"/>
+        </link:calculationLink>
+      </link:linkbase>
+      <link:linkbase>
+        <link:labelLink xlink:role="http://www.xbrl.org/2003/role/link" xlink:type="extended">
+          <link:loc xlink:type="locator" xlink:label="g" xlink:href="https://xbrl.fasb.org/us-gaap.xsd#us-gaap_GrossProfit"/>
+          <link:label xlink:label="g1" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource">Gross margin</link:label>
+          <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="g" xlink:to="g1" xlink:type="arc"/>
+        </link:labelLink>
+      </link:linkbase>
+    </xsd:appinfo>
+  </xsd:annotation>
+</xsd:schema>"""
+
+
+def test_linkbases_embedded_in_a_schema_file_are_read():
+    labels = parse_labels(EMBEDDED_SCHEMA)
+    assert labels == {"us-gaap:GrossProfit": "Gross margin"}
+    assert parse_label_roles(EMBEDDED_SCHEMA) == {"us-gaap:GrossProfit": {"label": "Gross margin"}}
+    rows = parse_presentation(EMBEDDED_SCHEMA, labels, parse_label_roles(EMBEDDED_SCHEMA))
+    assert [(r.role, r.depth, r.concept, r.label) for r in rows] == [
+        ("http://x/role/INCOME", 0, "us-gaap:IncomeStatementAbstract", "us-gaap:IncomeStatementAbstract"),
+        ("http://x/role/INCOME", 1, "us-gaap:GrossProfit", "Gross margin")]
+    assert parse_calculation(EMBEDDED_SCHEMA) == [
+        CalculationArc("http://x/role/INCOME", "us-gaap:GrossProfit", "us-gaap:CostOfRevenue", -1.0)]

@@ -6,6 +6,7 @@ from lxml import html as lxml_html
 from research_data.parse.sec_json import MalformedPayload
 from research_data.parse.xbrl_instance import parse_xml
 
+SCHEMA_SUFFIX = ".xsd"
 LINK_SUFFIXES = ("_cal.xml", "_def.xml", "_lab.xml", "_pre.xml")
 NOT_INSTANCES = {"FilingSummary.xml", "defnref.xml"}
 DOCUMENT_TABLE_CLASS = "tableFile"
@@ -64,6 +65,9 @@ def locate_files(index: dict) -> FilingFiles:
         raise NoStructuredData("no XBRL instance file in the filing folder")
     stem = instances[0].removesuffix("_htm.xml").removesuffix(".xml")
     found = {suffix: _structure_file(names, suffix, stem) for suffix in ("_pre.xml", "_cal.xml", "_lab.xml")}
+    schema = _structure_file(names, SCHEMA_SUFFIX, stem)
+    if schema is not None and (found["_pre.xml"] is None or found["_lab.xml"] is None):
+        found = {suffix: name or schema for suffix, name in found.items()}
     for suffix in ("_pre.xml", "_lab.xml"):
         if found[suffix] is None:
             raise NoStructuredData(f"no {suffix} file in the filing folder")
