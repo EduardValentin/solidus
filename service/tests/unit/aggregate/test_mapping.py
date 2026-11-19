@@ -160,3 +160,44 @@ def test_a_label_match_rescues_a_default_off_the_statement(mini_annual_facts, fi
     result = resolve(annual=AnnualFacts(facts, years=10), filed=filed_with_label, stored=[])
     item = one(result, "operating_income", 2025)
     assert (item.value, item.status, item.expression) == (150.0, "resolved", "mini:IncomeFromOperations")
+
+
+FISCAL_2025 = Period(date(2025, 1, 1), date(2025, 12, 31))
+NOTES_DETAIL = "from the notes, not shown on the income statement"
+
+
+def _with_annual_facts(mini_annual_facts, *concept_values: tuple[str, float]) -> AnnualFacts:
+    extra = [Fact(concept, "USD", FISCAL_2025, amount, "0000000000-26-000001", "10-K", date(2026, 2, 15))
+             for concept, amount in concept_values]
+    return AnnualFacts([*mini_annual_facts, *extra], years=10)
+
+
+def test_a_notes_allowed_item_valued_only_off_the_statement_resolves_from_the_notes(mini_annual_facts, mini_filed):
+    annual = _with_annual_facts(mini_annual_facts, ("us-gaap:InterestExpense", 12.0))
+    item = one(resolve(annual=annual, filed=mini_filed, stored=[]), "interest_expense", 2025)
+    assert (item.value, item.status, item.expression, item.detail) == (
+        12.0, "resolved", "us-gaap:InterestExpense", NOTES_DETAIL)
+
+
+def test_an_item_not_allowed_from_the_notes_is_still_a_mismatch_off_the_statement(annual_with_note_only_debt, mini_filed):
+    item = one(resolve(annual=annual_with_note_only_debt, filed=mini_filed, stored=[]), "long_term_debt", 2025)
+    assert (item.value, item.status, item.detail) == (
+        None, "mismatch", "us-gaap:LongTermDebt is tagged outside the balance statement")
+
+
+def test_a_notes_allowed_item_still_prefers_a_default_on_the_statement(mini_annual_facts, mini):
+    annual = _with_annual_facts(mini_annual_facts, ("us-gaap:InterestExpense", 12.0),
+                                ("us-gaap:InterestExpenseNonoperating", 11.0))
+    row = FiledRow("income", 98, 1, "us-gaap:InterestExpenseNonoperating", "Interest expense", False,
+                   FISCAL_2025, 11.0)
+    filed = {2025: replace(mini, rows={**mini.rows, "income": [*mini.rows["income"], row]})}
+    item = one(resolve(annual=annual, filed=filed, stored=[]), "interest_expense", 2025)
+    assert (item.value, item.status, item.expression, item.detail) == (
+        11.0, "resolved", "us-gaap:InterestExpenseNonoperating", "")
+
+
+def test_a_stored_mapping_for_a_notes_allowed_item_is_accepted_off_the_statement(mini_annual_facts, mini_filed):
+    annual = _with_annual_facts(mini_annual_facts, ("mini:InterestOnNotes", 7.0))
+    stored = [LineItemMapping("interest_expense", "mini:InterestOnNotes", None, None, "agent")]
+    item = one(resolve(annual=annual, filed=mini_filed, stored=stored), "interest_expense", 2025)
+    assert (item.value, item.status, item.detail) == (7.0, "resolved", NOTES_DETAIL)

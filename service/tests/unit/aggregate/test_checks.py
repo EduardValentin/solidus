@@ -269,3 +269,14 @@ def test_an_item_failing_on_several_concepts_lists_each_in_expression_order(
     assert check(checks, "value_agreement:operating_income", 2025).detail == (
         "us-gaap:GrossProfit: stored 401.0, filed 400.0; "
         "us-gaap:SellingGeneralAndAdministrativeExpense: stored 251.0, filed 250.0")
+
+
+def test_a_value_taken_from_the_notes_is_not_compared_with_the_statement(mini_values, mini_annual, mini_filed):
+    from_notes = LineItemValue("interest_expense", "FY", 2025, None, date(2025, 12, 31), 12.0, "resolved",
+                               "us-gaap:InterestExpense", "from the notes, not shown on the income statement")
+    facts = [fact for _, fact in mini_annual._labelled]
+    notes_fact = replace(facts[0], concept="us-gaap:InterestExpense", value=99.0)
+    annual = AnnualFacts([*facts, notes_fact], years=10)
+    checks = run_checks(values=[*mini_values, from_notes], annual=annual, filed=mini_filed)
+    assert check(checks, "value_agreement", 2025).status == "pass"
+    assert not [c for c in checks if c.name == "value_agreement:interest_expense"]

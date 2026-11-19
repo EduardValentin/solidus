@@ -37,3 +37,9 @@ def test_every_line_item_named_in_identities_is_registered():
         assert identity.total in REGISTRY
         for _, name in identity.parts:
             assert name in REGISTRY
+
+
+def test_only_items_companies_routinely_disclose_in_the_notes_may_come_from_the_notes():
+    assert {item.name for item in REGISTRY.values() if item.notes_allowed} == {
+        "diluted_shares", "sbc", "depreciation_amortization", "interest_expense",
+        "research_development", "sales_marketing", "general_admin"}

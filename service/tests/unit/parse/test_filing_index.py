@@ -41,3 +41,19 @@ def test_a_folder_missing_a_required_file_is_reported(missing):
     names = [n for n in ("FilingSummary.xml", "a_htm.xml", "a_pre.xml", "a_cal.xml", "a_lab.xml") if n != missing]
     with pytest.raises(NoStructuredData):
         locate_files(_index(*names))
+
+
+def test_structure_files_are_found_by_suffix_when_their_stem_differs_from_the_instance():
+    files = locate_files(_index("FilingSummary.xml", "nke-20200531_cal.xml", "nke-20200531_def.xml",
+                                "nke-20200531_lab.xml", "nke-20200531_pre.xml", "nke-531202010k_htm.xml"))
+    assert (files.instance, files.presentation, files.calculation, files.labels, files.summary) == (
+        "nke-531202010k_htm.xml", "nke-20200531_pre.xml", "nke-20200531_cal.xml", "nke-20200531_lab.xml",
+        "FilingSummary.xml")
+
+
+def test_a_structure_file_sharing_the_instance_stem_is_preferred():
+    files = locate_files(_index("FilingSummary.xml", "a_htm.xml", "a_lab.xml", "a_pre.xml", "z_pre.xml",
+                                "b_lab.xml", "c_pre.xml"))
+    assert (files.presentation, files.labels) == ("a_pre.xml", "a_lab.xml")
+    files = locate_files(_index("FilingSummary.xml", "a_htm.xml", "c_pre.xml", "b_pre.xml", "x_lab.xml"))
+    assert files.presentation == "b_pre.xml"

@@ -9,6 +9,7 @@ class LineItem:
     defaults: tuple[str, ...]
     label_patterns: tuple[str, ...] = ()
     balance_side: str | None = None
+    notes_allowed: bool = False
 
 
 @dataclass(frozen=True)
@@ -95,11 +96,11 @@ _ITEMS = (
     ), balance_side="liability"),
     LineItem("diluted_shares", "income", "shares", _gaap(
         "WeightedAverageNumberOfDilutedSharesOutstanding",
-    )),
+    ), notes_allowed=True),
     LineItem("sbc", "cash_flow", "USD", _gaap(
         "ShareBasedCompensation",
         "AllocatedShareBasedCompensationExpense",
-    )),
+    ), notes_allowed=True),
     LineItem("buybacks", "cash_flow", "USD", _gaap(
         "PaymentsForRepurchaseOfCommonStock",
         "PaymentsForRepurchaseOfEquity",
@@ -114,12 +115,12 @@ _ITEMS = (
         "DepreciationAndAmortization",
         "DepreciationAmortizationAndAccretionNet",
         "Depreciation",
-    )),
+    ), notes_allowed=True),
     LineItem("interest_expense", "income", "USD", _gaap(
         "InterestExpense",
         "InterestExpenseNonoperating",
         "InterestExpenseDebt",
-    )),
+    ), notes_allowed=True),
     LineItem("pretax_income", "income", "USD", _gaap(
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
@@ -129,9 +130,9 @@ _ITEMS = (
         "NonoperatingIncomeExpense",
         "OtherNonoperatingIncomeExpense",
     )),
-    LineItem("sales_marketing", "income", "USD", _gaap("SellingAndMarketingExpense")),
-    LineItem("research_development", "income", "USD", _gaap("ResearchAndDevelopmentExpense")),
-    LineItem("general_admin", "income", "USD", _gaap("GeneralAndAdministrativeExpense")),
+    LineItem("sales_marketing", "income", "USD", _gaap("SellingAndMarketingExpense"), notes_allowed=True),
+    LineItem("research_development", "income", "USD", _gaap("ResearchAndDevelopmentExpense"), notes_allowed=True),
+    LineItem("general_admin", "income", "USD", _gaap("GeneralAndAdministrativeExpense"), notes_allowed=True),
     LineItem("selling_general_admin", "income", "USD", _gaap("SellingGeneralAndAdministrativeExpense")),
     LineItem("total_assets", "balance", "USD", _gaap("Assets")),
     LineItem("total_liabilities", "balance", "USD", (

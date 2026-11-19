@@ -50,6 +50,9 @@ class _Year:
         status = "resolved" if len(figures) == 1 else "computed"
         return _Outcome(evaluate(expression, figures), status, expression, detail)
 
+    def from_notes(self, expression: str) -> _Outcome:
+        return self.found(expression, f"from the notes, not shown on the {self.item.statement} statement")
+
     def mismatch(self, expression: str, concept: str) -> _Outcome:
         detail = f"{concept} is tagged outside the {self.item.statement} statement"
         return _Outcome(None, "mismatch", expression, detail)
@@ -61,9 +64,11 @@ def _from_stored(year: _Year, mapping: LineItemMapping) -> _Outcome:
     if missing is not None:
         return _Outcome(None, "unmapped", expression, f"stored mapping has no value for {missing}")
     off_statement = year.concept_off_statement(expression)
-    if off_statement is not None:
-        return year.mismatch(expression, off_statement)
-    return year.found(expression, "stored mapping")
+    if off_statement is None:
+        return year.found(expression, "stored mapping")
+    if year.item.notes_allowed:
+        return year.from_notes(expression)
+    return year.mismatch(expression, off_statement)
 
 
 def _from_label(year: _Year) -> _Outcome | None:
@@ -95,6 +100,8 @@ def _from_defaults(year: _Year) -> _Outcome:
     labelled = _from_label(year)
     if labelled is not None:
         return labelled
+    if first_mismatch is not None and year.item.notes_allowed:
+        return year.from_notes(first_mismatch.expression)
     return first_mismatch or _Outcome(None, "unmapped", None, "no source found")
 
 
