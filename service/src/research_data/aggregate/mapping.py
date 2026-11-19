@@ -7,7 +7,7 @@ from research_data.aggregate.annual import AnnualFacts
 from research_data.aggregate.filed_statements import FiledStatements
 from research_data.domain.expressions import concepts, evaluate
 from research_data.domain.line_items import REGISTRY, LineItem
-from research_data.domain.records import LineItemMapping, LineItemValue
+from research_data.domain.records import FiledRow, LineItemMapping, LineItemValue
 
 COVER_STATEMENT = "cover"
 
@@ -30,16 +30,19 @@ class _Year:
     values: ConceptValues
 
     @property
-    def checked(self) -> bool:
-        return self.statements is not None and self.item.statement != COVER_STATEMENT
+    def filed_rows(self) -> list[FiledRow] | None:
+        if self.statements is None or self.item.statement == COVER_STATEMENT:
+            return None
+        return self.statements.rows.get(self.item.statement)
 
     def missing_concept(self, expression: str) -> str | None:
         return next((c for c in concepts(expression) if self.fiscal_year not in self.values(c)), None)
 
     def concept_off_statement(self, expression: str) -> str | None:
-        if not self.checked:
+        rows = self.filed_rows
+        if rows is None:
             return None
-        presented = self.statements.concepts(self.item.statement)
+        presented = {row.concept for row in rows}
         return next((c for c in concepts(expression) if c not in presented), None)
 
     def found(self, expression: str, detail: str) -> _Outcome:
@@ -64,11 +67,12 @@ def _from_stored(year: _Year, mapping: LineItemMapping) -> _Outcome:
 
 
 def _from_label(year: _Year) -> _Outcome | None:
-    if not year.checked or not year.item.label_patterns:
+    rows = year.filed_rows
+    if rows is None or not year.item.label_patterns:
         return None
     matches = {
         row.concept: row.label
-        for row in year.statements.rows.get(year.item.statement, [])
+        for row in rows
         if any(re.fullmatch(pattern, row.label, re.IGNORECASE) for pattern in year.item.label_patterns)
     }
     if len(matches) != 1:

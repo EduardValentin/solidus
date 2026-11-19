@@ -129,3 +129,34 @@ def test_a_cover_item_is_not_checked_against_the_statements(mini_annual_facts, m
                   "0000000000-26-000001", "10-K", date(2026, 2, 15))
     result = resolve(annual=AnnualFacts([*mini_annual_facts, shares], years=10), filed=mini_filed, stored=[])
     assert value(result, "shares_outstanding", 2025) == (42.0, "resolved")
+
+
+def test_an_unclassified_statement_is_resolved_without_the_check(annual_with_note_only_debt, mini):
+    filed = {2025: replace(mini, rows={"balance": mini.rows["balance"]})}
+    result = resolve(annual=annual_with_note_only_debt, filed=filed, stored=[])
+    assert value(result, "revenue", 2025) == (1000.0, "resolved")
+    assert one(result, "long_term_debt", 2025).status == "mismatch"
+
+
+def test_a_later_default_on_the_statement_beats_an_earlier_one_off_it(mini_annual_facts, mini):
+    convertible = Fact("us-gaap:ConvertibleDebtNoncurrent", "USD", Period(None, date(2025, 12, 31)), 280.0,
+                       "0000000000-26-000001", "10-K", date(2026, 2, 15))
+    balance = [replace(row, concept=convertible.concept, value=280.0)
+               if row.concept == "us-gaap:LongTermDebtNoncurrent" else row
+               for row in mini.rows["balance"]]
+    filed = {2025: replace(mini, rows={**mini.rows, "balance": balance})}
+    result = resolve(annual=AnnualFacts([*mini_annual_facts, convertible], years=10), filed=filed, stored=[])
+    item = one(result, "long_term_debt", 2025)
+    assert (item.value, item.status, item.expression) == (280.0, "resolved", "us-gaap:ConvertibleDebtNoncurrent")
+
+
+def test_a_label_match_rescues_a_default_off_the_statement(mini_annual_facts, filed_with_label):
+    fiscal_2025 = Period(date(2025, 1, 1), date(2025, 12, 31))
+    facts = [*mini_annual_facts,
+             Fact("us-gaap:OperatingIncomeLoss", "USD", fiscal_2025, 999.0, "0000000000-26-000001", "10-K",
+                  date(2026, 2, 15)),
+             Fact("mini:IncomeFromOperations", "USD", fiscal_2025, 150.0, "0000000000-26-000001", "10-K",
+                  date(2026, 2, 15))]
+    result = resolve(annual=AnnualFacts(facts, years=10), filed=filed_with_label, stored=[])
+    item = one(result, "operating_income", 2025)
+    assert (item.value, item.status, item.expression) == (150.0, "resolved", "mini:IncomeFromOperations")

@@ -6,7 +6,6 @@ import pytest
 
 from research_data.aggregate.annual import AnnualFacts
 from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
-from research_data.aggregate.mapping import resolve
 from research_data.domain.records import Fact, FiledRow, InstanceFact, LineItemValue, Period
 from research_data.parse.filing_index import parse_summary
 from research_data.parse.xbrl_instance import parse_instance
@@ -94,6 +93,8 @@ def mini_filed(mini) -> dict[int, FiledStatements]:
 
 @pytest.fixture
 def mini_resolved(mini_annual, mini_filed) -> list[LineItemValue]:
+    from research_data.aggregate.mapping import resolve
+
     return resolve(annual=mini_annual, filed=mini_filed, stored=[])
 
 
