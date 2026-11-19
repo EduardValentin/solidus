@@ -1,4 +1,5 @@
 import re
+from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import dataclass
 from decimal import Decimal
@@ -13,19 +14,26 @@ UNITS = ("USD", "USD per share", "percent", "count")
 MINIMUM_PASSAGE_LENGTH = 20
 MINIMUM_SCALE_PASSAGE_LENGTH = 10
 MAXIMUM_DOCUMENT_BYTES = 50 * 1024 * 1024
-MINUS_SIGNS = "-−"
-_MAGNITUDE = r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
+MAXIMUM_PASSAGE_OCCURRENCES = 1_000
+TABLE_CELL_SEPARATOR = " | "
+CURRENCY_SYMBOLS = "$€£"
+DASHES = "-−–"
+_MAGNITUDE = r"(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)"
 _NUMBER = re.compile(rf"[-−]?(?P<signed>{_MAGNITUDE})|\((?P<bracketed>{_MAGNITUDE})\)")
 _SCALE_WORDS = {
     "thousands": re.compile(r"\bthousands?\b", re.IGNORECASE),
     "millions": re.compile(r"\bmillions?\b", re.IGNORECASE),
     "billions": re.compile(r"\bbillions?\b", re.IGNORECASE),
 }
-_SCALE_AFTER_NUMBER = {
-    "thousands": re.compile(r" ?(?:thousands?|K)(?![^\W_])", re.IGNORECASE),
-    "millions": re.compile(r" ?(?:millions?|MM|M)(?![^\W_])", re.IGNORECASE),
-    "billions": re.compile(r" ?(?:billions?|BN|B)(?![^\W_])", re.IGNORECASE),
+_SCALE_TOKENS = {
+    "thousand": "thousands", "thousands": "thousands", "k": "thousands",
+    "million": "millions", "millions": "millions", "m": "millions", "mm": "millions", "mn": "millions",
+    "mln": "millions",
+    "billion": "billions", "billions": "billions", "b": "billions", "bn": "billions", "bln": "billions",
 }
+_SCALE_AFTER_NUMBER = re.compile(
+    rf"[ -]?(?P<token>{'|'.join(sorted(_SCALE_TOKENS, key=len, reverse=True))})(?![^\W_])", re.IGNORECASE)
+_TABLE_HEADING = re.compile(r"\bin (thousands|millions|billions)\b", re.IGNORECASE)
 _TEXT_ARGUMENTS = ("subject", "ticker", "name", "period", "number_as_written", "scale", "unit", "document", "passage")
 
 
@@ -34,9 +42,24 @@ class _Refused(Exception):
 
 
 @dataclass(frozen=True)
-class _Occurrence:
-    start: int
-    end: int
+class _Number:
+    written: str
+    digits: str
+    negative: bool
+
+    @property
+    def value(self) -> Decimal:
+        magnitude = Decimal(self.digits.replace(",", ""))
+        return -magnitude if self.negative else magnitude
+
+
+@dataclass(frozen=True)
+class _Claim:
+    number: _Number
+    scale: str
+    passage: str
+    scale_passage: str | None
+    table_scales: tuple[str, ...]
 
 
 def record_text_figure(context: ServiceContext, *, subject: str, ticker: str, name: str, period: str,
@@ -49,10 +72,10 @@ def record_text_figure(context: ServiceContext, *, subject: str, ticker: str, na
         _check_kind(scale, unit, name, period)
         stored_path, text = _read_raw_document(context, subject, document)
         number = _parse_number(number_as_written)
-        _check_quote(number_as_written, scale, passage, scale_passage, _normalise(text))
+        _check_quote(number, scale, unit, passage, scale_passage, _normalise(text))
     except (InvalidTicker, _Refused) as refusal:
         return {"stored": False, "reason": str(refusal), "value": None}
-    value = float(number * SCALES[scale])
+    value = float(number.value * SCALES[scale])
     with closing(context.store(subject)) as store:
         store.add_text_figure(ticker, TextFigure(name, period, value, unit, stored_path, passage))
     return {"stored": True, "reason": None, "value": value}
@@ -96,82 +119,107 @@ def _read_raw_document(context: ServiceContext, subject: str, document: str) -> 
     raise _Refused("the document does not exist")
 
 
-def _parse_number(number_as_written: str) -> Decimal:
+def _parse_number(number_as_written: str) -> _Number:
     match = _NUMBER.fullmatch(number_as_written)
     if match is None:
         raise _Refused(f"{number_as_written} is not a number")
-    magnitude = Decimal((match["signed"] or match["bracketed"]).replace(",", ""))
-    negative = match["bracketed"] is not None or number_as_written[0] in MINUS_SIGNS
-    return -magnitude if negative else magnitude
+    negative = match["bracketed"] is not None or number_as_written[0] in DASHES
+    return _Number(number_as_written, match["signed"] or match["bracketed"], negative)
 
 
-def _check_quote(number_as_written: str, scale: str, passage: str, scale_passage: str | None, text: str) -> None:
+def _check_quote(number: _Number, scale: str, unit: str, passage: str, scale_passage: str | None,
+                 text: str) -> None:
     quoted = _normalise(passage)
     if len(quoted) < MINIMUM_PASSAGE_LENGTH:
         raise _Refused("the passage is too short to verify")
     if quoted not in text:
         raise _Refused("the passage is not in the document")
-    occurrences = _standalone_occurrences(number_as_written, quoted, text)
-    if not occurrences:
-        raise _Refused(f"{number_as_written} does not appear in the passage")
-    if number_as_written[0].isdigit():
-        occurrences = [o for o in occurrences if not _written_as_negative(o, text)]
-        if not occurrences:
-            raise _Refused(f"{number_as_written} is written as a negative in the passage")
-    _check_scale(scale, quoted, scale_passage, occurrences, text)
-
-
-def _standalone_occurrences(number_as_written: str, quoted: str, text: str) -> list[_Occurrence]:
-    standalone = re.compile(rf"(?<!\d)(?<!\d[.,]){re.escape(number_as_written)}(?!\d)(?![.,]\d)")
-    found = []
-    for passage_start in _positions(quoted, text):
-        for offset in _positions(number_as_written, quoted):
-            match = standalone.match(text, passage_start + offset)
-            if match is not None:
-                found.append(_Occurrence(match.start(), match.end()))
-    return found
-
-
-def _positions(needle: str, haystack: str) -> list[int]:
-    positions = []
-    start = haystack.find(needle)
-    while start != -1:
-        positions.append(start)
-        start = haystack.find(needle, start + 1)
-    return positions
-
-
-def _written_as_negative(occurrence: _Occurrence, text: str) -> bool:
-    before = text[occurrence.start - 1] if occurrence.start > 0 else ""
-    after = text[occurrence.end] if occurrence.end < len(text) else ""
-    if before == "(" and after == ")":
-        return True
-    follows_digit = occurrence.start > 1 and text[occurrence.start - 2].isdigit()
-    return before != "" and before in MINUS_SIGNS and not follows_digit
-
-
-def _check_scale(scale: str, quoted: str, scale_passage: str | None, occurrences: list[_Occurrence],
-                 text: str) -> None:
     if scale_passage is not None:
         heading = _normalise(scale_passage)
         if len(heading) < MINIMUM_SCALE_PASSAGE_LENGTH or heading not in text:
             raise _Refused("the scale passage is not in the document")
-    if scale == "units":
-        stated = [_scale_after(o, text) for o in occurrences]
-        if None not in stated:
-            raise _Refused(f"the passage says {stated[0]}, not units")
-        return
-    shown = (
-        _SCALE_WORDS[scale].search(quoted) is not None
-        or any(_SCALE_AFTER_NUMBER[scale].match(text, o.end) for o in occurrences)
-        or (scale_passage is not None and _SCALE_WORDS[scale].search(scale_passage) is not None)
-    )
-    if not shown:
-        raise _Refused(f"the text does not say {scale}; quote the heading that does in scale_passage")
+    claim = _Claim(number, scale, quoted, scale_passage, _table_scales(unit, scale, quoted, text))
+    _find_supporting_occurrence(claim, text)
 
 
-def _scale_after(occurrence: _Occurrence, text: str) -> str | None:
-    return next((scale for scale, token in _SCALE_AFTER_NUMBER.items() if token.match(text, occurrence.end)), None)
+def _table_scales(unit: str, scale: str, quoted: str, text: str) -> tuple[str, ...]:
+    if unit != "USD" or scale != "units" or TABLE_CELL_SEPARATOR not in quoted:
+        return ()
+    found = {heading.lower() for heading in _TABLE_HEADING.findall(text)}
+    return tuple(name for name in SCALES if name in found)
+
+
+def _find_supporting_occurrence(claim: _Claim, text: str) -> None:
+    standalone = re.compile(rf"(?<![\d.,]){re.escape(claim.number.digits)}(?!\d)(?![.,]\d)")
+    offsets = list(_positions(claim.number.digits, claim.passage))
+    first_refusal = None
+    for count, passage_start in enumerate(_positions(claim.passage, text)):
+        if count == MAXIMUM_PASSAGE_OCCURRENCES:
+            raise _Refused("the passage occurs too many times to verify; quote a longer passage")
+        for offset in offsets:
+            match = standalone.match(text, passage_start + offset)
+            if match is None:
+                continue
+            refusal = _occurrence_refusal(claim, match, text)
+            if refusal is None:
+                return
+            first_refusal = first_refusal or refusal
+    raise _Refused(first_refusal or f"{claim.number.written} does not appear in the passage")
+
+
+def _positions(needle: str, haystack: str) -> Iterator[int]:
+    start = haystack.find(needle)
+    while start != -1:
+        yield start
+        start = haystack.find(needle, start + 1)
+
+
+def _occurrence_refusal(claim: _Claim, match: re.Match, text: str) -> str | None:
+    written_negative = _written_as_negative(match.start(), match.end(), text)
+    if written_negative and not claim.number.negative:
+        return f"{claim.number.written} is written as a negative in the passage"
+    if claim.number.negative and not written_negative:
+        return f"{claim.number.written} is not written as a negative in the passage"
+    return _scale_refusal(claim, match.end(), text)
+
+
+def _written_as_negative(start: int, end: int, text: str) -> bool:
+    left = start - 1
+    while left >= 0 and (text[left] == " " or text[left] in CURRENCY_SYMBOLS):
+        left -= 1
+    before = text[left] if left >= 0 else ""
+    if before == "(":
+        return _closing_bracket_follows(end, text)
+    if before != "" and before in DASHES:
+        return left == 0 or not text[left - 1].isalnum()
+    return False
+
+
+def _closing_bracket_follows(end: int, text: str) -> bool:
+    right = end
+    while right < len(text) and text[right] == " ":
+        right += 1
+    if right < len(text) and text[right] == "%":
+        right += 1
+    while right < len(text) and text[right] == " ":
+        right += 1
+    return right < len(text) and text[right] == ")"
+
+
+def _scale_refusal(claim: _Claim, end: int, text: str) -> str | None:
+    token = _SCALE_AFTER_NUMBER.match(text, end)
+    if token is not None:
+        stated = _SCALE_TOKENS[token["token"].lower()]
+        return None if stated == claim.scale else f"the passage says {stated}, not {claim.scale}"
+    if claim.scale == "units":
+        if claim.table_scales:
+            return (f"this document states table amounts in {', '.join(claim.table_scales)}; "
+                    "record the row with that scale and quote the heading in scale_passage")
+        return None
+    word = _SCALE_WORDS[claim.scale]
+    if word.search(claim.passage) or (claim.scale_passage is not None and word.search(claim.scale_passage)):
+        return None
+    return f"the text does not say {claim.scale}; quote the heading that does in scale_passage"
 
 
 def _normalise(text: str) -> str:
