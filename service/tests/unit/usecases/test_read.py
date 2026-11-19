@@ -3,7 +3,7 @@ import pytest
 from research_data.domain.records import LineItemMapping
 from research_data.store.sqlite_store import UnknownColumn, UnknownTable
 from research_data.usecases.collect_company import collect_company
-from research_data.usecases.read import read_data, read_statement_as_filed
+from research_data.usecases.read import read_data, read_page, read_statement_as_filed
 
 
 def test_statement_as_filed_shows_what_is_unassigned(collected_mini):
@@ -86,3 +86,12 @@ def test_a_line_item_of_another_statement_does_not_assign_a_row(collected_mini):
     collect_company(collected_mini, subject="MINI", ticker="MINI")
     rows = read_statement_as_filed(collected_mini, subject="MINI", ticker="MINI", statement="balance", fiscal_year=2025)
     assert next(r for r in rows if r["concept"] == "mini:TreasuryBillsCurrent")["assigned_to"] is None
+
+
+def test_reads_leave_the_database_file_byte_for_byte_unchanged(collected_mini):
+    path = collected_mini.database_path("MINI")
+    before = path.read_bytes()
+    read_data(collected_mini, subject="MINI", table="income_statement")
+    read_page(collected_mini, subject="MINI", table="quarters")
+    read_statement_as_filed(collected_mini, subject="MINI", ticker="MINI", statement="balance", fiscal_year=2025)
+    assert path.read_bytes() == before

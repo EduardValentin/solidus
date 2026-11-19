@@ -1,3 +1,4 @@
+import sqlite3
 from datetime import date, datetime
 from pathlib import Path
 
@@ -348,3 +349,32 @@ def test_insider_transactions_round_trip_their_direction(store):
     store.replace_insider_transactions("NKE", [sale])
     [row] = store.rows("insider_transactions", "NKE")
     assert (row["code"], row["direction"], row["shares"]) == ("S", "disposed", 10.0)
+
+
+def test_opening_an_existing_file_for_writing_without_writing_leaves_its_bytes(tmp_path):
+    path = tmp_path / "NKE.sqlite"
+    before = file_bytes_after_writing(path)
+    SqliteStore(path).close()
+    assert path.read_bytes() == before
+
+
+def test_a_read_only_store_reads_and_refuses_to_write(tmp_path):
+    path = tmp_path / "NKE.sqlite"
+    before = file_bytes_after_writing(path)
+    store = SqliteStore.read_only(path)
+    assert [row["ticker"] for row in store.rows("companies")] == ["LULU", "NKE"]
+    with pytest.raises(sqlite3.OperationalError):
+        store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
+    store.close()
+    assert path.read_bytes() == before
+
+
+def test_a_committed_transaction_does_not_compact_the_file_until_asked(tmp_path):
+    path = tmp_path / "NKE.sqlite"
+    store = SqliteStore(path)
+    store.replace_values("NKE", [fy_value("revenue", year, 1.0) for year in range(1900, 2900)])
+    store.replace_values("NKE", [])
+    grown = path.stat().st_size
+    store.compact()
+    store.close()
+    assert path.stat().st_size < grown

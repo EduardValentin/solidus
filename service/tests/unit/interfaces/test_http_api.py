@@ -397,3 +397,17 @@ def test_health_answers_while_a_use_case_holds_the_lock(client):
     assert inspect.iscoroutinefunction(health)
     with use_case_lock:
         assert client.get("/health").json() == {"status": "ok"}
+
+
+class _LockTakenByAReader:
+    def __enter__(self):
+        raise AssertionError("a read took the use-case lock")
+
+    def __exit__(self, *exc_info):
+        return False
+
+
+def test_reads_do_not_take_the_use_case_lock(collected_client, monkeypatch):
+    monkeypatch.setattr("research_data.interfaces.http_api.use_case_lock", _LockTakenByAReader())
+    assert collected_client.get("/subjects/MINI/tables/income_statement").status_code == 200
+    assert collected_client.get(f"{COMPANY}/statements/income/2025/as-filed").status_code == 200

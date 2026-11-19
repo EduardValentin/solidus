@@ -92,7 +92,7 @@ def build_app(context: ServiceContext, allowed_hosts: Collection[str] = LOCAL_HO
         statement: Annotated[str, Path(description=descriptions.STATEMENT)],
         fiscal_year: Annotated[int, Path(description=descriptions.FISCAL_YEAR)],
     ) -> Result:
-        return _answer("read_statement_as_filed", lambda: {"rows": read.read_statement_as_filed(
+        return _read("read_statement_as_filed", lambda: {"rows": read.read_statement_as_filed(
             context, subject=subject, ticker=ticker, statement=statement, fiscal_year=fiscal_year)})
 
     @app.post(f"{COMPANY_PATH}/mappings", **_described(descriptions.PROPOSE_MAPPING))
@@ -120,7 +120,7 @@ def build_app(context: ServiceContext, allowed_hosts: Collection[str] = LOCAL_HO
         if repeated:
             return JSONResponse({"error": f"{repeated[0]} is given more than once"}, status_code=400)
         filters = {name: value for name, value in request.query_params.items() if name not in PAGING_PARAMETERS}
-        return _answer("read_data", lambda: read.read_page(
+        return _read("read_data", lambda: read.read_page(
             context, subject=subject, table=table, ticker=ticker, filters=filters, limit=limit, offset=offset))
 
     return app
@@ -134,9 +134,13 @@ def _hostname(url: str) -> str | None:
 
 
 def _answer(operation: str, call: Callable[[], Result]) -> Result | JSONResponse:
+    with use_case_lock:
+        return _read(operation, call)
+
+
+def _read(operation: str, call: Callable[[], Result]) -> Result | JSONResponse:
     try:
-        with use_case_lock:
-            return call()
+        return call()
     except UnknownTable as error:
         return JSONResponse({"error": str(error)}, status_code=404)
     except ValueError as error:

@@ -36,7 +36,7 @@ def read_data(
     check_table(table)
     if not context.database_path(subject).exists():
         return []
-    with closing(context.store(subject)) as store:
+    with closing(context.read_store(subject)) as store:
         return store.rows(table, ticker, **(filters or {}))
 
 
@@ -48,7 +48,7 @@ def read_statement_as_filed(
     subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
     if not context.database_path(subject).exists():
         return []
-    with closing(context.store(subject)) as store:
+    with closing(context.read_store(subject)) as store:
         annual_values = [
             row for table in STATEMENT_TABLES.values()
             for row in store.rows(table, ticker, fiscal_year=fiscal_year)

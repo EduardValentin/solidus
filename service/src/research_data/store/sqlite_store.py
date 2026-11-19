@@ -76,19 +76,33 @@ def _order(*parts):
 
 class SqliteStore:
     def __init__(self, path: Path):
+        is_new = not path.exists()
         path.parent.mkdir(parents=True, exist_ok=True)
         self._connection = sqlite3.connect(path, isolation_level=None)
         self._connection.execute("PRAGMA journal_mode=DELETE")
         self._depth = 0
+        if is_new:
+            self._create_schema()
+
+    @classmethod
+    def read_only(cls, path: Path) -> "SqliteStore":
+        store = cls.__new__(cls)
+        store._connection = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, isolation_level=None)
+        store._depth = 0
+        return store
+
+    def _create_schema(self) -> None:
         schema = resources.files("research_data.store").joinpath("schema.sql").read_text()
         with self.transaction():
             for statement in schema.split(";\n\n"):
                 self._connection.execute(statement)
-            if self._connection.execute("SELECT COUNT(*) FROM schema_version").fetchone()[0] == 0:
-                self._connection.execute("INSERT INTO schema_version VALUES (?)", (SCHEMA_VERSION,))
+            self._connection.execute("INSERT INTO schema_version VALUES (?)", (SCHEMA_VERSION,))
 
     def close(self) -> None:
         self._connection.close()
+
+    def compact(self) -> None:
+        self._connection.execute("VACUUM")
 
     @contextmanager
     def transaction(self) -> Iterator[None]:
@@ -108,7 +122,6 @@ class SqliteStore:
             raise
         else:
             self._connection.execute("COMMIT")
-            self._connection.execute("VACUUM")
         finally:
             self._depth = 0
 

@@ -139,10 +139,12 @@ def write_derived(
 ) -> None:
     subject = ticker_symbol(subject)
     ticker = derived.company.ticker
-    with closing(context.store(subject)) as store, store.transaction():
-        if save_mapping is not None:
-            store.add_mapping(ticker, save_mapping)
-        _write(store, derived, "subject" if ticker == subject else "peer", context.now())
+    with closing(context.store(subject)) as store:
+        with store.transaction():
+            if save_mapping is not None:
+                store.add_mapping(ticker, save_mapping)
+            _write(store, derived, "subject" if ticker == subject else "peer", context.now())
+        store.compact()
 
 
 def _derive_or_fail(
@@ -196,7 +198,7 @@ def _collect(
 def _saved_mappings(context: ServiceContext, subject: str, ticker: str) -> list[LineItemMapping]:
     if not context.database_path(subject).exists():
         return []
-    with closing(context.store(subject)) as store:
+    with closing(context.read_store(subject)) as store:
         return store.mappings(ticker)
 
 
