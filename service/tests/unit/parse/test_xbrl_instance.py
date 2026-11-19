@@ -48,7 +48,6 @@ def test_a_dollar_unit_maps_to_usd():
 
 def test_nil_typed_member_and_unitless_facts_are_skipped():
     facts = parse_instance(_doc(
-        '<us-gaap:Revenues contextRef="d" unitRef="usd" xsi:nil="true"/>',
         '<us-gaap:Revenues contextRef="typed" unitRef="usd">7</us-gaap:Revenues>',
         '<us-gaap:Revenues contextRef="d">8</us-gaap:Revenues>',
         '<us-gaap:Revenues contextRef="d" unitRef="usd">text</us-gaap:Revenues>',
@@ -69,3 +68,10 @@ def test_an_instant_fact_has_no_start(mini_instance):
 def test_unparseable_xml_is_reported():
     with pytest.raises(MalformedPayload):
         parse_instance(b"<xbrl")
+
+
+def test_a_nil_fact_is_skipped_even_when_it_carries_a_number():
+    facts = parse_instance(_doc(
+        '<us-gaap:Revenues contextRef="d" unitRef="usd" xsi:nil="true">6</us-gaap:Revenues>',
+        '<us-gaap:Revenues contextRef="d" unitRef="usd">9</us-gaap:Revenues>'))
+    assert [f.value for f in facts] == [9.0]

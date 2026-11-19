@@ -34,3 +34,10 @@ def test_calculation_file_is_optional():
 
 def test_summary_lists_only_primary_statements(mini_summary):
     assert [s.name for s in parse_summary(mini_summary)] == ["STATEMENTS OF INCOME", "BALANCE SHEETS"]
+
+
+@pytest.mark.parametrize("missing", ["a_pre.xml", "a_lab.xml", "FilingSummary.xml"])
+def test_a_folder_missing_a_required_file_is_reported(missing):
+    names = [n for n in ("FilingSummary.xml", "a_htm.xml", "a_pre.xml", "a_cal.xml", "a_lab.xml") if n != missing]
+    with pytest.raises(NoStructuredData):
+        locate_files(_index(*names))
