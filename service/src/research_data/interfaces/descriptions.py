@@ -1,8 +1,10 @@
-from research_data.usecases import declarations, mappings, read, text_figures
+from research_data.usecases import breakdowns, declarations, mappings, read, report_tables, text_figures
 
 INSTRUCTIONS = (
     "Collects US-listed companies' SEC filings, prices and documents into one database per researched ticker. "
     "The collecting tools return a receipt, never the data; read the data back with read_data. "
+    "A report's tables of figures are written by place_tables, never typed, and check_report confirms every "
+    "figure the report cites. "
     "Calls run one at a time within one running service."
 )
 
@@ -83,8 +85,97 @@ DECLARE_NOT_REPORTED = (
 RECORD_TEXT_FIGURE = (
     "Records a figure quoted from a saved document, such as guidance in a press release, after checking that the "
     "passage, the number and its scale appear in the document.\n"
+    "For a document saved with save_web_document, only a fingerprint of the passage is stored, with the page's "
+    "address and the time it was saved, never its words.\n"
     "Recording the same name and period again replaces the earlier figure.\n"
     "Returns whether it was stored, the reason it was refused, and the stored value with its scale applied."
+)
+PROPOSE_BREAKDOWN = (
+    "Tests a proposed breakdown of a company's revenue by segment, region, product or sales channel and, if it "
+    "adds up, saves it and recomputes the company's figures.\n"
+    "A breakdown says which rows of the segments table make up one table. Read the segments rows of the latest "
+    "annual report with read_data first: the segments table also holds quarterly reports' rows, so narrow it to "
+    "the accession of the latest 10-K in the filings table. Each row's dimensions is a list of entries of the form "
+    "[axis, member tag, member label], and a member's tags are the second entries of one row's dimensions: one tag "
+    "for a row broken down by one axis, two for a row broken down by two.\n"
+    "The members must add up to the company's revenue in every fiscal year the breakdown covers, so a corporate "
+    "or eliminations row that the company counts in its total is a member too. Regions mixed with products do not "
+    "add up and are refused.\n"
+    "A saved breakdown is applied again on every later collection, its figures are stored in breakdown_figures, "
+    "and the revenue_by_ table of the same name shows them.\n"
+    "Returns whether it was accepted, each member's revenue in US dollars keyed by fiscal year, and the company's "
+    "label for each member's rows, so the caller can confirm it chose the rows it meant.\n"
+    "A refused proposal stores nothing and returns the reasons, such as a member with no figure or the two sums "
+    "that differ, and empty values."
+)
+READ_TABLE = (
+    "Builds one table of figures from the subject's database and returns it as Markdown, exactly as place_tables "
+    "would write it into a report. Use it to see a table before placing it. It changes nothing.\n"
+    "Amounts are in millions of US dollars, share counts in millions, per-share figures in dollars to the cent and "
+    "percentages to one decimal. A line the company does not report reads not reported, and a line the service "
+    "could not fill reads —.\n"
+    "Returns the table's name and its Markdown.\n"
+    "A table that does not exist or that the data cannot fill, such as a breakdown that was never saved or a "
+    "quarter that is not stored, returns an error that says why."
+)
+PLACE_TABLES = (
+    "Writes the built tables into a report between its table markers. A marker is a pair of comment lines that a "
+    "reader of the rendered report does not see: <!-- table: income_statement --> on a line of its own where the "
+    "table belongs, and <!-- end table --> on a later line. Write the pair with nothing between them; the service "
+    "fills the space. A marker names its table as read_table does, such as <!-- table: quarter_results FY2026Q2 -->. "
+    "Never type a table of figures by hand.\n"
+    "Only the text between the markers changes; every other byte of the report stays as it was, and a table "
+    "edited by hand is built again.\n"
+    "Returns the tables placed, the tables whose text changed, and problems: a sentence for each marker whose "
+    "table cannot be built. That marker is left as it was and the other tables are still placed.\n"
+    "A report that is not a Markdown file in the subject's folder, or a subject that has not been collected, "
+    "returns an error that says why."
+)
+CHECK_REPORT = (
+    "Checks a report and changes nothing, neither the report nor the database.\n"
+    "Every table marker must hold the table as it would be built now. Every figure the report cites outside its "
+    "tables must equal a figure in a built table placed in one of the subject's reports, or a figure recorded with "
+    "record_text_figure, once rounded to the precision the report writes. A cited figure is a number written with "
+    "a currency sign, a percent sign, a scale such as million or billion, or per share; plain numbers such as "
+    "counts and years are not checked.\n"
+    "How to write a figure so that it can be checked: write the scale with every amount, such as $46.4 billion. "
+    "A number never takes its scale from a neighbour, so write $1.5 billion to $2.0 billion, not $1.5 to $2.0 "
+    "billion. Write per-share amounts to the cent, such as $2.10 per share; a dollar amount with no scale is "
+    "compared with per-share figures only when it is written to the cent in a sentence about per-share amounts, "
+    "such as one that names EPS or a dividend. Figures are read across wrapped lines, so a number at the end of a "
+    "line takes its percent sign or scale from the start of the next.\n"
+    "Returns the status, pass or fail, and the findings, each with the line number, the text and the problem. A "
+    "marker's problem is that the table is not placed or is out of date (run place_tables), or why it cannot be "
+    "built. A cited figure's problem is one of these:\n"
+    f"- {report_tables.UNSUPPORTED}: the figure matches nothing; correct it, place the table that holds it, or "
+    "record it from its document with record_text_figure.\n"
+    f"- {report_tables.UNREADABLE_SCALE}: the word after the amount is not a scale the service reads; write "
+    "thousand, million, billion or trillion in full.\n"
+    f"- {report_tables.AMBIGUOUS_SCALE}: the amount has no scale of its own but is joined to one that has, or it "
+    "could be a per-share amount; write its own scale, or per share after it.\n"
+    "A report that is not a Markdown file in the subject's folder, or a subject that has not been collected, "
+    "returns an error that says why."
+)
+SAVE_WEB_DOCUMENT = (
+    "Fetches one web page or PDF, such as a call transcript or a results presentation on a company's investor "
+    "site, turns it into text and saves it in the subject's .raw folder, which is never committed, so that "
+    "record_text_figure can quote it. Use it only for material the company itself published, or a transcript of "
+    "its own call; SEC filings are saved by collect_documents instead.\n"
+    "The answer never holds the text: read the saved file at the path returned. The documents table keeps the "
+    "page's address and the time it was saved, and a figure recorded from it keeps a fingerprint of its passage, "
+    "never the words.\n"
+    "Saving the same name again replaces the earlier file.\n"
+    "Returns saved, the reason for a refusal, the path and the number of words. A refusal returns saved false "
+    "and the reason, such as a page that cannot be reached, an address on this machine or a private network, a "
+    "page that is neither text nor a PDF, or one that holds almost no text; nothing is saved."
+)
+UPDATE_INDEX = (
+    "Rebuilds tickers.json and INDEX.md at the top of the repository from the databases under tickers/. Each "
+    "entry has the company, its SEC identifier, the latest period collected, the date collected, the peers and "
+    "the reports present.\n"
+    "A file is written only when its contents change.\n"
+    "Returns the tickers listed, the files written, and the tickers skipped because their database could not be "
+    "read."
 )
 READ_DATA = (
     "Reads stored rows from one table of the subject's database, optionally narrowed to one company and to column "
@@ -127,8 +218,8 @@ SCALE = (
 )
 UNIT = f"The figure's unit: one of {', '.join(text_figures.UNITS)}."
 DOCUMENT = (
-    "The path of a saved document under the subject's folder, as collect_documents reports it, "
-    "such as tickers/NKE/.raw/documents/NKE/press-release-2026-06-30.md."
+    "The path of a saved document under the subject's folder, as collect_documents or save_web_document reports "
+    "it, such as tickers/NKE/.raw/documents/NKE/press-release-2026-06-30.md."
 )
 PASSAGE = "The sentence or table row containing the number, copied word for word from the document."
 SCALE_PASSAGE = (
@@ -156,3 +247,49 @@ QUERY_FILTERS = (
 )
 LIMIT = f"The most rows to return, from 1 to {read.MAXIMUM_ROWS}; larger values return {read.MAXIMUM_ROWS}."
 OFFSET = "How many matching rows to skip before the first one returned."
+BREAKDOWN_NAME = (
+    f"Which breakdown: one of {', '.join(breakdowns.BREAKDOWN_NAMES)}. Each fills its own table: segments fills "
+    "revenue_by_segment, regions revenue_by_region, products revenue_by_product and channels revenue_by_channel."
+)
+BREAKDOWN_MEMBERS = (
+    "The members in the order the table shows them. Each is an object with name, the row's name in the table, "
+    "such as NIKE Brand, and tags, a list holding the second entry of each of one segments row's dimensions, "
+    'such as ["nke:NIKEBrandMember"]. A member is never given a number.'
+)
+MEMBER_NAME = "The member's name as the table shows it, such as NIKE Brand."
+MEMBER_TAGS = "The second entry of each of one segments row's dimensions, such as nke:NIKEBrandMember."
+BREAKDOWN_MEMBERS_SCHEMA = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "name": {"type": "string", "description": MEMBER_NAME},
+            "tags": {"type": "array", "items": {"type": "string"}, "description": MEMBER_TAGS},
+        },
+        "required": ["name", "tags"],
+    },
+}
+BREAKDOWN_YEAR_FROM = "The first fiscal year the breakdown covers, or null for every year up to fiscal_year_to."
+BREAKDOWN_YEAR_TO = "The last fiscal year the breakdown covers, or null for every year from fiscal_year_from."
+REPORT_TABLE_NAMES = (
+    f"one of {', '.join(report_tables.TABLE_NAMES)}. The revenue_by_ tables need a breakdown saved with "
+    "propose_breakdown, and the peer_ tables set the subject beside the peers collected into its database"
+)
+REPORT_TABLE = (
+    f"The table to build: {REPORT_TABLE_NAMES}. {report_tables.QUARTER_TABLE} also takes a quarter after a space, "
+    f"such as {report_tables.QUARTER_TABLE} FY2026Q2, where the fiscal year is the company's own name for the year."
+)
+REPORT_TABLE_PATH = f"The table to build: {REPORT_TABLE_NAMES}."
+REPORT_TABLE_ARGUMENT = (
+    f"The quarter for {report_tables.QUARTER_TABLE}, such as FY2026Q2, where the fiscal year is the company's own "
+    "name for the year. No other table takes one."
+)
+REPORT = (
+    "The report's path from the top of the repository, such as tickers/NKE/financials.md: a Markdown file in the "
+    "subject's folder, outside its .raw folder."
+)
+WEB_ADDRESS = "The page's full web address, starting with https:// or http://."
+WEB_DOCUMENT_NAME = (
+    "A short name for the saved file, of letters, digits, dots and dashes, such as q4-fy2026-call. "
+    "The text is saved as that name with .md added."
+)

@@ -1,0 +1,166 @@
+import json
+import re
+from dataclasses import replace
+from datetime import date, timedelta
+from pathlib import Path
+
+import pytest
+
+from research_data.parse.sec_json import find_company, parse_filings
+from research_data.usecases.breakdowns import propose_breakdown
+from research_data.usecases.collect_company import collect_company
+from research_data.usecases.context import ServiceContext
+from research_data.usecases.documents import collect_documents
+from research_data.usecases.read import read_data
+from research_data.usecases.report_tables import QUARTER_TABLE, TABLE_NAMES, check_report, place_tables, read_table
+from research_data.usecases.web_documents import save_web_document
+from test_ten_companies import TEN_COMPANIES
+
+pytestmark = pytest.mark.live
+
+FULL_WINDOW_YEARS = 10
+REVENUE_CONCEPT = "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax"
+BUSINESS_SEGMENTS_AXIS = "us-gaap:StatementBusinessSegmentsAxis"
+CORPORATE_MEMBER = "us-gaap:CorporateNonSegmentMember"
+UNSTORED_BREAKDOWNS = {"revenue_by_region", "revenue_by_product", "revenue_by_channel"}
+SHARED_TABLES = tuple(name for name in TABLE_NAMES if not name.startswith("revenue_by_"))
+TAG_NAME = re.compile(r"\b[a-z][a-z0-9-]*:[A-Za-z]")
+NIKE_TRANSCRIPT = ("https://s1.q4cdn.com/806093406/files/doc_financials/2026/q4/"
+                   "NIKE-Inc-Q4FY26-OFFICIAL-Transcript_-FINAL.pdf")
+MINIMUM_NOTES_WORDS = 2_000
+EXECUTIVE_CHANGE_ITEM = "5.02"
+RECENT_DAYS = 2 * 365 - 30
+
+
+@pytest.fixture(scope="module")
+def full_window_context(live_context, tmp_path_factory) -> ServiceContext:
+    return replace(live_context, workspace=tmp_path_factory.mktemp("report-tables"), years=FULL_WINDOW_YEARS)
+
+
+def latest_annual_report(context: ServiceContext, ticker: str) -> dict:
+    return max((row for row in read_data(context, subject=ticker, table="filings", ticker=ticker)
+                if row["form"] == "10-K"), key=lambda row: row["filed"])
+
+
+def nike_segment_members(context: ServiceContext) -> list[dict]:
+    report = latest_annual_report(context, "NKE")
+    rows = [row for row in read_data(context, subject="NKE", table="segments", ticker="NKE",
+                                     filters={"accession": report["accession"], "concept": REVENUE_CONCEPT,
+                                              "period_end": report["period_end"]})]
+    members = []
+    for row in rows:
+        dimensions = json.loads(row["dimensions"])
+        axes = [axis for axis, _, _ in dimensions]
+        if axes == [BUSINESS_SEGMENTS_AXIS]:
+            [(_, tag, label)] = dimensions
+            members.append({"name": label, "tags": [tag]})
+        elif any(tag == CORPORATE_MEMBER for _, tag, _ in dimensions):
+            members.append({"name": "Corporate", "tags": [tag for _, tag, _ in dimensions]})
+    return members
+
+
+def latest_quarter(context: ServiceContext, ticker: str) -> str:
+    quarters = read_data(context, subject=ticker, table="quarters", ticker=ticker, filters={"period_type": "Q"})
+    year, number = max((row["fiscal_year"], row["fiscal_quarter"]) for row in quarters)
+    return f"FY{year}Q{number}"
+
+
+def table_spec(context: ServiceContext, ticker: str, name: str) -> str:
+    return f"{name} {latest_quarter(context, ticker)}" if name == QUARTER_TABLE else name
+
+
+def last_cell(markdown: str, row_label: str) -> str:
+    row = next(line for line in markdown.splitlines() if line.startswith(f"| {row_label} |"))
+    return row.strip("| ").rsplit(" | ", 1)[1]
+
+
+def test_nike_segments_add_up_and_every_table_builds(full_window_context):
+    context = full_window_context
+    receipt = collect_company(context, subject="NKE", ticker="NKE")
+    assert receipt.status != "failed", receipt.reason
+    members = nike_segment_members(context)
+    assert {member["name"] for member in members} >= {"Converse Segment", "Corporate"}
+    assert len(members) == 3, members
+
+    whole_window = propose_breakdown(context, subject="NKE", ticker="NKE", name="segments", members=members)
+    assert not whole_window.accepted and whole_window.reasons
+    latest_year = max(row["fiscal_year"] for row in read_data(
+        context, subject="NKE", table="income_statement", ticker="NKE", filters={"line_item": "revenue"}))
+    proposal = propose_breakdown(context, subject="NKE", ticker="NKE", name="segments", members=members,
+                                 fiscal_year_from=latest_year)
+    assert proposal.accepted, proposal.reasons
+    [revenue] = read_data(context, subject="NKE", table="income_statement", ticker="NKE",
+                          filters={"line_item": "revenue", "fiscal_year": latest_year})
+    assert sum(proposal.values[latest_year].values()) == pytest.approx(revenue["value"], rel=1e-3)
+
+    for name in TABLE_NAMES:
+        spec = table_spec(context, "NKE", name)
+        if name in UNSTORED_BREAKDOWNS:
+            with pytest.raises(ValueError, match="no breakdown named"):
+                read_table(context, subject="NKE", table=spec)
+            continue
+        markdown = read_table(context, subject="NKE", table=spec)["markdown"]
+        assert markdown.startswith("**") and not TAG_NAME.search(markdown), (spec, markdown)
+
+    income = read_table(context, subject="NKE", table="income_statement")["markdown"]
+    segments = read_table(context, subject="NKE", table="revenue_by_segment")["markdown"]
+    brand = max(proposal.values[latest_year].items(), key=lambda member: member[1])[0]
+    prose = (f"Revenue was ${last_cell(income, 'Revenue')} million in fiscal {latest_year}, and "
+             f"{brand} made up {last_cell(segments, f'{brand}, share of total revenue')} of it.")
+    report = Path("tickers/NKE/financials.md")
+    (context.workspace / report).write_text(
+        f"# Financials\n\n{prose}\n\n<!-- table: income_statement -->\n<!-- end table -->\n\n"
+        "<!-- table: revenue_by_segment -->\n<!-- end table -->\n", encoding="utf-8")
+    placed = place_tables(context, subject="NKE", report=report.as_posix())
+    assert placed["placed"] == ["income_statement", "revenue_by_segment"] and placed["problems"] == []
+    assert check_report(context, subject="NKE", report=report.as_posix()) == {
+        "report": report.as_posix(), "status": "pass", "findings": []}
+
+
+@pytest.mark.parametrize("ticker", TEN_COMPANIES)
+def test_every_shared_table_builds_for_ten_companies(live_context, ticker):
+    receipt = collect_company(live_context, subject=ticker, ticker=ticker)
+    assert receipt.status != "failed", receipt.reason
+    for name in SHARED_TABLES:
+        spec = table_spec(live_context, ticker, name)
+        markdown = read_table(live_context, subject=ticker, table=spec)["markdown"]
+        assert markdown.startswith("**") and not TAG_NAME.search(markdown), (spec, markdown)
+
+
+def test_a_published_transcript_pdf_is_saved_as_text(live_context):
+    answer = save_web_document(live_context, subject="NKE", ticker="NKE", url=NIKE_TRANSCRIPT,
+                               name="q4-fy2026-call")
+    assert answer["saved"] is True, answer["reason"]
+    assert answer["words"] > 1000
+    text = (live_context.workspace / answer["path"]).read_text(encoding="utf-8")
+    assert len(text.split()) == answer["words"]
+
+
+@pytest.fixture(scope="module")
+def nike_documents(live_context) -> dict:
+    receipt = collect_documents(live_context, subject="NKE", ticker="NKE")
+    assert receipt.status != "failed", receipt.reason
+    return receipt.to_dict()
+
+
+def test_an_annual_report_yields_notes_of_a_believable_size(live_context, nike_documents):
+    notes = [document for document in nike_documents["written"] if document["kind"] == "annual_report_notes"]
+    assert len(notes) == 2, nike_documents["missing"]
+    for document in notes:
+        words = len((live_context.workspace / document["path"]).read_text(encoding="utf-8").split())
+        assert words > MINIMUM_NOTES_WORDS, (document["path"], words)
+
+
+def test_executive_changes_are_saved_when_the_company_filed_any(live_context, nike_documents):
+    sec = live_context.sec
+    cik, _ = find_company(sec.company_tickers(), "NKE")
+    since = date.today() - timedelta(days=RECENT_DAYS)
+    filed = [filing for filing in parse_filings(sec.submissions(cik))
+             if filing.form == "8-K" and EXECUTIVE_CHANGE_ITEM in filing.items.split(",") and filing.filed > since]
+    changes = [document for document in nike_documents["written"] if document["kind"] == "executive_change"]
+    unread = [missing for missing in nike_documents["missing"] if missing.startswith("executive change for")]
+    if filed:
+        assert changes, nike_documents["missing"]
+    assert len(changes) + len(unread) >= len(filed)
+    for document in changes:
+        assert (live_context.workspace / document["path"]).read_text(encoding="utf-8").strip()

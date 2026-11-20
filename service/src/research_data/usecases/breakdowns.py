@@ -15,6 +15,7 @@ from research_data.usecases.collect_company import CollectionFailed, derive_comp
 from research_data.usecases.context import ServiceContext
 
 REVENUE = "revenue"
+MEMBER_SHAPE = "with a name and a list of tags"
 
 
 @dataclass(frozen=True)
@@ -36,7 +37,7 @@ def propose_breakdown(
     subject: str,
     ticker: str,
     name: str,
-    members: Sequence[Mapping],
+    members: object,
     fiscal_year_from: int | None = None,
     fiscal_year_to: int | None = None,
 ) -> BreakdownResult:
@@ -44,9 +45,10 @@ def propose_breakdown(
         subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
     except InvalidTicker as error:
         return _rejected([str(error)])
-    breakdown = Breakdown(name, REVENUE, tuple(
-        BreakdownMember(member.get("name") or "", tuple(member.get("tags") or ())) for member in members
-    ), fiscal_year_from, fiscal_year_to)
+    shaped, misshapen = _members(members)
+    if misshapen:
+        return _rejected(misshapen)
+    breakdown = Breakdown(name, REVENUE, shaped, fiscal_year_from, fiscal_year_to)
     malformed = _malformed(breakdown)
     if malformed:
         return _rejected(malformed)
@@ -89,6 +91,28 @@ def _rejected(reasons: list[str], labels: dict[str, str] | None = None) -> Break
 
 def _years(years: Iterable[int]) -> str:
     return ", ".join(str(year) for year in sorted(years))
+
+
+def _members(members: object) -> tuple[tuple[BreakdownMember, ...], list[str]]:
+    if not isinstance(members, Sequence) or isinstance(members, str):
+        return (), [f"members must be a list of objects, each {MEMBER_SHAPE}"]
+    shaped, reasons = [], []
+    for position, member in enumerate(members, start=1):
+        if not isinstance(member, Mapping):
+            reasons.append(f"member {position} must be an object {MEMBER_SHAPE}")
+            continue
+        name, tags = member.get("name") or "", member.get("tags") or ()
+        if not isinstance(name, str):
+            reasons.append(f"member {position}'s name must be text")
+            continue
+        called = name or f"member {position}"
+        if isinstance(tags, str):
+            reasons.append(f"{called}'s tags must be a list of text, not one piece of text")
+        elif not isinstance(tags, Sequence) or not all(isinstance(tag, str) for tag in tags):
+            reasons.append(f"{called}'s tags must be a list of text")
+        else:
+            shaped.append(BreakdownMember(name, tuple(tags)))
+    return tuple(shaped), reasons
 
 
 def _malformed(breakdown: Breakdown) -> list[str]:

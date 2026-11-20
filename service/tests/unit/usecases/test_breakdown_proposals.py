@@ -113,6 +113,23 @@ def test_a_malformed_proposal_is_refused_with_every_reason(collected_mini):
     assert rows(collected_mini, "breakdowns") == []
 
 
+@pytest.mark.parametrize("members, reasons", [
+    ("North", ["members must be a list of objects, each with a name and a list of tags"]),
+    ({"name": "North", "tags": ["mini:NorthMember"]},
+     ["members must be a list of objects, each with a name and a list of tags"]),
+    (["North", SOUTH], ["member 1 must be an object with a name and a list of tags"]),
+    ([{"name": "North", "tags": "mini:NorthMember"}, SOUTH],
+     ["North's tags must be a list of text, not one piece of text"]),
+    ([{"name": "North", "tags": {"axis": "mini:NorthMember"}}, SOUTH], ["North's tags must be a list of text"]),
+    ([{"name": "North", "tags": ["mini:NorthMember", 7]}, SOUTH], ["North's tags must be a list of text"]),
+    ([{"name": ["North"], "tags": ["mini:NorthMember"]}, SOUTH], ["member 1's name must be text"]),
+])
+def test_a_member_of_the_wrong_shape_is_refused_with_a_sentence(collected_mini, members, reasons):
+    assert propose(collected_mini, members=members, fiscal_year_from=2025) == BreakdownResult(
+        False, reasons, {}, {})
+    assert rows(collected_mini, "breakdowns") == []
+
+
 def test_a_breakdown_with_no_members_is_refused(collected_mini):
     assert propose(collected_mini, members=[]) == BreakdownResult(
         False, ["a breakdown needs at least one member"], {}, {})

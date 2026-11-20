@@ -18,6 +18,7 @@ from research_data.config import PLACEHOLDER_USER_AGENT
 from research_data.interfaces.http_api import build_app
 from research_data.interfaces.mcp_server import build_server
 from research_data.interfaces.serial import use_case_lock
+from research_data.fetch.web_source import WebPage
 from research_data.usecases import prices, read
 
 DOCUMENT = "tickers/MINI/.raw/documents/MINI/press-release-2025-12-31.md"
@@ -36,7 +37,17 @@ ROUTES = {
     ("post", "/subjects/{subject}/companies/{ticker}/not-reported"),
     ("post", "/subjects/{subject}/companies/{ticker}/text-figures"),
     ("get", "/subjects/{subject}/tables/{table}"),
+    ("post", "/subjects/{subject}/companies/{ticker}/breakdowns"),
+    ("get", "/subjects/{subject}/report-tables/{table}"),
+    ("post", "/subjects/{subject}/reports/place"),
+    ("post", "/subjects/{subject}/reports/check"),
+    ("post", "/subjects/{subject}/companies/{ticker}/web-documents"),
+    ("post", "/index"),
 }
+REPORT = "tickers/MINI/financials.md"
+WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
+CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
+NORTH_SOUTH = [{"name": "North", "tags": ["mini:NorthMember"]}, {"name": "South", "tags": ["mini:SouthMember"]}]
 
 
 @pytest.fixture
@@ -314,7 +325,7 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
     bodies = [operation["requestBody"]["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]
               for operations in document["paths"].values() for operation in operations.values()
               if "requestBody" in operation]
-    assert len(bodies) == 3
+    assert len(bodies) == 7
     for body in bodies:
         for field, schema in document["components"]["schemas"][body]["properties"].items():
             assert schema.get("description", "").strip(), f"{body}.{field}"
@@ -479,3 +490,110 @@ def test_a_text_figure_for_a_file_that_is_not_a_research_database_matches_the_mc
     assert mcp_call(context_mini, "record_text_figure", {"subject": "MINI", "ticker": "MINI", **figure}) == (
         NOT_A_DATABASE)
     assert mcp_call(context_mini, "read_data", {"subject": "MINI", "table": "income_statement"}) == NOT_A_DATABASE
+
+
+def write_report(context, prose="Operating margin was 71.3%."):
+    path = context.workspace / REPORT
+    path.write_text(f"# Financials\n\n{prose}\n\n<!-- table: income_statement -->\n\n<!-- end table -->\n")
+    return path
+
+
+def test_a_breakdown_is_proposed_and_matches_the_mcp_tool(collected_mini, collected_client):
+    proposal = {"name": "segments", "members": NORTH_SOUTH, "fiscal_year_from": 2025}
+    response = collected_client.post(f"{COMPANY}/breakdowns", json=proposal)
+    assert response.status_code == 200
+    assert response.json() == {"accepted": True, "reasons": [], "values": {"2025": {"North": 700.0, "South": 300.0}},
+                               "labels": {"North": "North", "South": "South"}}
+    assert response.json() == mcp_call(collected_mini, "propose_breakdown",
+                                       {"subject": "MINI", "ticker": "MINI", **proposal})
+
+
+@pytest.mark.parametrize("members, reason", [
+    ([{"name": "North", "tags": "mini:NorthMember"}], "North's tags must be a list of text, not one piece of text"),
+    (["North"], "member 1 must be an object with a name and a list of tags"),
+    ("North", "members must be a list of objects, each with a name and a list of tags"),
+])
+def test_a_member_of_the_wrong_shape_is_a_200_refusal_with_a_sentence(collected_client, members, reason):
+    response = collected_client.post(f"{COMPANY}/breakdowns", json={"name": "segments", "members": members})
+    assert response.status_code == 200
+    assert response.json() == {"accepted": False, "reasons": [reason], "values": {}, "labels": {}}
+
+
+def test_a_report_table_is_read_and_matches_the_mcp_tool(collected_mini, collected_client):
+    response = collected_client.get("/subjects/MINI/report-tables/income_statement")
+    assert response.status_code == 200
+    assert response.json()["markdown"].startswith("**Income statement (")
+    assert response.json() == mcp_call(collected_mini, "read_table", {"subject": "MINI", "table": "income_statement"})
+
+
+def test_a_report_table_takes_its_argument_from_the_query(collected_mini, collected_client):
+    quarters = read.read_data(collected_mini, subject="MINI", table="quarters")
+    year, number = max((q["fiscal_year"], q["fiscal_quarter"]) for q in quarters if q["period_type"] == "Q")
+    response = collected_client.get("/subjects/MINI/report-tables/quarter_results",
+                                    params={"argument": f"FY{year}Q{number}"})
+    assert response.status_code == 200
+    assert response.json() == mcp_call(collected_mini, "read_table", {
+        "subject": "MINI", "table": f"quarter_results FY{year}Q{number}"})
+
+
+@pytest.mark.parametrize("path, error", [
+    ("/subjects/MINI/report-tables/nonsense", "nonsense is not a report table; use one of income_statement"),
+    ("/subjects/MINI/report-tables/quarter_results", "quarter_results needs a quarter"),
+    ("/subjects/MINI/report-tables/income_statement?argument=FY2025", "income_statement takes no argument"),
+])
+def test_a_report_table_that_cannot_be_built_is_a_400(collected_client, path, error):
+    response = collected_client.get(path)
+    assert response.status_code == 400 and response.json()["error"].startswith(error)
+
+
+def test_a_report_is_placed_and_checked_like_the_mcp_tools(collected_mini, collected_client):
+    path = write_report(collected_mini)
+    placed = collected_client.post("/subjects/MINI/reports/place", json={"report": REPORT})
+    assert placed.status_code == 200
+    assert placed.json() == {"report": REPORT, "placed": ["income_statement"], "changed": ["income_statement"],
+                             "problems": []}
+    before = path.read_bytes()
+    checked = collected_client.post("/subjects/MINI/reports/check", json={"report": REPORT})
+    assert checked.status_code == 200
+    assert checked.json() == {"report": REPORT, "status": "fail", "findings": [
+        {"line": 3, "text": "71.3%", "problem": "not in a built table and not recorded from text"}]}
+    assert checked.json() == mcp_call(collected_mini, "check_report", {"subject": "MINI", "report": REPORT})
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("operation", ["place", "check"])
+def test_a_report_outside_the_tickers_folder_is_a_400(collected_client, operation):
+    response = collected_client.post(f"/subjects/MINI/reports/{operation}", json={"report": "notes/x.md"})
+    assert response.status_code == 400
+    assert response.json() == {"error": "report must lie under tickers/MINI/, not notes/x.md"}
+
+
+def test_a_web_document_is_saved_and_matches_the_mcp_tool(context_mini, client):
+    context_mini.web.pages[WEB_ADDRESS] = WebPage(WEB_ADDRESS, "text/html", CALL.encode())
+    page = {"url": WEB_ADDRESS, "name": "q4-2025-call"}
+    response = client.post(f"{COMPANY}/web-documents", json=page)
+    assert response.status_code == 200
+    assert response.json() == {"saved": True, "reason": None,
+                               "path": "tickers/MINI/.raw/documents/MINI/web/q4-2025-call.md", "words": 100}
+    assert response.json() == mcp_call(context_mini, "save_web_document", {"subject": "MINI", "ticker": "MINI",
+                                                                           **page})
+
+
+def test_a_web_document_that_cannot_be_fetched_is_a_200_refusal(client):
+    response = client.post(f"{COMPANY}/web-documents", json={"url": "https://investor.mini.example.com/gone",
+                                                              "name": "gone"})
+    assert response.status_code == 200
+    assert response.json() == {"saved": False, "reason": "the site answered 404", "path": None, "words": 0}
+
+
+def test_the_index_is_rebuilt_and_matches_the_mcp_tool(collected_mini, collected_client):
+    response = collected_client.post("/index")
+    assert response.status_code == 200
+    assert response.json() == {"tickers": ["MINI"], "written": ["tickers.json", "INDEX.md"], "skipped": []}
+    assert mcp_call(collected_mini, "update_index", {}) == {"tickers": ["MINI"], "written": [], "skipped": []}
+
+
+def test_an_index_request_from_another_website_is_a_403_and_writes_nothing(collected_mini, collected_client):
+    response = collected_client.post("/index", headers={"Origin": "https://evil.example"})
+    assert response.status_code == 403
+    assert not (collected_mini.workspace / "tickers.json").exists()

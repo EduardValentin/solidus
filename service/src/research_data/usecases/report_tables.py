@@ -5,7 +5,7 @@ from datetime import date
 from pathlib import Path
 
 from research_data.aggregate.citations import AMBIGUOUS, UNREADABLE, cited_figures, supports
-from research_data.aggregate.tables.catalogue import ReportData, build_table
+from research_data.aggregate.tables.catalogue import QUARTER_TABLE, TABLE_NAMES, ReportData, build_table
 from research_data.aggregate.tables.company import CompanyData
 from research_data.aggregate.tables.model import BuiltTable, Figure, render
 from research_data.aggregate.tables.placement import markers, outside_tables, with_tables
