@@ -15,6 +15,21 @@ def cited(text: str) -> CitedFigure:
     return figure
 
 
+def paragraph(*lines: str) -> list[CitedFigure]:
+    return cited_figures(list(enumerate(lines, start=1)))
+
+
+def named(figures: list[CitedFigure], text: str) -> CitedFigure:
+    [figure] = [figure for figure in figures if figure.text == text]
+    return figure
+
+
+def supported_by_any(figure: CitedFigure) -> bool:
+    return any(supports(Figure(float(figure.number) * factor, unit), figure)
+               for unit in ("USD", "USD per share", "shares", "count", "percent")
+               for factor in (1, 1_000, 1_000_000, 1_000_000_000))
+
+
 def test_a_figure_is_read_with_its_scale_and_precision():
     [cited] = cited_figures([(3, "Revenue was $46.4 billion in fiscal 2026.")])
 
@@ -38,15 +53,15 @@ def test_percent_per_share_and_scaled_figures_are_read():
     assert read("A plain $450 fee.") == [("$450", Decimal("450"), 0, 1, "currency")]
 
 
-def test_a_range_shares_the_scale_of_its_second_number():
-    assert read("Guidance is $1.5 to $2.0 billion.") == [
-        ("$1.5 to $2.0 billion", Decimal("1.5"), 1, 1_000_000_000, "currency"),
-        ("$2.0 billion", Decimal("2.0"), 1, 1_000_000_000, "currency")]
-    assert [figure[3] for figure in read("Guidance is $1.5-$2.0 billion.")] == [1_000_000_000] * 2
+def test_a_range_shares_its_percent_sign_and_never_its_scale_or_per_share_mark():
     assert [figure[4] for figure in read("Growth of 3% to 5%.")] == ["percent"] * 2
     assert read("Growth of 3 to 5%.") == [
         ("3 to 5%", Decimal("3"), 0, 1, "percent"), ("5%", Decimal("5"), 0, 1, "percent")]
-    assert [figure[4] for figure in read("Earnings of $1.50 to $1.60 per share.")] == ["per_share"] * 2
+    assert read("Guidance is $1.5 to $2.0 billion.") == [
+        ("$1.5", Decimal("1.5"), 1, None, "ambiguous"),
+        ("$2.0 billion", Decimal("2.0"), 1, 1_000_000_000, "currency")]
+    assert [figure[4] for figure in read("Guidance is $1.5-$2.0 billion.")] == ["ambiguous", "currency"]
+    assert [figure[4] for figure in read("Earnings of $1.50 to $1.60 per share.")] == ["currency", "per_share"]
 
 
 def test_a_year_before_a_range_word_is_not_a_cited_figure():
@@ -156,15 +171,16 @@ CUR, PCT, PS, SC, BAD, AMB = "currency", "percent", "per_share", "scaled", "unre
     (["Revenue was $46.4 milion."], [("$46.4 milion", None, BAD)]),
     (["Revenue was $46.4 bns."], [("$46.4 bns", None, BAD)]),
     (["A $5 milestone payment."], [("$5 milestone", None, BAD)]),
-    (["Guidance is between $1.5 and $2.0 billion."], [("$1.5 and $2.0 billion", B, CUR), ("$2.0 billion", B, CUR)]),
-    (["Guidance of $1.5—$2.0 billion."], [("$1.5—$2.0 billion", B, CUR), ("$2.0 billion", B, CUR)]),
+    (["Guidance is between $1.5 and $2.0 billion."], [("$1.5", None, AMB), ("$2.0 billion", B, CUR)]),
+    (["Guidance of $1.5—$2.0 billion."], [("$1.5", None, AMB), ("$2.0 billion", B, CUR)]),
     (["Guidance is $1.5, $1.8 and $2.0 billion."],
-     [("$1.5, $1.8 and $2.0 billion", B, CUR), ("$1.8 and $2.0 billion", B, CUR), ("$2.0 billion", B, CUR)]),
-    (["Guidance is $1.5 and $2.0 billion."], [("$1.5 and $2.0 billion", B, CUR), ("$2.0 billion", B, CUR)]),
-    (["Guidance is $1.5, $1.8, or $2.0 billion."], [("$1.5, $1.8, or $2.0 billion", B, CUR),
-                                                  ("$1.8, or $2.0 billion", B, CUR), ("$2.0 billion", B, CUR)]),
-    (["Guidance is $1.5 or $2.0 billion."], [("$1.5 or $2.0 billion", B, CUR), ("$2.0 billion", B, CUR)]),
-    (["From $1.5 to $2.0 bil."], [("$1.5 to $2.0 bil", None, BAD), ("$2.0 bil", None, BAD)]),
+     [("$1.5", None, AMB), ("$1.8", None, AMB), ("$2.0 billion", B, CUR)]),
+    (["Guidance is $1.5 and $2.0 billion."], [("$1.5", None, AMB), ("$2.0 billion", B, CUR)]),
+    (["Guidance is $1.5, $1.8, or $2.0 billion."],
+     [("$1.5", None, AMB), ("$1.8", None, AMB), ("$2.0 billion", B, CUR)]),
+    (["Guidance is $1.5 or $2.0 billion."], [("$1.5", None, AMB), ("$2.0 billion", B, CUR)]),
+    (["From $1.5 to $2.0 bil."], [("$1.5", None, AMB), ("$2.0 bil", None, BAD)]),
+    (["Volumes of between 5 and 8 million units."], [("5", None, AMB), ("8 million", M, SC)]),
     (["Growth of 3, 4 and 5% by segment."], [("3, 4 and 5%", 1, PCT), ("4 and 5%", 1, PCT), ("5%", 1, PCT)]),
     (["EPS of $1.50 and revenue of $2.0 billion."], [("$1.50", 1, CUR), ("$2.0 billion", B, CUR)]),
     (["Margin rose from 40% in 2025 to 43%."], [("40%", 1, PCT), ("43%", 1, PCT)]),
@@ -180,25 +196,27 @@ CUR, PCT, PS, SC, BAD, AMB = "currency", "percent", "per_share", "scaled", "unre
     (["Buybacks (5 million shares) continued."], [("5 million", M, SC)]),
     (["Margin rose 3.5 per cent."], [("3.5 per cent", 1, PCT)]),
     (["Revenue was $46.4", "billion in fiscal 2026."], [("$46.4 billion", B, CUR)]),
-    (["Guidance is $1.5 and", "$2.0 billion for the year."], [("$1.5 and $2.0 billion", B, CUR), ("$2.0 billion", B, CUR)]),
+    (["Guidance is $1.5 and", "$2.0 billion for the year."], [("$1.5", None, AMB), ("$2.0 billion", B, CUR)]),
+    (["Gross margin held at 43", "% of revenue."], [("43 %", 1, PCT)]),
+    (["It paid $0.52", "per share in dividends."], [("$0.52 per share", 1, PS)]),
     (["Revenue was $46.4", "", "billion is a word."], [("$46.4", 1, CUR)]),
     (["Revenue was $46.4", "# billion"], [("$46.4", 1, CUR)]),
     (["Revenue was $46.4", "- billion of it came later."], [("$46.4", 1, CUR)]),
     (["Revenue was $46.4", "| billion |"], [("$46.4", 1, CUR)]),
     (["The stock closed at $150 — $46 billion market cap."], [("$150", 1, CUR), ("$46 billion", B, CUR)]),
-    (["The stock closed at $150 – $46 billion market cap."], [("$150 – $46 billion", B, CUR), ("$46 billion", B, CUR)]),
+    (["The stock closed at $150 – $46 billion market cap."], [("$150", None, AMB), ("$46 billion", B, CUR)]),
     (["FY2026 guidance: revenue of $46 – $48 billion and EPS of $2.10 – $2.30."],
-     [("$46 – $48 billion", B, CUR), ("$48 billion", B, CUR), ("$2.10", 1, CUR), ("$2.30", 1, CUR)]),
+     [("$46", None, AMB), ("$48 billion", B, CUR), ("$2.10", 1, CUR), ("$2.30", 1, CUR)]),
     (["The board approved a dividend; revenue was $46 – $48 billion."],
-     [("$46 – $48 billion", B, CUR), ("$48 billion", B, CUR)]),
+     [("$46", None, AMB), ("$48 billion", B, CUR)]),
     (["Margin 40 – 43%"], [("40 – 43%", 1, PCT), ("43%", 1, PCT)]),
-    (["Shares: 1,481 – 1,500 million"], [("1,481 – 1,500 million", M, SC), ("1,500 million", M, SC)]),
+    (["Shares: 1,481 – 1,500 million"], [("1,481", None, AMB), ("1,500 million", M, SC)]),
     (["Margin 40 \u2212 43%"], [("40 - 43%", 1, PCT), ("43%", 1, PCT)]),
     (["Margin 40\u221243%"], [("40-43%", 1, PCT), ("43%", 1, PCT)]),
     (["Margin 40 \u2011 43%"], [("40 - 43%", 1, PCT), ("43%", 1, PCT)]),
     (["Margin 40\u201043%"], [("40-43%", 1, PCT), ("43%", 1, PCT)]),
-    (["Guidance of $1.5\u2212$2.0 billion."], [("$1.5-$2.0 billion", B, CUR), ("$2.0 billion", B, CUR)]),
-    (["Guidance of $1.5 - $2.0 billion."], [("$1.5 - $2.0 billion", B, CUR), ("$2.0 billion", B, CUR)]),
+    (["Guidance of $1.5\u2212$2.0 billion."], [("$1.5", None, AMB), ("$2.0 billion", B, CUR)]),
+    (["Guidance of $1.5 - $2.0 billion."], [("$1.5", None, AMB), ("$2.0 billion", B, CUR)]),
     (["Guidance of $1.5 — $2.0 billion."], [("$1.5", 1, CUR), ("$2.0 billion", B, CUR)]),
     (["| FY2025 | $46.4 | $8.2 | $2.10 |"], [("$46.4", 1, CUR), ("$8.2", 1, CUR), ("$2.10", 1, CUR)]),
     (["Revenue (in billions): $46.4 and EPS: $2.10"], [("$46.4", 1, CUR), ("$2.10", 1, CUR)]),
@@ -225,19 +243,69 @@ CUR, PCT, PS, SC, BAD, AMB = "currency", "percent", "per_share", "scaled", "unre
     (["Diluted EPS was $2.10, or $8.2 billion in net income."], [("$2.10", None, AMB), ("$8.2 billion", B, CUR)]),
     (["Diluted EPS was $2.10–$8.2 billion."], [("$2.10", None, AMB), ("$8.2 billion", B, CUR)]),
     (["EPS guidance: $2.05, $2.10 and $8.2 billion."],
-     [("$2.05, $2.10", None, AMB), ("$2.10", None, AMB), ("$8.2 billion", B, CUR)]),
-    (["Revenue was $1.25 and $1.31 billion."], [("$1.25 and $1.31 billion", B, CUR), ("$1.31 billion", B, CUR)]),
+     [("$2.05", None, AMB), ("$2.10", None, AMB), ("$8.2 billion", B, CUR)]),
+    (["Revenue was $1.25 and $1.31 billion."], [("$1.25", None, AMB), ("$1.31 billion", B, CUR)]),
+    (["For FY2025, diluted EPS and free cash flow were", "$2.10 and $8.2B, respectively, both records."],
+     [("$2.10", None, AMB), ("$8.2B", B, CUR)]),
+    (["Diluted EPS and FCF were $2.10 vs. $1.95 and $8.2B vs. $7.1B."],
+     [("$2.10", 1, CUR), ("$1.95", None, AMB), ("$8.2B", B, CUR), ("$7.1B", B, CUR)]),
+    (["EPS (excl. one-offs) was $2.10, and $8.2 billion went to buybacks."],
+     [("$2.10", None, AMB), ("$8.2 billion", B, CUR)]),
+    (["Earnings per common share were $2.10."], [("$2.10", 1, CUR)]),
+    (["It earned $2.10 per common share and paid $0.52 per ordinary share."],
+     [("$2.10 per common share", 1, PS), ("$0.52 per ordinary share", 1, PS)]),
+    (["Diluted EPS for the year was", "$2.10."], [("$2.10", 1, CUR)]),
     (["EPS rose from $1.90 to $2.10."], [("$1.90", 1, CUR), ("$2.10", 1, CUR)]),
     (["Revenue was $1.25 and $1.31 billion and EPS was $2.10."],
      [("$1.25", None, AMB), ("$1.31 billion", B, CUR), ("$2.10", 1, CUR)]),
     (["EPS of $2.10–2.30"], [("$2.10", 1, CUR), ("2.30", 1, CUR)]),
     (["EPS of $2.10 to 2.30 and then 2.50."], [("$2.10", 1, CUR), ("2.30", 1, CUR)]),
-    (["Revenue of $46 to 48 billion."], [("$46 to 48 billion", B, CUR), ("48 billion", B, SC)]),
-    (["Revenue of $1.5-2.0 billion."], [("$1.5-2.0 billion", B, CUR), ("2.0 billion", B, SC)]),
+    (["Revenue of $46 to 48 billion."], [("$46", None, AMB), ("48 billion", B, CUR)]),
+    (["Revenue of $1.5-2.0 billion."], [("$1.5", None, AMB), ("2.0 billion", B, CUR)]),
+    (["Revenue of $46 to 48 bil."], [("$46", None, AMB), ("48 bil", None, BAD)]),
     (["Revenue was $46 billion in 2025–2026."], [("$46 billion", B, CUR)]),
     (["Revenue rose $46 billion to 2026 levels."], [("$46 billion", B, CUR)]),
     (["Revenue was $5**3 billion."], [("$5", 1, CUR), ("3 billion", B, SC)]),
     (["Revenue was $5_3 billion."], [("$5", 1, CUR)]),
+    (["Revenue was $46.4 _billion_."], [("$46.4 billion", B, CUR)]),
+    (["Net income of **$8.2** billion; EPS of **$2.10**; margin of **17.7**%."],
+     [("$8.2 billion", B, CUR), ("$2.10", 1, CUR), ("17.7%", 1, PCT)]),
+    (["A 5-percent stake cost $1.2-billion."], [("5-percent", 1, PCT), ("$1.2-billion", B, CUR)]),
+    (["Net loss was $(1.2) billion, or $(0.85) per share, versus net income of $0.4 billion."],
+     [("$(1.2) billion", B, CUR), ("$(0.85) per share", 1, PS), ("$0.4 billion", B, CUR)]),
+    (["Segments: Cloud $21.3B (+18%), Devices $14.9B (-3%)."],
+     [("$21.3B", B, CUR), ("18%", 1, PCT), ("$14.9B", B, CUR), ("3%", 1, PCT)]),
+    (["Dividends were $2.50 B in total, or $0.52 a share."], [("$2.50 B", None, BAD), ("$0.52 a share", 1, PS)]),
+    (["Revenue was $41.9, $44.1 and $46.4bn over three years; EPS was $1.80, $1.95 and $2.10."],
+     [("$41.9", None, AMB), ("$44.1", None, AMB), ("$46.4bn", B, CUR),
+      ("$1.80", 1, CUR), ("$1.95", 1, CUR), ("$2.10", 1, CUR)]),
+    (["Shares outstanding fell from 1,512 to 1,481 million, a 2.1% drop."],
+     [("1,512", None, AMB), ("1,481 million", M, SC), ("2.1%", 1, PCT)]),
+    (["The company guided FY2026 revenue to $48–50 billion and EPS to $2.30–2.45."],
+     [("$48", None, AMB), ("50 billion", B, CUR), ("$2.30", 1, CUR), ("2.45", 1, CUR)]),
+    (["EPS of $2.10–2.30 and $8.2 billion of buybacks."],
+     [("$2.10", None, AMB), ("2.30", None, AMB), ("$8.2 billion", B, CUR)]),
+    (["Revenue of $5-6 billion and a margin of 40-45%, with EPS of $2-$3."],
+     [("$5", None, AMB), ("6 billion", B, CUR), ("40-45%", 1, PCT), ("45%", 1, PCT), ("$2", 1, CUR), ("$3", 1, CUR)]),
+    (["Analysts expect EPS of $2.30/share on revenue of ~$48bn (range: $47.5–$48.6bn)."],
+     [("$2.30", 1, CUR), ("$48bn", B, CUR), ("$47.5", None, AMB), ("$48.6bn", B, CUR)]),
+    (["Between $2.05 and $2.15 per share, or $8.0 and $8.4 billion."],
+     [("$2.05", 1, CUR), ("$2.15 per share", 1, PS), ("$8.0", None, AMB), ("$8.4 billion", B, CUR)]),
+    (["EPS: $2.10 (2024: $1.95) - $8.2 billion returned"],
+     [("$2.10", 1, CUR), ("$1.95", 1, CUR), ("$8.2 billion", B, CUR)]),
+    (["Revenue rose to $46.4 billion from 44.1, and EPS to $2.10 from 1.95."],
+     [("$46.4 billion", B, CUR), ("$2.10", 1, CUR)]),
+    (["Revenue of $46.4 billion to 48 billion; EPS $2.10 per share to 2.30."],
+     [("$46.4 billion", B, CUR), ("48 billion", B, SC), ("$2.10 per share", 1, PS)]),
+    (["On March 3, 2025, $5 billion of notes were issued at 4.5%."], [("$5 billion", B, CUR), ("4.5%", 1, PCT)]),
+    (["Management expects margins of 42", "to 44% and revenue growth of 8 to", "10 percent next year."],
+     [("42 to 44%", 1, PCT), ("44%", 1, PCT), ("8 to 10 percent", 1, PCT), ("10 percent", 1, PCT)]),
+    (["> Diluted EPS came in at", "> $2.10, with revenue of $46.40", "> billion."],
+     [("$2.10", 1, CUR), ("$46.40 billion", B, CUR)]),
+    (["- Revenue: $46.4", "  billion", "- EPS: $2.10", "- Dividend: $0.52/share"],
+     [("$46.4 billion", B, CUR), ("$2.10", 1, CUR), ("$0.52", 1, CUR)]),
+    (["| Segment | Revenue |", "|---|---|", "| Cloud | $21.3B |", "Total revenue was $46.40", "billion."],
+     [("$21.3B", B, CUR), ("$46.40 billion", B, CUR)]),
 ])
 def test_every_way_a_figure_is_written_is_read_as_stated(lines, expected):
     figures = cited_figures(list(enumerate(lines, start=1)))
@@ -253,15 +321,101 @@ def test_a_line_after_a_gap_in_the_numbering_is_not_a_continuation():
     assert [f.scale for f in cited_figures([(4, "Revenue was $46.4"), (9, "billion in fiscal 2026.")])] == [1]
 
 
+def test_each_figure_of_a_wrapped_paragraph_carries_the_line_it_starts_on():
+    figures = cited_figures([(7, "Revenue was $46.4 billion and gross margin"), (8, "was 42.9%, while diluted EPS"),
+                             (9, "was $2.10.")])
+
+    assert [(figure.line, figure.text) for figure in figures] == [(7, "$46.4 billion"), (8, "42.9%"), (9, "$2.10")]
+
+
+def test_an_amount_before_a_scaled_one_on_the_next_line_is_never_supported():
+    first, second = paragraph("For FY2025, diluted EPS and free cash flow were",
+                              "$2.10 and $8.2B, respectively, both records.")
+
+    assert (first.line, first.kind, second.line) == (2, "ambiguous", 2)
+    assert not supported_by_any(first)
+    assert supports(Figure(8_200_000_000.0, "USD"), second)
+
+
+def test_per_share_wording_on_one_line_counts_for_a_figure_on_the_next():
+    [figure] = paragraph("Diluted EPS for the year was", "$2.10.")
+
+    assert figure.line == 2
+    assert supports(Figure(2.1, "USD per share"), figure)
+
+
+@pytest.mark.parametrize("lines", [
+    ["Diluted EPS rose.", "", "The price was $2.10."],
+    ["# Diluted EPS", "The price was $2.10."],
+    ["- Diluted EPS rose", "- The price was $2.10."],
+    ["| Diluted EPS |", "The price was $2.10."],
+    ["Diluted EPS rose", "===", "The price was $2.10."],
+    ["Diluted EPS rose. The price", "was $2.10."],
+])
+def test_per_share_wording_in_another_paragraph_or_sentence_does_not_count(lines):
+    [figure] = paragraph(*lines)
+
+    assert not supports(Figure(2.1, "USD per share"), figure)
+    assert supports(Figure(2.1, "USD"), figure)
+
+
+def test_a_list_item_owns_its_continuation_lines():
+    figures = paragraph("- Diluted EPS for the year", "  was $2.10 against", "- revenue of $46.4", "  billion.")
+
+    assert [(figure.line, figure.text, figure.scale) for figure in figures] == [
+        (2, "$2.10", 1), (3, "$46.4 billion", 1_000_000_000)]
+    assert supports(Figure(2.1, "USD per share"), figures[0])
+
+
+def test_a_quoted_paragraph_is_read_as_a_paragraph():
+    figures = paragraph("> Revenue was $2.10", "> billion and EPS rose.")
+
+    assert [(figure.text, figure.scale) for figure in figures] == [("$2.10 billion", 1_000_000_000)]
+
+
+@pytest.mark.parametrize("text", [
+    "Diluted EPS was $2.10 vs. $1.95 a year ago.",
+    "EPS (excl. one-offs) was $2.10.",
+    "EPS (incl. a gain of 3%) was $2.10.",
+    "Diluted EPS rose 12% to $2.10!",
+])
+def test_an_abbreviation_does_not_end_the_sentence(text):
+    assert supports(Figure(2.1, "USD per share"), named(cited_figures([(1, text)]), "$2.10"))
+
+
+def test_the_amounts_of_a_comparison_are_each_read_by_their_own_marks():
+    figures = cited_figures([(1, "Diluted EPS and FCF were $2.10 vs. $1.95 and $8.2B vs. $7.1B.")])
+
+    assert supports(Figure(2.1, "USD per share"), named(figures, "$2.10"))
+    assert not supported_by_any(named(figures, "$1.95"))
+    assert supports(Figure(8_200_000_000.0, "USD"), named(figures, "$8.2B"))
+    assert not supports(Figure(8.2, "USD per share"), named(figures, "$8.2B"))
+    assert supports(Figure(7_100_000_000.0, "USD"), named(figures, "$7.1B"))
+
+
+def test_an_amount_before_a_comma_and_a_scaled_amount_is_never_supported():
+    first, _ = cited_figures([(1, "EPS (excl. one-offs) was $2.10, and $8.2 billion went to buybacks.")])
+
+    assert first.kind == "ambiguous" and not supported_by_any(first)
+
+
+def test_an_amount_after_an_amount_with_a_scale_is_not_joined_to_it():
+    assert read("Revenue rose from $46 billion to 48 this year.") == [
+        ("$46 billion", Decimal("46"), 0, 1_000_000_000, "currency")]
+
+
+def test_an_amount_before_a_percentage_keeps_its_own_reading():
+    assert read("Diluted EPS was $2.10, 12% higher.") == [
+        ("$2.10", Decimal("2.10"), 2, 1, "currency"), ("12%", Decimal("12"), 0, 1, "percent")]
+
+
 @pytest.mark.parametrize("text", [
     "Revenue of $46.4 bil.", "A $3 thou fee.", "A $5 b deal.", "Revenue was $46.4 billon.", "Revenue was $46.4 bns.",
 ])
 def test_a_currency_figure_whose_scale_cannot_be_read_is_never_supported(text):
     [figure] = cited_figures([(1, text)])
 
-    assert not any(supports(Figure(float(figure.number) * factor, unit), figure)
-                   for unit in ("USD", "USD per share", "shares", "count", "percent")
-                   for factor in (1, 1_000, 1_000_000, 1_000_000_000))
+    assert not supported_by_any(figure)
 
 
 def test_an_ordinary_word_after_a_currency_figure_leaves_it_in_dollars():
@@ -316,8 +470,67 @@ def test_a_row_of_an_analysts_table_takes_its_per_share_context_from_the_header(
     assert (second.line, supports(EPS, second)) == (8, False)
 
 
-def test_a_figure_with_a_scale_is_unaffected_by_the_per_share_rule():
-    assert supports(Figure(46_400_000_000.0, "USD"), cited("Revenue was $46.4 billion."))
+def test_a_row_of_an_analysts_table_takes_its_per_share_context_from_its_own_label_too():
+    figures = paragraph("| Metric | FY2024 | FY2025 |", "| --- | --- | --- |",
+                        "| Revenue ($B) | $44.10 | $46.40 |", "| Diluted EPS | $1.95 | $2.10 |")
+
+    assert [(f.line, f.text, supports(Figure(float(f.number), "USD per share"), f)) for f in figures] == [
+        (3, "$44.10", False), (3, "$46.40", False), (4, "$1.95", True), (4, "$2.10", True)]
+
+
+def test_a_sentence_ends_only_before_an_uppercase_letter():
+    after_a_capital = cited("Diluted EPS was strong. The closing price was $46.40.")
+    after_a_currency_sign = cited("Diluted EPS was strong. $46.40 was the closing price.")
+
+    assert not after_a_capital.per_share_sentence
+    assert after_a_currency_sign.per_share_sentence
+
+
+def test_a_currency_amount_with_a_scale_is_supported_by_a_dollar_figure_only():
+    for text, value in (("Dividends were $46.40 billion.", 46_400_000_000.0), ("EPS: $46.40K.", 46_400.0)):
+        figure = cited(text)
+
+        assert figure.per_share_sentence
+        assert supports(Figure(value, "USD"), figure)
+        assert not any(supports(Figure(value, unit), figure)
+                       for unit in ("USD per share", "shares", "count", "percent"))
+
+
+def test_a_scaled_figure_with_no_currency_sign_is_supported_by_dollars_shares_and_counts():
+    figure = cited("EPS rose on 46.40 million of them.")
+
+    assert all(supports(Figure(46_400_000.0, unit), figure) for unit in ("USD", "shares", "count"))
+    assert not any(supports(Figure(46_400_000.0, unit), figure) for unit in ("USD per share", "percent"))
+
+
+def test_a_percentage_and_a_per_share_figure_are_each_supported_in_their_own_unit_only():
+    percent, per_share = cited("EPS margin of 2.10%."), cited("It earned $2.10 per ordinary share.")
+
+    assert [unit for unit in ("USD", "USD per share", "shares", "count", "percent")
+            if supports(Figure(2.1, unit), percent)] == ["percent"]
+    assert [unit for unit in ("USD", "USD per share", "shares", "count", "percent")
+            if supports(Figure(2.1, unit), per_share)] == ["USD per share"]
+
+
+@pytest.mark.parametrize("wording", [
+    "per share", "per diluted share", "per basic share", "per common share", "per ordinary share",
+    "EPS", "dividend", "dividends", "Per Share", "eps", "DIVIDENDS",
+])
+def test_each_per_share_wording_makes_a_sentence_about_per_share_amounts(wording):
+    assert supports(Figure(2.1, "USD per share"), cited(f"The {wording} line came to $2.10 this year."))
+
+
+@pytest.mark.parametrize("text", [
+    "Steps of $2.10 were taken.",
+    "A dividendless year closed at $2.10.",
+    "Its per-share-class fee was $2.10.",
+    "The shares rose $2.10.",
+])
+def test_per_share_wording_counts_only_as_whole_words(text):
+    figure = cited(text)
+
+    assert not supports(Figure(2.1, "USD per share"), figure)
+    assert supports(Figure(2.1, "USD"), figure)
 
 
 @pytest.mark.parametrize("text", [
@@ -351,11 +564,18 @@ def test_a_share_repurchase_does_not_make_a_sentence_about_per_share_amounts():
     assert not supports(Figure(2.1, "USD per share"), figure)
 
 
-def test_an_amount_that_could_be_per_share_or_scaled_is_never_supported():
-    first, _ = cited_figures([(1, "Diluted EPS was $2.10 and $8.2 billion was returned to shareholders.")])
+@pytest.mark.parametrize("text", [
+    "Diluted EPS was $2.10 and $8.2 billion was returned to shareholders.",
+    "Revenue was $2.10 and $8.2 billion.",
+    "Revenue was $2.1 – $8.2 billion.",
+    "Volumes were 2.10, 2.15 or 8.2 million units.",
+])
+def test_a_number_joined_to_a_later_number_with_a_scale_is_never_supported(text):
+    first, *_ = cited_figures([(1, text)])
 
-    assert not any(supports(Figure(value, unit), first)
-                   for value in (2.1, 2_100_000_000.0, 2_104_000_000.0) for unit in ("USD", "USD per share"))
+    assert (first.kind, first.scale) == ("ambiguous", None)
+    assert not supported_by_any(first)
+    assert not supports(Figure(2_104_000_000.0, "USD"), first)
 
 
 def test_amounts_to_the_cent_with_nothing_to_share_are_per_share_figures():

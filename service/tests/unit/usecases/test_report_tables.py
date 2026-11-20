@@ -418,3 +418,33 @@ def test_an_amount_that_could_be_per_share_or_scaled_is_reported(collected_mini,
     assert answer["findings"] == [
         {"line": 3, "text": "$2.10", "problem": 'write the scale or "per share" with this figure'},
         {"line": 3, "text": "$8.2 billion", "problem": "not in a built table and not recorded from text"}]
+
+
+def test_an_amount_joined_to_a_scaled_amount_on_a_wrapped_line_is_reported(collected_mini, mini_report):
+    report = placed_report(collected_mini, mini_report,
+                           "For FY2025, diluted EPS and free cash flow were\n"
+                           "$2.10 and $8.2B, respectively, both records.")
+    record_eps(collected_mini, 2.1)
+
+    answer = check_report(collected_mini, subject="MINI", report=report)
+
+    assert answer["findings"] == [
+        {"line": 4, "text": "$2.10", "problem": 'write the scale or "per share" with this figure'},
+        {"line": 4, "text": "$8.2B", "problem": "not in a built table and not recorded from text"}]
+
+
+def test_per_share_wording_on_the_line_before_a_wrapped_amount_lets_eps_back_it(collected_mini, mini_report):
+    report = placed_report(collected_mini, mini_report, "Diluted EPS for the year was\n$2.10.")
+    record_eps(collected_mini, 2.1)
+
+    assert check_report(collected_mini, subject="MINI", report=report)["status"] == "pass"
+
+
+def test_a_currency_amount_with_a_scale_is_not_backed_by_a_per_share_figure(collected_mini, mini_report):
+    report = placed_report(collected_mini, mini_report, "Dividends were $2.5 billion.")
+    record_eps(collected_mini, 2_500_000_000.0)
+
+    answer = check_report(collected_mini, subject="MINI", report=report)
+
+    assert answer["findings"] == [
+        {"line": 3, "text": "$2.5 billion", "problem": "not in a built table and not recorded from text"}]

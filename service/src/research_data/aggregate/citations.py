@@ -9,14 +9,13 @@ from research_data.domain.numbers import CURRENCY_SYMBOLS, MAGNITUDE, SCALE_TOKE
 CURRENCY, PER_SHARE, PERCENT, SCALED = "currency", "per_share", "percent", "scaled"
 UNREADABLE, AMBIGUOUS = "unreadable", "ambiguous"
 AGREEING_UNITS = {
-    CURRENCY: frozenset({"USD", "USD per share"}),
+    CURRENCY: frozenset({"USD"}),
     PER_SHARE: frozenset({"USD per share"}),
     PERCENT: frozenset({"percent"}),
     SCALED: frozenset({"USD", "shares", "count"}),
     UNREADABLE: frozenset(),
     AMBIGUOUS: frozenset(),
 }
-PLAIN_DOLLAR_UNITS = frozenset({"USD"})
 PER_SHARE_DECIMALS = 2
 TRILLION = 1_000_000_000_000
 SCALE_FACTORS = {**{token: SCALES[name] for token, name in SCALE_TOKENS.items()},
@@ -25,31 +24,41 @@ UNREADABLE_SCALE_STEMS = ("bil", "bn", "mil", "mn", "mm", "ml", "tril", "trn", "
 FRONT_MATTER_FENCE = "---"
 FRONT_MATTER_ENDS = ("---", "...")
 
+_BREAK, _HEADING, _TABLE_ROW, _LIST_ITEM, _PROSE = "break", "heading", "table row", "list item", "prose"
+_PERCENT_SIGN, _SCALE, _PER_SHARE_MARK, _UNREAD_SCALE = "percent sign", "scale", "per-share mark", "unread scale"
+
+_FENCE = re.compile(r" {0,3}(?P<fence>`{3,}|~{3,})")
+_QUOTE_MARKS = re.compile(r"^ {0,3}(?:> ?)+")
+_BLANK_OR_RULE = re.compile("[\\s=*_\u200b\u200c\u200d\ufeff\u00ad-]*")
+_LINE_ROLES = (
+    (_HEADING, re.compile(r"\s*#")),
+    (_TABLE_ROW, re.compile(r"\s*\|")),
+    (_LIST_ITEM, re.compile(r"\s*(?:[-*+]|\d+[.)])\s")),
+)
+_WEB_ADDRESS = re.compile(r"\b(?:https?://|www\.)\S+", re.IGNORECASE)
+_INVISIBLE = re.compile("[\u200b\u200c\u200d\ufeff\u00ad]")
+_AS_HYPHEN = str.maketrans({"\u2212": "-", "\u2010": "-", "\u2011": "-"})
+_EMPHASIS = re.compile(r"[*_]+")
+_WHITESPACE = re.compile(r"\s+")
+_SENTENCE_END = re.compile(r"[.!?] (?=\S)")
+_PER_SHARE_WORDS = re.compile(
+    r"\b(?:per (?:(?:diluted|basic|common|ordinary) )?share|eps|dividends?)\b", re.IGNORECASE)
+
 _CURRENCY = rf"[{re.escape(CURRENCY_SYMBOLS)}] ?"
 _SEPARATOR = r"(?: |[-‒–—])?"
 _END_OF_WORD = r"(?![^\W\d_¹²³⁰-⁹])"
 _NUMBER = re.compile(
     rf"(?P<currency>{_CURRENCY})?(?<![\w.])(?<!\d,)"
     rf"(?:\((?P<inner_currency>{_CURRENCY})?(?P<bracketed>{MAGNITUDE})\)|(?P<plain>{MAGNITUDE})(?!\d|[.,]\d))")
-_PERCENT = re.compile(r" ?%| per ?cent\b", re.IGNORECASE)
-_SCALE = re.compile(
+_YEAR = re.compile(r"(?:19|20)\d\d")
+_PERCENT = re.compile(r" ?%|[ -]?per ?cent\b", re.IGNORECASE)
+_SCALE_WORD = re.compile(
     rf"(?:{_SEPARATOR}(?P<spaced>{alternatives(t for t in SCALE_FACTORS if len(t) > 1)})"
     rf"|(?P<touching>{alternatives(t for t in SCALE_FACTORS if len(t) == 1)})){_END_OF_WORD}", re.IGNORECASE)
+_PER_SHARE = re.compile(r" (?:per|a) (?:(?:diluted|basic|common|ordinary) )?share\b", re.IGNORECASE)
 _WORD = re.compile(rf"{_SEPARATOR}(?P<word>[^\W\d_]+)")
-_PER_SHARE = re.compile(r" (?:per|a) (?:(?:diluted|basic) )?share\b", re.IGNORECASE)
 _JOINER = re.compile(r" ?, ?(?:(?:and|or) )?| (?:and|or|to) | ?[-–] ?|—", re.IGNORECASE)
 _RANGE_JOINER = re.compile(r" to | ?[-–] ?|—", re.IGNORECASE)
-_PER_SHARE_WORDS = re.compile(r"\b(?:per share|per diluted share|per basic share|eps|dividends?)\b",
-                              re.IGNORECASE)
-_SENTENCE_END = re.compile(r"[.!?](?= |$)")
-_YEAR = re.compile(r"(?:19|20)\d\d")
-_WEB_ADDRESS = re.compile(r"\b(?:https?://|www\.)\S+", re.IGNORECASE)
-_EMPHASIS = re.compile(r"\*+|_+")
-_AS_HYPHEN = str.maketrans({"\u2212": "-", "\u2010": "-", "\u2011": "-"})
-_INVISIBLE = re.compile("[\u200b\u200c\u200d\ufeff\u00ad]")
-_WHITESPACE = re.compile(r"\s+")
-_FENCE = re.compile(r" {0,3}(?P<fence>`{3,}|~{3,})")
-_NOT_A_PARAGRAPH_LINE = re.compile(r"\s*(?:$|\||#|(?:[-*+]|\d+[.)])(?:\s|$))")
 
 
 @dataclass(frozen=True)
@@ -63,54 +72,11 @@ class CitedFigure:
     per_share_sentence: bool = False
 
 
-@dataclass(frozen=True)
-class _Line:
-    number: int
-    text: str
-    continuation: str
-    table_header: str | None
-
-
-@dataclass(frozen=True)
-class _Marks:
-    end: int
-    percent: bool = False
-    per_share: bool = False
-    scale: int | None = None
-    unreadable: bool = False
-    ambiguous: bool = False
-
-
-@dataclass(frozen=True)
-class _Token:
-    start: int
-    digits: str
-    currency: bool
-    marks: _Marks
-
-    @property
-    def marked(self) -> bool:
-        return (self.marks.percent or self.marks.per_share or self.marks.unreadable or self.marks.ambiguous
-                or self.marks.scale is not None)
-
-    @property
-    def kind(self) -> str | None:
-        if self.marks.per_share:
-            return PER_SHARE
-        if self.marks.ambiguous:
-            return AMBIGUOUS
-        if self.currency:
-            return UNREADABLE if self.marks.unreadable else CURRENCY
-        if self.marks.percent:
-            return PERCENT
-        return SCALED if self.marks.scale is not None else None
-
-
 def cited_figures(lines: Iterable[tuple[int, str]]) -> list[CitedFigure]:
     numbered = list(lines)
     hidden = _front_matter(numbered)
     hidden |= _fenced_code(numbered, len(hidden))
-    return [figure for line in _prose_lines(numbered, hidden) for figure in _figures_in(line)]
+    return [figure for paragraph in _paragraphs(numbered, hidden) for figure in _figures_in(paragraph)]
 
 
 def supports(figure: Figure, cited: CitedFigure) -> bool:
@@ -121,118 +87,83 @@ def supports(figure: Figure, cited: CitedFigure) -> bool:
 
 
 def _agreeing_units(cited: CitedFigure) -> frozenset[str]:
-    if cited.kind == CURRENCY and cited.scale == 1 and not (
-            cited.per_share_sentence and cited.decimals == PER_SHARE_DECIMALS):
-        return PLAIN_DOLLAR_UNITS
+    if _may_be_a_per_share_amount(cited):
+        return AGREEING_UNITS[CURRENCY] | AGREEING_UNITS[PER_SHARE]
     return AGREEING_UNITS[cited.kind]
 
 
-def _prose_lines(numbered: list[tuple[int, str]], hidden: set[int]) -> list[_Line]:
-    prose = []
-    header: str | None = None
-    for index, (number, text) in enumerate(numbered):
-        if index in hidden:
-            header = None
-            continue
-        follows = index > 0 and index - 1 not in hidden and numbered[index - 1][0] == number - 1
-        is_row = text.lstrip().startswith("|")
-        header = (header if follows and header is not None else _normalised(text)) if is_row else None
-        prose.append(_Line(number, _normalised(text), _continuation(numbered, hidden, index), header))
-    return prose
+def _may_be_a_per_share_amount(cited: CitedFigure) -> bool:
+    return (cited.kind == CURRENCY and cited.scale == 1 and cited.decimals == PER_SHARE_DECIMALS
+            and cited.per_share_sentence)
 
 
-def _continuation(numbered: list[tuple[int, str]], hidden: set[int], index: int) -> str:
-    following = index + 1
-    if following >= len(numbered) or following in hidden or numbered[following][0] != numbered[index][0] + 1:
-        return ""
-    text = numbered[following][1]
-    return "" if _NOT_A_PARAGRAPH_LINE.match(text) else _normalised(text)
+@dataclass(frozen=True)
+class _Paragraph:
+    text: str
+    line_starts: tuple[tuple[int, int], ...]
+    table_header: str | None
+
+    def line_at(self, position: int) -> int:
+        return max(start for start in self.line_starts if start[0] <= position)[1]
+
+    def sentence_around(self, position: int) -> str:
+        if self.table_header is not None:
+            return f"{self.table_header} {self.text}"
+        starts = [0, *(end.end() for end in _SENTENCE_END.finditer(self.text) if self.text[end.end()].isupper())]
+        start = max(start for start in starts if start <= position)
+        stop = min((start for start in starts if start > position), default=len(self.text))
+        return self.text[start:stop]
 
 
-def _normalised(text: str) -> str:
-    visible = _INVISIBLE.sub("", _WEB_ADDRESS.sub(" ", text).translate(_AS_HYPHEN))
-    return _WHITESPACE.sub(" ", _EMPHASIS.sub(lambda mark: mark[0] if _joins_two_words(mark) else "", visible))
+@dataclass(frozen=True)
+class _Mark:
+    wording: str | None
+    end: int
+    scale: int | None = None
 
 
-def _joins_two_words(mark: re.Match) -> bool:
-    before = mark.string[mark.start() - 1:mark.start()]
-    after = mark.string[mark.end():mark.end() + 1]
-    joined = str.isdigit if mark[0][0] == "*" else str.isalnum
-    return before != "" and after != "" and joined(before) and joined(after)
+@dataclass(frozen=True)
+class _Number:
+    start: int
+    end: int
+    digits: str
+    currency: bool
+    mark: _Mark
+
+    @property
+    def kind(self) -> str | None:
+        if self.mark.wording == _PER_SHARE_MARK:
+            return PER_SHARE
+        if self.currency:
+            return UNREADABLE if self.mark.wording == _UNREAD_SCALE else CURRENCY
+        return {_PERCENT_SIGN: PERCENT, _SCALE: SCALED}.get(self.mark.wording)
+
+    @property
+    def has_a_scale(self) -> bool:
+        return self.mark.wording == _SCALE or self.kind == UNREADABLE
+
+    @property
+    def is_a_bare_year(self) -> bool:
+        return not self.currency and _YEAR.fullmatch(self.digits) is not None
+
+    @property
+    def decimals(self) -> int:
+        return len(self.digits.partition(".")[2])
 
 
-def _figures_in(line: _Line) -> list[CitedFigure]:
-    text = f"{line.text} {line.continuation}" if line.continuation else line.text
-    tokens = [_Token(match.start(), match["bracketed"] or match["plain"],
-                     match["currency"] is not None or match["inner_currency"] is not None,
-                     _marks(text, match.end(), match["currency"] is not None or match["inner_currency"] is not None))
-              for match in _NUMBER.finditer(text)]
-    for index in range(1, len(tokens)):
-        if _continues_a_range(tokens[index - 1], tokens[index], text):
-            tokens[index] = replace(tokens[index], currency=True)
-    for index in reversed(range(len(tokens) - 1)):
-        first, second = tokens[index], tokens[index + 1]
-        if not _joined(first, second, text):
-            continue
-        if _could_be_per_share(line, first, second):
-            tokens[index] = replace(first, marks=replace(first.marks, ambiguous=True))
-        else:
-            tokens[index] = replace(first, marks=second.marks)
-    return [CitedFigure(line.number, text[token.start:token.marks.end], magnitude(token.digits),
-                        _decimals(token), None if token.kind in (UNREADABLE, AMBIGUOUS) else token.marks.scale or 1,
-                        token.kind, _speaks_of_per_share_amounts(line, token.start))
-            for token in tokens if token.kind is not None and token.start < len(line.text)]
+@dataclass(frozen=True)
+class _Reading:
+    number: _Number
+    kind: str | None
+    end: int
 
+    @property
+    def leaves_a_joined_number_ambiguous(self) -> bool:
+        return self.kind == AMBIGUOUS or self.number.has_a_scale
 
-def _decimals(token: _Token) -> int:
-    return len(token.digits.partition(".")[2])
-
-
-def _continues_a_range(first: _Token, second: _Token, text: str) -> bool:
-    if not first.currency or second.currency or second.marked or _YEAR.fullmatch(second.digits):
-        return False
-    joiner = _RANGE_JOINER.match(text, first.marks.end)
-    return joiner is not None and joiner.end() == second.start
-
-
-def _could_be_per_share(line: _Line, first: _Token, second: _Token) -> bool:
-    return (first.currency and second.marks.scale is not None and _decimals(first) == PER_SHARE_DECIMALS
-            and _speaks_of_per_share_amounts(line, first.start))
-
-
-def _speaks_of_per_share_amounts(line: _Line, position: int) -> bool:
-    if line.table_header is not None:
-        return _PER_SHARE_WORDS.search(f"{line.table_header} {line.text}") is not None
-    ends = [end.end() for end in _SENTENCE_END.finditer(line.text)]
-    start = max((end for end in ends if end <= position), default=0)
-    stop = min((end for end in ends if end > position), default=len(line.text))
-    return _PER_SHARE_WORDS.search(line.text, start, stop) is not None
-
-
-def _marks(text: str, end: int, currency: bool) -> _Marks:
-    if percent := _PERCENT.match(text, end):
-        return _Marks(percent.end(), percent=True)
-    if scale := _SCALE.match(text, end):
-        return _Marks(scale.end(), scale=SCALE_FACTORS[(scale["spaced"] or scale["touching"]).lower()])
-    if per_share := _PER_SHARE.match(text, end):
-        return _Marks(per_share.end(), per_share=True)
-    if currency and (word := _WORD.match(text, end)) and _begins_like_a_scale(word["word"]):
-        return _Marks(word.end(), unreadable=True)
-    return _Marks(end)
-
-
-def _begins_like_a_scale(word: str) -> bool:
-    lowered = word.lower()
-    return lowered.startswith(UNREADABLE_SCALE_STEMS) or any(token.startswith(lowered) for token in SCALE_FACTORS)
-
-
-def _joined(first: _Token, second: _Token, text: str) -> bool:
-    if first.marked or not second.marked:
-        return False
-    if not first.currency and _YEAR.fullmatch(first.digits):
-        return False
-    joiner = _JOINER.match(text, first.marks.end)
-    return joiner is not None and joiner.end() == second.start
+    @property
+    def scale(self) -> int | None:
+        return None if self.kind in (UNREADABLE, AMBIGUOUS) else self.number.mark.scale or 1
 
 
 def _front_matter(lines: list[tuple[int, str]]) -> set[int]:
@@ -258,3 +189,129 @@ def _fenced_code(lines: list[tuple[int, str]], start: int) -> set[int]:
             hidden.update(range(opening[0], index + 1))
             opening = None
     return hidden
+
+
+def _paragraphs(numbered: list[tuple[int, str]], hidden: set[int]) -> list[_Paragraph]:
+    gathered: list[tuple[list[tuple[int, str]], str | None]] = []
+    prose: list[tuple[int, str]] | None = None
+    header: str | None = None
+    for index, (number, quoted) in enumerate(numbered):
+        text = _QUOTE_MARKS.sub("", quoted)
+        role = _BREAK if index in hidden else _role(text)
+        follows = index > 0 and numbered[index - 1][0] == number - 1
+        if not (follows and role == _PROSE):
+            prose = None
+        if not (follows and role == _TABLE_ROW):
+            header = None
+        if role == _TABLE_ROW:
+            header = header or _normalised(text)
+            gathered.append(([(number, text)], header))
+        elif role == _HEADING:
+            gathered.append(([(number, text)], None))
+        elif role in (_LIST_ITEM, _PROSE):
+            if prose is None:
+                prose = []
+                gathered.append((prose, None))
+            prose.append((number, text))
+    return [_paragraph_of(lines, header) for lines, header in gathered]
+
+
+def _role(text: str) -> str:
+    if _BLANK_OR_RULE.fullmatch(text):
+        return _BREAK
+    return next((role for role, opening in _LINE_ROLES if opening.match(text)), _PROSE)
+
+
+def _paragraph_of(lines: list[tuple[int, str]], table_header: str | None) -> _Paragraph:
+    text = ""
+    line_starts = []
+    for number, line in lines:
+        words = _normalised(line)
+        if words:
+            text = f"{text} {words}" if text else words
+            line_starts.append((len(text) - len(words), number))
+    return _Paragraph(text, tuple(line_starts), table_header)
+
+
+def _normalised(text: str) -> str:
+    readable = _INVISIBLE.sub("", _WEB_ADDRESS.sub(" ", text)).translate(_AS_HYPHEN)
+    return _WHITESPACE.sub(" ", _EMPHASIS.sub(_unless_between_digits, readable)).strip()
+
+
+def _unless_between_digits(marks: re.Match) -> str:
+    before = marks.string[:marks.start()][-1:]
+    after = marks.string[marks.end():][:1]
+    return marks[0] if before.isdigit() and after.isdigit() else ""
+
+
+def _figures_in(paragraph: _Paragraph) -> list[CitedFigure]:
+    numbers = _with_range_currency_signs(_numbers_in(paragraph.text), paragraph.text)
+    return [CitedFigure(paragraph.line_at(reading.number.start), paragraph.text[reading.number.start:reading.end],
+                        magnitude(reading.number.digits), reading.number.decimals, reading.scale, reading.kind,
+                        _speaks_of_per_share_amounts(paragraph.sentence_around(reading.number.start)))
+            for reading in _readings(numbers, paragraph.text) if reading.kind is not None]
+
+
+def _speaks_of_per_share_amounts(sentence: str) -> bool:
+    return _PER_SHARE_WORDS.search(sentence) is not None
+
+
+def _numbers_in(text: str) -> list[_Number]:
+    return [_Number(match.start(), match.end(), match["bracketed"] or match["plain"],
+                    match["currency"] is not None or match["inner_currency"] is not None,
+                    _mark_after(text, match.end()))
+            for match in _NUMBER.finditer(text)]
+
+
+def _mark_after(text: str, end: int) -> _Mark:
+    if percent := _PERCENT.match(text, end):
+        return _Mark(_PERCENT_SIGN, percent.end())
+    if scale := _SCALE_WORD.match(text, end):
+        return _Mark(_SCALE, scale.end(), SCALE_FACTORS[(scale["spaced"] or scale["touching"]).lower()])
+    if per_share := _PER_SHARE.match(text, end):
+        return _Mark(_PER_SHARE_MARK, per_share.end())
+    if (word := _WORD.match(text, end)) and _begins_like_a_scale(word["word"]):
+        return _Mark(_UNREAD_SCALE, word.end())
+    return _Mark(None, end)
+
+
+def _begins_like_a_scale(word: str) -> bool:
+    lowered = word.lower()
+    return lowered.startswith(UNREADABLE_SCALE_STEMS) or any(token.startswith(lowered) for token in SCALE_FACTORS)
+
+
+def _with_range_currency_signs(numbers: list[_Number], text: str) -> list[_Number]:
+    signed: list[_Number] = []
+    for number in numbers:
+        if signed and _takes_the_currency_sign(signed[-1], number, text):
+            number = replace(number, currency=True)
+        signed.append(number)
+    return signed
+
+
+def _takes_the_currency_sign(first: _Number, second: _Number, text: str) -> bool:
+    return (first.currency and not second.currency and not second.is_a_bare_year
+            and second.mark.wording not in (_PERCENT_SIGN, _PER_SHARE_MARK)
+            and _joined(_RANGE_JOINER, first, second, text))
+
+
+def _readings(numbers: list[_Number], text: str) -> list[_Reading]:
+    readings: list[_Reading] = []
+    later: _Reading | None = None
+    for number in reversed(numbers):
+        later = _reading(number, later, text)
+        readings.append(later)
+    return readings[::-1]
+
+
+def _reading(number: _Number, later: _Reading | None, text: str) -> _Reading:
+    if later is not None and not number.is_a_bare_year and _joined(_JOINER, number, later.number, text):
+        if later.leaves_a_joined_number_ambiguous:
+            return _Reading(number, AMBIGUOUS, number.end)
+        if later.kind == PERCENT and not number.currency:
+            return _Reading(number, PERCENT, later.end)
+    return _Reading(number, number.kind, number.mark.end)
+
+
+def _joined(joiner: re.Pattern, first: _Number, second: _Number, text: str) -> bool:
+    return joiner.fullmatch(text, first.end, second.start) is not None
