@@ -1,23 +1,29 @@
 import math
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from fractions import Fraction
 from itertools import pairwise
 
 from research_data.aggregate.annual import ANNUAL_REPORT_FORM, AnnualFacts, FiscalYearReference, fiscal_year_of
+from research_data.domain.expressions import concepts
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.periods import is_annual
 from research_data.domain.records import Fact, LineItemValue
 
 SPLIT_DETECTION_TOLERANCE = 0.2
+SPLIT_SHAPE_MAX_DENOMINATOR = 5
+SPLIT_SHAPE_MAX_NUMERATOR = 100
+SPLIT_SHAPE_TOLERANCE = 0.03
+DESCRIBED_FACTOR_MAX_DENOMINATOR = 1000
 COVER_PAGE_MAX_LAG_DAYS = 150
-SPLIT_RATIO_MAX_DENOMINATOR = 20
-DILUTED_SHARES_CONCEPT = REGISTRY["diluted_shares"].defaults[0]
+DILUTED_SHARES = "diluted_shares"
+DILUTED_SHARES_CONCEPT = REGISTRY[DILUTED_SHARES].defaults[0]
 COVER_PAGE_CONCEPT = "dei:EntityCommonStockSharesOutstanding"
 SHARE_UNIT = "shares"
-REPORT_FORMS = (ANNUAL_REPORT_FORM, "10-Q")
+REPORT_FORMS = frozenset({ANNUAL_REPORT_FORM, "10-Q"})
+MIXED_BASES_DETAIL = "its tags were last reported on different share bases"
 
 
 @dataclass(frozen=True)
@@ -33,37 +39,35 @@ class _CoverCount:
     filed: date
 
 
-def _is_annual_report_share_fact(fact: Fact, concept: str) -> bool:
-    return fact.concept == concept and fact.unit == SHARE_UNIT and fact.form.startswith(ANNUAL_REPORT_FORM)
+def share_tags(expressions: Iterable[str | None]) -> tuple[str, ...]:
+    used = dict.fromkeys(concept for expression in expressions if expression for concept in concepts(expression))
+    return tuple(used) or (DILUTED_SHARES_CONCEPT,)
 
 
-def _share_facts_by_year(
-    facts: Sequence[Fact], reference: FiscalYearReference
-) -> dict[int, list[tuple[date, float]]]:
-    by_year: dict[int, list[tuple[date, float]]] = {}
+def _is_annual_report_share_fact(fact: Fact) -> bool:
+    return fact.unit == SHARE_UNIT and fact.form.startswith(ANNUAL_REPORT_FORM)
+
+
+def _last_annual_reports(facts: Sequence[Fact], reference: FiscalYearReference) -> dict[tuple[str, int], date]:
+    last_filed: dict[tuple[str, int], date] = {}
     for fact in facts:
-        if not _is_annual_report_share_fact(fact, DILUTED_SHARES_CONCEPT):
-            continue
-        if not (fact.period.is_instant or is_annual(fact.period)):
+        if not _is_annual_report_share_fact(fact) or not (fact.period.is_instant or is_annual(fact.period)):
             continue
         fiscal_year = fiscal_year_of(fact.period.end, reference)
         if fiscal_year is not None:
-            by_year.setdefault(fiscal_year, []).append((fact.filed, fact.value))
-    for rows in by_year.values():
-        rows.sort()
-    return by_year
+            key = (fact.concept, fiscal_year)
+            last_filed[key] = max(last_filed.get(key, fact.filed), fact.filed)
+    return last_filed
 
 
-def _is_report_share_fact(fact: Fact) -> bool:
-    return (fact.concept == DILUTED_SHARES_CONCEPT and fact.unit == SHARE_UNIT
-            and fact.form.startswith(REPORT_FORMS))
-
-
-def _observations_by_filing(facts: Sequence[Fact]) -> dict[date, list[tuple[date, float]]]:
-    values_by_period: dict[tuple[date | None, date], dict[date, float]] = {}
-    for fact in sorted(facts, key=lambda f: (f.filed, f.accession)):
-        if _is_report_share_fact(fact):
-            values_by_period.setdefault((fact.period.start, fact.period.end), {})[fact.filed] = fact.value
+def _observations_by_filing(facts: Sequence[Fact], tags: Collection[str]) -> dict[date, list[tuple[date, float]]]:
+    reported = sorted(
+        (f for f in facts if f.concept in tags and f.unit == SHARE_UNIT and f.form in REPORT_FORMS),
+        key=lambda f: (f.filed, f.accession),
+    )
+    values_by_period: dict[tuple[str, date | None, date], dict[date, float]] = {}
+    for fact in reported:
+        values_by_period.setdefault((fact.concept, fact.period.start, fact.period.end), {})[fact.filed] = fact.value
     observations: dict[date, list[tuple[date, float]]] = {}
     for values_by_filing in values_by_period.values():
         for (earlier_filed, earlier), (later_filed, later) in pairwise(values_by_filing.items()):
@@ -72,25 +76,39 @@ def _observations_by_filing(facts: Sequence[Fact]) -> dict[date, list[tuple[date
     return observations
 
 
-def _snapped(ratio: float) -> Fraction:
-    return Fraction(ratio).limit_denominator(SPLIT_RATIO_MAX_DENOMINATOR)
+def _split_shape(quotient: float) -> Fraction | None:
+    reverse = quotient < 1
+    size = 1 / quotient if reverse else quotient
+    shapes = [
+        Fraction(numerator, denominator) for denominator in range(1, SPLIT_SHAPE_MAX_DENOMINATOR + 1)
+        if (numerator := round(size * denominator)) <= SPLIT_SHAPE_MAX_NUMERATOR
+    ]
+    if not shapes:
+        return None
+    nearest = min(shapes, key=lambda shape: (abs(size - shape), shape.denominator))
+    if abs(size - nearest) > SPLIT_SHAPE_TOLERANCE * nearest:
+        return None
+    return 1 / nearest if reverse else nearest
 
 
-def _agreed_ratio(quotients: list[Fraction]) -> Fraction | None:
-    [(ratio, count)] = Counter(quotients).most_common(1)
-    return ratio if count * 2 > len(quotients) else None
+def _agreed_shape(shapes: list[Fraction | None]) -> Fraction | None:
+    counts = Counter(shape for shape in shapes if shape is not None)
+    if not counts:
+        return None
+    [(shape, count)] = counts.most_common(1)
+    return shape if count * 2 > len(shapes) else None
 
 
-def split_events(facts: Sequence[Fact]) -> list[SplitEvent]:
+def split_events(facts: Sequence[Fact], tags: Collection[str] = (DILUTED_SHARES_CONCEPT,)) -> list[SplitEvent]:
     events: list[SplitEvent] = []
-    observations = _observations_by_filing(facts)
+    observations = _observations_by_filing(facts, tags)
     for filed in sorted(observations):
-        ratio = _agreed_ratio([
-            _snapped(ratio / math.prod(event.ratio for event in events if earlier_filed < event.filed <= filed))
-            for earlier_filed, ratio in observations[filed]
+        shape = _agreed_shape([
+            _split_shape(quotient / math.prod(event.ratio for event in events if earlier_filed < event.filed <= filed))
+            for earlier_filed, quotient in observations[filed]
         ])
-        if ratio is not None and abs(ratio - 1) > SPLIT_DETECTION_TOLERANCE:
-            events.append(SplitEvent(filed, float(ratio)))
+        if shape is not None and abs(shape - 1) > SPLIT_DETECTION_TOLERANCE:
+            events.append(SplitEvent(filed, float(shape)))
     return events
 
 
@@ -99,15 +117,10 @@ def split_factor(filed: date, events: Sequence[SplitEvent]) -> float:
     return 1.0 if math.isclose(factor, 1.0) else factor
 
 
-def _split_adjustment_factors(
-    by_year: Mapping[int, list[tuple[date, float]]], events: Sequence[SplitEvent]
-) -> dict[int, float]:
-    return {fiscal_year: split_factor(rows[-1][0], events) for fiscal_year, rows in by_year.items()}
-
-
 def _cover_page_counts(facts: Sequence[Fact], year_ends: Mapping[int, date]) -> dict[int, _CoverCount]:
-    cover_facts = sorted((f for f in facts if _is_annual_report_share_fact(f, COVER_PAGE_CONCEPT)),
-                         key=lambda f: f.filed)
+    cover_facts = sorted(
+        (f for f in facts if f.concept == COVER_PAGE_CONCEPT and _is_annual_report_share_fact(f)),
+        key=lambda f: f.filed)
     by_instant = {fact.period.end: fact for fact in cover_facts}
     pairings = []
     for fiscal_year, year_end in year_ends.items():
@@ -142,8 +155,10 @@ def cover_page_shares(facts: Sequence[Fact], annual: AnnualFacts) -> list[LineIt
 
 
 def split_description(factor: float) -> str:
-    ratio = Fraction(factor).limit_denominator(SPLIT_RATIO_MAX_DENOMINATOR)
-    return f"restated for a {ratio.numerator}-for-{ratio.denominator} split"
+    reverse = factor < 1
+    size = Fraction(1 / factor if reverse else factor).limit_denominator(DESCRIBED_FACTOR_MAX_DENOMINATOR)
+    new, old = (size.denominator, size.numerator) if reverse else (size.numerator, size.denominator)
+    return f"restated for a {new}-for-{old} split"
 
 
 def _restated(value: LineItemValue, factor: float) -> LineItemValue:
@@ -155,26 +170,30 @@ def _restated(value: LineItemValue, factor: float) -> LineItemValue:
 def split_adjusted(
     values: Sequence[LineItemValue], facts: Sequence[Fact], reference: FiscalYearReference
 ) -> list[LineItemValue]:
-    events = split_events(facts)
+    diluted = [v for v in values if v.line_item == DILUTED_SHARES and v.period_type == "FY" and v.value is not None]
+    events = split_events(facts, share_tags(v.expression for v in diluted))
     if not events:
         return list(values)
-    by_year = _share_facts_by_year(facts, reference)
-    diluted_factors = _split_adjustment_factors(by_year, events)
+    last_reports = _last_annual_reports(facts, reference)
     cover_year_ends = {v.fiscal_year: v.period_end for v in values
                        if v.line_item == "shares_outstanding" and v.period_type == "FY"}
     cover_counts = _cover_page_counts(facts, cover_year_ends)
 
-    def factor_for(value: LineItemValue) -> float:
+    def factors_for(value: LineItemValue) -> set[float]:
         if value.value is None or value.period_type != "FY":
-            return 1.0
-        if value.line_item == "diluted_shares":
-            return diluted_factors.get(value.fiscal_year, 1.0)
+            return {1.0}
+        if value.line_item == DILUTED_SHARES:
+            reports = (last_reports.get((concept, value.fiscal_year)) for concept in concepts(value.expression))
+            return {split_factor(filed, events) for filed in reports if filed is not None} or {1.0}
         if value.line_item == "shares_outstanding" and value.fiscal_year in cover_counts:
-            return split_factor(cover_counts[value.fiscal_year].filed, events)
-        return 1.0
+            return {split_factor(cover_counts[value.fiscal_year].filed, events)}
+        return {1.0}
 
-    adjusted = []
-    for value in values:
-        factor = factor_for(value)
-        adjusted.append(value if factor == 1.0 else _restated(value, factor))
-    return adjusted
+    def on_the_current_basis(value: LineItemValue) -> LineItemValue:
+        factors = factors_for(value)
+        if len(factors) > 1:
+            return replace(value, value=None, status="unmapped", detail=MIXED_BASES_DETAIL)
+        [factor] = factors
+        return value if factor == 1.0 else _restated(value, factor)
+
+    return [on_the_current_basis(value) for value in values]

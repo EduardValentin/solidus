@@ -453,17 +453,83 @@ def test_trailing_shares_are_on_one_basis_after_a_3_for_2_split():
     assert (shares.value, shares.status) == (pytest.approx(150.0), "computed")
 
 
-def test_a_large_share_issuance_is_not_a_split():
-    facts = [share_quarter(start, end, value, str(day(end) + timedelta(days=35)))
-             for (start, end), value in zip((("2024-10-01", "2024-12-31"), ("2025-01-01", "2025-03-31"),
-                                             ("2025-04-01", "2025-06-30"), ("2025-07-01", "2025-09-30"),
-                                             ("2025-10-01", "2025-12-31")), (100.0, 100.0, 100.0, 160.0, 160.0))]
-    quarters = values_for(facts, "diluted_shares")
+FIVE_QUARTERS = (("2024-10-01", "2024-12-31"), ("2025-01-01", "2025-03-31"), ("2025-04-01", "2025-06-30"),
+                 ("2025-07-01", "2025-09-30"), ("2025-10-01", "2025-12-31"))
+MIXED_BASIS_DETAIL = "the quarterly share counts differ by half or more and may not be on one share basis"
+
+
+def issuance(after: float) -> list[Fact]:
+    return [share_quarter(start, end, value, str(day(end) + timedelta(days=35)))
+            for (start, end), value in zip(FIVE_QUARTERS, (100.0, 100.0, 100.0, after, after))]
+
+
+def test_a_share_issuance_is_not_a_split():
+    quarters = values_for(issuance(140.0), "diluted_shares")
     assert all("split" not in v.detail for v in quarters)
 
     shares = by_item(trailing_twelve_months(quarters, []))["diluted_shares"]
     assert (shares.status, shares.detail) == ("computed", "duration-weighted average of four quarters")
-    assert shares.value == pytest.approx((100.0 * 90 + 100.0 * 91 + 160.0 * 92 + 160.0 * 92) / 365)
+    assert shares.value == pytest.approx((100.0 * 90 + 100.0 * 91 + 140.0 * 92 + 140.0 * 92) / 365)
+
+
+@pytest.mark.parametrize("after", [150.0, 160.0, 66.0])
+def test_trailing_shares_are_empty_when_the_quarterly_counts_differ_by_half_or_more(after):
+    quarters = values_for(issuance(after), "diluted_shares")
+    assert all(v.value is not None and "split" not in v.detail for v in quarters)
+
+    shares = by_item(trailing_twelve_months(quarters, []))["diluted_shares"]
+    assert (shares.value, shares.status, shares.detail) == (None, "unmapped", MIXED_BASIS_DETAIL)
+
+
+OTHER_SHARE_TAG = "us-gaap:WeightedAverageNumberOfShareOutstandingBasicAndDiluted"
+
+
+def test_quarterly_shares_under_another_tag_are_restated_from_that_tags_split():
+    reported = (*zip(FIVE_QUARTERS[:3], (100e6, 100e6, 100e6)), (FIVE_QUARTERS[3], 1000e6))
+    facts = [fact(OTHER_SHARE_TAG, start, end, value, unit="shares", filed=str(day(end) + timedelta(days=35)))
+             for (start, end), value in reported]
+    facts += [fact(OTHER_SHARE_TAG, "2024-07-01", "2024-09-30", 100e6, unit="shares", filed="2024-11-04"),
+              fact(OTHER_SHARE_TAG, "2024-07-01", "2024-09-30", 1000e6, unit="shares", filed="2025-11-04")]
+    quarters = quarterly_values(facts=facts, expressions_by_item={"diluted_shares": OTHER_SHARE_TAG},
+                                reference=reference_at("2024-12-31"))
+    assert [v.value for v in quarters] == [1000e6] * 5
+    assert [v.detail for v in quarters[1:4]] == ["restated for a 10-for-1 split"] * 3
+
+    shares = by_item(trailing_twelve_months(quarters, []))["diluted_shares"]
+    assert (shares.value, shares.status) == (pytest.approx(1000e6), "computed")
+
+
+def test_a_split_shown_by_comparatives_in_whole_millions_restates_nothing_twice():
+    facts = [share_quarter("2024-01-01", "2024-03-31", 21e6, "2024-05-01"),
+             share_quarter("2024-04-01", "2024-06-30", 21e6, "2024-08-01"),
+             share_quarter("2024-01-01", "2024-06-30", 22e6, "2024-08-01"),
+             share_quarter("2024-07-01", "2024-09-30", 22e6, "2024-11-01"),
+             fact(SHARES, "2024-01-01", "2024-12-31", 22e6, form="10-K", filed="2025-02-15", unit="shares"),
+             share_quarter("2025-01-01", "2025-03-31", 22e6, "2025-05-01"),
+             share_quarter("2025-04-01", "2025-06-30", 44e6, "2025-08-01"),
+             share_quarter("2025-01-01", "2025-06-30", 44e6, "2025-08-01"),
+             share_quarter("2024-04-01", "2024-06-30", 43e6, "2025-08-01"),
+             share_quarter("2024-01-01", "2024-06-30", 44e6, "2025-08-01"),
+             share_quarter("2025-07-01", "2025-09-30", 44e6, "2025-11-01"),
+             share_quarter("2024-07-01", "2024-09-30", 44e6, "2025-11-01")]
+    quarters = values_for(facts, "diluted_shares", reference=reference_at("2024-12-31"))
+    shares = {(v.fiscal_year, v.fiscal_quarter): (v.value, v.detail) for v in quarters}
+    assert shares[(2024, 1)] == (42e6, "restated for a 2-for-1 split")
+    assert shares[(2024, 2)] == (43e6, "") and shares[(2024, 3)] == (44e6, "")
+    assert shares[(2025, 1)] == (44e6, "restated for a 2-for-1 split")
+    assert shares[(2025, 2)] == (44e6, "") and shares[(2025, 3)] == (44e6, "")
+
+    trailing = by_item(trailing_twelve_months(quarters, []))["diluted_shares"]
+    assert (trailing.status, trailing.detail) == ("computed", "duration-weighted average of four quarters")
+    assert 44e6 <= trailing.value < 45e6
+
+
+def test_a_fourth_quarter_ignores_a_standalone_quarter_restated_after_the_annual_figure():
+    facts = [*calendar_2024_facts(diluted_shares=(10.0, 8.0, 6.0, 7.5)),
+             fact(SHARES, "2024-07-01", "2024-09-30", 6.6, filed="2025-11-04", unit="shares")]
+    assert quarter(facts, "diluted_shares", fiscal_year=2024, fiscal_quarter=3).value == 6.6
+    fourth = quarter(facts, "diluted_shares", fiscal_year=2024, fiscal_quarter=4)
+    assert fourth.value == pytest.approx((7.5 * 366 - (10.0 * 91 + 8.0 * 91 + 6.0 * 92)) / 92)
 
 
 def test_buybacks_inside_the_trailing_window_still_give_trailing_shares():

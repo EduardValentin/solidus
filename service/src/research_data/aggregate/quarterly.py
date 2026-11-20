@@ -7,7 +7,14 @@ from functools import partial
 from itertools import pairwise
 
 from research_data.aggregate.annual import DAYS_PER_YEAR, FiscalYearReference, fiscal_year_of
-from research_data.aggregate.shares import SplitEvent, split_description, split_events, split_factor
+from research_data.aggregate.shares import (
+    DILUTED_SHARES,
+    SplitEvent,
+    share_tags,
+    split_description,
+    split_events,
+    split_factor,
+)
 from research_data.domain.expressions import concepts, evaluate
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.periods import is_annual
@@ -22,9 +29,11 @@ FISCAL_YEAR_MIN_DAYS = 300
 FISCAL_YEAR_MAX_DAYS = 400
 DAYS_PER_QUARTER = DAYS_PER_YEAR / 4
 INSTANT_STATEMENTS = frozenset({"balance", "cover"})
-WEIGHTED_AVERAGE_ITEMS = frozenset({"diluted_shares"})
+WEIGHTED_AVERAGE_ITEMS = frozenset({DILUTED_SHARES})
 TRAILING_QUARTERS = 4
+ONE_SHARE_BASIS_MAX_SPREAD = 1.5
 INCOMPLETE_TRAILING_DETAIL = "fewer than four quarters with a value"
+MIXED_SHARE_BASES_DETAIL = "the quarterly share counts differ by half or more and may not be on one share basis"
 YEAR_LESS_NINE_MONTHS = "full year minus the first nine months"
 YEAR_LESS_THREE_QUARTERS = "full year minus the first three quarters"
 YEAR_TO_DATE_LESS_EARLIER = "year to date minus earlier quarters"
@@ -253,7 +262,7 @@ def quarterly_values(
     used = {c for expression in expressions_by_item.values() for c in concepts(expression)}
     relevant = [f for f in facts if f.concept in used]
     quarter_ends = _quarter_ends(relevant, reference)[-quarters:]
-    splits = split_events(facts)
+    splits = split_events(facts, share_tags([expressions_by_item.get(DILUTED_SHARES)]))
     results: list[LineItemValue] = []
     for line_item, expression in expressions_by_item.items():
         unit = REGISTRY[line_item].unit
@@ -303,6 +312,9 @@ def _duration_weighted(latest: LineItemValue, labelled: Mapping[Label, LineItemV
     window = [labelled.get(label) for label in labels[1:]]
     if not _has_values(window) or any(v.value <= 0 for v in window):
         return _trailing(latest, None, INCOMPLETE_TRAILING_DETAIL)
+    counts = [v.value for v in window]
+    if max(counts) >= ONE_SHARE_BASIS_MAX_SPREAD * min(counts):
+        return _trailing(latest, None, MIXED_SHARE_BASES_DETAIL)
     before = labelled.get(labels[0])
     if before is None:
         return _trailing(latest, None, f"no quarter end before {window[0].period_end} to weigh its days")
