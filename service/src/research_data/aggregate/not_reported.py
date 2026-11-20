@@ -49,18 +49,22 @@ def _tag_with_amount(tags: Sequence[str], facts: Sequence[Fact], end: date) -> s
 
 
 def _quarter_row(
-    line_item: str, quarter: QuarterEnd, latest_year: int, tags: Sequence[str], facts: Sequence[Fact]
+    line_item: str, quarter: QuarterEnd, fiscal_year_before: int, tags: Sequence[str], facts: Sequence[Fact]
 ) -> LineItemValue:
     fiscal_year, fiscal_quarter, end = quarter
     tag = _tag_with_amount(tags, facts, end)
     if tag is None:
         status = NOT_REPORTED
-        detail = (f"not reported on the fiscal {latest_year} balance sheet, "
+        detail = (f"not reported on the fiscal {fiscal_year_before} balance sheet, "
                   f"and none of its known tags has an amount on {end.isoformat()}")
     else:
         status = UNMAPPED
-        detail = f"{tag} has an amount on {end.isoformat()}; the line appeared after fiscal {latest_year}"
+        detail = f"{tag} has an amount on {end.isoformat()}; the line appeared after fiscal {fiscal_year_before}"
     return LineItemValue(line_item, QUARTER, fiscal_year, fiscal_quarter, end, None, status, None, detail)
+
+
+def _fiscal_year_on_or_before(end: date, year_ends: Sequence[tuple[date, int]]) -> int | None:
+    return next((fiscal_year for year_end, fiscal_year in reversed(year_ends) if year_end <= end), None)
 
 
 def quarterly_absences(
@@ -74,16 +78,20 @@ def quarterly_absences(
         {(v.fiscal_year, v.fiscal_quarter, v.period_end) for v in quarter_values if v.period_type == QUARTER},
         key=lambda quarter: quarter[2],
     )
-    if not annual or not quarters:
-        return []
-    latest_year = max(value.fiscal_year for value in annual)
-    absent = sorted({
-        value.line_item for value in annual
-        if value.fiscal_year == latest_year and value.status == NOT_REPORTED and _on_balance_side(value.line_item)
-    })
+    year_ends = sorted({(value.period_end, value.fiscal_year) for value in annual})
+    not_reported = {
+        (value.line_item, value.fiscal_year) for value in annual
+        if value.status == NOT_REPORTED and _on_balance_side(value.line_item)
+    }
     rows: list[LineItemValue] = []
-    for line_item in absent:
+    for line_item in sorted({line_item for line_item, _ in not_reported}):
         tags = _known_tags(line_item, mappings)
-        item_rows = [_quarter_row(line_item, quarter, latest_year, tags, facts) for quarter in quarters]
-        rows.extend([*item_rows, replace(item_rows[-1], period_type=TRAILING)])
+        item_rows = [
+            _quarter_row(line_item, quarter, fiscal_year_before, tags, facts) for quarter in quarters
+            if (fiscal_year_before := _fiscal_year_on_or_before(quarter[2], year_ends)) is not None
+            and (line_item, fiscal_year_before) in not_reported
+        ]
+        rows.extend(item_rows)
+        if item_rows and item_rows[-1].period_end == quarters[-1][2]:
+            rows.append(replace(item_rows[-1], period_type=TRAILING))
     return rows
