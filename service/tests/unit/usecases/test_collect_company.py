@@ -2,9 +2,10 @@ import json
 import logging
 import shutil
 from collections import Counter
+from dataclasses import replace
 
 from research_data.domain.records import LineItemMapping
-from research_data.usecases.collect_company import collect_company
+from research_data.usecases.collect_company import _receipt, _Sources, collect_company, derive_company
 
 MINI_ACCESSION = "0000000000-26-000001"
 
@@ -364,3 +365,23 @@ def test_cover_page_share_dates_never_become_quarter_ends(context_mini, mini_sec
     assert trailing["value"] == 1000.0
     assert receipt.periods["latest_period_end"] == "2025-12-31"
     assert status(receipt, "shares_outstanding") == "resolved"
+
+
+def test_a_not_reported_line_is_not_a_gap_in_the_receipt(collected_mini):
+    bills = LineItemMapping("short_term_investments", "mini:TreasuryBillsCurrent", None, None, "agent")
+    collected_mini.store("MINI").add_mapping("MINI", bills)
+    receipt = collect_company(collected_mini, subject="MINI", ticker="MINI")
+    [goodwill] = [line for line in receipt.line_items if line.name == "goodwill"]
+    assert (goodwill.status, goodwill.detail) == ("not_reported", "not reported in 2024, 2025")
+    quarters = collected_mini.store("MINI").rows("quarters", "MINI", line_item="goodwill")
+    assert [(row["period_type"], row["status"], row["value"]) for row in quarters] == [
+        ("Q", "not_reported", None), ("Q", "not_reported", None), ("TTM", "not_reported", None)]
+
+    derived = derive_company(collected_mini, subject="MINI", ticker="MINI")
+    without_gaps = replace(
+        derived,
+        values=[v for v in derived.values if v.status in ("resolved", "computed", "not_reported")],
+        checks=[c for c in derived.checks if c.status != "fail"],
+    )
+    assert any(v.status == "not_reported" for v in without_gaps.values)
+    assert _receipt(without_gaps, _Sources(collected_mini.now)).status == "complete"

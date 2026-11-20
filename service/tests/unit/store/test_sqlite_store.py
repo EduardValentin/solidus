@@ -429,3 +429,14 @@ def test_boolean_columns_read_back_as_booleans(store):
     [filed] = store.rows("filed_statement", "NKE")
     [trade] = store.rows("insider_transactions", "NKE")
     assert filed["is_total"] is False and filed["negated"] is True and trade["open_market"] is True
+
+
+def test_metric_rows_keep_the_inputs_counted_as_zero(store):
+    store.replace_metrics("NKE", [
+        MetricValue("net_debt", "FY", 2026, None, 500.0, ("long_term_debt", "current_debt", "cash"),
+                    ("current_debt", "short_term_investments")),
+        MetricValue("eps", "FY", 2026, None, 1.0, ("net_income", "diluted_shares")),
+    ])
+    rows = {row["metric"]: row for row in store.rows("metrics", "NKE")}
+    assert rows["net_debt"]["inputs_not_reported"] == "current_debt,short_term_investments"
+    assert rows["eps"]["inputs_not_reported"] == ""

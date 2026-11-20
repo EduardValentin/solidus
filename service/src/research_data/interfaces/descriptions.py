@@ -10,7 +10,8 @@ TABLE_CONTENTS = (
     "companies: the subject and its peers",
     "income_statement, balance_sheet, cash_flow: annual line items of that statement",
     "quarters: quarterly and trailing-twelve-month line items",
-    "metrics: ratios computed from the line items",
+    "metrics: ratios computed from the line items; inputs_not_reported names the inputs counted as zero because "
+    "the company does not report that line (only long_term_debt, current_debt and short_term_investments ever are)",
     "segments: revenue and other figures broken down by segment, geography or product",
     "filed_statement: statements as the company presented them",
     "mappings: saved sources for line items",
@@ -110,7 +111,8 @@ TICKER_FILTER = (
 )
 USEFUL_FILTER_COLUMNS = (
     "The most useful: line_item (such as revenue), fiscal_year (the company's own name for the year, such as "
-    "2025), period_type (FY, Q or TTM), status (resolved, computed, unmapped or mismatch) and metric."
+    "2025), period_type (FY, Q or TTM), status (resolved, computed, unmapped, mismatch or not_reported, which "
+    "means the company has no such line and the value is empty) and metric."
 )
 FILTERS = (
     "Only rows whose columns equal these values; column names are the keys of the rows returned, and a "

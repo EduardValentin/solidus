@@ -98,7 +98,8 @@ CREATE TABLE IF NOT EXISTS metric_value (
     fiscal_year INTEGER NOT NULL,
     fiscal_quarter INTEGER,
     value REAL,
-    inputs TEXT NOT NULL
+    inputs TEXT NOT NULL,
+    inputs_not_reported TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS check_result (

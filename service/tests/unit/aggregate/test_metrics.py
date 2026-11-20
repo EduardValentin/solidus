@@ -315,3 +315,38 @@ def test_trend_reads_annual_values_in_fiscal_year_order_and_skips_missing_years(
               line_item_value("revenue", 0.5, period_type="Q", fiscal_year=2024, fiscal_quarter=1),
               line_item_value("net_income", 0.0, fiscal_year=2024)]
     assert trend(values, "revenue") == "up"
+
+
+def test_net_debt_counts_a_not_reported_current_debt_as_zero_and_says_so():
+    values = [*annual_values(long_term_debt=900.0, cash=300.0, short_term_investments=100.0),
+              line_item_value("current_debt", None, status="not_reported")]
+    net_debt = metric(compute_metrics(values), "net_debt")
+    assert (net_debt.value, net_debt.inputs_not_reported) == (500.0, ("current_debt",))
+
+
+def test_a_not_reported_receivable_is_never_counted_as_zero():
+    values = [*annual_values(revenue=1000.0), line_item_value("receivables", None, status="not_reported")]
+    dso = metric(compute_metrics(values), "dso_days")
+    assert (dso.value, dso.inputs_not_reported) == (None, ())
+
+
+def test_an_unmapped_input_still_leaves_the_metric_empty():
+    values = annual_values(long_term_debt=900.0, current_debt=None, cash=300.0, short_term_investments=100.0)
+    net_debt = metric(compute_metrics(values), "net_debt")
+    assert (net_debt.value, net_debt.inputs_not_reported) == (None, ())
+
+
+def test_a_metric_without_a_value_names_no_input_counted_as_zero():
+    values = [*annual_values(long_term_debt=900.0, cash=None, short_term_investments=100.0),
+              line_item_value("current_debt", None, status="not_reported")]
+    net_debt = metric(compute_metrics(values), "net_debt")
+    assert (net_debt.value, net_debt.inputs_not_reported) == (None, ())
+
+
+def test_a_not_reported_quarter_counts_as_zero_in_quarterly_net_debt():
+    quarter = {"period_type": "Q", "fiscal_quarter": 2}
+    values = [line_item_value("long_term_debt", 900.0, **quarter), line_item_value("cash", 300.0, **quarter),
+              line_item_value("short_term_investments", None, status="not_reported", **quarter),
+              line_item_value("current_debt", None, status="not_reported", **quarter)]
+    net_debt = metric(compute_metrics(values), "net_debt", period_type="Q", fiscal_quarter=2)
+    assert (net_debt.value, net_debt.inputs_not_reported) == (600.0, ("current_debt", "short_term_investments"))

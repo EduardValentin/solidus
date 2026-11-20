@@ -193,6 +193,7 @@ class MetricValue:
     fiscal_quarter: int | None
     value: float | None
     inputs: tuple[str, ...]
+    inputs_not_reported: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

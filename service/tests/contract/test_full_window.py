@@ -94,3 +94,15 @@ def test_every_year_with_a_parsed_annual_report_had_its_values_compared(collecte
         if row["name"] == "value_agreement" and row["status"] == "not_checked" and row["fiscal_year"] in parsed_years
     )
     assert unchecked == []
+
+
+def test_a_line_is_not_reported_only_in_a_year_whose_balance_sheet_is_fully_assigned(collected):
+    _, tables = collected
+    covered_years = {
+        row["fiscal_year"] for row in tables["checks"]
+        if row["name"] == "balance_sheet_coverage" and row["status"] == "pass"
+    }
+    not_reported = [row for row in tables["balance_sheet"] if row["status"] == "not_reported"]
+    assert [(row["line_item"], row["fiscal_year"]) for row in not_reported
+            if row["fiscal_year"] not in covered_years] == []
+    assert all(row["value"] is None for row in not_reported)

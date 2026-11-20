@@ -8,6 +8,7 @@ from research_data.domain.records import LineItemValue
 
 COVER_STATEMENT = "cover"
 FOUND_STATUSES = ("resolved", "computed")
+NOT_REPORTED = "not_reported"
 ANNUAL = "FY"
 
 

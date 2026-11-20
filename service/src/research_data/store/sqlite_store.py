@@ -245,8 +245,9 @@ class SqliteStore:
         ordered = sorted(metrics, key=lambda m: _order(
             m.metric, m.period_type, m.fiscal_year, m.fiscal_quarter))
         self._replace("metric_value", ticker, (
-            "metric", "period_type", "fiscal_year", "fiscal_quarter", "value", "inputs"), [
-            (ticker, m.metric, m.period_type, m.fiscal_year, m.fiscal_quarter, m.value, ",".join(m.inputs))
+            "metric", "period_type", "fiscal_year", "fiscal_quarter", "value", "inputs", "inputs_not_reported"), [
+            (ticker, m.metric, m.period_type, m.fiscal_year, m.fiscal_quarter, m.value, ",".join(m.inputs),
+             ",".join(m.inputs_not_reported))
             for m in ordered])
 
     def replace_checks(self, ticker: str, checks: Sequence[CheckResult]) -> None:

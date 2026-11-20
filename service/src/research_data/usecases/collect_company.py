@@ -8,9 +8,10 @@ from datetime import datetime
 from research_data.aggregate.annual import AnnualFacts
 from research_data.aggregate.checks import ITEM_AGREEMENT_PREFIX, apply_check_failures, run_checks
 from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
-from research_data.aggregate.claims import COVER_STATEMENT
+from research_data.aggregate.claims import COVER_STATEMENT, NOT_REPORTED
 from research_data.aggregate.mapping import resolve
 from research_data.aggregate.metrics import compute_metrics
+from research_data.aggregate.not_reported import mark_balance_sheet_absences, quarterly_absences
 from research_data.aggregate.quarterly import quarterly_values, trailing_twelve_months
 from research_data.aggregate.segments import segment_figures
 from research_data.aggregate.shares import cover_page_shares, split_adjusted
@@ -49,7 +50,7 @@ QUARTERLY_REPORT_FORM = "10-Q"
 SHARES_OUTSTANDING = "shares_outstanding"
 FOUND_STATUSES = ("resolved", "computed")
 GAP_STATUSES = ("mismatch", "unmapped")
-STATUS_SEVERITY = ("mismatch", "unmapped", "computed", "resolved")
+STATUS_SEVERITY = ("mismatch", "unmapped", NOT_REPORTED, "computed", "resolved")
 IDENTITY_NAMES = frozenset(identity.name for identity in IDENTITIES)
 
 logger = logging.getLogger(__name__)
@@ -291,6 +292,7 @@ def _derive(
     values = resolve(annual=annual, filed=filed, stored=stored_mappings)
     checks = run_checks(values=values, annual=annual, filed=filed)
     values = apply_check_failures(values, checks)
+    values = mark_balance_sheet_absences(values, checks)
     values = [v for v in values if v.line_item != SHARES_OUTSTANDING] + cover_page_shares(facts, annual)
     values = split_adjusted(values, facts, annual.reference)
 
@@ -302,7 +304,8 @@ def _derive(
     }
     quarters = quarterly_values(facts=facts, expressions_by_item=expressions_by_item, reference=annual.reference)
     trailing = trailing_twelve_months(quarters, values)
-    all_values = [*values, *quarters, *trailing]
+    absences = quarterly_absences(values, quarters, facts, stored_mappings)
+    all_values = [*values, *quarters, *trailing, *absences]
     return DerivedCompany(
         company=company,
         filings=[filing for filing in filings if filing.accession in parsed or filing.accession in skipped],
@@ -342,9 +345,17 @@ def _line_item_statuses(annual_values: Sequence[LineItemValue]) -> list[LineItem
     for name in sorted(by_item, key=order.index):
         worst = min((value.status for value in by_item[name]), key=STATUS_SEVERITY.index)
         years = sorted(value.fiscal_year for value in by_item[name] if value.status == worst)
-        detail = f"{worst} in {', '.join(map(str, years))}" if worst in GAP_STATUSES else ""
-        statuses.append(LineItemStatus(name, worst, detail))
+        statuses.append(LineItemStatus(name, worst, _status_detail(worst, years)))
     return statuses
+
+
+def _status_detail(status: str, years: Sequence[int]) -> str:
+    listed = ", ".join(map(str, years))
+    if status in GAP_STATUSES:
+        return f"{status} in {listed}"
+    if status == NOT_REPORTED:
+        return f"not reported in {listed}"
+    return ""
 
 
 def _figure_free(check: CheckResult) -> CheckResult:

@@ -2,11 +2,13 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
+from research_data.aggregate.claims import NOT_REPORTED
 from research_data.domain.records import LineItemValue, MetricValue
 
 DAYS_IN_YEAR = 365
 PERIOD_TYPE_ORDER = {"FY": 0, "Q": 1, "TTM": 2}
 TREND_MIN_YEARS = 3
+ZERO_WHEN_NOT_REPORTED = frozenset({"long_term_debt", "current_debt", "short_term_investments"})
 
 Figures = Mapping[str, float]
 
@@ -145,19 +147,31 @@ def _period_order(period: Period) -> tuple[int, int, int]:
     return PERIOD_TYPE_ORDER[period_type], fiscal_year, fiscal_quarter or 0
 
 
+def _counted_as_zero(value: LineItemValue) -> bool:
+    return value.status == NOT_REPORTED and value.line_item in ZERO_WHEN_NOT_REPORTED
+
+
 def compute_metrics(values: Sequence[LineItemValue]) -> list[MetricValue]:
     figures_by_period: dict[Period, dict[str, float]] = {}
+    zeroed_by_period: dict[Period, set[str]] = {}
     for value in values:
-        figures = figures_by_period.setdefault((value.period_type, value.fiscal_year, value.fiscal_quarter), {})
+        period = (value.period_type, value.fiscal_year, value.fiscal_quarter)
+        figures = figures_by_period.setdefault(period, {})
         if value.value is not None:
             figures[value.line_item] = value.value
+        elif _counted_as_zero(value):
+            figures[value.line_item] = 0.0
+            zeroed_by_period.setdefault(period, set()).add(value.line_item)
 
     metrics = []
     for period in sorted(figures_by_period, key=_period_order):
         figures = figures_by_period[period]
+        zeroed = zeroed_by_period.get(period, set())
         for name, routes in sorted(ROUTES_BY_PERIOD_TYPE[period[0]].items()):
             value, inputs = _evaluate(routes, figures)
-            metrics.append(MetricValue(name, *period, value, inputs))
+            evaluated = all(input_name in figures for input_name in inputs)
+            not_reported = tuple(input_name for input_name in inputs if input_name in zeroed) if evaluated else ()
+            metrics.append(MetricValue(name, *period, value, inputs, not_reported))
     return metrics
 
 
