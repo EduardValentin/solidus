@@ -597,3 +597,26 @@ def test_a_quarter_whose_report_could_not_be_read_is_not_marked(context_mini, mi
     assert debt_in_the_first_quarter(store) == {
         ("Q", "unmapped", no_balance_sheet), ("TTM", "unmapped", no_balance_sheet)}
     assert net_debt(store, "Q") == (None, "")
+
+
+DEBT_UNDER_OTHER_TAGS = {"LongTermDebtCurrent": "CommercialPaper", "LongTermDebtNoncurrent": "SeniorNotes"}
+
+
+def test_debt_assigned_to_other_liabilities_is_never_counted_as_no_debt(context_mini, mini_sec):
+    _reword(mini_sec / MINI_ACCESSION, DEBT_UNDER_OTHER_TAGS)
+    _reword(mini_sec / "company_facts.json", DEBT_UNDER_OTHER_TAGS)
+    collect_company(context_mini, subject="MINI", ticker="MINI")
+    store = context_mini.store("MINI")
+    store.add_mapping("MINI", LineItemMapping("short_term_investments", BILLS, None, None, "agent"))
+    store.add_mapping("MINI", LineItemMapping(
+        "other_liabilities", "us-gaap:SeniorNotes + us-gaap:CommercialPaper", None, None, "agent"))
+    receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
+    assert check(receipt, "balance_sheet_coverage", 2025).status == "pass"
+    assert status(receipt, "goodwill") == "not_reported"
+    assert status(receipt, "long_term_debt") == status(receipt, "current_debt") == "unmapped"
+    debt = store.rows("balance_sheet", "MINI", fiscal_year=2025, line_item="long_term_debt")
+    assert [(row["value"], row["detail"]) for row in debt] == [
+        (None, 'the line "Current portion of long-term debt" is assigned to other_liabilities and reads as debt; '
+               "assign it to a debt line item")]
+    [net_debt_2025] = store.rows("metrics", "MINI", metric="net_debt", fiscal_year=2025, period_type="FY")
+    assert (net_debt_2025["value"], net_debt_2025["inputs_not_reported"]) == (None, "")

@@ -55,7 +55,7 @@ QUARTERS = [quarter("cash", 1, FIRST_QUARTER_END), quarter("cash", 2, SECOND_QUA
 
 def test_an_unmapped_balance_line_item_is_not_reported_when_coverage_passes():
     unmapped = annual("current_debt", expression="us-gaap:DebtCurrent")
-    [marked] = mark_balance_sheet_absences([unmapped], [coverage("pass")])
+    [marked] = mark_balance_sheet_absences([unmapped], [coverage("pass")], {})
     assert marked == LineItemValue("current_debt", "FY", FISCAL_YEAR, None, YEAR_END, None, "not_reported", None,
                                    NOT_REPORTED_DETAIL)
 
@@ -63,23 +63,126 @@ def test_an_unmapped_balance_line_item_is_not_reported_when_coverage_passes():
 @pytest.mark.parametrize("status", ["fail", "not_checked"])
 def test_it_stays_unmapped_when_coverage_fails_or_was_not_checked(status):
     unmapped = annual("current_debt")
-    assert mark_balance_sheet_absences([unmapped], [coverage(status)]) == [unmapped]
-    assert mark_balance_sheet_absences([unmapped], []) == [unmapped]
+    assert mark_balance_sheet_absences([unmapped], [coverage(status)], {}) == [unmapped]
+    assert mark_balance_sheet_absences([unmapped], [], {}) == [unmapped]
 
 
 @pytest.mark.parametrize("line_item", ["revenue", "capex", "total_assets", "total_liabilities"])
 def test_income_cash_flow_and_total_line_items_are_left_alone(line_item):
     unmapped = annual(line_item)
-    assert mark_balance_sheet_absences([unmapped], [coverage("pass")]) == [unmapped]
+    assert mark_balance_sheet_absences([unmapped], [coverage("pass")], {}) == [unmapped]
 
 
 def test_a_mismatch_is_left_alone():
     mismatch = annual("current_debt", status="mismatch", expression="us-gaap:DebtCurrent")
-    assert mark_balance_sheet_absences([mismatch], [coverage("pass")]) == [mismatch]
+    assert mark_balance_sheet_absences([mismatch], [coverage("pass")], {}) == [mismatch]
 
 
 CASH = "us-gaap:CashAndCashEquivalentsAtCarryingValue"
 SENIOR_NOTES = "us-gaap:SeniorNotes"
+ABSENT = ("long_term_debt", "current_debt", "short_term_investments", "goodwill")
+OWN_TAG = "custom:LineThatSaysNothing"
+
+
+def filed_line(label: str, tag: str = OWN_TAG, *, value: float = 500.0, end: date = YEAR_END,
+               parent: str = "us-gaap:Liabilities") -> dict[int, FiledStatements]:
+    row = FiledRow("balance", 1, 1, tag, label, False, Period(None, end), value)
+    return {FISCAL_YEAR: FiledStatements({"balance": [row]}, {"balance": frozenset({tag})}, True,
+                                         {"balance": {tag: parent}})}
+
+
+def statuses(filed: dict[int, FiledStatements], assigned_to: str, expression: str = OWN_TAG) -> dict[str, str]:
+    values = [annual(assigned_to, status="resolved", value=500.0, expression=expression),
+              *(annual(name) for name in ABSENT)]
+    return {v.line_item: v.status for v in mark_balance_sheet_absences(values, [coverage("pass")], filed)
+            if v.line_item in ABSENT}
+
+
+NO_DEBT_PROOF = {"long_term_debt": "unmapped", "current_debt": "unmapped",
+                 "short_term_investments": "not_reported", "goodwill": "not_reported"}
+NO_INVESTMENT_PROOF = {"long_term_debt": "not_reported", "current_debt": "not_reported",
+                       "short_term_investments": "unmapped", "goodwill": "not_reported"}
+ALL_ABSENT = dict.fromkeys(ABSENT, "not_reported")
+
+
+def test_a_debt_line_in_a_catch_all_bucket_keeps_both_debt_line_items_unmapped_and_names_the_line():
+    values = [annual("other_liabilities", status="resolved", value=500.0, expression=OWN_TAG),
+              *(annual(name) for name in ABSENT)]
+    marked = {v.line_item: v for v in mark_balance_sheet_absences(
+        values, [coverage("pass")], filed_line("Senior notes due 2031"))}
+    detail = ('the line "Senior notes due 2031" is assigned to other_liabilities and reads as debt; '
+              "assign it to a debt line item")
+    for name in ("long_term_debt", "current_debt"):
+        assert (marked[name].status, marked[name].value, marked[name].detail) == ("unmapped", None, detail)
+    assert marked["short_term_investments"].status == marked["goodwill"].status == "not_reported"
+
+
+@pytest.mark.parametrize("label, tag", [
+    ("Long-term debt", OWN_TAG), ("LONG-TERM BORROWINGS", OWN_TAG), ("Term loan", OWN_TAG),
+    ("Notes payable", OWN_TAG), ("Convertible notes, net", OWN_TAG), ("Revolving credit facility", OWN_TAG),
+    ("Borrowings under credit facilities", OWN_TAG), ("Line of credit", OWN_TAG), ("Lines of credit", OWN_TAG),
+    ("Commercial paper", OWN_TAG), ("Other", "us-gaap:SeniorNotes"), ("Other", "us-gaap:LineOfCredit"),
+    ("Other", "us-gaap:LongTermDebtAndCapitalLeaseObligations"), ("Other", "us-gaap:OtherLoansPayable"),
+])
+def test_a_line_reads_as_debt_by_its_label_or_by_the_words_of_its_tag(label, tag):
+    assert statuses(filed_line(label, tag), "other_liabilities", tag) == NO_DEBT_PROOF
+
+
+@pytest.mark.parametrize("bucket", ["other_assets", "other_liabilities", "other_equity"])
+def test_a_debt_line_blocks_from_any_catch_all_bucket(bucket):
+    assert statuses(filed_line("Loans"), bucket) == NO_DEBT_PROOF
+
+
+@pytest.mark.parametrize("label, tag", [
+    ("Accrued liabilities", "us-gaap:AccruedLiabilitiesCurrent"),
+    ("Operating lease liabilities", "us-gaap:OperatingLeaseLiabilityNoncurrent"),
+    ("Deferred income taxes and other", "us-gaap:DeferredIncomeTaxLiabilitiesNet"),
+])
+def test_a_line_that_says_nothing_of_debt_or_investments_blocks_nothing(label, tag):
+    assert statuses(filed_line(label, tag), "other_liabilities", tag) == ALL_ABSENT
+
+
+@pytest.mark.parametrize("label, tag", [
+    ("Short-term investments", OWN_TAG), ("Marketable securities", OWN_TAG),
+    ("Other", "us-gaap:MarketableSecuritiesCurrent"), ("Other", "custom:ShortTermInvestmentsAtCost"),
+])
+def test_a_short_term_investment_line_in_a_catch_all_bucket_keeps_that_line_item_unmapped(label, tag):
+    values = [annual("other_assets", status="resolved", value=500.0, expression=tag),
+              *(annual(name) for name in ABSENT)]
+    marked = {v.line_item: v for v in mark_balance_sheet_absences(
+        values, [coverage("pass")], filed_line(label, tag))}
+    assert {name: marked[name].status for name in ABSENT} == NO_INVESTMENT_PROOF
+    assert marked["short_term_investments"].detail == (
+        f'the line "{label}" is assigned to other_assets and reads as short-term investments; '
+        "assign it to short_term_investments")
+
+
+@pytest.mark.parametrize("label, tag", [
+    ("Long-term marketable securities", OWN_TAG), ("Non-current marketable securities", OWN_TAG),
+    ("Marketable securities, noncurrent", OWN_TAG), ("Marketable securities", "us-gaap:MarketableSecuritiesNoncurrent"),
+])
+def test_an_investment_line_that_says_long_term_blocks_nothing(label, tag):
+    assert statuses(filed_line(label, tag), "other_assets", tag) == ALL_ABSENT
+
+
+def test_a_debt_line_with_no_amount_in_that_year_blocks_nothing():
+    assert statuses(filed_line("Senior notes", value=0.0), "other_liabilities") == ALL_ABSENT
+    assert statuses(filed_line("Senior notes", end=date(2024, 12, 31)), "other_liabilities") == ALL_ABSENT
+
+
+def test_a_debt_line_assigned_to_a_debt_line_item_blocks_nothing():
+    tag = "us-gaap:LongTermDebtNoncurrent"
+    values = [annual("long_term_debt", status="resolved", value=500.0, expression=tag), annual("current_debt")]
+    marked = mark_balance_sheet_absences(values, [coverage("pass")], filed_line("Long-term debt", tag))
+    assert [v.status for v in marked] == ["resolved", "not_reported"]
+
+
+def test_a_debt_line_under_a_subtotal_that_a_catch_all_bucket_claims_blocks():
+    subtotal = "us-gaap:LiabilitiesNoncurrent"
+    filed = filed_line("Senior notes", SENIOR_NOTES, parent=subtotal)
+    assert statuses(filed, "other_liabilities", subtotal) == NO_DEBT_PROOF
+
+
 CASH_2025 = LineItemValue("cash", "FY", FISCAL_YEAR, None, YEAR_END, 60.0, "resolved", CASH, "")
 ANNUAL_2025 = [NOT_REPORTED_DEBT, CASH_2025]
 
@@ -144,6 +247,20 @@ def test_a_line_under_a_subtotal_the_latest_year_assigns_is_assigned():
     assert first.status == "not_reported"
     [first, _] = absences(ANNUAL_2025, QUARTERS[:1], reports=reports)
     assert first.detail == "us-gaap:DeferredRentCreditNoncurrent on the balance sheet of 2026-03-31 is not assigned"
+
+
+def test_a_debt_line_a_catch_all_bucket_claims_on_the_quarterly_balance_sheet_keeps_debt_unmapped():
+    subtotal = "us-gaap:LiabilitiesNoncurrent"
+    other = LineItemValue("other_liabilities", "FY", FISCAL_YEAR, None, YEAR_END, 5.0, "resolved", subtotal, "")
+    goodwill = replace(NOT_REPORTED_DEBT, line_item="goodwill")
+    reports = [balance_sheet(FIRST_QUARTER_END, {CASH: 570.0, SENIOR_NOTES: 500.0}, parents={SENIOR_NOTES: subtotal})]
+    rows = absences([*ANNUAL_2025, goodwill, other], QUARTERS[:1], reports=reports)
+    assert {(r.line_item, r.period_type): (r.status, r.detail) for r in rows if r.line_item == "current_debt"} == {
+        ("current_debt", period_type): (
+            "unmapped", 'the line "us-gaap:SeniorNotes" is assigned to other_liabilities and reads as debt; '
+                        "assign it to a debt line item")
+        for period_type in ("Q", "TTM")}
+    assert {r.status for r in rows if r.line_item == "goodwill"} == {"not_reported"}
 
 
 def test_a_quarter_with_no_filed_balance_sheet_to_check_is_unmapped():

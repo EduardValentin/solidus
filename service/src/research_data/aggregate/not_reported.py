@@ -1,21 +1,40 @@
+import re
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 from research_data.aggregate.annual import AnnualFacts
-from research_data.aggregate.checks import COVERAGE, covering_line_items, valued_balance_leaves
+from research_data.aggregate.checks import BALANCE, COVERAGE, covering_line_items, valued_balance_leaves
 from research_data.aggregate.claims import ANNUAL, NOT_REPORTED
 from research_data.aggregate.filed_statements import FiledStatements
 from research_data.aggregate.quarterly import QUARTERLY_FORMS
 from research_data.domain.expressions import concepts
 from research_data.domain.line_items import REGISTRY
-from research_data.domain.records import CheckResult, Fact, LineItemMapping, LineItemValue, NotReportedDeclaration
+from research_data.domain.records import (
+    CheckResult,
+    Fact,
+    FiledRow,
+    LineItemMapping,
+    LineItemValue,
+    NotReportedDeclaration,
+)
 
 UNMAPPED = "unmapped"
 PASS = "pass"
 QUARTER = "Q"
 TRAILING = "TTM"
 DECLARABLE_STATEMENTS = ("income", "cash_flow")
+CATCH_ALL_BUCKETS = ("other_assets", "other_liabilities", "other_equity")
+DEBT_LINE_ITEMS = ("long_term_debt", "current_debt")
+SHORT_TERM_INVESTMENTS = "short_term_investments"
+DEBT_WORDS = (
+    "debt", "borrowing", "loan", "notes payable", "senior notes", "convertible notes", "credit facility",
+    "credit facilities", "line of credit", "lines of credit", "commercial paper",
+)
+SHORT_TERM_INVESTMENT_WORDS = ("short term investments", "marketable securities")
+LONG_TERM_WORDS = ("noncurrent", "non current", "long term")
+_WORD_START_INSIDE_A_TAG = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+_NOT_A_LETTER_OR_DIGIT = re.compile(r"[^a-z0-9]+")
 
 QuarterEnd = tuple[int, int, date]
 
@@ -24,14 +43,58 @@ def _on_balance_side(line_item: str) -> bool:
     return REGISTRY[line_item].balance_side is not None
 
 
+def _words(row: FiledRow) -> str:
+    tag_words = _WORD_START_INSIDE_A_TAG.sub(" ", row.concept.partition(":")[2])
+    return _NOT_A_LETTER_OR_DIGIT.sub(" ", f"{row.label} {tag_words}".lower())
+
+
+def _says(words: str, phrases: Sequence[str]) -> bool:
+    return any(phrase in words for phrase in phrases)
+
+
+def _swept_into_catch_alls(
+    statements: FiledStatements, period_end: date, annual: Sequence[LineItemValue], fiscal_year: int
+) -> dict[str, str]:
+    lines = sorted(
+        (row for row in statements.rows.get(BALANCE, ()) if row.period.end == period_end and row.value != 0),
+        key=lambda row: row.position,
+    )
+    reasons: dict[str, str] = {}
+    for line in lines:
+        assigned_to = covering_line_items(annual, statements, fiscal_year, line.concept)
+        bucket = next((line_item for line_item in assigned_to if line_item in CATCH_ALL_BUCKETS), None)
+        if bucket is None:
+            continue
+        words = _words(line)
+        reads_as = f'the line "{line.label}" is assigned to {bucket} and reads as'
+        if _says(words, DEBT_WORDS):
+            for line_item in DEBT_LINE_ITEMS:
+                reasons.setdefault(line_item, f"{reads_as} debt; assign it to a debt line item")
+        if _says(words, SHORT_TERM_INVESTMENT_WORDS) and not _says(words, LONG_TERM_WORDS):
+            reasons.setdefault(
+                SHORT_TERM_INVESTMENTS, f"{reads_as} short-term investments; assign it to {SHORT_TERM_INVESTMENTS}")
+    return reasons
+
+
+def _marked(value: LineItemValue, swept: Mapping[str, str]) -> LineItemValue:
+    if value.line_item in swept:
+        return replace(value, detail=swept[value.line_item])
+    return replace(value, status=NOT_REPORTED, value=None, expression=None, detail=(
+        f"no line on the fiscal {value.fiscal_year} balance sheet: "
+        "every line with an amount is assigned to another line item"))
+
+
 def mark_balance_sheet_absences(
-    values: Sequence[LineItemValue], checks: Sequence[CheckResult]
+    values: Sequence[LineItemValue], checks: Sequence[CheckResult], filed: Mapping[int, FiledStatements]
 ) -> list[LineItemValue]:
     covered_years = {check.fiscal_year for check in checks if check.name == COVERAGE and check.status == PASS}
+    year_ends = {value.fiscal_year: value.period_end for value in values if value.period_type == ANNUAL}
+    swept = {
+        year: _swept_into_catch_alls(filed[year], year_ends[year], values, year)
+        for year in covered_years if year in filed and year in year_ends
+    }
     return [
-        replace(value, status=NOT_REPORTED, value=None, expression=None, detail=(
-            f"no line on the fiscal {value.fiscal_year} balance sheet: "
-            "every line with an amount is assigned to another line item"))
+        _marked(value, swept.get(value.fiscal_year, {}))
         if value.period_type == ANNUAL and value.status == UNMAPPED and _on_balance_side(value.line_item)
         and value.fiscal_year in covered_years else value
         for value in values
@@ -51,25 +114,34 @@ def _tag_with_amount(tags: Sequence[str], facts: Sequence[Fact], end: date) -> s
     return next((tag for tag in tags if tag in with_amount), None)
 
 
-def _unproven(
+@dataclass(frozen=True)
+class _Doubt:
+    about_every_line_item: str | None = None
+    by_line_item: Mapping[str, str] = field(default_factory=dict)
+
+    def about(self, line_item: str) -> str | None:
+        return self.about_every_line_item or self.by_line_item.get(line_item)
+
+
+def _doubt(
     end: date, reports: Sequence[FiledStatements], annual: Sequence[LineItemValue], fiscal_year: int
-) -> str | None:
+) -> _Doubt:
     report = next((report for report in reports if valued_balance_leaves(report, end)), None)
     if report is None:
-        return f"no filed balance sheet for {end.isoformat()} to check"
+        return _Doubt(f"no filed balance sheet for {end.isoformat()} to check")
     unassigned = next((leaf for leaf in valued_balance_leaves(report, end)
                        if not covering_line_items(annual, report, fiscal_year, leaf)), None)
     if unassigned is not None:
-        return f"{unassigned} on the balance sheet of {end.isoformat()} is not assigned"
-    return None
+        return _Doubt(f"{unassigned} on the balance sheet of {end.isoformat()} is not assigned")
+    return _Doubt(by_line_item=_swept_into_catch_alls(report, end, annual, fiscal_year))
 
 
 def _later_quarter_row(
-    marked: LineItemValue, quarter: QuarterEnd, unproven: str | None, tag_with_amount: str | None
+    marked: LineItemValue, quarter: QuarterEnd, doubt: str | None, tag_with_amount: str | None
 ) -> LineItemValue:
     fiscal_year, fiscal_quarter, end = quarter
-    if unproven is not None:
-        status, detail = UNMAPPED, unproven
+    if doubt is not None:
+        status, detail = UNMAPPED, doubt
     elif tag_with_amount is not None:
         status = UNMAPPED
         detail = (f"{tag_with_amount} has an amount on {end.isoformat()}; "
@@ -141,7 +213,7 @@ def quarterly_absences(
     year_ends = {value.fiscal_year: value.period_end for value in annual}
     latest_year = max(year_ends)
     later_quarters = [quarter for quarter in quarters if quarter[2] > year_ends[latest_year]]
-    unproven = {quarter: _unproven(quarter[2], quarterly_reports, annual, latest_year) for quarter in later_quarters}
+    doubts = {quarter: _doubt(quarter[2], quarterly_reports, annual, latest_year) for quarter in later_quarters}
 
     rows: list[LineItemValue] = []
     for line_item in sorted({line_item for line_item, _ in marked}):
@@ -153,9 +225,9 @@ def quarterly_absences(
             own_year_mark = marked.get((line_item, fiscal_year))
             if own_year_mark is not None and own_year_mark.period_end == end:
                 item_rows.append(replace(own_year_mark, period_type=QUARTER, fiscal_quarter=fiscal_quarter))
-            elif latest_mark is not None and quarter in unproven:
+            elif latest_mark is not None and quarter in doubts:
                 item_rows.append(_later_quarter_row(
-                    latest_mark, quarter, unproven[quarter], _tag_with_amount(tags, facts, end)))
+                    latest_mark, quarter, doubts[quarter].about(line_item), _tag_with_amount(tags, facts, end)))
         rows.extend(item_rows)
         if item_rows and item_rows[-1].period_end == quarters[-1][2]:
             rows.append(replace(item_rows[-1], period_type=TRAILING))

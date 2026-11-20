@@ -244,6 +244,15 @@ async def test_the_proposal_tool_explains_the_labels_it_returns(context_mini):
 
 
 @pytest.mark.anyio
+async def test_the_proposal_tool_warns_against_putting_debt_in_an_other_bucket(context_mini):
+    async with Client(build_server(context_mini)) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+    assert ('A debt or short-term-investment line must be assigned to its own line item, never to an "other" '
+            "bucket, because the service treats a debt line item with no line as no debt."
+            ) in tools["propose_mapping"].description
+
+
+@pytest.mark.anyio
 async def test_a_database_of_another_schema_version_is_an_error_that_says_so(collected_mini):
     with sqlite3.connect(collected_mini.database_path("MINI")) as connection:
         connection.execute("UPDATE schema_version SET version = 99")

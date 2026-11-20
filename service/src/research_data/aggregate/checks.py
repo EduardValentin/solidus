@@ -28,10 +28,10 @@ def valued_balance_leaves(statements: FiledStatements | None, period_end: date) 
 
 
 def covering_line_items(
-    values: Sequence[LineItemValue], statements: FiledStatements, fiscal_year: int, leaf: str
+    values: Sequence[LineItemValue], statements: FiledStatements, fiscal_year: int, concept: str
 ) -> list[str]:
-    claims = claims_of(values, fiscal_year=fiscal_year, statement=BALANCE, concept=leaf,
-                       ancestors=statements.ancestors(BALANCE, leaf))
+    claims = claims_of(values, fiscal_year=fiscal_year, statement=BALANCE, concept=concept,
+                       ancestors=statements.ancestors(BALANCE, concept))
     return [claim.line_item for claim in claims if claim.on_balance_side]
 
 
