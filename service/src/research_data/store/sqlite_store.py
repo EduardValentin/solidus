@@ -5,7 +5,7 @@ from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
 from datetime import date, datetime
 from importlib import resources
-from pathlib import Path
+from pathlib import Path, PurePath
 
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import (
@@ -29,6 +29,7 @@ from research_data.domain.records import (
 SCHEMA_VERSION = 1
 LOCK_TIMEOUT_SECONDS = 5.0
 PRIMARY_RESULT_CODE = 0xFF
+NOT_A_DATABASE_CODES = (sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT)
 LABEL_SEPARATOR = " | "
 BOOLEAN_COLUMNS = frozenset({"is_total", "negated", "open_market"})
 
@@ -65,6 +66,11 @@ class SchemaMismatch(Exception):
     pass
 
 
+class NotAResearchDatabase(SchemaMismatch):
+    def __init__(self, path: PurePath) -> None:
+        super().__init__(f"this file is not a research database: {path.as_posix()}")
+
+
 class UnknownColumn(ValueError):
     pass
 
@@ -98,16 +104,27 @@ def _connect(database: str, *, uri: bool = False) -> sqlite3.Connection:
     return sqlite3.connect(database, timeout=LOCK_TIMEOUT_SECONDS, isolation_level=None, factory=_Connection, uri=uri)
 
 
-def _roll_back_a_killed_writer(uri: str) -> None:
-    with closing(_connect(f"{uri}?mode=rw", uri=True)) as connection:
-        connection.execute("SELECT count(*) FROM sqlite_master")
+@contextmanager
+def _refusing_a_file_that_is_not_a_database(path: Path) -> Iterator[None]:
+    try:
+        yield
+    except sqlite3.DatabaseError as error:
+        if getattr(error, "sqlite_errorcode", 0) & PRIMARY_RESULT_CODE in NOT_A_DATABASE_CODES:
+            raise NotAResearchDatabase(path) from error
+        raise
+
+
+def _roll_back_a_killed_writer(path: Path) -> None:
+    with _refusing_a_file_that_is_not_a_database(path):
+        with closing(_connect(f"{path.resolve().as_uri()}?mode=rw", uri=True)) as connection:
+            connection.execute("SELECT count(*) FROM sqlite_master")
 
 
 def holds_a_database(path: Path) -> bool:
     if not path.exists():
         return False
     if path.with_name(f"{path.name}-journal").exists():
-        _roll_back_a_killed_writer(path.resolve().as_uri())
+        _roll_back_a_killed_writer(path)
     return path.stat().st_size > 0
 
 
@@ -142,27 +159,30 @@ def _readable(columns: Sequence[str], row: tuple) -> dict:
 class SqliteStore:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
+        self._path = path
         self._connection = _connect(str(path))
         self._depth = 0
         try:
-            self._connection.execute("PRAGMA journal_mode=DELETE")
-            if self._is_empty():
-                self._create_schema()
-            else:
-                self._check_schema_version()
+            with _refusing_a_file_that_is_not_a_database(path):
+                self._connection.execute("PRAGMA journal_mode=DELETE")
+                if self._is_empty():
+                    self._create_schema()
+                else:
+                    self._check_schema_version()
         except BaseException:
             self.close()
             raise
 
     @classmethod
     def read_only(cls, path: Path) -> "SqliteStore":
-        uri = path.resolve().as_uri()
-        _roll_back_a_killed_writer(uri)
+        _roll_back_a_killed_writer(path)
         store = cls.__new__(cls)
-        store._connection = _connect(f"{uri}?mode=ro", uri=True)
+        store._path = path
+        store._connection = _connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
         store._depth = 0
         try:
-            store._check_schema_version()
+            with _refusing_a_file_that_is_not_a_database(path):
+                store._check_schema_version()
         except BaseException:
             store.close()
             raise
@@ -172,6 +192,11 @@ class SqliteStore:
         [(tables,)] = self._connection.execute("SELECT count(*) FROM sqlite_master").fetchall()
         return tables == 0
 
+    def _has_the_schema_table(self) -> bool:
+        cursor = self._connection.execute(
+            "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_version'")
+        return cursor.fetchall() == [(1,)]
+
     def _create_schema(self) -> None:
         schema = resources.files("research_data.store").joinpath("schema.sql").read_text()
         with self.transaction():
@@ -180,6 +205,8 @@ class SqliteStore:
             self._connection.execute(_insert("schema_version", ("version",)), (SCHEMA_VERSION,))
 
     def _check_schema_version(self) -> None:
+        if not self._has_the_schema_table():
+            raise NotAResearchDatabase(self._path)
         [(version,)] = self._connection.execute("SELECT version FROM schema_version").fetchall()
         if version != SCHEMA_VERSION:
             raise SchemaMismatch(
@@ -191,8 +218,8 @@ class SqliteStore:
     def compact(self) -> None:
         try:
             self._connection.execute("VACUUM")
-        except DatabaseBusy:
-            logger.warning("the database is busy, so it is compacted after a later write")
+        except (DatabaseBusy, sqlite3.Error) as error:
+            logger.warning("the database was not compacted (%s); a later write compacts it", error)
 
     @contextmanager
     def transaction(self) -> Iterator[None]:

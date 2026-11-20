@@ -1,9 +1,11 @@
 import json
+from contextlib import ExitStack
 
 import pytest
 
+from database_states import a_writer_holding_the_lock
 from research_data.fetch.sec_http import SecUnavailable
-from research_data.store.sqlite_store import SqliteStore
+from research_data.store.sqlite_store import DatabaseBusy, SqliteStore
 from research_data.usecases import mappings as mappings_usecase
 
 from research_data.domain.records import LineItemMapping
@@ -234,7 +236,8 @@ def test_a_proposal_refused_before_derivation_has_no_labels(collected_mini):
     assert result.labels == {}
 
 
-OWN_TAG_DETAIL = "mini:TreasuryBillsCurrent is the company's own tag; its amount comes from the filed statement"
+OWN_TAG_DETAIL = ("mini:TreasuryBillsCurrent is not in the SEC's company facts; its amount comes from the filed "
+                  "statement")
 
 
 def test_a_proposal_using_a_companys_own_tag_is_accepted(collected_mini_without_own_tag_facts):
@@ -253,3 +256,30 @@ def test_a_proposal_using_an_own_tag_absent_from_the_statement_is_rejected(colle
                              line_item="operating_income", expression="mini:TreasuryBillsCurrent")
     assert not result.accepted
     assert result.reasons == ["mini:TreasuryBillsCurrent is not on the income statement in 2024, 2025"]
+
+
+def propose_operating_income(context):
+    return propose_mapping(context, subject="MINI", ticker="MINI", line_item="operating_income",
+                           expression=OPERATING_INCOME_FORMULA)
+
+
+def test_a_proposal_against_a_busy_database_is_refused_and_stores_nothing(collected_mini, short_lock_timeout):
+    with a_writer_holding_the_lock(collected_mini.database_path("MINI")):
+        result = propose_operating_income(collected_mini)
+    assert result == ProposalResult(False, [str(DatabaseBusy())], {}, {})
+    assert collected_mini.store("MINI").mappings("MINI") == []
+
+
+def test_a_proposal_whose_write_finds_the_database_busy_is_refused(collected_mini, short_lock_timeout, monkeypatch):
+    derive = mappings_usecase.derive_company
+    with ExitStack() as lock:
+        def derive_then_lock(*arguments, **keywords):
+            derived = derive(*arguments, **keywords)
+            lock.enter_context(a_writer_holding_the_lock(collected_mini.database_path("MINI")))
+            return derived
+
+        monkeypatch.setattr(mappings_usecase, "derive_company", derive_then_lock)
+        result = propose_operating_income(collected_mini)
+    assert result == ProposalResult(False, [str(DatabaseBusy())], {}, OPERATING_INCOME_LABELS)
+    assert collected_mini.store("MINI").mappings("MINI") == []
+    assert operating_income_status(collected_mini, 2025) == "unmapped"

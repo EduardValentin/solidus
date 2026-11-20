@@ -190,11 +190,12 @@ def test_the_latest_year_takes_the_name_most_annual_reports_state():
     assert annual_facts.period_end(2023) == date(2024, 2, 3)
 
 
-def test_a_january_year_end_keeps_its_calendar_year_when_the_company_names_it_so():
-    facts, reported = annual_reports({"2025-01-31": 2025, "2026-01-31": 2026})
+def test_an_early_january_year_end_takes_the_name_the_company_states_not_the_calendar_fallback():
+    facts, reported = annual_reports({"2025-01-03": 2025, "2026-01-02": 2026})
     annual_facts = AnnualFacts(facts, years=10, reported_fiscal_years=reported)
     assert annual_facts.fiscal_years == [2025, 2026]
-    assert annual_facts.period_end(2026) == date(2026, 1, 31)
+    assert annual_facts.period_end(2026) == date(2026, 1, 2)
+    assert AnnualFacts(facts, years=10).fiscal_years == [2024, 2025]
 
 
 def test_a_tie_follows_the_most_recently_filed_annual_report():

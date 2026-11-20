@@ -1,9 +1,13 @@
 import copy
 import json
+from contextlib import ExitStack
 
 import pytest
 
+from database_states import a_writer_holding_the_lock
 from research_data.domain.records import LineItemMapping, NotReportedDeclaration
+from research_data.store.sqlite_store import DatabaseBusy
+from research_data.usecases import declarations as declarations_usecase
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.declarations import DeclarationResult, declare_not_reported
 from research_data.usecases.mappings import propose_mapping
@@ -78,6 +82,12 @@ def test_a_balance_sheet_line_item_cannot_be_declared(collected_mini):
         "every balance-sheet line is assigned"], [])
 
 
+@pytest.mark.parametrize("total", ["total_assets", "total_current_liabilities", "total_liabilities_and_equity"])
+def test_a_balance_sheet_total_cannot_be_declared_and_is_sent_to_a_mapping(collected_mini, total):
+    assert declare(collected_mini, total) == DeclarationResult(False, [
+        f"{total} is a balance-sheet total; propose a mapping for it instead"], [])
+
+
 def test_a_range_containing_a_year_with_a_source_is_rejected(collected_mini):
     propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item="operating_income",
                     expression=OPERATING_INCOME_FORMULA, fiscal_year_from=2025)
@@ -120,3 +130,25 @@ def test_a_malformed_declaration_is_rejected_with_its_reason(collected_mini, sub
     result = declare_not_reported(collected_mini, subject=subject, ticker="MINI", line_item=line_item,
                                   fiscal_year_from=years[0], fiscal_year_to=years[1])
     assert not result.accepted and result.reasons[0].startswith(reason) and result.fiscal_years == []
+
+
+def test_a_declaration_against_a_busy_database_is_refused_and_stores_nothing(collected_mini, short_lock_timeout):
+    with a_writer_holding_the_lock(collected_mini.database_path("MINI")):
+        result = declare(collected_mini, "research_development")
+    assert result == DeclarationResult(False, [str(DatabaseBusy())], [])
+    assert collected_mini.store("MINI").declarations("MINI") == []
+
+
+def test_a_declaration_whose_write_finds_the_database_busy_is_refused(collected_mini, short_lock_timeout, monkeypatch):
+    derive = declarations_usecase.derive_company
+    with ExitStack() as lock:
+        def derive_then_lock(*arguments, **keywords):
+            derived = derive(*arguments, **keywords)
+            lock.enter_context(a_writer_holding_the_lock(collected_mini.database_path("MINI")))
+            return derived
+
+        monkeypatch.setattr(declarations_usecase, "derive_company", derive_then_lock)
+        result = declare(collected_mini, "research_development")
+    assert result == DeclarationResult(False, [str(DatabaseBusy())], [])
+    assert collected_mini.store("MINI").declarations("MINI") == []
+    assert annual_rows(collected_mini, "research_development")[2025][0] == "unmapped"

@@ -103,8 +103,9 @@ FISCAL_YEAR_FROM = "The first fiscal year the mapping covers, or null for every 
 FISCAL_YEAR_TO = "The last fiscal year the mapping covers, or null for every year from fiscal_year_from."
 FIGURE_NAME = "A short name for the figure, such as revenue_guidance."
 PERIOD = (
-    "The period the figure is for, written as FY2026 or FY2026 Q4. The figure is identified by its name "
-    "and period together, so use the same spelling each time."
+    "The period the figure is for, written as FY2026 or FY2026 Q4, where the fiscal year is the company's own "
+    "name for the year. The figure is identified by its name and period together, so use the same spelling each "
+    "time."
 )
 NUMBER_AS_WRITTEN = (
     "The number exactly as the document writes it, such as 12.5, 11,697 or (0.14), without the scale word."

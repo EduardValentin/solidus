@@ -1,3 +1,5 @@
+import logging
+import re
 import sqlite3
 from datetime import date, datetime
 from pathlib import Path
@@ -25,6 +27,7 @@ from research_data.store import sqlite_store
 from research_data.store.sqlite_store import (
     SCHEMA_VERSION,
     DatabaseBusy,
+    NotAResearchDatabase,
     SchemaMismatch,
     SqliteStore,
     UnknownColumn,
@@ -510,12 +513,62 @@ def test_compaction_against_a_held_lock_does_not_raise_and_keeps_the_write(short
     assert store.rows("price", "NKE") == [{"ticker": "NKE", "as_of": "2026-11-18", "close": 70.0, "source": "yahoo"}]
 
 
+def test_compaction_that_fails_does_not_raise_and_keeps_the_write(store, monkeypatch, caplog):
+    store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
+    execute = sqlite_store._Connection.execute
+
+    def full_disk(connection, sql, parameters=()):
+        if sql == "VACUUM":
+            raise sqlite3.OperationalError("database or disk is full")
+        return execute(connection, sql, parameters)
+
+    monkeypatch.setattr(sqlite_store._Connection, "execute", full_disk)
+    with caplog.at_level(logging.WARNING):
+        store.compact()
+    assert "database or disk is full" in caplog.text
+    assert store.rows("price", "NKE") == [{"ticker": "NKE", "as_of": "2026-11-18", "close": 70.0, "source": "yahoo"}]
+
+
+def a_text_file(path: Path) -> None:
+    path.write_text("version https://git-lfs.github.com/spec/v1\n<<<<<<< HEAD\n")
+
+
+def a_database_of_another_application(path: Path) -> None:
+    sqlite3.connect(path).execute("CREATE TABLE other (x)").connection.close()
+
+
+def a_truncated_database(path: Path) -> None:
+    SqliteStore(path).close()
+    path.write_bytes(path.read_bytes()[:5000])
+
+
 @pytest.mark.parametrize("open_store", [SqliteStore, SqliteStore.read_only])
-@pytest.mark.parametrize("make_unopenable", [
-    lambda path: written_with_version(path, SCHEMA_VERSION + 1),
-    lambda path: sqlite3.connect(path).execute("CREATE TABLE other (x)").connection.close(),
+@pytest.mark.parametrize("make_foreign", [a_text_file, a_database_of_another_application, a_truncated_database])
+def test_a_file_that_is_not_a_research_database_is_refused_plainly_and_left_alone(tmp_path, open_store, make_foreign):
+    path = tmp_path / "NKE.sqlite"
+    make_foreign(path)
+    before = path.read_bytes()
+    with pytest.raises(NotAResearchDatabase, match=f"^this file is not a research database: {re.escape(str(path))}$"):
+        open_store(path)
+    assert path.read_bytes() == before
+    assert sorted(file.name for file in tmp_path.iterdir()) == ["NKE.sqlite"]
+
+
+def test_a_text_file_beside_a_journal_is_refused_plainly(tmp_path):
+    path = tmp_path / "NKE.sqlite"
+    a_text_file(path)
+    path.with_name("NKE.sqlite-journal").write_text("not a journal")
+    with pytest.raises(NotAResearchDatabase):
+        sqlite_store.holds_a_database(path)
+
+
+@pytest.mark.parametrize("open_store", [SqliteStore, SqliteStore.read_only])
+@pytest.mark.parametrize("make_unopenable, refusal", [
+    (lambda path: written_with_version(path, SCHEMA_VERSION + 1), SchemaMismatch),
+    (a_database_of_another_application, NotAResearchDatabase),
+    (a_text_file, NotAResearchDatabase),
 ])
-def test_a_failed_open_closes_its_connection(tmp_path, monkeypatch, open_store, make_unopenable):
+def test_a_failed_open_closes_its_connection(tmp_path, monkeypatch, open_store, make_unopenable, refusal):
     path = tmp_path / "NKE.sqlite"
     make_unopenable(path)
     opened = []
@@ -526,8 +579,9 @@ def test_a_failed_open_closes_its_connection(tmp_path, monkeypatch, open_store, 
         return opened[-1]
 
     monkeypatch.setattr(sqlite_store, "_connect", recording_connect)
-    with pytest.raises(Exception):
+    with pytest.raises(refusal) as raised:
         open_store(path)
+    assert type(raised.value) is refusal
     assert opened
     for connection in opened:
         with pytest.raises(sqlite3.ProgrammingError):

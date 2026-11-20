@@ -79,7 +79,8 @@ def test_documents_are_collected_when_company_facts_cannot_be_fetched(context_wi
 
     monkeypatch.setattr(context_with_filings.sec, "company_facts", fail)
     receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
-    assert receipt.status == "complete"
+    assert (receipt.status, receipt.missing) == (
+        "complete_with_gaps", ["fiscal-year names: company facts unavailable, folders use the calendar year"])
     annual_reports = {(w["path"].split("/")[-2], w["period"]) for w in receipt.written
                       if w["kind"].startswith("annual_report_")}
     assert annual_reports == {("annual-report-2025", "2025-12-31"), ("annual-report-2024", "2024-12-31")}

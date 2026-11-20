@@ -447,3 +447,35 @@ def test_a_busy_database_answers_503(collected_mini, collected_client, short_loc
         response = collected_client.get("/subjects/MINI/tables/income_statement")
     assert response.status_code == 503
     assert response.json() == {"error": "another operation is writing to this database; try again shortly"}
+
+
+NOT_A_DATABASE = {"error": "this file is not a research database: tickers/MINI/MINI.sqlite"}
+
+
+def write_a_merge_conflict_as_the_database(context):
+    path = context.database_path("MINI")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("<<<<<<< HEAD\nversion https://git-lfs.github.com/spec/v1\n")
+
+
+def test_a_file_that_is_not_a_research_database_is_a_409_on_reads_and_a_failed_receipt_on_collection(
+        context_mini, client):
+    write_a_merge_conflict_as_the_database(context_mini)
+    for path in ("/subjects/MINI/tables/income_statement", f"{COMPANY}/statements/income/2025/as-filed"):
+        response = client.get(path)
+        assert (response.status_code, response.json()) == (409, NOT_A_DATABASE)
+    collected = client.post(f"{COMPANY}/collect")
+    assert collected.status_code == 200
+    assert (collected.json()["status"], collected.json()["reason"]) == ("failed", NOT_A_DATABASE["error"])
+
+
+def test_a_text_figure_for_a_file_that_is_not_a_research_database_matches_the_mcp_tool(context_mini, client):
+    write_document(context_mini)
+    write_a_merge_conflict_as_the_database(context_mini)
+    figure = {"name": "revenue", "period": "FY2025", "number_as_written": "1,000", "scale": "millions",
+              "unit": "USD", "document": DOCUMENT, "passage": PASSAGE}
+    response = client.post(f"{COMPANY}/text-figures", json=figure)
+    assert (response.status_code, response.json()) == (409, NOT_A_DATABASE)
+    assert mcp_call(context_mini, "record_text_figure", {"subject": "MINI", "ticker": "MINI", **figure}) == (
+        NOT_A_DATABASE)
+    assert mcp_call(context_mini, "read_data", {"subject": "MINI", "table": "income_statement"}) == NOT_A_DATABASE

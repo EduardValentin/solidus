@@ -39,6 +39,7 @@ OWNERSHIP_FORMS = frozenset({"4", "4/A"})
 INSIDER_YEARS = 1
 XSL_RENDERING = re.compile(r"^xsl[^/]*/")
 FILE_NAME = re.compile(r"[\w.\-]+")
+CALENDAR_YEAR_FOLDERS = "fiscal-year names: company facts unavailable, folders use the calendar year"
 
 logger = logging.getLogger(__name__)
 
@@ -210,6 +211,7 @@ class _Collector:
                 parse_company_facts(company_facts), parse_reported_fiscal_years(company_facts))
         except (SecUnavailable, MalformedPayload):
             logger.warning("company facts are unavailable for %s, so reports are named by calendar year", self._ticker)
+            self._collected.missing.append(CALENDAR_YEAR_FOLDERS)
             return None
 
     def _press_releases(self, filings: Sequence[Filing], since: date) -> None:

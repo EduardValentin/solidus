@@ -102,6 +102,8 @@ def _malformed(declaration: NotReportedDeclaration) -> list[str]:
         reasons.append(f"{line_item} is not a line item")
     elif REGISTRY[line_item].statement == COVER_STATEMENT:
         reasons.append(f"{line_item} comes from the filing cover page and cannot be declared")
+    elif REGISTRY[line_item].statement == BALANCE_STATEMENT and REGISTRY[line_item].balance_side is None:
+        reasons.append(f"{line_item} is a balance-sheet total; propose a mapping for it instead")
     elif REGISTRY[line_item].statement == BALANCE_STATEMENT:
         reasons.append(f"{line_item} is a balance-sheet line item; the service marks it not reported itself once "
                        "every balance-sheet line is assigned")

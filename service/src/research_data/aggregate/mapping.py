@@ -40,11 +40,11 @@ class _Year:
     def found(self, expression: str, detail: str) -> _Outcome:
         figures = {c: self.annual_values.values(c)[self.fiscal_year] for c in concepts(expression)}
         status = "resolved" if len(figures) == 1 else "computed"
-        own_tags = [
-            f"{c} is the company's own tag; its amount comes from the filed statement"
+        outside_company_facts = [
+            f"{c} is not in the SEC's company facts; its amount comes from the filed statement"
             for c in figures if self.annual_values.from_filed_statement(c)
         ]
-        full_detail = "; ".join(part for part in (detail, *own_tags) if part)
+        full_detail = "; ".join(part for part in (detail, *outside_company_facts) if part)
         return _Outcome(evaluate(expression, figures), status, expression, full_detail)
 
     def from_notes(self, expression: str) -> _Outcome:

@@ -3,7 +3,7 @@ from contextlib import closing
 import pytest
 
 from database_states import a_writer_holding_the_lock, free_pages, leave_free_pages
-from research_data.store.sqlite_store import SqliteStore
+from research_data.store.sqlite_store import DatabaseBusy, SqliteStore
 from research_data.usecases import text_figures
 from research_data.usecases.text_figures import SCALES, record_text_figure
 
@@ -558,3 +558,11 @@ def test_a_stored_figure_is_reported_stored_when_compaction_is_busy(context_with
     monkeypatch.setattr(SqliteStore, "compact", compact_while_locked)
     assert record(context_with_document)["stored"] is True
     assert [row["value"] for row in stored_figures(context_with_document)] == [12.5e9]
+
+
+def test_a_figure_for_a_busy_database_is_refused_and_not_stored(context_with_document, short_lock_timeout):
+    path = context_with_document.database_path("NKE")
+    SqliteStore(path).close()
+    with a_writer_holding_the_lock(path):
+        assert record(context_with_document) == refused(str(DatabaseBusy()))
+    assert stored_figures(context_with_document) == []

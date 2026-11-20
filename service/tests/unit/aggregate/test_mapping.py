@@ -248,6 +248,29 @@ def test_a_stored_mapping_over_a_companys_own_tag_resolves_and_says_where_the_am
     result = resolve(annual_values=AnnualValues(annual_without_treasury_bills, mini_filed), stored=stored)
     bills = one(result, "short_term_investments", 2025)
     assert (bills.value, bills.status, bills.detail) == (200.0, "resolved", (
-        "stored mapping; mini:TreasuryBillsCurrent is the company's own tag; its amount comes from the filed "
-        "statement"))
+        "stored mapping; mini:TreasuryBillsCurrent is not in the SEC's company facts; its amount comes from the "
+        "filed statement"))
     assert value(result, "short_term_investments", 2024) == (100.0, "resolved")
+
+
+def test_a_tag_outside_company_facts_found_by_its_label_says_where_the_amount_comes_from(
+        mini_annual, filed_with_label):
+    result = resolve(annual_values=AnnualValues(mini_annual, filed_with_label), stored=[])
+    operating_income = one(result, "operating_income", 2025)
+    assert (operating_income.value, operating_income.status, operating_income.expression) == (
+        150.0, "resolved", "mini:IncomeFromOperations")
+    assert operating_income.detail == (
+        'matched the filed row "Income from operations"; mini:IncomeFromOperations is not in the SEC\'s company '
+        "facts; its amount comes from the filed statement")
+
+
+def test_a_formula_with_a_tag_outside_company_facts_is_computed_and_names_that_tag(
+        annual_without_treasury_bills, mini_filed):
+    formula = "mini:TreasuryBillsCurrent + us-gaap:PropertyPlantAndEquipmentNet"
+    stored = [LineItemMapping("other_assets", formula, None, None, "agent")]
+    result = resolve(annual_values=AnnualValues(annual_without_treasury_bills, mini_filed), stored=stored)
+    other_assets = one(result, "other_assets", 2025)
+    assert (other_assets.value, other_assets.status, other_assets.expression) == (600.0, "computed", formula)
+    assert other_assets.detail == (
+        "stored mapping; mini:TreasuryBillsCurrent is not in the SEC's company facts; its amount comes from the "
+        "filed statement")

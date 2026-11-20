@@ -536,7 +536,8 @@ def _add_first_quarter_of_2026(mini_sec):
     _reword(mini_sec / FIRST_QUARTER_ACCESSION / "mini-20251231_htm.xml", ANNUAL_REPORT_DATED_AS_THE_FIRST_QUARTER)
     path = mini_sec / "company_facts.json"
     payload = json.loads(path.read_text())
-    reported = (("us-gaap", "Revenues", "2026-01-01", 260.0), ("us-gaap", "CashAndCashEquivalentsAtCarryingValue", None, 300.0),
+    reported = (("us-gaap", "Revenues", "2026-01-01", 260.0),
+                ("us-gaap", "CashAndCashEquivalentsAtCarryingValue", None, 300.0),
                 ("mini", "TreasuryBillsCurrent", None, 200.0))
     for taxonomy, name, start, value in reported:
         payload["facts"][taxonomy][name]["units"]["USD"].append(

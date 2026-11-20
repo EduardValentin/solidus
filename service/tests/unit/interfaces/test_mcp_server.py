@@ -266,3 +266,11 @@ async def test_a_busy_database_is_an_error_message(collected_mini, short_lock_ti
     with a_writer_holding_the_lock(collected_mini.database_path("MINI")):
         result = await call(build_server(collected_mini), "read_data", {"subject": "MINI", "table": "income_statement"})
     assert result == {"error": "another operation is writing to this database; try again shortly"}
+
+
+@pytest.mark.anyio
+async def test_the_text_figure_period_says_whose_name_for_the_fiscal_year_it_takes(context_mini):
+    async with Client(build_server(context_mini)) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+    period = tools["record_text_figure"].input_schema["properties"]["period"]["description"]
+    assert "the company's own name for the year" in period
