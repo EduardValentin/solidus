@@ -8,7 +8,7 @@ TENK_SAMPLE = (FIXTURES / "documents" / "tenk_sample.html").read_bytes()
 
 def test_sections_are_extracted_from_an_annual_report():
     sections = split_annual_report(TENK_SAMPLE)
-    assert set(sections) == {"business", "risk_factors", "management_discussion"}
+    assert set(sections) == {"business", "risk_factors", "management_discussion", "notes"}
     assert "smartphones" in sections["business"].lower() and "iPhone" in sections["business"]
     assert "Macroeconomic" in sections["risk_factors"] and "Supply Chain" in sections["risk_factors"]
     assert "Total net sales" in sections["management_discussion"]
@@ -47,3 +47,40 @@ def test_table_of_contents_rows_open_no_section():
 def test_a_heading_without_text_is_not_a_section():
     html = b"<div>Item 1. Business</div><div>We make widgets.</div><div>Item 7A. Market Risk</div>"
     assert split_annual_report(html) == {"business": "We make widgets."}
+
+
+def test_the_notes_run_from_their_heading_to_the_next_item():
+    notes = split_annual_report(TENK_SAMPLE)["notes"]
+    assert notes.startswith("Note 1 - Summary of Significant Accounting Policies")
+    assert "Revenue is recognized when control transfers." in notes
+    assert "Notes to Consolidated Financial Statements" not in notes
+    assert "Item 9" not in notes and "None." not in notes
+
+
+def test_a_table_of_contents_line_does_not_start_the_notes():
+    html = (
+        b"<div>Notes to Consolidated Financial Statements</div>"
+        b"<div>Item 9. Changes in and Disagreements With Accountants</div><div>None.</div>"
+        b"<div>Item 1. Business</div><div>We make widgets.</div>"
+    )
+    assert split_annual_report(html) == {"business": "We make widgets."}
+
+
+def test_notes_that_follow_the_signatures_page_reference_are_found_after_item_15():
+    html = (
+        b"<div>Item 8. Financial Statements and Supplementary Data</div><div>See page F-1.</div>"
+        b"<div>Item 15. Exhibits and Financial Statement Schedules</div><div>See the index.</div>"
+        b"<div>SIGNATURES</div><div>Pursuant to the requirements, the registrant has signed.</div>"
+        b"<div>Notes to the Condensed Consolidated Financial Statements</div><div>Note 1 - Basis.</div>"
+        b"<div>SIGNATURES</div><div>Signed.</div>"
+    )
+    assert split_annual_report(html) == {"notes": "Note 1 - Basis."}
+
+
+def test_a_continued_heading_carries_on_the_same_notes():
+    html = (
+        b"<div>Notes to Consolidated Financial Statements</div><div>Note 1 - Basis.</div>"
+        b"<div>Notes to Consolidated Financial Statements</div><div>Note 2 - Leases.</div>"
+        b"<div>Item 9. Changes</div>"
+    )
+    assert split_annual_report(html) == {"notes": "Note 1 - Basis.\n\nNote 2 - Leases."}

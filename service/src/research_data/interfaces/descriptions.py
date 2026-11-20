@@ -22,7 +22,8 @@ TABLE_CONTENTS = (
     "by fiscal year",
     "checks: results of the checks against the filed statements",
     "insider_transactions: insider buys and sells",
-    "documents: the documents saved, with the address and the time saved for a web page",
+    "documents: the documents saved (annual report sections and notes to the financial statements, press releases, "
+    "executive-change filings, proxy statement), with the address and the time saved for a web page",
     "text_figures: figures recorded from documents, each with a fingerprint of its passage; a figure from a web "
     "document has no passage, only the page's address and the time it was saved",
     "price: the latest closing price",
@@ -39,8 +40,9 @@ COLLECT_COMPANY = (
     "sources used, or a status of failed with the reason."
 )
 COLLECT_DOCUMENTS = (
-    "Saves a company's recent annual report sections, results press releases, proxy statement and insider "
-    "transactions as text files under the subject's folder.\n"
+    "Saves a company's recent annual report sections and notes to the financial statements, results press "
+    "releases, executive-change filings, proxy statement and insider transactions as text files under the "
+    "subject's folder.\n"
     "Returns the status, the documents written with their kind, path and period, and the documents that could not "
     "be found."
 )

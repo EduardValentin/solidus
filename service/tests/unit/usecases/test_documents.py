@@ -20,7 +20,8 @@ RESULTS_ACCESSION = "0000000000-26-000011"
 FORM4_ACCESSION = "0000000000-26-000013"
 EXTRA_ACCESSION = "0000000000-26-000015"
 UNSAFE_NAMES = ("../other/mini-ex991.htm", "https://example.com/mini-ex991.htm")
-SECTIONS = ("business", "risk_factors", "management_discussion", "market_risk")
+SECTIONS = ("business", "risk_factors", "management_discussion", "market_risk", "notes")
+EXECUTIVE_CHANGE_ACCESSION = "0000000000-25-000010"
 
 
 def read(context, path):
@@ -31,7 +32,7 @@ def test_only_results_announcements_are_collected(context_with_filings):
     receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
     names = [w["path"] for w in receipt.written]
     assert any(n.endswith("press-release-2025-12-31.md") for n in names)
-    assert not any("2025-08-15" in n for n in names)
+    assert not any("press-release-2025-08-15" in n for n in names)
 
 
 def test_a_missing_proxy_statement_is_reported_not_fatal(context_without_proxy):
@@ -49,6 +50,7 @@ def test_every_document_is_written_and_listed(context_with_filings):
           for s in SECTIONS),
         {"kind": "risk_factor_changes", "path": f"{DOCUMENTS}/risk-factor-changes.json", "period": "2025-12-31"},
         {"kind": "press_release", "path": f"{DOCUMENTS}/press-release-2025-12-31.md", "period": "2025-12-31"},
+        {"kind": "executive_change", "path": f"{DOCUMENTS}/executive-change-2025-08-15.md", "period": "2025-08-15"},
         {"kind": "proxy_statement", "path": f"{DOCUMENTS}/proxy-statement-2026-03-20.md", "period": None},
     ]
 
@@ -92,6 +94,82 @@ def test_sections_are_written_as_text_ending_in_one_newline(context_with_filings
         "Mini Corp makes small widgets for hobbyists.\n\nIt sells them online and through partner stores.\n")
     management_discussion = read(context_with_filings, f"{DOCUMENTS}/annual-report-2025/management_discussion.md")
     assert management_discussion == "Revenues rose to $1,000 million.\n"
+
+
+def test_the_notes_of_each_annual_report_are_saved(context_with_filings):
+    collect_documents(context_with_filings, subject="MINI", ticker="MINI")
+    assert read(context_with_filings, f"{DOCUMENTS}/annual-report-2025/notes.md") == (
+        "Note 1 - Mini Corp recognizes revenue when widgets ship.\n")
+    assert read(context_with_filings, f"{DOCUMENTS}/annual-report-2024/notes.md").startswith("Note 1 - ")
+    kinds = {row["kind"] for row in context_with_filings.store("MINI").rows("documents", "MINI")}
+    assert "annual_report_notes" in kinds
+
+
+def test_a_report_without_notes_is_named_as_missing(context_with_filings, mini_sec):
+    report = mini_sec / "0000000000-26-000001" / "mini-20251231.htm"
+    report.write_text(report.read_text().replace(
+        "<div><span>Notes to Consolidated Financial Statements</span></div>", "").replace(
+        "<div><span>Note 1 - Mini Corp recognizes revenue when widgets ship.</span></div>", ""))
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
+    assert receipt.missing == ["notes of the 2025 annual report"]
+    assert f"{DOCUMENTS}/annual-report-2025/notes.md" not in [w["path"] for w in receipt.written]
+
+
+def test_executive_changes_of_the_last_two_years_are_saved(context_with_filings, mini_sec):
+    old = mini_sec / "0000000000-23-000001"
+    old.mkdir()
+    (old / "mini-20230110.htm").write_text("<html><body><p>Item 5.02 An old departure.</p></body></html>")
+    edit_recent_filings(mini_sec, add=({
+        "accessionNumber": "0000000000-23-000001", "filingDate": "2023-01-10", "reportDate": "2023-01-09",
+        "form": "8-K", "primaryDocument": "mini-20230110.htm", "items": "5.02",
+    },))
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
+    changes = [w["path"] for w in receipt.written if w["kind"] == "executive_change"]
+    assert changes == [f"{DOCUMENTS}/executive-change-2025-08-15.md"]
+    assert read(context_with_filings, changes[0]) == (
+        "FORM 8-K\n\nItem 5.02 Departure of Directors or Certain Officers. Jane Roe resigned as Chief Financial "
+        "Officer.\n")
+    rows = context_with_filings.store("MINI").rows("documents", "MINI")
+    assert {row["accession"] for row in rows if row["kind"] == "executive_change"} == {EXECUTIVE_CHANGE_ACCESSION}
+
+
+def test_two_executive_changes_on_one_day_get_different_names(context_with_filings, mini_sec):
+    folder = mini_sec / EXTRA_ACCESSION
+    shutil.copytree(mini_sec / EXECUTIVE_CHANGE_ACCESSION, folder)
+    edit_recent_filings(mini_sec, add=({
+        "accessionNumber": EXTRA_ACCESSION, "filingDate": "2025-08-15", "reportDate": "2025-08-15",
+        "form": "8-K", "primaryDocument": "mini-20250815.htm", "items": "5.02,9.01",
+    },))
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
+    changes = [w["path"] for w in receipt.written if w["kind"] == "executive_change"]
+    assert sorted(changes) == [f"{DOCUMENTS}/executive-change-2025-08-15-{EXTRA_ACCESSION}.md",
+                               f"{DOCUMENTS}/executive-change-2025-08-15.md"]
+
+
+def test_a_current_report_without_item_5_02_is_not_saved_as_an_executive_change(context_with_filings, mini_sec):
+    edit_recent_filings(mini_sec, drop=(EXECUTIVE_CHANGE_ACCESSION,), add=({
+        "accessionNumber": EXTRA_ACCESSION, "filingDate": "2025-09-01", "reportDate": "2025-09-01",
+        "form": "8-K", "primaryDocument": "mini-20250901.htm", "items": "7.01,8.01",
+    },))
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
+    assert receipt.status == "complete"
+    assert not any(w["kind"] == "executive_change" for w in receipt.written)
+
+
+@pytest.mark.parametrize("failure", ["missing", "unsafe name"])
+def test_an_unreadable_executive_change_is_named_as_missing_and_does_not_stop_the_collection(
+    context_with_filings, mini_sec, failure
+):
+    if failure == "missing":
+        (mini_sec / EXECUTIVE_CHANGE_ACCESSION / "mini-20250815.htm").unlink()
+    else:
+        edit_recent_filings(mini_sec, drop=(EXECUTIVE_CHANGE_ACCESSION,), add=({
+            "accessionNumber": EXECUTIVE_CHANGE_ACCESSION, "filingDate": "2025-08-15", "reportDate": "2025-08-15",
+            "form": "8-K", "primaryDocument": "../other/mini.htm", "items": "5.02",
+        },))
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
+    assert (receipt.status, receipt.missing) == ("complete_with_gaps", ["executive change for 2025-08-15"])
+    assert any(w["kind"] == "proxy_statement" for w in receipt.written)
 
 
 def test_the_press_release_is_the_results_exhibit(context_with_filings):

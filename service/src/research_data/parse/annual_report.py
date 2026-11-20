@@ -9,6 +9,8 @@ SECTION_HEADINGS = (
     ("market_risk", re.compile(r"item\s*7a\b", re.I)),
 )
 ANY_ITEM_HEADING = re.compile(r"item\s*\d+[a-z]?\b", re.I)
+NOTES_HEADING = re.compile(r"notes\s+to\s+(?:the\s+)?(?:(?:consolidated|condensed)\s+)*financial\s+statements", re.I)
+SIGNATURES = "SIGNATURES"
 
 
 def split_annual_report(html: bytes) -> dict[str, str]:
@@ -18,7 +20,7 @@ def split_annual_report(html: bytes) -> dict[str, str]:
         heading = _heading(paragraph)
         if heading is not None:
             current = sections.setdefault(heading, [])
-        elif ANY_ITEM_HEADING.match(paragraph):
+        elif ANY_ITEM_HEADING.match(paragraph) or paragraph == SIGNATURES:
             current = None
         elif current is not None:
             current.append(paragraph)
@@ -26,4 +28,6 @@ def split_annual_report(html: bytes) -> dict[str, str]:
 
 
 def _heading(paragraph: str) -> str | None:
+    if NOTES_HEADING.fullmatch(paragraph):
+        return "notes"
     return next((name for name, pattern in SECTION_HEADINGS if pattern.match(paragraph)), None)
