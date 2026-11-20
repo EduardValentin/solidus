@@ -7,6 +7,7 @@ import pytest
 
 from fakes import FakePriceSource, FakeSecSource
 from research_data.aggregate.annual import AnnualFacts
+from research_data.aggregate.annual_values import AnnualValues
 from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
 from research_data.domain.records import Fact, FiledRow, InstanceFact, LineItemValue, Period
 from research_data.parse.filing_index import parse_summary
@@ -99,15 +100,23 @@ def mini_filed(mini) -> dict[int, FiledStatements]:
 def mini_resolved(mini_annual, mini_filed) -> list[LineItemValue]:
     from research_data.aggregate.mapping import resolve
 
-    return resolve(annual=mini_annual, filed=mini_filed, stored=[])
+    return resolve(annual_values=AnnualValues(mini_annual, mini_filed), stored=[])
 
 
 @pytest.fixture
 def annual_with_note_only_debt(mini_annual_facts) -> AnnualFacts:
-    facts = [fact for fact in mini_annual_facts if fact.concept != "us-gaap:LongTermDebtNoncurrent"]
+    facts = [
+        replace(fact, form="10-Q") if fact.concept == "us-gaap:LongTermDebtNoncurrent" else fact
+        for fact in mini_annual_facts
+    ]
     note_debt = Fact("us-gaap:LongTermDebt", "USD", Period(None, date(2025, 12, 31)), 320.0,
                      MINI_ACCESSION, "10-K", MINI_FILED)
     return AnnualFacts([*facts, note_debt], years=10)
+
+
+@pytest.fixture
+def annual_without_treasury_bills(mini_annual_facts) -> AnnualFacts:
+    return AnnualFacts([fact for fact in mini_annual_facts if fact.concept != "mini:TreasuryBillsCurrent"], years=10)
 
 
 FISCAL_2025 = Period(date(2025, 1, 1), date(2025, 12, 31))
@@ -130,7 +139,7 @@ def _mini_resolve(annual: AnnualFacts, filed: dict[int, FiledStatements], *mappi
     from research_data.domain.records import LineItemMapping
 
     stored = [LineItemMapping(line_item, expression, None, None, "agent") for line_item, expression in mappings]
-    return resolve(annual=annual, filed=filed, stored=stored)
+    return resolve(annual_values=AnnualValues(annual, filed), stored=stored)
 
 
 @pytest.fixture

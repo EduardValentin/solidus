@@ -133,6 +133,7 @@ class AnnualFacts:
         reported_fiscal_years: Mapping[str, int] = NO_REPORTED_FISCAL_YEARS,
     ):
         self.reference = fiscal_year_reference(facts, reported_fiscal_years)
+        self._concepts = frozenset(fact.concept for fact in facts)
         durations, instants = self._candidates(facts)
         duration_ends, instant_ends = _ends_by_year(durations), _ends_by_year(instants)
         self._year_ends = {
@@ -156,6 +157,9 @@ class AnnualFacts:
             if year is not None:
                 (instants if fact.period.is_instant else durations).append((year, fact))
         return durations, instants
+
+    def carries(self, concept: str) -> bool:
+        return concept in self._concepts
 
     def values(self, concept: str) -> dict[int, float]:
         window = set(self.fiscal_years)

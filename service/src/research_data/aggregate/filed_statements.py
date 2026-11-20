@@ -52,6 +52,16 @@ class FiledStatements:
         return max(matches, key=lambda row: row.period.days or 0).value
 
 
+def latest_filed_value(
+    filed: Mapping[int, FiledStatements], statement: str, concept: str, fiscal_year: int, period_end: date
+) -> float | None:
+    for report_year in sorted((year for year in filed if year >= fiscal_year), reverse=True):
+        value = filed[report_year].value(statement, concept, period_end)
+        if value is not None:
+            return value
+    return None
+
+
 def _statement_from_name(name: str) -> str | None:
     upper = name.upper()
     if "CASH FLOW" in upper:

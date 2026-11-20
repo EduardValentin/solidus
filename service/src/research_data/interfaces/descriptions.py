@@ -53,6 +53,9 @@ READ_STATEMENT_AS_FILED = (
 PROPOSE_MAPPING = (
     "Tests a proposed source for a line item against the filed statements and, if every check passes, saves it and "
     "recomputes the company's figures.\n"
+    "The expression may use the company's own tags as well as standard ones: the SEC's company facts carry no "
+    "amount for a company's own tag, so its amount comes from the filed statement, from the latest annual report "
+    "that shows that year.\n"
     "Returns whether it was accepted and the resulting values keyed by fiscal year.\n"
     "It also returns labels keyed by tag: the labels show the company's wording for each tag, so the caller can "
     "confirm it mapped the line it meant.\n"

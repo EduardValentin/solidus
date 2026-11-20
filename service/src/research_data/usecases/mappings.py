@@ -6,10 +6,10 @@ from research_data.aggregate.checks import (
     AGREEMENT_TOLERANCE,
     BALANCE,
     ITEM_AGREEMENT_PREFIX,
-    latest_filed_value,
     valued_balance_leaves,
 )
 from research_data.aggregate.claims import COVER_STATEMENT, claims_of, concept_off_statement
+from research_data.aggregate.filed_statements import latest_filed_value
 from research_data.domain.expressions import ExpressionError, concepts
 from research_data.domain.line_items import IDENTITIES, REGISTRY, Identity, LineItem
 from research_data.domain.records import LineItemMapping, LineItemValue
@@ -172,7 +172,7 @@ def _unsourced(simulation: _Simulation) -> list[str]:
     reasons = []
     statement = simulation.item.statement
     for concept in simulation.concepts:
-        valued = simulation.derived.annual.values(concept)
+        valued = simulation.derived.annual_values.values(concept)
         missing = [year for year in simulation.years if year not in valued]
         if missing:
             reasons.append(f"{concept} has no annual value in {_years(missing)}")
@@ -252,7 +252,7 @@ def _first_disagreement(simulation: _Simulation, fiscal_year: int) -> str:
     derived = simulation.derived
     period_end = derived.annual.period_end(fiscal_year)
     for concept in simulation.concepts:
-        stored = derived.annual.values(concept).get(fiscal_year)
+        stored = derived.annual_values.values(concept).get(fiscal_year)
         filed = latest_filed_value(derived.filed_by_year, simulation.item.statement, concept, fiscal_year, period_end)
         if stored is not None and filed is not None and abs(stored - filed) >= AGREEMENT_TOLERANCE:
             return (f"in {fiscal_year} {concept} is {_number(stored)} in company facts "

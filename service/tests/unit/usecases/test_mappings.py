@@ -232,3 +232,24 @@ def test_a_proposal_refused_before_derivation_has_no_labels(collected_mini):
     result = propose_mapping(collected_mini, subject="MINI", ticker="NOPE", line_item="operating_income",
                              expression=OPERATING_INCOME_FORMULA)
     assert result.labels == {}
+
+
+OWN_TAG_DETAIL = "mini:TreasuryBillsCurrent is the company's own tag; its amount comes from the filed statement"
+
+
+def test_a_proposal_using_a_companys_own_tag_is_accepted(collected_mini_without_own_tag_facts):
+    context = collected_mini_without_own_tag_facts
+    result = propose_mapping(context, subject="MINI", ticker="MINI", line_item="short_term_investments",
+                             expression="mini:TreasuryBillsCurrent")
+    assert result == ProposalResult(True, [], {2024: 100.0, 2025: 200.0},
+                                    {"mini:TreasuryBillsCurrent": "Treasury bills"})
+    [row] = read_data(context, subject="MINI", table="balance_sheet", ticker="MINI",
+                      filters={"line_item": "short_term_investments", "fiscal_year": 2025})
+    assert (row["status"], row["detail"]) == ("resolved", f"stored mapping; {OWN_TAG_DETAIL}")
+
+
+def test_a_proposal_using_an_own_tag_absent_from_the_statement_is_rejected(collected_mini_without_own_tag_facts):
+    result = propose_mapping(collected_mini_without_own_tag_facts, subject="MINI", ticker="MINI",
+                             line_item="operating_income", expression="mini:TreasuryBillsCurrent")
+    assert not result.accepted
+    assert result.reasons == ["mini:TreasuryBillsCurrent is not on the income statement in 2024, 2025"]

@@ -1,17 +1,13 @@
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from functools import cache
 
-from research_data.aggregate.annual import AnnualFacts
+from research_data.aggregate.annual_values import AnnualValues
 from research_data.aggregate.claims import COVER_STATEMENT, FOUND_STATUSES, concept_off_statement
 from research_data.aggregate.filed_statements import FiledStatements
 from research_data.domain.expressions import concepts, evaluate
 from research_data.domain.line_items import REGISTRY, LineItem
 from research_data.domain.records import FiledRow, LineItemMapping, LineItemValue
-
-
-ConceptValues = Callable[[str], dict[int, float]]
 
 
 @dataclass(frozen=True)
@@ -27,7 +23,7 @@ class _Year:
     fiscal_year: int
     item: LineItem
     statements: FiledStatements | None
-    values: ConceptValues
+    annual_values: AnnualValues
 
     @property
     def filed_rows(self) -> list[FiledRow] | None:
@@ -36,15 +32,20 @@ class _Year:
         return self.statements.rows.get(self.item.statement)
 
     def missing_concept(self, expression: str) -> str | None:
-        return next((c for c in concepts(expression) if self.fiscal_year not in self.values(c)), None)
+        return next((c for c in concepts(expression) if self.fiscal_year not in self.annual_values.values(c)), None)
 
     def concept_off_statement(self, expression: str) -> str | None:
         return next((c for c in concepts(expression) if concept_off_statement(self.item, self.statements, c)), None)
 
     def found(self, expression: str, detail: str) -> _Outcome:
-        figures = {c: self.values(c)[self.fiscal_year] for c in concepts(expression)}
+        figures = {c: self.annual_values.values(c)[self.fiscal_year] for c in concepts(expression)}
         status = "resolved" if len(figures) == 1 else "computed"
-        return _Outcome(evaluate(expression, figures), status, expression, detail)
+        own_tags = [
+            f"{c} is the company's own tag; its amount comes from the filed statement"
+            for c in figures if self.annual_values.from_filed_statement(c)
+        ]
+        full_detail = "; ".join(part for part in (detail, *own_tags) if part)
+        return _Outcome(evaluate(expression, figures), status, expression, full_detail)
 
     def from_notes(self, expression: str) -> _Outcome:
         return self.found(expression, f"from the notes, not shown on the {self.item.statement} statement")
@@ -119,18 +120,17 @@ def _covering(mappings: Sequence[LineItemMapping], fiscal_year: int) -> LineItem
 
 def resolve(
     *,
-    annual: AnnualFacts,
-    filed: Mapping[int, FiledStatements],
+    annual_values: AnnualValues,
     stored: Sequence[LineItemMapping],
 ) -> list[LineItemValue]:
-    values: ConceptValues = cache(annual.values)
+    annual = annual_values.annual
     results: list[LineItemValue] = []
     for item in REGISTRY.values():
         mappings = [m for m in stored if m.line_item == item.name]
         if not (item.defaults or item.label_patterns or mappings):
             continue
         for fiscal_year in annual.fiscal_years:
-            year = _Year(fiscal_year, item, filed.get(fiscal_year), values)
+            year = _Year(fiscal_year, item, annual_values.filed.get(fiscal_year), annual_values)
             mapping = _covering(mappings, fiscal_year)
             outcome = _noting_an_unchecked_year(year, _from_stored(year, mapping) if mapping else _from_defaults(year))
             results.append(LineItemValue(

@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 
 from research_data.aggregate.annual import AnnualFacts
+from research_data.aggregate.annual_values import AnnualValues
 from research_data.aggregate.checks import ITEM_AGREEMENT_PREFIX, apply_check_failures, run_checks
 from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
 from research_data.aggregate.claims import COVER_STATEMENT, NOT_REPORTED
@@ -114,6 +115,7 @@ class DerivedCompany:
     skipped: list[str]
     facts: list[Fact]
     annual: AnnualFacts
+    annual_values: AnnualValues
     values: list[LineItemValue]
     metrics: list[MetricValue]
     checks: list[CheckResult]
@@ -301,8 +303,9 @@ def _derive(
 ) -> DerivedCompany:
     stored_mappings = corrections.mappings
     filed = _annual_statements(annual, parsed)
-    values = resolve(annual=annual, filed=filed, stored=stored_mappings)
-    checks = run_checks(values=values, annual=annual, filed=filed)
+    annual_values = AnnualValues(annual, filed)
+    values = resolve(annual_values=annual_values, stored=stored_mappings)
+    checks = run_checks(values=values, annual_values=annual_values)
     values = apply_check_failures(values, checks)
     values = mark_balance_sheet_absences(values, checks)
     values = apply_declarations(values, corrections.declarations, filed, annual, stored_mappings)
@@ -326,6 +329,7 @@ def _derive(
         skipped=skipped,
         facts=list(facts),
         annual=annual,
+        annual_values=annual_values,
         values=all_values,
         metrics=compute_metrics(all_values),
         checks=checks,

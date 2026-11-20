@@ -1,11 +1,10 @@
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import date
-from functools import cache
 
-from research_data.aggregate.annual import AnnualFacts
+from research_data.aggregate.annual_values import AnnualValues
 from research_data.aggregate.claims import FOUND_STATUSES, claims_of
-from research_data.aggregate.filed_statements import FiledStatements
+from research_data.aggregate.filed_statements import FiledStatements, latest_filed_value
 from research_data.domain.expressions import concepts
 from research_data.domain.line_items import IDENTITIES, REGISTRY, Identity
 from research_data.domain.records import CheckResult, LineItemValue
@@ -17,8 +16,6 @@ VALUE_AGREEMENT = "value_agreement"
 ITEM_AGREEMENT_PREFIX = f"{VALUE_AGREEMENT}:"
 AGREEMENT_TOLERANCE = 0.5
 IDENTITY_TOLERANCE = 0.001
-
-ConceptValues = Callable[[str], dict[int, float]]
 
 
 def valued_balance_leaves(statements: FiledStatements | None, period_end: date) -> list[str]:
@@ -54,19 +51,8 @@ def _coverage(
     return CheckResult(COVERAGE, fiscal_year, "fail" if parts else "pass", "; ".join(parts))
 
 
-def latest_filed_value(
-    filed: Mapping[int, FiledStatements], statement: str, concept: str, fiscal_year: int, period_end: date
-) -> float | None:
-    for report_year in sorted((year for year in filed if year >= fiscal_year), reverse=True):
-        value = filed[report_year].value(statement, concept, period_end)
-        if value is not None:
-            return value
-    return None
-
-
 def _value_agreement(
-    found: Sequence[LineItemValue], values: ConceptValues, filed: Mapping[int, FiledStatements],
-    fiscal_year: int, period_end: date,
+    found: Sequence[LineItemValue], annual_values: AnnualValues, fiscal_year: int, period_end: date,
 ) -> list[CheckResult]:
     with_found_items: set[str] = set()
     compared: set[str] = set()
@@ -78,8 +64,10 @@ def _value_agreement(
         with_found_items.add(statement)
         disagreements: list[str] = []
         for concept in concepts(item.expression):
-            stored = values(concept).get(fiscal_year)
-            reported = latest_filed_value(filed, statement, concept, fiscal_year, period_end)
+            if annual_values.from_filed_statement(concept):
+                continue
+            stored = annual_values.values(concept).get(fiscal_year)
+            reported = latest_filed_value(annual_values.filed, statement, concept, fiscal_year, period_end)
             if stored is None or reported is None:
                 continue
             compared.add(statement)
@@ -112,10 +100,9 @@ def _identity(identity: Identity, figures: Mapping[str, float], fiscal_year: int
 def run_checks(
     *,
     values: Sequence[LineItemValue],
-    annual: AnnualFacts,
-    filed: Mapping[int, FiledStatements],
+    annual_values: AnnualValues,
 ) -> list[CheckResult]:
-    concept_values: ConceptValues = cache(annual.values)
+    annual, filed = annual_values.annual, annual_values.filed
     results: list[CheckResult] = []
     for fiscal_year in annual.fiscal_years:
         year_values = [v for v in values if v.fiscal_year == fiscal_year]
@@ -123,7 +110,7 @@ def run_checks(
         figures = {v.line_item: v.value for v in year_values if v.value is not None}
         period_end = annual.period_end(fiscal_year)
         results.append(_coverage(found, filed.get(fiscal_year), fiscal_year, period_end))
-        results.extend(_value_agreement(found, concept_values, filed, fiscal_year, period_end))
+        results.extend(_value_agreement(found, annual_values, fiscal_year, period_end))
         results.extend(_identity(identity, figures, fiscal_year) for identity in IDENTITIES)
     return sorted(results, key=lambda result: (result.fiscal_year, result.name))
 

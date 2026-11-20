@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from fakes import edit_recent_filings
@@ -35,3 +37,13 @@ def collected_mini_with_nonoperating(collected_mini) -> ServiceContext:
         "nonoperating_income", "us-gaap:InterestIncomeExpenseNonoperatingNet", None, None, "agent"))
     collect_company(collected_mini, subject="MINI", ticker="MINI")
     return collected_mini
+
+
+@pytest.fixture
+def collected_mini_without_own_tag_facts(context_mini, mini_sec) -> ServiceContext:
+    path = mini_sec / "company_facts.json"
+    payload = json.loads(path.read_text())
+    del payload["facts"]["mini"]
+    path.write_text(json.dumps(payload))
+    collect_company(context_mini, subject="MINI", ticker="MINI")
+    return context_mini

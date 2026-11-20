@@ -425,3 +425,20 @@ def test_a_database_busy_at_the_write_is_a_failed_receipt_with_a_plain_reason(
         monkeypatch.setattr(collecting, "_derive_or_fail", derive_then_lock)
         receipt = collect_company(collected_mini, subject="MINI", ticker="MINI")
     assert (receipt.status, receipt.reason) == ("failed", str(DatabaseBusy()))
+
+
+def test_a_fully_assigned_balance_sheet_with_an_own_tag_marks_absent_lines_not_reported(
+        collected_mini_without_own_tag_facts):
+    context = collected_mini_without_own_tag_facts
+    bills = LineItemMapping("short_term_investments", "mini:TreasuryBillsCurrent", None, None, "agent")
+    context.store("MINI").add_mapping("MINI", bills)
+    receipt = collect_company(context, subject="MINI", ticker="MINI")
+    assert check(receipt, "balance_sheet_coverage", 2025).status == "pass"
+    [goodwill] = [line for line in receipt.line_items if line.name == "goodwill"]
+    assert (goodwill.status, goodwill.detail) == ("not_reported", "not reported in 2024, 2025")
+    store = context.store("MINI")
+    [stored] = store.rows("balance_sheet", "MINI", line_item="short_term_investments", fiscal_year=2025)
+    assert (stored["value"], stored["status"]) == (200.0, "resolved")
+    quarters = store.rows("quarters", "MINI", line_item="short_term_investments", period_type="Q")
+    assert quarters and all(row["value"] is None for row in quarters)
+    assert {row["detail"] for row in quarters} == {"no quarterly value for mini:TreasuryBillsCurrent"}
