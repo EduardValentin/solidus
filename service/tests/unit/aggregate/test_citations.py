@@ -186,7 +186,39 @@ CUR, PCT, PS, SC, BAD = "currency", "percent", "per_share", "scaled", "unreadabl
     (["Revenue was $46.4", "- billion of it came later."], [("$46.4", 1, CUR)]),
     (["Revenue was $46.4", "| billion |"], [("$46.4", 1, CUR)]),
     (["The stock closed at $150 — $46 billion market cap."], [("$150", 1, CUR), ("$46 billion", B, CUR)]),
-    (["The stock closed at $150 – $46 billion market cap."], [("$150", 1, CUR), ("$46 billion", B, CUR)]),
+    (["The stock closed at $150 – $46 billion market cap."], [("$150 – $46 billion", B, CUR), ("$46 billion", B, CUR)]),
+    (["FY2026 guidance: revenue of $46 – $48 billion and EPS of $2.10 – $2.30."],
+     [("$46 – $48 billion", B, CUR), ("$48 billion", B, CUR), ("$2.10", 1, CUR), ("$2.30", 1, CUR)]),
+    (["The board approved a dividend; revenue was $46 – $48 billion."],
+     [("$46 – $48 billion", B, CUR), ("$48 billion", B, CUR)]),
+    (["Margin 40 – 43%"], [("40 – 43%", 1, PCT), ("43%", 1, PCT)]),
+    (["Shares: 1,481 – 1,500 million"], [("1,481 – 1,500 million", M, SC), ("1,500 million", M, SC)]),
+    (["Margin 40 \u2212 43%"], [("40 - 43%", 1, PCT), ("43%", 1, PCT)]),
+    (["Margin 40\u221243%"], [("40-43%", 1, PCT), ("43%", 1, PCT)]),
+    (["Margin 40 \u2011 43%"], [("40 - 43%", 1, PCT), ("43%", 1, PCT)]),
+    (["Margin 40\u201043%"], [("40-43%", 1, PCT), ("43%", 1, PCT)]),
+    (["Guidance of $1.5\u2212$2.0 billion."], [("$1.5-$2.0 billion", B, CUR), ("$2.0 billion", B, CUR)]),
+    (["Guidance of $1.5 - $2.0 billion."], [("$1.5 - $2.0 billion", B, CUR), ("$2.0 billion", B, CUR)]),
+    (["Guidance of $1.5 — $2.0 billion."], [("$1.5", 1, CUR), ("$2.0 billion", B, CUR)]),
+    (["| FY2025 | $46.4 | $8.2 | $2.10 |"], [("$46.4", 1, CUR), ("$8.2", 1, CUR), ("$2.10", 1, CUR)]),
+    (["Revenue (in billions): $46.4 and EPS: $2.10"], [("$46.4", 1, CUR), ("$2.10", 1, CUR)]),
+    (["Revenue was $46.4 (billion)."], [("$46.4", 1, CUR)]),
+    (["Revenue was $46.4 in billions; EPS $2.10"], [("$46.4", 1, CUR), ("$2.10", 1, CUR)]),
+    (["Revenue was $46.4 \u2212 billion."], [("$46.4", 1, CUR)]),
+    (["Revenue was $46.4 \u2011 billion."], [("$46.4", 1, CUR)]),
+    (["Revenue was $46.4\u200bbillion."], [("$46.4billion", B, CUR)]),
+    (["Revenue was $46.4\u00adbillion."], [("$46.4billion", B, CUR)]),
+    (["\ufeffRevenue was $46.\u200c4 bil\u200dlion."], [("$46.4 billion", B, CUR)]),
+    (["Revenue was $46.4 ~~billion~~."], [("$46.4", 1, CUR)]),
+    (["Revenue was $46.4 `billion`."], [("$46.4", 1, CUR)]),
+    (["Revenue was $46.4 <b>billion</b>."], [("$46.4", 1, CUR)]),
+    (["Revenue was $46.4 [billion](x)."], [("$46.4", 1, CUR)]),
+    (["Revenue was $46.4 G."], [("$46.4", 1, CUR)]),
+    (["Revenue was $46.4 mio."], [("$46.4", 1, CUR)]),
+    (["Revenue of $46.4 (in billions) funded a share repurchase."], [("$46.4", 1, CUR)]),
+    (["Revenue was $5*3 billion."], [("$5", 1, CUR), ("3 billion", B, SC)]),
+    (["Revenue was $5**3 billion."], [("$5", 1, CUR), ("3 billion", B, SC)]),
+    (["Revenue was $5_3 billion."], [("$5", 1, CUR)]),
 ])
 def test_every_way_a_figure_is_written_is_read_as_stated(lines, expected):
     figures = cited_figures(list(enumerate(lines, start=1)))
@@ -235,13 +267,13 @@ def test_plain_dollars_are_not_backed_by_a_per_share_figure_outside_a_sentence_a
 
 
 @pytest.mark.parametrize("text", [
-    "Earnings per share were $46.4.",
-    "It earned $46.4 a share.",
-    "Earnings per diluted share were $46.4.",
-    "Earnings per basic share were $46.4.",
-    "eps was $46.4.",
-    "The dividend was $46.4.",
-    "Revenue rose 3%. The DIVIDEND was $46.4!",
+    "Earnings per share were $46.40.",
+    "Earnings per diluted share were $46.40.",
+    "Earnings per basic share were $46.40.",
+    "eps was $46.40.",
+    "The dividend was $46.40.",
+    "Dividends came to $46.40.",
+    "Revenue rose 3%. The DIVIDEND was $46.40!",
 ])
 def test_plain_dollars_are_backed_by_a_per_share_figure_in_a_sentence_about_per_share_amounts(text):
     plain = cited_figures([(1, text)])[-1]
@@ -250,14 +282,14 @@ def test_plain_dollars_are_backed_by_a_per_share_figure_in_a_sentence_about_per_
 
 
 def test_a_full_stop_inside_a_number_does_not_end_the_sentence():
-    [plain] = cited_figures([(1, "EPS rose 3.5 times to $46.4 this year.")])[-1:]
+    [plain] = cited_figures([(1, "EPS rose 3.5 times to $46.40 this year.")])[-1:]
 
     assert supports(EPS, plain)
 
 
 def test_a_row_of_an_analysts_table_takes_its_per_share_context_from_the_header():
-    lines = ["Intro.", "| Year | Earnings per share |", "| --- | --- |", "| FY2025 | $46.4 |", "",
-             "| Year | Revenue |", "| --- | --- |", "| FY2025 | $46.4 |"]
+    lines = ["Intro.", "| Year | Earnings per share |", "| --- | --- |", "| FY2025 | $46.40 |", "",
+             "| Year | Revenue |", "| --- | --- |", "| FY2025 | $46.40 |"]
 
     first, second = cited_figures(list(enumerate(lines, start=1)))
 
@@ -267,3 +299,34 @@ def test_a_row_of_an_analysts_table_takes_its_per_share_context_from_the_header(
 
 def test_a_figure_with_a_scale_is_unaffected_by_the_per_share_rule():
     assert supports(Figure(46_400_000_000.0, "USD"), cited("Revenue was $46.4 billion."))
+
+
+@pytest.mark.parametrize("text", [
+    "EPS rose and revenue was $46.4.",
+    "EPS rose and revenue was $46.",
+    "| Year | Revenue ($B) | Diluted EPS |\n| FY2025 | $46.4 | $2.10 |",
+])
+def test_plain_dollars_not_written_to_the_cent_are_never_a_per_share_figure(text):
+    figures = cited_figures(list(enumerate(text.split("\n"), start=1)))
+    plain = next(figure for figure in figures if figure.text in ("$46.4", "$46"))
+
+    assert plain.per_share_sentence
+    assert not supports(Figure(float(plain.number), "USD per share"), plain)
+
+
+def test_plain_dollars_written_to_the_cent_are_a_per_share_figure_only_in_a_per_share_sentence():
+    assert supports(Figure(2.1, "USD per share"), cited("EPS was $2.10."))
+    assert not supports(Figure(2.1, "USD per share"), cited("Revenue was $2.10."))
+    assert supports(Figure(2.1, "USD"), cited("Revenue was $2.10."))
+
+
+def test_a_per_share_mark_after_the_number_needs_no_cents():
+    assert supports(Figure(2.1, "USD per share"), cited("It earned $2.1 per share."))
+    assert supports(Figure(2.1, "USD per share"), cited("It earned $2.1 a share."))
+
+
+def test_a_share_repurchase_does_not_make_a_sentence_about_per_share_amounts():
+    [figure] = cited_figures([(1, "Revenue of $2.10 (in billions) funded a share repurchase.")])
+
+    assert not figure.per_share_sentence
+    assert not supports(Figure(2.1, "USD per share"), figure)

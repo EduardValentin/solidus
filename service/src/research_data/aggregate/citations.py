@@ -15,6 +15,7 @@ AGREEING_UNITS = {
     UNREADABLE: frozenset(),
 }
 PLAIN_DOLLAR_UNITS = frozenset({"USD"})
+PER_SHARE_DECIMALS = 2
 TRILLION = 1_000_000_000_000
 SCALE_FACTORS = {**{token: SCALES[name] for token, name in SCALE_TOKENS.items()},
                  "trillion": TRILLION, "trillions": TRILLION, "t": TRILLION, "tn": TRILLION, "trn": TRILLION}
@@ -23,7 +24,7 @@ FRONT_MATTER_FENCE = "---"
 FRONT_MATTER_ENDS = ("---", "...")
 
 _CURRENCY = rf"[{re.escape(CURRENCY_SYMBOLS)}] ?"
-_SEPARATOR = r"(?: |[-‐‑‒–—])?"
+_SEPARATOR = r"(?: |[-‒–—])?"
 _END_OF_WORD = r"(?![^\W\d_¹²³⁰-⁹])"
 _NUMBER = re.compile(
     rf"(?P<currency>{_CURRENCY})?(?<![\w.])(?<!\d,)"
@@ -34,13 +35,15 @@ _SCALE = re.compile(
     rf"|(?P<touching>{alternatives(t for t in SCALE_FACTORS if len(t) == 1)})){_END_OF_WORD}", re.IGNORECASE)
 _WORD = re.compile(rf"{_SEPARATOR}(?P<word>[^\W\d_]+)")
 _PER_SHARE = re.compile(r" (?:per|a) (?:(?:diluted|basic) )?share\b", re.IGNORECASE)
-_JOINER = re.compile(r" ?, ?(?:(?:and|or) )?| (?:and|or|to) | ?- ?|[–—]", re.IGNORECASE)
-_PER_SHARE_WORDS = re.compile(r"\b(?:per share|a share|per diluted share|per basic share|eps|dividend)\b",
+_JOINER = re.compile(r" ?, ?(?:(?:and|or) )?| (?:and|or|to) | ?[-–] ?|—", re.IGNORECASE)
+_PER_SHARE_WORDS = re.compile(r"\b(?:per share|per diluted share|per basic share|eps|dividends?)\b",
                               re.IGNORECASE)
 _SENTENCE_END = re.compile(r"[.!?](?= |$)")
 _YEAR = re.compile(r"(?:19|20)\d\d")
 _WEB_ADDRESS = re.compile(r"\b(?:https?://|www\.)\S+", re.IGNORECASE)
-_EMPHASIS = re.compile(r"\*+|(?<![^\W_])_+|_+(?![^\W_])")
+_EMPHASIS = re.compile(r"\*+|_+")
+_AS_HYPHEN = str.maketrans({"\u2212": "-", "\u2010": "-", "\u2011": "-"})
+_INVISIBLE = re.compile("[\u200b\u200c\u200d\ufeff\u00ad]")
 _WHITESPACE = re.compile(r"\s+")
 _FENCE = re.compile(r" {0,3}(?P<fence>`{3,}|~{3,})")
 _NOT_A_PARAGRAPH_LINE = re.compile(r"\s*(?:$|\||#|(?:[-*+]|\d+[.)])(?:\s|$))")
@@ -112,7 +115,8 @@ def supports(figure: Figure, cited: CitedFigure) -> bool:
 
 
 def _agreeing_units(cited: CitedFigure) -> frozenset[str]:
-    if cited.kind == CURRENCY and cited.scale == 1 and not cited.per_share_sentence:
+    if cited.kind == CURRENCY and cited.scale == 1 and not (
+            cited.per_share_sentence and cited.decimals == PER_SHARE_DECIMALS):
         return PLAIN_DOLLAR_UNITS
     return AGREEING_UNITS[cited.kind]
 
@@ -140,7 +144,15 @@ def _continuation(numbered: list[tuple[int, str]], hidden: set[int], index: int)
 
 
 def _normalised(text: str) -> str:
-    return _WHITESPACE.sub(" ", _EMPHASIS.sub("", _WEB_ADDRESS.sub(" ", text)))
+    visible = _INVISIBLE.sub("", _WEB_ADDRESS.sub(" ", text).translate(_AS_HYPHEN))
+    return _WHITESPACE.sub(" ", _EMPHASIS.sub(lambda mark: mark[0] if _joins_two_words(mark) else "", visible))
+
+
+def _joins_two_words(mark: re.Match) -> bool:
+    before = mark.string[mark.start() - 1:mark.start()]
+    after = mark.string[mark.end():mark.end() + 1]
+    joined = str.isdigit if mark[0][0] == "*" else str.isalnum
+    return before != "" and after != "" and joined(before) and joined(after)
 
 
 def _figures_in(line: _Line) -> list[CitedFigure]:

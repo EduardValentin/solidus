@@ -377,7 +377,7 @@ def test_plain_dollars_in_a_sentence_not_about_per_share_amounts_are_not_backed_
 
 
 def test_plain_dollars_in_a_sentence_about_per_share_amounts_are_backed_by_eps(collected_mini, mini_report):
-    report = placed_report(collected_mini, mini_report, "Diluted EPS was $46.4.")
+    report = placed_report(collected_mini, mini_report, "Diluted EPS was $46.40.")
     record_eps(collected_mini, 46.4)
 
     assert check_report(collected_mini, subject="MINI", report=report)["status"] == "pass"
@@ -385,7 +385,24 @@ def test_plain_dollars_in_a_sentence_about_per_share_amounts_are_backed_by_eps(c
 
 def test_a_row_under_an_earnings_per_share_header_is_backed_by_eps(collected_mini, mini_report):
     report = placed_report(collected_mini, mini_report,
-                           "| Year | Earnings per share |\n| --- | --- |\n| FY2025 | $46.4 |")
+                           "| Year | Earnings per share |\n| --- | --- |\n| FY2025 | $46.40 |")
     record_eps(collected_mini, 46.4)
 
     assert check_report(collected_mini, subject="MINI", report=report)["status"] == "pass"
+
+
+def test_amounts_in_an_analysts_table_scaled_by_its_header_are_never_backed_by_per_share_figures(
+        collected_mini, mini_report):
+    report = placed_report(collected_mini, mini_report,
+                           "| Year | Revenue ($B) | Net income ($B) | Diluted EPS |\n| --- | --- | --- | --- |\n"
+                           "| FY2025 | $46.4 | $8.2 | $2.10 |")
+    with closing(collected_mini.store("MINI")) as store:
+        for name, value in (("eps a", 46.4), ("eps b", 8.2), ("diluted eps", 2.1)):
+            store.add_text_figure("MINI", TextFigure(name, "FY2025", value, "USD per share",
+                                                     "tickers/MINI/.raw/documents/MINI/release.txt", "a passage"))
+
+    answer = check_report(collected_mini, subject="MINI", report=report)
+
+    assert answer["findings"] == [
+        {"line": 5, "text": "$46.4", "problem": "not in a built table and not recorded from text"},
+        {"line": 5, "text": "$8.2", "problem": "not in a built table and not recorded from text"}]
