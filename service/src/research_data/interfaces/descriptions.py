@@ -10,7 +10,7 @@ TABLE_CONTENTS = (
     "companies: the subject and its peers",
     "income_statement, balance_sheet, cash_flow: annual line items of that statement",
     "quarters: quarterly and trailing-twelve-month line items",
-    "metrics: ratios computed from the line items; inputs_not_reported names the inputs counted as zero because "
+    "metrics: ratios and growth figures computed from the line items; inputs_not_reported names the inputs counted as zero because "
     "the company does not report that line (only long_term_debt, current_debt and short_term_investments ever are)",
     "segments: revenue and other figures broken down by segment, geography or product",
     "filed_statement: statements as the company presented them",

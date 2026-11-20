@@ -621,3 +621,9 @@ def test_debt_assigned_to_other_liabilities_is_never_counted_as_no_debt(context_
                "assign it to a debt line item")]
     [net_debt_2025] = store.rows("metrics", "MINI", metric="net_debt", fiscal_year=2025, period_type="FY")
     assert (net_debt_2025["value"], net_debt_2025["inputs_not_reported"]) == (None, "")
+
+
+def test_growth_figures_reach_the_metrics_table(collected_mini):
+    [row] = collected_mini.store("MINI").rows(
+        "metrics", "MINI", metric="revenue_growth_pct", fiscal_year=2025, period_type="FY")
+    assert row["value"] is not None

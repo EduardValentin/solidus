@@ -11,6 +11,7 @@ from research_data.aggregate.checks import ITEM_AGREEMENT_PREFIX, apply_check_fa
 from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
 from research_data.aggregate.claims import COVER_STATEMENT, NOT_REPORTED
 from research_data.aggregate.mapping import resolve
+from research_data.aggregate.growth import growth_metrics
 from research_data.aggregate.metrics import compute_metrics
 from research_data.aggregate.not_reported import (
     apply_declarations,
@@ -54,6 +55,7 @@ from research_data.store.sqlite_store import DatabaseBusy, SchemaMismatch, Sqlit
 from research_data.usecases.context import ServiceContext
 
 QUARTERLY_REPORT_FORM = "10-Q"
+QUARTERS_STORED = 12
 SHARES_OUTSTANDING = "shares_outstanding"
 FOUND_STATUSES = ("resolved", "computed")
 GAP_STATUSES = ("mismatch", "unmapped")
@@ -326,12 +328,14 @@ def _derive(
         if v.fiscal_year == latest_year and v.status in FOUND_STATUSES
         and REGISTRY[v.line_item].statement != COVER_STATEMENT
     }
-    quarters = quarterly_values(facts=facts, expressions_by_item=expressions_by_item, reference=annual.reference)
+    quarters = quarterly_values(
+        facts=facts, expressions_by_item=expressions_by_item, reference=annual.reference, quarters=QUARTERS_STORED)
     trailing = trailing_twelve_months(quarters, values)
     absences = quarterly_absences(
         values, quarters, facts=facts, mappings=stored_mappings,
         quarterly_reports=[filing.statements for filing in parsed.values() if filing.fiscal_year > latest_year])
     all_values = [*values, *with_absences([*quarters, *trailing], absences)]
+    base_metrics = compute_metrics(all_values)
     return DerivedCompany(
         company=company,
         filings=[filing for filing in filings if filing.accession in parsed or filing.accession in skipped],
@@ -341,7 +345,7 @@ def _derive(
         annual=annual,
         annual_values=annual_values,
         values=all_values,
-        metrics=compute_metrics(all_values),
+        metrics=[*base_metrics, *growth_metrics(all_values, base_metrics)],
         checks=checks,
     )
 
