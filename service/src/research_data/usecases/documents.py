@@ -86,7 +86,7 @@ def collect_documents(context: ServiceContext, *, subject: str, ticker: str) -> 
         return _failed(f"internal error: {type(error).__name__}: {error}")
     try:
         _store(context, subject, ticker, collected)
-    except (SchemaMismatch, DatabaseBusy) as error:
+    except (SchemaMismatch, DatabaseBusy, OSError) as error:
         return _failed(str(error))
     return DocumentReceipt(
         status="complete_with_gaps" if collected.missing else "complete",

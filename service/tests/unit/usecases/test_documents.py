@@ -3,6 +3,7 @@ import logging
 import shutil
 import sqlite3
 from contextlib import closing
+from pathlib import Path
 
 import pytest
 
@@ -262,3 +263,12 @@ def test_the_file_is_compact_after_the_write(context_with_filings):
     leave_free_pages(path)
     assert collect_documents(context_with_filings, subject="MINI", ticker="MINI").status == "complete"
     assert free_pages(path) == 0
+
+
+def test_a_document_that_cannot_be_written_is_a_failed_receipt(context_with_filings, monkeypatch):
+    def disk_full(path, *arguments, **keywords):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(Path, "write_text", disk_full)
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
+    assert (receipt.status, receipt.reason, receipt.written) == ("failed", "[Errno 28] No space left on device", [])

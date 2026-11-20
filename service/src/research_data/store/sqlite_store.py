@@ -1,4 +1,5 @@
 import json
+import logging
 import sqlite3
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
@@ -30,6 +31,8 @@ LOCK_TIMEOUT_SECONDS = 5.0
 PRIMARY_RESULT_CODE = 0xFF
 LABEL_SEPARATOR = " | "
 BOOLEAN_COLUMNS = frozenset({"is_total", "negated", "open_market"})
+
+logger = logging.getLogger(__name__)
 
 _SOURCES = {
     "companies": ("company", ("ticker",)),
@@ -179,7 +182,10 @@ class SqliteStore:
         self._connection.close()
 
     def compact(self) -> None:
-        self._connection.execute("VACUUM")
+        try:
+            self._connection.execute("VACUUM")
+        except DatabaseBusy:
+            logger.warning("the database is busy, so it is compacted after a later write")
 
     @contextmanager
     def transaction(self) -> Iterator[None]:

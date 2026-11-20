@@ -2,7 +2,7 @@ from contextlib import closing
 
 import pytest
 
-from database_states import free_pages, leave_free_pages
+from database_states import a_writer_holding_the_lock, free_pages, leave_free_pages
 from research_data.store.sqlite_store import SqliteStore
 from research_data.usecases import text_figures
 from research_data.usecases.text_figures import SCALES, record_text_figure
@@ -545,3 +545,16 @@ def test_the_file_is_compact_after_the_write(context_with_document):
     leave_free_pages(path)
     assert record(context_with_document)["stored"] is True
     assert free_pages(path) == 0
+
+
+def test_a_stored_figure_is_reported_stored_when_compaction_is_busy(context_with_document, short_lock_timeout,
+                                                                    monkeypatch):
+    compact = SqliteStore.compact
+
+    def compact_while_locked(store):
+        with a_writer_holding_the_lock(context_with_document.database_path("NKE")):
+            compact(store)
+
+    monkeypatch.setattr(SqliteStore, "compact", compact_while_locked)
+    assert record(context_with_document)["stored"] is True
+    assert [row["value"] for row in stored_figures(context_with_document)] == [12.5e9]

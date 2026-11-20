@@ -500,3 +500,10 @@ def test_a_write_to_a_locked_database_raises_database_busy(short_lock_timeout, s
     with a_writer_holding_the_lock(tmp_path / "NKE.sqlite"), pytest.raises(DatabaseBusy):
         store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
     assert store.rows("price") == []
+
+
+def test_compaction_against_a_held_lock_does_not_raise_and_keeps_the_write(short_lock_timeout, store, tmp_path):
+    store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
+    with a_writer_holding_the_lock(tmp_path / "NKE.sqlite"):
+        store.compact()
+    assert store.rows("price", "NKE") == [{"ticker": "NKE", "as_of": "2026-11-18", "close": 70.0, "source": "yahoo"}]
