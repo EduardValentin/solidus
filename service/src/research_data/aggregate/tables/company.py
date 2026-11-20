@@ -18,7 +18,7 @@ LATEST_QUARTERS = 8
 QUARTER_NAME = re.compile(r"^FY(\d+)Q([1-4])$")
 UNRESOLVED_STATUSES = {"unmapped": "no source found", "mismatch": "differs from the filed statement"}
 SHARE_SPLIT_NOTE = "Share counts from before a share split are restated on today's share basis."
-MONEY_TITLE = "(millions of US dollars)"
+OTHER_UNIT_TITLES = {"percent": "percentages", "shares": "share counts", "USD per share": "per-share amounts"}
 
 INCOME_STATEMENT_ROWS = (
     "revenue", "m:revenue_growth_pct", "cost_of_revenue", "gross_profit", "m:gross_margin_pct",
@@ -181,21 +181,28 @@ def _table(data: CompanyData, name: str, title: str, row_keys: Sequence[str], co
     return BuiltTable(name, title, ("", *(c.heading for c in columns)), tuple(rows), tuple(notes))
 
 
+def _money_title(name: str, row_keys: Sequence[str]) -> str:
+    units = {metric_unit(key[len(METRIC_PREFIX):]) if key.startswith(METRIC_PREFIX) else REGISTRY[key].unit
+             for key in row_keys}
+    others = [title for unit, title in OTHER_UNIT_TITLES.items() if unit in units]
+    return f"{name} (millions of US dollars{f', except {joined(others)}' if others else ''})"
+
+
 def _annual(data: CompanyData, name: str, title: str, rows: Sequence[str]) -> BuiltTable:
     columns = [_Column(("FY", year, None), f"FY{year}") for year in _fiscal_years(data)]
     return _table(data, name, title, rows, columns)
 
 
 def income_statement(data: CompanyData) -> BuiltTable:
-    return _annual(data, "income_statement", f"Income statement {MONEY_TITLE}", INCOME_STATEMENT_ROWS)
+    return _annual(data, "income_statement", _money_title("Income statement", INCOME_STATEMENT_ROWS), INCOME_STATEMENT_ROWS)
 
 
 def balance_sheet(data: CompanyData) -> BuiltTable:
-    return _annual(data, "balance_sheet", f"Balance sheet {MONEY_TITLE}", BALANCE_SHEET_ROWS)
+    return _annual(data, "balance_sheet", _money_title("Balance sheet", BALANCE_SHEET_ROWS), BALANCE_SHEET_ROWS)
 
 
 def cash_flow(data: CompanyData) -> BuiltTable:
-    return _annual(data, "cash_flow", f"Cash flow {MONEY_TITLE}", CASH_FLOW_ROWS)
+    return _annual(data, "cash_flow", _money_title("Cash flow", CASH_FLOW_ROWS), CASH_FLOW_ROWS)
 
 
 def returns(data: CompanyData) -> BuiltTable:
@@ -207,7 +214,7 @@ def growth(data: CompanyData) -> BuiltTable:
 
 
 def cash_spent(data: CompanyData) -> BuiltTable:
-    return _annual(data, "cash_spent", f"Where the cash went {MONEY_TITLE}", CASH_SPENT_ROWS)
+    return _annual(data, "cash_spent", _money_title("Where the cash went", CASH_SPENT_ROWS), CASH_SPENT_ROWS)
 
 
 def compound_growth(data: CompanyData) -> BuiltTable:
@@ -229,7 +236,7 @@ def compound_growth(data: CompanyData) -> BuiltTable:
 
 def quarterly_results(data: CompanyData) -> BuiltTable:
     columns = [_Column(("Q", year, number), f"FY{year} Q{number}") for year, number in _quarters(data)[-LATEST_QUARTERS:]]
-    return _table(data, "quarterly_results", f"Quarterly results {MONEY_TITLE}", QUARTERLY_ROWS, columns)
+    return _table(data, "quarterly_results", _money_title("Quarterly results", QUARTERLY_ROWS), QUARTERLY_ROWS, columns)
 
 
 def _quarter_heading(data: CompanyData, year: int, number: int) -> str:
@@ -244,7 +251,8 @@ def quarter_results(data: CompanyData, quarter: str) -> BuiltTable:
     if (year, number) not in _quarters(data):
         raise ValueError(f"{quarter} is not a stored quarter of {data.ticker}")
     columns = [_Column(("Q", y, number), _quarter_heading(data, y, number)) for y in (year, year - 1)]
-    return _table(data, "quarter_results", f"FY{year} Q{number} results {MONEY_TITLE}", QUARTER_ROWS, columns)
+    return _table(data, "quarter_results", _money_title(f"FY{year} Q{number} results", QUARTER_ROWS),
+                  QUARTER_ROWS, columns)
 
 
 def unresolved_line_items(data: CompanyData) -> BuiltTable:

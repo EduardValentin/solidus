@@ -34,6 +34,9 @@ def data(values=(), metrics=(), labels=None):
     return CompanyData("ACME", "Acme Corp", list(values), list(metrics), labels or {})
 
 
+INCOME_TITLE = "Income statement (millions of US dollars, except percentages, share counts and per-share amounts)"
+
+
 def texts(table):
     return [[cell.text for cell in row] for row in table.rows]
 
@@ -45,7 +48,7 @@ def test_the_income_statement_has_one_column_for_each_fiscal_year_oldest_first()
     ))
 
     assert table.columns[1:] == ("FY2025", "FY2026")
-    assert table.title == "Income statement (millions of US dollars)"
+    assert table.title == INCOME_TITLE
     assert texts(table)[0] == ["Revenue", "100", "120"]
     assert texts(table)[1] == ["Revenue growth against the prior year", "—", "20.0%"]
 
@@ -223,13 +226,14 @@ def test_each_table_title_states_the_unit_of_its_rows():
         income_statement(company), balance_sheet(company), cash_flow(company), returns(company), growth(company),
         cash_spent(company), compound_growth(company), quarterly_results(company),
     )] == [
-        "Income statement (millions of US dollars)",
+        INCOME_TITLE,
         "Balance sheet (millions of US dollars)",
-        "Cash flow (millions of US dollars)",
+        "Cash flow (millions of US dollars, except percentages)",
         "Returns and leverage (percentages, ratios and millions of US dollars)",
         "Growth against the prior year (percent)",
-        "Where the cash went (millions of US dollars)",
+        "Where the cash went (millions of US dollars, except share counts)",
         "Compound annual growth (percent per year)",
-        "Quarterly results (millions of US dollars)",
+        "Quarterly results (millions of US dollars, except percentages and per-share amounts)",
     ]
-    assert quarter_results(company, "FY2026Q1").title == "FY2026 Q1 results (millions of US dollars)"
+    assert quarter_results(company, "FY2026Q1").title == (
+        "FY2026 Q1 results (millions of US dollars, except percentages, share counts and per-share amounts)")

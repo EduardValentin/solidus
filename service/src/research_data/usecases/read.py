@@ -54,11 +54,11 @@ def read_statement_as_filed(
             row for table in STATEMENT_TABLES.values()
             for row in store.rows(table, ticker, fiscal_year=fiscal_year)
         ]
-        rows = _annual_report_rows(store, ticker, statement, fiscal_year, annual_values)
+        rows = annual_report_rows(store, ticker, statement, fiscal_year, annual_values)
         if not rows:
             return []
         parents = store.calculation_parents(ticker, rows[0]["accession"], statement)
-    values = [_line_item_value(row) for row in annual_values]
+    values = [line_item_value(row) for row in annual_values]
     return [
         {
             "position": row["position"],
@@ -75,7 +75,7 @@ def read_statement_as_filed(
     ]
 
 
-def _annual_report_rows(
+def annual_report_rows(
     store: SqliteStore, ticker: str, statement: str, fiscal_year: int, annual_values: Sequence[dict]
 ) -> list[dict]:
     if not annual_values:
@@ -93,7 +93,7 @@ def _annual_report_rows(
     return [longest_by_position[position] for position in sorted(longest_by_position)]
 
 
-def _line_item_value(row: dict) -> LineItemValue:
+def line_item_value(row: dict) -> LineItemValue:
     return LineItemValue(row["line_item"], row["period_type"], row["fiscal_year"], row["fiscal_quarter"],
                          date.fromisoformat(row["period_end"]), row["value"], row["status"], row["expression"],
                          row["detail"])

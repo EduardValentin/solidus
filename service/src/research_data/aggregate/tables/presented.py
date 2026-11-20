@@ -17,8 +17,12 @@ INDENT = "  "
 SHORTEST_GAP_BETWEEN_YEARS = timedelta(days=300)
 
 
-def _column_ends(rows: Sequence[FiledRow]) -> list[date]:
-    ends = sorted({row.period.end for row in rows}, reverse=True)
+def _fills_a_column(statement: str, row: FiledRow) -> bool:
+    return statement == "balance" or (row.period.days or 0) >= SHORTEST_GAP_BETWEEN_YEARS.days
+
+
+def _column_ends(statement: str, rows: Sequence[FiledRow]) -> list[date]:
+    ends = sorted({row.period.end for row in rows if _fills_a_column(statement, row)}, reverse=True)
     if not ends:
         return []
     earlier = [end for end in ends if ends[0] - end >= SHORTEST_GAP_BETWEEN_YEARS]
@@ -44,7 +48,7 @@ def _shown_value(row: FiledRow) -> float:
 
 def statement_as_presented(statement: str, rows: Sequence[FiledRow], company: str) -> BuiltTable:
     shown = [row for row in rows if row.unit in TABLE_UNITS]
-    ends = _column_ends(shown)
+    ends = _column_ends(statement, shown)
     by_position: dict[int, list[FiledRow]] = {}
     for row in shown:
         if row.period.end in ends:
@@ -58,7 +62,8 @@ def statement_as_presented(statement: str, rows: Sequence[FiledRow], company: st
     for first, line in lines:
         unit = TABLE_UNITS[first.unit]
         units.add(unit)
-        cells = [figure_cell(_shown_value(line[end]), unit) if end in line else figure_cell(None, unit) for end in ends]
+        cells = [figure_cell(_shown_value(line[end]), unit) if end in line and _fills_a_column(statement, line[end])
+                 else figure_cell(None, unit) for end in ends]
         table_rows.append((Cell(INDENT * (first.depth - shallowest) + first.label), *cells))
 
     unit_titles = [title for unit, title in UNIT_TITLES.items() if unit in units]

@@ -98,3 +98,11 @@ def test_a_statement_the_report_does_not_have_gives_an_empty_table_with_a_note()
     assert table.name == "cash_flow_as_presented"
     assert table.rows == ()
     assert table.notes == ("The latest annual report has no cash flow statement the service could read.",)
+
+
+def test_a_year_column_never_takes_a_quarter_that_ends_on_the_year_end():
+    rows = [*row(1, "Revenues", {FISCAL_2026: 46_398e6, FISCAL_2025: 46_309e6}),
+            *row(2, "Restructuring", {FOURTH_QUARTER_2026: 50e6, FISCAL_2025: 70e6})]
+    table = statement_as_presented("income", rows, NIKE)
+
+    assert texts(table)[1] == ["Restructuring", "—", "70"]
