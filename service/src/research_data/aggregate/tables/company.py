@@ -79,7 +79,7 @@ def _lower_first(name: str) -> str:
     return name if name[1:2].isupper() else name[:1].lower() + name[1:]
 
 
-def _joined(items: Sequence[str]) -> str:
+def joined(items: Sequence[str]) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
@@ -87,7 +87,7 @@ def _short_name(name: str) -> str:
     return name.split(" (")[0]
 
 
-def _date_text(day: date) -> str:
+def date_text(day: date) -> str:
     return f"{day.day} {day:%b} {day.year}"
 
 
@@ -114,7 +114,7 @@ class _Column:
     heading: str
 
 
-def _line_cell(value: LineItemValue | None, unit: str) -> Cell:
+def line_cell(value: LineItemValue | None, unit: str) -> Cell:
     if value is None or value.status in UNRESOLVED_STATUSES:
         return figure_cell(None, unit, "unmapped")
     return figure_cell(value.value, unit, value.status)
@@ -128,9 +128,9 @@ def _is_split_restatement(value: LineItemValue) -> bool:
     return REGISTRY[value.line_item].unit == "shares" and is_split_restatement(value.detail)
 
 
-def _metric_note(metric: str, inputs: tuple[str, ...], headings: Sequence[str]) -> str:
-    lines = _joined([_lower_first(LINE_ITEM_NAMES[name]) for name in inputs])
-    return (f"{_short_name(METRIC_NAMES[metric])} counts {lines} as zero in {_joined(headings)}, "
+def metric_note(metric: str, inputs: tuple[str, ...], headings: Sequence[str]) -> str:
+    lines = joined([_lower_first(LINE_ITEM_NAMES[name]) for name in inputs])
+    return (f"{_short_name(METRIC_NAMES[metric])} counts {lines} as zero in {joined(headings)}, "
             f"because the company does not report {'that line' if len(inputs) == 1 else 'those lines'}.")
 
 
@@ -161,7 +161,7 @@ def _table(data: CompanyData, name: str, title: str, row_keys: Sequence[str], co
                                   f"{_expression_text(expression, data.labels)}.")
         split_restated = split_restated or any(v is not None and _is_split_restatement(v) for v in found)
         label = f"{LINE_ITEM_NAMES[key]} (computed)" if computed else LINE_ITEM_NAMES[key]
-        rows.append((Cell(label), *(_line_cell(v, unit) for v in found)))
+        rows.append((Cell(label), *(line_cell(v, unit) for v in found)))
 
     zero_counted: dict[tuple[str, tuple[str, ...]], list[str]] = {}
     for key in row_keys:
@@ -176,7 +176,7 @@ def _table(data: CompanyData, name: str, title: str, row_keys: Sequence[str], co
         *([f"Not reported by the company: {', '.join(left_out)}."] if left_out else []),
         *computed_notes,
         *([SHARE_SPLIT_NOTE] if split_restated else []),
-        *(_metric_note(metric, inputs, headings) for (metric, inputs), headings in zero_counted.items()),
+        *(metric_note(metric, inputs, headings) for (metric, inputs), headings in zero_counted.items()),
     ]
     return BuiltTable(name, title, ("", *(c.heading for c in columns)), tuple(rows), tuple(notes))
 
@@ -235,7 +235,7 @@ def quarterly_results(data: CompanyData) -> BuiltTable:
 def _quarter_heading(data: CompanyData, year: int, number: int) -> str:
     ends = [v.period_end for v in data.values if (v.period_type, v.fiscal_year, v.fiscal_quarter) == ("Q", year, number)]
     heading = f"FY{year} Q{number}"
-    return f"{heading}, ended {_date_text(ends[0])}" if ends else heading
+    return f"{heading}, ended {date_text(ends[0])}" if ends else heading
 
 
 def quarter_results(data: CompanyData, quarter: str) -> BuiltTable:

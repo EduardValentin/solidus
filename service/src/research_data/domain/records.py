@@ -87,6 +87,7 @@ class FiledRow:
     period: Period
     value: float
     negated: bool = False
+    unit: str | None = None
 
 
 @dataclass(frozen=True)

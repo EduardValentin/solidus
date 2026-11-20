@@ -44,7 +44,8 @@ CREATE TABLE IF NOT EXISTS filed_row (
     period_start TEXT,
     period_end TEXT NOT NULL,
     value REAL NOT NULL,
-    negated INTEGER NOT NULL
+    negated INTEGER NOT NULL,
+    unit TEXT
 );
 
 CREATE TABLE IF NOT EXISTS calculation_parent (

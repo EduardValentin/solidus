@@ -298,9 +298,9 @@ class SqliteStore:
         ordered = sorted(rows, key=lambda r: _order(r.statement, r.position, r.period.end, r.period.start))
         self._replace("filed_row", ticker, (
             "fiscal_year", "accession", "statement", "position", "depth", "concept", "label", "is_total",
-            "period_start", "period_end", "value", "negated"), [
+            "period_start", "period_end", "value", "negated", "unit"), [
             (ticker, fiscal_year, accession, r.statement, r.position, r.depth, r.concept, r.label,
-             int(r.is_total), _iso(r.period.start), _iso(r.period.end), r.value, int(r.negated))
+             int(r.is_total), _iso(r.period.start), _iso(r.period.end), r.value, int(r.negated), r.unit)
             for r in ordered], extra=("accession", accession))
 
     def replace_segments(self, ticker: str, accession: str, figures: Sequence[SegmentFigure]) -> None:

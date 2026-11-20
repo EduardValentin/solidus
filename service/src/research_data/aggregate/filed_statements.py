@@ -111,11 +111,11 @@ def _consolidated(facts: Sequence[InstanceFact], instant: bool) -> dict[str, lis
     return by_concept
 
 
-def _values_by_period(facts: Sequence[InstanceFact]) -> list[tuple[Period, float]]:
-    values: dict[Period, float] = {}
+def _first_by_period(facts: Sequence[InstanceFact]) -> list[InstanceFact]:
+    first: dict[Period, InstanceFact] = {}
     for fact in facts:
-        values.setdefault(fact.period, fact.value)
-    return list(values.items())
+        first.setdefault(fact.period, fact)
+    return list(first.values())
 
 
 def build_filed_statements(
@@ -138,9 +138,9 @@ def build_filed_statements(
         by_concept = _consolidated(facts, instant=statement == "balance")
         rows[statement] = [
             FiledRow(statement, row.position, row.depth, row.concept, row.label,
-                     row.concept in parent_concepts, period, value, row.negated)
+                     row.concept in parent_concepts, fact.period, fact.value, row.negated, fact.unit)
             for row in presentation
             if row.role == role
-            for period, value in _values_by_period(by_concept.get(row.concept, []))
+            for fact in _first_by_period(by_concept.get(row.concept, []))
         ]
     return FiledStatements(rows, leaves, bool(calculation), parents)

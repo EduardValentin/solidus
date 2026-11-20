@@ -51,7 +51,8 @@ READ_STATEMENT_AS_FILED = (
     "Shows one financial statement of a collected company line by line, exactly as its annual report presents it.\n"
     "Returns the rows; each has position and depth (the line's order and indentation), label (the company's own "
     "wording), concept (the tag, used when proposing a mapping), is_total, negated (the company shows the line with "
-    "its sign flipped; value is as tagged), value, and assigned_to (the line item it feeds, or null).\n"
+    "its sign flipped; value is as tagged), value, unit (as tagged, such as USD, shares or USD/shares), and "
+    "assigned_to (the line item it feeds, or null).\n"
     "The rows are empty when that company and fiscal year have not been collected."
 )
 PROPOSE_MAPPING = (

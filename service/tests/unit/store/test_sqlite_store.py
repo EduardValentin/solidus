@@ -282,6 +282,13 @@ def test_a_negated_filed_row_round_trips(store):
     assert [r["negated"] for r in store.rows("filed_statement", "NKE")] == [True, False]
 
 
+def test_a_filed_row_keeps_its_unit(store):
+    per_share = FiledRow("income", 1, 1, "us-gaap:EarningsPerShareDiluted", "Diluted", False,
+                         Period(date(2025, 6, 1), date(2026, 5, 31)), 2.17, False, "USD/shares")
+    store.replace_filed_rows("NKE", 2026, "acc-1", [per_share, filed_row(2)])
+    assert [r["unit"] for r in store.rows("filed_statement", "NKE")] == ["USD/shares", None]
+
+
 def test_nested_transactions_roll_back_together(store):
     store.replace_values("NKE", [fy_value("revenue", 2026, 1.0)])
     with pytest.raises(RuntimeError):

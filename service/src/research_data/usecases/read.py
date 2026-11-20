@@ -68,6 +68,7 @@ def read_statement_as_filed(
             "is_total": bool(row["is_total"]),
             "negated": bool(row["negated"]),
             "value": row["value"],
+            "unit": row["unit"],
             "assigned_to": _assigned_to(values, row["concept"], statement, fiscal_year, parents),
         }
         for row in rows
