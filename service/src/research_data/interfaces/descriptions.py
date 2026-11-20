@@ -87,7 +87,10 @@ READ_DATA = (
 
 SUBJECT = "The ticker being researched, such as NKE. Its database receives the data and is the one read."
 COMPANY = "The company to work on: the same ticker as subject, or one of its peers, such as LULU."
-FISCAL_YEAR = "A fiscal year as a whole number, such as 2025: the company's own name for the year."
+FISCAL_YEAR = (
+    "A fiscal year as a whole number, such as 2025: the company's own name for the year. "
+    "Two companies can give the same twelve months different names, so compare companies on period_end."
+)
 STATEMENT = f"Which statement to show: one of {', '.join(read.STATEMENT_TABLES)}."
 LINE_ITEM = f"The line item to fill: one of {', '.join(mappings.MAPPABLE_LINE_ITEMS)}."
 EXPRESSION = (
