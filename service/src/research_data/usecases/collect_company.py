@@ -328,7 +328,9 @@ def _derive(
     }
     quarters = quarterly_values(facts=facts, expressions_by_item=expressions_by_item, reference=annual.reference)
     trailing = trailing_twelve_months(quarters, values)
-    absences = quarterly_absences(values, quarters, facts, stored_mappings)
+    absences = quarterly_absences(
+        values, quarters, facts=facts, mappings=stored_mappings,
+        quarterly_reports=[filing.statements for filing in parsed.values() if filing.fiscal_year > latest_year])
     all_values = [*values, *with_absences([*quarters, *trailing], absences)]
     return DerivedCompany(
         company=company,

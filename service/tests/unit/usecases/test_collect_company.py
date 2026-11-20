@@ -506,3 +506,94 @@ def test_an_unexpected_store_error_is_a_failed_receipt_and_keeps_the_database(co
                   "'line_item_value_key'")
     assert caplog.records[-1].exc_info is not None
     assert collected_mini.store("MINI").rows("income_statement", "MINI") == before
+
+
+FIRST_QUARTER_ACCESSION = "0000000000-26-000002"
+WITHOUT_DEBT = {
+    "Current portion of long-term debt": "Accrued liabilities", "Long-term debt": "Other long-term liabilities",
+    "LongTermDebtCurrent": "AccruedLiabilitiesCurrent", "LongTermDebtNoncurrent": "OtherLiabilitiesNoncurrent",
+}
+ANNUAL_REPORT_DATED_AS_THE_FIRST_QUARTER = {
+    "<instant>2025-12-31</instant>": "<instant>2026-03-31</instant>",
+    "<instant>2024-12-31</instant>": "<instant>2025-12-31</instant>",
+    "<startDate>2025-01-01</startDate><endDate>2025-12-31</endDate>":
+        "<startDate>2026-01-01</startDate><endDate>2026-03-31</endDate>",
+    "<startDate>2024-01-01</startDate><endDate>2024-12-31</endDate>":
+        "<startDate>2025-01-01</startDate><endDate>2025-03-31</endDate>",
+}
+
+
+def _reword(path, replacements):
+    for file in ([path] if path.is_file() else sorted(path.iterdir())):
+        text = file.read_text()
+        for old, new in replacements.items():
+            text = text.replace(old, new)
+        file.write_text(text)
+
+
+def _add_first_quarter_of_2026(mini_sec):
+    _add_quarterly_report(mini_sec, FIRST_QUARTER_ACCESSION, "2026-05-08")
+    _reword(mini_sec / FIRST_QUARTER_ACCESSION / "mini-20251231_htm.xml", ANNUAL_REPORT_DATED_AS_THE_FIRST_QUARTER)
+    path = mini_sec / "company_facts.json"
+    payload = json.loads(path.read_text())
+    reported = (("us-gaap", "Revenues", "2026-01-01", 260.0), ("us-gaap", "CashAndCashEquivalentsAtCarryingValue", None, 300.0),
+                ("mini", "TreasuryBillsCurrent", None, 200.0))
+    for taxonomy, name, start, value in reported:
+        payload["facts"][taxonomy][name]["units"]["USD"].append(
+            _entry(start, "2026-03-31", value, FIRST_QUARTER_ACCESSION, "10-Q", "2026-05-08"))
+    path.write_text(json.dumps(payload))
+
+
+def _collect_a_company_without_debt(context, mini_sec):
+    _reword(mini_sec / MINI_ACCESSION, WITHOUT_DEBT)
+    _reword(mini_sec / "company_facts.json", WITHOUT_DEBT)
+    collect_company(context, subject="MINI", ticker="MINI")
+    store = context.store("MINI")
+    store.add_mapping("MINI", LineItemMapping("short_term_investments", BILLS, None, None, "agent"))
+    store.add_mapping("MINI", LineItemMapping(
+        "other_liabilities", "us-gaap:OtherLiabilitiesNoncurrent + us-gaap:AccruedLiabilitiesCurrent", None, None,
+        "agent"))
+    collect_company(context, subject="MINI", ticker="MINI")
+    return store
+
+
+def net_debt(store, period_type):
+    [row] = store.rows("metrics", "MINI", metric="net_debt", fiscal_year=2026, period_type=period_type)
+    return row["value"], row["inputs_not_reported"]
+
+
+def debt_in_the_first_quarter(store):
+    return {(row["period_type"], row["status"], row["detail"]) for row in store.rows(
+        "quarters", "MINI", line_item="long_term_debt", fiscal_year=2026, fiscal_quarter=1)}
+
+
+def test_a_quarter_after_the_annual_report_counts_no_debt_when_its_balance_sheet_is_fully_assigned(
+        context_mini, mini_sec):
+    _add_first_quarter_of_2026(mini_sec)
+    _reword(mini_sec / FIRST_QUARTER_ACCESSION, WITHOUT_DEBT)
+    store = _collect_a_company_without_debt(context_mini, mini_sec)
+    [annual] = store.rows("balance_sheet", "MINI", line_item="long_term_debt", fiscal_year=2025)
+    assert annual["status"] == "not_reported"
+    assert {status for _, status, _ in debt_in_the_first_quarter(store)} == {"not_reported"}
+    assert net_debt(store, "Q") == net_debt(store, "TTM") == (-500.0, "long_term_debt,current_debt")
+
+
+def test_debt_first_shown_on_a_quarterly_balance_sheet_leaves_quarterly_net_debt_empty(context_mini, mini_sec):
+    _add_first_quarter_of_2026(mini_sec)
+    _reword(mini_sec / FIRST_QUARTER_ACCESSION, WITHOUT_DEBT | {"LongTermDebtNoncurrent": "SeniorNotes"})
+    store = _collect_a_company_without_debt(context_mini, mini_sec)
+    [annual] = store.rows("balance_sheet", "MINI", line_item="long_term_debt", fiscal_year=2025)
+    assert annual["status"] == "not_reported"
+    not_assigned = "us-gaap:SeniorNotes on the balance sheet of 2026-03-31 is not assigned"
+    assert debt_in_the_first_quarter(store) == {("Q", "unmapped", not_assigned), ("TTM", "unmapped", not_assigned)}
+    assert net_debt(store, "Q") == net_debt(store, "TTM") == (None, "")
+
+
+def test_a_quarter_whose_report_could_not_be_read_is_not_marked(context_mini, mini_sec):
+    _add_first_quarter_of_2026(mini_sec)
+    (mini_sec / FIRST_QUARTER_ACCESSION / "index.json").write_text(json.dumps({"directory": {"item": []}}))
+    store = _collect_a_company_without_debt(context_mini, mini_sec)
+    no_balance_sheet = "no filed balance sheet for 2026-03-31 to check"
+    assert debt_in_the_first_quarter(store) == {
+        ("Q", "unmapped", no_balance_sheet), ("TTM", "unmapped", no_balance_sheet)}
+    assert net_debt(store, "Q") == (None, "")

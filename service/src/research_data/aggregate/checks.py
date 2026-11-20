@@ -27,6 +27,14 @@ def valued_balance_leaves(statements: FiledStatements | None, period_end: date) 
     )
 
 
+def covering_line_items(
+    values: Sequence[LineItemValue], statements: FiledStatements, fiscal_year: int, leaf: str
+) -> list[str]:
+    claims = claims_of(values, fiscal_year=fiscal_year, statement=BALANCE, concept=leaf,
+                       ancestors=statements.ancestors(BALANCE, leaf))
+    return [claim.line_item for claim in claims if claim.on_balance_side]
+
+
 def _coverage(
     found: Sequence[LineItemValue], statements: FiledStatements | None, fiscal_year: int, period_end: date
 ) -> CheckResult:
@@ -36,9 +44,7 @@ def _coverage(
     unassigned: list[str] = []
     assigned_twice: list[str] = []
     for leaf in leaves:
-        claims = claims_of(found, fiscal_year=fiscal_year, statement=BALANCE, concept=leaf,
-                           ancestors=statements.ancestors(BALANCE, leaf))
-        covering = [claim.line_item for claim in claims if claim.on_balance_side]
+        covering = covering_line_items(found, statements, fiscal_year, leaf)
         if not covering:
             unassigned.append(leaf)
         elif len(covering) > 1:

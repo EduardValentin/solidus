@@ -3,6 +3,8 @@ from datetime import date
 
 import pytest
 
+from research_data.aggregate.filed_statements import FiledStatements
+from research_data.aggregate.metrics import compute_metrics
 from research_data.aggregate.not_reported import (
     apply_declarations,
     mark_balance_sheet_absences,
@@ -76,41 +78,101 @@ def test_a_mismatch_is_left_alone():
     assert mark_balance_sheet_absences([mismatch], [coverage("pass")]) == [mismatch]
 
 
-def test_a_quarter_inherits_the_mark_when_no_known_tag_has_an_amount():
+CASH = "us-gaap:CashAndCashEquivalentsAtCarryingValue"
+SENIOR_NOTES = "us-gaap:SeniorNotes"
+CASH_2025 = LineItemValue("cash", "FY", FISCAL_YEAR, None, YEAR_END, 60.0, "resolved", CASH, "")
+ANNUAL_2025 = [NOT_REPORTED_DEBT, CASH_2025]
+
+
+def balance_sheet(end: date, amounts: dict[str, float], parents: dict[str, str] | None = None) -> FiledStatements:
+    rows = [FiledRow("balance", position, 1, concept, concept, False, Period(None, end), value)
+            for position, (concept, value) in enumerate(amounts.items())]
+    parents = {concept: "us-gaap:Assets" for concept in amounts} | (parents or {})
+    return FiledStatements({"balance": rows}, {"balance": frozenset(amounts)}, True, {"balance": parents})
+
+
+CASH_ONLY = [balance_sheet(FIRST_QUARTER_END, {CASH: 70.0}), balance_sheet(SECOND_QUARTER_END, {CASH: 80.0})]
+
+
+def absences(annual_values=ANNUAL_2025, quarters=QUARTERS, *, facts=(), mappings=(), reports=CASH_ONLY):
+    return quarterly_absences(annual_values, quarters, facts=facts, mappings=mappings, quarterly_reports=reports)
+
+
+def proven_absent_on(end: str, fiscal_year: int = FISCAL_YEAR) -> str:
+    return (f"not reported on the fiscal {fiscal_year} balance sheet; every line with an amount on the balance "
+            f"sheet of {end} is assigned to another line item, and none of its known tags has an amount on that date")
+
+
+def rows_by_label(rows: list[LineItemValue]) -> dict[tuple[str, int, int], tuple[str, str]]:
+    return {(r.period_type, r.fiscal_year, r.fiscal_quarter): (r.status, r.detail) for r in rows}
+
+
+def test_a_quarter_after_the_latest_annual_report_is_not_reported_when_its_own_balance_sheet_is_assigned():
     facts = [instant_fact("us-gaap:DebtCurrent", FIRST_QUARTER_END, 0.0),
              instant_fact("us-gaap:DebtCurrent", SECOND_QUARTER_END, 500.0, form="8-K")]
-    rows = quarterly_absences([NOT_REPORTED_DEBT], QUARTERS, facts, [])
+    rows = absences(facts=facts)
     assert [(r.period_type, r.fiscal_quarter, r.status, r.value, r.expression, r.detail) for r in rows] == [
-        ("Q", 1, "not_reported", None, None,
-         "not reported on the fiscal 2025 balance sheet, and none of its known tags has an amount on 2026-03-31"),
-        ("Q", 2, "not_reported", None, None,
-         "not reported on the fiscal 2025 balance sheet, and none of its known tags has an amount on 2026-06-30"),
-        ("TTM", 2, "not_reported", None, None,
-         "not reported on the fiscal 2025 balance sheet, and none of its known tags has an amount on 2026-06-30"),
+        ("Q", 1, "not_reported", None, None, proven_absent_on("2026-03-31")),
+        ("Q", 2, "not_reported", None, None, proven_absent_on("2026-06-30")),
+        ("TTM", 2, "not_reported", None, None, proven_absent_on("2026-06-30")),
     ]
+
+
+def test_a_new_line_on_the_quarterly_balance_sheet_leaves_the_quarter_unmapped_and_names_the_line():
+    reports = [CASH_ONLY[0], balance_sheet(SECOND_QUARTER_END, {CASH: 580.0, SENIOR_NOTES: 500.0})]
+    facts = [instant_fact("us-gaap:DebtCurrent", SECOND_QUARTER_END, 40.0)]
+    not_assigned = ("unmapped", "us-gaap:SeniorNotes on the balance sheet of 2026-06-30 is not assigned")
+    assert rows_by_label(absences(facts=facts, reports=reports)) == {
+        ("Q", 2026, 1): ("not_reported", proven_absent_on("2026-03-31")),
+        ("Q", 2026, 2): not_assigned,
+        ("TTM", 2026, 2): not_assigned,
+    }
+
+
+def test_a_line_with_no_amount_on_the_quarter_end_needs_no_assignment():
+    reports = [balance_sheet(FIRST_QUARTER_END, {CASH: 70.0, SENIOR_NOTES: 0.0})]
+    [first, _] = absences(quarters=QUARTERS[:1], reports=reports)
+    assert first.status == "not_reported"
+
+
+def test_a_line_under_a_subtotal_the_latest_year_assigns_is_assigned():
+    subtotal = "us-gaap:OtherLiabilitiesNoncurrent"
+    other = LineItemValue("other_liabilities", "FY", FISCAL_YEAR, None, YEAR_END, 5.0, "resolved", subtotal, "")
+    reports = [balance_sheet(FIRST_QUARTER_END, {CASH: 70.0, "us-gaap:DeferredRentCreditNoncurrent": 6.0},
+                             parents={"us-gaap:DeferredRentCreditNoncurrent": subtotal})]
+    [first, _] = absences([*ANNUAL_2025, other], QUARTERS[:1], reports=reports)
+    assert first.status == "not_reported"
+    [first, _] = absences(ANNUAL_2025, QUARTERS[:1], reports=reports)
+    assert first.detail == "us-gaap:DeferredRentCreditNoncurrent on the balance sheet of 2026-03-31 is not assigned"
+
+
+def test_a_quarter_with_no_filed_balance_sheet_to_check_is_unmapped():
+    without_calculation = replace(CASH_ONLY[1], has_calculation=False)
+    for reports in ([CASH_ONLY[0]], [CASH_ONLY[0], without_calculation]):
+        labelled = rows_by_label(absences(reports=reports))
+        assert labelled[("Q", 2026, 1)][0] == "not_reported"
+        assert labelled[("Q", 2026, 2)] == labelled[("TTM", 2026, 2)] == (
+            "unmapped", "no filed balance sheet for 2026-06-30 to check")
 
 
 def test_a_quarter_is_unmapped_when_a_known_tag_gains_an_amount():
     facts = [instant_fact("us-gaap:DebtCurrent", SECOND_QUARTER_END, 500.0)]
-    rows = quarterly_absences([NOT_REPORTED_DEBT], QUARTERS, facts, [])
-    second = next(r for r in rows if r.period_type == "Q" and r.fiscal_quarter == 2)
-    assert (second.status, second.value) == ("unmapped", None)
-    assert second.detail == "us-gaap:DebtCurrent has an amount on 2026-06-30; the line appeared after fiscal 2025"
-    first = next(r for r in rows if r.period_type == "Q" and r.fiscal_quarter == 1)
-    assert first.status == "not_reported"
+    labelled = rows_by_label(absences(facts=facts))
+    assert labelled[("Q", 2026, 2)] == (
+        "unmapped", "us-gaap:DebtCurrent has an amount on 2026-06-30; the line appeared after fiscal 2025")
+    assert labelled[("Q", 2026, 1)][0] == "not_reported"
 
 
 def test_a_tag_of_a_stored_mapping_is_a_known_tag():
     facts = [instant_fact("custom:BankLoans", FIRST_QUARTER_END, 75.0)]
     mappings = [LineItemMapping("current_debt", "custom:BankLoans + us-gaap:DebtCurrent", None, None, "agent"),
                 LineItemMapping("cash", "custom:BankLoans", None, None, "agent")]
-    rows = quarterly_absences([NOT_REPORTED_DEBT], QUARTERS, facts, mappings)
-    assert [r.status for r in rows if r.fiscal_quarter == 1] == ["unmapped"]
-    assert quarterly_absences([NOT_REPORTED_DEBT], QUARTERS, facts, mappings[1:])[0].status == "not_reported"
+    assert [r.status for r in absences(facts=facts, mappings=mappings) if r.fiscal_quarter == 1] == ["unmapped"]
+    assert absences(facts=facts, mappings=mappings[1:])[0].status == "not_reported"
 
 
 def test_the_trailing_row_repeats_the_latest_quarter():
-    rows = quarterly_absences([NOT_REPORTED_DEBT], list(reversed(QUARTERS)), [], [])
+    rows = absences(quarters=list(reversed(QUARTERS)))
     [trailing] = [r for r in rows if r.period_type == "TTM"]
     latest = next(r for r in rows if r.period_type == "Q" and r.period_end == SECOND_QUARTER_END)
     assert trailing == LineItemValue("current_debt", "TTM", latest.fiscal_year, latest.fiscal_quarter,
@@ -118,8 +180,8 @@ def test_the_trailing_row_repeats_the_latest_quarter():
 
 
 def test_no_quarters_and_no_not_reported_year_give_no_rows():
-    assert quarterly_absences([NOT_REPORTED_DEBT], [], [], []) == []
-    assert quarterly_absences([annual("current_debt")], QUARTERS, [], []) == []
+    assert absences(quarters=[]) == []
+    assert absences([annual("current_debt"), CASH_2025]) == []
 
 
 def annual_of(fiscal_year: int, status: str) -> LineItemValue:
@@ -132,54 +194,56 @@ def quarter_of(fiscal_year: int, fiscal_quarter: int, end: date) -> LineItemValu
     return replace(quarter("cash", fiscal_quarter, end), fiscal_year=fiscal_year)
 
 
-def rows_by_label(rows: list[LineItemValue]) -> dict[tuple[str, int, int], tuple[str, str]]:
-    return {(r.period_type, r.fiscal_year, r.fiscal_quarter): (r.status, r.detail) for r in rows}
+QUARTERS_OF_2025 = [quarter_of(2025, 1, date(2025, 3, 31)), quarter_of(2025, 2, date(2025, 6, 30)),
+                    quarter_of(2025, 3, date(2025, 9, 30)), quarter_of(2025, 4, date(2025, 12, 31))]
 
 
-SPANNING_QUARTERS = [quarter_of(2025, 1, date(2025, 3, 31)), quarter_of(2025, 4, date(2025, 12, 31)),
-                     quarter_of(2026, 1, date(2026, 3, 31))]
+def test_a_fourth_quarter_repeats_the_mark_of_its_own_year():
+    annual_rows = [annual_of(2024, "not_reported"), annual_of(2025, "unmapped")]
+    quarters = [quarter_of(2024, 4, date(2024, 12, 31)), *QUARTERS_OF_2025]
+    facts = [instant_fact("us-gaap:DebtCurrent", date(2024, 12, 31), 40.0, form="10-K")]
+    [fourth] = absences(annual_rows, quarters, facts=facts, reports=[])
+    assert fourth == replace(annual_rows[0], period_type="Q", fiscal_quarter=4)
 
 
-def absent_on(fiscal_year: int, end: str) -> str:
-    return (f"not reported on the fiscal {fiscal_year} balance sheet, "
-            f"and none of its known tags has an amount on {end}")
+def test_the_first_three_quarters_of_a_year_with_an_annual_report_have_no_row():
+    annual_rows = [annual_of(2024, "not_reported"), annual_of(2025, "not_reported")]
+    mark = ("not_reported", NOT_REPORTED_DETAIL)
+    assert rows_by_label(absences(annual_rows, QUARTERS_OF_2025, reports=[])) == {
+        ("Q", 2025, 4): mark, ("TTM", 2025, 4): mark}
 
 
-def test_a_quarter_inside_the_latest_year_has_no_row_when_the_previous_year_is_unmapped():
-    rows = quarterly_absences([annual_of(2024, "unmapped"), annual_of(2025, "not_reported")],
-                              SPANNING_QUARTERS, [], [])
-    assert rows_by_label(rows) == {
-        ("Q", 2025, 4): ("not_reported", absent_on(2025, "2025-12-31")),
-        ("Q", 2026, 1): ("not_reported", absent_on(2025, "2026-03-31")),
-        ("TTM", 2026, 1): ("not_reported", absent_on(2025, "2026-03-31")),
-    }
-
-
-def test_a_quarter_inside_the_latest_year_takes_a_not_reported_previous_year():
-    rows = quarterly_absences([annual_of(2024, "not_reported"), annual_of(2025, "not_reported")],
-                              SPANNING_QUARTERS, [], [])
-    assert rows_by_label(rows)[("Q", 2025, 1)] == ("not_reported", absent_on(2024, "2025-03-31"))
-
-
-def test_a_fourth_quarter_takes_its_own_years_status():
-    facts = [instant_fact("us-gaap:DebtCurrent", date(2025, 9, 30), 40.0)]
-    quarters = [quarter_of(2025, 3, date(2025, 9, 30)), quarter_of(2025, 4, date(2025, 12, 31))]
-    rows = quarterly_absences([annual_of(2024, "not_reported"), annual_of(2025, "unmapped")], quarters, facts, [])
-    assert rows_by_label(rows) == {("Q", 2025, 3): (
-        "unmapped", "us-gaap:DebtCurrent has an amount on 2025-09-30; the line appeared after fiscal 2024")}
-
-
-def test_a_quarter_after_the_latest_annual_report_takes_the_latest_years_status():
-    annual = [annual_of(2024, "not_reported"), annual_of(2025, "unmapped")]
-    assert quarterly_absences(annual, [quarter_of(2026, 1, date(2026, 3, 31))], [], []) == []
-    annual = [annual_of(2024, "unmapped"), annual_of(2025, "not_reported")]
-    assert [r.period_type for r in quarterly_absences(annual, [quarter_of(2026, 1, date(2026, 3, 31))], [], [])] \
-        == ["Q", "TTM"]
+def test_a_quarter_after_the_latest_annual_report_has_no_row_unless_the_latest_year_is_marked():
+    first_of_2026 = [quarter_of(2026, 1, FIRST_QUARTER_END)]
+    assert absences([annual_of(2024, "not_reported"), annual_of(2025, "unmapped"), CASH_2025], first_of_2026) == []
+    marked = absences([annual_of(2024, "unmapped"), annual_of(2025, "not_reported"), CASH_2025], first_of_2026)
+    assert [(r.period_type, r.status) for r in marked] == [("Q", "not_reported"), ("TTM", "not_reported")]
 
 
 def test_a_quarter_before_every_annual_year_end_has_no_row():
-    rows = quarterly_absences([annual_of(2025, "not_reported")], [quarter_of(2025, 3, date(2025, 9, 30))], [], [])
-    assert rows == []
+    assert absences([annual_of(2025, "not_reported")], [quarter_of(2025, 3, date(2025, 9, 30))]) == []
+
+
+def test_new_debt_under_an_unknown_tag_leaves_quarterly_and_trailing_net_debt_empty():
+    annual_rows = [CASH_2025, *(replace(NOT_REPORTED_DEBT, line_item=name)
+                                for name in ("long_term_debt", "current_debt", "short_term_investments"))]
+    cash = LineItemValue("cash", "Q", 2026, 1, FIRST_QUARTER_END, 560.0, "resolved", CASH, "")
+    found = [cash, replace(cash, period_type="TTM")]
+
+    def net_debt(report: FiledStatements) -> dict[str, tuple[float | None, tuple[str, ...]]]:
+        marks = quarterly_absences(annual_rows, found, facts=[], mappings=[], quarterly_reports=[report])
+        return {m.period_type: (m.value, m.inputs_not_reported)
+                for m in compute_metrics(with_absences(found, marks)) if m.metric == "net_debt"}
+
+    with_notes = balance_sheet(FIRST_QUARTER_END, {CASH: 560.0, SENIOR_NOTES: 500.0})
+    assert net_debt(with_notes) == {"Q": (None, ()), "TTM": (None, ())}
+    marks = quarterly_absences(annual_rows, found, facts=[], mappings=[], quarterly_reports=[with_notes])
+    assert {(m.status, m.detail) for m in marks if m.line_item == "long_term_debt"} == {
+        ("unmapped", "us-gaap:SeniorNotes on the balance sheet of 2026-03-31 is not assigned")}
+
+    zeroed = ("long_term_debt", "current_debt", "short_term_investments")
+    without_notes = balance_sheet(FIRST_QUARTER_END, {CASH: 560.0})
+    assert net_debt(without_notes) == {"Q": (-560.0, zeroed), "TTM": (-560.0, zeroed)}
 
 
 def debt_row(period_type: str, fiscal_quarter: int, status: str, value: float | None = None) -> LineItemValue:
