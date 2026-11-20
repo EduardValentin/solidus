@@ -126,6 +126,7 @@ def test_a_citation_with_fewer_decimals_tolerates_more():
     ("A $46.4-billion business.", "$46.4-billion", 1_000_000_000),
     ("Market cap of $1.2 trillion.", "$1.2 trillion", 1_000_000_000_000),
     ("Market cap of $1.2tn.", "$1.2tn", 1_000_000_000_000),
+    ("Market cap of $1.2T.", "$1.2T", 1_000_000_000_000),
     ("Market cap of $1.2 trn.", "$1.2 trn", 1_000_000_000_000),
     ("Revenue was $46.4 billion¹.", "$46.4 billion", 1_000_000_000),
     ("Revenue was $46.4 billions².", "$46.4 billions", 1_000_000_000),
@@ -142,7 +143,6 @@ def test_a_scale_is_read_in_each_way_it_is_written(text, written, scale):
     ("Revenue of $46 mil in all.", "$46 mil"),
     ("A $3 thou fee.", "$3 thou"),
     ("A $5 b deal.", "$5 b"),
-    ("Market cap of $1.2T.", "$1.2T"),
 ])
 def test_a_currency_figure_whose_scale_cannot_be_read_is_never_supported(text, written):
     [figure] = cited_figures([(1, text)])
@@ -183,3 +183,29 @@ def test_a_negative_in_brackets_is_read_with_its_mark_outside_them(text, expecte
 
 def test_per_cent_in_two_words_is_a_percent():
     assert read("Margin rose 3.5 per cent.") == [("3.5 per cent", Decimal("3.5"), 1, 1, "percent")]
+
+
+@pytest.mark.parametrize("text, scales", [
+    ("Guidance is $1.5, $1.8 and $2.0 billion.", [1_000_000_000] * 3),
+    ("Guidance is $1.5 and $2.0 billion.", [1_000_000_000] * 2),
+    ("Guidance is $1.5, $1.8, or $2.0 billion.", [1_000_000_000] * 3),
+    ("Guidance is $1.5 or $2.0 billion.", [1_000_000_000] * 2),
+])
+def test_figures_joined_in_a_list_share_the_scale_written_once(text, scales):
+    assert [figure.scale for figure in cited_figures([(1, text)])] == scales
+
+
+def test_figures_joined_in_a_list_share_the_percent_sign_written_once():
+    assert [(f.text, f.kind) for f in cited_figures([(1, "Growth of 3, 4 and 5% by segment.")])] == [
+        ("3, 4 and 5%", "percent"), ("4 and 5%", "percent"), ("5%", "percent")]
+
+
+def test_a_figure_separated_by_other_words_keeps_its_own_scale():
+    assert read("EPS of $1.50 and revenue of $2.0 billion.") == [
+        ("$1.50", Decimal("1.50"), 2, 1, "currency"),
+        ("$2.0 billion", Decimal("2.0"), 1, 1_000_000_000, "currency")]
+
+
+def test_a_year_in_a_list_does_not_take_the_next_figures_mark():
+    assert [f.text for f in cited_figures([(1, "Margin rose from 40% in 2025 to 43%.")])] == ["40%", "43%"]
+    assert [f.text for f in cited_figures([(1, "Revenue in 2025 and $5 billion later.")])] == ["$5 billion"]

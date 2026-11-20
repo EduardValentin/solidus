@@ -16,7 +16,7 @@ AGREEING_UNITS = {
 }
 TRILLION = 1_000_000_000_000
 SCALE_FACTORS = {**{token: SCALES[name] for token, name in SCALE_TOKENS.items()},
-                 "trillion": TRILLION, "trillions": TRILLION, "tn": TRILLION, "trn": TRILLION}
+                 "trillion": TRILLION, "trillions": TRILLION, "t": TRILLION, "tn": TRILLION, "trn": TRILLION}
 FRONT_MATTER_FENCE = "---"
 FRONT_MATTER_ENDS = ("---", "...")
 
@@ -32,9 +32,9 @@ _SCALE = re.compile(
     rf"|(?P<touching>{alternatives(t for t in SCALE_FACTORS if len(t) == 1)})){_END_OF_WORD}", re.IGNORECASE)
 _WORD = re.compile(rf"{_SPACE_OR_HYPHEN}?(?P<word>[^\W\d_]+)")
 _PER_SHARE = re.compile(rf"{_SPACE}+(?:per|a){_SPACE}+(?:(?:diluted|basic){_SPACE}+)?share\b", re.IGNORECASE)
-_RANGE = re.compile(rf"{_SPACE}+to{_SPACE}+|{_SPACE}*[-–—]{_SPACE}*", re.IGNORECASE)
-_BETWEEN = re.compile(rf"\bbetween{_SPACE}+\Z", re.IGNORECASE)
-_AND = re.compile(rf"{_SPACE}+and{_SPACE}+", re.IGNORECASE)
+_JOINER = re.compile(
+    rf"{_SPACE}*,{_SPACE}*(?:(?:and|or){_SPACE}+)?|{_SPACE}+(?:and|or|to){_SPACE}+|{_SPACE}*[-–—]{_SPACE}*",
+    re.IGNORECASE)
 _YEAR = re.compile(r"(?:19|20)\d\d")
 _WEB_ADDRESS = re.compile(r"\b(?:https?://|www\.)\S+", re.IGNORECASE)
 _FENCE = re.compile(r" {0,3}(?P<fence>`{3,}|~{3,})")
@@ -102,7 +102,7 @@ def _figures_in(line: int, text: str) -> list[CitedFigure]:
                      _marks(text, match.end(), match["currency"] is not None))
               for match in _NUMBER.finditer(text)]
     for index in reversed(range(len(tokens) - 1)):
-        if _starts_a_range(tokens[index], tokens[index + 1], text):
+        if _joined(tokens[index], tokens[index + 1], text):
             tokens[index] = replace(tokens[index], marks=tokens[index + 1].marks)
     return [CitedFigure(line, text[token.start:token.marks.end], magnitude(token.digits),
                         len(token.digits.partition(".")[2]),
@@ -126,15 +126,13 @@ def _begins_like_a_scale(word: str) -> bool:
     return any(token.startswith(word.lower()) for token in SCALE_FACTORS)
 
 
-def _starts_a_range(first: _Token, second: _Token, text: str) -> bool:
+def _joined(first: _Token, second: _Token, text: str) -> bool:
     if first.marked or not second.marked:
         return False
     if not first.currency and _YEAR.fullmatch(first.digits):
         return False
-    connector = _RANGE.match(text, first.marks.end)
-    if connector is None and _BETWEEN.search(text, 0, first.start):
-        connector = _AND.match(text, first.marks.end)
-    return connector is not None and connector.end() == second.start
+    joiner = _JOINER.match(text, first.marks.end)
+    return joiner is not None and joiner.end() == second.start
 
 
 def _front_matter(lines: list[tuple[int, str]]) -> set[int]:
