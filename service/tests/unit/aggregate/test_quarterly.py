@@ -432,6 +432,37 @@ def test_a_derived_fourth_quarter_uses_figures_of_one_vintage():
     assert quarter([*facts, restated_year], "revenue", fiscal_year=2024, fiscal_quarter=4).value == 310.0
 
 
+FIRST_REPORTED_2024 = [
+    fact(REVENUE, "2024-01-01", "2024-03-31", 100.0, filed="2024-05-01"),
+    fact(REVENUE, "2024-04-01", "2024-06-30", 100.0, filed="2024-08-01"),
+    fact(REVENUE, "2024-07-01", "2024-09-30", 100.0, filed="2024-11-01"),
+    fact(REVENUE, "2024-01-01", "2024-12-31", 400.0, form="10-K", filed="2025-02-15"),
+]
+NINE_MONTHS_2024 = fact(REVENUE, "2024-01-01", "2024-09-30", 300.0, filed="2024-11-01")
+YEAR_2024_RESTATED = fact(REVENUE, "2024-01-01", "2024-12-31", 360.0, form="10-K", filed="2026-02-15",
+                          accession="10-K-2025")
+NINE_MONTHS_2024_RESTATED = fact(REVENUE, "2024-01-01", "2024-09-30", 270.0, filed="2025-11-01",
+                                 accession="10-Q-2025")
+
+
+@pytest.mark.parametrize(("later_filings", "value", "detail"), [
+    ([], 100.0, "full year minus the first nine months"),
+    ([YEAR_2024_RESTATED], 100.0,
+     "full year minus the first nine months, both as first reported; the year was later restated"),
+    ([NINE_MONTHS_2024_RESTATED, YEAR_2024_RESTATED], 90.0, "full year minus the first nine months"),
+])
+def test_a_fourth_quarter_never_subtracts_unrestated_nine_months_from_a_restated_year(later_filings, value, detail):
+    facts = [*FIRST_REPORTED_2024, NINE_MONTHS_2024, *later_filings]
+    fourth = quarter(facts, "revenue", fiscal_year=2024, fiscal_quarter=4)
+    assert (fourth.value, fourth.status, fourth.detail) == (value, "computed", detail)
+
+
+def test_a_fourth_quarter_never_subtracts_unrestated_quarters_from_a_restated_year():
+    fourth = quarter([*FIRST_REPORTED_2024, YEAR_2024_RESTATED], "revenue", fiscal_year=2024, fiscal_quarter=4)
+    assert (fourth.value, fourth.status, fourth.detail) == (
+        100.0, "computed", "full year minus the first three quarters, both as first reported; the year was later restated")
+
+
 def share_quarter(start: str, end: str, value: float, filed: str) -> Fact:
     return fact(SHARES, start, end, value, filed=filed, unit="shares")
 

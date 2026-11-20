@@ -37,6 +37,10 @@ MIXED_SHARE_BASES_DETAIL = "the quarterly share counts differ by half or more an
 YEAR_LESS_NINE_MONTHS = "full year minus the first nine months"
 YEAR_LESS_THREE_QUARTERS = "full year minus the first three quarters"
 YEAR_TO_DATE_LESS_EARLIER = "year to date minus earlier quarters"
+AS_FIRST_REPORTED = {
+    derivation: f"{derivation}, both as first reported; the year was later restated"
+    for derivation in (YEAR_LESS_NINE_MONTHS, YEAR_LESS_THREE_QUARTERS)
+}
 
 Label = tuple[int, int]
 
@@ -81,11 +85,19 @@ def _period_facts(facts: list[Fact], end: date) -> list[Fact]:
     return [f for f in facts if f.period.end == end and f.form in QUARTERLY_FORMS]
 
 
-def _fiscal_year_fact(exact: list[Fact]) -> Fact | None:
-    return _latest([
+def _fiscal_year_facts(exact: list[Fact]) -> list[Fact]:
+    return [
         f for f in exact
         if f.form == ANNUAL_REPORT_FORM and FISCAL_YEAR_MIN_DAYS < (_days(f) or 0) < FISCAL_YEAR_MAX_DAYS
-    ])
+    ]
+
+
+def _fiscal_year_fact(exact: list[Fact]) -> Fact | None:
+    return _latest(_fiscal_year_facts(exact))
+
+
+def _first_reported(facts: list[Fact]) -> Fact | None:
+    return min(facts, key=lambda f: (f.filed, f.accession), default=None)
 
 
 def _standalone_quarters_before(facts: list[Fact], fiscal_start: date, end: date) -> list[Fact] | None:
@@ -112,6 +124,25 @@ def _first_nine_months(facts: list[Fact], fiscal_start: date, end: date) -> _Fig
     return None if quarters is None else _Figure(sum(q.value for q in quarters), YEAR_LESS_THREE_QUARTERS)
 
 
+def _nine_months_as_of(facts: list[Fact], annual: Fact, end: date) -> _Figure | None:
+    return _first_nine_months(_filed_by(facts, annual.filed), annual.period.start, end)
+
+
+def _fourth_quarter(facts: list[Fact], exact: list[Fact], end: date) -> _Figure | None:
+    years = _fiscal_year_facts(exact)
+    latest_year, first_year = _latest(years), _first_reported(years)
+    if latest_year is None:
+        return None
+    latest_nine = _nine_months_as_of(facts, latest_year, end)
+    if latest_nine is None:
+        return None
+    if latest_year.value != first_year.value:
+        first_nine = _nine_months_as_of(facts, first_year, end)
+        if first_nine is not None and first_nine.value == latest_nine.value:
+            return _Figure(first_year.value - first_nine.value, AS_FIRST_REPORTED[first_nine.derivation])
+    return _Figure(latest_year.value - latest_nine.value, latest_nine.derivation)
+
+
 def _flow_value(facts: list[Fact], quarter: _Quarter) -> _Figure | None:
     exact = _period_facts(facts, quarter.end)
     short = _short_duration_fact(exact)
@@ -119,13 +150,7 @@ def _flow_value(facts: list[Fact], quarter: _Quarter) -> _Figure | None:
         return _Figure(short.value)
 
     if quarter.number == 4:
-        annual = _fiscal_year_fact(exact)
-        if annual is None:
-            return None
-        nine_months = _first_nine_months(_filed_by(facts, annual.filed), annual.period.start, quarter.end)
-        if nine_months is None:
-            return None
-        return _Figure(annual.value - nine_months.value, nine_months.derivation)
+        return _fourth_quarter(facts, exact, quarter.end)
 
     current_ytd = _latest([f for f in exact if (_days(f) or 0) > SHORT_DURATION_MAX_DAYS])
     if current_ytd is None:
