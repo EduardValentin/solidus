@@ -16,16 +16,24 @@ ALLOWED = {
 }
 
 
-def _imports(path: Path) -> list[tuple[str, tuple[str, ...]]]:
+def _imports(source: str, package: str) -> list[tuple[str, tuple[str, ...]]]:
+    parts = package.split(".")
     imported = []
-    for node in ast.walk(ast.parse(path.read_text())):
-        if isinstance(node, ast.ImportFrom) and node.module == "research_data":
-            imported.extend((f"research_data.{alias.name}", ()) for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("research_data."):
-            imported.append((node.module, tuple(alias.name for alias in node.names)))
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.ImportFrom):
+            base = parts[:len(parts) - (node.level - 1)] if node.level else []
+            module = ".".join([*base, *([node.module] if node.module else [])])
+            if node.module is None or module == "research_data":
+                imported.extend((f"{module}.{alias.name}", ()) for alias in node.names)
+            elif module.startswith("research_data."):
+                imported.append((module, tuple(alias.name for alias in node.names)))
         elif isinstance(node, ast.Import):
             imported.extend((alias.name, ()) for alias in node.names if alias.name.startswith("research_data"))
     return imported
+
+
+def _package_of(path: Path) -> str:
+    return ".".join(path.parent.relative_to(PACKAGE.parent).parts)
 
 
 def _layer(module: str) -> str:
@@ -43,8 +51,43 @@ def _breaks(layer: str, module: str, names: tuple[str, ...]) -> bool:
 def test_each_layer_imports_only_the_layers_below_it(layer):
     breaks = [
         f"{path.relative_to(PACKAGE)} imports {module}"
-        for path in sorted((PACKAGE / layer).glob("*.py"))
-        for module, names in _imports(path)
+        for path in sorted((PACKAGE / layer).rglob("*.py"))
+        for module, names in _imports(path.read_text(), _package_of(path))
         if _breaks(layer, module, names)
     ]
     assert breaks == []
+
+
+def test_every_import_form_is_seen():
+    source = """
+import research_data.store.sqlite_store
+import json
+from research_data import config
+from research_data.fetch.sec_source import SecSource
+from . import sibling
+from .sibling import helper
+from ..fetch import sec_source
+from ..store.sqlite_store import SchemaMismatch
+
+
+def late():
+    from ..aggregate.annual import fiscal_year_of
+"""
+    assert sorted(_imports(source, "research_data.usecases")) == sorted([
+        ("research_data.store.sqlite_store", ()),
+        ("research_data.config", ()),
+        ("research_data.fetch.sec_source", ("SecSource",)),
+        ("research_data.usecases.sibling", ()),
+        ("research_data.usecases.sibling", ("helper",)),
+        ("research_data.fetch", ("sec_source",)),
+        ("research_data.store.sqlite_store", ("SchemaMismatch",)),
+        ("research_data.aggregate.annual", ("fiscal_year_of",)),
+    ])
+
+
+def test_a_relative_import_in_a_sub_package_resolves_to_its_layer():
+    source = "from ...store import sqlite_store\nfrom ...domain.records import Period\n"
+    assert _imports(source, "research_data.interfaces.web") == [
+        ("research_data.store", ("sqlite_store",)),
+        ("research_data.domain.records", ("Period",)),
+    ]

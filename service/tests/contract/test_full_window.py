@@ -38,14 +38,17 @@ def _annual_revenue_ends(tables) -> dict[int, set[date]]:
         row["fiscal_year"]: set(concepts(row["expression"]))
         for row in tables["income_statement"] if row["line_item"] == "revenue" and row["expression"]
     }
-    ends: dict[int, set[date]] = defaultdict(set)
+    report_ends: dict[tuple[int, str], set[date]] = defaultdict(set)
     for fact in tables["facts"]:
         if fact["period_start"] is None or not fact["form"].startswith("10-K"):
             continue
         period = Period(date.fromisoformat(fact["period_start"]), date.fromisoformat(fact["period_end"]))
         for fiscal_year, claimed in revenue_concepts.items():
             if fact["concept"] in claimed and is_annual(period):
-                ends[fiscal_year].add(period.end)
+                report_ends[(fiscal_year, fact["accession"])].add(period.end)
+    ends: dict[int, set[date]] = defaultdict(set)
+    for (fiscal_year, _), report_period_ends in report_ends.items():
+        ends[fiscal_year].add(max(report_period_ends))
     return ends
 
 
@@ -83,7 +86,7 @@ def test_every_annual_row_ends_on_its_years_annual_revenue_period(collected):
     assert {year: ends for year, ends in ends_by_year.items() if len(ends) != 1} == {}
     year_ends = {year: next(iter(ends)) for year, ends in sorted(ends_by_year.items())}
     assert {year: end for year, end in year_ends.items() if end not in revenue_ends.get(year, set())} == {}
-    assert list(year_ends.values()) == sorted(year_ends.values())
+    assert list(year_ends.values()) == sorted(set(year_ends.values()))
 
 
 def test_every_year_with_a_parsed_annual_report_had_its_values_compared(collected):

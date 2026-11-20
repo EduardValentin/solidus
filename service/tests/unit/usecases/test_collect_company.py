@@ -398,6 +398,15 @@ def test_collection_succeeds_after_a_writer_was_killed(collected_mini):
     assert not journal.exists()
 
 
+def test_collection_succeeds_after_a_killed_first_creation(context_mini):
+    path = context_mini.database_path("MINI")
+    path.parent.mkdir(parents=True)
+    journal = kill_a_writer_mid_write(path)
+    assert journal.exists()
+    assert collect_company(context_mini, subject="MINI", ticker="MINI").status == "complete_with_gaps"
+    assert not journal.exists()
+
+
 def test_a_busy_database_is_a_failed_receipt_with_a_plain_reason(collected_mini, short_lock_timeout):
     with a_writer_holding_the_lock(collected_mini.database_path("MINI")):
         receipt = collect_company(collected_mini, subject="MINI", ticker="MINI")

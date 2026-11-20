@@ -9,6 +9,8 @@ import pytest
 
 from database_states import free_pages, leave_free_pages
 from fakes import edit_recent_filings
+from research_data.domain.errors import MalformedPayload
+from research_data.fetch.sec_http import SecUnavailable
 from research_data.store.sqlite_store import SCHEMA_VERSION, SqliteStore
 from research_data.usecases.documents import collect_documents
 
@@ -68,6 +70,19 @@ def test_an_annual_report_folder_carries_the_companys_fiscal_year_name(context_w
     annual_reports = {(w["path"].split("/")[-2], w["period"]) for w in receipt.written
                       if w["kind"].startswith("annual_report_")}
     assert annual_reports == {("annual-report-2025", "2026-01-31"), ("annual-report-2024", "2025-02-01")}
+
+
+@pytest.mark.parametrize("error", [SecUnavailable(0, "https://data.sec.gov/facts"), MalformedPayload("not facts")])
+def test_documents_are_collected_when_company_facts_cannot_be_fetched(context_with_filings, monkeypatch, error):
+    def fail(cik):
+        raise error
+
+    monkeypatch.setattr(context_with_filings.sec, "company_facts", fail)
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
+    assert receipt.status == "complete"
+    annual_reports = {(w["path"].split("/")[-2], w["period"]) for w in receipt.written
+                      if w["kind"].startswith("annual_report_")}
+    assert annual_reports == {("annual-report-2025", "2025-12-31"), ("annual-report-2024", "2024-12-31")}
 
 
 def test_sections_are_written_as_text_ending_in_one_newline(context_with_filings):

@@ -103,6 +103,14 @@ def _roll_back_a_killed_writer(uri: str) -> None:
         connection.execute("SELECT count(*) FROM sqlite_master")
 
 
+def holds_a_database(path: Path) -> bool:
+    if not path.exists():
+        return False
+    if path.with_name(f"{path.name}-journal").exists():
+        _roll_back_a_killed_writer(path.resolve().as_uri())
+    return path.stat().st_size > 0
+
+
 def check_table(table: str) -> None:
     if table not in _SOURCES:
         raise UnknownTable(f"{table} is not a table; use one of {', '.join(TABLES)}")
@@ -142,7 +150,7 @@ class SqliteStore:
                 self._create_schema()
             else:
                 self._check_schema_version()
-        except DatabaseBusy:
+        except BaseException:
             self.close()
             raise
 
@@ -155,7 +163,7 @@ class SqliteStore:
         store._depth = 0
         try:
             store._check_schema_version()
-        except DatabaseBusy:
+        except BaseException:
             store.close()
             raise
         return store
@@ -174,7 +182,6 @@ class SqliteStore:
     def _check_schema_version(self) -> None:
         [(version,)] = self._connection.execute("SELECT version FROM schema_version").fetchall()
         if version != SCHEMA_VERSION:
-            self.close()
             raise SchemaMismatch(
                 f"this database was written with schema version {version}; this service uses version {SCHEMA_VERSION}")
 

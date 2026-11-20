@@ -21,6 +21,7 @@ from research_data.domain.records import (
     Period,
     SegmentFigure,
 )
+from research_data.store import sqlite_store
 from research_data.store.sqlite_store import (
     SCHEMA_VERSION,
     DatabaseBusy,
@@ -507,3 +508,27 @@ def test_compaction_against_a_held_lock_does_not_raise_and_keeps_the_write(short
     with a_writer_holding_the_lock(tmp_path / "NKE.sqlite"):
         store.compact()
     assert store.rows("price", "NKE") == [{"ticker": "NKE", "as_of": "2026-11-18", "close": 70.0, "source": "yahoo"}]
+
+
+@pytest.mark.parametrize("open_store", [SqliteStore, SqliteStore.read_only])
+@pytest.mark.parametrize("make_unopenable", [
+    lambda path: written_with_version(path, SCHEMA_VERSION + 1),
+    lambda path: sqlite3.connect(path).execute("CREATE TABLE other (x)").connection.close(),
+])
+def test_a_failed_open_closes_its_connection(tmp_path, monkeypatch, open_store, make_unopenable):
+    path = tmp_path / "NKE.sqlite"
+    make_unopenable(path)
+    opened = []
+    connect = sqlite_store._connect
+
+    def recording_connect(*arguments, **keywords):
+        opened.append(connect(*arguments, **keywords))
+        return opened[-1]
+
+    monkeypatch.setattr(sqlite_store, "_connect", recording_connect)
+    with pytest.raises(Exception):
+        open_store(path)
+    assert opened
+    for connection in opened:
+        with pytest.raises(sqlite3.ProgrammingError):
+            connection.execute("SELECT 1")

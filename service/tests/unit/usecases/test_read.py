@@ -3,6 +3,7 @@ from contextlib import closing
 
 import pytest
 
+from database_states import kill_a_writer_mid_write
 from research_data.domain.records import LineItemMapping
 from research_data.store.sqlite_store import SqliteStore, UnknownColumn, UnknownTable
 from research_data.usecases.collect_company import collect_company
@@ -131,3 +132,13 @@ def test_a_statement_read_sees_one_state_of_the_database(collected_mini, monkeyp
                                         fiscal_year=2025)
     assert writes == ["database is locked"]
     assert next(r for r in statement if r["concept"] == "us-gaap:Revenues")["value"] == 1000.0
+
+
+def test_a_read_after_a_killed_first_creation_reads_as_not_collected(context_mini):
+    path = context_mini.database_path("MINI")
+    path.parent.mkdir(parents=True)
+    assert kill_a_writer_mid_write(path).exists()
+    assert path.stat().st_size > 0
+    assert read_data(context_mini, subject="MINI", table="income_statement") == []
+    assert read_statement_as_filed(context_mini, subject="MINI", ticker="MINI", statement="income",
+                                   fiscal_year=2025) == []

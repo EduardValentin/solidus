@@ -6,7 +6,7 @@ from pathlib import Path
 from research_data.domain.tickers import ticker_symbol
 from research_data.fetch.price_source import PriceSource
 from research_data.fetch.sec_source import SecSource
-from research_data.store.sqlite_store import SqliteStore
+from research_data.store.sqlite_store import SqliteStore, holds_a_database
 
 
 @dataclass(frozen=True)
@@ -22,8 +22,7 @@ class ServiceContext:
         return self.workspace / "tickers" / symbol / f"{symbol}.sqlite"
 
     def has_database(self, subject: str) -> bool:
-        path = self.database_path(subject)
-        return path.exists() and path.stat().st_size > 0
+        return holds_a_database(self.database_path(subject))
 
     def store(self, subject: str) -> SqliteStore:
         return SqliteStore(self.database_path(subject))

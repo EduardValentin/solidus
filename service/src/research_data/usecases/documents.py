@@ -204,8 +204,13 @@ class _Collector:
         self._write("risk_factor_changes", reports[0], reports[0].period_end, "risk-factor-changes.json", changes)
 
     def _fiscal_year_reference(self) -> FiscalYearReference | None:
-        company_facts = self._sec.company_facts(self._cik)
-        return fiscal_year_reference(parse_company_facts(company_facts), parse_reported_fiscal_years(company_facts))
+        try:
+            company_facts = self._sec.company_facts(self._cik)
+            return fiscal_year_reference(
+                parse_company_facts(company_facts), parse_reported_fiscal_years(company_facts))
+        except (SecUnavailable, MalformedPayload):
+            logger.warning("company facts are unavailable for %s, so reports are named by calendar year", self._ticker)
+            return None
 
     def _press_releases(self, filings: Sequence[Filing], since: date) -> None:
         results = [
