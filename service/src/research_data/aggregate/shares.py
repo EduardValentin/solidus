@@ -1,7 +1,9 @@
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from fractions import Fraction
+from itertools import pairwise
 
 from research_data.aggregate.annual import ANNUAL_REPORT_FORM, AnnualFacts, FiscalYearReference, fiscal_year_of
 from research_data.domain.line_items import REGISTRY
@@ -14,10 +16,11 @@ SPLIT_RATIO_MAX_DENOMINATOR = 20
 DILUTED_SHARES_CONCEPT = REGISTRY["diluted_shares"].defaults[0]
 COVER_PAGE_CONCEPT = "dei:EntityCommonStockSharesOutstanding"
 SHARE_UNIT = "shares"
+REPORT_FORMS = (ANNUAL_REPORT_FORM, "10-Q")
 
 
 @dataclass(frozen=True)
-class _SplitEvent:
+class SplitEvent:
     filed: date
     ratio: float
 
@@ -50,33 +53,41 @@ def _share_facts_by_year(
     return by_year
 
 
-def _split_events(by_year: Mapping[int, list[tuple[date, float]]]) -> list[_SplitEvent]:
-    ratios_by_filing: dict[date, list[float]] = {}
-    for rows in by_year.values():
-        for (_, earlier), (later_filed, later) in zip(rows, rows[1:]):
-            if earlier > 0:
-                ratios_by_filing.setdefault(later_filed, []).append(later / earlier)
-    events = []
-    for filed in sorted(ratios_by_filing):
-        ratios = sorted(ratios_by_filing[filed])
-        median = ratios[len(ratios) // 2]
-        if abs(median - 1.0) > SPLIT_DETECTION_TOLERANCE:
-            events.append(_SplitEvent(filed, median))
+def _is_report_share_fact(fact: Fact) -> bool:
+    return (fact.concept == DILUTED_SHARES_CONCEPT and fact.unit == SHARE_UNIT
+            and fact.form.startswith(REPORT_FORMS))
+
+
+def _observations(facts: Sequence[Fact]) -> list[tuple[date, date, float]]:
+    values_by_period: dict[tuple[date | None, date], dict[date, float]] = {}
+    for fact in sorted(facts, key=lambda f: (f.filed, f.accession)):
+        if _is_report_share_fact(fact):
+            values_by_period.setdefault((fact.period.start, fact.period.end), {})[fact.filed] = fact.value
+    observations = []
+    for values_by_filing in values_by_period.values():
+        for (earlier_filed, earlier), (later_filed, later) in pairwise(values_by_filing.items()):
+            if earlier > 0 and later > 0:
+                observations.append((earlier_filed, later_filed, later / earlier))
+    return sorted(observations, key=lambda observation: observation[1])
+
+
+def split_events(facts: Sequence[Fact]) -> list[SplitEvent]:
+    events: list[SplitEvent] = []
+    for earlier_filed, later_filed, ratio in _observations(facts):
+        explained = math.prod(event.ratio for event in events if earlier_filed < event.filed <= later_filed)
+        if abs(ratio - explained) > SPLIT_DETECTION_TOLERANCE * explained:
+            events.append(SplitEvent(later_filed, ratio / explained))
     return events
 
 
-def _split_factor_for_filing(filed: date, events: Sequence[_SplitEvent]) -> float:
-    factor = 1.0
-    for event in events:
-        if filed < event.filed:
-            factor *= event.ratio
-    return factor
+def split_factor(filed: date, events: Sequence[SplitEvent]) -> float:
+    return math.prod(event.ratio for event in events if filed < event.filed)
 
 
 def _split_adjustment_factors(
-    by_year: Mapping[int, list[tuple[date, float]]], events: Sequence[_SplitEvent]
+    by_year: Mapping[int, list[tuple[date, float]]], events: Sequence[SplitEvent]
 ) -> dict[int, float]:
-    return {fiscal_year: _split_factor_for_filing(rows[-1][0], events) for fiscal_year, rows in by_year.items()}
+    return {fiscal_year: split_factor(rows[-1][0], events) for fiscal_year, rows in by_year.items()}
 
 
 def _cover_page_counts(facts: Sequence[Fact], year_ends: Mapping[int, date]) -> dict[int, _CoverCount]:
@@ -115,13 +126,13 @@ def cover_page_shares(facts: Sequence[Fact], annual: AnnualFacts) -> list[LineIt
     return values
 
 
-def _split_description(factor: float) -> str:
+def split_description(factor: float) -> str:
     ratio = Fraction(factor).limit_denominator(SPLIT_RATIO_MAX_DENOMINATOR)
     return f"restated for a {ratio.numerator}-for-{ratio.denominator} split"
 
 
 def _restated(value: LineItemValue, factor: float) -> LineItemValue:
-    description = _split_description(factor)
+    description = split_description(factor)
     detail = f"{value.detail}; {description}" if value.detail else description
     return replace(value, value=value.value * factor, detail=detail)
 
@@ -129,10 +140,10 @@ def _restated(value: LineItemValue, factor: float) -> LineItemValue:
 def split_adjusted(
     values: Sequence[LineItemValue], facts: Sequence[Fact], reference: FiscalYearReference
 ) -> list[LineItemValue]:
-    by_year = _share_facts_by_year(facts, reference)
-    events = _split_events(by_year)
+    events = split_events(facts)
     if not events:
         return list(values)
+    by_year = _share_facts_by_year(facts, reference)
     diluted_factors = _split_adjustment_factors(by_year, events)
     cover_year_ends = {v.fiscal_year: v.period_end for v in values
                        if v.line_item == "shares_outstanding" and v.period_type == "FY"}
@@ -144,7 +155,7 @@ def split_adjusted(
         if value.line_item == "diluted_shares":
             return diluted_factors.get(value.fiscal_year, 1.0)
         if value.line_item == "shares_outstanding" and value.fiscal_year in cover_counts:
-            return _split_factor_for_filing(cover_counts[value.fiscal_year].filed, events)
+            return split_factor(cover_counts[value.fiscal_year].filed, events)
         return 1.0
 
     adjusted = []

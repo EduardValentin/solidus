@@ -22,7 +22,7 @@ def full_window_context(live_context, tmp_path_factory) -> ServiceContext:
     return replace(live_context, workspace=tmp_path_factory.mktemp("full-window"), years=FULL_WINDOW_YEARS)
 
 
-@pytest.fixture(scope="module", params=["AAPL", "COST", "NKE"])
+@pytest.fixture(scope="module", params=["AAPL", "COST", "NKE", "NFLX"])
 def collected(request, full_window_context):
     ticker = request.param
     receipt = collect_company(full_window_context, subject=ticker, ticker=ticker)
@@ -106,3 +106,20 @@ def test_a_line_is_not_reported_only_in_a_year_whose_balance_sheet_is_fully_assi
     assert [(row["line_item"], row["fiscal_year"]) for row in not_reported
             if row["fiscal_year"] not in covered_years] == []
     assert all(row["value"] is None for row in not_reported)
+
+
+def _diluted_shares(tables, period_type: str) -> list[dict]:
+    return [row for row in tables["quarters"]
+            if row["line_item"] == "diluted_shares" and row["period_type"] == period_type]
+
+
+def test_quarterly_diluted_shares_are_on_one_basis(collected):
+    _, tables = collected
+    values = [row["value"] for row in _diluted_shares(tables, "Q") if row["value"] is not None]
+    assert values and max(values) / min(values) < 2, _diluted_shares(tables, "Q")
+
+
+def test_trailing_diluted_shares_have_a_value(collected):
+    _, tables = collected
+    [trailing] = _diluted_shares(tables, "TTM")
+    assert trailing["value"] is not None, trailing["detail"]

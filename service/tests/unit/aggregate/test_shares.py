@@ -3,7 +3,13 @@ from datetime import date
 import pytest
 
 from research_data.aggregate.annual import AnnualFacts, fiscal_year_reference
-from research_data.aggregate.shares import _cover_page_counts, cover_page_shares, split_adjusted
+from research_data.aggregate.shares import (
+    SplitEvent,
+    _cover_page_counts,
+    cover_page_shares,
+    split_adjusted,
+    split_events,
+)
 from research_data.domain.records import Fact, LineItemValue, Period
 
 REVENUE = "us-gaap:Revenues"
@@ -134,6 +140,54 @@ def test_quarterly_share_counts_are_left_as_reported():
     value = share_value("diluted_shares", 2024, "2024-09-30", 105.0, period_type="Q", fiscal_quarter=3)
 
     assert split_adjusted([value], facts, fiscal_year_reference(facts)) == [value]
+
+
+def test_one_split_seen_in_several_later_reports_is_one_event():
+    facts = [
+        quarter_fact(DILUTED, "2024-01-01", "2024-03-31", 10.0, filed="2024-05-01"),
+        quarter_fact(DILUTED, "2024-04-01", "2024-06-30", 10.0, filed="2024-08-01"),
+        quarter_fact(DILUTED, "2024-07-01", "2024-09-30", 10.0, filed="2024-11-01"),
+        quarter_fact(DILUTED, "2024-01-01", "2024-03-31", 100.0, filed="2025-05-01"),
+        quarter_fact(DILUTED, "2024-04-01", "2024-06-30", 100.0, filed="2025-08-01"),
+        quarter_fact(DILUTED, "2024-07-01", "2024-09-30", 100.0, filed="2025-11-01"),
+    ]
+
+    assert split_events(facts) == [SplitEvent(day("2025-05-01"), 10.0)]
+
+
+def test_two_splits_are_two_events_and_a_report_spanning_both_is_explained():
+    facts = [
+        annual_fact(DILUTED, 2023, 100.0, filed="2024-02-01", unit="shares"),
+        quarter_fact(DILUTED, "2023-01-01", "2023-03-31", 25.0, filed="2023-05-01"),
+        quarter_fact(DILUTED, "2023-04-01", "2023-06-30", 25.0, filed="2023-08-01"),
+        quarter_fact(DILUTED, "2023-01-01", "2023-03-31", 50.0, filed="2024-05-01"),
+        quarter_fact(DILUTED, "2023-04-01", "2023-06-30", 150.0, filed="2024-08-01"),
+        annual_fact(DILUTED, 2023, 600.0, filed="2025-02-01", unit="shares"),
+    ]
+
+    assert split_events(facts) == [SplitEvent(day("2024-05-01"), 2.0), SplitEvent(day("2024-08-01"), 3.0)]
+
+
+def test_annual_figures_are_restated_once_when_quarterly_reports_show_the_split_first():
+    facts = [
+        annual_fact(DILUTED, 2023, 90.0, filed="2024-02-01", unit="shares"),
+        annual_fact(DILUTED, 2023, 90.0, filed="2025-02-01", unit="shares"),
+        annual_fact(DILUTED, 2024, 100.0, filed="2025-02-01", unit="shares"),
+        quarter_fact(DILUTED, "2024-04-01", "2024-06-30", 25.0, filed="2024-08-01"),
+        quarter_fact(DILUTED, "2024-04-01", "2024-06-30", 100.0, filed="2025-08-01"),
+        annual_fact(DILUTED, 2024, 400.0, filed="2026-02-01", unit="shares"),
+        annual_fact(DILUTED, 2025, 420.0, filed="2026-02-01", unit="shares"),
+    ]
+    values = [share_value("diluted_shares", 2023, "2023-12-31", 90.0),
+              share_value("diluted_shares", 2024, "2024-12-31", 400.0),
+              share_value("diluted_shares", 2025, "2025-12-31", 420.0)]
+
+    adjusted = by_year(split_adjusted(values, facts, fiscal_year_reference(facts)), "diluted_shares")
+
+    assert split_events(facts) == [SplitEvent(day("2025-08-01"), 4.0)]
+    assert (adjusted[2023].value, adjusted[2023].detail) == (360.0, "restated for a 4-for-1 split")
+    assert adjusted[2024] == values[1]
+    assert adjusted[2025] == values[2]
 
 
 def test_values_other_than_share_counts_and_missing_values_are_unchanged():

@@ -1,10 +1,8 @@
-from dataclasses import replace
 from datetime import date, timedelta
 
 import pytest
 
 from research_data.aggregate.annual import FiscalYearReference
-from research_data.aggregate.metrics import compute_metrics
 from research_data.aggregate.quarterly import quarterly_values, trailing_twelve_months
 from research_data.domain.records import Fact, LineItemValue, Period
 
@@ -424,15 +422,48 @@ def diluted_window(counts: tuple[float, float, float, float]) -> list[LineItemVa
                       for (n, end), count in zip(QUARTER_ENDS_2025, counts))]
 
 
-def test_a_share_split_inside_the_trailing_window_leaves_trailing_shares_and_eps_unmapped():
-    net_income = [quarter_value("revenue", 2025, n, end, 5.0) for n, end in QUARTER_ENDS_2025]
-    trailing = by_item(trailing_twelve_months(diluted_window((10.0, 10.0, 100.0, 100.0)), []))
-    shares = trailing["diluted_shares"]
-    assert (shares.value, shares.status, shares.detail) == (
-        None, "unmapped", "a share split falls inside the trailing twelve months")
-    renamed = [replace(v, line_item="net_income") for v in trailing_twelve_months(net_income, [])]
-    [eps] = [m for m in compute_metrics([*renamed, shares]) if m.metric == "eps"]
-    assert eps.value is None
+def test_a_derived_fourth_quarter_uses_figures_of_one_vintage():
+    facts = [fact(REVENUE, "2024-01-01", "2024-12-31", 1000.0, form="10-K", filed="2025-02-20"),
+             fact(REVENUE, "2024-01-01", "2024-09-30", 700.0, filed="2024-11-05"),
+             fact(REVENUE, "2024-01-01", "2024-09-30", 720.0, filed="2025-11-04")]
+    assert quarter(facts, "revenue", fiscal_year=2024, fiscal_quarter=4).value == 300.0
+
+    restated_year = fact(REVENUE, "2024-01-01", "2024-12-31", 1030.0, form="10-K", filed="2026-02-19")
+    assert quarter([*facts, restated_year], "revenue", fiscal_year=2024, fiscal_quarter=4).value == 310.0
+
+
+def share_quarter(start: str, end: str, value: float, filed: str) -> Fact:
+    return fact(SHARES, start, end, value, filed=filed, unit="shares")
+
+
+def test_trailing_shares_are_on_one_basis_after_a_3_for_2_split():
+    facts = [share_quarter("2024-07-01", "2024-09-30", 100.0, "2024-11-01"),
+             share_quarter("2024-10-01", "2024-12-31", 100.0, "2025-02-01"),
+             share_quarter("2025-01-01", "2025-03-31", 100.0, "2025-05-01"),
+             share_quarter("2025-04-01", "2025-06-30", 100.0, "2025-08-01"),
+             share_quarter("2024-07-01", "2024-09-30", 150.0, "2025-11-01"),
+             share_quarter("2025-07-01", "2025-09-30", 150.0, "2025-11-01"),
+             share_quarter("2025-10-01", "2025-12-31", 150.0, "2026-02-01")]
+    quarters = values_for(facts, "diluted_shares")
+    restated = {v.fiscal_quarter: v.detail for v in quarters if v.fiscal_year == 2025}
+    assert restated[1] == restated[2] == "restated for a 3-for-2 split"
+    assert restated[3] == restated[4] == ""
+
+    shares = by_item(trailing_twelve_months(quarters, []))["diluted_shares"]
+    assert (shares.value, shares.status) == (pytest.approx(150.0), "computed")
+
+
+def test_a_large_share_issuance_is_not_a_split():
+    facts = [share_quarter(start, end, value, str(day(end) + timedelta(days=35)))
+             for (start, end), value in zip((("2024-10-01", "2024-12-31"), ("2025-01-01", "2025-03-31"),
+                                             ("2025-04-01", "2025-06-30"), ("2025-07-01", "2025-09-30"),
+                                             ("2025-10-01", "2025-12-31")), (100.0, 100.0, 100.0, 160.0, 160.0))]
+    quarters = values_for(facts, "diluted_shares")
+    assert all("split" not in v.detail for v in quarters)
+
+    shares = by_item(trailing_twelve_months(quarters, []))["diluted_shares"]
+    assert (shares.status, shares.detail) == ("computed", "duration-weighted average of four quarters")
+    assert shares.value == pytest.approx((100.0 * 90 + 100.0 * 91 + 160.0 * 92 + 160.0 * 92) / 365)
 
 
 def test_buybacks_inside_the_trailing_window_still_give_trailing_shares():
