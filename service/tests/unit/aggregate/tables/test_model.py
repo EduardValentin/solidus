@@ -71,3 +71,15 @@ def test_a_table_renders_as_markdown_with_its_title_and_notes():
         "Second note.\n"
     )
     assert len(table.figures) == 3
+
+
+@pytest.mark.parametrize("value, unit, text", [
+    (46_398_500_000.0, "USD", "46,399"),
+    (-46_398_500_000.0, "USD", "-46,399"),
+    (0.125, "USD per share", "0.13"),
+    (2.5, "days", "3"),
+    (0.25, "percent", "0.3%"),
+    (1_481_050_000.0, "shares", "1,481.1"),
+])
+def test_figures_round_half_up_away_from_zero(value, unit, text):
+    assert figure_cell(value, unit).text == text

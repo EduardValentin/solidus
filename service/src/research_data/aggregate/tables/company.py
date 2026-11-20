@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from research_data.aggregate.growth import GROWTH_FIGURES
+from research_data.aggregate.shares import is_split_restatement
 from research_data.aggregate.tables.model import BuiltTable, Cell, figure_cell
 from research_data.aggregate.tables.names import LINE_ITEM_NAMES, METRIC_NAMES, metric_unit
 from research_data.domain.expressions import concepts, parse
@@ -124,7 +125,7 @@ def _is_multi_concept_computation(value: LineItemValue) -> bool:
 
 
 def _is_split_restatement(value: LineItemValue) -> bool:
-    return REGISTRY[value.line_item].unit == "shares" and value.status == "computed"
+    return REGISTRY[value.line_item].unit == "shares" and is_split_restatement(value.detail)
 
 
 def _metric_note(metric: str, inputs: tuple[str, ...], headings: Sequence[str]) -> str:
@@ -182,31 +183,31 @@ def _table(data: CompanyData, name: str, title: str, row_keys: Sequence[str], co
 
 def _annual(data: CompanyData, name: str, title: str, rows: Sequence[str]) -> BuiltTable:
     columns = [_Column(("FY", year, None), f"FY{year}") for year in _fiscal_years(data)]
-    return _table(data, name, f"{title} {MONEY_TITLE}", rows, columns)
+    return _table(data, name, title, rows, columns)
 
 
 def income_statement(data: CompanyData) -> BuiltTable:
-    return _annual(data, "income_statement", "Income statement", INCOME_STATEMENT_ROWS)
+    return _annual(data, "income_statement", f"Income statement {MONEY_TITLE}", INCOME_STATEMENT_ROWS)
 
 
 def balance_sheet(data: CompanyData) -> BuiltTable:
-    return _annual(data, "balance_sheet", "Balance sheet", BALANCE_SHEET_ROWS)
+    return _annual(data, "balance_sheet", f"Balance sheet {MONEY_TITLE}", BALANCE_SHEET_ROWS)
 
 
 def cash_flow(data: CompanyData) -> BuiltTable:
-    return _annual(data, "cash_flow", "Cash flow", CASH_FLOW_ROWS)
+    return _annual(data, "cash_flow", f"Cash flow {MONEY_TITLE}", CASH_FLOW_ROWS)
 
 
 def returns(data: CompanyData) -> BuiltTable:
-    return _annual(data, "returns", "Returns and leverage", RETURNS_ROWS)
+    return _annual(data, "returns", "Returns and leverage (percentages, ratios and millions of US dollars)", RETURNS_ROWS)
 
 
 def growth(data: CompanyData) -> BuiltTable:
-    return _annual(data, "growth", "Growth against the prior year", GROWTH_ROWS)
+    return _annual(data, "growth", "Growth against the prior year (percent)", GROWTH_ROWS)
 
 
 def cash_spent(data: CompanyData) -> BuiltTable:
-    return _annual(data, "cash_spent", "Where the cash went", CASH_SPENT_ROWS)
+    return _annual(data, "cash_spent", f"Where the cash went {MONEY_TITLE}", CASH_SPENT_ROWS)
 
 
 def compound_growth(data: CompanyData) -> BuiltTable:

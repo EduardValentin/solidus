@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 
 UNITS = ("USD", "shares", "USD per share", "percent", "ratio", "days", "count")
 MILLION = 1_000_000
@@ -35,14 +36,18 @@ def _signed(rounded: str) -> str:
     return rounded[1:] if rounded.startswith("-") and not any(c in "123456789" for c in rounded) else rounded
 
 
+def _rounded(value: float, places: int, scale: int = 1) -> Decimal:
+    return (Decimal(str(value)) / scale).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+
+
 _FORMATS = {
-    "USD": lambda v: f"{v / MILLION:,.0f}",
-    "shares": lambda v: f"{v / MILLION:,.1f}",
-    "USD per share": lambda v: f"{v:,.2f}",
-    "percent": lambda v: f"{v:,.1f}%",
-    "ratio": lambda v: f"{v:,.2f}",
-    "days": lambda v: f"{v:.0f}",
-    "count": lambda v: f"{v:,.0f}",
+    "USD": lambda v: f"{_rounded(v, 0, MILLION):,}",
+    "shares": lambda v: f"{_rounded(v, 1, MILLION):,}",
+    "USD per share": lambda v: f"{_rounded(v, 2):,}",
+    "percent": lambda v: f"{_rounded(v, 1):,}%",
+    "ratio": lambda v: f"{_rounded(v, 2):,}",
+    "days": lambda v: f"{_rounded(v, 0):,}".replace(",", ""),
+    "count": lambda v: f"{_rounded(v, 0):,}",
 }
 
 

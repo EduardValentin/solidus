@@ -205,3 +205,31 @@ def test_no_table_text_contains_a_tag_name():
     for table in tables:
         text = [table.title, *table.columns, *table.notes, *(cell.text for row in table.rows for cell in row)]
         assert not [t for t in text if "us-gaap:" in t or "_" in t]
+
+
+def test_a_fourth_quarter_share_count_that_is_computed_but_not_split_has_no_split_note():
+    table = quarter_results(data([
+        quarter("diluted_shares", 2026, 4, 100 * MILLION, "computed"),
+        quarter("diluted_shares", 2025, 4, 98 * MILLION),
+    ]), "FY2026Q4")
+
+    assert table.notes == ()
+
+
+def test_each_table_title_states_the_unit_of_its_rows():
+    company = data([fy("revenue", 2026, MILLION), quarter("revenue", 2026, 1, MILLION)])
+
+    assert [t.title for t in (
+        income_statement(company), balance_sheet(company), cash_flow(company), returns(company), growth(company),
+        cash_spent(company), compound_growth(company), quarterly_results(company),
+    )] == [
+        "Income statement (millions of US dollars)",
+        "Balance sheet (millions of US dollars)",
+        "Cash flow (millions of US dollars)",
+        "Returns and leverage (percentages, ratios and millions of US dollars)",
+        "Growth against the prior year (percent)",
+        "Where the cash went (millions of US dollars)",
+        "Compound annual growth (percent per year)",
+        "Quarterly results (millions of US dollars)",
+    ]
+    assert quarter_results(company, "FY2026Q1").title == "FY2026 Q1 results (millions of US dollars)"
