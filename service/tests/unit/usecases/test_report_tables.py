@@ -4,8 +4,9 @@ import pytest
 
 from research_data.aggregate.tables.catalogue import TABLE_NAMES, UnknownReportTable
 from research_data.aggregate.tables.presented import statement_as_presented
+from research_data.domain.records import TextFigure
 from research_data.usecases.read import read_data
-from research_data.usecases.report_tables import place_tables, read_table, report_data
+from research_data.usecases.report_tables import check_report, place_tables, read_table, report_data
 
 REVENUE_BY_TABLES = {name for name in TABLE_NAMES if name.startswith("revenue_by_")}
 
@@ -161,3 +162,147 @@ def test_an_absolute_report_path_is_refused(collected_mini, mini_report):
 
     with pytest.raises(ValueError, match="relative"):
         place_tables(collected_mini, subject="MINI", report=str(collected_mini.workspace / report))
+
+
+def placed_report(context, mini_report, prose: str, markers=("income_statement", "balance_sheet")) -> str:
+    report = mini_report(markers, before=f"# Financials\n\n{prose}\n")
+    place_tables(context, subject="MINI", report=report)
+    return report
+
+
+def test_a_report_whose_figures_are_all_in_its_tables_passes(collected_mini, mini_report):
+    report = placed_report(collected_mini, mini_report,
+                           "In fiscal 2025 gross margin held at 40.0% and net margin at 12%, on 3 segments.")
+
+    assert check_report(collected_mini, subject="MINI", report=report) == {
+        "report": report, "status": "pass", "findings": []}
+
+
+def test_a_figure_that_is_in_no_table_is_reported_with_its_line(collected_mini, mini_report):
+    report = placed_report(collected_mini, mini_report, "Gross margin was 40.0%.\n\nOperating margin was 71.3%.")
+
+    answer = check_report(collected_mini, subject="MINI", report=report)
+
+    assert answer["status"] == "fail"
+    assert answer["findings"] == [
+        {"line": 5, "text": "71.3%", "problem": "not in a built table and not recorded from text"}]
+
+
+def test_a_figure_recorded_from_text_supports_a_citation(collected_mini, mini_report):
+    report = placed_report(collected_mini, mini_report, "Guidance is revenue of $2.5 billion and a 4.5% yield.")
+    assert len(check_report(collected_mini, subject="MINI", report=report)["findings"]) == 2
+    with closing(collected_mini.store("MINI")) as store:
+        store.add_text_figure("MINI", TextFigure("revenue guidance", "FY2026", 2_500_000_000.0, "USD",
+                                                 "tickers/MINI/.raw/documents/MINI/release.txt", "a passage"))
+        store.add_text_figure("MINI", TextFigure("yield", "FY2026", 4.5, "percent",
+                                                 "tickers/MINI/.raw/documents/MINI/release.txt", "a passage"))
+
+    assert check_report(collected_mini, subject="MINI", report=report)["status"] == "pass"
+
+
+def test_a_figure_recorded_in_another_unit_does_not_support_a_citation(collected_mini, mini_report):
+    report = placed_report(collected_mini, mini_report, "The yield is 4.5%.")
+    with closing(collected_mini.store("MINI")) as store:
+        store.add_text_figure("MINI", TextFigure("yield", "FY2026", 4.5, "USD per share",
+                                                 "tickers/MINI/.raw/documents/MINI/release.txt", "a passage"))
+
+    assert check_report(collected_mini, subject="MINI", report=report)["status"] == "fail"
+
+
+def test_a_figure_in_another_report_of_the_same_ticker_supports_a_citation(collected_mini, mini_report):
+    thesis = mini_report((), name="thesis.md", before="# Thesis\n\nThe tax rate was 25.0%.\n")
+    assert check_report(collected_mini, subject="MINI", report=thesis)["status"] == "fail"
+
+    placed_report(collected_mini, mini_report, "", markers=("returns",))
+
+    assert check_report(collected_mini, subject="MINI", report=thesis) == {
+        "report": thesis, "status": "pass", "findings": []}
+
+
+def test_a_table_in_a_report_under_raw_does_not_support_a_citation(collected_mini, mini_report):
+    thesis = mini_report((), name="thesis.md", before="# Thesis\n\nThe tax rate was 25.0%.\n")
+    raw = collected_mini.workspace / "tickers" / "MINI" / ".RAW"
+    raw.mkdir()
+    (raw / "draft.md").write_text("<!-- table: returns -->\n\n<!-- end table -->\n")
+
+    assert check_report(collected_mini, subject="MINI", report=thesis)["status"] == "fail"
+
+
+def test_a_table_edited_by_hand_is_reported_out_of_date_and_not_changed(collected_mini, mini_report):
+    report = placed_report(collected_mini, mini_report, "Gross margin was 40.0%.")
+    path = collected_mini.workspace / report
+    edited = path.read_text().replace("**Balance sheet (", "**Hand edited (")
+    path.write_text(edited)
+    marker_line = edited.splitlines().index("<!-- table: balance_sheet -->") + 1
+
+    answer = check_report(collected_mini, subject="MINI", report=report)
+
+    assert answer["findings"] == [
+        {"line": marker_line, "text": "balance_sheet", "problem": "the table is out of date"}]
+    assert path.read_text() == edited
+
+
+def test_a_marker_that_was_never_placed_is_reported(collected_mini, mini_report):
+    report = mini_report(("income_statement",))
+    path = collected_mini.workspace / report
+    path.write_text("# Financials\n\n<!-- table: income_statement -->\n\nGross margin was 40.0%.\n")
+
+    answer = check_report(collected_mini, subject="MINI", report=report)
+
+    assert answer["findings"] == [
+        {"line": 3, "text": "income_statement", "problem": "the table is not placed"},
+        {"line": 5, "text": "40.0%", "problem": "not in a built table and not recorded from text"}]
+
+
+def test_a_marker_whose_table_cannot_be_built_is_reported_with_the_reason(collected_mini, mini_report):
+    report = placed_report(collected_mini, mini_report, "", markers=("income_statement", "no_such_table"))
+
+    answer = check_report(collected_mini, subject="MINI", report=report)
+
+    [finding] = answer["findings"]
+    assert finding["text"] == "no_such_table"
+    assert finding["problem"].startswith("no_such_table is not a report table")
+
+
+def test_a_figure_inside_a_table_the_analyst_wrote_is_checked(collected_mini, mini_report):
+    report = placed_report(collected_mini, mini_report,
+                           "| Measure | Value |\n| --- | --- |\n| Gross margin | 40.0% |\n| Revenue | $9.9 billion |")
+
+    answer = check_report(collected_mini, subject="MINI", report=report)
+
+    assert answer["findings"] == [
+        {"line": 6, "text": "$9.9 billion", "problem": "not in a built table and not recorded from text"}]
+
+
+def test_checking_changes_neither_the_report_nor_the_database(collected_mini, mini_report):
+    report = placed_report(collected_mini, mini_report, "Operating margin was 71.3%.")
+    path = collected_mini.workspace / report
+    path.write_text(path.read_text().replace("**Balance sheet (", "**Hand edited ("))
+    database = collected_mini.database_path("MINI")
+    before = (path.read_bytes(), path.stat().st_mtime_ns, database.read_bytes())
+
+    check_report(collected_mini, subject="MINI", report=report)
+
+    assert (path.read_bytes(), path.stat().st_mtime_ns, database.read_bytes()) == before
+
+
+def test_a_report_that_is_not_utf8_is_refused(collected_mini, mini_report):
+    report = mini_report()
+    (collected_mini.workspace / report).write_bytes(b"Margin was 40.0% \xff\n")
+
+    with pytest.raises(ValueError, match="UTF-8"):
+        check_report(collected_mini, subject="MINI", report=report)
+
+
+def test_a_report_path_outside_the_tickers_folder_is_refused_by_the_check(collected_mini):
+    with pytest.raises(ValueError, match=r"\.raw"):
+        check_report(collected_mini, subject="MINI", report="tickers/MINI/.raw/x.md")
+
+
+def test_another_report_that_is_not_utf8_is_refused_by_name(collected_mini, mini_report):
+    report = mini_report()
+    (collected_mini.workspace / "tickers" / "MINI" / "notes").mkdir()
+    (collected_mini.workspace / "tickers" / "MINI" / "notes" / "old.md").write_bytes(b"\xff\n")
+
+    with pytest.raises(ValueError, match="tickers/MINI/notes/old.md is not UTF-8"):
+        check_report(collected_mini, subject="MINI", report=report)

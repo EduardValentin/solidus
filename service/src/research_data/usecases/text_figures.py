@@ -5,38 +5,32 @@ from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 
+from research_data.domain.numbers import (
+    CURRENCY_SYMBOLS, END_OF_TOKEN, MAGNITUDE, SCALE_TOKENS, SCALES, alternatives, magnitude, scale_of,
+)
 from research_data.domain.records import TextFigure
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
 from research_data.store.sqlite_store import DatabaseBusy
 from research_data.usecases.context import ServiceContext
 
-SCALES = {"units": 1, "thousands": 1_000, "millions": 1_000_000, "billions": 1_000_000_000}
 UNITS = ("USD", "USD per share", "percent", "count")
 MINIMUM_PASSAGE_LENGTH = 20
 MINIMUM_SCALE_PASSAGE_LENGTH = 10
 MAXIMUM_DOCUMENT_BYTES = 50 * 1024 * 1024
 MAXIMUM_PASSAGE_OCCURRENCES = 1_000
 TABLE_CELL_SEPARATOR = " | "
-CURRENCY_SYMBOLS = "$€£¥"
 CURRENCY_PREFIX_LETTERS = 3
 SPACED_CURRENCY_CODES = frozenset({"US", "USD", "CA", "CAD", "AU", "AUD", "HK", "HKD", "NZ", "NZD"})
 PLAIN_AMOUNT_UNITS = ("USD", "count")
 POSITIVE, NEGATIVE, EITHER = "positive", "negative", "either"
 DASHES = "-−–"
-_MAGNITUDE = r"(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)"
-_NUMBER = re.compile(rf"[-−]?(?P<signed>{_MAGNITUDE})|\((?P<bracketed>{_MAGNITUDE})\)")
+_NUMBER = re.compile(rf"[-−]?(?P<signed>{MAGNITUDE})|\((?P<bracketed>{MAGNITUDE})\)")
 _SCALE_WORDS = {
     "thousands": re.compile(r"\bthousands?\b", re.IGNORECASE | re.ASCII),
     "millions": re.compile(r"\bmillions?\b", re.IGNORECASE | re.ASCII),
     "billions": re.compile(r"\bbillions?\b", re.IGNORECASE | re.ASCII),
 }
-_SCALE_TOKENS = {
-    "thousand": "thousands", "thousands": "thousands", "k": "thousands",
-    "million": "millions", "millions": "millions", "m": "millions", "mm": "millions", "mn": "millions",
-    "mln": "millions",
-    "billion": "billions", "billions": "billions", "b": "billions", "bn": "billions", "bln": "billions",
-}
-_SCALE_TOKEN = rf"(?P<token>{'|'.join(sorted(_SCALE_TOKENS, key=len, reverse=True))})(?![^\W_])"
+_SCALE_TOKEN = rf"(?P<token>{alternatives(SCALE_TOKENS)}){END_OF_TOKEN}"
 _SCALE_AFTER_NUMBER = re.compile(rf"[ -]?{_SCALE_TOKEN}", re.IGNORECASE | re.ASCII)
 _SCALE_IN_BRACKETS = re.compile(_SCALE_TOKEN, re.IGNORECASE | re.ASCII)
 _TABLE_HEADING = re.compile(
@@ -58,8 +52,8 @@ class _Number:
 
     @property
     def value(self) -> Decimal:
-        magnitude = Decimal(self.digits.replace(",", ""))
-        return -magnitude if self.negative else magnitude
+        value = magnitude(self.digits)
+        return -value if self.negative else value
 
 
 @dataclass(frozen=True)
@@ -274,7 +268,7 @@ def _bracketed_sign(end: int, text: str) -> str:
 def _scale_refusal(claim: _Claim, end: int, text: str) -> str | None:
     token = _SCALE_AFTER_NUMBER.match(text, end)
     if token is not None:
-        stated = _SCALE_TOKENS[token["token"].lower()]
+        stated = scale_of(token["token"])
         return None if stated == claim.scale else f"the passage says {stated}, not {claim.scale}"
     if claim.scale == "units":
         if claim.mentioned_scales:

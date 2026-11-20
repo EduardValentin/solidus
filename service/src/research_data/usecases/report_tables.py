@@ -4,10 +4,11 @@ from contextlib import closing
 from datetime import date
 from pathlib import Path
 
+from research_data.aggregate.citations import cited_figures, supports
 from research_data.aggregate.tables.catalogue import ReportData, build_table
 from research_data.aggregate.tables.company import CompanyData
-from research_data.aggregate.tables.model import render
-from research_data.aggregate.tables.placement import markers, with_tables
+from research_data.aggregate.tables.model import BuiltTable, Figure, render
+from research_data.aggregate.tables.placement import markers, outside_tables, with_tables
 from research_data.domain.records import (
     BreakdownFigure, FiledRow, InsiderTransaction, MetricValue, Period,
 )
@@ -17,6 +18,9 @@ from research_data.usecases.context import ServiceContext
 from research_data.usecases.read import STATEMENT_TABLES, annual_report_rows, line_item_value
 
 VALUE_TABLES = (*STATEMENT_TABLES.values(), "quarters")
+NOT_PLACED = "the table is not placed"
+OUT_OF_DATE = "the table is out of date"
+UNSUPPORTED = "not in a built table and not recorded from text"
 
 
 def read_table(context: ServiceContext, *, subject: str, table: str) -> dict:
@@ -67,6 +71,73 @@ def place_tables(context: ServiceContext, *, subject: str, report: str) -> dict:
     if placed_text != text:
         _replace(path, placed_text)
     return {"report": report, "placed": list(built), "changed": changed, "problems": problems}
+
+
+def check_report(context: ServiceContext, *, subject: str, report: str) -> dict:
+    subject = ticker_symbol(subject)
+    path = report_path(context, subject, report)
+    if not context.has_database(subject):
+        raise ValueError(f"{subject} has not been collected")
+    text = _read_report(path, report)
+    texts = [text, *_other_reports(context, subject, path)]
+    with closing(context.read_store(subject)) as store, store.transaction():
+        data = report_data(store, subject)
+        recorded = [Figure(row["value"], row["unit"]) for row in store.rows("text_figures")]
+    built, refusals = _built_tables({marker.spec for each in texts for marker in markers(each)}, data)
+    placed = {marker.spec for each in texts for marker in markers(each) if marker.content is not None}
+    figures = [*recorded, *(figure for spec in placed & built.keys() for figure in built[spec].figures)]
+    findings = sorted([*_marker_findings(text, built, refusals), *_unsupported_figures(text, figures)],
+                      key=lambda finding: finding["line"])
+    return {"report": report, "status": "fail" if findings else "pass", "findings": findings}
+
+
+def _read_report(path: Path, name: str) -> str:
+    try:
+        with path.open(newline="", encoding="utf-8") as file:
+            return file.read()
+    except UnicodeDecodeError:
+        raise ValueError(f"{name} is not UTF-8 text") from None
+
+
+def _other_reports(context: ServiceContext, subject: str, report: Path) -> list[str]:
+    folder = (context.workspace / "tickers" / subject).resolve()
+    paths = sorted({path.resolve() for path in folder.rglob("*.md") if path.is_file()})
+    return [_read_report(path, f"tickers/{subject}/{path.relative_to(folder).as_posix()}") for path in paths
+            if path != report and path.is_relative_to(folder)
+            and ".raw" not in (part.casefold() for part in path.relative_to(folder).parts)]
+
+
+def _built_tables(specs: set[str], data: ReportData) -> tuple[dict[str, BuiltTable], dict[str, str]]:
+    built: dict[str, BuiltTable] = {}
+    refusals: dict[str, str] = {}
+    for spec in specs:
+        try:
+            built[spec] = build_table(spec, data)
+        except ValueError as refusal:
+            refusals[spec] = str(refusal)
+    return built, refusals
+
+
+def _marker_findings(text: str, built: dict[str, BuiltTable], refusals: dict[str, str]) -> list[dict]:
+    fresh = markers(with_tables(text, {spec: render(table) for spec, table in built.items()}))
+    findings = []
+    for marker, placed in zip(markers(text), fresh, strict=True):
+        if marker.content is None:
+            problem = NOT_PLACED
+        elif marker.spec in refusals:
+            problem = refusals[marker.spec]
+        elif marker.content != placed.content:
+            problem = OUT_OF_DATE
+        else:
+            continue
+        findings.append({"line": marker.line, "text": marker.spec, "problem": problem})
+    return findings
+
+
+def _unsupported_figures(text: str, figures: list[Figure]) -> list[dict]:
+    return [{"line": cited.line, "text": cited.text, "problem": UNSUPPORTED}
+            for cited in cited_figures(outside_tables(text))
+            if not any(supports(figure, cited) for figure in figures)]
 
 
 def _contents(text: str, spec: str) -> list[str | None]:
