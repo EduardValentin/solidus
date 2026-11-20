@@ -98,8 +98,8 @@ def test_sections_are_written_as_text_ending_in_one_newline(context_with_filings
 
 def test_the_notes_of_each_annual_report_are_saved(context_with_filings):
     collect_documents(context_with_filings, subject="MINI", ticker="MINI")
-    assert read(context_with_filings, f"{DOCUMENTS}/annual-report-2025/notes.md") == (
-        "Note 1 - Mini Corp recognizes revenue when widgets ship.\n")
+    notes = read(context_with_filings, f"{DOCUMENTS}/annual-report-2025/notes.md")
+    assert notes.startswith("Note 1 - Mini Corp recognizes revenue when widgets ship.") and notes.endswith(".\n")
     assert read(context_with_filings, f"{DOCUMENTS}/annual-report-2024/notes.md").startswith("Note 1 - ")
     kinds = {row["kind"] for row in context_with_filings.store("MINI").rows("documents", "MINI")}
     assert "annual_report_notes" in kinds
@@ -107,9 +107,7 @@ def test_the_notes_of_each_annual_report_are_saved(context_with_filings):
 
 def test_a_report_without_notes_is_named_as_missing(context_with_filings, mini_sec):
     report = mini_sec / "0000000000-26-000001" / "mini-20251231.htm"
-    report.write_text(report.read_text().replace(
-        "<div><span>Notes to Consolidated Financial Statements</span></div>", "").replace(
-        "<div><span>Note 1 - Mini Corp recognizes revenue when widgets ship.</span></div>", ""))
+    report.write_text(report.read_text().replace("Notes to Consolidated Financial Statements", "Notes"))
     receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
     assert receipt.missing == ["notes of the 2025 annual report"]
     assert f"{DOCUMENTS}/annual-report-2025/notes.md" not in [w["path"] for w in receipt.written]

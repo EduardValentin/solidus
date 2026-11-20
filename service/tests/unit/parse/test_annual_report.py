@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from research_data.parse.annual_report import split_annual_report
 
 FIXTURES = Path(__file__).parent.parent.parent / "fixtures"
@@ -52,35 +54,62 @@ def test_a_heading_without_text_is_not_a_section():
 def test_the_notes_run_from_their_heading_to_the_next_item():
     notes = split_annual_report(TENK_SAMPLE)["notes"]
     assert notes.startswith("Note 1 - Summary of Significant Accounting Policies")
-    assert "Revenue is recognized when control transfers." in notes
+    assert "Revenue is recognized when control transfers." in notes and "Services net sales grew." in notes
     assert "Notes to Consolidated Financial Statements" not in notes
     assert "Item 9" not in notes and "None." not in notes
 
 
+def _notes_body(label):
+    return f"{label} " + " ".join(["policy"] * 200)
+
+
+def _divs(*paragraphs):
+    return "".join(f"<div>{p}</div>" for p in paragraphs).encode()
+
+
 def test_a_table_of_contents_line_does_not_start_the_notes():
-    html = (
-        b"<div>Notes to Consolidated Financial Statements</div>"
-        b"<div>Item 9. Changes in and Disagreements With Accountants</div><div>None.</div>"
-        b"<div>Item 1. Business</div><div>We make widgets.</div>"
-    )
+    html = _divs("Notes to Consolidated Financial Statements", "F-7", "Item 9. Changes in and Disagreements",
+                 "None.", "Item 1. Business", "We make widgets.")
     assert split_annual_report(html) == {"business": "We make widgets."}
 
 
+def test_an_index_entry_followed_by_statements_leaves_no_notes():
+    html = _divs("Item 15. Exhibits", "See the index.", "SIGNATURES", "Signed.",
+                 "Notes to Consolidated Financial Statements", "F-7",
+                 "Report of Independent Auditors", "CONSOLIDATED BALANCE SHEETS", "Cash 5", "Note 1.")
+    assert "notes" not in split_annual_report(html)
+
+
 def test_notes_that_follow_the_signatures_page_reference_are_found_after_item_15():
-    html = (
-        b"<div>Item 8. Financial Statements and Supplementary Data</div><div>See page F-1.</div>"
-        b"<div>Item 15. Exhibits and Financial Statement Schedules</div><div>See the index.</div>"
-        b"<div>SIGNATURES</div><div>Pursuant to the requirements, the registrant has signed.</div>"
-        b"<div>Notes to the Condensed Consolidated Financial Statements</div><div>Note 1 - Basis.</div>"
-        b"<div>SIGNATURES</div><div>Signed.</div>"
-    )
-    assert split_annual_report(html) == {"notes": "Note 1 - Basis."}
+    body = _notes_body("Note 1 - Basis.")
+    html = _divs("Item 8. Financial Statements and Supplementary Data", "See page F-1.",
+                 "Item 15. Exhibits and Financial Statement Schedules", "See the index.",
+                 "SIGNATURES", "Pursuant to the requirements, the registrant has signed.",
+                 "Notes to the Condensed Consolidated Financial Statements", body, "SIGNATURES", "Signed.")
+    assert split_annual_report(html) == {"notes": body}
 
 
-def test_a_continued_heading_carries_on_the_same_notes():
-    html = (
-        b"<div>Notes to Consolidated Financial Statements</div><div>Note 1 - Basis.</div>"
-        b"<div>Notes to Consolidated Financial Statements</div><div>Note 2 - Leases.</div>"
-        b"<div>Item 9. Changes</div>"
-    )
-    assert split_annual_report(html) == {"notes": "Note 1 - Basis.\n\nNote 2 - Leases."}
+def test_the_notes_start_at_the_last_real_heading_not_at_an_index_entry():
+    body = _notes_body("Note 1 - Basis.")
+    html = _divs("Notes to Consolidated Financial Statements", "F-7", "Report of Independent Auditors",
+                 "CONSOLIDATED BALANCE SHEETS", "Cash 5", "Notes to Consolidated Financial Statements", body)
+    assert split_annual_report(html) == {"notes": body}
+
+
+@pytest.mark.parametrize("mark", ["(Continued)", "(continued)", "- Continued", "\u2013 Continued",
+                                  "\u2014 Continued", ", continued"])
+def test_a_running_continued_header_is_dropped_and_does_not_split_the_notes(mark):
+    first, second = _notes_body("Note 1 - Basis."), _notes_body("Note 2 - Leases.")
+    html = _divs("Notes to Consolidated Financial Statements", first,
+                 f"Notes to Consolidated Financial Statements {mark}", second, "Item 9. Changes")
+    assert split_annual_report(html) == {"notes": f"{first}\n\n{second}"}
+
+
+def test_a_heading_with_a_trailing_full_stop_is_a_notes_heading():
+    body = _notes_body("Note 1 - Basis.")
+    assert split_annual_report(_divs("Notes to Consolidated Financial Statements.", body)) == {"notes": body}
+
+
+def test_notes_of_fewer_than_two_hundred_words_are_left_out():
+    html = _divs("Notes to Consolidated Financial Statements", "Note 1 - Basis.", "Item 9. Changes")
+    assert split_annual_report(html) == {}
