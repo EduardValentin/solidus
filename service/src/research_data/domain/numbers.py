@@ -1,4 +1,4 @@
-import re
+from collections.abc import Iterable
 from decimal import Decimal
 
 SCALES = {"units": 1, "thousands": 1_000, "millions": 1_000_000, "billions": 1_000_000_000}
@@ -18,7 +18,7 @@ MAGNITUDE = r"(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)"
 END_OF_TOKEN = r"(?![^\W_])"
 
 
-def alternatives(tokens: dict[str, str]) -> str:
+def alternatives(tokens: Iterable[str]) -> str:
     return "|".join(sorted(tokens, key=len, reverse=True))
 
 

@@ -118,3 +118,68 @@ def test_a_figure_on_the_rounding_boundary_is_supported_either_way():
 def test_a_citation_with_fewer_decimals_tolerates_more():
     assert supports(Figure(42.6, "percent"), cited("43%"))
     assert not supports(Figure(42.4, "percent"), cited("43%"))
+
+
+@pytest.mark.parametrize("text, written, scale", [
+    ("Revenue reached $46.4 bn.", "$46.4 bn", 1_000_000_000),
+    ("Revenue of $46,398 mn.", "$46,398 mn", 1_000_000),
+    ("A $46.4-billion business.", "$46.4-billion", 1_000_000_000),
+    ("Market cap of $1.2 trillion.", "$1.2 trillion", 1_000_000_000_000),
+    ("Market cap of $1.2tn.", "$1.2tn", 1_000_000_000_000),
+    ("Market cap of $1.2 trn.", "$1.2 trn", 1_000_000_000_000),
+    ("Revenue was $46.4 billion¹.", "$46.4 billion", 1_000_000_000),
+    ("Revenue was $46.4 billions².", "$46.4 billions", 1_000_000_000),
+])
+def test_a_scale_is_read_in_each_way_it_is_written(text, written, scale):
+    [figure] = cited_figures([(1, text)])
+
+    assert (figure.text, figure.scale, figure.kind) == (written, scale, "currency")
+
+
+@pytest.mark.parametrize("text, written", [
+    ("Revenue of $46.4 bil.", "$46.4 bil"),
+    ("Revenue of $46.4-bil.", "$46.4-bil"),
+    ("Revenue of $46 mil in all.", "$46 mil"),
+    ("A $3 thou fee.", "$3 thou"),
+    ("A $5 b deal.", "$5 b"),
+    ("Market cap of $1.2T.", "$1.2T"),
+])
+def test_a_currency_figure_whose_scale_cannot_be_read_is_never_supported(text, written):
+    [figure] = cited_figures([(1, text)])
+
+    assert (figure.text, figure.kind) == (written, "unreadable")
+    assert not any(supports(Figure(float(figure.number) * factor, unit), figure)
+                   for unit in ("USD", "USD per share", "shares", "count", "percent")
+                   for factor in (1, 1_000, 1_000_000, 1_000_000_000))
+
+
+def test_an_ordinary_word_after_a_currency_figure_leaves_it_in_dollars():
+    assert read("A $5 milestone payment and a $10 bonus.") == [
+        ("$5", Decimal("5"), 0, 1, "currency"), ("$10", Decimal("10"), 0, 1, "currency")]
+
+
+def test_a_range_written_with_between_or_an_em_dash_shares_the_scale_of_its_second_number():
+    for text in ("Guidance is between $1.5 and $2.0 billion.", "Guidance of $1.5—$2.0 billion."):
+        first, second = cited_figures([(1, text)])
+        assert (first.scale, second.scale) == (1_000_000_000, 1_000_000_000)
+        assert not supports(Figure(1.5, "USD per share"), first)
+
+
+def test_a_figure_unreadable_at_the_end_of_a_range_makes_the_range_unreadable():
+    assert [f.kind for f in cited_figures([(1, "From $1.5 to $2.0 bil.")])] == ["unreadable"] * 2
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("| Operating margin | (3.2)% |", ("(3.2)%", Decimal("3.2"), 1, 1, "percent")),
+    ("Net loss was $(1.2) billion.", ("$(1.2) billion", Decimal("1.2"), 1, 1_000_000_000, "currency")),
+    ("Operating income: $(2,100) million", ("$(2,100) million", Decimal("2100"), 0, 1_000_000, "currency")),
+    ("A loss of ($1.2 billion).", ("$1.2 billion", Decimal("1.2"), 1, 1_000_000_000, "currency")),
+    ("A margin of (3.2%).", ("3.2%", Decimal("3.2"), 1, 1, "percent")),
+    ("Buybacks (5 million shares) continued.", ("5 million", Decimal("5"), 0, 1_000_000, "scaled")),
+])
+def test_a_negative_in_brackets_is_read_with_its_mark_outside_them(text, expected):
+    assert read(text) == [expected]
+
+
+def test_per_cent_in_two_words_is_a_percent():
+    assert read("Margin rose 3.5 per cent.") == [("3.5 per cent", Decimal("3.5"), 1, 1, "percent")]

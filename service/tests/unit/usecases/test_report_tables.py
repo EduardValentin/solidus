@@ -306,3 +306,55 @@ def test_another_report_that_is_not_utf8_is_refused_by_name(collected_mini, mini
 
     with pytest.raises(ValueError, match="tickers/MINI/notes/old.md is not UTF-8"):
         check_report(collected_mini, subject="MINI", report=report)
+
+
+def test_a_figure_whose_scale_cannot_be_read_is_reported_whatever_was_recorded(collected_mini, mini_report):
+    report = placed_report(collected_mini, mini_report, "Revenue reached $46.4 bil.")
+    with closing(collected_mini.store("MINI")) as store:
+        store.add_text_figure("MINI", TextFigure("dividend", "FY2026", 46.4, "USD per share",
+                                                 "tickers/MINI/.raw/documents/MINI/release.txt", "a passage"))
+
+    answer = check_report(collected_mini, subject="MINI", report=report)
+
+    assert answer["findings"] == [
+        {"line": 3, "text": "$46.4 bil", "problem": "the figure's scale cannot be read"}]
+
+
+@pytest.fixture
+def unreadable(collected_mini):
+    locked: list = []
+    yield locked.append
+    for path in locked:
+        path.chmod(0o644)
+
+
+def test_a_report_that_cannot_be_opened_is_refused_by_name(collected_mini, mini_report, unreadable):
+    report = mini_report()
+    path = collected_mini.workspace / report
+    path.chmod(0)
+    unreadable(path)
+
+    with pytest.raises(ValueError, match="tickers/MINI/financials.md cannot be read"):
+        check_report(collected_mini, subject="MINI", report=report)
+
+
+def test_another_report_that_cannot_be_opened_is_refused_by_name(collected_mini, mini_report, unreadable):
+    report = mini_report()
+    other = collected_mini.workspace / "tickers" / "MINI" / "thesis.md"
+    other.write_text("x\n")
+    other.chmod(0)
+    unreadable(other)
+
+    with pytest.raises(ValueError, match="tickers/MINI/thesis.md cannot be read"):
+        check_report(collected_mini, subject="MINI", report=report)
+
+
+def test_a_built_table_that_reads_as_a_marker_cannot_break_the_check(collected_mini, mini_report, monkeypatch):
+    report = placed_report(collected_mini, mini_report, "", markers=("income_statement",))
+    monkeypatch.setattr("research_data.usecases.report_tables.render",
+                        lambda table: "<!-- table: income_statement -->\n")
+
+    answer = check_report(collected_mini, subject="MINI", report=report)
+
+    assert answer["findings"] == [
+        {"line": 5, "text": "income_statement", "problem": "the table is out of date"}]

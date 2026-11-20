@@ -4,7 +4,7 @@ from contextlib import closing
 from datetime import date
 from pathlib import Path
 
-from research_data.aggregate.citations import cited_figures, supports
+from research_data.aggregate.citations import UNREADABLE, cited_figures, supports
 from research_data.aggregate.tables.catalogue import ReportData, build_table
 from research_data.aggregate.tables.company import CompanyData
 from research_data.aggregate.tables.model import BuiltTable, Figure, render
@@ -21,6 +21,7 @@ VALUE_TABLES = (*STATEMENT_TABLES.values(), "quarters")
 NOT_PLACED = "the table is not placed"
 OUT_OF_DATE = "the table is out of date"
 UNSUPPORTED = "not in a built table and not recorded from text"
+UNREADABLE_SCALE = "the figure's scale cannot be read"
 
 
 def read_table(context: ServiceContext, *, subject: str, table: str) -> dict:
@@ -97,11 +98,16 @@ def _read_report(path: Path, name: str) -> str:
             return file.read()
     except UnicodeDecodeError:
         raise ValueError(f"{name} is not UTF-8 text") from None
+    except OSError as error:
+        raise ValueError(f"{name} cannot be read: {error.strerror or error}") from None
 
 
 def _other_reports(context: ServiceContext, subject: str, report: Path) -> list[str]:
     folder = (context.workspace / "tickers" / subject).resolve()
-    paths = sorted({path.resolve() for path in folder.rglob("*.md") if path.is_file()})
+    try:
+        paths = sorted({path.resolve() for path in folder.rglob("*.md") if path.is_file()})
+    except OSError as error:
+        raise ValueError(f"tickers/{subject}/ cannot be searched: {error.strerror or error}") from None
     return [_read_report(path, f"tickers/{subject}/{path.relative_to(folder).as_posix()}") for path in paths
             if path != report and path.is_relative_to(folder)
             and ".raw" not in (part.casefold() for part in path.relative_to(folder).parts)]
@@ -121,12 +127,13 @@ def _built_tables(specs: set[str], data: ReportData) -> tuple[dict[str, BuiltTab
 def _marker_findings(text: str, built: dict[str, BuiltTable], refusals: dict[str, str]) -> list[dict]:
     fresh = markers(with_tables(text, {spec: render(table) for spec, table in built.items()}))
     findings = []
-    for marker, placed in zip(markers(text), fresh, strict=True):
+    for position, marker in enumerate(markers(text)):
+        placed = fresh[position] if position < len(fresh) else None
         if marker.content is None:
             problem = NOT_PLACED
         elif marker.spec in refusals:
             problem = refusals[marker.spec]
-        elif marker.content != placed.content:
+        elif placed is None or placed.spec != marker.spec or placed.content != marker.content:
             problem = OUT_OF_DATE
         else:
             continue
@@ -135,7 +142,8 @@ def _marker_findings(text: str, built: dict[str, BuiltTable], refusals: dict[str
 
 
 def _unsupported_figures(text: str, figures: list[Figure]) -> list[dict]:
-    return [{"line": cited.line, "text": cited.text, "problem": UNSUPPORTED}
+    return [{"line": cited.line, "text": cited.text,
+             "problem": UNREADABLE_SCALE if cited.kind == UNREADABLE else UNSUPPORTED}
             for cited in cited_figures(outside_tables(text))
             if not any(supports(figure, cited) for figure in figures)]
 
