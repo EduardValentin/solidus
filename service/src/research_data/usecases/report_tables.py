@@ -1,9 +1,13 @@
+import os
+import tempfile
 from contextlib import closing
 from datetime import date
+from pathlib import Path
 
 from research_data.aggregate.tables.catalogue import ReportData, build_table
 from research_data.aggregate.tables.company import CompanyData
 from research_data.aggregate.tables.model import render
+from research_data.aggregate.tables.placement import markers, with_tables
 from research_data.domain.records import (
     BreakdownFigure, FiledRow, InsiderTransaction, MetricValue, Period,
 )
@@ -22,6 +26,63 @@ def read_table(context: ServiceContext, *, subject: str, table: str) -> dict:
     with closing(context.read_store(subject)) as store, store.transaction():
         data = report_data(store, subject)
     return {"table": table, "markdown": render(build_table(table, data))}
+
+
+def report_path(context: ServiceContext, subject: str, report: str) -> Path:
+    subject = ticker_symbol(subject)
+    if Path(report).is_absolute():
+        raise ValueError(f"report must be a path relative to the workspace, not {report}")
+    if not report.endswith(".md"):
+        raise ValueError(f"report must be a Markdown file ending in .md, not {report}")
+    folder = (context.workspace / "tickers" / subject).resolve()
+    path = (context.workspace / report).resolve()
+    if not path.is_relative_to(folder):
+        raise ValueError(f"report must lie under tickers/{subject}/, not {report}")
+    if ".raw" in path.relative_to(folder).parts:
+        raise ValueError(f"report must not lie under a .raw folder: {report}")
+    if not path.is_file():
+        raise ValueError(f"report does not exist: {report}")
+    return path
+
+
+def place_tables(context: ServiceContext, *, subject: str, report: str) -> dict:
+    subject = ticker_symbol(subject)
+    path = report_path(context, subject, report)
+    if not context.has_database(subject):
+        raise ValueError(f"{subject} has not been collected")
+    with path.open(newline="", encoding="utf-8") as file:
+        text = file.read()
+    specs = list(dict.fromkeys(marker.spec for marker in markers(text)))
+    built: dict[str, str] = {}
+    problems: list[str] = []
+    with closing(context.read_store(subject)) as store, store.transaction():
+        data = report_data(store, subject)
+    for spec in specs:
+        try:
+            built[spec] = render(build_table(spec, data))
+        except ValueError as refusal:
+            problems.append(str(refusal))
+    placed_text = with_tables(text, built)
+    changed = [spec for spec in built if _contents(text, spec) != _contents(placed_text, spec)]
+    if placed_text != text:
+        _replace(path, placed_text)
+    return {"report": report, "placed": list(built), "changed": changed, "problems": problems}
+
+
+def _contents(text: str, spec: str) -> list[str | None]:
+    return [marker.content for marker in markers(text) if marker.spec == spec]
+
+
+def _replace(path: Path, text: str) -> None:
+    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(descriptor, "w", newline="", encoding="utf-8") as file:
+            file.write(text)
+        os.chmod(temporary, path.stat().st_mode)
+        os.replace(temporary, path)
+    except BaseException:
+        os.unlink(temporary)
+        raise
 
 
 def report_data(store: SqliteStore, subject: str) -> ReportData:

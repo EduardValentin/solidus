@@ -5,7 +5,7 @@ import pytest
 from research_data.aggregate.tables.catalogue import TABLE_NAMES, UnknownReportTable
 from research_data.aggregate.tables.presented import statement_as_presented
 from research_data.usecases.read import read_data
-from research_data.usecases.report_tables import read_table, report_data
+from research_data.usecases.report_tables import place_tables, read_table, report_data
 
 REVENUE_BY_TABLES = {name for name in TABLE_NAMES if name.startswith("revenue_by_")}
 
@@ -79,3 +79,71 @@ def test_the_report_data_labels_each_concept_and_lists_the_subject_apart_from_it
     assert data.subject.labels["mini:TreasuryBillsCurrent"] == "Treasury bills"
     assert set(data.presented) == {"income", "balance"}
     assert list(data.peers) == []
+
+
+def test_placing_fills_a_new_report_and_names_what_changed(collected_mini, mini_report):
+    report = mini_report()
+
+    answer = place_tables(collected_mini, subject="MINI", report=report)
+
+    assert answer == {"report": report, "placed": ["income_statement", "balance_sheet"],
+                      "changed": ["income_statement", "balance_sheet"], "problems": []}
+    text = (collected_mini.workspace / report).read_text()
+    assert "**Income statement (" in text and "**Balance sheet (" in text
+    assert text.startswith("# Financials\n") and text.endswith("Closing words.\n")
+
+
+def test_placing_again_changes_nothing_and_does_not_rewrite_the_file(collected_mini, mini_report):
+    report = mini_report()
+    place_tables(collected_mini, subject="MINI", report=report)
+    path = collected_mini.workspace / report
+    before = path.stat().st_mtime_ns
+
+    answer = place_tables(collected_mini, subject="MINI", report=report)
+
+    assert answer["changed"] == [] and answer["placed"] == ["income_statement", "balance_sheet"]
+    assert path.stat().st_mtime_ns == before
+
+
+def test_a_hand_edit_between_the_markers_is_restored(collected_mini, mini_report):
+    report = mini_report()
+    place_tables(collected_mini, subject="MINI", report=report)
+    path = collected_mini.workspace / report
+    placed = path.read_text()
+    path.write_text(placed.replace("**Balance sheet (", "**Hand edited ("))
+
+    answer = place_tables(collected_mini, subject="MINI", report=report)
+
+    assert answer["changed"] == ["balance_sheet"]
+    assert path.read_text() == placed
+
+
+def test_a_table_that_cannot_be_built_is_named_and_the_others_are_still_placed(collected_mini, mini_report):
+    specs = ("income_statement", "revenue_by_channel", "quarter_results FY1999Q1", "no_such_table")
+    report = mini_report(specs)
+
+    answer = place_tables(collected_mini, subject="MINI", report=report)
+
+    assert answer["placed"] == ["income_statement"]
+    assert len(answer["problems"]) == 3
+    text = (collected_mini.workspace / report).read_text()
+    for spec in specs[1:]:
+        assert f"<!-- table: {spec} -->\n\n<!-- end table -->\n" in text
+
+
+@pytest.mark.parametrize("report", ["../README.md", "tickers/MINI/.raw/x.md", "tickers/OTHER/x.md",
+                                    "tickers/MINI/notes.txt", "tickers/MINI/missing.md"])
+def test_a_report_outside_the_tickers_folder_is_refused(collected_mini, report):
+    (collected_mini.workspace / "tickers" / "MINI" / ".raw").mkdir(exist_ok=True)
+    (collected_mini.workspace / "tickers" / "MINI" / ".raw" / "x.md").write_text("x")
+    (collected_mini.workspace / "tickers" / "MINI" / "notes.txt").write_text("x")
+
+    with pytest.raises(ValueError):
+        place_tables(collected_mini, subject="MINI", report=report)
+
+
+def test_an_absolute_report_path_is_refused(collected_mini, mini_report):
+    report = mini_report()
+
+    with pytest.raises(ValueError, match="relative"):
+        place_tables(collected_mini, subject="MINI", report=str(collected_mini.workspace / report))

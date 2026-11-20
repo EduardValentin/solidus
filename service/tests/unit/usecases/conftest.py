@@ -47,3 +47,15 @@ def collected_mini_without_own_tag_facts(context_mini, mini_sec) -> ServiceConte
     path.write_text(json.dumps(payload))
     collect_company(context_mini, subject="MINI", ticker="MINI")
     return context_mini
+
+
+@pytest.fixture
+def mini_report(collected_mini):
+    def write(markers: tuple[str, ...] = ("income_statement", "balance_sheet"),
+              name: str = "financials.md", before: str = "# Financials\n") -> str:
+        body = "".join(f"\n<!-- table: {spec} -->\n\n<!-- end table -->\n" for spec in markers)
+        path = collected_mini.workspace / "tickers" / "MINI" / name
+        path.write_text(f"{before}{body}\nClosing words.\n")
+        return f"tickers/MINI/{name}"
+
+    return write
