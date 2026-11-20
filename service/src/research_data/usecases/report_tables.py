@@ -4,7 +4,7 @@ from contextlib import closing
 from datetime import date
 from pathlib import Path
 
-from research_data.aggregate.citations import UNREADABLE, cited_figures, supports
+from research_data.aggregate.citations import AMBIGUOUS, UNREADABLE, cited_figures, supports
 from research_data.aggregate.tables.catalogue import ReportData, build_table
 from research_data.aggregate.tables.company import CompanyData
 from research_data.aggregate.tables.model import BuiltTable, Figure, render
@@ -22,6 +22,8 @@ NOT_PLACED = "the table is not placed"
 OUT_OF_DATE = "the table is out of date"
 UNSUPPORTED = "not in a built table and not recorded from text"
 UNREADABLE_SCALE = "the figure's scale cannot be read"
+AMBIGUOUS_SCALE = 'write the scale or "per share" with this figure'
+PROBLEMS = {UNREADABLE: UNREADABLE_SCALE, AMBIGUOUS: AMBIGUOUS_SCALE}
 
 
 def read_table(context: ServiceContext, *, subject: str, table: str) -> dict:
@@ -142,8 +144,7 @@ def _marker_findings(text: str, built: dict[str, BuiltTable], refusals: dict[str
 
 
 def _unsupported_figures(text: str, figures: list[Figure]) -> list[dict]:
-    return [{"line": cited.line, "text": cited.text,
-             "problem": UNREADABLE_SCALE if cited.kind == UNREADABLE else UNSUPPORTED}
+    return [{"line": cited.line, "text": cited.text, "problem": PROBLEMS.get(cited.kind, UNSUPPORTED)}
             for cited in cited_figures(outside_tables(text))
             if not any(supports(figure, cited) for figure in figures)]
 

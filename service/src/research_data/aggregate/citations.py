@@ -6,13 +6,15 @@ from decimal import Decimal
 from research_data.aggregate.tables.model import Figure
 from research_data.domain.numbers import CURRENCY_SYMBOLS, MAGNITUDE, SCALE_TOKENS, SCALES, alternatives, magnitude
 
-CURRENCY, PER_SHARE, PERCENT, SCALED, UNREADABLE = "currency", "per_share", "percent", "scaled", "unreadable"
+CURRENCY, PER_SHARE, PERCENT, SCALED = "currency", "per_share", "percent", "scaled"
+UNREADABLE, AMBIGUOUS = "unreadable", "ambiguous"
 AGREEING_UNITS = {
     CURRENCY: frozenset({"USD", "USD per share"}),
     PER_SHARE: frozenset({"USD per share"}),
     PERCENT: frozenset({"percent"}),
     SCALED: frozenset({"USD", "shares", "count"}),
     UNREADABLE: frozenset(),
+    AMBIGUOUS: frozenset(),
 }
 PLAIN_DOLLAR_UNITS = frozenset({"USD"})
 PER_SHARE_DECIMALS = 2
@@ -36,6 +38,7 @@ _SCALE = re.compile(
 _WORD = re.compile(rf"{_SEPARATOR}(?P<word>[^\W\d_]+)")
 _PER_SHARE = re.compile(r" (?:per|a) (?:(?:diluted|basic) )?share\b", re.IGNORECASE)
 _JOINER = re.compile(r" ?, ?(?:(?:and|or) )?| (?:and|or|to) | ?[-–] ?|—", re.IGNORECASE)
+_RANGE_JOINER = re.compile(r" to | ?[-–] ?|—", re.IGNORECASE)
 _PER_SHARE_WORDS = re.compile(r"\b(?:per share|per diluted share|per basic share|eps|dividends?)\b",
                               re.IGNORECASE)
 _SENTENCE_END = re.compile(r"[.!?](?= |$)")
@@ -75,6 +78,7 @@ class _Marks:
     per_share: bool = False
     scale: int | None = None
     unreadable: bool = False
+    ambiguous: bool = False
 
 
 @dataclass(frozen=True)
@@ -86,13 +90,15 @@ class _Token:
 
     @property
     def marked(self) -> bool:
-        return (self.marks.percent or self.marks.per_share or self.marks.unreadable
+        return (self.marks.percent or self.marks.per_share or self.marks.unreadable or self.marks.ambiguous
                 or self.marks.scale is not None)
 
     @property
     def kind(self) -> str | None:
         if self.marks.per_share:
             return PER_SHARE
+        if self.marks.ambiguous:
+            return AMBIGUOUS
         if self.currency:
             return UNREADABLE if self.marks.unreadable else CURRENCY
         if self.marks.percent:
@@ -161,14 +167,37 @@ def _figures_in(line: _Line) -> list[CitedFigure]:
                      match["currency"] is not None or match["inner_currency"] is not None,
                      _marks(text, match.end(), match["currency"] is not None or match["inner_currency"] is not None))
               for match in _NUMBER.finditer(text)]
+    for index in range(1, len(tokens)):
+        if _continues_a_range(tokens[index - 1], tokens[index], text):
+            tokens[index] = replace(tokens[index], currency=True)
     for index in reversed(range(len(tokens) - 1)):
-        if _joined(tokens[index], tokens[index + 1], text):
-            tokens[index] = replace(tokens[index], marks=tokens[index + 1].marks)
+        first, second = tokens[index], tokens[index + 1]
+        if not _joined(first, second, text):
+            continue
+        if _could_be_per_share(line, first, second):
+            tokens[index] = replace(first, marks=replace(first.marks, ambiguous=True))
+        else:
+            tokens[index] = replace(first, marks=second.marks)
     return [CitedFigure(line.number, text[token.start:token.marks.end], magnitude(token.digits),
-                        len(token.digits.partition(".")[2]),
-                        None if token.marks.unreadable else token.marks.scale or 1, token.kind,
-                        _speaks_of_per_share_amounts(line, token.start))
+                        _decimals(token), None if token.kind in (UNREADABLE, AMBIGUOUS) else token.marks.scale or 1,
+                        token.kind, _speaks_of_per_share_amounts(line, token.start))
             for token in tokens if token.kind is not None and token.start < len(line.text)]
+
+
+def _decimals(token: _Token) -> int:
+    return len(token.digits.partition(".")[2])
+
+
+def _continues_a_range(first: _Token, second: _Token, text: str) -> bool:
+    if not first.currency or second.currency or second.marked or _YEAR.fullmatch(second.digits):
+        return False
+    joiner = _RANGE_JOINER.match(text, first.marks.end)
+    return joiner is not None and joiner.end() == second.start
+
+
+def _could_be_per_share(line: _Line, first: _Token, second: _Token) -> bool:
+    return (first.currency and second.marks.scale is not None and _decimals(first) == PER_SHARE_DECIMALS
+            and _speaks_of_per_share_amounts(line, first.start))
 
 
 def _speaks_of_per_share_amounts(line: _Line, position: int) -> bool:

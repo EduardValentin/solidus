@@ -123,7 +123,7 @@ def test_a_citation_with_fewer_decimals_tolerates_more():
 B = 1_000_000_000
 M = 1_000_000
 T = 1_000_000_000_000
-CUR, PCT, PS, SC, BAD = "currency", "percent", "per_share", "scaled", "unreadable"
+CUR, PCT, PS, SC, BAD, AMB = "currency", "percent", "per_share", "scaled", "unreadable", "ambiguous"
 
 
 @pytest.mark.parametrize("lines, expected", [
@@ -217,6 +217,25 @@ CUR, PCT, PS, SC, BAD = "currency", "percent", "per_share", "scaled", "unreadabl
     (["Revenue was $46.4 mio."], [("$46.4", 1, CUR)]),
     (["Revenue of $46.4 (in billions) funded a share repurchase."], [("$46.4", 1, CUR)]),
     (["Revenue was $5*3 billion."], [("$5", 1, CUR), ("3 billion", B, SC)]),
+    (["Diluted EPS was $2.10 and $8.2 billion was returned to shareholders."],
+     [("$2.10", None, AMB), ("$8.2 billion", B, CUR)]),
+    (["Diluted EPS was $2.10, and $8.2 billion went to buybacks."], [("$2.10", None, AMB), ("$8.2 billion", B, CUR)]),
+    (["Diluted EPS and free cash flow were $2.10 and $8.2 billion, respectively."],
+     [("$2.10", None, AMB), ("$8.2 billion", B, CUR)]),
+    (["Diluted EPS was $2.10, or $8.2 billion in net income."], [("$2.10", None, AMB), ("$8.2 billion", B, CUR)]),
+    (["Diluted EPS was $2.10–$8.2 billion."], [("$2.10", None, AMB), ("$8.2 billion", B, CUR)]),
+    (["EPS guidance: $2.05, $2.10 and $8.2 billion."],
+     [("$2.05, $2.10", None, AMB), ("$2.10", None, AMB), ("$8.2 billion", B, CUR)]),
+    (["Revenue was $1.25 and $1.31 billion."], [("$1.25 and $1.31 billion", B, CUR), ("$1.31 billion", B, CUR)]),
+    (["EPS rose from $1.90 to $2.10."], [("$1.90", 1, CUR), ("$2.10", 1, CUR)]),
+    (["Revenue was $1.25 and $1.31 billion and EPS was $2.10."],
+     [("$1.25", None, AMB), ("$1.31 billion", B, CUR), ("$2.10", 1, CUR)]),
+    (["EPS of $2.10–2.30"], [("$2.10", 1, CUR), ("2.30", 1, CUR)]),
+    (["EPS of $2.10 to 2.30 and then 2.50."], [("$2.10", 1, CUR), ("2.30", 1, CUR)]),
+    (["Revenue of $46 to 48 billion."], [("$46 to 48 billion", B, CUR), ("48 billion", B, SC)]),
+    (["Revenue of $1.5-2.0 billion."], [("$1.5-2.0 billion", B, CUR), ("2.0 billion", B, SC)]),
+    (["Revenue was $46 billion in 2025–2026."], [("$46 billion", B, CUR)]),
+    (["Revenue rose $46 billion to 2026 levels."], [("$46 billion", B, CUR)]),
     (["Revenue was $5**3 billion."], [("$5", 1, CUR), ("3 billion", B, SC)]),
     (["Revenue was $5_3 billion."], [("$5", 1, CUR)]),
 ])
@@ -330,3 +349,21 @@ def test_a_share_repurchase_does_not_make_a_sentence_about_per_share_amounts():
 
     assert not figure.per_share_sentence
     assert not supports(Figure(2.1, "USD per share"), figure)
+
+
+def test_an_amount_that_could_be_per_share_or_scaled_is_never_supported():
+    first, _ = cited_figures([(1, "Diluted EPS was $2.10 and $8.2 billion was returned to shareholders.")])
+
+    assert not any(supports(Figure(value, unit), first)
+                   for value in (2.1, 2_100_000_000.0, 2_104_000_000.0) for unit in ("USD", "USD per share"))
+
+
+def test_amounts_to_the_cent_with_nothing_to_share_are_per_share_figures():
+    for figure, value in zip(cited_figures([(1, "EPS rose from $1.90 to $2.10.")]), (1.9, 2.1)):
+        assert supports(Figure(value, "USD per share"), figure)
+
+
+def test_the_second_number_of_a_range_takes_the_currency_sign_of_the_first():
+    _, second = cited_figures([(1, "EPS of $2.10–2.30.")])
+
+    assert supports(Figure(2.3, "USD per share"), second)

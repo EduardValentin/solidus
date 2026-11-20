@@ -406,3 +406,15 @@ def test_amounts_in_an_analysts_table_scaled_by_its_header_are_never_backed_by_p
     assert answer["findings"] == [
         {"line": 5, "text": "$46.4", "problem": "not in a built table and not recorded from text"},
         {"line": 5, "text": "$8.2", "problem": "not in a built table and not recorded from text"}]
+
+
+def test_an_amount_that_could_be_per_share_or_scaled_is_reported(collected_mini, mini_report):
+    report = placed_report(collected_mini, mini_report,
+                           "Diluted EPS was $2.10 and $8.2 billion was returned to shareholders.")
+    record_eps(collected_mini, 2.1)
+
+    answer = check_report(collected_mini, subject="MINI", report=report)
+
+    assert answer["findings"] == [
+        {"line": 3, "text": "$2.10", "problem": 'write the scale or "per share" with this figure'},
+        {"line": 3, "text": "$8.2 billion", "problem": "not in a built table and not recorded from text"}]
