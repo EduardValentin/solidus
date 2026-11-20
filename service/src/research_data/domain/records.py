@@ -122,6 +122,17 @@ class LineItemMapping:
 
 
 @dataclass(frozen=True)
+class NotReportedDeclaration:
+    line_item: str
+    fiscal_year_from: int | None
+    fiscal_year_to: int | None
+
+    def covers(self, fiscal_year: int) -> bool:
+        return ((self.fiscal_year_from is None or self.fiscal_year_from <= fiscal_year)
+                and (self.fiscal_year_to is None or fiscal_year <= self.fiscal_year_to))
+
+
+@dataclass(frozen=True)
 class LineItemValue:
     line_item: str
     period_type: str

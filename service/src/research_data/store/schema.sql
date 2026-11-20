@@ -77,6 +77,13 @@ CREATE TABLE IF NOT EXISTS mapping (
     origin TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS not_reported_declaration (
+    ticker TEXT NOT NULL,
+    line_item TEXT NOT NULL,
+    fiscal_year_from INTEGER,
+    fiscal_year_to INTEGER
+);
+
 CREATE TABLE IF NOT EXISTS line_item_value (
     ticker TEXT NOT NULL,
     line_item TEXT NOT NULL,
@@ -157,6 +164,9 @@ CREATE TABLE IF NOT EXISTS split (
 
 CREATE UNIQUE INDEX IF NOT EXISTS fact_key
     ON fact (ticker, concept, unit, COALESCE(period_start, ''), period_end, accession);
+
+CREATE UNIQUE INDEX IF NOT EXISTS not_reported_declaration_key
+    ON not_reported_declaration (ticker, line_item, COALESCE(fiscal_year_from, 0), COALESCE(fiscal_year_to, 0));
 
 CREATE UNIQUE INDEX IF NOT EXISTS line_item_value_key
     ON line_item_value (ticker, line_item, period_type, fiscal_year, COALESCE(fiscal_quarter, 0));

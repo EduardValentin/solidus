@@ -11,7 +11,7 @@ from research_data.interfaces import descriptions
 from research_data.interfaces.serial import use_case_lock
 from research_data.store.sqlite_store import SchemaMismatch
 from research_data.usecases import collect_company as company
-from research_data.usecases import documents, mappings, prices, read, text_figures
+from research_data.usecases import declarations, documents, mappings, prices, read, text_figures
 from research_data.usecases.context import ServiceContext
 
 logger = logging.getLogger(__name__)
@@ -70,6 +70,18 @@ def build_server(context: ServiceContext) -> MCPServer:
     ) -> Result:
         return _answer("propose_mapping", lambda: mappings.propose_mapping(
             context, subject=subject, ticker=ticker, line_item=line_item, expression=expression,
+            fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to).to_dict())
+
+    @register(descriptions.DECLARE_NOT_REPORTED)
+    def declare_not_reported(
+        subject: Subject,
+        ticker: Company,
+        line_item: Annotated[str, Field(description=descriptions.DECLARED_LINE_ITEM)],
+        fiscal_year_from: Annotated[int | None, Field(description=descriptions.DECLARATION_YEAR_FROM)] = None,
+        fiscal_year_to: Annotated[int | None, Field(description=descriptions.DECLARATION_YEAR_TO)] = None,
+    ) -> Result:
+        return _answer("declare_not_reported", lambda: declarations.declare_not_reported(
+            context, subject=subject, ticker=ticker, line_item=line_item,
             fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to).to_dict())
 
     @register(descriptions.RECORD_TEXT_FIGURE)

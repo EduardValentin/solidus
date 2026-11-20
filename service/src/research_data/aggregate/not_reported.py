@@ -1,18 +1,21 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import date
 
+from research_data.aggregate.annual import AnnualFacts
 from research_data.aggregate.checks import COVERAGE
 from research_data.aggregate.claims import ANNUAL, NOT_REPORTED
+from research_data.aggregate.filed_statements import FiledStatements
 from research_data.aggregate.quarterly import QUARTERLY_FORMS
 from research_data.domain.expressions import concepts
 from research_data.domain.line_items import REGISTRY
-from research_data.domain.records import CheckResult, Fact, LineItemMapping, LineItemValue
+from research_data.domain.records import CheckResult, Fact, LineItemMapping, LineItemValue, NotReportedDeclaration
 
 UNMAPPED = "unmapped"
 PASS = "pass"
 QUARTER = "Q"
 TRAILING = "TTM"
+DECLARABLE_STATEMENTS = ("income", "cash_flow")
 
 QuarterEnd = tuple[int, int, date]
 
@@ -61,6 +64,43 @@ def _quarter_row(
         status = UNMAPPED
         detail = f"{tag} has an amount on {end.isoformat()}; the line appeared after fiscal {fiscal_year_before}"
     return LineItemValue(line_item, QUARTER, fiscal_year, fiscal_quarter, end, None, status, None, detail)
+
+
+def _declared(
+    value: LineItemValue, filed: Mapping[int, FiledStatements], annual: AnnualFacts,
+    mappings: Sequence[LineItemMapping],
+) -> LineItemValue:
+    fiscal_year, statement = value.fiscal_year, REGISTRY[value.line_item].statement
+    statements = filed.get(fiscal_year)
+    if statements is None or not statements.rows.get(statement):
+        return replace(value, detail=(
+            f"declared not reported, but fiscal {fiscal_year} has no filed {statement} statement to check"))
+    end = annual.period_end(fiscal_year)
+    tag = next((tag for tag in _known_tags(value.line_item, mappings)
+                if statements.value(statement, tag, end) not in (None, 0)), None)
+    if tag is not None:
+        return replace(value, detail=(
+            f"declared not reported, but the filed {statement} statement has a row tagged {tag}"))
+    return replace(value, status=NOT_REPORTED, value=None, expression=None, detail=(
+        f"declared not reported; no row of the fiscal {fiscal_year} {statement} statement carries one of its "
+        "known tags"))
+
+
+def apply_declarations(
+    values: Sequence[LineItemValue],
+    declarations: Sequence[NotReportedDeclaration],
+    filed: Mapping[int, FiledStatements],
+    annual: AnnualFacts,
+    mappings: Sequence[LineItemMapping],
+) -> list[LineItemValue]:
+    return [
+        _declared(value, filed, annual, mappings)
+        if value.period_type == ANNUAL and value.status == UNMAPPED
+        and REGISTRY[value.line_item].statement in DECLARABLE_STATEMENTS
+        and any(d.line_item == value.line_item and d.covers(value.fiscal_year) for d in declarations)
+        else value
+        for value in values
+    ]
 
 
 def _fiscal_year_on_or_before(end: date, year_ends: Sequence[tuple[date, int]]) -> int | None:

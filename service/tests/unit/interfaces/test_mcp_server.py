@@ -13,12 +13,13 @@ from research_data.fetch.sec_source import HttpSecSource
 from research_data.interfaces.mcp_server import build_server
 from research_data.store.sqlite_store import TABLES
 from research_data.usecases import prices, read
+from research_data.usecases.declarations import declare_not_reported
 from research_data.usecases.runtime import build_context
 
 DOCUMENT = "tickers/MINI/.raw/documents/MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
 TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statement_as_filed",
-         "propose_mapping", "record_text_figure", "read_data"}
+         "propose_mapping", "declare_not_reported", "record_text_figure", "read_data"}
 
 
 @pytest.fixture
@@ -44,10 +45,9 @@ async def call(server, name, arguments):
 
 
 @pytest.mark.anyio
-async def test_server_exposes_exactly_the_seven_operations(mini_context):
+async def test_server_exposes_exactly_the_eight_operations(mini_context):
     names = await tool_names(build_server(mini_context))
-    assert names == {"collect_company", "collect_documents", "collect_price", "read_statement_as_filed",
-                     "propose_mapping", "record_text_figure", "read_data"}
+    assert names == TOOLS and len(names) == 8
 
 
 @pytest.mark.anyio
@@ -84,6 +84,23 @@ async def test_propose_mapping_tool_keys_values_by_fiscal_year_text(collected_mi
                          "expression": "mini:TreasuryBillsCurrent"})
     assert result == {"accepted": True, "reasons": [], "values": {"2024": 100.0, "2025": 200.0},
                       "labels": {"mini:TreasuryBillsCurrent": "Treasury bills"}}
+
+
+@pytest.mark.anyio
+async def test_declare_not_reported_is_listed_described_and_answers_like_the_use_case(collected_mini):
+    server = build_server(collected_mini)
+    async with Client(server) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+    tool = tools["declare_not_reported"]
+    assert "not reported" in tool.description
+    assert set(tool.input_schema["properties"]) == {
+        "subject", "ticker", "line_item", "fiscal_year_from", "fiscal_year_to"}
+    refused = await call(server, "declare_not_reported", {"subject": "MINI", "ticker": "MINI", "line_item": "capex"})
+    assert refused == declare_not_reported(collected_mini, subject="MINI", ticker="MINI", line_item="capex").to_dict()
+    assert refused["accepted"] is False
+    accepted = await call(server, "declare_not_reported",
+                          {"subject": "MINI", "ticker": "MINI", "line_item": "research_development"})
+    assert accepted == {"accepted": True, "reasons": [], "fiscal_years": [2024, 2025]}
 
 
 @pytest.mark.anyio

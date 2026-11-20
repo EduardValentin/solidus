@@ -3,8 +3,16 @@ from datetime import date
 
 import pytest
 
-from research_data.aggregate.not_reported import mark_balance_sheet_absences, quarterly_absences
-from research_data.domain.records import CheckResult, Fact, LineItemMapping, LineItemValue, Period
+from research_data.aggregate.not_reported import apply_declarations, mark_balance_sheet_absences, quarterly_absences
+from research_data.domain.records import (
+    CheckResult,
+    Fact,
+    FiledRow,
+    LineItemMapping,
+    LineItemValue,
+    NotReportedDeclaration,
+    Period,
+)
 
 FISCAL_YEAR = 2025
 YEAR_END = date(2025, 12, 31)
@@ -167,3 +175,62 @@ def test_a_quarter_after_the_latest_annual_report_takes_the_latest_years_status(
 def test_a_quarter_before_every_annual_year_end_has_no_row():
     rows = quarterly_absences([annual_of(2025, "not_reported")], [quarter_of(2025, 3, date(2025, 9, 30))], [], [])
     assert rows == []
+
+
+EVERY_YEAR = NotReportedDeclaration("research_development", None, None)
+
+
+def unmapped_in(line_item: str, fiscal_year: int = FISCAL_YEAR) -> LineItemValue:
+    return LineItemValue(line_item, "FY", fiscal_year, None, date(fiscal_year, 12, 31), None, "unmapped", None,
+                         "no source found")
+
+
+def with_income_row(mini, concept: str, value: float):
+    row = FiledRow("income", 98, 1, concept, "Research", False, Period(date(2025, 1, 1), YEAR_END), value)
+    return {FISCAL_YEAR: replace(mini, rows={**mini.rows, "income": [*mini.rows["income"], row]})}
+
+
+def test_a_declared_line_item_with_no_known_tag_on_the_statement_is_not_reported(mini, mini_annual):
+    filed = with_income_row(mini, "us-gaap:ResearchAndDevelopmentExpense", 0.0)
+    [declared] = apply_declarations([unmapped_in("research_development")], [EVERY_YEAR], filed, mini_annual, [])
+    assert declared == LineItemValue(
+        "research_development", "FY", FISCAL_YEAR, None, YEAR_END, None, "not_reported", None,
+        "declared not reported; no row of the fiscal 2025 income statement carries one of its known tags")
+
+
+@pytest.mark.parametrize("line_item, mappings, tag", [
+    ("selling_general_admin", [], "us-gaap:SellingGeneralAndAdministrativeExpense"),
+    ("nonoperating_income",
+     [LineItemMapping("nonoperating_income", "us-gaap:InterestIncomeExpenseNonoperatingNet", 2030, None, "agent")],
+     "us-gaap:InterestIncomeExpenseNonoperatingNet"),
+])
+def test_a_declaration_is_refused_for_a_year_whose_statement_carries_a_known_tag(
+        mini, mini_annual, line_item, mappings, tag):
+    declaration = NotReportedDeclaration(line_item, 2025, 2025)
+    [value] = apply_declarations([unmapped_in(line_item)], [declaration], {FISCAL_YEAR: mini}, mini_annual, mappings)
+    assert (value.status, value.detail) == (
+        "unmapped", f"declared not reported, but the filed income statement has a row tagged {tag}")
+
+
+def test_a_declaration_needs_a_filed_statement_to_check(mini, mini_annual):
+    declarations = [NotReportedDeclaration("capex", None, None), EVERY_YEAR]
+    values = [unmapped_in("capex"), unmapped_in("research_development", 2024)]
+    capex, research = apply_declarations(values, declarations, {FISCAL_YEAR: mini}, mini_annual, [])
+    assert (capex.status, capex.detail) == (
+        "unmapped", "declared not reported, but fiscal 2025 has no filed cash_flow statement to check")
+    assert (research.status, research.detail) == (
+        "unmapped", "declared not reported, but fiscal 2024 has no filed income statement to check")
+
+
+def test_a_declaration_never_changes_a_line_item_that_has_a_source(mini, mini_annual):
+    sourced = [
+        replace(unmapped_in("research_development"), status=status, value=5.0,
+                expression="us-gaap:ResearchAndDevelopmentExpense", detail="")
+        for status in ("resolved", "computed", "mismatch")
+    ]
+    outside = unmapped_in("research_development", 2024)
+    balance = unmapped_in("current_debt")
+    values = [*sourced, outside, balance]
+    declarations = [NotReportedDeclaration("research_development", 2025, None),
+                    NotReportedDeclaration("current_debt", None, None)]
+    assert apply_declarations(values, declarations, {FISCAL_YEAR: mini}, mini_annual, []) == values

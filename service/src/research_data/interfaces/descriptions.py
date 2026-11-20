@@ -1,4 +1,4 @@
-from research_data.usecases import mappings, read, text_figures
+from research_data.usecases import declarations, mappings, read, text_figures
 
 INSTRUCTIONS = (
     "Collects US-listed companies' SEC filings, prices and documents into one database per researched ticker. "
@@ -15,6 +15,7 @@ TABLE_CONTENTS = (
     "segments: revenue and other figures broken down by segment, geography or product",
     "filed_statement: statements as the company presented them",
     "mappings: saved sources for line items",
+    "declarations: line items declared not reported with declare_not_reported, with the fiscal years each covers",
     "checks: results of the checks against the filed statements",
     "insider_transactions: insider buys and sells",
     "documents: the documents saved by collect_documents",
@@ -58,6 +59,14 @@ PROPOSE_MAPPING = (
     "A refused proposal stores nothing and returns the reasons, with the arithmetic of any failed check, and empty "
     "values."
 )
+DECLARE_NOT_REPORTED = (
+    "Declares that the company does not report an income-statement or cash-flow line item, after checking that no "
+    "row of the filed statement in those years carries one of the line item's known tags, and if so saves the "
+    "declaration and recomputes the company's figures.\n"
+    "The declaration is applied again on every later collection, and only to years where no source is found.\n"
+    "Returns whether it was accepted and the fiscal years now not reported. A refused declaration stores nothing "
+    "and returns the reasons."
+)
 RECORD_TEXT_FIGURE = (
     "Records a figure quoted from a saved document, such as guidance in a press release, after checking that the "
     "passage, the number and its scale appear in the document.\n"
@@ -80,6 +89,11 @@ EXPRESSION = (
     "The concept values from read_statement_as_filed that make up the line item: one concept such as "
     "us-gaap:GrossProfit, or concepts joined by + and -. Never a number."
 )
+DECLARED_LINE_ITEM = (
+    f"The line item the company does not report: one of {', '.join(declarations.DECLARABLE_LINE_ITEMS)}."
+)
+DECLARATION_YEAR_FROM = "The first fiscal year the declaration covers, or null for every year up to fiscal_year_to."
+DECLARATION_YEAR_TO = "The last fiscal year the declaration covers, or null for every year from fiscal_year_from."
 FISCAL_YEAR_FROM = "The first fiscal year the mapping covers, or null for every year up to fiscal_year_to."
 FISCAL_YEAR_TO = "The last fiscal year the mapping covers, or null for every year from fiscal_year_from."
 FIGURE_NAME = "A short name for the figure, such as revenue_guidance."

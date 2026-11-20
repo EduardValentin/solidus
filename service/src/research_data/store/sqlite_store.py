@@ -17,6 +17,7 @@ from research_data.domain.records import (
     LineItemMapping,
     LineItemValue,
     MetricValue,
+    NotReportedDeclaration,
     Period,
     PriceQuote,
     SegmentFigure,
@@ -38,6 +39,7 @@ _SOURCES = {
     "segments": ("segment_figure", ("ticker", "accession", "concept", "dimensions", "period_end")),
     "filed_statement": ("filed_row", ("ticker", "accession", "statement", "position", "period_end")),
     "mappings": ("mapping", ("id",)),
+    "declarations": ("not_reported_declaration", ("ticker", "line_item", "fiscal_year_from", "fiscal_year_to")),
     "checks": ("check_result", ("ticker", "name", "fiscal_year")),
     "insider_transactions": ("insider_transaction", ("ticker", "date", "insider", "code", "shares", "accession")),
     "documents": ("document", ("ticker", "path")),
@@ -274,6 +276,19 @@ class SqliteStore:
                 _insert("mapping", ("ticker", "line_item", "expression", "fiscal_year_from", "fiscal_year_to", "origin")),
                 [(ticker, m.line_item, m.expression, m.fiscal_year_from, m.fiscal_year_to, m.origin)
                  for m in [*remains, mapping]])
+
+    def declarations(self, ticker: str) -> list[NotReportedDeclaration]:
+        cursor = self._connection.execute(
+            "SELECT line_item, fiscal_year_from, fiscal_year_to "
+            "FROM not_reported_declaration WHERE ticker = ? ORDER BY rowid", (ticker,))
+        return [NotReportedDeclaration(*row) for row in cursor]
+
+    def add_declaration(self, ticker: str, declaration: NotReportedDeclaration) -> None:
+        with self.transaction():
+            self._connection.execute(
+                "INSERT OR IGNORE INTO not_reported_declaration (ticker, line_item, fiscal_year_from, fiscal_year_to) "
+                "VALUES (?, ?, ?, ?)",
+                (ticker, declaration.line_item, declaration.fiscal_year_from, declaration.fiscal_year_to))
 
     def replace_insider_transactions(self, ticker: str, rows: Sequence[InsiderTransaction]) -> None:
         ordered = sorted(rows, key=lambda r: _order(r.date, r.insider, r.code, r.shares, r.price, r.accession))

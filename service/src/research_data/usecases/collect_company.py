@@ -11,7 +11,7 @@ from research_data.aggregate.filed_statements import FiledStatements, build_file
 from research_data.aggregate.claims import COVER_STATEMENT, NOT_REPORTED
 from research_data.aggregate.mapping import resolve
 from research_data.aggregate.metrics import compute_metrics
-from research_data.aggregate.not_reported import mark_balance_sheet_absences, quarterly_absences
+from research_data.aggregate.not_reported import apply_declarations, mark_balance_sheet_absences, quarterly_absences
 from research_data.aggregate.quarterly import quarterly_values, trailing_twelve_months
 from research_data.aggregate.segments import segment_figures
 from research_data.aggregate.shares import cover_page_shares, split_adjusted
@@ -26,6 +26,7 @@ from research_data.domain.records import (
     LineItemMapping,
     LineItemValue,
     MetricValue,
+    NotReportedDeclaration,
     SegmentFigure,
 )
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
@@ -100,6 +101,12 @@ class CollectionFailed(Exception):
 
 
 @dataclass(frozen=True)
+class _Corrections:
+    mappings: Sequence[LineItemMapping] = ()
+    declarations: Sequence[NotReportedDeclaration] = ()
+
+
+@dataclass(frozen=True)
 class DerivedCompany:
     company: Company
     filings: list[Filing]
@@ -132,7 +139,7 @@ def collect_company(context: ServiceContext, *, subject: str, ticker: str) -> Re
     except InvalidTicker as error:
         return _failed(sources, str(error))
     try:
-        collection = _derive_or_fail(context, subject, ticker, sources, ())
+        collection = _derive_or_fail(context, subject, ticker, sources, _Corrections())
         write_derived(context, subject, collection)
     except (CollectionFailed, SchemaMismatch) as failure:
         return _failed(sources, str(failure))
@@ -140,14 +147,17 @@ def collect_company(context: ServiceContext, *, subject: str, ticker: str) -> Re
 
 
 def derive_company(
-    context: ServiceContext, *, subject: str, ticker: str, extra_mappings: Sequence[LineItemMapping] = ()
+    context: ServiceContext, *, subject: str, ticker: str, extra_mappings: Sequence[LineItemMapping] = (),
+    extra_declarations: Sequence[NotReportedDeclaration] = (),
 ) -> DerivedCompany:
     subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
-    return _derive_or_fail(context, subject, ticker, _Sources(context.now), extra_mappings)
+    return _derive_or_fail(context, subject, ticker, _Sources(context.now), _Corrections(
+        extra_mappings, extra_declarations))
 
 
 def write_derived(
-    context: ServiceContext, subject: str, derived: DerivedCompany, *, save_mapping: LineItemMapping | None = None
+    context: ServiceContext, subject: str, derived: DerivedCompany, *, save_mapping: LineItemMapping | None = None,
+    save_declaration: NotReportedDeclaration | None = None,
 ) -> None:
     subject = ticker_symbol(subject)
     ticker = derived.company.ticker
@@ -155,16 +165,17 @@ def write_derived(
         with store.transaction():
             if save_mapping is not None:
                 store.add_mapping(ticker, save_mapping)
+            if save_declaration is not None:
+                store.add_declaration(ticker, save_declaration)
             _write(store, derived, "subject" if ticker == subject else "peer", context.now())
         store.compact()
 
 
 def _derive_or_fail(
-    context: ServiceContext, subject: str, ticker: str, sources: _Sources,
-    extra_mappings: Sequence[LineItemMapping],
+    context: ServiceContext, subject: str, ticker: str, sources: _Sources, extra: _Corrections,
 ) -> DerivedCompany:
     try:
-        collection = _collect(context, subject, ticker, sources, extra_mappings)
+        collection = _collect(context, subject, ticker, sources, extra)
     except UnknownTicker as error:
         raise CollectionFailed(f"{ticker} is not a ticker the SEC lists") from error
     except (SecUnavailable, MalformedPayload, SchemaMismatch) as error:
@@ -183,8 +194,7 @@ def _failed(sources: _Sources, reason: str) -> Receipt:
 
 
 def _collect(
-    context: ServiceContext, subject: str, ticker: str, sources: _Sources,
-    extra_mappings: Sequence[LineItemMapping],
+    context: ServiceContext, subject: str, ticker: str, sources: _Sources, extra: _Corrections,
 ) -> DerivedCompany | None:
     sec = context.sec
     cik, _ = find_company(sec.company_tickers(), ticker)
@@ -204,15 +214,16 @@ def _collect(
         filings.extend(parse_filings(sec.submissions_page(page)))
         sources.add(f"submissions page {page}")
     parsed, skipped = _parse_filings(sec, cik, _filings_to_read(annual, facts, filings), sources)
-    mappings = _with_extra(_saved_mappings(context, subject, ticker), extra_mappings)
-    return _derive(company, filings, parsed, skipped, facts, annual, mappings)
+    saved = _saved_corrections(context, subject, ticker)
+    corrections = _Corrections(_with_extra(saved.mappings, extra.mappings), [*saved.declarations, *extra.declarations])
+    return _derive(company, filings, parsed, skipped, facts, annual, corrections)
 
 
-def _saved_mappings(context: ServiceContext, subject: str, ticker: str) -> list[LineItemMapping]:
+def _saved_corrections(context: ServiceContext, subject: str, ticker: str) -> _Corrections:
     if not context.database_path(subject).exists():
-        return []
+        return _Corrections()
     with closing(context.read_store(subject)) as store:
-        return store.mappings(ticker)
+        return _Corrections(store.mappings(ticker), store.declarations(ticker))
 
 
 def _with_extra(saved: Sequence[LineItemMapping], extra: Sequence[LineItemMapping]) -> list[LineItemMapping]:
@@ -286,13 +297,15 @@ def _derive(
     skipped: list[str],
     facts: Sequence[Fact],
     annual: AnnualFacts,
-    stored_mappings: Sequence[LineItemMapping],
+    corrections: _Corrections,
 ) -> DerivedCompany:
+    stored_mappings = corrections.mappings
     filed = _annual_statements(annual, parsed)
     values = resolve(annual=annual, filed=filed, stored=stored_mappings)
     checks = run_checks(values=values, annual=annual, filed=filed)
     values = apply_check_failures(values, checks)
     values = mark_balance_sheet_absences(values, checks)
+    values = apply_declarations(values, corrections.declarations, filed, annual, stored_mappings)
     values = [v for v in values if v.line_item != SHARES_OUTSTANDING] + cover_page_shares(facts, annual)
     values = split_adjusted(values, facts, annual.reference)
 

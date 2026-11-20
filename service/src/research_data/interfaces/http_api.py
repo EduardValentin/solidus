@@ -12,7 +12,7 @@ from research_data.interfaces import descriptions
 from research_data.interfaces.serial import use_case_lock
 from research_data.store.sqlite_store import SchemaMismatch, UnknownTable
 from research_data.usecases import collect_company as company
-from research_data.usecases import documents, mappings, prices, read, text_figures
+from research_data.usecases import declarations, documents, mappings, prices, read, text_figures
 from research_data.usecases.context import ServiceContext
 
 logger = logging.getLogger(__name__)
@@ -35,6 +35,12 @@ class MappingProposal(BaseModel):
     expression: str = Field(description=descriptions.EXPRESSION)
     fiscal_year_from: int | None = Field(default=None, description=descriptions.FISCAL_YEAR_FROM)
     fiscal_year_to: int | None = Field(default=None, description=descriptions.FISCAL_YEAR_TO)
+
+
+class NotReportedClaim(BaseModel):
+    line_item: str = Field(description=descriptions.DECLARED_LINE_ITEM)
+    fiscal_year_from: int | None = Field(default=None, description=descriptions.DECLARATION_YEAR_FROM)
+    fiscal_year_to: int | None = Field(default=None, description=descriptions.DECLARATION_YEAR_TO)
 
 
 class QuotedFigure(BaseModel):
@@ -99,6 +105,11 @@ def build_app(context: ServiceContext, allowed_hosts: Collection[str] = LOCAL_HO
     def propose_mapping(subject: Subject, ticker: Company, proposal: MappingProposal) -> Result:
         return _answer("propose_mapping", lambda: mappings.propose_mapping(
             context, subject=subject, ticker=ticker, **proposal.model_dump()).to_dict())
+
+    @app.post(f"{COMPANY_PATH}/not-reported", **_described(descriptions.DECLARE_NOT_REPORTED))
+    def declare_not_reported(subject: Subject, ticker: Company, claim: NotReportedClaim) -> Result:
+        return _answer("declare_not_reported", lambda: declarations.declare_not_reported(
+            context, subject=subject, ticker=ticker, **claim.model_dump()).to_dict())
 
     @app.post(f"{COMPANY_PATH}/text-figures", **_described(descriptions.RECORD_TEXT_FIGURE))
     def record_text_figure(subject: Subject, ticker: Company, figure: QuotedFigure) -> Result:

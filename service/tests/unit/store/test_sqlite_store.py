@@ -16,6 +16,7 @@ from research_data.domain.records import (
     LineItemMapping,
     LineItemValue,
     MetricValue,
+    NotReportedDeclaration,
     Period,
     SegmentFigure,
 )
@@ -440,3 +441,19 @@ def test_metric_rows_keep_the_inputs_counted_as_zero(store):
     rows = {row["metric"]: row for row in store.rows("metrics", "NKE")}
     assert rows["net_debt"]["inputs_not_reported"] == "current_debt,short_term_investments"
     assert rows["eps"]["inputs_not_reported"] == ""
+
+
+def test_declarations_round_trip_and_the_same_one_is_stored_once(store):
+    every_year = NotReportedDeclaration("research_development", None, None)
+    from_2024 = NotReportedDeclaration("research_development", 2024, None)
+    store.add_declaration("NKE", every_year)
+    store.add_declaration("NKE", from_2024)
+    store.add_declaration("NKE", every_year)
+    store.add_declaration("NKE", from_2024)
+    store.add_declaration("LULU", NotReportedDeclaration("capex", 2020, 2022))
+    assert store.declarations("NKE") == [every_year, from_2024]
+    assert store.declarations("LULU") == [NotReportedDeclaration("capex", 2020, 2022)]
+    assert store.rows("declarations", "NKE") == [
+        {"ticker": "NKE", "line_item": "research_development", "fiscal_year_from": None, "fiscal_year_to": None},
+        {"ticker": "NKE", "line_item": "research_development", "fiscal_year_from": 2024, "fiscal_year_to": None},
+    ]

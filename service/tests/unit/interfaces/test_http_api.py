@@ -22,6 +22,7 @@ from research_data.usecases import prices, read
 DOCUMENT = "tickers/MINI/.raw/documents/MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
 COMPANY = "/subjects/MINI/companies/MINI"
+COMPANY_PATH = "/subjects/{subject}/companies/{ticker}"
 TEST_HOSTS = ("testserver", "localhost", "127.0.0.1")
 COMPOSE = Path(__file__).parents[4] / "compose.yaml"
 ROUTES = {
@@ -31,6 +32,7 @@ ROUTES = {
     ("post", "/subjects/{subject}/companies/{ticker}/price/collect"),
     ("get", "/subjects/{subject}/companies/{ticker}/statements/{statement}/{fiscal_year}/as-filed"),
     ("post", "/subjects/{subject}/companies/{ticker}/mappings"),
+    ("post", "/subjects/{subject}/companies/{ticker}/not-reported"),
     ("post", "/subjects/{subject}/companies/{ticker}/text-figures"),
     ("get", "/subjects/{subject}/tables/{table}"),
 }
@@ -187,6 +189,20 @@ def test_propose_mapping_matches_the_mcp_tool(collected_mini, collected_client):
     assert over_http == over_mcp and over_http["accepted"] is False
 
 
+def test_declare_not_reported_is_listed_described_and_answers_like_the_use_case(collected_mini, collected_client):
+    document = collected_client.get("/openapi.json").json()
+    operation = document["paths"][f"{COMPANY_PATH}/not-reported"]["post"]
+    assert "not reported" in operation["description"]
+    refused = collected_client.post(f"{COMPANY}/not-reported", json={"line_item": "capex"})
+    assert refused.status_code == 200
+    over_mcp = mcp_call(collected_mini, "declare_not_reported", {"subject": "MINI", "ticker": "MINI",
+                                                                 "line_item": "capex"})
+    assert refused.json() == over_mcp and over_mcp["accepted"] is False
+    accepted = collected_client.post(f"{COMPANY}/not-reported", json={
+        "line_item": "research_development", "fiscal_year_from": 2025})
+    assert accepted.json() == {"accepted": True, "reasons": [], "fiscal_years": [2025]}
+
+
 def test_table_read_matches_the_mcp_tool(collected_mini, collected_client):
     over_http = collected_client.get("/subjects/MINI/tables/income_statement",
                                      params={"ticker": "MINI", "fiscal_year": 2025, "limit": 3, "offset": 1}).json()
@@ -297,7 +313,7 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
     bodies = [operation["requestBody"]["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]
               for operations in document["paths"].values() for operation in operations.values()
               if "requestBody" in operation]
-    assert len(bodies) == 2
+    assert len(bodies) == 3
     for body in bodies:
         for field, schema in document["components"]["schemas"][body]["properties"].items():
             assert schema.get("description", "").strip(), f"{body}.{field}"
