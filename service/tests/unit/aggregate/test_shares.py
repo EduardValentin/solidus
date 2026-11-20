@@ -226,6 +226,23 @@ def test_a_rounded_comparative_does_not_set_the_split_ratio():
     assert split_events(facts) == [SplitEvent(day("2025-05-01"), 10.0)]
 
 
+@pytest.mark.parametrize("ratios", [(1.0, 1.5), (9.5, 10.0), (1.0, 10.0)])
+def test_two_comparatives_that_disagree_are_not_a_split(ratios):
+    facts = [*comparatives_restated_in_one_report(ratios),
+             annual_fact(DILUTED, 2023, 100.0, filed="2024-02-01", unit="shares")]
+    value = share_value("diluted_shares", 2023, "2023-12-31", 100.0)
+
+    assert split_events(facts) == []
+    [adjusted] = split_adjusted([value], facts, fiscal_year_reference(facts))
+    assert (adjusted.value, adjusted.status, adjusted.detail) == (100.0, "resolved", "")
+
+
+def test_two_comparatives_that_both_say_ten_are_a_ten_for_one_split():
+    facts = comparatives_restated_in_one_report((9.99, 10.01))
+
+    assert split_events(facts) == [SplitEvent(day("2025-05-01"), 10.0)]
+
+
 def test_splits_that_multiply_to_one_within_rounding_restate_nothing():
     facts = [
         annual_fact(DILUTED, 2022, 110.0, filed="2023-02-01", unit="shares"),

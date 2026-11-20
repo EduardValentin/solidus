@@ -1,10 +1,10 @@
 import math
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from fractions import Fraction
 from itertools import pairwise
-from statistics import median
 
 from research_data.aggregate.annual import ANNUAL_REPORT_FORM, AnnualFacts, FiscalYearReference, fiscal_year_of
 from research_data.domain.line_items import REGISTRY
@@ -72,20 +72,25 @@ def _observations_by_filing(facts: Sequence[Fact]) -> dict[date, list[tuple[date
     return observations
 
 
-def _snapped(ratio: float) -> float:
-    return float(Fraction(ratio).limit_denominator(SPLIT_RATIO_MAX_DENOMINATOR))
+def _snapped(ratio: float) -> Fraction:
+    return Fraction(ratio).limit_denominator(SPLIT_RATIO_MAX_DENOMINATOR)
+
+
+def _agreed_ratio(quotients: list[Fraction]) -> Fraction | None:
+    [(ratio, count)] = Counter(quotients).most_common(1)
+    return ratio if count * 2 > len(quotients) else None
 
 
 def split_events(facts: Sequence[Fact]) -> list[SplitEvent]:
     events: list[SplitEvent] = []
     observations = _observations_by_filing(facts)
     for filed in sorted(observations):
-        unexplained = median(
-            ratio / math.prod(event.ratio for event in events if earlier_filed < event.filed <= filed)
+        ratio = _agreed_ratio([
+            _snapped(ratio / math.prod(event.ratio for event in events if earlier_filed < event.filed <= filed))
             for earlier_filed, ratio in observations[filed]
-        )
-        if abs(unexplained - 1.0) > SPLIT_DETECTION_TOLERANCE:
-            events.append(SplitEvent(filed, _snapped(unexplained)))
+        ])
+        if ratio is not None and abs(ratio - 1) > SPLIT_DETECTION_TOLERANCE:
+            events.append(SplitEvent(filed, float(ratio)))
     return events
 
 
