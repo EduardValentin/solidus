@@ -72,7 +72,7 @@ READ_DATA = (
 
 SUBJECT = "The ticker being researched, such as NKE. Its database receives the data and is the one read."
 COMPANY = "The company to work on: the same ticker as subject, or one of its peers, such as LULU."
-FISCAL_YEAR = "A fiscal year as a whole number, such as 2025."
+FISCAL_YEAR = "A fiscal year as a whole number, such as 2025: the company's own name for the year."
 STATEMENT = f"Which statement to show: one of {', '.join(read.STATEMENT_TABLES)}."
 LINE_ITEM = f"The line item to fill: one of {', '.join(mappings.MAPPABLE_LINE_ITEMS)}."
 EXPRESSION = (
@@ -109,8 +109,8 @@ TICKER_FILTER = (
     "This is the usual way to pick one company."
 )
 USEFUL_FILTER_COLUMNS = (
-    "The most useful: line_item (such as revenue), fiscal_year (such as 2025), period_type (FY, Q or TTM), "
-    "status (resolved, computed, unmapped or mismatch) and metric."
+    "The most useful: line_item (such as revenue), fiscal_year (the company's own name for the year, such as "
+    "2025), period_type (FY, Q or TTM), status (resolved, computed, unmapped or mismatch) and metric."
 )
 FILTERS = (
     "Only rows whose columns equal these values; column names are the keys of the rows returned, and a "

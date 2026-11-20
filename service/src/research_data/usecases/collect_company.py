@@ -38,6 +38,7 @@ from research_data.parse.sec_json import (
     parse_company,
     parse_company_facts,
     parse_filings,
+    parse_reported_fiscal_years,
 )
 from research_data.parse.xbrl_instance import parse_instance
 from research_data.parse.xbrl_linkbases import parse_calculation, parse_label_roles, parse_labels, parse_presentation
@@ -191,9 +192,10 @@ def _collect(
     sources.add("submissions")
     company = parse_company(submissions, ticker)
     filings = parse_filings(submissions)
-    facts = parse_company_facts(sec.company_facts(cik))
+    company_facts = sec.company_facts(cik)
+    facts = parse_company_facts(company_facts)
     sources.add("company facts")
-    annual = AnnualFacts(facts, context.years)
+    annual = AnnualFacts(facts, context.years, parse_reported_fiscal_years(company_facts))
     if not annual.fiscal_years:
         return None
 
@@ -290,7 +292,7 @@ def _derive(
     checks = run_checks(values=values, annual=annual, filed=filed)
     values = apply_check_failures(values, checks)
     values = [v for v in values if v.line_item != SHARES_OUTSTANDING] + cover_page_shares(facts, annual)
-    values = split_adjusted(values, facts)
+    values = split_adjusted(values, facts, annual.reference)
 
     latest_year = annual.fiscal_years[-1]
     expressions_by_item = {

@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from research_data.aggregate.annual import AnnualFacts
+from research_data.aggregate.annual import AnnualFacts, fiscal_year_reference
 from research_data.aggregate.shares import _cover_page_counts, cover_page_shares, split_adjusted
 from research_data.domain.records import Fact, LineItemValue, Period
 
@@ -64,7 +64,7 @@ def test_a_year_last_reported_before_a_split_is_restated_onto_the_current_basis(
               share_value("diluted_shares", 2024, "2024-12-31", 440.0),
               share_value("diluted_shares", 2025, "2025-12-31", 450.0)]
 
-    adjusted = by_year(split_adjusted(values, facts), "diluted_shares")
+    adjusted = by_year(split_adjusted(values, facts, fiscal_year_reference(facts)), "diluted_shares")
 
     assert adjusted[2023].value == 400.0
     assert adjusted[2023].detail == "restated for a 4-for-1 split"
@@ -79,7 +79,7 @@ def test_restated_share_counts_win_over_the_original_filing():
     ]
     value = share_value("diluted_shares", 2024, "2024-12-31", 4_392_600_000)
 
-    assert split_adjusted([value], facts) == [value]
+    assert split_adjusted([value], facts, fiscal_year_reference(facts)) == [value]
 
 
 def test_cover_page_shares_are_restated_onto_the_current_split_base():
@@ -90,7 +90,7 @@ def test_cover_page_shares_are_restated_onto_the_current_split_base():
         *cover_page_shares(TEN_FOR_ONE_FACTS, annual),
     ]
 
-    adjusted = split_adjusted(values, TEN_FOR_ONE_FACTS)
+    adjusted = split_adjusted(values, TEN_FOR_ONE_FACTS, fiscal_year_reference(TEN_FOR_ONE_FACTS))
     shares_outstanding = by_year(adjusted, "shares_outstanding")
 
     assert shares_outstanding[2024].value == pytest.approx(4_277_571_000)
@@ -108,7 +108,7 @@ def test_a_reverse_split_is_described_as_one_for_n():
     ]
     value = share_value("diluted_shares", 2023, "2023-12-31", 900.0)
 
-    [adjusted] = split_adjusted([value], facts)
+    [adjusted] = split_adjusted([value], facts, fiscal_year_reference(facts))
 
     assert adjusted.value == pytest.approx(90.0)
     assert adjusted.detail == "restated for a 1-for-10 split"
@@ -122,7 +122,7 @@ def test_a_restatement_within_the_tolerance_is_not_a_split():
     ]
     value = share_value("diluted_shares", 2023, "2023-12-31", 95.0)
 
-    assert split_adjusted([value], facts) == [value]
+    assert split_adjusted([value], facts, fiscal_year_reference(facts)) == [value]
 
 
 def test_quarterly_share_counts_are_left_as_reported():
@@ -133,7 +133,7 @@ def test_quarterly_share_counts_are_left_as_reported():
     ]
     value = share_value("diluted_shares", 2024, "2024-09-30", 105.0, period_type="Q", fiscal_quarter=3)
 
-    assert split_adjusted([value], facts) == [value]
+    assert split_adjusted([value], facts, fiscal_year_reference(facts)) == [value]
 
 
 def test_values_other_than_share_counts_and_missing_values_are_unchanged():
@@ -141,7 +141,7 @@ def test_values_other_than_share_counts_and_missing_values_are_unchanged():
     missing = share_value("diluted_shares", 2024, "2024-12-31", None)
     facts = [*TEN_FOR_ONE_FACTS, annual_fact(REVENUE, 2024, 10.0, filed="2027-01-01")]
 
-    assert split_adjusted([revenue, missing], facts) == [revenue, missing]
+    assert split_adjusted([revenue, missing], facts, fiscal_year_reference(facts)) == [revenue, missing]
 
 
 def test_cover_page_count_dated_after_the_year_end_is_matched_to_that_fiscal_year():

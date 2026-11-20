@@ -1,8 +1,11 @@
+from collections import Counter, defaultdict
 from collections.abc import Collection
 from datetime import date
 
 from research_data.domain.errors import MalformedPayload
 from research_data.domain.records import Company, Fact, Filing, Period
+
+ANNUAL_REPORT_FORM = "10-K"
 
 
 class UnknownTicker(LookupError):
@@ -119,7 +122,7 @@ def parse_company_facts(payload: dict, concepts: Collection[str] | None = None) 
     accn: the filing the value was reported in
     form: the form type of that filing
     filed: the date of that filing
-    (fy, fp and frame describe the filing, not the fact, and are not read)
+    (fy, fp and frame describe the filing, not the fact; fy is read by parse_reported_fiscal_years)
     """
     facts = []
     for taxonomy, taxonomy_concepts in _require(payload, "facts", "company facts").items():
@@ -145,3 +148,21 @@ def parse_company_facts(payload: dict, concepts: Collection[str] | None = None) 
                         )
                     )
     return facts
+
+
+def parse_reported_fiscal_years(payload: dict) -> dict[str, int]:
+    """companyfacts JSON, entries under facts.<taxonomy>.<Concept>.units.<unit>, annual reports only.
+    accn: the filing the value was reported in
+    form: the form type of that filing; only forms starting with 10-K are read
+    fy: the fiscal year the filing states for itself; entries without one are skipped
+    """
+    stated: dict[str, Counter[int]] = defaultdict(Counter)
+    for taxonomy_concepts in _require(payload, "facts", "company facts").values():
+        for concept_body in taxonomy_concepts.values():
+            for entries in _require(concept_body, "units", "company facts").values():
+                for entry in entries:
+                    form, fiscal_year = _require(entry, "form", "company facts"), entry.get("fy")
+                    if fiscal_year is None or not form.startswith(ANNUAL_REPORT_FORM):
+                        continue
+                    stated[_require(entry, "accn", "company facts")][fiscal_year] += 1
+    return {accession: counts.most_common(1)[0][0] for accession, counts in stated.items()}

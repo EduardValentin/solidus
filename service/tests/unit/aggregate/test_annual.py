@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from research_data.aggregate.annual import AnnualFacts, fiscal_year_of, fiscal_year_reference
+from research_data.aggregate.annual import AnnualFacts, FiscalYearReference, fiscal_year_of, fiscal_year_reference
 from research_data.domain.records import Fact, Period
 
 INSTANT_CONCEPTS = {"us-gaap:Assets"}
@@ -111,13 +111,13 @@ def test_period_end_of_an_unknown_year_names_the_year():
 
 def test_reference_is_the_latest_annual_year_end_across_taxonomies():
     facts = [annual("us-gaap:Revenues", 2024, 1.0), annual("dei:Custom", 2025, 1.0)]
-    assert fiscal_year_reference(facts) == date(2025, 12, 31)
+    assert fiscal_year_reference(facts) == FiscalYearReference(date(2025, 12, 31), 2025)
 
 
 def test_reference_falls_back_to_the_most_common_instant_month_and_day():
     facts = [annual("us-gaap:Assets", 2023, 1.0), annual("us-gaap:Assets", 2024, 1.0),
              Fact("us-gaap:Assets", "USD", Period(None, date(2025, 6, 30)), 1.0, "A", "10-K", date(2025, 8, 1))]
-    assert fiscal_year_reference(facts) == date(2024, 12, 31)
+    assert fiscal_year_reference(facts) == FiscalYearReference(date(2024, 12, 31), 2024)
 
 
 def test_reference_is_none_without_annual_report_facts():
@@ -127,22 +127,23 @@ def test_reference_is_none_without_annual_report_facts():
 
 
 def test_fiscal_year_of_labels_a_early_january_year_end_with_the_prior_year():
-    assert fiscal_year_of(date(2022, 1, 1), date(2021, 12, 31)) == 2021
-    assert fiscal_year_of(date(2021, 12, 31), date(2021, 12, 31)) == 2021
+    reference = FiscalYearReference(date(2021, 12, 31), 2021)
+    assert fiscal_year_of(date(2022, 1, 1), reference) == 2021
+    assert fiscal_year_of(date(2021, 12, 31), reference) == 2021
 
 
 def test_fiscal_year_of_counts_whole_years_from_the_reference():
-    reference = date(2026, 5, 31)
+    reference = FiscalYearReference(date(2026, 5, 31), 2026)
     assert fiscal_year_of(date(2026, 5, 31), reference) == 2026
     assert fiscal_year_of(date(2024, 5, 31), reference) == 2024
 
 
 def test_fiscal_year_of_rejects_interim_dates():
-    assert fiscal_year_of(date(2025, 11, 30), date(2025, 12, 31)) is None
+    assert fiscal_year_of(date(2025, 11, 30), FiscalYearReference(date(2025, 12, 31), 2025)) is None
 
 
 def test_fiscal_year_of_handles_a_leap_day_reference_in_a_non_leap_year():
-    reference = date(2024, 2, 29)
+    reference = FiscalYearReference(date(2024, 2, 29), 2024)
     assert fiscal_year_of(date(2023, 2, 28), reference) == 2023
     assert fiscal_year_of(date(2024, 2, 29), reference) == 2024
 
@@ -159,3 +160,67 @@ def test_a_later_filed_fact_in_another_unit_does_not_overwrite():
              annual("us-gaap:Revenues", 2024, 85.0, filed="2026-02-01", unit="EUR"),
              annual("us-gaap:Revenues", 2025, 100.0, filed="2026-02-01")]
     assert AnnualFacts(facts, years=10).values("us-gaap:Revenues") == {2024: 90.0, 2025: 100.0}
+
+
+KROGER = {"2021-01-30": 2020, "2022-01-29": 2021, "2023-01-28": 2022,
+          "2024-02-03": 2024, "2025-02-01": 2025, "2026-01-31": 2025}
+
+
+def annual_reports(stated: dict[str, int]) -> tuple[list[Fact], dict[str, int]]:
+    ends = sorted(date.fromisoformat(end) for end in stated)
+    facts: list[Fact] = []
+    reported: dict[str, int] = {}
+    for previous, end in zip([None, *ends], ends):
+        accession = f"A-{end.isoformat()}"
+        start = previous + timedelta(days=1) if previous else end - timedelta(days=363)
+        filed = end + timedelta(days=45)
+        facts.append(duration("us-gaap:Revenues", start, end, 1.0, filed=filed, accession=accession))
+        if previous:
+            facts.append(duration("us-gaap:Revenues", previous - timedelta(days=363), previous, 1.0, filed=filed,
+                                  accession=accession))
+        reported[accession] = stated[end.isoformat()]
+    return facts, reported
+
+
+def test_the_latest_year_takes_the_name_most_annual_reports_state():
+    facts, reported = annual_reports(KROGER)
+    annual_facts = AnnualFacts(facts, years=10, reported_fiscal_years=reported)
+    assert annual_facts.fiscal_years == [2020, 2021, 2022, 2023, 2024, 2025]
+    assert annual_facts.period_end(2025) == date(2026, 1, 31)
+    assert annual_facts.period_end(2023) == date(2024, 2, 3)
+
+
+def test_a_january_year_end_keeps_its_calendar_year_when_the_company_names_it_so():
+    facts, reported = annual_reports({"2025-01-31": 2025, "2026-01-31": 2026})
+    annual_facts = AnnualFacts(facts, years=10, reported_fiscal_years=reported)
+    assert annual_facts.fiscal_years == [2025, 2026]
+    assert annual_facts.period_end(2026) == date(2026, 1, 31)
+
+
+def test_a_tie_follows_the_most_recently_filed_annual_report():
+    facts, reported = annual_reports({"2025-02-01": 2024, "2026-01-31": 2026})
+    assert fiscal_year_reference(facts[::-1], reported) == FiscalYearReference(date(2026, 1, 31), 2026)
+    amended = duration("us-gaap:Revenues", date(2024, 2, 4), date(2025, 2, 1), 1.0, form="10-K/A",
+                       filed=date(2026, 6, 1), accession="A-amended")
+    reference = fiscal_year_reference([*facts, amended], {"A-2026-01-31": 2026, "A-amended": 2024})
+    assert reference == FiscalYearReference(date(2026, 1, 31), 2025)
+
+
+def test_a_report_ending_away_from_the_fiscal_year_end_does_not_vote():
+    facts, reported = annual_reports({"2025-12-31": 2025})
+    transition = duration("us-gaap:Revenues", date(2024, 7, 1), date(2025, 6, 30), 1.0, filed=date(2026, 6, 1),
+                          accession="A-transition")
+    reference = fiscal_year_reference([*facts, transition], {**reported, "A-transition": 2030})
+    assert reference == FiscalYearReference(date(2025, 12, 31), 2025)
+
+
+def test_without_stated_fiscal_years_the_calendar_year_names_the_year():
+    def reference_ending(end: date) -> FiscalYearReference | None:
+        return fiscal_year_reference([duration("us-gaap:Revenues", end - timedelta(days=363), end, 1.0)])
+
+    assert reference_ending(date(2026, 1, 3)) == FiscalYearReference(date(2026, 1, 3), 2025)
+    assert reference_ending(date(2026, 1, 10)) == FiscalYearReference(date(2026, 1, 10), 2025)
+    assert reference_ending(date(2026, 1, 31)) == FiscalYearReference(date(2026, 1, 31), 2026)
+    reference = reference_ending(date(2026, 5, 31))
+    assert reference == FiscalYearReference(date(2026, 5, 31), 2026)
+    assert fiscal_year_of(date(2024, 5, 31), reference) == 2024

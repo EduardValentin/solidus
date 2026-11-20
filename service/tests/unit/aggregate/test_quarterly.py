@@ -3,12 +3,12 @@ from datetime import date, timedelta
 
 import pytest
 
-from research_data.aggregate.annual import fiscal_year_of
+from research_data.aggregate.annual import FiscalYearReference
 from research_data.aggregate.metrics import compute_metrics
 from research_data.aggregate.quarterly import quarterly_values, trailing_twelve_months
 from research_data.domain.records import Fact, LineItemValue, Period
 
-REFERENCE = date(2025, 12, 31)
+REFERENCE = FiscalYearReference(date(2025, 12, 31), 2025)
 REVENUE = "us-gaap:Revenues"
 COST = "us-gaap:CostOfRevenue"
 CFO = "us-gaap:NetCashProvidedByUsedInOperatingActivities"
@@ -29,6 +29,10 @@ def day(text: str) -> date:
     return date.fromisoformat(text)
 
 
+def reference_at(end: str) -> FiscalYearReference:
+    return FiscalYearReference(day(end), day(end).year)
+
+
 def fact(concept: str, start: str | None, end: str, value: float, *, form: str = "10-Q",
          filed: str | None = None, accession: str = "A", unit: str = "USD") -> Fact:
     period = Period(day(start) if start else None, day(end))
@@ -36,7 +40,7 @@ def fact(concept: str, start: str | None, end: str, value: float, *, form: str =
     return Fact(concept, unit, period, value, accession, form, filed_on)
 
 
-def values_for(facts: list[Fact], *items: str, reference: date = REFERENCE) -> list[LineItemValue]:
+def values_for(facts: list[Fact], *items: str, reference: FiscalYearReference = REFERENCE) -> list[LineItemValue]:
     return quarterly_values(facts=facts, expressions_by_item={item: EXPRESSIONS[item] for item in items},
                             reference=reference)
 
@@ -272,7 +276,7 @@ def test_quarters_of_a_june_fiscal_year_are_numbered_from_july():
     facts = [fact(REVENUE, start, end, 1.0, form=form)
              for start, end, form in (("2024-07-01", "2025-06-30", "10-K"), ("2025-07-01", "2025-09-30", "10-Q"),
                                       ("2025-10-01", "2025-12-31", "10-Q"), ("2026-01-01", "2026-03-31", "10-Q"))]
-    result = values_for(facts, "revenue", reference=day("2025-06-30"))
+    result = values_for(facts, "revenue", reference=reference_at("2025-06-30"))
     assert [(v.period_end, v.fiscal_year, v.fiscal_quarter) for v in result] == [
         (day("2025-06-30"), 2025, 4), (day("2025-09-30"), 2026, 1),
         (day("2025-12-31"), 2026, 2), (day("2026-03-31"), 2026, 3),
@@ -335,7 +339,7 @@ def fiscal_calendar(year_ends: tuple[str, ...], quarter_ends: tuple[str, ...]) -
 
 def labels(facts: list[Fact], reference: str) -> list[tuple[date, int, int]]:
     return [(v.period_end, v.fiscal_year, v.fiscal_quarter)
-            for v in values_for(facts, "revenue", reference=day(reference))]
+            for v in values_for(facts, "revenue", reference=reference_at(reference))]
 
 
 def test_a_twelve_twelve_twelve_sixteen_week_calendar_numbers_every_quarter():
@@ -348,7 +352,7 @@ def test_a_twelve_twelve_twelve_sixteen_week_calendar_numbers_every_quarter():
 
 def test_a_sixteen_week_first_quarter_calendar_numbers_every_quarter():
     facts = fiscal_calendar(("2024-02-03", "2025-02-01"), ("2024-05-25", "2024-08-17", "2024-11-09"))
-    year = fiscal_year_of(day("2025-02-01"), day("2025-02-01"))
+    year = reference_at("2025-02-01").label
     assert labels(facts, "2025-02-01")[1:] == [
         (day("2024-05-25"), year, 1), (day("2024-08-17"), year, 2),
         (day("2024-11-09"), year, 3), (day("2025-02-01"), year, 4),
@@ -368,12 +372,21 @@ def test_a_quarter_after_the_last_filed_year_end_opens_the_next_fiscal_year():
     assert labels(facts, "2026-05-31") == [(day("2026-05-31"), 2026, 4), (day("2026-08-31"), 2027, 1)]
 
 
+def test_quarters_take_the_companys_name_for_the_fiscal_year():
+    facts = [fact(REVENUE, "2025-02-02", "2026-01-31", 400.0, form="10-K"),
+             fact(REVENUE, "2026-02-01", "2026-05-23", 120.0)]
+    result = values_for(facts, "revenue", reference=FiscalYearReference(day("2026-01-31"), 2025))
+    assert [(v.period_end, v.fiscal_year, v.fiscal_quarter) for v in result] == [
+        (day("2026-01-31"), 2025, 4), (day("2026-05-23"), 2026, 1)]
+
+
 def test_trailing_twelve_months_spans_uneven_quarters():
     standalone = (("2024-09-02", "2024-11-24"), ("2024-11-25", "2025-02-16"), ("2025-02-17", "2025-05-11"))
     facts = [*(fact(REVENUE, start, end, 60.0) for start, end in standalone),
              fact(REVENUE, "2024-09-02", "2025-08-31", 260.0, form="10-K"),
              fact(REVENUE, "2023-09-04", "2024-09-01", 200.0, form="10-K")]
-    quarters = quarterly_values(facts=facts, expressions_by_item={"revenue": REVENUE}, reference=day("2025-08-31"))
+    quarters = quarterly_values(facts=facts, expressions_by_item={"revenue": REVENUE},
+                                reference=reference_at("2025-08-31"))
     revenue = by_item(trailing_twelve_months(quarters, []))["revenue"]
     assert (revenue.value, revenue.status) == (260.0, "computed")
 

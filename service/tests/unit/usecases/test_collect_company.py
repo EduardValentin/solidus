@@ -301,7 +301,7 @@ def _add_annual_report_for_2026(mini_sec, accession):
             for entries in body["units"].values():
                 entries.extend(
                     {**entry, **{key: entry[key].replace("2025", "2026") for key in ("start", "end") if key in entry},
-                     "accn": accession, "filed": "2027-02-15"}
+                     "accn": accession, "fy": 2026, "filed": "2027-02-15"}
                     for entry in list(entries) if entry["end"].startswith("2025")
                 )
     path.write_text(json.dumps(payload))

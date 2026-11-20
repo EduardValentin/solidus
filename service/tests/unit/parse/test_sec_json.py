@@ -12,6 +12,7 @@ from research_data.parse.sec_json import (
     parse_company,
     parse_company_facts,
     parse_filings,
+    parse_reported_fiscal_years,
 )
 
 FIXTURES = Path(__file__).parents[2] / "fixtures" / "sec"
@@ -139,6 +140,27 @@ def test_an_entry_without_start_is_an_instant():
     (fact,) = parse_company_facts(payload)
     assert fact.period.is_instant and fact.period.end == date(2024, 9, 28)
     assert fact.value == 5 and fact.filed == date(2024, 11, 1)
+
+
+def test_reported_fiscal_years_come_from_annual_reports_only():
+    def entry(accession, form, fy):
+        return {"start": "2025-02-02", "end": "2026-01-31", "val": 1, "accn": accession, "fy": fy, "fp": "FY",
+                "form": form, "filed": "2026-03-20"}
+
+    payload = {"facts": {"us-gaap": {"Revenues": {"units": {"USD": [
+        entry("0000056873-26-000010", "10-K", 2025),
+        entry("0000056873-26-000020", "10-Q", 2026),
+        entry("0000056873-26-000030", "10-K", None),
+    ]}}}}}
+    assert parse_reported_fiscal_years(payload) == {"0000056873-26-000010": 2025}
+
+
+def test_the_more_common_fiscal_year_of_an_annual_report_wins():
+    def entry(fy):
+        return {"end": "2026-01-31", "val": 1, "accn": "A", "fy": fy, "form": "10-K/A", "filed": "2026-03-20"}
+
+    payload = {"facts": {"us-gaap": {"Assets": {"units": {"USD": [entry(2024), entry(2025), entry(2025)]}}}}}
+    assert parse_reported_fiscal_years(payload) == {"A": 2025}
 
 
 def test_duration_facts_keep_their_start(company_facts):

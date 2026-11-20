@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from itertools import pairwise
 
-from research_data.aggregate.annual import DAYS_PER_YEAR, fiscal_year_of
+from research_data.aggregate.annual import DAYS_PER_YEAR, FiscalYearReference, fiscal_year_of
 from research_data.domain.expressions import concepts, evaluate
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.periods import is_annual
@@ -164,15 +164,15 @@ def _value_rule(line_item: str) -> ConceptValue:
     return _flow_value
 
 
-def _following_year_end(end: date, year_ends: list[date], reference: date) -> date:
+def _following_year_end(end: date, year_ends: list[date], reference: FiscalYearReference) -> date:
     filed = next((year_end for year_end in year_ends if year_end > end), None)
     if filed is not None and (filed - end).days < DAYS_PER_YEAR:
         return filed
-    years_ahead = math.ceil((end - reference).days / DAYS_PER_YEAR)
-    return reference + timedelta(days=round(years_ahead * DAYS_PER_YEAR))
+    years_ahead = math.ceil((end - reference.end).days / DAYS_PER_YEAR)
+    return reference.end + timedelta(days=round(years_ahead * DAYS_PER_YEAR))
 
 
-def _label(end: date, year_ends: list[date], reference: date) -> _Quarter | None:
+def _label(end: date, year_ends: list[date], reference: FiscalYearReference) -> _Quarter | None:
     fiscal_year = fiscal_year_of(end, reference)
     if fiscal_year is not None:
         return _Quarter(fiscal_year, 4, end)
@@ -184,14 +184,14 @@ def _label(end: date, year_ends: list[date], reference: date) -> _Quarter | None
     return _Quarter(fiscal_year, number, end)
 
 
-def _filed_year_ends(facts: Sequence[Fact], reference: date) -> list[date]:
+def _filed_year_ends(facts: Sequence[Fact], reference: FiscalYearReference) -> list[date]:
     return sorted({
         f.period.end for f in facts
         if f.form == ANNUAL_REPORT_FORM and is_annual(f.period) and fiscal_year_of(f.period.end, reference) is not None
     })
 
 
-def _quarter_ends(facts: Sequence[Fact], reference: date) -> list[_Quarter]:
+def _quarter_ends(facts: Sequence[Fact], reference: FiscalYearReference) -> list[_Quarter]:
     year_ends = _filed_year_ends(facts, reference)
     durations_ending = Counter(f.period.end for f in facts if f.form in QUARTERLY_FORMS and not f.period.is_instant)
     by_label: dict[Label, _Quarter] = {}
@@ -222,7 +222,7 @@ def quarterly_values(
     *,
     facts: Sequence[Fact],
     expressions_by_item: Mapping[str, str],
-    reference: date,
+    reference: FiscalYearReference,
     quarters: int = 8,
 ) -> list[LineItemValue]:
     used = {c for expression in expressions_by_item.values() for c in concepts(expression)}

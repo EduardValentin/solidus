@@ -46,6 +46,25 @@ def test_every_document_is_written_and_listed(context_with_filings):
     ]
 
 
+def test_an_annual_report_folder_carries_the_companys_fiscal_year_name(context_with_filings, mini_sec):
+    report_ends = {"0000000000-26-000001": "2026-01-31", PRIOR_ANNUAL_REPORT: "2025-02-01"}
+    submissions = json.loads((mini_sec / "submissions.json").read_text())
+    recent = submissions["filings"]["recent"]
+    recent["reportDate"] = [report_ends.get(accession, end)
+                            for accession, end in zip(recent["accessionNumber"], recent["reportDate"])]
+    (mini_sec / "submissions.json").write_text(json.dumps(submissions))
+    revenue = {"start": "2025-02-02", "end": "2026-01-31", "val": 1000, "accn": "0000000000-26-000001",
+               "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2026-03-20"}
+    company_facts = {"facts": {"us-gaap": {"Revenues": {"units": {"USD": [revenue]}}}}}
+    (mini_sec / "company_facts.json").write_text(json.dumps(company_facts))
+
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
+
+    annual_reports = {(w["path"].split("/")[-2], w["period"]) for w in receipt.written
+                      if w["kind"].startswith("annual_report_")}
+    assert annual_reports == {("annual-report-2025", "2026-01-31"), ("annual-report-2024", "2025-02-01")}
+
+
 def test_sections_are_written_as_text_ending_in_one_newline(context_with_filings):
     collect_documents(context_with_filings, subject="MINI", ticker="MINI")
     assert read(context_with_filings, f"{DOCUMENTS}/annual-report-2025/business.md") == (

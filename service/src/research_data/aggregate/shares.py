@@ -3,7 +3,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 from fractions import Fraction
 
-from research_data.aggregate.annual import ANNUAL_REPORT_FORM, AnnualFacts, fiscal_year_of, fiscal_year_reference
+from research_data.aggregate.annual import ANNUAL_REPORT_FORM, AnnualFacts, FiscalYearReference, fiscal_year_of
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.periods import is_annual
 from research_data.domain.records import Fact, LineItemValue
@@ -33,11 +33,10 @@ def _is_annual_report_share_fact(fact: Fact, concept: str) -> bool:
     return fact.concept == concept and fact.unit == SHARE_UNIT and fact.form.startswith(ANNUAL_REPORT_FORM)
 
 
-def _share_facts_by_year(facts: Sequence[Fact]) -> dict[int, list[tuple[date, float]]]:
-    reference = fiscal_year_reference(facts)
+def _share_facts_by_year(
+    facts: Sequence[Fact], reference: FiscalYearReference
+) -> dict[int, list[tuple[date, float]]]:
     by_year: dict[int, list[tuple[date, float]]] = {}
-    if reference is None:
-        return by_year
     for fact in facts:
         if not _is_annual_report_share_fact(fact, DILUTED_SHARES_CONCEPT):
             continue
@@ -127,8 +126,10 @@ def _restated(value: LineItemValue, factor: float) -> LineItemValue:
     return replace(value, value=value.value * factor, detail=detail)
 
 
-def split_adjusted(values: Sequence[LineItemValue], facts: Sequence[Fact]) -> list[LineItemValue]:
-    by_year = _share_facts_by_year(facts)
+def split_adjusted(
+    values: Sequence[LineItemValue], facts: Sequence[Fact], reference: FiscalYearReference
+) -> list[LineItemValue]:
+    by_year = _share_facts_by_year(facts, reference)
     events = _split_events(by_year)
     if not events:
         return list(values)

@@ -6,7 +6,7 @@ from contextlib import closing
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 
-from research_data.aggregate.annual import fiscal_year_of
+from research_data.aggregate.annual import FiscalYearReference, fiscal_year_of, fiscal_year_reference
 from research_data.aggregate.risk_changes import risk_changes
 from research_data.domain.errors import MalformedPayload
 from research_data.domain.records import Filing, InsiderTransaction
@@ -16,7 +16,14 @@ from research_data.parse.annual_report import split_annual_report
 from research_data.parse.filing_index import parse_document_list
 from research_data.parse.form4 import parse_form4, parse_form4_issuer
 from research_data.parse.html_text import html_to_text
-from research_data.parse.sec_json import UnknownTicker, find_company, older_pages, parse_filings
+from research_data.parse.sec_json import (
+    UnknownTicker,
+    find_company,
+    older_pages,
+    parse_company_facts,
+    parse_filings,
+    parse_reported_fiscal_years,
+)
 from research_data.store.sqlite_store import SchemaMismatch
 from research_data.usecases.context import ServiceContext
 
@@ -132,6 +139,11 @@ def _release_date(filing: Filing) -> str:
     return (filing.period_end or filing.filed).isoformat()
 
 
+def _fiscal_year_name(period_end: date, reference: FiscalYearReference | None) -> int:
+    fiscal_year = None if reference is None else fiscal_year_of(period_end, reference)
+    return period_end.year if fiscal_year is None else fiscal_year
+
+
 def _period_end(filing: Filing) -> date:
     if filing.period_end is None:
         raise MalformedPayload(f"submissions payload has no report date for annual report {filing.accession}")
@@ -164,10 +176,11 @@ class _Collector:
         reports = _newest_first([f for f in filings if f.form == ANNUAL_REPORT_FORM])[:ANNUAL_REPORTS_KEPT]
         if not reports:
             self._collected.missing.append("annual report")
+        reference = self._fiscal_year_reference() if reports else None
         risk_factors = []
         for report in reports:
             period_end = _period_end(report)
-            year = fiscal_year_of(period_end, _period_end(reports[0])) or period_end.year
+            year = _fiscal_year_name(period_end, reference)
             sections = split_annual_report(self._fetch(report, report.primary_document))
             for section in SECTIONS:
                 if section not in sections:
@@ -182,6 +195,10 @@ class _Collector:
         current, previous = risk_factors
         changes = json.dumps(risk_changes(previous, current), indent=2, ensure_ascii=False) + "\n"
         self._write("risk_factor_changes", reports[0], reports[0].period_end, "risk-factor-changes.json", changes)
+
+    def _fiscal_year_reference(self) -> FiscalYearReference | None:
+        company_facts = self._sec.company_facts(self._cik)
+        return fiscal_year_reference(parse_company_facts(company_facts), parse_reported_fiscal_years(company_facts))
 
     def _press_releases(self, filings: Sequence[Filing], since: date) -> None:
         results = [
