@@ -1,0 +1,207 @@
+from datetime import date
+
+import pytest
+
+from research_data.aggregate.tables.company import (
+    CompanyData, balance_sheet, cash_flow, cash_spent, compound_growth, growth, income_statement,
+    quarter_results, quarterly_results, returns, unresolved_line_items,
+)
+from research_data.aggregate.tables.model import render
+from research_data.domain.records import LineItemValue, MetricValue
+
+YEAR_END = {2024: date(2024, 8, 31), 2025: date(2025, 8, 31), 2026: date(2026, 8, 31)}
+MILLION = 1_000_000.0
+
+
+def fy(item, year, value, status="resolved", expression=None, detail=""):
+    return LineItemValue(item, "FY", year, None, YEAR_END[year], value, status, expression, detail)
+
+
+def quarter(item, year, number, value, status="resolved"):
+    return LineItemValue(item, "Q", year, number, date(year, 3 * number - 1 if number < 4 else 8, 28),
+                         value, status, None, "")
+
+
+def fy_metric(name, year, value, not_reported=()):
+    return MetricValue(name, "FY", year, None, value, (), tuple(not_reported))
+
+
+def quarter_metric(name, year, number, value):
+    return MetricValue(name, "Q", year, number, value, ())
+
+
+def data(values=(), metrics=(), labels=None):
+    return CompanyData("ACME", "Acme Corp", list(values), list(metrics), labels or {})
+
+
+def texts(table):
+    return [[cell.text for cell in row] for row in table.rows]
+
+
+def test_the_income_statement_has_one_column_for_each_fiscal_year_oldest_first():
+    table = income_statement(data(
+        [fy("revenue", 2026, 120 * MILLION), fy("revenue", 2025, 100 * MILLION)],
+        [fy_metric("revenue_growth_pct", 2026, 20.0), fy_metric("revenue_growth_pct", 2025, None)],
+    ))
+
+    assert table.columns[1:] == ("FY2025", "FY2026")
+    assert table.title == "Income statement (millions of US dollars)"
+    assert texts(table)[0] == ["Revenue", "100", "120"]
+    assert texts(table)[1] == ["Revenue growth against the prior year", "—", "20.0%"]
+
+
+def test_a_line_not_reported_in_any_year_is_left_out_and_named_in_a_note():
+    table = income_statement(data([
+        fy("revenue", 2025, MILLION), fy("revenue", 2026, MILLION),
+        *[fy(item, year, None, "not_reported")
+          for item in ("research_development", "sales_marketing") for year in (2025, 2026)],
+        fy("general_admin", 2025, None, "not_reported"), fy("general_admin", 2026, MILLION),
+    ]))
+
+    names = [row[0].text for row in table.rows]
+    assert "Research and development" not in names
+    assert "General and administrative" in names
+    assert table.notes == ("Not reported by the company: research and development, sales and marketing.",)
+
+
+def test_a_computed_line_is_marked_and_explained_in_the_companys_words():
+    expression = "us-gaap:GrossProfit - us-gaap:SellingGeneralAndAdministrativeExpense"
+    table = income_statement(data(
+        [fy("operating_income", 2026, 5 * MILLION, "computed", expression)],
+        labels={"us-gaap:GrossProfit": "Gross profit",
+                "us-gaap:SellingGeneralAndAdministrativeExpense": "Total selling and administrative expense"},
+    ))
+
+    assert "Operating income (computed)" in [row[0].text for row in table.rows]
+    assert table.notes == ("Operating income is computed from lines the company reports: "
+                           "Gross profit - Total selling and administrative expense.",)
+
+
+def test_a_concept_without_a_label_is_shown_as_its_name_split_into_words():
+    table = income_statement(data([fy("operating_income", 2026, MILLION, "computed",
+                                      "us-gaap:GrossProfit - us-gaap:OperatingExpenses")]))
+
+    assert table.notes == ("Operating income is computed from lines the company reports: "
+                           "Gross profit - Operating expenses.",)
+
+
+def test_a_single_concept_mapping_is_not_called_computed():
+    table = income_statement(data([fy("revenue", 2026, MILLION, "computed", "us-gaap:Revenues")]))
+
+    assert texts(table)[0][0] == "Revenue"
+    assert table.notes == ()
+
+
+def test_split_restated_share_counts_are_explained_once():
+    table = income_statement(data([
+        fy("diluted_shares", 2025, 400 * MILLION, "computed", "us-gaap:WeightedAverage", "restated for a 4-for-1 split"),
+        fy("diluted_shares", 2026, 100 * MILLION, "resolved"),
+    ]))
+
+    assert table.notes == ("Share counts from before a share split are restated on today's share basis.",)
+    assert texts(table)[-2][1:] == ["400.0", "100.0"]
+
+
+def test_a_metric_that_counted_an_input_as_zero_says_so():
+    table = balance_sheet(data(
+        [fy("cash", 2026, MILLION)],
+        [fy_metric("net_debt", 2026, 0.0, ("short_term_investments",))],
+    ))
+
+    assert table.notes == ("Net debt counts short-term investments as zero in FY2026, "
+                           "because the company does not report that line.",)
+
+
+def test_an_unresolved_line_reads_as_a_dash_and_a_mismatch_hides_its_value():
+    table = balance_sheet(data([fy("cash", 2025, None, "unmapped"), fy("cash", 2026, 9.0, "mismatch")]))
+
+    assert texts(table)[0] == ["Cash and cash equivalents", "—", "—"]
+
+
+def test_the_annual_tables_list_their_rows_in_order():
+    empty = data([fy("revenue", 2026, MILLION)])
+
+    assert len(income_statement(empty).rows) == 19
+    assert len(balance_sheet(empty).rows) == 23
+    assert len(cash_flow(empty).rows) == 12
+    assert len(returns(empty).rows) == 9
+    assert len(growth(empty).rows) == 5
+    assert len(cash_spent(empty).rows) == 10
+
+
+def test_compound_growth_names_the_years_it_covers():
+    metrics = [fy_metric("revenue_growth_3y_pct", 2026, 10.0), fy_metric("revenue_growth_5y_pct", 2026, 8.0),
+               fy_metric("revenue_growth_window_pct", 2026, 7.5), fy_metric("revenue_growth_3y_pct", 2025, 99.0)]
+    table = compound_growth(data([fy("revenue", 2024, MILLION), fy("revenue", 2026, MILLION)], metrics))
+
+    assert table.columns[1:] == ("3 years to FY2026", "5 years to FY2026", "FY2024 to FY2026")
+    assert texts(table)[0][1:] == ["10.0%", "8.0%", "7.5%"]
+    assert len(table.rows) == 5
+
+
+def test_quarterly_results_show_the_latest_eight_quarters():
+    values = [quarter("revenue", year, number, MILLION * number)
+              for year in (2024, 2025, 2026) for number in (1, 2, 3, 4)]
+    table = quarterly_results(data(values))
+
+    assert len(table.columns) == 9
+    assert table.columns[1] == "FY2025 Q1"
+    assert table.columns[-1] == "FY2026 Q4"
+    assert texts(table)[0][1:3] == ["1", "2"]
+
+
+def test_one_quarter_is_shown_beside_the_same_quarter_a_year_earlier():
+    values = [quarter("revenue", 2026, 1, 120 * MILLION), quarter("revenue", 2025, 1, 100 * MILLION)]
+    metrics = [quarter_metric("revenue_growth_pct", 2026, 1, 20.0)]
+    table = quarter_results(data(values, metrics), "FY2026Q1")
+
+    assert table.columns[1:] == ("FY2026 Q1, ended 28 Feb 2026", "FY2025 Q1, ended 28 Feb 2025")
+    assert texts(table)[0] == ["Revenue", "120", "100"]
+    assert texts(table)[1] == ["Revenue growth against the prior year", "20.0%", "—"]
+    assert len(table.rows) == 13
+
+
+def test_a_quarter_that_is_not_stored_is_refused():
+    with pytest.raises(ValueError, match="FY2027Q1 is not a stored quarter of ACME"):
+        quarter_results(data([quarter("revenue", 2026, 1, MILLION)]), "FY2027Q1")
+
+
+def test_unresolved_line_items_list_the_problem_and_the_years_without_figures():
+    table = unresolved_line_items(data([
+        fy("cash", 2024, None, "unmapped"), fy("cash", 2025, None, "unmapped"), fy("cash", 2026, MILLION),
+        fy("goodwill", 2026, 5.0, "mismatch"),
+        fy("revenue", 2026, MILLION),
+    ]))
+
+    assert table.columns == ("Line item", "Problem", "Fiscal years")
+    assert texts(table) == [["Cash and cash equivalents", "no source found", "FY2024, FY2025"],
+                            ["Goodwill", "differs from the filed statement", "FY2026"]]
+    assert table.figures == ()
+
+
+def test_unresolved_line_items_with_nothing_unresolved_say_so():
+    table = unresolved_line_items(data([fy("revenue", 2026, MILLION)]))
+
+    assert table.rows == ()
+    assert table.notes == ("Every line item is resolved.",)
+
+
+def test_the_same_data_renders_the_same_text():
+    company = data([fy("revenue", 2026, MILLION)])
+
+    assert render(income_statement(company)) == render(income_statement(company))
+
+
+def test_no_table_text_contains_a_tag_name():
+    expression = "us-gaap:GrossProfit - us-gaap:OperatingExpenses"
+    values = [fy("operating_income", 2026, MILLION, "computed", expression), fy("cash", 2025, None, "unmapped"),
+              fy("research_development", 2026, None, "not_reported"), quarter("revenue", 2026, 1, MILLION),
+              quarter("revenue", 2025, 1, MILLION)]
+    company = data(values, [fy_metric("net_debt", 2026, 0.0, ("short_term_investments",))])
+    tables = [income_statement(company), balance_sheet(company), cash_flow(company), returns(company),
+              growth(company), compound_growth(company), cash_spent(company), quarterly_results(company),
+              quarter_results(company, "FY2026Q1"), unresolved_line_items(company)]
+
+    for table in tables:
+        text = [table.title, *table.columns, *table.notes, *(cell.text for row in table.rows for cell in row)]
+        assert not [t for t in text if "us-gaap:" in t or "_" in t]
