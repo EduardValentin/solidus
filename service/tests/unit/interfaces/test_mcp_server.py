@@ -154,6 +154,8 @@ async def test_the_new_tools_say_what_they_need_and_what_comes_back(context_mini
     for problem in ("not in a built table and not recorded from text", "the figure's scale cannot be read",
                     'write the scale or "per share" with this figure'):
         assert problem in check
+    assert "the amount has no scale of its own but is joined to a later amount" in check
+    assert "left out of both files" in tools["update_index"].description
     assert tools["update_index"].input_schema["properties"] == {}
     members = tools["propose_breakdown"].input_schema["properties"]["members"]
     assert members["type"] == "array" and set(members["items"]["properties"]) == {"name", "tags"}
