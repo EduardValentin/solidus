@@ -159,7 +159,9 @@ CREATE TABLE IF NOT EXISTS document (
     kind TEXT NOT NULL,
     accession TEXT NOT NULL,
     period_end TEXT,
-    path TEXT NOT NULL
+    path TEXT NOT NULL,
+    url TEXT,
+    saved_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS text_figure (
@@ -169,7 +171,10 @@ CREATE TABLE IF NOT EXISTS text_figure (
     value REAL NOT NULL,
     unit TEXT NOT NULL,
     document TEXT NOT NULL,
-    passage TEXT NOT NULL
+    passage TEXT,
+    passage_sha256 TEXT NOT NULL,
+    source_url TEXT,
+    saved_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS price (

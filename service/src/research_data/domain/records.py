@@ -162,7 +162,10 @@ class TextFigure:
     value: float
     unit: str
     document: str
-    passage: str
+    passage: str | None
+    passage_sha256: str
+    source_url: str | None = None
+    saved_at: str | None = None
 
 
 @dataclass(frozen=True)

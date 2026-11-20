@@ -193,9 +193,9 @@ def test_a_figure_recorded_from_text_supports_a_citation(collected_mini, mini_re
     assert len(check_report(collected_mini, subject="MINI", report=report)["findings"]) == 2
     with closing(collected_mini.store("MINI")) as store:
         store.add_text_figure("MINI", TextFigure("revenue guidance", "FY2026", 2_500_000_000.0, "USD",
-                                                 "tickers/MINI/.raw/documents/MINI/release.txt", "a passage"))
+                                                 "tickers/MINI/.raw/documents/MINI/release.txt", None, "sha"))
         store.add_text_figure("MINI", TextFigure("yield", "FY2026", 4.5, "percent",
-                                                 "tickers/MINI/.raw/documents/MINI/release.txt", "a passage"))
+                                                 "tickers/MINI/.raw/documents/MINI/release.txt", None, "sha"))
 
     assert check_report(collected_mini, subject="MINI", report=report)["status"] == "pass"
 
@@ -204,7 +204,7 @@ def test_a_figure_recorded_in_another_unit_does_not_support_a_citation(collected
     report = placed_report(collected_mini, mini_report, "The yield is 4.5%.")
     with closing(collected_mini.store("MINI")) as store:
         store.add_text_figure("MINI", TextFigure("yield", "FY2026", 4.5, "USD per share",
-                                                 "tickers/MINI/.raw/documents/MINI/release.txt", "a passage"))
+                                                 "tickers/MINI/.raw/documents/MINI/release.txt", None, "sha"))
 
     assert check_report(collected_mini, subject="MINI", report=report)["status"] == "fail"
 
@@ -312,7 +312,7 @@ def test_a_figure_whose_scale_cannot_be_read_is_reported_whatever_was_recorded(c
     report = placed_report(collected_mini, mini_report, "Revenue reached $46.4 bil.")
     with closing(collected_mini.store("MINI")) as store:
         store.add_text_figure("MINI", TextFigure("dividend", "FY2026", 46.4, "USD per share",
-                                                 "tickers/MINI/.raw/documents/MINI/release.txt", "a passage"))
+                                                 "tickers/MINI/.raw/documents/MINI/release.txt", None, "sha"))
 
     answer = check_report(collected_mini, subject="MINI", report=report)
 
@@ -363,7 +363,7 @@ def test_a_built_table_that_reads_as_a_marker_cannot_break_the_check(collected_m
 def record_eps(context, value: float) -> None:
     with closing(context.store("MINI")) as store:
         store.add_text_figure("MINI", TextFigure("diluted eps", "FY2025", value, "USD per share",
-                                                 "tickers/MINI/.raw/documents/MINI/release.txt", "a passage"))
+                                                 "tickers/MINI/.raw/documents/MINI/release.txt", None, "sha"))
 
 
 def test_plain_dollars_in_a_sentence_not_about_per_share_amounts_are_not_backed_by_eps(collected_mini, mini_report):
@@ -399,7 +399,7 @@ def test_amounts_in_an_analysts_table_scaled_by_its_header_are_never_backed_by_p
     with closing(collected_mini.store("MINI")) as store:
         for name, value in (("eps a", 46.4), ("eps b", 8.2), ("diluted eps", 2.1)):
             store.add_text_figure("MINI", TextFigure(name, "FY2025", value, "USD per share",
-                                                     "tickers/MINI/.raw/documents/MINI/release.txt", "a passage"))
+                                                     "tickers/MINI/.raw/documents/MINI/release.txt", None, "sha"))
 
     answer = check_report(collected_mini, subject="MINI", report=report)
 

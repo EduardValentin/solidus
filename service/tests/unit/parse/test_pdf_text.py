@@ -1,0 +1,16 @@
+import pytest
+
+from pdf_pages import a_pdf
+from research_data.domain.errors import MalformedPayload
+from research_data.parse.pdf_text import pdf_to_text
+
+
+def test_text_is_read_from_a_pdf():
+    text = pdf_to_text(a_pdf("Revenue grew to $12.5 billion.", "Margins (adjusted) were 42.5 percent."))
+    assert text == "Revenue grew to $12.5 billion.\n\nMargins (adjusted) were 42.5 percent."
+
+
+@pytest.mark.parametrize("content", [b"", b"plain words", b"<html><body>a page</body></html>", b"%PDF-1.7 broken"])
+def test_bytes_that_are_not_a_pdf_are_refused(content):
+    with pytest.raises(MalformedPayload, match="not a readable PDF"):
+        pdf_to_text(content)

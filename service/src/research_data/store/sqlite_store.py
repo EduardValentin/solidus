@@ -429,12 +429,13 @@ class SqliteStore:
              int(r.open_market))
             for r in ordered])
 
-    def add_document(self, ticker: str, kind: str, accession: str, period_end: date | None, path: str) -> None:
+    def add_document(self, ticker: str, kind: str, accession: str, period_end: date | None, path: str, *,
+                     url: str | None = None, saved_at: datetime | None = None) -> None:
         with self.transaction():
             self._connection.execute("DELETE FROM document WHERE ticker = ? AND path = ?", (ticker, path))
             self._connection.execute(
-                _insert("document", ("ticker", "kind", "accession", "period_end", "path")),
-                (ticker, kind, accession, _iso(period_end), path))
+                _insert("document", ("ticker", "kind", "accession", "period_end", "path", "url", "saved_at")),
+                (ticker, kind, accession, _iso(period_end), path, url, _iso(saved_at)))
 
     def add_text_figure(self, ticker: str, figure: TextFigure) -> None:
         with self.transaction():
@@ -442,8 +443,10 @@ class SqliteStore:
                 "DELETE FROM text_figure WHERE ticker = ? AND name = ? AND period = ?",
                 (ticker, figure.name, figure.period))
             self._connection.execute(
-                _insert("text_figure", ("ticker", "name", "period", "value", "unit", "document", "passage")),
-                (ticker, figure.name, figure.period, figure.value, figure.unit, figure.document, figure.passage))
+                _insert("text_figure", ("ticker", "name", "period", "value", "unit", "document", "passage",
+                                        "passage_sha256", "source_url", "saved_at")),
+                (ticker, figure.name, figure.period, figure.value, figure.unit, figure.document, figure.passage,
+                 figure.passage_sha256, figure.source_url, figure.saved_at))
 
     def set_price(self, ticker: str, as_of: date, close: float, source: str) -> None:
         with self.transaction():

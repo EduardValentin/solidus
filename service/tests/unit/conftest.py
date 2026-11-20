@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from fakes import FakePriceSource, FakeSecSource
+from fakes import FakePriceSource, FakeSecSource, FakeWebSource
 from research_data.aggregate.annual import AnnualFacts
 from research_data.aggregate.annual_values import AnnualValues
 from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
@@ -179,8 +179,8 @@ COLLECTED_AT = datetime(2026, 11, 19, 12, 0, tzinfo=UTC)
 
 
 def _context(tmp_path: Path, sec_fixtures: Path, years: int) -> ServiceContext:
-    return ServiceContext(tmp_path / "workspace", FakeSecSource(sec_fixtures), FakePriceSource(), years,
-                          lambda: COLLECTED_AT)
+    return ServiceContext(tmp_path / "workspace", FakeSecSource(sec_fixtures), FakePriceSource(), FakeWebSource(),
+                          years, lambda: COLLECTED_AT)
 
 
 @pytest.fixture

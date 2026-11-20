@@ -1,0 +1,109 @@
+from contextlib import closing
+
+import pytest
+
+from pdf_pages import a_pdf
+from research_data.fetch.web_source import WebPage
+from research_data.usecases.web_documents import save_web_document
+
+URL = "https://investor.mini.example.com/q4-2025-call"
+SAVED_URL = "https://investor.mini.example.com/transcripts/q4-2025"
+PATH = "tickers/MINI/.raw/documents/MINI/web/q4-2025-call.md"
+SAVED_AT = "2026-11-19T12:00:00+00:00"
+SENTENCE = "Operator: Welcome to the fourth quarter call, where revenue grew to $12.5 billion this year."
+CALL = f"<html><head><title>Q4 call</title></head><body>{''.join(f'<p>{SENTENCE}</p>' for _ in range(5))}</body></html>"
+CALL_TEXT = "\n\n".join([SENTENCE] * 5)
+
+
+def publish(context, content, content_type="text/html; charset=utf-8", url=URL, saved_url=SAVED_URL):
+    context.web.pages[url] = WebPage(saved_url, content_type, content)
+
+
+def save(context, **overrides):
+    arguments = {"subject": "MINI", "ticker": "MINI", "url": URL, "name": "q4-2025-call"} | overrides
+    return save_web_document(context, **arguments)
+
+
+def documents(context):
+    with closing(context.store("MINI")) as store:
+        return store.rows("documents", "MINI")
+
+
+def refused(reason):
+    return {"saved": False, "reason": reason, "path": None, "words": 0}
+
+
+def test_a_page_is_saved_as_text_and_the_answer_holds_no_text(context_mini):
+    publish(context_mini, CALL.encode())
+    answer = save(context_mini, ticker="mini")
+    assert answer == {"saved": True, "reason": None, "path": PATH, "words": 75}
+    assert (context_mini.workspace / PATH).read_text(encoding="utf-8") == CALL_TEXT
+    assert documents(context_mini) == [{
+        "ticker": "MINI", "kind": "web", "accession": "", "period_end": None, "path": PATH,
+        "url": SAVED_URL, "saved_at": SAVED_AT}]
+
+
+def test_a_plain_text_page_is_saved_as_text(context_mini):
+    publish(context_mini, CALL_TEXT.encode(), "text/plain")
+    assert save(context_mini)["saved"] is True
+    assert " ".join((context_mini.workspace / PATH).read_text(encoding="utf-8").split()) == " ".join(
+        CALL_TEXT.split())
+
+
+@pytest.mark.parametrize("content_type", ["application/pdf", "application/octet-stream"])
+def test_a_pdf_is_saved_as_text(context_mini, content_type):
+    publish(context_mini, a_pdf(" ".join([SENTENCE] * 3), " ".join([SENTENCE] * 2)), content_type)
+    assert save(context_mini) == {"saved": True, "reason": None, "path": PATH, "words": 75}
+    text = (context_mini.workspace / PATH).read_text(encoding="utf-8")
+    assert text.count("revenue grew to $12.5 billion") == 5
+
+
+def test_saving_again_replaces_the_file_and_the_row(context_mini):
+    publish(context_mini, CALL.encode())
+    save(context_mini)
+    second = CALL.replace("fourth", "final")
+    publish(context_mini, second.encode(), saved_url="https://investor.mini.example.com/q4-2025-final")
+    assert save(context_mini)["saved"] is True
+    assert "final quarter" in (context_mini.workspace / PATH).read_text(encoding="utf-8")
+    assert [(row["path"], row["url"]) for row in documents(context_mini)] == [
+        (PATH, "https://investor.mini.example.com/q4-2025-final")]
+
+
+@pytest.mark.parametrize("content, content_type, reason", [
+    (b"\x89PNG\r\n\x1a\n" + b"0" * 100, "image/png", "the page is not text or a PDF"),
+    (CALL.encode(), "application/json", "the page is not text or a PDF"),
+    (CALL.encode(), "", "the page is not text or a PDF"),
+    (b"<html><body><p>Please sign in to continue.</p><script>app()</script></body></html>", "text/html",
+     "the page holds almost no text"),
+    (b"%PDF-1.7 broken", "application/pdf", "the content is not a readable PDF"),
+])
+def test_an_image_or_an_almost_empty_page_is_refused_and_nothing_is_saved(context_mini, content, content_type,
+                                                                        reason):
+    publish(context_mini, content, content_type)
+    assert save(context_mini) == refused(reason)
+    assert not (context_mini.workspace / PATH).exists()
+    assert documents(context_mini) == []
+
+
+@pytest.mark.parametrize("name", ["../x", "a/b", "", "call 4", "call_4", "/etc/passwd", "a\\b", "q4.md\n"])
+def test_a_name_that_is_not_a_plain_file_name_is_refused(context_mini, name):
+    publish(context_mini, CALL.encode())
+    assert save(context_mini, name=name) == refused(
+        "name must be a plain file name of letters, digits, dots and dashes")
+    assert not (context_mini.workspace / "tickers" / "MINI" / ".raw" / "documents" / "MINI" / "web").exists()
+
+
+def test_an_unreachable_page_is_refused_with_the_reason(context_mini):
+    assert save(context_mini, url="https://investor.mini.example.com/missing") == refused("the site answered 404")
+    assert documents(context_mini) == []
+
+
+@pytest.mark.parametrize("overrides, reason", [
+    ({"subject": "MINI!"}, "MINI! is not a valid ticker symbol"),
+    ({"ticker": ""}, " is not a valid ticker symbol"),
+    ({"url": None}, "url must be text"),
+    ({"name": 4}, "name must be text"),
+])
+def test_an_invalid_argument_is_refused(context_mini, overrides, reason):
+    publish(context_mini, CALL.encode())
+    assert save(context_mini, **overrides) == refused(reason)

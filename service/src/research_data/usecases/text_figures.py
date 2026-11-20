@@ -1,3 +1,4 @@
+import hashlib
 import re
 from collections.abc import Iterator
 from contextlib import closing
@@ -10,8 +11,9 @@ from research_data.domain.numbers import (
 )
 from research_data.domain.records import TextFigure
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
-from research_data.store.sqlite_store import DatabaseBusy
+from research_data.store.sqlite_store import DatabaseBusy, SqliteStore
 from research_data.usecases.context import ServiceContext
+from research_data.usecases.web_documents import WEB_KIND
 
 UNITS = ("USD", "USD per share", "percent", "count")
 MINIMUM_PASSAGE_LENGTH = 20
@@ -82,11 +84,22 @@ def record_text_figure(context: ServiceContext, *, subject: str, ticker: str, na
     value = float(number.value * SCALES[scale])
     try:
         with closing(context.store(subject)) as store:
-            store.add_text_figure(ticker, TextFigure(name, period, value, unit, stored_path, passage))
+            row = _document_row(store, stored_path)
+            store.add_text_figure(ticker, TextFigure(
+                name, period, value, unit, stored_path,
+                passage=None if row is None or row["kind"] == WEB_KIND else passage,
+                passage_sha256=hashlib.sha256(_normalise(passage).encode("utf-8")).hexdigest(),
+                source_url=None if row is None else row["url"],
+                saved_at=None if row is None else row["saved_at"]))
             store.compact()
     except DatabaseBusy as error:
         return {"stored": False, "reason": str(error), "value": None}
     return {"stored": True, "reason": None, "value": value}
+
+
+def _document_row(store: SqliteStore, path: str) -> dict | None:
+    rows = store.rows("documents", path=path)
+    return next((row for row in rows if row["kind"] == WEB_KIND), rows[0] if rows else None)
 
 
 def _check_text(arguments: dict) -> None:

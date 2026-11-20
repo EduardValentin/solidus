@@ -365,10 +365,10 @@ def test_add_document_replaces_the_same_path_and_adds_a_new_path(store):
 
 
 def test_add_text_figure_replaces_the_same_name_and_period(store):
-    figure = TextFigure("store_count", "FY2026", 100.0, "count", "doc.htm", "100 stores")
+    figure = TextFigure("store_count", "FY2026", 100.0, "count", "doc.htm", "100 stores", "sha-100")
     store.add_text_figure("NKE", figure)
-    store.add_text_figure("NKE", TextFigure("store_count", "FY2026", 110.0, "count", "doc.htm", "110 stores"))
-    store.add_text_figure("NKE", TextFigure("store_count", "FY2025", 90.0, "count", "doc.htm", "90 stores"))
+    store.add_text_figure("NKE", TextFigure("store_count", "FY2026", 110.0, "count", "doc.htm", None, "sha-110"))
+    store.add_text_figure("NKE", TextFigure("store_count", "FY2025", 90.0, "count", "doc.htm", "90 stores", "sha-90"))
     assert [(r["period"], r["value"]) for r in store.rows("text_figures", "NKE")] == [
         ("FY2025", 90.0), ("FY2026", 110.0)]
 

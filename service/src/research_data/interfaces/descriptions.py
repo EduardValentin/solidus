@@ -22,8 +22,9 @@ TABLE_CONTENTS = (
     "by fiscal year",
     "checks: results of the checks against the filed statements",
     "insider_transactions: insider buys and sells",
-    "documents: the documents saved by collect_documents",
-    "text_figures: figures recorded from documents",
+    "documents: the documents saved, with the address and the time saved for a web page",
+    "text_figures: figures recorded from documents, each with a fingerprint of its passage; a figure from a web "
+    "document has no passage, only the page's address and the time it was saved",
     "price: the latest closing price",
     "filings: the filings collected",
     "facts: the raw tagged figures with the filing each came from",

@@ -1,4 +1,6 @@
+import hashlib
 from contextlib import closing
+from datetime import UTC, datetime
 
 import pytest
 
@@ -9,6 +11,7 @@ from research_data.usecases.text_figures import SCALES, record_text_figure
 
 DOCUMENT = "tickers/NKE/.raw/documents/NKE/press-release-2026-06-30.md"
 GUIDANCE = "We expect full-year revenue of approximately $12.5 billion."
+FINGERPRINT = hashlib.sha256(GUIDANCE.encode("utf-8")).hexdigest()
 TEXT = f"""NIKE, Inc. Reports Fiscal 2026 Fourth Quarter Results
 
 Revenues rose 3 percent to $11,697 million. Diluted loss per share was (0.14) dollars.
@@ -116,11 +119,39 @@ def test_a_document_outside_the_raw_folder_is_refused(context_with_document):
                   scale="units", unit="count", passage="1")["reason"] == "the document is not under the raw folder"
 
 
-def test_the_stored_figure_keeps_the_passage_and_document_as_given(context_with_document):
-    record(context_with_document, ticker="nke")
-    assert stored_figures(context_with_document) == [{
-        "ticker": "NKE", "name": "revenue_guidance", "period": "FY2027", "value": 12_500_000_000.0,
-        "unit": "USD", "document": DOCUMENT, "passage": GUIDANCE}]
+def add_document_row(context, kind, url=None, saved_at=None):
+    with closing(context.store("NKE")) as store:
+        store.add_document("NKE", kind, "" if kind == "web" else "0000320187-26-000042", None, DOCUMENT,
+                           url=url, saved_at=saved_at)
+
+
+def stored_figure(document_source, passage):
+    return [{"ticker": "NKE", "name": "revenue_guidance", "period": "FY2027", "value": 12_500_000_000.0,
+             "unit": "USD", "document": DOCUMENT, "passage": passage, "passage_sha256": FINGERPRINT,
+             **document_source}]
+
+
+NO_SOURCE = {"source_url": None, "saved_at": None}
+SPACED_GUIDANCE = "We expect full-year  revenue\nof approximately $12.5 billion."
+
+
+def test_a_figure_from_an_sec_document_keeps_its_passage_and_a_fingerprint(context_with_document):
+    add_document_row(context_with_document, "press_release")
+    record(context_with_document, ticker="nke", passage=SPACED_GUIDANCE)
+    assert stored_figures(context_with_document) == stored_figure(NO_SOURCE, SPACED_GUIDANCE)
+
+
+def test_a_figure_from_a_web_document_keeps_a_pointer_and_never_the_words(context_with_document):
+    add_document_row(context_with_document, "web", url="https://investor.nike.example.com/q4",
+                     saved_at=datetime(2026, 11, 19, 12, 0, tzinfo=UTC))
+    assert record(context_with_document, passage=SPACED_GUIDANCE)["stored"] is True
+    assert stored_figures(context_with_document) == stored_figure(
+        {"source_url": "https://investor.nike.example.com/q4", "saved_at": "2026-11-19T12:00:00+00:00"}, None)
+
+
+def test_a_figure_from_a_file_with_no_document_row_keeps_no_words(context_with_document):
+    assert record(context_with_document)["stored"] is True
+    assert stored_figures(context_with_document) == stored_figure(NO_SOURCE, None)
 
 
 @pytest.mark.parametrize("overrides, reason", [

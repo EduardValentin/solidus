@@ -6,6 +6,7 @@ from pathlib import Path
 
 from research_data.domain.records import PriceQuote, Split
 from research_data.fetch.sec_http import SecUnavailable
+from research_data.fetch.web_source import WebPage, WebUnavailable
 
 
 class FakeSecSource:
@@ -62,3 +63,13 @@ class FakePriceSource:
 
     def splits(self, ticker: str) -> list[Split]:
         return list(self._splits)
+
+
+class FakeWebSource:
+    def __init__(self) -> None:
+        self.pages: dict[str, WebPage] = {}
+
+    def fetch(self, url: str) -> WebPage:
+        if url not in self.pages:
+            raise WebUnavailable("the site answered 404")
+        return self.pages[url]
