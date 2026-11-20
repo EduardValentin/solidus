@@ -1,0 +1,728 @@
+{
+ "directory": {
+  "item": [
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "0000320187-26-000088-index-headers.html",
+    "type": "text.gif",
+    "size": ""
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "0000320187-26-000088-index.html",
+    "type": "text.gif",
+    "size": ""
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "0000320187-26-000088.txt",
+    "type": "text.gif",
+    "size": ""
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "0000320187-26-000088-xbrl.zip",
+    "type": "compressed.gif",
+    "size": "5924450"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "FilingSummary.xml",
+    "type": "text.gif",
+    "size": "51035"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "image_0.jpg",
+    "type": "image2.gif",
+    "size": "748"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "MetaLinks.json",
+    "type": "text.gif",
+    "size": "1267166"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531.htm",
+    "type": "text.gif",
+    "size": "2824360"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531.xsd",
+    "type": "text.gif",
+    "size": "63140"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531_cal.xml",
+    "type": "text.gif",
+    "size": "112442"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531_def.xml",
+    "type": "text.gif",
+    "size": "407524"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531_g1.jpg",
+    "type": "image2.gif",
+    "size": "6701"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531_g10.jpg",
+    "type": "image2.gif",
+    "size": "56651"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531_g11.jpg",
+    "type": "image2.gif",
+    "size": "470675"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531_g12.jpg",
+    "type": "image2.gif",
+    "size": "82397"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531_g13.jpg",
+    "type": "image2.gif",
+    "size": "84218"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531_g14.jpg",
+    "type": "image2.gif",
+    "size": "149305"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531_g2.jpg",
+    "type": "image2.gif",
+    "size": "394577"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531_g3.jpg",
+    "type": "image2.gif",
+    "size": "91491"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531_g4.jpg",
+    "type": "image2.gif",
+    "size": "446825"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531_g5.jpg",
+    "type": "image2.gif",
+    "size": "406897"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531_g6.jpg",
+    "type": "image2.gif",
+    "size": "98820"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531_g7.jpg",
+    "type": "image2.gif",
+    "size": "101218"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531_g8.jpg",
+    "type": "image2.gif",
+    "size": "3115313"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531_g9.jpg",
+    "type": "image2.gif",
+    "size": "540169"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531_htm.xml",
+    "type": "text.gif",
+    "size": "2418218"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531_lab.xml",
+    "type": "text.gif",
+    "size": "914662"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-20260531_pre.xml",
+    "type": "text.gif",
+    "size": "644501"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-5312026exhibit1029.htm",
+    "type": "text.gif",
+    "size": "71779"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-5312026exhibit21.htm",
+    "type": "text.gif",
+    "size": "7287"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-5312026exhibit311.htm",
+    "type": "text.gif",
+    "size": "9902"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-5312026exhibit312.htm",
+    "type": "text.gif",
+    "size": "9917"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "nke-5312026exhibit32.htm",
+    "type": "text.gif",
+    "size": "9043"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R1.htm",
+    "type": "text.gif",
+    "size": "69564"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R10.htm",
+    "type": "text.gif",
+    "size": "49444"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R11.htm",
+    "type": "text.gif",
+    "size": "18079"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R12.htm",
+    "type": "text.gif",
+    "size": "12662"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R13.htm",
+    "type": "text.gif",
+    "size": "82470"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R14.htm",
+    "type": "text.gif",
+    "size": "6891"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R15.htm",
+    "type": "text.gif",
+    "size": "34057"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R16.htm",
+    "type": "text.gif",
+    "size": "136096"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R17.htm",
+    "type": "text.gif",
+    "size": "6340"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R18.htm",
+    "type": "text.gif",
+    "size": "47973"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R19.htm",
+    "type": "text.gif",
+    "size": "20147"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R2.htm",
+    "type": "text.gif",
+    "size": "7793"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R20.htm",
+    "type": "text.gif",
+    "size": "6232"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R21.htm",
+    "type": "text.gif",
+    "size": "91030"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R22.htm",
+    "type": "text.gif",
+    "size": "61595"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R23.htm",
+    "type": "text.gif",
+    "size": "158893"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R24.htm",
+    "type": "text.gif",
+    "size": "184684"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R25.htm",
+    "type": "text.gif",
+    "size": "9854"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R26.htm",
+    "type": "text.gif",
+    "size": "25205"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R27.htm",
+    "type": "text.gif",
+    "size": "8845"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R28.htm",
+    "type": "text.gif",
+    "size": "7258"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R29.htm",
+    "type": "text.gif",
+    "size": "8464"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R3.htm",
+    "type": "text.gif",
+    "size": "86976"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R30.htm",
+    "type": "text.gif",
+    "size": "4370"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R31.htm",
+    "type": "text.gif",
+    "size": "40867"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R32.htm",
+    "type": "text.gif",
+    "size": "106793"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R33.htm",
+    "type": "text.gif",
+    "size": "16799"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R34.htm",
+    "type": "text.gif",
+    "size": "12129"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R35.htm",
+    "type": "text.gif",
+    "size": "105596"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R36.htm",
+    "type": "text.gif",
+    "size": "35715"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R37.htm",
+    "type": "text.gif",
+    "size": "134742"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R38.htm",
+    "type": "text.gif",
+    "size": "45189"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R39.htm",
+    "type": "text.gif",
+    "size": "19173"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R4.htm",
+    "type": "text.gif",
+    "size": "33463"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R40.htm",
+    "type": "text.gif",
+    "size": "111656"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R41.htm",
+    "type": "text.gif",
+    "size": "60188"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R42.htm",
+    "type": "text.gif",
+    "size": "153210"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R43.htm",
+    "type": "text.gif",
+    "size": "174102"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R44.htm",
+    "type": "text.gif",
+    "size": "25837"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R45.htm",
+    "type": "text.gif",
+    "size": "59914"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R46.htm",
+    "type": "text.gif",
+    "size": "23837"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R47.htm",
+    "type": "text.gif",
+    "size": "12328"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R48.htm",
+    "type": "text.gif",
+    "size": "31438"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R49.htm",
+    "type": "text.gif",
+    "size": "11087"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R5.htm",
+    "type": "text.gif",
+    "size": "112003"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R50.htm",
+    "type": "text.gif",
+    "size": "68068"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R51.htm",
+    "type": "text.gif",
+    "size": "29955"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R52.htm",
+    "type": "text.gif",
+    "size": "63231"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R53.htm",
+    "type": "text.gif",
+    "size": "25007"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R54.htm",
+    "type": "text.gif",
+    "size": "14365"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R55.htm",
+    "type": "text.gif",
+    "size": "32101"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R56.htm",
+    "type": "text.gif",
+    "size": "118459"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R57.htm",
+    "type": "text.gif",
+    "size": "29661"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R58.htm",
+    "type": "text.gif",
+    "size": "47934"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R59.htm",
+    "type": "text.gif",
+    "size": "19298"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R6.htm",
+    "type": "text.gif",
+    "size": "8992"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R60.htm",
+    "type": "text.gif",
+    "size": "24827"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R61.htm",
+    "type": "text.gif",
+    "size": "15041"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R62.htm",
+    "type": "text.gif",
+    "size": "68346"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R63.htm",
+    "type": "text.gif",
+    "size": "13473"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R64.htm",
+    "type": "text.gif",
+    "size": "21135"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R65.htm",
+    "type": "text.gif",
+    "size": "24396"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R66.htm",
+    "type": "text.gif",
+    "size": "25869"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R67.htm",
+    "type": "text.gif",
+    "size": "7221"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R68.htm",
+    "type": "text.gif",
+    "size": "46045"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R69.htm",
+    "type": "text.gif",
+    "size": "8231"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R7.htm",
+    "type": "text.gif",
+    "size": "95529"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R70.htm",
+    "type": "text.gif",
+    "size": "31538"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R71.htm",
+    "type": "text.gif",
+    "size": "40366"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R72.htm",
+    "type": "text.gif",
+    "size": "31754"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R73.htm",
+    "type": "text.gif",
+    "size": "39262"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R74.htm",
+    "type": "text.gif",
+    "size": "99331"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R75.htm",
+    "type": "text.gif",
+    "size": "7824"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R76.htm",
+    "type": "text.gif",
+    "size": "95169"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R77.htm",
+    "type": "text.gif",
+    "size": "13040"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R78.htm",
+    "type": "text.gif",
+    "size": "14540"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R79.htm",
+    "type": "text.gif",
+    "size": "4605"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R8.htm",
+    "type": "text.gif",
+    "size": "76222"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R80.htm",
+    "type": "text.gif",
+    "size": "7001"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R81.htm",
+    "type": "text.gif",
+    "size": "27598"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R82.htm",
+    "type": "text.gif",
+    "size": "6834"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R83.htm",
+    "type": "text.gif",
+    "size": "7059"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R84.htm",
+    "type": "text.gif",
+    "size": "23261"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R85.htm",
+    "type": "text.gif",
+    "size": "11714"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "R9.htm",
+    "type": "text.gif",
+    "size": "6316"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "report.css",
+    "type": "text.gif",
+    "size": "2768"
+   },
+   {
+    "last-modified": "2026-07-15 16:43:49",
+    "name": "Show.js",
+    "type": "text.gif",
+    "size": "1086"
+   }
+  ],
+  "name": "/Archives/edgar/data/320187/000032018726000088",
+  "parent-dir": "/Archives/edgar/data/320187"
+ }
+}

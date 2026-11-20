@@ -1,0 +1,190 @@
+CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
+
+CREATE TABLE IF NOT EXISTS company (
+    ticker TEXT PRIMARY KEY,
+    role TEXT NOT NULL,
+    cik TEXT NOT NULL,
+    name TEXT NOT NULL,
+    fiscal_year_end TEXT NOT NULL,
+    collected_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS filing (
+    ticker TEXT NOT NULL,
+    accession TEXT NOT NULL,
+    form TEXT NOT NULL,
+    filed TEXT NOT NULL,
+    period_end TEXT,
+    primary_document TEXT NOT NULL,
+    items TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS fact (
+    ticker TEXT NOT NULL,
+    concept TEXT NOT NULL,
+    unit TEXT NOT NULL,
+    period_start TEXT,
+    period_end TEXT NOT NULL,
+    value REAL NOT NULL,
+    accession TEXT NOT NULL,
+    form TEXT NOT NULL,
+    filed TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS filed_row (
+    ticker TEXT NOT NULL,
+    fiscal_year INTEGER NOT NULL,
+    accession TEXT NOT NULL,
+    statement TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    depth INTEGER NOT NULL,
+    concept TEXT NOT NULL,
+    label TEXT NOT NULL,
+    is_total INTEGER NOT NULL,
+    period_start TEXT,
+    period_end TEXT NOT NULL,
+    value REAL NOT NULL,
+    negated INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS calculation_parent (
+    ticker TEXT NOT NULL,
+    accession TEXT NOT NULL,
+    statement TEXT NOT NULL,
+    concept TEXT NOT NULL,
+    parent TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS segment_figure (
+    ticker TEXT NOT NULL,
+    accession TEXT NOT NULL,
+    concept TEXT NOT NULL,
+    concept_label TEXT NOT NULL,
+    dimensions TEXT NOT NULL,
+    member_labels TEXT NOT NULL,
+    period_start TEXT,
+    period_end TEXT NOT NULL,
+    value REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS mapping (
+    id INTEGER PRIMARY KEY,
+    ticker TEXT NOT NULL,
+    line_item TEXT NOT NULL,
+    expression TEXT NOT NULL,
+    fiscal_year_from INTEGER,
+    fiscal_year_to INTEGER,
+    origin TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS not_reported_declaration (
+    ticker TEXT NOT NULL,
+    line_item TEXT NOT NULL,
+    fiscal_year_from INTEGER,
+    fiscal_year_to INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS line_item_value (
+    ticker TEXT NOT NULL,
+    line_item TEXT NOT NULL,
+    statement TEXT NOT NULL,
+    period_type TEXT NOT NULL,
+    fiscal_year INTEGER NOT NULL,
+    fiscal_quarter INTEGER,
+    period_end TEXT NOT NULL,
+    value REAL,
+    status TEXT NOT NULL,
+    expression TEXT,
+    detail TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS metric_value (
+    ticker TEXT NOT NULL,
+    metric TEXT NOT NULL,
+    period_type TEXT NOT NULL,
+    fiscal_year INTEGER NOT NULL,
+    fiscal_quarter INTEGER,
+    value REAL,
+    inputs TEXT NOT NULL,
+    inputs_not_reported TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS check_result (
+    ticker TEXT NOT NULL,
+    name TEXT NOT NULL,
+    fiscal_year INTEGER,
+    status TEXT NOT NULL,
+    detail TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS insider_transaction (
+    ticker TEXT NOT NULL,
+    accession TEXT NOT NULL,
+    form TEXT NOT NULL,
+    insider TEXT NOT NULL,
+    role TEXT NOT NULL,
+    date TEXT NOT NULL,
+    code TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    shares REAL NOT NULL,
+    price REAL,
+    open_market INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS document (
+    ticker TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    accession TEXT NOT NULL,
+    period_end TEXT,
+    path TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS text_figure (
+    ticker TEXT NOT NULL,
+    name TEXT NOT NULL,
+    period TEXT NOT NULL,
+    value REAL NOT NULL,
+    unit TEXT NOT NULL,
+    document TEXT NOT NULL,
+    passage TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS price (
+    ticker TEXT PRIMARY KEY,
+    as_of TEXT NOT NULL,
+    close REAL NOT NULL,
+    source TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS split (
+    ticker TEXT NOT NULL,
+    date TEXT NOT NULL,
+    ratio REAL NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS fact_key
+    ON fact (ticker, concept, unit, COALESCE(period_start, ''), period_end, accession);
+
+CREATE UNIQUE INDEX IF NOT EXISTS not_reported_declaration_key
+    ON not_reported_declaration (ticker, line_item, COALESCE(fiscal_year_from, 0), COALESCE(fiscal_year_to, 0));
+
+CREATE UNIQUE INDEX IF NOT EXISTS line_item_value_key
+    ON line_item_value (ticker, line_item, period_type, fiscal_year, COALESCE(fiscal_quarter, 0));
+
+CREATE UNIQUE INDEX IF NOT EXISTS metric_value_key
+    ON metric_value (ticker, metric, period_type, fiscal_year, COALESCE(fiscal_quarter, 0));
+
+CREATE UNIQUE INDEX IF NOT EXISTS check_result_key
+    ON check_result (ticker, name, COALESCE(fiscal_year, 0));
+
+CREATE VIEW IF NOT EXISTS income_statement AS
+    SELECT * FROM line_item_value WHERE period_type = 'FY' AND statement = 'income';
+
+CREATE VIEW IF NOT EXISTS balance_sheet AS
+    SELECT * FROM line_item_value WHERE period_type = 'FY' AND statement = 'balance';
+
+CREATE VIEW IF NOT EXISTS cash_flow AS
+    SELECT * FROM line_item_value WHERE period_type = 'FY' AND statement = 'cash_flow';
+
+CREATE VIEW IF NOT EXISTS quarters AS
+    SELECT * FROM line_item_value WHERE period_type IN ('Q', 'TTM');

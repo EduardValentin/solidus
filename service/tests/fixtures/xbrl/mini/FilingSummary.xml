@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FilingSummary>
+  <MyReports>
+    <Report instance="mini-20251231.htm"><HtmlFileName>R1.htm</HtmlFileName><LongName>0000001 - Document - COVER</LongName><ReportType>Cover</ReportType><Role>http://example.com/role/COVER</Role><ShortName>COVER</ShortName><MenuCategory>Cover</MenuCategory><Position>1</Position></Report>
+    <Report instance="mini-20251231.htm"><HtmlFileName>R2.htm</HtmlFileName><LongName>0000002 - Statement - STATEMENTS OF INCOME</LongName><ReportType>Sheet</ReportType><Role>http://example.com/role/STATEMENTSOFINCOME</Role><ShortName>STATEMENTS OF INCOME</ShortName><MenuCategory>Statements</MenuCategory><Position>2</Position></Report>
+    <Report instance="mini-20251231.htm"><HtmlFileName>R3.htm</HtmlFileName><LongName>0000003 - Statement - BALANCE SHEETS</LongName><ReportType>Sheet</ReportType><Role>http://example.com/role/BALANCESHEETS</Role><ShortName>BALANCE SHEETS</ShortName><MenuCategory>Statements</MenuCategory><Position>3</Position></Report>
+    <Report instance="mini-20251231.htm"><HtmlFileName>R4.htm</HtmlFileName><LongName>0000004 - Disclosure - SEGMENT NOTE</LongName><ReportType>Sheet</ReportType><Role>http://example.com/role/SEGMENTNOTE</Role><ShortName>SEGMENT NOTE</ShortName><MenuCategory>Notes</MenuCategory><Position>4</Position></Report>
+  </MyReports>
+</FilingSummary>

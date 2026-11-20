@@ -1,0 +1,2 @@
+class MalformedPayload(ValueError):
+    pass

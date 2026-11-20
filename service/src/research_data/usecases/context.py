@@ -1,0 +1,41 @@
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+from research_data.domain.tickers import ticker_symbol
+from research_data.fetch.price_source import PriceSource
+from research_data.fetch.sec_source import SecSource
+from research_data.store.sqlite_store import NotAResearchDatabase, SqliteStore, holds_a_database
+
+
+@dataclass(frozen=True)
+class ServiceContext:
+    workspace: Path
+    sec: SecSource
+    prices: PriceSource
+    years: int
+    now: Callable[[], datetime]
+
+    def database_path(self, subject: str) -> Path:
+        symbol = ticker_symbol(subject)
+        return self.workspace / "tickers" / symbol / f"{symbol}.sqlite"
+
+    def has_database(self, subject: str) -> bool:
+        return self._opened(subject, holds_a_database)
+
+    def store(self, subject: str) -> SqliteStore:
+        return self._opened(subject, SqliteStore)
+
+    def read_store(self, subject: str) -> SqliteStore:
+        return self._opened(subject, SqliteStore.read_only)
+
+    def _opened[Opened](self, subject: str, open_at: Callable[[Path], Opened]) -> Opened:
+        path = self.database_path(subject)
+        try:
+            return open_at(path)
+        except NotAResearchDatabase as refusal:
+            raise NotAResearchDatabase(path.relative_to(self.workspace)) from refusal
+
+    def documents_dir(self, subject: str, ticker: str) -> Path:
+        return self.workspace / "tickers" / ticker_symbol(subject) / ".raw" / "documents" / ticker_symbol(ticker)

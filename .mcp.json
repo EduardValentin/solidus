@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "research-data": {
+      "command": "docker",
+      "args": ["compose", "run", "--rm", "-T", "research-data", "mcp"]
+    }
+  }
+}

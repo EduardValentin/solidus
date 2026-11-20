@@ -1,0 +1,220 @@
+from dataclasses import dataclass, replace
+from datetime import date
+
+
+@dataclass(frozen=True)
+class Period:
+    start: date | None
+    end: date
+
+    @property
+    def is_instant(self) -> bool:
+        return self.start is None
+
+    @property
+    def days(self) -> int | None:
+        if self.start is None:
+            return None
+        return (self.end - self.start).days
+
+
+@dataclass(frozen=True)
+class Company:
+    ticker: str
+    cik: str
+    name: str
+    fiscal_year_end: str
+
+
+@dataclass(frozen=True)
+class Filing:
+    accession: str
+    form: str
+    filed: date
+    period_end: date | None
+    primary_document: str
+    items: str
+
+
+@dataclass(frozen=True)
+class Fact:
+    concept: str
+    unit: str
+    period: Period
+    value: float
+    accession: str
+    form: str
+    filed: date
+
+
+@dataclass(frozen=True)
+class InstanceFact:
+    concept: str
+    unit: str | None
+    period: Period
+    value: float
+    dimensions: tuple[tuple[str, str], ...]
+
+
+@dataclass(frozen=True)
+class PresentationRow:
+    role: str
+    position: int
+    depth: int
+    concept: str
+    label: str
+    negated: bool = False
+
+
+@dataclass(frozen=True)
+class CalculationArc:
+    role: str
+    parent: str
+    child: str
+    weight: float
+
+
+@dataclass(frozen=True)
+class FiledRow:
+    statement: str
+    position: int
+    depth: int
+    concept: str
+    label: str
+    is_total: bool
+    period: Period
+    value: float
+    negated: bool = False
+
+
+@dataclass(frozen=True)
+class LineItemMapping:
+    line_item: str
+    expression: str
+    fiscal_year_from: int | None
+    fiscal_year_to: int | None
+    origin: str
+
+    def overlaps(self, other: "LineItemMapping") -> bool:
+        starts_before_end = (
+            self.fiscal_year_from is None or other.fiscal_year_to is None
+            or self.fiscal_year_from <= other.fiscal_year_to
+        )
+        ends_after_start = (
+            other.fiscal_year_from is None or self.fiscal_year_to is None
+            or other.fiscal_year_from <= self.fiscal_year_to
+        )
+        return starts_before_end and ends_after_start
+
+    def without_years_of(self, other: "LineItemMapping") -> list["LineItemMapping"]:
+        if not self.overlaps(other):
+            return [self]
+        remains = []
+        if other.fiscal_year_from is not None and (
+            self.fiscal_year_from is None or self.fiscal_year_from < other.fiscal_year_from
+        ):
+            remains.append(replace(self, fiscal_year_to=other.fiscal_year_from - 1))
+        if other.fiscal_year_to is not None and (
+            self.fiscal_year_to is None or self.fiscal_year_to > other.fiscal_year_to
+        ):
+            remains.append(replace(self, fiscal_year_from=other.fiscal_year_to + 1))
+        return remains
+
+
+@dataclass(frozen=True)
+class NotReportedDeclaration:
+    line_item: str
+    fiscal_year_from: int | None
+    fiscal_year_to: int | None
+
+    def covers(self, fiscal_year: int) -> bool:
+        return ((self.fiscal_year_from is None or self.fiscal_year_from <= fiscal_year)
+                and (self.fiscal_year_to is None or fiscal_year <= self.fiscal_year_to))
+
+
+@dataclass(frozen=True)
+class LineItemValue:
+    line_item: str
+    period_type: str
+    fiscal_year: int
+    fiscal_quarter: int | None
+    period_end: date
+    value: float | None
+    status: str
+    expression: str | None
+    detail: str
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    name: str
+    fiscal_year: int | None
+    status: str
+    detail: str
+
+
+@dataclass(frozen=True)
+class InsiderTransaction:
+    insider: str
+    role: str
+    date: date
+    code: str
+    direction: str
+    shares: float
+    price: float | None
+    open_market: bool
+    accession: str = ""
+    form: str = ""
+
+
+@dataclass(frozen=True)
+class TextFigure:
+    name: str
+    period: str
+    value: float
+    unit: str
+    document: str
+    passage: str
+
+
+@dataclass(frozen=True)
+class PriceQuote:
+    as_of: date
+    close: float
+    source: str
+
+
+@dataclass(frozen=True)
+class Split:
+    date: date
+    ratio: float
+
+
+@dataclass(frozen=True)
+class StatementRef:
+    role: str
+    name: str
+
+
+@dataclass(frozen=True)
+class MetricValue:
+    metric: str
+    period_type: str
+    fiscal_year: int
+    fiscal_quarter: int | None
+    value: float | None
+    inputs: tuple[str, ...]
+    inputs_not_reported: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class SegmentFigure:
+    concept: str
+    concept_label: str
+    dimensions: tuple[tuple[str, str, str], ...]
+    period: Period
+    value: float
+
+    @property
+    def member_labels(self) -> tuple[str, ...]:
+        return tuple(label for _, _, label in self.dimensions)
