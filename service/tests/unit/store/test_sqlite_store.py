@@ -8,6 +8,9 @@ import pytest
 
 from database_states import a_writer_holding_the_lock, kill_a_writer_mid_write
 from research_data.domain.records import (
+    Breakdown,
+    BreakdownFigure,
+    BreakdownMember,
     CheckResult,
     Company,
     Fact,
@@ -138,6 +141,9 @@ def test_quarters_view_holds_quarterly_and_ttm_rows_only(store):
     ("segments", lambda s, t: s.replace_segments(t, "acc-1", [SegmentFigure(
         "us-gaap:Revenues", "Revenues", (("axis", "member", "Member"),),
         Period(date(2025, 6, 1), date(2026, 5, 31)), 3.0)]), "segments"),
+    ("breakdown figures", lambda s, t: s.replace_breakdown_figures(
+        t, [BreakdownFigure("segments", "Converse", 1, 2026, date(2026, 5, 31), 1_174e6, 2.5, -3.0)]),
+     "breakdown_figures"),
 ])
 def test_replace_only_touches_its_own_ticker(store, table, write, read):
     write(store, "NKE")
@@ -206,6 +212,54 @@ def test_mappings_of_other_line_items_and_tickers_are_untouched(store):
     store.add_mapping("NKE", LineItemMapping("revenue", "d", None, None, "agent"))
     assert [m.expression for m in store.mappings("NKE")] == ["b", "d"]
     assert [m.expression for m in store.mappings("LULU")] == ["c"]
+
+
+def segments_breakdown(start, end, *names):
+    members = tuple(BreakdownMember(name, (f"nke:{name}Member",)) for name in names)
+    return Breakdown("segments", "revenue", members, start, end)
+
+
+def test_a_breakdown_round_trips_with_its_members_in_order(store):
+    breakdown = Breakdown("segments", "revenue", (
+        BreakdownMember("NIKE Brand", ("nke:NikeBrandMember",)),
+        BreakdownMember("Converse", ("nke:ConverseMember", "srt:ReportableSegmentsMember"))), 2024, None)
+    store.add_breakdown("NKE", breakdown)
+    assert store.breakdowns("NKE") == [breakdown]
+    [row] = store.rows("breakdowns", "NKE")
+    assert row["members"] == ('[{"name": "NIKE Brand", "tags": ["nke:NikeBrandMember"]}, '
+                              '{"name": "Converse", "tags": ["nke:ConverseMember", "srt:ReportableSegmentsMember"]}]')
+    assert (row["name"], row["line_item"], row["fiscal_year_from"], row["fiscal_year_to"]) == (
+        "segments", "revenue", 2024, None)
+
+
+def test_a_new_breakdown_trims_the_years_it_covers_from_one_of_the_same_name(store):
+    store.add_breakdown("NKE", segments_breakdown(None, None, "Old"))
+    store.add_breakdown("NKE", segments_breakdown(2022, 2024, "New"))
+    assert [(b.members[0].name, b.fiscal_year_from, b.fiscal_year_to) for b in store.breakdowns("NKE")] == [
+        ("Old", None, 2021), ("Old", 2025, None), ("New", 2022, 2024)]
+
+
+def test_breakdowns_of_other_names_and_tickers_are_untouched(store):
+    regions = Breakdown("regions", "revenue", (BreakdownMember("Europe", ("nke:EuropeMember",)),), None, None)
+    store.add_breakdown("NKE", regions)
+    store.add_breakdown("LULU", segments_breakdown(None, None, "Lulu"))
+    store.add_breakdown("NKE", segments_breakdown(None, None, "Old"))
+    store.add_breakdown("NKE", segments_breakdown(None, None, "New"))
+    assert store.breakdowns("NKE") == [regions, segments_breakdown(None, None, "New")]
+    assert store.breakdowns("LULU") == [segments_breakdown(None, None, "Lulu")]
+
+
+def test_breakdown_figures_are_read_by_breakdown_then_year_then_position(store):
+    store.replace_breakdown_figures("NKE", [
+        BreakdownFigure("segments", "Converse", 1, 2026, date(2026, 5, 31), 1_174e6, 2.5, None),
+        BreakdownFigure("segments", "NIKE Brand", 0, 2026, date(2026, 5, 31), 45_222e6, 97.5, 1.2),
+        BreakdownFigure("segments", "NIKE Brand", 0, 2025, date(2025, 5, 31), 44_700e6, 97.0, None),
+    ])
+    assert [(r["fiscal_year"], r["member"], r["period_end"], r["share_pct"], r["growth_pct"])
+            for r in store.rows("breakdown_figures", "NKE")] == [
+        (2025, "NIKE Brand", "2025-05-31", 97.0, None),
+        (2026, "NIKE Brand", "2026-05-31", 97.5, 1.2),
+        (2026, "Converse", "2026-05-31", 2.5, None)]
 
 
 def test_a_segment_figure_with_two_dimensions_round_trips(store):
@@ -419,6 +473,9 @@ def test_a_database_of_another_schema_version_is_refused(tmp_path, open_store):
                                         MetricValue("eps", "FY", 2026, None, 2.0, ())]),
     lambda s: s.replace_checks("NKE", [CheckResult("x", None, "pass", ""), CheckResult("x", None, "fail", "")]),
     lambda s: s.replace_facts("NKE", [*_facts()[:1], *_facts()[:1]]),
+    lambda s: s.replace_breakdown_figures("NKE", [
+        BreakdownFigure("segments", "Converse", 1, 2026, date(2026, 5, 31), 1.0, None, None),
+        BreakdownFigure("segments", "Converse", 1, 2026, date(2026, 5, 31), 2.0, None, None)]),
 ])
 def test_a_duplicate_period_row_violates_the_unique_index(store, write):
     with pytest.raises(sqlite3.IntegrityError):

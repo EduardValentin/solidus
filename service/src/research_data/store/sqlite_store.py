@@ -9,6 +9,9 @@ from pathlib import Path, PurePath
 
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import (
+    Breakdown,
+    BreakdownFigure,
+    BreakdownMember,
     CheckResult,
     Company,
     Fact,
@@ -46,6 +49,8 @@ _SOURCES = {
     "filed_statement": ("filed_row", ("ticker", "accession", "statement", "position", "period_end")),
     "mappings": ("mapping", ("id",)),
     "declarations": ("not_reported_declaration", ("ticker", "line_item", "fiscal_year_from", "fiscal_year_to")),
+    "breakdowns": ("breakdown", ("id",)),
+    "breakdown_figures": ("breakdown_figure", ("ticker", "breakdown", "fiscal_year", "position")),
     "checks": ("check_result", ("ticker", "name", "fiscal_year")),
     "insider_transactions": ("insider_transaction", ("ticker", "date", "insider", "code", "shares", "accession")),
     "documents": ("document", ("ticker", "path")),
@@ -147,6 +152,16 @@ def _order(*parts):
 
 def _insert(table: str, columns: Sequence[str]) -> str:
     return f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})"
+
+
+def _members_json(members: Sequence[BreakdownMember]) -> str:
+    return json.dumps([{"name": member.name, "tags": list(member.tags)} for member in members])
+
+
+def _breakdown(name: str, line_item: str, members: str, fiscal_year_from: int | None,
+               fiscal_year_to: int | None) -> Breakdown:
+    return Breakdown(name, line_item, tuple(BreakdownMember(member["name"], tuple(member["tags"]))
+                                            for member in json.loads(members)), fiscal_year_from, fiscal_year_to)
 
 
 def _readable(columns: Sequence[str], row: tuple) -> dict:
@@ -378,6 +393,33 @@ class SqliteStore:
                 "INSERT OR IGNORE INTO not_reported_declaration (ticker, line_item, fiscal_year_from, fiscal_year_to) "
                 "VALUES (?, ?, ?, ?)",
                 (ticker, declaration.line_item, declaration.fiscal_year_from, declaration.fiscal_year_to))
+
+    def breakdowns(self, ticker: str) -> list[Breakdown]:
+        cursor = self._connection.execute(
+            "SELECT name, line_item, members, fiscal_year_from, fiscal_year_to "
+            "FROM breakdown WHERE ticker = ? ORDER BY id", (ticker,))
+        return [_breakdown(*row) for row in cursor]
+
+    def add_breakdown(self, ticker: str, breakdown: Breakdown) -> None:
+        with self.transaction():
+            cursor = self._connection.execute(
+                "SELECT id, name, line_item, members, fiscal_year_from, fiscal_year_to "
+                "FROM breakdown WHERE ticker = ? AND name = ?", (ticker, breakdown.name))
+            overlapping = {row[0]: saved for row in cursor if (saved := _breakdown(*row[1:])).overlaps(breakdown)}
+            remains = [remain for saved in overlapping.values() for remain in saved.without_years_of(breakdown)]
+            self._connection.executemany("DELETE FROM breakdown WHERE id = ?", [(i,) for i in overlapping])
+            self._connection.executemany(
+                _insert("breakdown", ("ticker", "name", "line_item", "members", "fiscal_year_from", "fiscal_year_to")),
+                [(ticker, b.name, b.line_item, _members_json(b.members), b.fiscal_year_from, b.fiscal_year_to)
+                 for b in [*remains, breakdown]])
+
+    def replace_breakdown_figures(self, ticker: str, figures: Sequence[BreakdownFigure]) -> None:
+        ordered = sorted(figures, key=lambda f: _order(f.breakdown, f.fiscal_year, f.position))
+        self._replace("breakdown_figure", ticker, (
+            "breakdown", "member", "position", "fiscal_year", "period_end", "value", "share_pct", "growth_pct"), [
+            (ticker, f.breakdown, f.member, f.position, f.fiscal_year, _iso(f.period_end), f.value, f.share_pct,
+             f.growth_pct)
+            for f in ordered])
 
     def replace_insider_transactions(self, ticker: str, rows: Sequence[InsiderTransaction]) -> None:
         ordered = sorted(rows, key=lambda r: _order(r.date, r.insider, r.code, r.shares, r.price, r.accession))

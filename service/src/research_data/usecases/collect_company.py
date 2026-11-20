@@ -3,10 +3,17 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
 from contextlib import closing
 from dataclasses import asdict, dataclass, field, replace
-from datetime import datetime
+from datetime import date, datetime
+from operator import attrgetter
 
-from research_data.aggregate.annual import AnnualFacts
+from research_data.aggregate.annual import AnnualFacts, UnknownFiscalYear
 from research_data.aggregate.annual_values import AnnualValues
+from research_data.aggregate.breakdowns import (
+    BREAKDOWN_LINE_ITEMS,
+    AnnualReportSegments,
+    breakdown_figures,
+    reconciliation_failures,
+)
 from research_data.aggregate.checks import ITEM_AGREEMENT_PREFIX, apply_check_failures, run_checks
 from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
 from research_data.aggregate.claims import COVER_STATEMENT, NOT_REPORTED
@@ -26,6 +33,8 @@ from research_data.domain.errors import MalformedPayload
 from research_data.domain.expressions import concepts
 from research_data.domain.line_items import IDENTITIES, REGISTRY
 from research_data.domain.records import (
+    Breakdown,
+    BreakdownFigure,
     CheckResult,
     Company,
     Fact,
@@ -61,6 +70,7 @@ FOUND_STATUSES = ("resolved", "computed")
 GAP_STATUSES = ("mismatch", "unmapped")
 STATUS_SEVERITY = ("mismatch", "unmapped", NOT_REPORTED, "computed", "resolved")
 IDENTITY_NAMES = frozenset(identity.name for identity in IDENTITIES)
+BREAKDOWN_CHECK_PREFIX = "breakdown:"
 
 logger = logging.getLogger(__name__)
 
@@ -112,6 +122,14 @@ class CollectionFailed(Exception):
 class _Corrections:
     mappings: Sequence[LineItemMapping] = ()
     declarations: Sequence[NotReportedDeclaration] = ()
+    breakdowns: Sequence[Breakdown] = ()
+
+
+@dataclass(frozen=True)
+class _AppliedBreakdowns:
+    figures: list[BreakdownFigure]
+    failures: dict[str, dict[int, str]]
+    checks: list[CheckResult]
 
 
 @dataclass(frozen=True)
@@ -126,10 +144,15 @@ class DerivedCompany:
     values: list[LineItemValue]
     metrics: list[MetricValue]
     checks: list[CheckResult]
+    breakdown_figures: list[BreakdownFigure]
+    breakdown_failures: dict[str, dict[int, str]]
 
     @property
     def filed_by_year(self) -> dict[int, FiledStatements]:
         return _annual_statements(self.annual, self.parsed)
+
+    def segment_reports(self, line_item: str) -> list[AnnualReportSegments]:
+        return _segment_reports(self.annual, self.parsed, self.values, line_item)
 
     @property
     def stored_facts(self) -> list[Fact]:
@@ -160,16 +183,16 @@ def collect_company(context: ServiceContext, *, subject: str, ticker: str) -> Re
 
 def derive_company(
     context: ServiceContext, *, subject: str, ticker: str, extra_mappings: Sequence[LineItemMapping] = (),
-    extra_declarations: Sequence[NotReportedDeclaration] = (),
+    extra_declarations: Sequence[NotReportedDeclaration] = (), extra_breakdowns: Sequence[Breakdown] = (),
 ) -> DerivedCompany:
     subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
     return _derive_or_fail(context, subject, ticker, _Sources(context.now), _Corrections(
-        extra_mappings, extra_declarations))
+        extra_mappings, extra_declarations, extra_breakdowns))
 
 
 def write_derived(
     context: ServiceContext, subject: str, derived: DerivedCompany, *, save_mapping: LineItemMapping | None = None,
-    save_declaration: NotReportedDeclaration | None = None,
+    save_declaration: NotReportedDeclaration | None = None, save_breakdown: Breakdown | None = None,
 ) -> None:
     subject = ticker_symbol(subject)
     ticker = derived.company.ticker
@@ -179,6 +202,8 @@ def write_derived(
                 store.add_mapping(ticker, save_mapping)
             if save_declaration is not None:
                 store.add_declaration(ticker, save_declaration)
+            if save_breakdown is not None:
+                store.add_breakdown(ticker, save_breakdown)
             _write(store, derived, "subject" if ticker == subject else "peer", context.now())
         store.compact()
 
@@ -227,7 +252,11 @@ def _collect(
         sources.add(f"submissions page {page}")
     parsed, skipped = _parse_filings(sec, cik, _filings_to_read(annual, facts, filings), sources)
     saved = _saved_corrections(context, subject, ticker)
-    corrections = _Corrections(_with_extra(saved.mappings, extra.mappings), [*saved.declarations, *extra.declarations])
+    corrections = _Corrections(
+        _with_extra(saved.mappings, extra.mappings, attrgetter("line_item")),
+        [*saved.declarations, *extra.declarations],
+        _with_extra(saved.breakdowns, extra.breakdowns, attrgetter("name")),
+    )
     return _derive(company, filings, parsed, skipped, facts, annual, corrections)
 
 
@@ -235,15 +264,17 @@ def _saved_corrections(context: ServiceContext, subject: str, ticker: str) -> _C
     if not context.has_database(subject):
         return _Corrections()
     with closing(context.read_store(subject)) as store:
-        return _Corrections(store.mappings(ticker), store.declarations(ticker))
+        return _Corrections(store.mappings(ticker), store.declarations(ticker), store.breakdowns(ticker))
 
 
-def _with_extra(saved: Sequence[LineItemMapping], extra: Sequence[LineItemMapping]) -> list[LineItemMapping]:
+def _with_extra[T: (LineItemMapping, Breakdown)](
+    saved: Sequence[T], extra: Sequence[T], key: Callable[[T], str],
+) -> list[T]:
     kept = list(saved)
     for new in extra:
         kept = [
-            remain for mapping in kept
-            for remain in (mapping.without_years_of(new) if mapping.line_item == new.line_item else [mapping])
+            remain for old in kept
+            for remain in (old.without_years_of(new) if key(old) == key(new) else [old])
         ]
     return [*kept, *extra]
 
@@ -302,6 +333,57 @@ def _annual_statements(annual: AnnualFacts, parsed: dict[str, _ParsedFiling]) ->
     return {year: parsed[accession].statements for year, accession in accessions.items() if accession in parsed}
 
 
+def _prior_period_end(annual: AnnualFacts, fiscal_year: int) -> date | None:
+    try:
+        return annual.period_end(fiscal_year - 1)
+    except UnknownFiscalYear:
+        return None
+
+
+def _segment_reports(
+    annual: AnnualFacts, parsed: dict[str, _ParsedFiling], values: Sequence[LineItemValue], line_item: str,
+) -> list[AnnualReportSegments]:
+    found = {
+        v.fiscal_year: v for v in values
+        if v.period_type == "FY" and v.line_item == line_item and v.status in FOUND_STATUSES
+    }
+    reports = []
+    for year, accession in annual.annual_report_accessions().items():
+        if accession not in parsed:
+            continue
+        line = found.get(year)
+        reports.append(AnnualReportSegments(
+            fiscal_year=year,
+            period_end=annual.period_end(year),
+            prior_period_end=_prior_period_end(annual, year),
+            total=None if line is None else line.value,
+            concepts=frozenset(concepts(line.expression)) if line is not None and line.expression else frozenset(),
+            figures=parsed[accession].segments,
+        ))
+    return reports
+
+
+def _apply_breakdowns(
+    breakdowns: Sequence[Breakdown], reports_by_line_item: dict[str, list[AnnualReportSegments]],
+) -> _AppliedBreakdowns:
+    figures: list[BreakdownFigure] = []
+    failures: dict[str, dict[int, str]] = defaultdict(dict)
+    checks: list[CheckResult] = []
+    for breakdown in breakdowns:
+        reports = [r for r in reports_by_line_item[breakdown.line_item] if breakdown.years.covers(r.fiscal_year)]
+        computed = breakdown_figures(breakdown, reports)
+        failed = reconciliation_failures(breakdown, computed, reports)
+        if failed:
+            failures[breakdown.name].update(failed)
+        figures.extend(figure for figure in computed if figure.fiscal_year not in failed)
+        checks.extend(
+            CheckResult(f"{BREAKDOWN_CHECK_PREFIX}{breakdown.name}", report.fiscal_year,
+                        "fail" if report.fiscal_year in failed else "pass", failed.get(report.fiscal_year, ""))
+            for report in reports
+        )
+    return _AppliedBreakdowns(figures, dict(failures), checks)
+
+
 def _derive(
     company: Company,
     filings: Sequence[Filing],
@@ -336,6 +418,8 @@ def _derive(
         quarterly_reports=[filing.statements for filing in parsed.values() if filing.fiscal_year > latest_year])
     all_values = [*values, *with_absences([*quarters, *trailing], absences)]
     base_metrics = compute_metrics(all_values)
+    breakdowns = _apply_breakdowns(corrections.breakdowns, {
+        line_item: _segment_reports(annual, parsed, values, line_item) for line_item in BREAKDOWN_LINE_ITEMS})
     return DerivedCompany(
         company=company,
         filings=[filing for filing in filings if filing.accession in parsed or filing.accession in skipped],
@@ -346,7 +430,9 @@ def _derive(
         annual_values=annual_values,
         values=all_values,
         metrics=[*base_metrics, *growth_metrics(all_values, base_metrics)],
-        checks=checks,
+        checks=[*checks, *breakdowns.checks],
+        breakdown_figures=breakdowns.figures,
+        breakdown_failures=breakdowns.failures,
     )
 
 
@@ -365,6 +451,7 @@ def _write(store: SqliteStore, collection: DerivedCompany, role: str, collected_
         store.replace_values(ticker, collection.values)
         store.replace_metrics(ticker, collection.metrics)
         store.replace_checks(ticker, collection.checks)
+        store.replace_breakdown_figures(ticker, collection.breakdown_figures)
 
 
 def _line_item_statuses(annual_values: Sequence[LineItemValue]) -> list[LineItemStatus]:
@@ -398,6 +485,8 @@ def _figure_free(check: CheckResult) -> CheckResult:
         return replace(check, detail=f"{', '.join(names)} {verb} with the filed statement")
     if check.name in IDENTITY_NAMES:
         return replace(check, detail="does not add up")
+    if check.name.startswith(BREAKDOWN_CHECK_PREFIX):
+        return replace(check, detail="the members no longer add up to revenue")
     return check
 
 

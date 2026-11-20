@@ -16,6 +16,10 @@ TABLE_CONTENTS = (
     "filed_statement: statements as the company presented them",
     "mappings: saved sources for line items",
     "declarations: line items declared not reported with declare_not_reported, with the fiscal years each covers",
+    "breakdowns: saved breakdowns of revenue by segment, region, product or channel, with their members and the "
+    "fiscal years each covers",
+    "breakdown_figures: each breakdown member's amount, share of the total and growth against the prior year, "
+    "by fiscal year",
     "checks: results of the checks against the filed statements",
     "insider_transactions: insider buys and sells",
     "documents: the documents saved by collect_documents",

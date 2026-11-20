@@ -7,7 +7,7 @@ from contextlib import ExitStack
 from dataclasses import replace
 
 from database_states import a_writer_holding_the_lock, kill_a_writer_mid_write
-from research_data.domain.records import LineItemMapping
+from research_data.domain.records import Breakdown, BreakdownMember, LineItemMapping
 from research_data.store.sqlite_store import DatabaseBusy, SqliteStore
 from research_data.usecases import collect_company as collecting
 from research_data.usecases.collect_company import _receipt, _Sources, collect_company, derive_company
@@ -627,3 +627,20 @@ def test_growth_figures_reach_the_metrics_table(collected_mini):
     [row] = collected_mini.store("MINI").rows(
         "metrics", "MINI", metric="revenue_growth_pct", fiscal_year=2025, period_type="FY")
     assert row["value"] is not None
+
+
+def test_a_stored_breakdown_that_does_not_add_up_fails_a_check_the_receipt_states_without_figures(collected_mini):
+    collected_mini.store("MINI").add_breakdown("MINI", Breakdown(
+        "segments", "revenue", (BreakdownMember("North", ("mini:NorthMember",)),), 2025, None))
+    receipt = collect_company(collected_mini, subject="MINI", ticker="MINI")
+    assert check(receipt, "breakdown:segments", 2025).detail == "the members no longer add up to revenue"
+    assert receipt.status == "complete_with_gaps"
+    [stored] = collected_mini.store("MINI").rows("checks", "MINI", name="breakdown:segments")
+    assert (stored["status"], stored["detail"]) == ("fail", "members add up to 0 against revenue of 0 in 2025 (millions)")
+    assert collected_mini.store("MINI").rows("breakdown_figures", "MINI") == []
+
+
+def test_a_collection_without_a_stored_breakdown_stores_no_breakdown_figures(collected_mini):
+    derived = derive_company(collected_mini, subject="MINI", ticker="MINI")
+    assert derived.breakdown_figures == [] and derived.breakdown_failures == {}
+    assert not any(c.name.startswith("breakdown:") for c in derived.checks)

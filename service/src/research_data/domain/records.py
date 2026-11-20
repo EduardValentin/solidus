@@ -221,6 +221,17 @@ class Breakdown:
     fiscal_year_from: int | None
     fiscal_year_to: int | None
 
+    @property
+    def years(self) -> YearRange:
+        return YearRange(self.fiscal_year_from, self.fiscal_year_to)
+
+    def overlaps(self, other: "Breakdown") -> bool:
+        return self.years.overlaps(other.years)
+
+    def without_years_of(self, other: "Breakdown") -> list["Breakdown"]:
+        return [replace(self, fiscal_year_from=r.start, fiscal_year_to=r.end)
+                for r in self.years.without(other.years)]
+
 
 @dataclass(frozen=True)
 class BreakdownFigure:

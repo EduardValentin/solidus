@@ -84,6 +84,28 @@ CREATE TABLE IF NOT EXISTS not_reported_declaration (
     fiscal_year_to INTEGER
 );
 
+CREATE TABLE IF NOT EXISTS breakdown (
+    id INTEGER PRIMARY KEY,
+    ticker TEXT NOT NULL,
+    name TEXT NOT NULL,
+    line_item TEXT NOT NULL,
+    members TEXT NOT NULL,
+    fiscal_year_from INTEGER,
+    fiscal_year_to INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS breakdown_figure (
+    ticker TEXT NOT NULL,
+    breakdown TEXT NOT NULL,
+    member TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    fiscal_year INTEGER NOT NULL,
+    period_end TEXT NOT NULL,
+    value REAL,
+    share_pct REAL,
+    growth_pct REAL
+);
+
 CREATE TABLE IF NOT EXISTS line_item_value (
     ticker TEXT NOT NULL,
     line_item TEXT NOT NULL,
@@ -173,6 +195,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS line_item_value_key
 
 CREATE UNIQUE INDEX IF NOT EXISTS metric_value_key
     ON metric_value (ticker, metric, period_type, fiscal_year, COALESCE(fiscal_quarter, 0));
+
+CREATE UNIQUE INDEX IF NOT EXISTS breakdown_figure_key
+    ON breakdown_figure (ticker, breakdown, member, fiscal_year);
 
 CREATE UNIQUE INDEX IF NOT EXISTS check_result_key
     ON check_result (ticker, name, COALESCE(fiscal_year, 0));
