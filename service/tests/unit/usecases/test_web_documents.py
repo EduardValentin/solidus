@@ -43,11 +43,18 @@ def test_a_page_is_saved_as_text_and_the_answer_holds_no_text(context_mini):
         "url": SAVED_URL, "saved_at": SAVED_AT}]
 
 
-def test_a_plain_text_page_is_saved_as_text(context_mini):
-    publish(context_mini, CALL_TEXT.encode(), "text/plain")
+def test_a_plain_text_page_is_saved_as_its_lines(context_mini):
+    lines = [f"Speaker {n}: {SENTENCE} <not a tag> & more" for n in range(3)]
+    publish(context_mini, "\r\n".join(lines).encode("utf-8"), "text/plain; charset=utf-8")
+    assert save(context_mini) == {"saved": True, "reason": None, "path": PATH, "words": 66}
+    assert (context_mini.workspace / PATH).read_text(encoding="utf-8").splitlines() == lines
+
+
+def test_a_plain_text_page_is_read_in_its_declared_character_set(context_mini):
+    text = "\n".join([f"Caf\u00e9 line {n}: {SENTENCE}" for n in range(4)])
+    publish(context_mini, text.encode("latin-1"), "text/plain; charset=ISO-8859-1")
     assert save(context_mini)["saved"] is True
-    assert " ".join((context_mini.workspace / PATH).read_text(encoding="utf-8").split()) == " ".join(
-        CALL_TEXT.split())
+    assert (context_mini.workspace / PATH).read_text(encoding="utf-8") == text
 
 
 @pytest.mark.parametrize("content_type", ["application/pdf", "application/octet-stream"])

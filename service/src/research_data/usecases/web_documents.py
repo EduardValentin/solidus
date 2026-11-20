@@ -14,7 +14,9 @@ MINIMUM_WORDS = 50
 PLAIN_FILE_NAME = re.compile(r"[A-Za-z0-9.\-]+")
 PDF_TYPE = "application/pdf"
 PDF_SIGNATURE = b"%PDF"
-TEXT_TYPES = frozenset({"text/html", "application/xhtml+xml", "text/plain"})
+HTML_TYPES = frozenset({"text/html", "application/xhtml+xml"})
+PLAIN_TEXT_TYPE = "text/plain"
+DEFAULT_CHARSET = "utf-8"
 _TEXT_ARGUMENTS = ("subject", "ticker", "url", "name")
 
 
@@ -60,12 +62,30 @@ def _check_text(arguments: dict) -> None:
 
 
 def _text_of(page: WebPage) -> str:
-    media_type = page.content_type.split(";")[0].strip().lower()
+    media_type, *parameters = (part.strip() for part in page.content_type.split(";"))
+    media_type = media_type.lower()
     if media_type == PDF_TYPE or page.content.startswith(PDF_SIGNATURE):
         try:
             return pdf_to_text(page.content)
         except MalformedPayload as error:
             raise _Refused(str(error)) from None
-    if media_type in TEXT_TYPES:
+    if media_type in HTML_TYPES:
         return html_to_text(page.content)
+    if media_type == PLAIN_TEXT_TYPE:
+        return "\n".join(_decoded(page.content, _charset(parameters)).splitlines())
     raise _Refused("the page is not text or a PDF")
+
+
+def _charset(parameters: list[str]) -> str:
+    for parameter in parameters:
+        name, _, value = parameter.partition("=")
+        if name.strip().lower() == "charset" and value.strip(' "'):
+            return value.strip(' "')
+    return DEFAULT_CHARSET
+
+
+def _decoded(content: bytes, charset: str) -> str:
+    try:
+        return content.decode(charset, errors="replace")
+    except LookupError:
+        return content.decode(DEFAULT_CHARSET, errors="replace")

@@ -3,6 +3,8 @@ import socket
 import pytest
 import requests
 import responses
+import urllib3.connection
+import urllib3.util.connection
 
 from research_data.fetch import web_source
 from research_data.fetch.web_source import HttpWebSource, WebPage, WebUnavailable
@@ -145,3 +147,98 @@ def test_a_failed_request_gives_a_plain_reason(source, answer, reason):
     with pytest.raises(WebUnavailable) as refusal:
         source.fetch(URL)
     assert str(refusal.value) == reason
+
+
+class RebindingResolver:
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, host):
+        self.calls.append(host)
+        return ["93.184.216.34"] if len(self.calls) == 1 else ["127.0.0.1"]
+
+
+@pytest.fixture
+def connections(monkeypatch):
+    dialled, tls_names, sockets = [], [], []
+
+    def create_connection(address, *args, **kwargs):
+        dialled.append(address)
+        sockets.extend(socket.socketpair())
+        return sockets[-2]
+
+    def ssl_wrap_socket(sock, *args, server_hostname=None, **kwargs):
+        tls_names.append(server_hostname)
+        sock.close()
+        raise OSError("no network in unit tests")
+
+    monkeypatch.setattr(urllib3.util.connection, "create_connection", create_connection)
+    monkeypatch.setattr(urllib3.connection, "ssl_wrap_socket", ssl_wrap_socket)
+    yield dialled, tls_names
+    for end in sockets:
+        end.close()
+
+
+def test_the_connection_goes_to_the_address_that_was_checked_and_tls_keeps_the_host_name(connections):
+    dialled, tls_names = connections
+    responses.add_passthru("https://rebind.example.com")
+    resolver = RebindingResolver()
+    with pytest.raises(WebUnavailable, match="the site could not be reached"):
+        HttpWebSource(resolver).fetch("https://rebind.example.com/q4-call")
+    assert dialled == [("93.184.216.34", 443)]
+    assert tls_names == ["rebind.example.com"]
+    assert resolver.calls == ["rebind.example.com"]
+
+
+
+def test_a_plain_http_request_names_the_host_while_going_to_the_checked_address(monkeypatch):
+    service_end, site_end = socket.socketpair()
+    site_end.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: %d\r\n\r\n%s" % (
+        len(PAGE), PAGE))
+    dialled = []
+
+    def create_connection(address, *args, **kwargs):
+        dialled.append(address)
+        return service_end
+
+    monkeypatch.setattr(urllib3.util.connection, "create_connection", create_connection)
+    responses.add_passthru("http://rebind.example.com")
+    page = HttpWebSource(RebindingResolver()).fetch("http://rebind.example.com/q4-call")
+    with site_end, service_end:
+        request = site_end.recv(65536)
+    assert page == WebPage("http://rebind.example.com/q4-call", "text/html", PAGE)
+    assert dialled == [("93.184.216.34", 80)]
+    assert b"\r\nHost: rebind.example.com\r\n" in request
+
+class SteppingClock:
+    def __init__(self, step):
+        self.now = 0.0
+        self.step = step
+
+    def __call__(self):
+        self.now += self.step
+        return self.now
+
+
+def test_a_body_that_trickles_past_the_overall_limit_is_refused():
+    responses.get(URL, body=b"x" * (web_source.CHUNK_BYTES * 4))
+    with pytest.raises(WebUnavailable) as refusal:
+        HttpWebSource(resolve, clock=SteppingClock(web_source.TOTAL_SECONDS / 3)).fetch(URL)
+    assert str(refusal.value) == "the page took too long to answer"
+
+
+def test_redirects_count_toward_the_overall_limit():
+    for hop in range(5):
+        responses.get(f"{URL}/{hop}", status=302, headers={"Location": f"{URL}/{hop + 1}"})
+    responses.get(f"{URL}/5", body=PAGE)
+    with pytest.raises(WebUnavailable, match="the page took too long to answer"):
+        HttpWebSource(resolve, clock=SteppingClock(web_source.TOTAL_SECONDS / 4)).fetch(f"{URL}/0")
+    assert len(responses.calls) < 6
+
+
+def test_each_request_waits_no_longer_than_the_time_left():
+    responses.get(URL, body=PAGE)
+    started, later = 0.0, web_source.TOTAL_SECONDS - 10
+    times = iter([started, later])
+    HttpWebSource(resolve, clock=lambda: next(times, later)).fetch(URL)
+    assert responses.calls[0].request.req_kwargs["timeout"] == 10
