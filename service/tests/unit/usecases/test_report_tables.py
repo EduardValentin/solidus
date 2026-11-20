@@ -358,3 +358,34 @@ def test_a_built_table_that_reads_as_a_marker_cannot_break_the_check(collected_m
 
     assert answer["findings"] == [
         {"line": 5, "text": "income_statement", "problem": "the table is out of date"}]
+
+
+def record_eps(context, value: float) -> None:
+    with closing(context.store("MINI")) as store:
+        store.add_text_figure("MINI", TextFigure("diluted eps", "FY2025", value, "USD per share",
+                                                 "tickers/MINI/.raw/documents/MINI/release.txt", "a passage"))
+
+
+def test_plain_dollars_in_a_sentence_not_about_per_share_amounts_are_not_backed_by_eps(collected_mini, mini_report):
+    report = placed_report(collected_mini, mini_report, "Revenue was $46.4.")
+    record_eps(collected_mini, 46.4)
+
+    answer = check_report(collected_mini, subject="MINI", report=report)
+
+    assert answer["findings"] == [
+        {"line": 3, "text": "$46.4", "problem": "not in a built table and not recorded from text"}]
+
+
+def test_plain_dollars_in_a_sentence_about_per_share_amounts_are_backed_by_eps(collected_mini, mini_report):
+    report = placed_report(collected_mini, mini_report, "Diluted EPS was $46.4.")
+    record_eps(collected_mini, 46.4)
+
+    assert check_report(collected_mini, subject="MINI", report=report)["status"] == "pass"
+
+
+def test_a_row_under_an_earnings_per_share_header_is_backed_by_eps(collected_mini, mini_report):
+    report = placed_report(collected_mini, mini_report,
+                           "| Year | Earnings per share |\n| --- | --- |\n| FY2025 | $46.4 |")
+    record_eps(collected_mini, 46.4)
+
+    assert check_report(collected_mini, subject="MINI", report=report)["status"] == "pass"
