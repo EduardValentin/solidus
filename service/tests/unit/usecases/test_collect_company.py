@@ -2,9 +2,13 @@ import json
 import logging
 import shutil
 from collections import Counter
+from contextlib import ExitStack
 from dataclasses import replace
 
+from database_states import a_writer_holding_the_lock, kill_a_writer_mid_write
 from research_data.domain.records import LineItemMapping
+from research_data.store.sqlite_store import DatabaseBusy
+from research_data.usecases import collect_company as collecting
 from research_data.usecases.collect_company import _receipt, _Sources, collect_company, derive_company
 
 MINI_ACCESSION = "0000000000-26-000001"
@@ -385,3 +389,30 @@ def test_a_not_reported_line_is_not_a_gap_in_the_receipt(collected_mini):
     )
     assert any(v.status == "not_reported" for v in without_gaps.values)
     assert _receipt(without_gaps, _Sources(collected_mini.now)).status == "complete"
+
+
+def test_collection_succeeds_after_a_writer_was_killed(collected_mini):
+    journal = kill_a_writer_mid_write(collected_mini.database_path("MINI"))
+    assert journal.exists()
+    assert collect_company(collected_mini, subject="MINI", ticker="MINI").status == "complete_with_gaps"
+    assert not journal.exists()
+
+
+def test_a_busy_database_is_a_failed_receipt_with_a_plain_reason(collected_mini, short_lock_timeout):
+    with a_writer_holding_the_lock(collected_mini.database_path("MINI")):
+        receipt = collect_company(collected_mini, subject="MINI", ticker="MINI")
+    assert (receipt.status, receipt.reason) == ("failed", str(DatabaseBusy()))
+
+
+def test_a_database_busy_at_the_write_is_a_failed_receipt_with_a_plain_reason(
+        collected_mini, short_lock_timeout, monkeypatch):
+    derive = collecting._derive_or_fail
+    with ExitStack() as lock:
+        def derive_then_lock(*arguments):
+            derived = derive(*arguments)
+            lock.enter_context(a_writer_holding_the_lock(collected_mini.database_path("MINI")))
+            return derived
+
+        monkeypatch.setattr(collecting, "_derive_or_fail", derive_then_lock)
+        receipt = collect_company(collected_mini, subject="MINI", ticker="MINI")
+    assert (receipt.status, receipt.reason) == ("failed", str(DatabaseBusy()))

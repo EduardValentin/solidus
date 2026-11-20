@@ -44,7 +44,7 @@ from research_data.parse.sec_json import (
 )
 from research_data.parse.xbrl_instance import parse_instance
 from research_data.parse.xbrl_linkbases import parse_calculation, parse_label_roles, parse_labels, parse_presentation
-from research_data.store.sqlite_store import SchemaMismatch, SqliteStore
+from research_data.store.sqlite_store import DatabaseBusy, SchemaMismatch, SqliteStore
 from research_data.usecases.context import ServiceContext
 
 QUARTERLY_REPORT_FORM = "10-Q"
@@ -141,7 +141,7 @@ def collect_company(context: ServiceContext, *, subject: str, ticker: str) -> Re
     try:
         collection = _derive_or_fail(context, subject, ticker, sources, _Corrections())
         write_derived(context, subject, collection)
-    except (CollectionFailed, SchemaMismatch) as failure:
+    except (CollectionFailed, SchemaMismatch, DatabaseBusy) as failure:
         return _failed(sources, str(failure))
     return _receipt(collection, sources)
 
@@ -178,7 +178,7 @@ def _derive_or_fail(
         collection = _collect(context, subject, ticker, sources, extra)
     except UnknownTicker as error:
         raise CollectionFailed(f"{ticker} is not a ticker the SEC lists") from error
-    except (SecUnavailable, MalformedPayload, SchemaMismatch) as error:
+    except (SecUnavailable, MalformedPayload, SchemaMismatch, DatabaseBusy) as error:
         raise CollectionFailed(str(error)) from error
     except Exception as error:
         logger.exception("collecting %s failed", ticker)
@@ -220,7 +220,7 @@ def _collect(
 
 
 def _saved_corrections(context: ServiceContext, subject: str, ticker: str) -> _Corrections:
-    if not context.database_path(subject).exists():
+    if not context.has_database(subject):
         return _Corrections()
     with closing(context.read_store(subject)) as store:
         return _Corrections(store.mappings(ticker), store.declarations(ticker))

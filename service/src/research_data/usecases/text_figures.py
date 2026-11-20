@@ -7,6 +7,7 @@ from pathlib import Path
 
 from research_data.domain.records import TextFigure
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
+from research_data.store.sqlite_store import DatabaseBusy
 from research_data.usecases.context import ServiceContext
 
 SCALES = {"units": 1, "thousands": 1_000, "millions": 1_000_000, "billions": 1_000_000_000}
@@ -85,8 +86,12 @@ def record_text_figure(context: ServiceContext, *, subject: str, ticker: str, na
     except (InvalidTicker, _Refused) as refusal:
         return {"stored": False, "reason": str(refusal), "value": None}
     value = float(number.value * SCALES[scale])
-    with closing(context.store(subject)) as store:
-        store.add_text_figure(ticker, TextFigure(name, period, value, unit, stored_path, passage))
+    try:
+        with closing(context.store(subject)) as store:
+            store.add_text_figure(ticker, TextFigure(name, period, value, unit, stored_path, passage))
+            store.compact()
+    except DatabaseBusy as error:
+        return {"stored": False, "reason": str(error), "value": None}
     return {"stored": True, "reason": None, "value": value}
 
 

@@ -14,6 +14,7 @@ from research_data.domain.expressions import ExpressionError, concepts
 from research_data.domain.line_items import IDENTITIES, REGISTRY, Identity, LineItem
 from research_data.domain.records import LineItemMapping, LineItemValue
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
+from research_data.store.sqlite_store import DatabaseBusy
 from research_data.usecases.collect_company import CollectionFailed, DerivedCompany, derive_company, write_derived
 from research_data.usecases.context import ServiceContext
 
@@ -123,6 +124,8 @@ def propose_mapping(
             return _rejected(reasons, simulation.labels)
     try:
         write_derived(context, subject, derived, save_mapping=mapping)
+    except DatabaseBusy as error:
+        return _rejected([str(error)], simulation.labels)
     except Exception as error:
         return _rejected([f"could not store the mapping: {type(error).__name__}: {error}"], simulation.labels)
     return ProposalResult(True, [], simulation.proposed_values, simulation.labels)

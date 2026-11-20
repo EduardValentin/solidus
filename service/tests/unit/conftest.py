@@ -196,3 +196,8 @@ def context_nike(tmp_path) -> ServiceContext:
 def collected_mini(context_mini) -> ServiceContext:
     collect_company(context_mini, subject="MINI", ticker="MINI")
     return context_mini
+
+
+@pytest.fixture
+def short_lock_timeout(monkeypatch):
+    monkeypatch.setattr("research_data.store.sqlite_store.LOCK_TIMEOUT_SECONDS", 0.01)

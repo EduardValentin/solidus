@@ -5,6 +5,8 @@ import time
 from datetime import timedelta
 from pathlib import Path
 
+CACHE_FILE_MODE = 0o644
+
 
 class RawCache:
     def __init__(self, root: Path) -> None:
@@ -23,9 +25,11 @@ class RawCache:
 
     def put(self, key: str, body: bytes) -> None:
         self._root.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(dir=self._root, delete=False) as partial:
-            partial.write(body)
+        partial = tempfile.NamedTemporaryFile(dir=self._root, delete=False)
         try:
+            with partial:
+                partial.write(body)
+            os.chmod(partial.name, CACHE_FILE_MODE)
             os.replace(partial.name, self.path_for(key))
         except BaseException:
             os.unlink(partial.name)

@@ -1,10 +1,14 @@
 import json
 import logging
 import shutil
+import sqlite3
+from contextlib import closing
 
 import pytest
 
+from database_states import free_pages, leave_free_pages
 from fakes import edit_recent_filings
+from research_data.store.sqlite_store import SCHEMA_VERSION, SqliteStore
 from research_data.usecases.documents import collect_documents
 
 DOCUMENTS = "tickers/MINI/.raw/documents/MINI"
@@ -240,3 +244,21 @@ def test_two_results_filings_of_one_date_are_both_kept(context_with_filings, min
     releases = [w["path"] for w in receipt.written if w["kind"] == "press_release"]
     assert sorted(releases) == [f"{DOCUMENTS}/press-release-2025-12-31-{EXTRA_ACCESSION}.md",
                                 f"{DOCUMENTS}/press-release-2025-12-31.md"]
+
+
+def test_a_schema_mismatch_leaves_no_document_files(context_with_filings):
+    path = context_with_filings.database_path("MINI")
+    SqliteStore(path).close()
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("UPDATE schema_version SET version = ?", (SCHEMA_VERSION + 1,))
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
+    assert receipt.status == "failed" and receipt.reason.startswith("this database was written with schema version")
+    assert not context_with_filings.documents_dir("MINI", "MINI").exists()
+
+
+def test_the_file_is_compact_after_the_write(context_with_filings):
+    path = context_with_filings.database_path("MINI")
+    SqliteStore(path).close()
+    leave_free_pages(path)
+    assert collect_documents(context_with_filings, subject="MINI", ticker="MINI").status == "complete"
+    assert free_pages(path) == 0

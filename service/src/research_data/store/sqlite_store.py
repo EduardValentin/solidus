@@ -1,7 +1,7 @@
 import json
 import sqlite3
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import date, datetime
 from importlib import resources
 from pathlib import Path
@@ -26,6 +26,8 @@ from research_data.domain.records import (
 )
 
 SCHEMA_VERSION = 1
+LOCK_TIMEOUT_SECONDS = 5.0
+PRIMARY_RESULT_CODE = 0xFF
 LABEL_SEPARATOR = " | "
 BOOLEAN_COLUMNS = frozenset({"is_total", "negated", "open_market"})
 
@@ -64,6 +66,40 @@ class UnknownColumn(ValueError):
     pass
 
 
+class DatabaseBusy(Exception):
+    def __init__(self) -> None:
+        super().__init__("another operation is writing to this database; try again shortly")
+
+
+@contextmanager
+def _busy_raised_as_database_busy() -> Iterator[None]:
+    try:
+        yield
+    except sqlite3.OperationalError as error:
+        if getattr(error, "sqlite_errorcode", 0) & PRIMARY_RESULT_CODE == sqlite3.SQLITE_BUSY:
+            raise DatabaseBusy() from error
+        raise
+
+
+class _Connection(sqlite3.Connection):
+    def execute(self, sql: str, parameters=(), /) -> sqlite3.Cursor:
+        with _busy_raised_as_database_busy():
+            return super().execute(sql, parameters)
+
+    def executemany(self, sql: str, parameters, /) -> sqlite3.Cursor:
+        with _busy_raised_as_database_busy():
+            return super().executemany(sql, parameters)
+
+
+def _connect(database: str, *, uri: bool = False) -> sqlite3.Connection:
+    return sqlite3.connect(database, timeout=LOCK_TIMEOUT_SECONDS, isolation_level=None, factory=_Connection, uri=uri)
+
+
+def _roll_back_a_killed_writer(uri: str) -> None:
+    with closing(_connect(f"{uri}?mode=rw", uri=True)) as connection:
+        connection.execute("SELECT count(*) FROM sqlite_master")
+
+
 def check_table(table: str) -> None:
     if table not in _SOURCES:
         raise UnknownTable(f"{table} is not a table; use one of {', '.join(TABLES)}")
@@ -94,23 +130,36 @@ def _readable(columns: Sequence[str], row: tuple) -> dict:
 
 class SqliteStore:
     def __init__(self, path: Path):
-        is_new = not path.exists()
         path.parent.mkdir(parents=True, exist_ok=True)
-        self._connection = sqlite3.connect(path, isolation_level=None)
-        self._connection.execute("PRAGMA journal_mode=DELETE")
+        self._connection = _connect(str(path))
         self._depth = 0
-        if is_new:
-            self._create_schema()
-        else:
-            self._check_schema_version()
+        try:
+            self._connection.execute("PRAGMA journal_mode=DELETE")
+            if self._is_empty():
+                self._create_schema()
+            else:
+                self._check_schema_version()
+        except DatabaseBusy:
+            self.close()
+            raise
 
     @classmethod
     def read_only(cls, path: Path) -> "SqliteStore":
+        uri = path.resolve().as_uri()
+        _roll_back_a_killed_writer(uri)
         store = cls.__new__(cls)
-        store._connection = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, isolation_level=None)
+        store._connection = _connect(f"{uri}?mode=ro", uri=True)
         store._depth = 0
-        store._check_schema_version()
+        try:
+            store._check_schema_version()
+        except DatabaseBusy:
+            store.close()
+            raise
         return store
+
+    def _is_empty(self) -> bool:
+        [(tables,)] = self._connection.execute("SELECT count(*) FROM sqlite_master").fetchall()
+        return tables == 0
 
     def _create_schema(self) -> None:
         schema = resources.files("research_data.store").joinpath("schema.sql").read_text()

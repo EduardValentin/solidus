@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from mcp import Client
 
+from database_states import a_writer_holding_the_lock
 from research_data.__main__ import main
 from research_data.config import PLACEHOLDER_USER_AGENT
 from research_data.interfaces.http_api import build_app
@@ -439,3 +440,10 @@ def test_a_database_of_another_schema_version_is_a_409_that_says_so(collected_mi
     assert response.status_code == 409
     assert response.json() == {"error": "this database was written with schema version 99; "
                                         "this service uses version 1"}
+
+
+def test_a_busy_database_answers_503(collected_mini, collected_client, short_lock_timeout):
+    with a_writer_holding_the_lock(collected_mini.database_path("MINI")):
+        response = collected_client.get("/subjects/MINI/tables/income_statement")
+    assert response.status_code == 503
+    assert response.json() == {"error": "another operation is writing to this database; try again shortly"}

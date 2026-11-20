@@ -2,6 +2,8 @@ from contextlib import closing
 
 import pytest
 
+from database_states import free_pages, leave_free_pages
+from research_data.store.sqlite_store import SqliteStore
 from research_data.usecases import text_figures
 from research_data.usecases.text_figures import SCALES, record_text_figure
 
@@ -535,3 +537,11 @@ def test_only_currency_codes_count_as_a_spaced_currency_prefix(context_with_docu
     assert per_share("(0.14)", "Loss was (CAD $0.14) overall.")["value"] == -0.14
     assert record(context_with_document, name="fee", number_as_written="5", scale="units",
                   passage="\u2013 A $5 fee applies to each order")["value"] == 5.0
+
+
+def test_the_file_is_compact_after_the_write(context_with_document):
+    path = context_with_document.database_path("NKE")
+    SqliteStore(path).close()
+    leave_free_pages(path)
+    assert record(context_with_document)["stored"] is True
+    assert free_pages(path) == 0

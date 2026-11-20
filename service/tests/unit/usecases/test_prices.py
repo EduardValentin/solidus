@@ -4,9 +4,11 @@ from datetime import date
 
 import pytest
 
+from database_states import free_pages, leave_free_pages
 from fakes import FakePriceSource
 from research_data.domain.records import Split
 from research_data.fetch.price_source import PriceUnavailable
+from research_data.store.sqlite_store import SqliteStore
 from research_data.usecases.prices import collect_price
 
 
@@ -78,3 +80,11 @@ def test_an_empty_split_history_keeps_the_stored_splits(context_with_fake_prices
     assert collect_price(context, subject="NKE", ticker="NKE")["status"] == "complete"
     assert len(stored(context, "splits")) == 2
     assert stored(context, "price")[0]["close"] == 150.0
+
+
+def test_the_file_is_compact_after_the_write(context_with_fake_prices):
+    path = context_with_fake_prices.database_path("NKE")
+    SqliteStore(path).close()
+    leave_free_pages(path)
+    assert collect_price(context_with_fake_prices, subject="NKE", ticker="NKE")["status"] == "complete"
+    assert free_pages(path) == 0

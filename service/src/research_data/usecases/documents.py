@@ -24,7 +24,7 @@ from research_data.parse.sec_json import (
     parse_filings,
     parse_reported_fiscal_years,
 )
-from research_data.store.sqlite_store import SchemaMismatch
+from research_data.store.sqlite_store import DatabaseBusy, SchemaMismatch
 from research_data.usecases.context import ServiceContext
 
 ANNUAL_REPORT_FORM = "10-K"
@@ -60,6 +60,7 @@ class _Document:
     accession: str
     period_end: date | None
     path: str
+    content: str
 
 
 @dataclass
@@ -85,7 +86,7 @@ def collect_documents(context: ServiceContext, *, subject: str, ticker: str) -> 
         return _failed(f"internal error: {type(error).__name__}: {error}")
     try:
         _store(context, subject, ticker, collected)
-    except SchemaMismatch as error:
+    except (SchemaMismatch, DatabaseBusy) as error:
         return _failed(str(error))
     return DocumentReceipt(
         status="complete_with_gaps" if collected.missing else "complete",
@@ -103,10 +104,16 @@ def _failed(reason: str) -> DocumentReceipt:
 
 
 def _store(context: ServiceContext, subject: str, ticker: str, collected: _Collected) -> None:
-    with closing(context.store(subject)) as store, store.transaction():
+    with closing(context.store(subject)) as store:
         for document in collected.documents:
-            store.add_document(ticker, document.kind, document.accession, document.period_end, document.path)
-        store.replace_insider_transactions(ticker, collected.transactions)
+            path = context.workspace / document.path
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(document.content, encoding="utf-8")
+        with store.transaction():
+            for document in collected.documents:
+                store.add_document(ticker, document.kind, document.accession, document.period_end, document.path)
+            store.replace_insider_transactions(ticker, collected.transactions)
+        store.compact()
 
 
 def _years_before(day: date, years: int) -> date:
@@ -248,8 +255,5 @@ class _Collector:
         return self._sec.filing_file(self._cik, filing.accession, name)
 
     def _write(self, kind: str, filing: Filing, period_end: date | None, name: str, content: str) -> None:
-        path = self._folder / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content, encoding="utf-8")
-        relative = path.relative_to(self._context.workspace).as_posix()
-        self._collected.documents.append(_Document(kind, filing.accession, period_end, relative))
+        relative = (self._folder / name).relative_to(self._context.workspace).as_posix()
+        self._collected.documents.append(_Document(kind, filing.accession, period_end, relative, content))

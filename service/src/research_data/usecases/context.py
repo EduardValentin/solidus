@@ -21,6 +21,10 @@ class ServiceContext:
         symbol = ticker_symbol(subject)
         return self.workspace / "tickers" / symbol / f"{symbol}.sqlite"
 
+    def has_database(self, subject: str) -> bool:
+        path = self.database_path(subject)
+        return path.exists() and path.stat().st_size > 0
+
     def store(self, subject: str) -> SqliteStore:
         return SqliteStore(self.database_path(subject))
 

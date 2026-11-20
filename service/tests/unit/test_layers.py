@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 PACKAGE = Path(__file__).parents[2] / "src" / "research_data"
-STORE_ERRORS = frozenset({"UnknownTable", "UnknownColumn", "SchemaMismatch"})
+STORE_ERRORS = frozenset({"UnknownTable", "UnknownColumn", "SchemaMismatch", "DatabaseBusy"})
 ALLOWED = {
     "domain": {"domain"},
     "fetch": {"domain", "fetch", "config"},

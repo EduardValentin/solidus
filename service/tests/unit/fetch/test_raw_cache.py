@@ -1,5 +1,6 @@
 import hashlib
 import os
+import stat
 import time
 from datetime import timedelta
 
@@ -43,3 +44,16 @@ def test_an_interrupted_write_leaves_the_previous_entry_and_no_partial_file(cach
         cache.put("k", b"new")
     assert cache.get("k", None) == b"old"
     assert [path.name for path in cache.path_for("k").parent.iterdir()] == [cache.path_for("k").name]
+
+
+def test_a_failed_write_leaves_no_temporary_file(cache):
+    cache.put("k", b"old")
+    with pytest.raises(TypeError):
+        cache.put("k", "text is not bytes")
+    assert cache.get("k", None) == b"old"
+    assert [path.name for path in cache.path_for("k").parent.iterdir()] == [cache.path_for("k").name]
+
+
+def test_cache_files_are_readable_by_others(cache):
+    cache.put("k", b"body")
+    assert stat.S_IMODE(cache.path_for("k").stat().st_mode) == 0o644

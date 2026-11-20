@@ -1,7 +1,10 @@
+import sqlite3
+from contextlib import closing
+
 import pytest
 
 from research_data.domain.records import LineItemMapping
-from research_data.store.sqlite_store import UnknownColumn, UnknownTable
+from research_data.store.sqlite_store import SqliteStore, UnknownColumn, UnknownTable
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.read import read_data, read_page, read_statement_as_filed
 
@@ -95,3 +98,36 @@ def test_reads_leave_the_database_file_byte_for_byte_unchanged(collected_mini):
     read_page(collected_mini, subject="MINI", table="quarters")
     read_statement_as_filed(collected_mini, subject="MINI", ticker="MINI", statement="balance", fiscal_year=2025)
     assert path.read_bytes() == before
+
+
+def test_an_empty_database_file_reads_as_not_collected(context_mini):
+    path = context_mini.database_path("MINI")
+    path.parent.mkdir(parents=True)
+    path.touch()
+    assert read_data(context_mini, subject="MINI", table="income_statement") == []
+    assert read_statement_as_filed(context_mini, subject="MINI", ticker="MINI", statement="income",
+                                   fiscal_year=2025) == []
+    assert path.read_bytes() == b""
+
+
+def test_a_statement_read_sees_one_state_of_the_database(collected_mini, monkeypatch):
+    path = collected_mini.database_path("MINI")
+    rows = SqliteStore.rows
+    writes = []
+
+    def rows_then_a_concurrent_write(store, *arguments, **filters):
+        found = rows(store, *arguments, **filters)
+        if not writes:
+            with closing(sqlite3.connect(path, timeout=0, isolation_level=None)) as writer:
+                try:
+                    writer.execute("UPDATE filed_row SET value = value + 1")
+                    writes.append("committed")
+                except sqlite3.OperationalError as error:
+                    writes.append(str(error))
+        return found
+
+    monkeypatch.setattr(SqliteStore, "rows", rows_then_a_concurrent_write)
+    statement = read_statement_as_filed(collected_mini, subject="MINI", ticker="MINI", statement="income",
+                                        fiscal_year=2025)
+    assert writes == ["database is locked"]
+    assert next(r for r in statement if r["concept"] == "us-gaap:Revenues")["value"] == 1000.0

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from database_states import a_writer_holding_the_lock, kill_a_writer_mid_write
 from research_data.domain.records import (
     CheckResult,
     Company,
@@ -20,7 +21,14 @@ from research_data.domain.records import (
     Period,
     SegmentFigure,
 )
-from research_data.store.sqlite_store import SCHEMA_VERSION, SchemaMismatch, SqliteStore, UnknownColumn, UnknownTable
+from research_data.store.sqlite_store import (
+    SCHEMA_VERSION,
+    DatabaseBusy,
+    SchemaMismatch,
+    SqliteStore,
+    UnknownColumn,
+    UnknownTable,
+)
 
 COLLECTED_AT = datetime(2026, 11, 19, 9, 30)
 
@@ -457,3 +465,38 @@ def test_declarations_round_trip_and_the_same_one_is_stored_once(store):
         {"ticker": "NKE", "line_item": "research_development", "fiscal_year_from": None, "fiscal_year_to": None},
         {"ticker": "NKE", "line_item": "research_development", "fiscal_year_from": 2024, "fiscal_year_to": None},
     ]
+
+
+def test_a_read_only_open_recovers_from_a_writer_killed_mid_write(tmp_path):
+    path = tmp_path / "NKE.sqlite"
+    before = file_bytes_after_writing(path)
+    journal = kill_a_writer_mid_write(path)
+    assert journal.exists() and path.read_bytes() != before
+    store = SqliteStore.read_only(path)
+    assert [row["ticker"] for row in store.rows("companies")] == ["LULU", "NKE"]
+    store.close()
+    assert not journal.exists() and path.read_bytes() == before
+
+
+def test_an_empty_file_is_initialised_like_a_new_database(tmp_path):
+    path = tmp_path / "NKE.sqlite"
+    path.touch()
+    store = SqliteStore(path)
+    store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
+    assert store.rows("price", "NKE") == [{"ticker": "NKE", "as_of": "2026-11-18", "close": 70.0, "source": "yahoo"}]
+    store.close()
+
+
+@pytest.mark.parametrize("open_store", [SqliteStore, SqliteStore.read_only])
+def test_a_locked_database_raises_database_busy(tmp_path, short_lock_timeout, open_store):
+    path = tmp_path / "NKE.sqlite"
+    SqliteStore(path).close()
+    with a_writer_holding_the_lock(path), pytest.raises(DatabaseBusy, match=(
+            "^another operation is writing to this database; try again shortly$")):
+        open_store(path)
+
+
+def test_a_write_to_a_locked_database_raises_database_busy(short_lock_timeout, store, tmp_path):
+    with a_writer_holding_the_lock(tmp_path / "NKE.sqlite"), pytest.raises(DatabaseBusy):
+        store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
+    assert store.rows("price") == []
