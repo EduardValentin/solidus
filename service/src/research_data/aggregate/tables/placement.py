@@ -45,7 +45,7 @@ def with_tables(text: str, tables: Mapping[str, str]) -> str:
         body = [ending, *(f"{row}{ending}" for row in tables[block.spec].split("\n")), ending]
         if block.end is None:
             placed.extend(body)
-            placed.append(END + ("" if block.start == len(lines) - 1 else ending))
+            placed.append(END + (ending if _ending(start_line) else ""))
             cursor = block.start + 1
         else:
             placed.extend(body)

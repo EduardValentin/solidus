@@ -38,7 +38,7 @@ def report_path(context: ServiceContext, subject: str, report: str) -> Path:
     path = (context.workspace / report).resolve()
     if not path.is_relative_to(folder):
         raise ValueError(f"report must lie under tickers/{subject}/, not {report}")
-    if ".raw" in path.relative_to(folder).parts:
+    if ".raw" in (part.casefold() for part in path.relative_to(folder).parts):
         raise ValueError(f"report must not lie under a .raw folder: {report}")
     if not path.is_file():
         raise ValueError(f"report does not exist: {report}")

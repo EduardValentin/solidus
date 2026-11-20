@@ -29,6 +29,13 @@ def test_a_start_marker_at_the_end_of_a_file_without_a_final_newline_gets_its_ta
     assert placed == "<!-- table: x -->\n\nT\n\n<!-- end table -->"
 
 
+def test_a_start_marker_on_the_last_line_keeps_the_final_newline():
+    assert with_tables("intro\n<!-- table: x -->\n", {"x": "T"}) == (
+        "intro\n<!-- table: x -->\n\nT\n\n<!-- end table -->\n")
+    assert with_tables("intro\r\n<!-- table: x -->\r\n", {"x": "T"}) == (
+        "intro\r\n<!-- table: x -->\r\n\r\nT\r\n\r\n<!-- end table -->\r\n")
+
+
 def test_a_marker_without_a_table_is_left_as_it_is():
     text = "<!-- table: a -->\nkept\n<!-- end table -->\n<!-- table: b -->\nold\n<!-- end table -->\n"
 

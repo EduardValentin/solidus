@@ -131,14 +131,28 @@ def test_a_table_that_cannot_be_built_is_named_and_the_others_are_still_placed(c
         assert f"<!-- table: {spec} -->\n\n<!-- end table -->\n" in text
 
 
-@pytest.mark.parametrize("report", ["../README.md", "tickers/MINI/.raw/x.md", "tickers/OTHER/x.md",
-                                    "tickers/MINI/notes.txt", "tickers/MINI/missing.md"])
-def test_a_report_outside_the_tickers_folder_is_refused(collected_mini, report):
-    (collected_mini.workspace / "tickers" / "MINI" / ".raw").mkdir(exist_ok=True)
-    (collected_mini.workspace / "tickers" / "MINI" / ".raw" / "x.md").write_text("x")
-    (collected_mini.workspace / "tickers" / "MINI" / "notes.txt").write_text("x")
+@pytest.mark.parametrize("report, message", [
+    ("../README.md", "must lie under tickers/MINI/"),
+    ("tickers/OTHER/x.md", "must lie under tickers/MINI/"),
+    ("tickers/MINI/link/x.md", "must lie under tickers/MINI/"),
+    ("tickers/MINI/.raw/x.md", r"\.raw"),
+    ("tickers/MINI/.RAW/x.md", r"\.raw"),
+    ("tickers/MINI/notes.txt", r"ending in \.md"),
+    ("tickers/MINI/missing.md", "does not exist"),
+])
+def test_a_report_outside_the_tickers_folder_is_refused(collected_mini, report, message):
+    workspace = collected_mini.workspace
+    (workspace / "tickers" / "OTHER").mkdir()
+    (workspace / "tickers" / "MINI" / ".raw").mkdir(exist_ok=True)
+    outside = workspace.parent / "outside"
+    outside.mkdir(exist_ok=True)
+    (workspace / "tickers" / "MINI" / "link").symlink_to(outside)
+    for target in (workspace / "README.md", workspace / "tickers" / "OTHER" / "x.md",
+                   workspace / "tickers" / "MINI" / ".raw" / "x.md", workspace / "tickers" / "MINI" / "notes.txt",
+                   outside / "x.md"):
+        target.write_text("x")
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=message):
         place_tables(collected_mini, subject="MINI", report=report)
 
 
