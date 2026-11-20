@@ -244,6 +244,37 @@ def test_a_new_line_on_the_quarterly_balance_sheet_leaves_the_quarter_unmapped_a
     }
 
 
+GOODWILL = "us-gaap:Goodwill"
+GOODWILL_2025 = LineItemValue("goodwill", "FY", FISCAL_YEAR, None, YEAR_END, 30.0, "resolved", GOODWILL, "")
+NOTES_NOT_ASSIGNED = ("unmapped", "us-gaap:SeniorNotes on the balance sheet of 2026-03-31 is not assigned")
+
+
+def with_a_stray_line(report: FiledStatements, concept: str, end: date) -> FiledStatements:
+    stray = FiledRow("balance", 99, 1, concept, concept, False, Period(None, end), 30.0)
+    return replace(report, rows={"balance": [*report.rows["balance"], stray]},
+                   leaves={"balance": report.leaves["balance"] | {concept}},
+                   parents={"balance": report.parents["balance"] | {concept: "us-gaap:Assets"}})
+
+
+@pytest.mark.parametrize("newest_first", [True, False])
+def test_a_quarter_is_proved_on_its_own_balance_sheet_in_whatever_order_the_reports_arrive(newest_first):
+    first = balance_sheet(FIRST_QUARTER_END, {CASH: 560.0, SENIOR_NOTES: 500.0})
+    second = with_a_stray_line(CASH_ONLY[1], GOODWILL, FIRST_QUARTER_END)
+    reports = [second, first] if newest_first else [first, second]
+    labelled = rows_by_label(absences([*ANNUAL_2025, GOODWILL_2025], reports=reports))
+    assert labelled[("Q", 2026, 1)] == NOTES_NOT_ASSIGNED
+    assert labelled[("Q", 2026, 2)] == ("not_reported", proven_absent_on("2026-06-30"))
+
+
+@pytest.mark.parametrize("newest_first", [True, False])
+def test_two_reports_with_as_many_lines_on_a_date_give_one_answer_in_either_order(newest_first):
+    with_notes = balance_sheet(FIRST_QUARTER_END, {CASH: 560.0, SENIOR_NOTES: 500.0})
+    with_goodwill = balance_sheet(FIRST_QUARTER_END, {CASH: 560.0, GOODWILL: 30.0})
+    reports = [with_goodwill, with_notes] if newest_first else [with_notes, with_goodwill]
+    labelled = rows_by_label(absences([*ANNUAL_2025, GOODWILL_2025], QUARTERS[:1], reports=reports))
+    assert labelled[("Q", 2026, 1)] == NOTES_NOT_ASSIGNED
+
+
 def test_a_line_with_no_amount_on_the_quarter_end_needs_no_assignment():
     reports = [balance_sheet(FIRST_QUARTER_END, {CASH: 70.0, SENIOR_NOTES: 0.0})]
     [first, _] = absences(quarters=QUARTERS[:1], reports=reports)

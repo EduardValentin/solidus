@@ -11,7 +11,7 @@ from research_data.usecases.mappings import propose_mapping
 from research_data.usecases.prices import collect_price
 from research_data.usecases.read import read_data, read_statement_as_filed
 
-REFUSAL = "this file is not a research database: tickers/MINI/MINI.sqlite"
+REFUSAL = "this file is not a readable research database: tickers/MINI/MINI.sqlite"
 
 
 def a_merge_conflict(path):

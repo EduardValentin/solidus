@@ -548,7 +548,8 @@ def test_a_file_that_is_not_a_research_database_is_refused_plainly_and_left_alon
     path = tmp_path / "NKE.sqlite"
     make_foreign(path)
     before = path.read_bytes()
-    with pytest.raises(NotAResearchDatabase, match=f"^this file is not a research database: {re.escape(str(path))}$"):
+    refusal = f"^this file is not a readable research database: {re.escape(str(path))}$"
+    with pytest.raises(NotAResearchDatabase, match=refusal):
         open_store(path)
     assert path.read_bytes() == before
     assert sorted(file.name for file in tmp_path.iterdir()) == ["NKE.sqlite"]

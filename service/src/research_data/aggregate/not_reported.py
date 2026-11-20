@@ -127,14 +127,19 @@ class _Doubt:
 def _doubt(
     end: date, reports: Sequence[FiledStatements], annual: Sequence[LineItemValue], fiscal_year: int
 ) -> _Doubt:
-    report = next((report for report in reports if valued_balance_leaves(report, end)), None)
-    if report is None:
+    most_lines = max((len(valued_balance_leaves(report, end)) for report in reports), default=0)
+    if most_lines == 0:
         return _Doubt(f"no filed balance sheet for {end.isoformat()} to check")
-    unassigned = next((leaf for leaf in valued_balance_leaves(report, end)
-                       if not covering_line_items(annual, report, fiscal_year, leaf)), None)
+    own_sheets = [report for report in reports if len(valued_balance_leaves(report, end)) == most_lines]
+    unassigned = min((leaf for sheet in own_sheets for leaf in valued_balance_leaves(sheet, end)
+                      if not covering_line_items(annual, sheet, fiscal_year, leaf)), default=None)
     if unassigned is not None:
         return _Doubt(f"{unassigned} on the balance sheet of {end.isoformat()} is not assigned")
-    return _Doubt(by_line_item=_swept_into_catch_alls(report, end, annual, fiscal_year))
+    swept: dict[str, str] = {}
+    for sheet in own_sheets:
+        for line_item, reason in _swept_into_catch_alls(sheet, end, annual, fiscal_year).items():
+            swept[line_item] = min(reason, swept.get(line_item, reason))
+    return _Doubt(by_line_item=swept)
 
 
 def _later_quarter_row(

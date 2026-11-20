@@ -68,7 +68,7 @@ class SchemaMismatch(Exception):
 
 class NotAResearchDatabase(SchemaMismatch):
     def __init__(self, path: PurePath) -> None:
-        super().__init__(f"this file is not a research database: {path.as_posix()}")
+        super().__init__(f"this file is not a readable research database: {path.as_posix()}")
 
 
 class UnknownColumn(ValueError):

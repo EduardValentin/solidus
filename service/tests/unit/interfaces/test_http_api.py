@@ -449,7 +449,7 @@ def test_a_busy_database_answers_503(collected_mini, collected_client, short_loc
     assert response.json() == {"error": "another operation is writing to this database; try again shortly"}
 
 
-NOT_A_DATABASE = {"error": "this file is not a research database: tickers/MINI/MINI.sqlite"}
+NOT_A_DATABASE = {"error": "this file is not a readable research database: tickers/MINI/MINI.sqlite"}
 
 
 def write_a_merge_conflict_as_the_database(context):
