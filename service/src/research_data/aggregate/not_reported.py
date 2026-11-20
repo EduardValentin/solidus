@@ -135,3 +135,16 @@ def quarterly_absences(
         if item_rows and item_rows[-1].period_end == quarters[-1][2]:
             rows.append(replace(item_rows[-1], period_type=TRAILING))
     return rows
+
+
+def _label(value: LineItemValue) -> tuple[str, str, int, int | None]:
+    return value.line_item, value.period_type, value.fiscal_year, value.fiscal_quarter
+
+
+def with_absences(values: Sequence[LineItemValue], absences: Sequence[LineItemValue]) -> list[LineItemValue]:
+    absence_by_label = {_label(absence): absence for absence in absences}
+    merged = []
+    for value in values:
+        absence = absence_by_label.pop(_label(value), None)
+        merged.append(value if absence is None or value.value is not None else absence)
+    return [*merged, *absence_by_label.values()]

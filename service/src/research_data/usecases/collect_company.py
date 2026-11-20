@@ -12,7 +12,12 @@ from research_data.aggregate.filed_statements import FiledStatements, build_file
 from research_data.aggregate.claims import COVER_STATEMENT, NOT_REPORTED
 from research_data.aggregate.mapping import resolve
 from research_data.aggregate.metrics import compute_metrics
-from research_data.aggregate.not_reported import apply_declarations, mark_balance_sheet_absences, quarterly_absences
+from research_data.aggregate.not_reported import (
+    apply_declarations,
+    mark_balance_sheet_absences,
+    quarterly_absences,
+    with_absences,
+)
 from research_data.aggregate.quarterly import quarterly_values, trailing_twelve_months
 from research_data.aggregate.segments import segment_figures
 from research_data.aggregate.shares import cover_page_shares, split_adjusted
@@ -145,6 +150,9 @@ def collect_company(context: ServiceContext, *, subject: str, ticker: str) -> Re
         write_derived(context, subject, collection)
     except (CollectionFailed, SchemaMismatch, DatabaseBusy) as failure:
         return _failed(sources, str(failure))
+    except Exception as error:
+        logger.exception("storing %s failed", ticker)
+        return _failed(sources, f"could not store the figures: {type(error).__name__}: {error}")
     return _receipt(collection, sources)
 
 
@@ -321,7 +329,7 @@ def _derive(
     quarters = quarterly_values(facts=facts, expressions_by_item=expressions_by_item, reference=annual.reference)
     trailing = trailing_twelve_months(quarters, values)
     absences = quarterly_absences(values, quarters, facts, stored_mappings)
-    all_values = [*values, *quarters, *trailing, *absences]
+    all_values = [*values, *with_absences([*quarters, *trailing], absences)]
     return DerivedCompany(
         company=company,
         filings=[filing for filing in filings if filing.accession in parsed or filing.accession in skipped],

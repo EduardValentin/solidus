@@ -3,7 +3,12 @@ from datetime import date
 
 import pytest
 
-from research_data.aggregate.not_reported import apply_declarations, mark_balance_sheet_absences, quarterly_absences
+from research_data.aggregate.not_reported import (
+    apply_declarations,
+    mark_balance_sheet_absences,
+    quarterly_absences,
+    with_absences,
+)
 from research_data.domain.records import (
     CheckResult,
     Fact,
@@ -175,6 +180,27 @@ def test_a_quarter_after_the_latest_annual_report_takes_the_latest_years_status(
 def test_a_quarter_before_every_annual_year_end_has_no_row():
     rows = quarterly_absences([annual_of(2025, "not_reported")], [quarter_of(2025, 3, date(2025, 9, 30))], [], [])
     assert rows == []
+
+
+def debt_row(period_type: str, fiscal_quarter: int, status: str, value: float | None = None) -> LineItemValue:
+    end = {1: FIRST_QUARTER_END, 2: SECOND_QUARTER_END}[fiscal_quarter]
+    return LineItemValue("current_debt", period_type, FISCAL_YEAR + 1, fiscal_quarter, end, value, status,
+                         "us-gaap:DebtCurrent" if status != "not_reported" else None, "")
+
+
+def test_a_row_with_a_value_wins_over_an_absence_row_and_one_without_is_replaced():
+    valued, empty = debt_row("Q", 1, "resolved", 40.0), debt_row("Q", 2, "unmapped")
+    trailing = debt_row("TTM", 2, "unmapped")
+    cash = quarter("cash", 2, SECOND_QUARTER_END)
+    absences = [debt_row("Q", 1, "not_reported"), debt_row("Q", 2, "not_reported"), debt_row("TTM", 2, "not_reported")]
+    assert with_absences([valued, empty, cash, trailing], absences) == [valued, absences[1], cash, absences[2]]
+
+
+def test_an_absence_row_for_a_period_with_no_row_is_added():
+    cash = quarter("cash", 1, FIRST_QUARTER_END)
+    absence = debt_row("Q", 1, "not_reported")
+    assert with_absences([cash], [absence]) == [cash, absence]
+    assert with_absences([cash], []) == [cash]
 
 
 EVERY_YEAR = NotReportedDeclaration("research_development", None, None)

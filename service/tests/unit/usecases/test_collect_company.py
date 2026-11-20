@@ -1,13 +1,14 @@
 import json
 import logging
 import shutil
+import sqlite3
 from collections import Counter
 from contextlib import ExitStack
 from dataclasses import replace
 
 from database_states import a_writer_holding_the_lock, kill_a_writer_mid_write
 from research_data.domain.records import LineItemMapping
-from research_data.store.sqlite_store import DatabaseBusy
+from research_data.store.sqlite_store import DatabaseBusy, SqliteStore
 from research_data.usecases import collect_company as collecting
 from research_data.usecases.collect_company import _receipt, _Sources, collect_company, derive_company
 
@@ -442,3 +443,66 @@ def test_a_fully_assigned_balance_sheet_with_an_own_tag_marks_absent_lines_not_r
     quarters = store.rows("quarters", "MINI", line_item="short_term_investments", period_type="Q")
     assert quarters and all(row["value"] is None for row in quarters)
     assert {row["detail"] for row in quarters} == {"no quarterly value for mini:TreasuryBillsCurrent"}
+
+
+BILLS = "mini:TreasuryBillsCurrent"
+
+
+def with_bills_as_investments_in_2025_only(context):
+    store = context.store("MINI")
+    store.add_mapping("MINI", LineItemMapping("short_term_investments", BILLS, 2025, 2025, "agent"))
+    store.add_mapping("MINI", LineItemMapping("other_assets", BILLS, 2024, 2024, "agent"))
+    return store
+
+
+def investment_rows(store, table):
+    return [(row["period_type"], row["fiscal_year"], row["fiscal_quarter"], row["value"], row["status"])
+            for row in store.rows(table, "MINI", line_item="short_term_investments")]
+
+
+def test_a_line_found_in_the_latest_year_and_not_reported_the_year_before_keeps_its_quarterly_figures(
+        collected_mini):
+    store = with_bills_as_investments_in_2025_only(collected_mini)
+    receipt = collect_company(collected_mini, subject="MINI", ticker="MINI")
+    assert (receipt.status, receipt.reason) == ("complete_with_gaps", None)
+    assert investment_rows(store, "balance_sheet") == [
+        ("FY", 2024, None, None, "not_reported"), ("FY", 2025, None, 200.0, "resolved")]
+    assert investment_rows(store, "quarters") == [
+        ("Q", 2024, 4, 100.0, "resolved"), ("Q", 2025, 4, 200.0, "resolved"), ("TTM", 2025, 4, 200.0, "resolved")]
+
+
+def test_a_quarter_without_a_figure_takes_the_not_reported_mark_of_its_year(collected_mini_without_own_tag_facts):
+    context = collected_mini_without_own_tag_facts
+    store = with_bills_as_investments_in_2025_only(context)
+    receipt = collect_company(context, subject="MINI", ticker="MINI")
+    assert (receipt.status, receipt.reason) == ("complete_with_gaps", None)
+    assert investment_rows(store, "quarters") == [
+        ("Q", 2024, 4, None, "not_reported"), ("Q", 2025, 4, None, "unmapped"), ("TTM", 2025, 4, None, "unmapped")]
+
+
+def labels(values):
+    return Counter((v.line_item, v.period_type, v.fiscal_year, v.fiscal_quarter) for v in values)
+
+
+def test_no_two_derived_values_share_a_line_item_and_period(collected_mini, collected_mini_without_own_tag_facts):
+    for context in (collected_mini, collected_mini_without_own_tag_facts):
+        with_bills_as_investments_in_2025_only(context)
+        derived = derive_company(context, subject="MINI", ticker="MINI")
+        assert any(v.status == "not_reported" and v.period_type == "Q" for v in derived.values)
+        assert max(labels(derived.values).values()) == 1
+
+
+def test_an_unexpected_store_error_is_a_failed_receipt_and_keeps_the_database(collected_mini, monkeypatch, caplog):
+    before = collected_mini.store("MINI").rows("income_statement", "MINI")
+
+    def refuse(self, ticker, values):
+        raise sqlite3.IntegrityError("UNIQUE constraint failed: index 'line_item_value_key'")
+
+    monkeypatch.setattr(SqliteStore, "replace_values", refuse)
+    with caplog.at_level(logging.ERROR):
+        receipt = collect_company(collected_mini, subject="MINI", ticker="MINI")
+    assert (receipt.status, receipt.reason) == (
+        "failed", "could not store the figures: IntegrityError: UNIQUE constraint failed: index "
+                  "'line_item_value_key'")
+    assert caplog.records[-1].exc_info is not None
+    assert collected_mini.store("MINI").rows("income_statement", "MINI") == before
