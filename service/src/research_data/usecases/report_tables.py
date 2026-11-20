@@ -35,6 +35,10 @@ def read_table(context: ServiceContext, *, subject: str, table: str) -> dict:
     return {"table": table, "markdown": render(build_table(table, data))}
 
 
+def under_raw(relative: Path) -> bool:
+    return ".raw" in (part.casefold() for part in relative.parts)
+
+
 def report_path(context: ServiceContext, subject: str, report: str) -> Path:
     subject = ticker_symbol(subject)
     if Path(report).is_absolute():
@@ -45,7 +49,7 @@ def report_path(context: ServiceContext, subject: str, report: str) -> Path:
     path = (context.workspace / report).resolve()
     if not path.is_relative_to(folder):
         raise ValueError(f"report must lie under tickers/{subject}/, not {report}")
-    if ".raw" in (part.casefold() for part in path.relative_to(folder).parts):
+    if under_raw(path.relative_to(folder)):
         raise ValueError(f"report must not lie under a .raw folder: {report}")
     if not path.is_file():
         raise ValueError(f"report does not exist: {report}")
@@ -112,7 +116,7 @@ def _other_reports(context: ServiceContext, subject: str, report: Path) -> list[
         raise ValueError(f"tickers/{subject}/ cannot be searched: {error.strerror or error}") from None
     return [_read_report(path, f"tickers/{subject}/{path.relative_to(folder).as_posix()}") for path in paths
             if path != report and path.is_relative_to(folder)
-            and ".raw" not in (part.casefold() for part in path.relative_to(folder).parts)]
+            and not under_raw(path.relative_to(folder))]
 
 
 def _built_tables(specs: set[str], data: ReportData) -> tuple[dict[str, BuiltTable], dict[str, str]]:
