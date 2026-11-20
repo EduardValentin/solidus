@@ -33,23 +33,21 @@ def collected(request, full_window_context):
     return receipt, tables
 
 
-def _annual_revenue_ends(tables) -> dict[int, set[date]]:
-    revenue_concepts = {
+def _own_annual_revenue_ends(tables) -> dict[int, date]:
+    accessions = {row["fiscal_year"]: row["accession"] for row in tables["filed_statement"]}
+    claimed = {
         row["fiscal_year"]: set(concepts(row["expression"]))
         for row in tables["income_statement"] if row["line_item"] == "revenue" and row["expression"]
     }
-    report_ends: dict[tuple[int, str], set[date]] = defaultdict(set)
+    ends: dict[int, list[date]] = defaultdict(list)
     for fact in tables["facts"]:
-        if fact["period_start"] is None or not fact["form"].startswith("10-K"):
+        if fact["period_start"] is None:
             continue
         period = Period(date.fromisoformat(fact["period_start"]), date.fromisoformat(fact["period_end"]))
-        for fiscal_year, claimed in revenue_concepts.items():
-            if fact["concept"] in claimed and is_annual(period):
-                report_ends[(fiscal_year, fact["accession"])].add(period.end)
-    ends: dict[int, set[date]] = defaultdict(set)
-    for (fiscal_year, _), report_period_ends in report_ends.items():
-        ends[fiscal_year].add(max(report_period_ends))
-    return ends
+        for fiscal_year, accession in accessions.items():
+            if fact["accession"] == accession and fact["concept"] in claimed.get(fiscal_year, ()) and is_annual(period):
+                ends[fiscal_year].append(period.end)
+    return {fiscal_year: max(year_ends) for fiscal_year, year_ends in ends.items()}
 
 
 def test_no_filing_is_skipped(collected):
@@ -76,16 +74,18 @@ def test_each_stored_quarter_label_is_one_period(collected):
     assert max(rows_by_item_and_label.values()) == 1
 
 
-def test_every_annual_row_ends_on_its_years_annual_revenue_period(collected):
+def test_every_annual_row_ends_on_its_own_annual_reports_revenue_period(collected):
     _, tables = collected
-    revenue_ends = _annual_revenue_ends(tables)
+    own_ends = _own_annual_revenue_ends(tables)
     ends_by_year: dict[int, set[date]] = defaultdict(set)
     for table in STATEMENT_TABLES:
         for row in tables[table]:
             ends_by_year[row["fiscal_year"]].add(date.fromisoformat(row["period_end"]))
     assert {year: ends for year, ends in ends_by_year.items() if len(ends) != 1} == {}
     year_ends = {year: next(iter(ends)) for year, ends in sorted(ends_by_year.items())}
-    assert {year: end for year, end in year_ends.items() if end not in revenue_ends.get(year, set())} == {}
+    assert own_ends
+    assert {year: (end, own_ends[year]) for year, end in year_ends.items()
+            if year in own_ends and end != own_ends[year]} == {}
     assert list(year_ends.values()) == sorted(set(year_ends.values()))
 
 
