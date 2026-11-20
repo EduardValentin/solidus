@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 from fractions import Fraction
 from itertools import pairwise
+from statistics import median
 
 from research_data.aggregate.annual import ANNUAL_REPORT_FORM, AnnualFacts, FiscalYearReference, fiscal_year_of
 from research_data.domain.line_items import REGISTRY
@@ -58,30 +59,39 @@ def _is_report_share_fact(fact: Fact) -> bool:
             and fact.form.startswith(REPORT_FORMS))
 
 
-def _observations(facts: Sequence[Fact]) -> list[tuple[date, date, float]]:
+def _observations_by_filing(facts: Sequence[Fact]) -> dict[date, list[tuple[date, float]]]:
     values_by_period: dict[tuple[date | None, date], dict[date, float]] = {}
     for fact in sorted(facts, key=lambda f: (f.filed, f.accession)):
         if _is_report_share_fact(fact):
             values_by_period.setdefault((fact.period.start, fact.period.end), {})[fact.filed] = fact.value
-    observations = []
+    observations: dict[date, list[tuple[date, float]]] = {}
     for values_by_filing in values_by_period.values():
         for (earlier_filed, earlier), (later_filed, later) in pairwise(values_by_filing.items()):
             if earlier > 0 and later > 0:
-                observations.append((earlier_filed, later_filed, later / earlier))
-    return sorted(observations, key=lambda observation: observation[1])
+                observations.setdefault(later_filed, []).append((earlier_filed, later / earlier))
+    return observations
+
+
+def _snapped(ratio: float) -> float:
+    return float(Fraction(ratio).limit_denominator(SPLIT_RATIO_MAX_DENOMINATOR))
 
 
 def split_events(facts: Sequence[Fact]) -> list[SplitEvent]:
     events: list[SplitEvent] = []
-    for earlier_filed, later_filed, ratio in _observations(facts):
-        explained = math.prod(event.ratio for event in events if earlier_filed < event.filed <= later_filed)
-        if abs(ratio - explained) > SPLIT_DETECTION_TOLERANCE * explained:
-            events.append(SplitEvent(later_filed, ratio / explained))
+    observations = _observations_by_filing(facts)
+    for filed in sorted(observations):
+        unexplained = median(
+            ratio / math.prod(event.ratio for event in events if earlier_filed < event.filed <= filed)
+            for earlier_filed, ratio in observations[filed]
+        )
+        if abs(unexplained - 1.0) > SPLIT_DETECTION_TOLERANCE:
+            events.append(SplitEvent(filed, _snapped(unexplained)))
     return events
 
 
 def split_factor(filed: date, events: Sequence[SplitEvent]) -> float:
-    return math.prod(event.ratio for event in events if filed < event.filed)
+    factor = math.prod(event.ratio for event in events if filed < event.filed)
+    return 1.0 if math.isclose(factor, 1.0) else factor
 
 
 def _split_adjustment_factors(
@@ -134,7 +144,7 @@ def split_description(factor: float) -> str:
 def _restated(value: LineItemValue, factor: float) -> LineItemValue:
     description = split_description(factor)
     detail = f"{value.detail}; {description}" if value.detail else description
-    return replace(value, value=value.value * factor, detail=detail)
+    return replace(value, value=value.value * factor, status="computed", detail=detail)
 
 
 def split_adjusted(

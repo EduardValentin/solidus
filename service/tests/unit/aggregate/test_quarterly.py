@@ -445,9 +445,9 @@ def test_trailing_shares_are_on_one_basis_after_a_3_for_2_split():
              share_quarter("2025-07-01", "2025-09-30", 150.0, "2025-11-01"),
              share_quarter("2025-10-01", "2025-12-31", 150.0, "2026-02-01")]
     quarters = values_for(facts, "diluted_shares")
-    restated = {v.fiscal_quarter: v.detail for v in quarters if v.fiscal_year == 2025}
-    assert restated[1] == restated[2] == "restated for a 3-for-2 split"
-    assert restated[3] == restated[4] == ""
+    restated = {v.fiscal_quarter: (v.status, v.detail) for v in quarters if v.fiscal_year == 2025}
+    assert restated[1] == restated[2] == ("computed", "restated for a 3-for-2 split")
+    assert restated[3] == restated[4] == ("resolved", "")
 
     shares = by_item(trailing_twelve_months(quarters, []))["diluted_shares"]
     assert (shares.value, shares.status) == (pytest.approx(150.0), "computed")

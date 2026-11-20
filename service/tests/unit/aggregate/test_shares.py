@@ -73,7 +73,7 @@ def test_a_year_last_reported_before_a_split_is_restated_onto_the_current_basis(
     adjusted = by_year(split_adjusted(values, facts, fiscal_year_reference(facts)), "diluted_shares")
 
     assert adjusted[2023].value == 400.0
-    assert adjusted[2023].detail == "restated for a 4-for-1 split"
+    assert (adjusted[2023].status, adjusted[2023].detail) == ("computed", "restated for a 4-for-1 split")
     assert adjusted[2024] == values[1]
     assert adjusted[2025] == values[2]
 
@@ -101,8 +101,9 @@ def test_cover_page_shares_are_restated_onto_the_current_split_base():
 
     assert shares_outstanding[2024].value == pytest.approx(4_277_571_000)
     assert shares_outstanding[2024].detail == "as of 2024-12-31; restated for a 10-for-1 split"
+    assert shares_outstanding[2024].status == "computed"
     assert shares_outstanding[2025].value == 4_222_162_150
-    assert shares_outstanding[2025].detail == "as of 2025-12-31"
+    assert (shares_outstanding[2025].status, shares_outstanding[2025].detail) == ("resolved", "as of 2025-12-31")
     assert by_year(adjusted, "diluted_shares")[2024].value == 4_392_608_000
 
 
@@ -117,7 +118,7 @@ def test_a_reverse_split_is_described_as_one_for_n():
     [adjusted] = split_adjusted([value], facts, fiscal_year_reference(facts))
 
     assert adjusted.value == pytest.approx(90.0)
-    assert adjusted.detail == "restated for a 1-for-10 split"
+    assert (adjusted.status, adjusted.detail) == ("computed", "restated for a 1-for-10 split")
 
 
 def test_a_restatement_within_the_tolerance_is_not_a_split():
@@ -185,9 +186,59 @@ def test_annual_figures_are_restated_once_when_quarterly_reports_show_the_split_
     adjusted = by_year(split_adjusted(values, facts, fiscal_year_reference(facts)), "diluted_shares")
 
     assert split_events(facts) == [SplitEvent(day("2025-08-01"), 4.0)]
-    assert (adjusted[2023].value, adjusted[2023].detail) == (360.0, "restated for a 4-for-1 split")
+    assert (adjusted[2023].value, adjusted[2023].status, adjusted[2023].detail) == (
+        360.0, "computed", "restated for a 4-for-1 split")
     assert adjusted[2024] == values[1]
     assert adjusted[2025] == values[2]
+
+
+QUARTERS_2024 = (("2024-01-01", "2024-03-31"), ("2024-04-01", "2024-06-30"),
+                 ("2024-07-01", "2024-09-30"), ("2024-10-01", "2024-12-31"))
+
+
+def comparatives_restated_in_one_report(ratios: tuple[float, ...]) -> list[Fact]:
+    facts = []
+    for (start, end), ratio in zip(QUARTERS_2024, ratios):
+        originally_filed = str(day(end).replace(day=28))
+        facts += [quarter_fact(DILUTED, start, end, 100.0, filed=originally_filed),
+                  quarter_fact(DILUTED, start, end, 100.0 * ratio, filed="2025-05-01")]
+    return facts
+
+
+@pytest.mark.parametrize("ratios", [(1.0, 1.3, 1.0), (1.3, 1.0, 1.0), (1.0, 1.0, 1.3)])
+def test_one_comparative_off_by_a_third_among_correct_ones_is_not_a_split(ratios):
+    assert split_events(comparatives_restated_in_one_report(ratios)) == []
+
+
+@pytest.mark.parametrize("ratios", [(1.22, 1.0, 1.0), (1.0, 1.0, 1.22)])
+def test_one_comparative_off_by_a_fifth_leaves_the_annual_figure_unchanged(ratios):
+    facts = [*comparatives_restated_in_one_report(ratios),
+             annual_fact(DILUTED, 2023, 100.0, filed="2024-02-01", unit="shares")]
+    value = share_value("diluted_shares", 2023, "2023-12-31", 100.0)
+
+    assert split_events(facts) == []
+    assert split_adjusted([value], facts, fiscal_year_reference(facts)) == [value]
+
+
+def test_a_rounded_comparative_does_not_set_the_split_ratio():
+    facts = comparatives_restated_in_one_report((9.5, 10.0, 10.0, 10.0))
+
+    assert split_events(facts) == [SplitEvent(day("2025-05-01"), 10.0)]
+
+
+def test_splits_that_multiply_to_one_within_rounding_restate_nothing():
+    facts = [
+        annual_fact(DILUTED, 2022, 110.0, filed="2023-02-01", unit="shares"),
+        quarter_fact(DILUTED, "2023-01-01", "2023-03-31", 110.0, filed="2023-05-01"),
+        quarter_fact(DILUTED, "2023-01-01", "2023-03-31", 30.0, filed="2024-05-01"),
+        quarter_fact(DILUTED, "2023-04-01", "2023-06-30", 110.0, filed="2023-08-01"),
+        quarter_fact(DILUTED, "2023-04-01", "2023-06-30", 30.0, filed="2024-08-01"),
+        quarter_fact(DILUTED, "2023-04-01", "2023-06-30", 110.0, filed="2025-08-01"),
+    ]
+    value = share_value("diluted_shares", 2022, "2022-12-31", 110.0)
+
+    assert [event.ratio for event in split_events(facts)] == [3 / 11, 11 / 3]
+    assert split_adjusted([value], facts, fiscal_year_reference(facts)) == [value]
 
 
 def test_values_other_than_share_counts_and_missing_values_are_unchanged():
