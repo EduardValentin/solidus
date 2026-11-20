@@ -1,4 +1,6 @@
+import stat
 from contextlib import closing
+from pathlib import Path
 
 import pytest
 
@@ -135,6 +137,31 @@ def test_a_save_the_database_refuses_leaves_the_earlier_file_and_row(context_min
     monkeypatch.setattr(SqliteStore, "add_document", add_document_while_locked)
     answer = save(context_mini)
     assert answer["saved"] is False and answer["reason"] and answer["path"] is None
+    assert (context_mini.workspace / PATH).read_bytes() == saved
+    assert documents(context_mini) == rows
+    assert [file.name for file in (context_mini.workspace / PATH).parent.iterdir()] == ["q4-2025-call.md"]
+
+
+def test_a_saved_page_can_be_read_by_everyone_on_the_machine(context_mini):
+    publish(context_mini, CALL.encode())
+    save(context_mini)
+    assert stat.S_IMODE((context_mini.workspace / PATH).stat().st_mode) == 0o644
+
+
+def test_a_rename_that_fails_leaves_the_earlier_file_and_row(context_mini, monkeypatch):
+    publish(context_mini, CALL.encode())
+    save(context_mini)
+    saved = (context_mini.workspace / PATH).read_bytes()
+    rows = documents(context_mini)
+    publish(context_mini, CALL.replace("fourth", "final").encode(),
+            saved_url="https://investor.mini.example.com/q4-2025-final")
+
+    def fail_to_rename(self, target):
+        raise OSError("the file could not be renamed")
+
+    monkeypatch.setattr(Path, "replace", fail_to_rename)
+    assert save(context_mini) == refused("the file could not be renamed")
+    monkeypatch.undo()
     assert (context_mini.workspace / PATH).read_bytes() == saved
     assert documents(context_mini) == rows
     assert [file.name for file in (context_mini.workspace / PATH).parent.iterdir()] == ["q4-2025-call.md"]

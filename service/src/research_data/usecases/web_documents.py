@@ -1,3 +1,4 @@
+import os
 import re
 import tempfile
 from collections.abc import Iterator
@@ -13,6 +14,7 @@ from research_data.store.sqlite_store import DatabaseBusy, SchemaMismatch
 from research_data.usecases.context import ServiceContext
 
 WEB_KIND = "web"
+SAVED_FILE_MODE = 0o644
 MINIMUM_WORDS = 50
 PLAIN_FILE_NAME = re.compile(r"[A-Za-z0-9.\-]+")
 PDF_TYPE = "application/pdf"
@@ -46,7 +48,7 @@ def save_web_document(context: ServiceContext, *, subject: str, ticker: str, url
     try:
         with closing(context.store(subject)) as store:
             path.parent.mkdir(parents=True, exist_ok=True)
-            with _written_beside(path, text) as draft:
+            with _written_beside(path, text) as draft, store.transaction():
                 store.add_document(ticker, WEB_KIND, "", None, stored_path, url=page.url, saved_at=context.now())
                 draft.replace(path)
             store.compact()
@@ -61,6 +63,7 @@ def _written_beside(path: Path, text: str) -> Iterator[Path]:
                                      suffix=".partial", delete=False) as file:
         file.write(text)
     draft = Path(file.name)
+    os.chmod(draft, SAVED_FILE_MODE)
     try:
         yield draft
     finally:

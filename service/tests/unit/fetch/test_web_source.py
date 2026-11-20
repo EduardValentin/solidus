@@ -70,12 +70,23 @@ def test_a_public_page_is_fetched_with_the_service_user_agent(source, monkeypatc
     "http://[5f00::1]/",
     "http://[2002:7f00:1::1]/",
     "http://[2001:0:4136:e378:8000:63bf:3fff:fdd2]/",
+    "http://[64:ff9b::5db8:d822]/",
+    "http://[::5db8:d822]/",
+    "http://[::ffff:0:5db8:d822]/",
 ])
 def test_an_address_on_this_machine_or_a_private_network_is_refused(source, url):
     with pytest.raises(WebUnavailable, match="is not a public internet address"):
         source.fetch(url)
     assert len(responses.calls) == 0
 
+
+
+def test_an_ipv4_mapped_address_is_judged_by_the_ipv4_address_it_maps():
+    url = "https://mapped.example.org/q4-call"
+    responses.get(url, body=PAGE)
+    assert HttpWebSource(lambda host: ["::ffff:93.184.216.34"]).fetch(url).content == PAGE
+    with pytest.raises(WebUnavailable, match="is not a public internet address"):
+        HttpWebSource(lambda host: ["::ffff:127.0.0.1"]).fetch(url)
 
 def test_the_default_resolver_refuses_this_machine():
     with pytest.raises(WebUnavailable, match="localhost is not a public internet address"):

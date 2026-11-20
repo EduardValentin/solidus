@@ -24,13 +24,8 @@ REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 SCHEMES = frozenset({"http", "https"})
 CHUNK_BYTES = 64 * 1024
 TOO_SLOW = "the page took too long to answer"
-IPV4_EMBEDDING_NETWORKS = tuple(ipaddress.ip_network(network) for network in (
-    "::/96",
-    "::ffff:0:0/96",
-    "::ffff:0:0:0/96",
-    "64:ff9b::/96",
-))
 NON_PUBLIC_IPV6_NETWORKS = tuple(ipaddress.ip_network(network) for network in (
+    "::/8",
     "5f00::/16",
     "fec0::/10",
     "2002::/16",
@@ -260,9 +255,8 @@ def _scheme(url: str) -> str:
 
 def _is_public(address: Address) -> bool:
     if isinstance(address, ipaddress.IPv6Address):
-        if any(address in network for network in IPV4_EMBEDDING_NETWORKS) and not _is_public(
-                ipaddress.IPv4Address(int(address) & 0xFFFFFFFF)):
-            return False
+        if address.ipv4_mapped is not None:
+            return _is_public(address.ipv4_mapped)
         if address.is_site_local or any(address in network for network in NON_PUBLIC_IPV6_NETWORKS):
             return False
     return address.is_global and not address.is_multicast and not address.is_reserved
