@@ -1,4 +1,6 @@
 import socket
+import threading
+import time
 
 import pytest
 import requests
@@ -62,6 +64,12 @@ def test_a_public_page_is_fetched_with_the_service_user_agent(source, monkeypatc
     "http://100.64.0.1/",
     "http://127.0.0.1\\@investor.example.com/",
     "HTTP://LOCALHOST/",
+    "http://[::7f00:1]/",
+    "http://[::ffff:0:a00:5]/",
+    "http://[fec0::1]/",
+    "http://[5f00::1]/",
+    "http://[2002:7f00:1::1]/",
+    "http://[2001:0:4136:e378:8000:63bf:3fff:fdd2]/",
 ])
 def test_an_address_on_this_machine_or_a_private_network_is_refused(source, url):
     with pytest.raises(WebUnavailable, match="is not a public internet address"):
@@ -242,3 +250,54 @@ def test_each_request_waits_no_longer_than_the_time_left():
     times = iter([started, later])
     HttpWebSource(resolve, clock=lambda: next(times, later)).fetch(URL)
     assert responses.calls[0].request.req_kwargs["timeout"] == 10
+
+
+TICK_SECONDS = 0.05
+TRICKLE_LIMIT_SECONDS = 0.5
+
+
+@pytest.fixture
+def trickling_site(monkeypatch):
+    monkeypatch.setattr(web_source, "TOTAL_SECONDS", TRICKLE_LIMIT_SECONDS)
+    service_end, site_end = socket.socketpair()
+    stop = threading.Event()
+    threads = []
+
+    def serve(opening: bytes) -> None:
+        try:
+            site_end.sendall(opening)
+            for _ in range(80):
+                if stop.wait(TICK_SECONDS):
+                    return
+                site_end.sendall(b"a")
+        except OSError:
+            pass
+
+    def create_connection(address, *args, **kwargs):
+        return service_end
+
+    def start(opening: bytes) -> None:
+        monkeypatch.setattr(urllib3.util.connection, "create_connection", create_connection)
+        responses.add_passthru("http://rebind.example.com")
+        threads.append(threading.Thread(target=serve, args=(opening,), daemon=True))
+        threads[-1].start()
+
+    yield start
+    stop.set()
+    for thread in threads:
+        thread.join(timeout=5)
+    service_end.close()
+    site_end.close()
+
+
+@pytest.mark.parametrize("opening", [
+    b"HTTP/1.1 200 OK\r\nX-Trickle: ",
+    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 10000\r\n\r\n",
+], ids=["headers", "body"])
+def test_a_site_that_trickles_bytes_is_cut_off_at_the_overall_limit(trickling_site, opening):
+    trickling_site(opening)
+    started = time.monotonic()
+    with pytest.raises(WebUnavailable) as refusal:
+        HttpWebSource(RebindingResolver()).fetch("http://rebind.example.com/q4-call")
+    assert str(refusal.value) == "the page took too long to answer"
+    assert time.monotonic() - started < TRICKLE_LIMIT_SECONDS + 1.0

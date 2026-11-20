@@ -1,5 +1,8 @@
 import re
-from contextlib import closing
+import tempfile
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
+from pathlib import Path
 
 from research_data.domain.errors import MalformedPayload
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
@@ -43,12 +46,25 @@ def save_web_document(context: ServiceContext, *, subject: str, ticker: str, url
     try:
         with closing(context.store(subject)) as store:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
-            store.add_document(ticker, WEB_KIND, "", None, stored_path, url=page.url, saved_at=context.now())
+            with _written_beside(path, text) as draft:
+                store.add_document(ticker, WEB_KIND, "", None, stored_path, url=page.url, saved_at=context.now())
+                draft.replace(path)
             store.compact()
     except (SchemaMismatch, DatabaseBusy, OSError) as error:
         return _refused(str(error))
     return {"saved": True, "reason": None, "path": stored_path, "words": words}
+
+
+@contextmanager
+def _written_beside(path: Path, text: str) -> Iterator[Path]:
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, prefix=f".{path.name}.",
+                                     suffix=".partial", delete=False) as file:
+        file.write(text)
+    draft = Path(file.name)
+    try:
+        yield draft
+    finally:
+        draft.unlink(missing_ok=True)
 
 
 def _refused(reason: str) -> dict:

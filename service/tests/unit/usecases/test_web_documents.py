@@ -2,8 +2,10 @@ from contextlib import closing
 
 import pytest
 
+from database_states import a_writer_holding_the_lock
 from pdf_pages import a_pdf
 from research_data.fetch.web_source import WebPage
+from research_data.store.sqlite_store import SqliteStore
 from research_data.usecases.web_documents import save_web_document
 
 URL = "https://investor.mini.example.com/q4-2025-call"
@@ -114,3 +116,25 @@ def test_an_unreachable_page_is_refused_with_the_reason(context_mini):
 def test_an_invalid_argument_is_refused(context_mini, overrides, reason):
     publish(context_mini, CALL.encode())
     assert save(context_mini, **overrides) == refused(reason)
+
+
+def test_a_save_the_database_refuses_leaves_the_earlier_file_and_row(context_mini, short_lock_timeout,
+                                                                    monkeypatch):
+    publish(context_mini, CALL.encode())
+    save(context_mini)
+    saved = (context_mini.workspace / PATH).read_bytes()
+    rows = documents(context_mini)
+    publish(context_mini, CALL.replace("fourth", "final").encode(),
+            saved_url="https://investor.mini.example.com/q4-2025-final")
+    add_document = SqliteStore.add_document
+
+    def add_document_while_locked(store, *args, **kwargs):
+        with a_writer_holding_the_lock(context_mini.database_path("MINI")):
+            add_document(store, *args, **kwargs)
+
+    monkeypatch.setattr(SqliteStore, "add_document", add_document_while_locked)
+    answer = save(context_mini)
+    assert answer["saved"] is False and answer["reason"] and answer["path"] is None
+    assert (context_mini.workspace / PATH).read_bytes() == saved
+    assert documents(context_mini) == rows
+    assert [file.name for file in (context_mini.workspace / PATH).parent.iterdir()] == ["q4-2025-call.md"]
