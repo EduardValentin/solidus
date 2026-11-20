@@ -128,9 +128,21 @@ def test_a_line_reads_as_debt_by_its_label_or_by_the_words_of_its_tag(label, tag
     assert statuses(filed_line(label, tag), "other_liabilities", tag) == NO_DEBT_PROOF
 
 
-@pytest.mark.parametrize("bucket", ["other_assets", "other_liabilities", "other_equity"])
-def test_a_debt_line_blocks_from_any_catch_all_bucket(bucket):
-    assert statuses(filed_line("Loans"), bucket) == NO_DEBT_PROOF
+@pytest.mark.parametrize("label, bucket", [
+    ("Debt securities", "other_assets"), ("Loans receivable", "other_assets"), ("Senior notes", "other_assets"),
+    ("Senior notes", "other_equity"), ("Short-term investments", "other_liabilities"),
+    ("Marketable securities", "other_equity"),
+])
+def test_a_line_in_a_bucket_of_another_side_blocks_nothing(label, bucket):
+    assert statuses(filed_line(label), bucket) == ALL_ABSENT
+
+
+def test_a_debt_line_in_other_liabilities_still_blocks_the_debt_line_items():
+    assert statuses(filed_line("Senior notes"), "other_liabilities") == NO_DEBT_PROOF
+
+
+def test_a_short_term_investment_line_in_other_assets_still_blocks_that_line_item():
+    assert statuses(filed_line("Short-term investments"), "other_assets") == NO_INVESTMENT_PROOF
 
 
 @pytest.mark.parametrize("label, tag", [

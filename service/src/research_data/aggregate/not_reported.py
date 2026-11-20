@@ -24,7 +24,8 @@ PASS = "pass"
 QUARTER = "Q"
 TRAILING = "TTM"
 DECLARABLE_STATEMENTS = ("income", "cash_flow")
-CATCH_ALL_BUCKETS = ("other_assets", "other_liabilities", "other_equity")
+LIABILITY_BUCKET = "other_liabilities"
+ASSET_BUCKET = "other_assets"
 DEBT_LINE_ITEMS = ("long_term_debt", "current_debt")
 SHORT_TERM_INVESTMENTS = "short_term_investments"
 DEBT_WORDS = (
@@ -62,17 +63,17 @@ def _swept_into_catch_alls(
     reasons: dict[str, str] = {}
     for line in lines:
         assigned_to = covering_line_items(annual, statements, fiscal_year, line.concept)
-        bucket = next((line_item for line_item in assigned_to if line_item in CATCH_ALL_BUCKETS), None)
-        if bucket is None:
-            continue
         words = _words(line)
-        reads_as = f'the line "{line.label}" is assigned to {bucket} and reads as'
-        if _says(words, DEBT_WORDS):
+        if LIABILITY_BUCKET in assigned_to and _says(words, DEBT_WORDS):
             for line_item in DEBT_LINE_ITEMS:
-                reasons.setdefault(line_item, f"{reads_as} debt; assign it to a debt line item")
-        if _says(words, SHORT_TERM_INVESTMENT_WORDS) and not _says(words, LONG_TERM_WORDS):
-            reasons.setdefault(
-                SHORT_TERM_INVESTMENTS, f"{reads_as} short-term investments; assign it to {SHORT_TERM_INVESTMENTS}")
+                reasons.setdefault(line_item, (
+                    f'the line "{line.label}" is assigned to {LIABILITY_BUCKET} and reads as debt; '
+                    "assign it to a debt line item"))
+        if (ASSET_BUCKET in assigned_to and _says(words, SHORT_TERM_INVESTMENT_WORDS)
+                and not _says(words, LONG_TERM_WORDS)):
+            reasons.setdefault(SHORT_TERM_INVESTMENTS, (
+                f'the line "{line.label}" is assigned to {ASSET_BUCKET} and reads as short-term investments; '
+                f"assign it to {SHORT_TERM_INVESTMENTS}"))
     return reasons
 
 
