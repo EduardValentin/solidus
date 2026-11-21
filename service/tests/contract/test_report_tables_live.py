@@ -177,23 +177,22 @@ def test_an_annual_report_yields_notes_of_a_believable_size(live_context, nike_d
         assert words > MINIMUM_NOTES_WORDS, (document["path"], words)
 
 
-RUNNING_ITEM_HEADER = pytest.mark.xfail(strict=True, reason=(
-    "MSFT prints a bare 'Item 8' page header on every page of its financial statements, and an item heading "
-    "ends the notes, so only their first page is saved; awaiting a ruling"))
-NOTES_TICKERS = [pytest.param(ticker, marks=RUNNING_ITEM_HEADER) if ticker == "MSFT" else ticker
-                 for ticker in TEN_COMPANIES]
+MINIMUM_SECTION_WORDS = {"annual_report_notes": MINIMUM_NOTES_WORDS, "annual_report_business": 1_000,
+                         "annual_report_management_discussion": 1_000}
 
 
-@pytest.mark.parametrize("ticker", NOTES_TICKERS)
-def test_each_annual_report_yields_notes_or_names_them_missing(live_context, ticker):
+@pytest.mark.parametrize("ticker", TEN_COMPANIES)
+def test_each_annual_report_yields_its_long_sections_or_names_them_missing(live_context, ticker):
     receipt = collect_documents(live_context, subject=ticker, ticker=ticker)
     assert receipt.status != "failed", receipt.reason
-    notes = [document for document in receipt.written if document["kind"] == "annual_report_notes"]
-    missing = [entry for entry in receipt.missing if entry.startswith("notes of the ")]
-    assert len(notes) + len(missing) == ANNUAL_REPORTS_KEPT, (notes, receipt.missing)
-    for document in notes:
-        words = len((live_context.workspace / document["path"]).read_text(encoding="utf-8").split())
-        assert words > MINIMUM_NOTES_WORDS, (document["path"], words)
+    for kind, minimum in MINIMUM_SECTION_WORDS.items():
+        saved = [document for document in receipt.written if document["kind"] == kind]
+        section = kind.removeprefix("annual_report_")
+        missing = [entry for entry in receipt.missing if entry.startswith(f"{section} of the ")]
+        assert len(saved) + len(missing) == ANNUAL_REPORTS_KEPT, (kind, saved, receipt.missing)
+        for document in saved:
+            words = len((live_context.workspace / document["path"]).read_text(encoding="utf-8").split())
+            assert words > minimum, (document["path"], words)
 
 
 def test_executive_changes_are_saved_when_the_company_filed_any(live_context, nike_documents):

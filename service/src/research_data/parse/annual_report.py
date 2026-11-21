@@ -1,4 +1,5 @@
 import re
+from collections import Counter
 
 from research_data.parse.html_text import html_to_text
 
@@ -14,6 +15,8 @@ NOTES_HEADING = re.compile(
     r"(?P<continued>\s*(?:\(\s*continued\s*\)|[-–—,]\s*continued))?",
     re.I,
 )
+BARE_LABEL = re.compile(r"item\s*\d+[a-z]?|part\s+[ivx]+", re.I)
+RUNNING_HEADER_REPEATS = 3
 SIGNATURES = "SIGNATURES"
 MINIMUM_NOTES_WORDS = 200
 
@@ -23,7 +26,12 @@ def split_annual_report(html: bytes) -> dict[str, str]:
     runs: list[list[str]] = []
     current: list[str] | None = None
     run: list[str] | None = None
-    for paragraph in html_to_text(html).split("\n\n"):
+    paragraphs = html_to_text(html).split("\n\n")
+    labels = Counter(label for paragraph in paragraphs if (label := _bare_label(paragraph)))
+    running_headers = {label for label, count in labels.items() if count >= RUNNING_HEADER_REPEATS}
+    for paragraph in paragraphs:
+        if _bare_label(paragraph) in running_headers:
+            continue
         notes_heading = NOTES_HEADING.fullmatch(paragraph.strip().rstrip(".").strip())
         heading = _heading(paragraph)
         if notes_heading is not None:
@@ -42,6 +50,11 @@ def split_annual_report(html: bytes) -> dict[str, str]:
     if _words(notes) >= MINIMUM_NOTES_WORDS:
         sections["notes"] = notes
     return {name: "\n\n".join(paragraphs) for name, paragraphs in sections.items() if paragraphs}
+
+
+def _bare_label(paragraph: str) -> str | None:
+    text = " ".join(paragraph.split()).rstrip(".").strip()
+    return text.casefold() if BARE_LABEL.fullmatch(text) else None
 
 
 def _words(paragraphs: list[str]) -> int:

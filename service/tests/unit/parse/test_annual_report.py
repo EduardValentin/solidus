@@ -138,3 +138,25 @@ def test_a_heading_with_a_trailing_full_stop_is_a_notes_heading():
 def test_notes_of_fewer_than_two_hundred_words_are_left_out():
     html = _divs("Notes to Consolidated Financial Statements", "Note 1 - Basis.", "Item 9. Changes")
     assert split_annual_report(html) == {}
+
+
+@pytest.mark.parametrize("header", ["Item 8", "PART II"])
+def test_a_label_repeated_on_every_page_does_not_cut_the_notes(header):
+    pages = [_notes_body(f"Note {number} - Policy.") for number in range(1, 6)]
+    html = _divs("Item 8. Financial Statements and Supplementary Data", "Notes to Consolidated Financial Statements",
+                 *(part for page in pages for part in (page, header)), "Item 9. Changes in and Disagreements", "None.")
+    assert split_annual_report(html) == {"notes": "\n\n".join(pages)}
+
+
+def test_a_repeated_label_is_read_whatever_its_case_and_full_stop():
+    pages = [f"Page {number} of the business." for number in range(1, 5)]
+    html = _divs("Item 1. Business", pages[0], "ITEM 1.", pages[1], "Item 1", pages[2], "item 1.", pages[3],
+                 "Part I", "PART I.", "part i", "Item 1A. Risk Factors", "Widgets may fall out of fashion.")
+    assert split_annual_report(html) == {"business": "\n\n".join(pages),
+                                         "risk_factors": "Widgets may fall out of fashion."}
+
+
+def test_a_bare_label_that_appears_twice_still_ends_the_section_before_it():
+    first, second = _notes_body("Note 1 - Basis."), _notes_body("Note 2 - Leases.")
+    html = _divs("Notes to Consolidated Financial Statements", first, "Item 8", second, "Item 8", "More text.")
+    assert split_annual_report(html) == {"notes": first}
