@@ -87,6 +87,16 @@ def test_a_subject_that_was_never_collected_is_refused_and_nothing_is_written(co
     assert not context_mini.database_path("NKE").exists()
 
 
+def test_a_database_without_its_subject_is_refused_as_not_collected(context_mini):
+    write_document(context_mini, TEXT)
+    with closing(context_mini.store("NKE")) as store:
+        store.upsert_company(Company("ADDYY", "0000000003", "adidas", "--12-31"), "peer",
+                             datetime(2026, 11, 19, tzinfo=UTC))
+
+    assert record(context_mini) == refused("NKE has not been collected")
+    assert stored_figures(context_mini) == []
+
+
 @pytest.fixture
 def collected_nke(context_mini):
     with closing(context_mini.store("NKE")) as store:

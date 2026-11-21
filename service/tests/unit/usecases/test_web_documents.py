@@ -1,11 +1,13 @@
 import stat
 from contextlib import closing
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
 from database_states import a_writer_holding_the_lock
 from pdf_pages import a_pdf
+from research_data.domain.records import Company
 from research_data.fetch.web_source import WebPage
 from research_data.store.sqlite_store import SqliteStore
 from research_data.usecases.web_documents import save_web_document
@@ -42,6 +44,15 @@ def test_a_subject_that_was_never_collected_is_refused_and_nothing_is_written(co
 
     assert save(collected_mini, subject="TYPO") == refused("TYPO has not been collected")
     assert not (collected_mini.workspace / "tickers" / "TYPO").exists()
+
+
+def test_a_database_without_its_subject_is_refused_as_not_collected(collected_mini):
+    with closing(collected_mini.store("PEER")) as store:
+        store.upsert_company(Company("ZED", "0000000002", "Zed", "--12-31"), "peer", datetime(2026, 11, 19, tzinfo=UTC))
+    publish(collected_mini, CALL.encode())
+
+    assert save(collected_mini, subject="PEER", ticker="PEER") == refused("PEER has not been collected")
+    assert not (collected_mini.workspace / "tickers" / "PEER" / ".raw").exists()
 
 
 def test_a_page_is_saved_as_text_and_the_answer_holds_no_text(collected_mini):

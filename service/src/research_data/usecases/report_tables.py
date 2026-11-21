@@ -12,7 +12,7 @@ from research_data.domain.records import (
 )
 from research_data.domain.tickers import ticker_symbol
 from research_data.store.sqlite_store import SqliteStore
-from research_data.usecases.context import ServiceContext
+from research_data.usecases.context import SUBJECT_ROLE, ServiceContext
 from research_data.usecases.files import replace_with
 from research_data.usecases.read import STATEMENT_TABLES, VALUE_TABLES, annual_report_rows, line_item_value
 
@@ -27,7 +27,7 @@ PROBLEMS = {UNREADABLE: UNREADABLE_SCALE, AMBIGUOUS: AMBIGUOUS_SCALE, UNMARKED: 
 
 def read_table(context: ServiceContext, *, subject: str, table: str) -> dict:
     subject = ticker_symbol(subject)
-    if not context.has_database(subject):
+    if not context.has_collected(subject):
         raise ValueError(f"{subject} has not been collected")
     with closing(context.read_store(subject)) as store, store.transaction():
         data = report_data(store, subject)
@@ -58,7 +58,7 @@ def report_path(context: ServiceContext, subject: str, report: str) -> Path:
 def place_tables(context: ServiceContext, *, subject: str, report: str) -> dict:
     subject = ticker_symbol(subject)
     path = report_path(context, subject, report)
-    if not context.has_database(subject):
+    if not context.has_collected(subject):
         raise ValueError(f"{subject} has not been collected")
     text = _read_report(path, report)
     specs = list(dict.fromkeys(marker.spec for marker in markers(text)))
@@ -81,7 +81,7 @@ def place_tables(context: ServiceContext, *, subject: str, report: str) -> dict:
 def check_report(context: ServiceContext, *, subject: str, report: str) -> dict:
     subject = ticker_symbol(subject)
     path = report_path(context, subject, report)
-    if not context.has_database(subject):
+    if not context.has_collected(subject):
         raise ValueError(f"{subject} has not been collected")
     text = _read_report(path, report)
     texts = [text, *_other_reports(context, subject, path)]
@@ -165,10 +165,10 @@ def _contents(text: str, spec: str) -> list[str | None]:
 
 def report_data(store: SqliteStore, subject: str) -> ReportData:
     companies = store.rows("companies")
-    subject_row = next((row for row in companies if row["role"] == "subject"), None)
+    subject_row = next((row for row in companies if row["role"] == SUBJECT_ROLE), None)
     if subject_row is None:
         raise ValueError(f"{subject} has not been collected")
-    peers = sorted((row for row in companies if row["role"] != "subject"), key=lambda row: row["ticker"])
+    peers = sorted((row for row in companies if row["role"] != SUBJECT_ROLE), key=lambda row: row["ticker"])
     return ReportData(
         subject=_company(store, subject_row, labelled=True),
         peers=[_company(store, row, labelled=False) for row in peers],
