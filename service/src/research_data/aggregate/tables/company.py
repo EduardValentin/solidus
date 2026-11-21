@@ -142,6 +142,33 @@ def zero_counted_notes(metrics_in_columns: Iterable[tuple[MetricValue | None, st
     return [_metric_note(metric, inputs, headings) for (metric, inputs), headings in zero_counted.items()]
 
 
+def _column_ranges(positions: Sequence[int], headings: Sequence[str]) -> str:
+    runs: list[list[int]] = []
+    for position in positions:
+        if runs and runs[-1][-1] == position - 1:
+            runs[-1].append(position)
+        else:
+            runs.append([position])
+    return " and ".join(
+        headings[run[0]] if len(run) == 1 else f"{headings[run[0]]} to {headings[run[-1]]}" for run in runs)
+
+
+def _computed_notes(
+    name: str, found: Sequence[LineItemValue | None], columns: Sequence[_Column], labels: Mapping[str, str]
+) -> list[str]:
+    positions_by_expression: dict[str, list[int]] = {}
+    for position, value in enumerate(found):
+        if value is not None and _is_multi_concept_computation(value) and value.expression is not None:
+            positions_by_expression.setdefault(value.expression, []).append(position)
+    headings = [column.heading for column in columns]
+    several = len(positions_by_expression) > 1
+    return [
+        f"{name}{f' ({_column_ranges(positions, headings)})' if several else ''} is computed from lines the "
+        f"company reports: {_expression_text(expression, labels)}."
+        for expression, positions in positions_by_expression.items()
+    ]
+
+
 def _table(data: CompanyData, name: str, title: str, row_keys: Sequence[str], columns: Sequence[_Column]) -> BuiltTable:
     values = {(v.line_item, (v.period_type, v.fiscal_year, v.fiscal_quarter)): v for v in data.values}
     metrics = {(m.metric, (m.period_type, m.fiscal_year, m.fiscal_quarter)): m for m in data.metrics}
@@ -164,9 +191,7 @@ def _table(data: CompanyData, name: str, title: str, row_keys: Sequence[str], co
             left_out.append(_lower_first(LINE_ITEM_NAMES[key]))
             continue
         computed = [v for v in found if v is not None and _is_multi_concept_computation(v)]
-        for expression in dict.fromkeys(v.expression for v in computed):
-            computed_notes.append(f"{LINE_ITEM_NAMES[key]} is computed from lines the company reports: "
-                                  f"{_expression_text(expression, data.labels)}.")
+        computed_notes.extend(_computed_notes(LINE_ITEM_NAMES[key], found, columns, data.labels))
         split_restated = split_restated or any(v is not None and _is_split_restatement(v) for v in found)
         label = f"{LINE_ITEM_NAMES[key]} (computed)" if computed else LINE_ITEM_NAMES[key]
         rows.append((Cell(label), *(line_cell(v, unit) for v in found)))

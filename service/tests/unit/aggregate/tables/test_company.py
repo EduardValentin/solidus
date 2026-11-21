@@ -9,7 +9,7 @@ from research_data.aggregate.tables.company import (
 from research_data.aggregate.tables.model import render
 from research_data.domain.records import LineItemValue, MetricValue
 
-YEAR_END = {2024: date(2024, 8, 31), 2025: date(2025, 8, 31), 2026: date(2026, 8, 31)}
+YEAR_END = {2023: date(2023, 8, 31), 2024: date(2024, 8, 31), 2025: date(2025, 8, 31), 2026: date(2026, 8, 31)}
 MILLION = 1_000_000.0
 
 
@@ -237,3 +237,53 @@ def test_each_table_title_states_the_unit_of_its_rows():
     ]
     assert quarter_results(company, "FY2026Q1").title == (
         "FY2026 Q1 results (millions of US dollars, except percentages, share counts and per-share amounts)")
+
+
+def test_a_balance_line_not_reported_in_any_year_is_left_out_and_named_in_a_note():
+    table = balance_sheet(data([
+        fy("cash", 2025, MILLION), fy("cash", 2026, MILLION),
+        fy("other_equity", 2025, None, "not_reported"), fy("other_equity", 2026, None, "not_reported"),
+    ]))
+
+    assert "Other equity" not in [row[0].text for row in table.rows]
+    assert table.notes == ("Not reported by the company: other equity.",)
+
+
+SECOND_FORMULA = "us-gaap:AccruedLiabilitiesCurrent + us-gaap:IncomeTaxesPayable"
+THIRD_FORMULA = "us-gaap:AccruedLiabilitiesCurrent + us-gaap:OtherLiabilities"
+FORMULA_LABELS = {"us-gaap:AccruedLiabilitiesCurrent": "Accrued liabilities",
+                  "us-gaap:IncomeTaxesPayable": "Income taxes payable",
+                  "us-gaap:OtherLiabilities": "Other liabilities lines"}
+
+
+def other_liabilities_over(formulas_by_year):
+    return balance_sheet(data(
+        [fy("other_liabilities", year, MILLION, "computed", formula) for year, formula in formulas_by_year.items()],
+        labels=FORMULA_LABELS,
+    ))
+
+
+def test_a_row_with_two_formulas_gets_one_note_for_each_naming_its_years():
+    table = other_liabilities_over({2024: SECOND_FORMULA, 2025: SECOND_FORMULA, 2026: THIRD_FORMULA})
+
+    assert table.notes == (
+        "Other liabilities (FY2024 to FY2025) is computed from lines the company reports: "
+        "Accrued liabilities + Income taxes payable.",
+        "Other liabilities (FY2026) is computed from lines the company reports: "
+        "Accrued liabilities + Other liabilities lines.",
+    )
+
+
+def test_a_row_with_one_formula_has_a_note_without_years():
+    table = other_liabilities_over({2024: SECOND_FORMULA, 2025: SECOND_FORMULA})
+
+    assert table.notes == ("Other liabilities is computed from lines the company reports: "
+                           "Accrued liabilities + Income taxes payable.",)
+
+
+def test_a_formula_over_columns_that_are_not_next_to_each_other_joins_them():
+    table = other_liabilities_over({2023: SECOND_FORMULA, 2024: SECOND_FORMULA, 2025: THIRD_FORMULA,
+                                    2026: SECOND_FORMULA})
+
+    assert table.notes[0].startswith("Other liabilities (FY2023 to FY2024 and FY2026) is computed")
+    assert table.notes[1].startswith("Other liabilities (FY2025) is computed")
