@@ -171,7 +171,9 @@ def _replace(path: Path, text: str) -> None:
 
 def report_data(store: SqliteStore, subject: str) -> ReportData:
     companies = store.rows("companies")
-    subject_row = next(row for row in companies if row["role"] == "subject")
+    subject_row = next((row for row in companies if row["role"] == "subject"), None)
+    if subject_row is None:
+        raise ValueError(f"{subject} has not been collected")
     peers = sorted((row for row in companies if row["role"] != "subject"), key=lambda row: row["ticker"])
     return ReportData(
         subject=_company(store, subject_row, labelled=True),

@@ -129,18 +129,18 @@ def test_an_accepted_mapping_returns_values_by_fiscal_year(collected_client):
                                "labels": {"mini:TreasuryBillsCurrent": "Treasury bills"}}
 
 
-def test_record_text_figure_stores_a_quoted_figure(context_mini, client):
-    write_document(context_mini)
-    response = client.post(f"{COMPANY}/text-figures", json={
+def test_record_text_figure_stores_a_quoted_figure(collected_mini, collected_client):
+    write_document(collected_mini)
+    response = collected_client.post(f"{COMPANY}/text-figures", json={
         "name": "revenue", "period": "FY2025", "number_as_written": "1,000", "scale": "millions", "unit": "USD",
         "document": DOCUMENT, "passage": PASSAGE})
     assert response.status_code == 200
     assert response.json() == {"stored": True, "reason": None, "value": 1_000_000_000.0}
 
 
-def test_a_refused_text_figure_is_a_200_that_says_why(context_mini, client):
-    write_document(context_mini)
-    response = client.post(f"{COMPANY}/text-figures", json={
+def test_a_refused_text_figure_is_a_200_that_says_why(collected_mini, collected_client):
+    write_document(collected_mini)
+    response = collected_client.post(f"{COMPANY}/text-figures", json={
         "name": "revenue", "period": "FY2025", "number_as_written": "2,000", "scale": "millions", "unit": "USD",
         "document": DOCUMENT, "passage": PASSAGE, "scale_passage": None})
     assert response.status_code == 200
@@ -568,19 +568,19 @@ def test_a_report_outside_the_tickers_folder_is_a_400(collected_client, operatio
     assert response.json() == {"error": "report must lie under tickers/MINI/, not notes/x.md"}
 
 
-def test_a_web_document_is_saved_and_matches_the_mcp_tool(context_mini, client):
-    context_mini.web.pages[WEB_ADDRESS] = WebPage(WEB_ADDRESS, "text/html", CALL.encode())
+def test_a_web_document_is_saved_and_matches_the_mcp_tool(collected_mini, collected_client):
+    collected_mini.web.pages[WEB_ADDRESS] = WebPage(WEB_ADDRESS, "text/html", CALL.encode())
     page = {"url": WEB_ADDRESS, "name": "q4-2025-call"}
-    response = client.post(f"{COMPANY}/web-documents", json=page)
+    response = collected_client.post(f"{COMPANY}/web-documents", json=page)
     assert response.status_code == 200
     assert response.json() == {"saved": True, "reason": None,
                                "path": "tickers/MINI/.raw/documents/MINI/web/q4-2025-call.md", "words": 100}
-    assert response.json() == mcp_call(context_mini, "save_web_document", {"subject": "MINI", "ticker": "MINI",
+    assert response.json() == mcp_call(collected_mini, "save_web_document", {"subject": "MINI", "ticker": "MINI",
                                                                            **page})
 
 
-def test_a_web_document_that_cannot_be_fetched_is_a_200_refusal(client):
-    response = client.post(f"{COMPANY}/web-documents", json={"url": "https://investor.mini.example.com/gone",
+def test_a_web_document_that_cannot_be_fetched_is_a_200_refusal(collected_client):
+    response = collected_client.post(f"{COMPANY}/web-documents", json={"url": "https://investor.mini.example.com/gone",
                                                               "name": "gone"})
     assert response.status_code == 200
     assert response.json() == {"saved": False, "reason": "the site answered 404", "path": None, "words": 0}

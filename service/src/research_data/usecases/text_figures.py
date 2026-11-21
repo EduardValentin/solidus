@@ -76,6 +76,8 @@ def record_text_figure(context: ServiceContext, *, subject: str, ticker: str, na
         _check_text(arguments)
         subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
         _check_kind(scale, unit, name, period)
+        if not context.has_database(subject):
+            raise _Refused(f"{subject} has not been collected")
         stored_path, text = _read_raw_document(context, subject, document)
         number = _parse_number(number_as_written)
         _check_quote(number, scale, unit, passage, scale_passage, _normalise(text))

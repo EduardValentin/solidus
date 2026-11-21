@@ -36,6 +36,8 @@ def save_web_document(context: ServiceContext, *, subject: str, ticker: str, url
         subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
         if PLAIN_FILE_NAME.fullmatch(name) is None:
             raise _Refused("name must be a plain file name of letters, digits, dots and dashes")
+        if not context.has_database(subject):
+            raise _Refused(f"{subject} has not been collected")
         page = context.web.fetch(url)
         text = _text_of(page)
     except (InvalidTicker, WebUnavailable, _Refused) as refusal:

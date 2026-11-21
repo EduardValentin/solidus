@@ -124,9 +124,9 @@ async def test_a_member_of_the_wrong_shape_is_a_plain_refusal(collected_mini, me
 
 
 @pytest.mark.anyio
-async def test_a_web_document_is_saved_through_the_tool_and_the_answer_holds_no_text(context_mini):
-    context_mini.web.pages[WEB_ADDRESS] = WebPage(WEB_ADDRESS, "text/html", CALL.encode())
-    server = build_server(context_mini)
+async def test_a_web_document_is_saved_through_the_tool_and_the_answer_holds_no_text(collected_mini):
+    collected_mini.web.pages[WEB_ADDRESS] = WebPage(WEB_ADDRESS, "text/html", CALL.encode())
+    server = build_server(collected_mini)
     arguments = {"subject": "MINI", "ticker": "MINI", "url": WEB_ADDRESS, "name": "q4-2025-call"}
     saved = await call(server, "save_web_document", arguments)
     assert saved == {"saved": True, "reason": None, "path": "tickers/MINI/.raw/documents/MINI/web/q4-2025-call.md",
@@ -215,11 +215,11 @@ async def test_declare_not_reported_is_listed_described_and_answers_like_the_use
 
 
 @pytest.mark.anyio
-async def test_record_text_figure_tool_stores_a_quoted_figure(context_mini):
-    document = context_mini.workspace / DOCUMENT
+async def test_record_text_figure_tool_stores_a_quoted_figure(collected_mini):
+    document = collected_mini.workspace / DOCUMENT
     document.parent.mkdir(parents=True)
     document.write_text(PASSAGE, encoding="utf-8")
-    result = await call(build_server(context_mini), "record_text_figure", {
+    result = await call(build_server(collected_mini), "record_text_figure", {
         "subject": "MINI", "ticker": "MINI", "name": "revenue", "period": "FY2025", "number_as_written": "1,000",
         "scale": "millions", "unit": "USD", "document": DOCUMENT, "passage": PASSAGE})
     assert result == {"stored": True, "reason": None, "value": 1_000_000_000.0}

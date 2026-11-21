@@ -37,46 +37,53 @@ def refused(reason):
     return {"saved": False, "reason": reason, "path": None, "words": 0}
 
 
-def test_a_page_is_saved_as_text_and_the_answer_holds_no_text(context_mini):
-    publish(context_mini, CALL.encode())
-    answer = save(context_mini, ticker="mini")
+def test_a_subject_that_was_never_collected_is_refused_and_nothing_is_written(collected_mini):
+    publish(collected_mini, CALL.encode())
+
+    assert save(collected_mini, subject="TYPO") == refused("TYPO has not been collected")
+    assert not (collected_mini.workspace / "tickers" / "TYPO").exists()
+
+
+def test_a_page_is_saved_as_text_and_the_answer_holds_no_text(collected_mini):
+    publish(collected_mini, CALL.encode())
+    answer = save(collected_mini, ticker="mini")
     assert answer == {"saved": True, "reason": None, "path": PATH, "words": 75}
-    assert (context_mini.workspace / PATH).read_text(encoding="utf-8") == CALL_TEXT
-    assert documents(context_mini) == [{
+    assert (collected_mini.workspace / PATH).read_text(encoding="utf-8") == CALL_TEXT
+    assert documents(collected_mini) == [{
         "ticker": "MINI", "kind": "web", "accession": "", "period_end": None, "path": PATH,
         "url": SAVED_URL, "saved_at": SAVED_AT}]
 
 
-def test_a_plain_text_page_is_saved_as_its_lines(context_mini):
+def test_a_plain_text_page_is_saved_as_its_lines(collected_mini):
     lines = [f"Speaker {n}: {SENTENCE} <not a tag> & more" for n in range(3)]
-    publish(context_mini, "\r\n".join(lines).encode("utf-8"), "text/plain; charset=utf-8")
-    assert save(context_mini) == {"saved": True, "reason": None, "path": PATH, "words": 66}
-    assert (context_mini.workspace / PATH).read_text(encoding="utf-8").splitlines() == lines
+    publish(collected_mini, "\r\n".join(lines).encode("utf-8"), "text/plain; charset=utf-8")
+    assert save(collected_mini) == {"saved": True, "reason": None, "path": PATH, "words": 66}
+    assert (collected_mini.workspace / PATH).read_text(encoding="utf-8").splitlines() == lines
 
 
-def test_a_plain_text_page_is_read_in_its_declared_character_set(context_mini):
+def test_a_plain_text_page_is_read_in_its_declared_character_set(collected_mini):
     text = "\n".join([f"Caf\u00e9 line {n}: {SENTENCE}" for n in range(4)])
-    publish(context_mini, text.encode("latin-1"), "text/plain; charset=ISO-8859-1")
-    assert save(context_mini)["saved"] is True
-    assert (context_mini.workspace / PATH).read_text(encoding="utf-8") == text
+    publish(collected_mini, text.encode("latin-1"), "text/plain; charset=ISO-8859-1")
+    assert save(collected_mini)["saved"] is True
+    assert (collected_mini.workspace / PATH).read_text(encoding="utf-8") == text
 
 
 @pytest.mark.parametrize("content_type", ["application/pdf", "application/octet-stream"])
-def test_a_pdf_is_saved_as_text(context_mini, content_type):
-    publish(context_mini, a_pdf(" ".join([SENTENCE] * 3), " ".join([SENTENCE] * 2)), content_type)
-    assert save(context_mini) == {"saved": True, "reason": None, "path": PATH, "words": 75}
-    text = (context_mini.workspace / PATH).read_text(encoding="utf-8")
+def test_a_pdf_is_saved_as_text(collected_mini, content_type):
+    publish(collected_mini, a_pdf(" ".join([SENTENCE] * 3), " ".join([SENTENCE] * 2)), content_type)
+    assert save(collected_mini) == {"saved": True, "reason": None, "path": PATH, "words": 75}
+    text = (collected_mini.workspace / PATH).read_text(encoding="utf-8")
     assert text.count("revenue grew to $12.5 billion") == 5
 
 
-def test_saving_again_replaces_the_file_and_the_row(context_mini):
-    publish(context_mini, CALL.encode())
-    save(context_mini)
+def test_saving_again_replaces_the_file_and_the_row(collected_mini):
+    publish(collected_mini, CALL.encode())
+    save(collected_mini)
     second = CALL.replace("fourth", "final")
-    publish(context_mini, second.encode(), saved_url="https://investor.mini.example.com/q4-2025-final")
-    assert save(context_mini)["saved"] is True
-    assert "final quarter" in (context_mini.workspace / PATH).read_text(encoding="utf-8")
-    assert [(row["path"], row["url"]) for row in documents(context_mini)] == [
+    publish(collected_mini, second.encode(), saved_url="https://investor.mini.example.com/q4-2025-final")
+    assert save(collected_mini)["saved"] is True
+    assert "final quarter" in (collected_mini.workspace / PATH).read_text(encoding="utf-8")
+    assert [(row["path"], row["url"]) for row in documents(collected_mini)] == [
         (PATH, "https://investor.mini.example.com/q4-2025-final")]
 
 
@@ -88,25 +95,25 @@ def test_saving_again_replaces_the_file_and_the_row(context_mini):
      "the page holds almost no text"),
     (b"%PDF-1.7 broken", "application/pdf", "the content is not a readable PDF"),
 ])
-def test_an_image_or_an_almost_empty_page_is_refused_and_nothing_is_saved(context_mini, content, content_type,
+def test_an_image_or_an_almost_empty_page_is_refused_and_nothing_is_saved(collected_mini, content, content_type,
                                                                         reason):
-    publish(context_mini, content, content_type)
-    assert save(context_mini) == refused(reason)
-    assert not (context_mini.workspace / PATH).exists()
-    assert documents(context_mini) == []
+    publish(collected_mini, content, content_type)
+    assert save(collected_mini) == refused(reason)
+    assert not (collected_mini.workspace / PATH).exists()
+    assert documents(collected_mini) == []
 
 
 @pytest.mark.parametrize("name", ["../x", "a/b", "", "call 4", "call_4", "/etc/passwd", "a\\b", "q4.md\n"])
-def test_a_name_that_is_not_a_plain_file_name_is_refused(context_mini, name):
-    publish(context_mini, CALL.encode())
-    assert save(context_mini, name=name) == refused(
+def test_a_name_that_is_not_a_plain_file_name_is_refused(collected_mini, name):
+    publish(collected_mini, CALL.encode())
+    assert save(collected_mini, name=name) == refused(
         "name must be a plain file name of letters, digits, dots and dashes")
-    assert not (context_mini.workspace / "tickers" / "MINI" / ".raw" / "documents" / "MINI" / "web").exists()
+    assert not (collected_mini.workspace / "tickers" / "MINI" / ".raw" / "documents" / "MINI" / "web").exists()
 
 
-def test_an_unreachable_page_is_refused_with_the_reason(context_mini):
-    assert save(context_mini, url="https://investor.mini.example.com/missing") == refused("the site answered 404")
-    assert documents(context_mini) == []
+def test_an_unreachable_page_is_refused_with_the_reason(collected_mini):
+    assert save(collected_mini, url="https://investor.mini.example.com/missing") == refused("the site answered 404")
+    assert documents(collected_mini) == []
 
 
 @pytest.mark.parametrize("overrides, reason", [
@@ -115,53 +122,53 @@ def test_an_unreachable_page_is_refused_with_the_reason(context_mini):
     ({"url": None}, "url must be text"),
     ({"name": 4}, "name must be text"),
 ])
-def test_an_invalid_argument_is_refused(context_mini, overrides, reason):
-    publish(context_mini, CALL.encode())
-    assert save(context_mini, **overrides) == refused(reason)
+def test_an_invalid_argument_is_refused(collected_mini, overrides, reason):
+    publish(collected_mini, CALL.encode())
+    assert save(collected_mini, **overrides) == refused(reason)
 
 
-def test_a_save_the_database_refuses_leaves_the_earlier_file_and_row(context_mini, short_lock_timeout,
+def test_a_save_the_database_refuses_leaves_the_earlier_file_and_row(collected_mini, short_lock_timeout,
                                                                     monkeypatch):
-    publish(context_mini, CALL.encode())
-    save(context_mini)
-    saved = (context_mini.workspace / PATH).read_bytes()
-    rows = documents(context_mini)
-    publish(context_mini, CALL.replace("fourth", "final").encode(),
+    publish(collected_mini, CALL.encode())
+    save(collected_mini)
+    saved = (collected_mini.workspace / PATH).read_bytes()
+    rows = documents(collected_mini)
+    publish(collected_mini, CALL.replace("fourth", "final").encode(),
             saved_url="https://investor.mini.example.com/q4-2025-final")
     add_document = SqliteStore.add_document
 
     def add_document_while_locked(store, *args, **kwargs):
-        with a_writer_holding_the_lock(context_mini.database_path("MINI")):
+        with a_writer_holding_the_lock(collected_mini.database_path("MINI")):
             add_document(store, *args, **kwargs)
 
     monkeypatch.setattr(SqliteStore, "add_document", add_document_while_locked)
-    answer = save(context_mini)
+    answer = save(collected_mini)
     assert answer["saved"] is False and answer["reason"] and answer["path"] is None
-    assert (context_mini.workspace / PATH).read_bytes() == saved
-    assert documents(context_mini) == rows
-    assert [file.name for file in (context_mini.workspace / PATH).parent.iterdir()] == ["q4-2025-call.md"]
+    assert (collected_mini.workspace / PATH).read_bytes() == saved
+    assert documents(collected_mini) == rows
+    assert [file.name for file in (collected_mini.workspace / PATH).parent.iterdir()] == ["q4-2025-call.md"]
 
 
-def test_a_saved_page_can_be_read_by_everyone_on_the_machine(context_mini):
-    publish(context_mini, CALL.encode())
-    save(context_mini)
-    assert stat.S_IMODE((context_mini.workspace / PATH).stat().st_mode) == 0o644
+def test_a_saved_page_can_be_read_by_everyone_on_the_machine(collected_mini):
+    publish(collected_mini, CALL.encode())
+    save(collected_mini)
+    assert stat.S_IMODE((collected_mini.workspace / PATH).stat().st_mode) == 0o644
 
 
-def test_a_rename_that_fails_leaves_the_earlier_file_and_row(context_mini, monkeypatch):
-    publish(context_mini, CALL.encode())
-    save(context_mini)
-    saved = (context_mini.workspace / PATH).read_bytes()
-    rows = documents(context_mini)
-    publish(context_mini, CALL.replace("fourth", "final").encode(),
+def test_a_rename_that_fails_leaves_the_earlier_file_and_row(collected_mini, monkeypatch):
+    publish(collected_mini, CALL.encode())
+    save(collected_mini)
+    saved = (collected_mini.workspace / PATH).read_bytes()
+    rows = documents(collected_mini)
+    publish(collected_mini, CALL.replace("fourth", "final").encode(),
             saved_url="https://investor.mini.example.com/q4-2025-final")
 
     def fail_to_rename(self, target):
         raise OSError("the file could not be renamed")
 
     monkeypatch.setattr(Path, "replace", fail_to_rename)
-    assert save(context_mini) == refused("the file could not be renamed")
+    assert save(collected_mini) == refused("the file could not be renamed")
     monkeypatch.undo()
-    assert (context_mini.workspace / PATH).read_bytes() == saved
-    assert documents(context_mini) == rows
-    assert [file.name for file in (context_mini.workspace / PATH).parent.iterdir()] == ["q4-2025-call.md"]
+    assert (collected_mini.workspace / PATH).read_bytes() == saved
+    assert documents(collected_mini) == rows
+    assert [file.name for file in (collected_mini.workspace / PATH).parent.iterdir()] == ["q4-2025-call.md"]

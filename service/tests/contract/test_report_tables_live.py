@@ -153,6 +153,7 @@ def test_every_shared_table_builds_for_ten_companies(live_context, ticker):
 
 
 def test_a_published_transcript_pdf_is_saved_as_text(live_context):
+    collect_company(live_context, subject="NKE", ticker="NKE")
     answer = save_web_document(live_context, subject="NKE", ticker="NKE", url=NIKE_TRANSCRIPT,
                                name="q4-fy2026-call")
     assert answer["saved"] is True, answer["reason"]

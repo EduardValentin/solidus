@@ -87,7 +87,8 @@ RECORD_TEXT_FIGURE = (
     "passage, the number and its scale appear in the document.\n"
     "For a document saved with save_web_document, only a fingerprint of the passage is stored, with the page's "
     "address and the time it was saved, never its words.\n"
-    "Recording the same name and period again replaces the earlier figure.\n"
+    "Recording the same name and period again replaces the earlier figure. A subject that has not been collected "
+    "is refused.\n"
     "Returns whether it was stored, the reason it was refused, and the stored value with its scale applied."
 )
 PROPOSE_BREAKDOWN = (
@@ -174,8 +175,9 @@ SAVE_WEB_DOCUMENT = (
     "never the words.\n"
     "Saving the same name again replaces the earlier file.\n"
     "Returns saved, the reason for a refusal, the path and the number of words. A refusal returns saved false "
-    "and the reason, such as a page that cannot be reached, an address on this machine or a private network, a "
-    "page that is neither text nor a PDF, or one that holds almost no text; nothing is saved."
+    "and the reason, such as a subject that has not been collected, a page that cannot be reached, an address on "
+    "this machine or a private network, a page that is neither text nor a PDF, or one that holds almost no text; "
+    "nothing is saved."
 )
 UPDATE_INDEX = (
     "Rebuilds tickers.json and INDEX.md at the top of the repository from the databases under tickers/. Each "

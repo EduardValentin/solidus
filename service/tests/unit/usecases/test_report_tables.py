@@ -1,10 +1,11 @@
 from contextlib import closing
+from datetime import UTC, datetime
 
 import pytest
 
 from research_data.aggregate.tables.catalogue import TABLE_NAMES, UnknownReportTable
 from research_data.aggregate.tables.presented import statement_as_presented
-from research_data.domain.records import TextFigure
+from research_data.domain.records import Company, TextFigure
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.read import read_data
 from research_data.usecases.report_tables import check_report, place_tables, read_table, report_data
@@ -51,6 +52,25 @@ def test_nike_tables_show_its_real_figures_in_their_units(context_nike):
 def test_a_table_for_a_ticker_that_was_not_collected_is_refused(context_mini):
     with pytest.raises(ValueError, match="MINI has not been collected"):
         read_table(context_mini, subject="MINI", table="income_statement")
+
+
+@pytest.fixture
+def peer_only_database(collected_mini):
+    with closing(collected_mini.store("PEER")) as store:
+        store.upsert_company(Company("ZED", "0000000002", "Zed", "--12-31"), "peer", datetime(2026, 11, 19, tzinfo=UTC))
+    (collected_mini.workspace / "tickers" / "PEER" / "financials.md").write_text(
+        "# Financials\n\n<!-- table: income_statement -->\n<!-- end table -->\n", encoding="utf-8")
+    return collected_mini
+
+
+def test_a_database_without_its_subject_is_refused_as_not_collected(peer_only_database):
+    report = "tickers/PEER/financials.md"
+    with pytest.raises(ValueError, match="^PEER has not been collected$"):
+        read_table(peer_only_database, subject="PEER", table="income_statement")
+    with pytest.raises(ValueError, match="^PEER has not been collected$"):
+        place_tables(peer_only_database, subject="PEER", report=report)
+    with pytest.raises(ValueError, match="^PEER has not been collected$"):
+        check_report(peer_only_database, subject="PEER", report=report)
 
 
 def test_an_unknown_table_is_refused(collected_mini):

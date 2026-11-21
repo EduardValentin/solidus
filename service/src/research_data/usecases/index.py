@@ -19,6 +19,10 @@ NOTHING_RESEARCHED = "No company has been researched yet."
 EMPTY_CELL = "—"
 
 
+class _NoSubject(Exception):
+    pass
+
+
 def update_index(context: ServiceContext) -> dict:
     entries: dict[str, dict] = {}
     skipped: list[str] = []
@@ -26,7 +30,7 @@ def update_index(context: ServiceContext) -> dict:
         try:
             if context.has_database(ticker):
                 entries[ticker] = _entry(context, ticker)
-        except SchemaMismatch:
+        except (SchemaMismatch, _NoSubject):
             skipped.append(ticker)
     contents = {
         "tickers.json": json.dumps({"schema_version": SCHEMA_VERSION, "tickers": entries}, indent=2) + "\n",
@@ -53,7 +57,9 @@ def _is_ticker(name: str) -> bool:
 def _entry(context: ServiceContext, ticker: str) -> dict:
     with closing(context.read_store(ticker)) as store, store.transaction():
         companies = store.rows("companies")
-        subject = next(row for row in companies if row["role"] == "subject")
+        subject = next((row for row in companies if row["role"] == "subject"), None)
+        if subject is None:
+            raise _NoSubject(ticker)
         periods = [row["period_end"] for table in PERIOD_TABLES for row in store.rows(table, subject["ticker"])]
     return {
         "company": subject["name"],

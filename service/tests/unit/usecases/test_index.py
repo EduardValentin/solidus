@@ -73,6 +73,17 @@ def test_a_file_that_is_not_a_database_is_skipped_and_named(collected_mini):
     assert list(_tickers_json(collected_mini)["tickers"]) == ["MINI"]
 
 
+def test_a_database_without_its_subject_is_skipped_and_named(collected_mini):
+    with closing(collected_mini.store("PEER")) as store:
+        store.upsert_company(Company("ZED", "0000000002", "Zed", "--12-31"), "peer", datetime(2026, 11, 19, tzinfo=UTC))
+
+    answer = update_index(collected_mini)
+
+    assert answer["tickers"] == ["MINI"]
+    assert answer["skipped"] == ["PEER"]
+    assert list(_tickers_json(collected_mini)["tickers"]) == ["MINI"]
+
+
 def test_no_tickers_gives_an_empty_index(context_mini):
     answer = update_index(context_mini)
 
