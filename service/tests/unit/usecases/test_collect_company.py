@@ -647,14 +647,33 @@ def test_a_collection_without_a_stored_breakdown_stores_no_breakdown_figures(col
     assert not any(c.name.startswith("breakdown:") for c in derived.checks)
 
 
-@pytest.mark.parametrize("years", [1, 3, 10])
-def test_every_quarter_of_the_history_window_is_requested_and_none_is_dropped(context_mini, monkeypatch, years):
+def stored_quarter_labels(context):
+    rows = context.store("MINI").rows("quarters", "MINI", line_item="revenue", period_type="Q")
+    return sorted((row["fiscal_year"], row["fiscal_quarter"]) for row in rows)
+
+
+def quarters_requested(context, monkeypatch):
     requested = []
     real = collecting.quarterly_values
+
     def spy(**kwargs):
         requested.append(kwargs["quarters"])
         return real(**kwargs)
 
     monkeypatch.setattr(collecting, "quarterly_values", spy)
-    collect_company(replace(context_mini, years=years), subject="MINI", ticker="MINI")
-    assert requested == [4 * years]
+    collect_company(context, subject="MINI", ticker="MINI")
+    return requested
+
+
+@pytest.mark.parametrize("years, kept", [(1, 12), (2, 12), (3, 12), (4, 16), (10, 40)])
+def test_a_window_keeps_four_quarters_a_year_and_never_fewer_than_twelve(context_mini, monkeypatch, years, kept):
+    assert quarters_requested(replace(context_mini, years=years), monkeypatch) == [kept]
+
+
+def test_a_one_year_window_drops_no_stored_quarter(context_mini, monkeypatch):
+    collect_company(context_mini, subject="MINI", ticker="MINI")
+    every_quarter = stored_quarter_labels(context_mini)
+    assert every_quarter
+    one_year = replace(context_mini, years=1)
+    collect_company(one_year, subject="MINI", ticker="MINI")
+    assert stored_quarter_labels(one_year) == every_quarter

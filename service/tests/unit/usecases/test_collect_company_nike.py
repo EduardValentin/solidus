@@ -1,7 +1,6 @@
 import pytest
 
 from research_data.domain.line_items import REGISTRY
-from research_data.usecases import collect_company as collecting
 from research_data.usecases.collect_company import collect_company
 
 STATEMENT_VIEWS = {"income": "income_statement", "balance": "balance_sheet", "cash_flow": "cash_flow"}
@@ -37,8 +36,7 @@ def test_nike_fy2026_figures(context_nike):
     assert check(receipt, "balance_sheet_coverage", 2026).status == "fail"
 
 
-def test_nike_quarters_trailing_year_and_their_metrics_reach_the_store(context_nike, monkeypatch):
-    monkeypatch.setattr(collecting, "QUARTERS_PER_YEAR", 8)
+def test_nike_quarters_trailing_year_and_their_metrics_reach_the_store(context_nike):
     receipt = collect_company(context_nike, subject="NKE", ticker="NKE")
     store = context_nike.store("NKE")
     fiscal_2026 = store.rows("quarters", "NKE", line_item="revenue", period_type="Q", fiscal_year=2026)

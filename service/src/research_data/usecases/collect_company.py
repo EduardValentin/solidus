@@ -65,6 +65,8 @@ from research_data.usecases.context import ServiceContext
 
 QUARTERLY_REPORT_FORM = "10-Q"
 QUARTERS_PER_YEAR = 4
+QUARTERS_SHOWN = 8
+MINIMUM_QUARTERS_STORED = QUARTERS_SHOWN + QUARTERS_PER_YEAR
 SHARES_OUTSTANDING = "shares_outstanding"
 FOUND_STATUSES = ("resolved", "computed")
 GAP_STATUSES = ("mismatch", "unmapped")
@@ -413,7 +415,7 @@ def _derive(
     }
     quarters = quarterly_values(
         facts=facts, expressions_by_item=expressions_by_item, reference=annual.reference,
-        quarters=QUARTERS_PER_YEAR * years)
+        quarters=max(QUARTERS_PER_YEAR * years, MINIMUM_QUARTERS_STORED))
     trailing = trailing_twelve_months(quarters, values)
     absences = quarterly_absences(
         values, quarters, facts=facts, mappings=stored_mappings,
