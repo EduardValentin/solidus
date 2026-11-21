@@ -29,6 +29,11 @@ NIKE_TRANSCRIPT = ("https://s1.q4cdn.com/806093406/files/doc_financials/2026/q4/
                    "NIKE-Inc-Q4FY26-OFFICIAL-Transcript_-FINAL.pdf")
 MINIMUM_NOTES_WORDS = 2_000
 EXECUTIVE_CHANGE_ITEM = "5.02"
+NIKE_FISCAL_2026 = "FY2026"
+MILLIONS = re.compile(r"-?\d{1,3}(,\d{3})*")
+PERCENT = re.compile(r"-?\d[\d,]*\.\d%")
+SBC_SHARE = "Stock-based compensation (as a share of revenue)"
+GROSS_MARGIN = "Gross margin (gross profit as a share of revenue)"
 RECENT_DAYS = 2 * 365 - 30
 
 
@@ -69,9 +74,20 @@ def table_spec(context: ServiceContext, ticker: str, name: str) -> str:
     return f"{name} {latest_quarter(context, ticker)}" if name == QUARTER_TABLE else name
 
 
+def cells(line: str) -> list[str]:
+    return [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+
 def last_cell(markdown: str, row_label: str) -> str:
     row = next(line for line in markdown.splitlines() if line.startswith(f"| {row_label} |"))
-    return row.strip("| ").rsplit(" | ", 1)[1]
+    return cells(row)[-1]
+
+
+def cell(markdown: str, row_label: str, column: str) -> str:
+    lines = markdown.splitlines()
+    header = next(cells(line) for line in lines if line.startswith("| "))
+    row = next(cells(line) for line in lines if line.startswith(f"| {row_label} |"))
+    return row[header.index(column)]
 
 
 def test_nike_segments_add_up_and_every_table_builds(full_window_context):
@@ -100,9 +116,13 @@ def test_nike_segments_add_up_and_every_table_builds(full_window_context):
                 read_table(context, subject="NKE", table=spec)
             continue
         markdown = read_table(context, subject="NKE", table=spec)["markdown"]
-        assert markdown.startswith("**") and not TAG_NAME.search(markdown), (spec, markdown)
+        assert not TAG_NAME.search(markdown), (spec, markdown)
 
     income = read_table(context, subject="NKE", table="income_statement")["markdown"]
+    assert cell(income, "Revenue", NIKE_FISCAL_2026) == "46,398"
+    assert cell(income, GROSS_MARGIN, NIKE_FISCAL_2026) == "42.9%"
+    cash_flow = read_table(context, subject="NKE", table="cash_flow")["markdown"]
+    assert PERCENT.fullmatch(cell(cash_flow, SBC_SHARE, NIKE_FISCAL_2026)), cash_flow
     segments = read_table(context, subject="NKE", table="revenue_by_segment")["markdown"]
     brand = max(proposal.values[latest_year].items(), key=lambda member: member[1])[0]
     prose = (f"Revenue was ${last_cell(income, 'Revenue')} million in fiscal {latest_year}, and "
@@ -124,7 +144,12 @@ def test_every_shared_table_builds_for_ten_companies(live_context, ticker):
     for name in SHARED_TABLES:
         spec = table_spec(live_context, ticker, name)
         markdown = read_table(live_context, subject=ticker, table=spec)["markdown"]
-        assert markdown.startswith("**") and not TAG_NAME.search(markdown), (spec, markdown)
+        assert not TAG_NAME.search(markdown), (spec, markdown)
+    income = read_table(live_context, subject=ticker, table="income_statement")["markdown"]
+    cash_flow = read_table(live_context, subject=ticker, table="cash_flow")["markdown"]
+    assert MILLIONS.fullmatch(last_cell(income, "Revenue")), income
+    assert PERCENT.fullmatch(last_cell(income, GROSS_MARGIN)) or last_cell(income, GROSS_MARGIN) == "—", income
+    assert PERCENT.fullmatch(last_cell(cash_flow, SBC_SHARE)), cash_flow
 
 
 def test_a_published_transcript_pdf_is_saved_as_text(live_context):

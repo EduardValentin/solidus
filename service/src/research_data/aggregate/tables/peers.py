@@ -4,7 +4,7 @@ from datetime import date
 
 from research_data.aggregate.tables.company import METRIC_PREFIX, CompanyData, date_text, line_cell, metric_note
 from research_data.aggregate.tables.model import BuiltTable, Cell, figure_cell
-from research_data.aggregate.tables.names import LINE_ITEM_NAMES, METRIC_NAMES, metric_unit
+from research_data.aggregate.tables.names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS
 from research_data.domain.line_items import REGISTRY
 
 FURTHEST_PAIRING_DAYS = 200
@@ -48,7 +48,7 @@ def _cell(key: str, column: _Column) -> Cell:
         metric = key[len(METRIC_PREFIX):]
         value = next((m.value for m in column.data.metrics
                       if (m.metric, m.period_type, m.fiscal_year) == (metric, "FY", column.fiscal_year)), None)
-        return figure_cell(value, metric_unit(metric))
+        return figure_cell(value, METRIC_UNITS[metric])
     value = next((v for v in column.data.values
                   if (v.line_item, v.period_type, v.fiscal_year) == (key, "FY", column.fiscal_year)), None)
     return line_cell(value, REGISTRY[key].unit)

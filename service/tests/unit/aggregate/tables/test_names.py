@@ -2,7 +2,7 @@ from datetime import date
 
 from research_data.aggregate.growth import growth_metrics
 from research_data.aggregate.metrics import ROUTES_BY_PERIOD_TYPE, compute_metrics
-from research_data.aggregate.tables.names import LINE_ITEM_NAMES, METRIC_NAMES, metric_unit
+from research_data.aggregate.tables.names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import LineItemValue
 
@@ -27,9 +27,52 @@ def test_a_percentage_name_says_what_it_measures():
     assert METRIC_NAMES["revenue_growth_pct"] == "Revenue growth against the prior year"
 
 
+GROWTH_UNITS = {f"{figure}_{suffix}": "percent"
+                for figure in ("revenue", "operating_income", "net_income", "eps", "fcf")
+                for suffix in ("growth_pct", "growth_3y_pct", "growth_5y_pct", "growth_window_pct")}
+
+EXPECTED_UNITS = {
+    "gross_margin_pct": "percent",
+    "operating_margin_pct": "percent",
+    "net_margin_pct": "percent",
+    "ebitda": "USD",
+    "ebitda_margin_pct": "percent",
+    "effective_tax_rate_pct": "percent",
+    "nopat": "USD",
+    "total_debt": "USD",
+    "net_debt": "USD",
+    "invested_capital": "USD",
+    "balance_sheet_gap": "USD",
+    "fcf": "USD",
+    "fcf_margin_pct": "percent",
+    "sbc_pct_of_revenue": "percent",
+    "eps": "USD per share",
+    "fcf_per_share": "USD per share",
+    "book_value_per_diluted_share": "USD per share",
+    "net_debt_to_ebitda": "ratio",
+    "ebitda_to_interest": "ratio",
+    "roic_pct": "percent",
+    "roe_pct": "percent",
+    "fcf_conversion_pct": "percent",
+    "cfo_to_net_income": "ratio",
+    "dso_days": "days",
+    "dpo_days": "days",
+    "deferred_revenue_days": "days",
+    "asset_turnover": "ratio",
+    **GROWTH_UNITS,
+}
+
+
+def test_every_metric_that_can_be_produced_states_its_unit():
+    values = [LineItemValue(item, period_type, year, quarter, date(year, 8, 31), 100.0 * year, "resolved", None, "")
+              for item in REGISTRY
+              for year in range(2020, 2027)
+              for period_type, quarter in (("FY", None), ("Q", 1), ("TTM", 1))]
+    metrics = compute_metrics(values)
+    produced = {m.metric for m in metrics} | {m.metric for m in growth_metrics(values, metrics)}
+
+    assert set(METRIC_UNITS) == set(METRIC_NAMES) == produced
+
+
 def test_each_metric_has_the_unit_of_what_it_measures():
-    assert metric_unit("gross_margin_pct") == "percent"
-    assert metric_unit("eps") == "USD per share"
-    assert metric_unit("dso_days") == "days"
-    assert metric_unit("net_debt_to_ebitda") == "ratio"
-    assert metric_unit("net_debt") == "USD"
+    assert METRIC_UNITS == EXPECTED_UNITS

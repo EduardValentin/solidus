@@ -5,6 +5,7 @@ import pytest
 from research_data.aggregate.tables.catalogue import TABLE_NAMES, UnknownReportTable
 from research_data.aggregate.tables.presented import statement_as_presented
 from research_data.domain.records import TextFigure
+from research_data.usecases.collect_company import collect_company
 from research_data.usecases.read import read_data
 from research_data.usecases.report_tables import check_report, place_tables, read_table, report_data
 
@@ -27,6 +28,24 @@ def test_a_quarter_table_takes_its_quarter_from_the_spec(collected_mini):
     answer = read_table(collected_mini, subject="MINI", table=f"quarter_results FY{year}Q{number}")
 
     assert answer["markdown"].startswith(f"**FY{year} Q{number} results (")
+
+
+def _row(markdown: str, label: str) -> list[str]:
+    [line] = [line for line in markdown.splitlines() if line.startswith(f"| {label} |")]
+    return [cell.strip() for cell in line.strip("|").split("|")]
+
+
+def test_nike_tables_show_its_real_figures_in_their_units(context_nike):
+    collect_company(context_nike, subject="NKE", ticker="NKE")
+
+    income = read_table(context_nike, subject="NKE", table="income_statement")["markdown"]
+    cash_flow = read_table(context_nike, subject="NKE", table="cash_flow")["markdown"]
+
+    assert _row(income, "Revenue") == ["Revenue", "46,398"]
+    assert _row(income, "Gross profit") == ["Gross profit", "19,911"]
+    assert _row(income, "Gross margin (gross profit as a share of revenue)")[1] == "42.9%"
+    assert _row(cash_flow, "Stock-based compensation") == ["Stock-based compensation", "715"]
+    assert _row(cash_flow, "Stock-based compensation (as a share of revenue)")[1] == "1.5%"
 
 
 def test_a_table_for_a_ticker_that_was_not_collected_is_refused(context_mini):

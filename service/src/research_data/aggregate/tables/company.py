@@ -6,7 +6,7 @@ from datetime import date
 from research_data.aggregate.growth import GROWTH_FIGURES
 from research_data.aggregate.shares import is_split_restatement
 from research_data.aggregate.tables.model import BuiltTable, Cell, figure_cell
-from research_data.aggregate.tables.names import LINE_ITEM_NAMES, METRIC_NAMES, metric_unit
+from research_data.aggregate.tables.names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS
 from research_data.domain.expressions import concepts, parse
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import LineItemValue, MetricValue
@@ -145,7 +145,7 @@ def _table(data: CompanyData, name: str, title: str, row_keys: Sequence[str], co
     for key in row_keys:
         if key.startswith(METRIC_PREFIX):
             metric = key[len(METRIC_PREFIX):]
-            unit = metric_unit(metric)
+            unit = METRIC_UNITS[metric]
             cells = tuple(figure_cell(m.value if (m := metrics.get((metric, c.period))) else None, unit)
                           for c in columns)
             rows.append((Cell(METRIC_NAMES[metric]), *cells))
@@ -182,7 +182,7 @@ def _table(data: CompanyData, name: str, title: str, row_keys: Sequence[str], co
 
 
 def _money_title(name: str, row_keys: Sequence[str]) -> str:
-    units = {metric_unit(key[len(METRIC_PREFIX):]) if key.startswith(METRIC_PREFIX) else REGISTRY[key].unit
+    units = {METRIC_UNITS[key[len(METRIC_PREFIX):]] if key.startswith(METRIC_PREFIX) else REGISTRY[key].unit
              for key in row_keys}
     others = [title for unit, title in OTHER_UNIT_TITLES.items() if unit in units]
     return f"{name} (millions of US dollars{f', except {joined(others)}' if others else ''})"

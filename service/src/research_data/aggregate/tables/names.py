@@ -98,17 +98,37 @@ METRIC_NAMES = {
        for suffix, phrase in _GROWTH_PHRASES.items()},
 }
 
-_RATIOS = frozenset({"net_debt_to_ebitda", "ebitda_to_interest", "cfo_to_net_income", "asset_turnover"})
-_PER_SHARE = frozenset({"eps", "fcf_per_share", "book_value_per_diluted_share"})
+_OWN_METRIC_UNITS = {
+    "gross_margin_pct": "percent",
+    "operating_margin_pct": "percent",
+    "net_margin_pct": "percent",
+    "ebitda": "USD",
+    "ebitda_margin_pct": "percent",
+    "effective_tax_rate_pct": "percent",
+    "nopat": "USD",
+    "total_debt": "USD",
+    "net_debt": "USD",
+    "invested_capital": "USD",
+    "balance_sheet_gap": "USD",
+    "fcf": "USD",
+    "fcf_margin_pct": "percent",
+    "sbc_pct_of_revenue": "percent",
+    "eps": "USD per share",
+    "fcf_per_share": "USD per share",
+    "book_value_per_diluted_share": "USD per share",
+    "net_debt_to_ebitda": "ratio",
+    "ebitda_to_interest": "ratio",
+    "roic_pct": "percent",
+    "roe_pct": "percent",
+    "fcf_conversion_pct": "percent",
+    "cfo_to_net_income": "ratio",
+    "dso_days": "days",
+    "dpo_days": "days",
+    "deferred_revenue_days": "days",
+    "asset_turnover": "ratio",
+}
 
-
-def metric_unit(metric: str) -> str:
-    if metric.endswith("_pct"):
-        return "percent"
-    if metric in _PER_SHARE:
-        return "USD per share"
-    if metric.endswith("_days"):
-        return "days"
-    if metric in _RATIOS:
-        return "ratio"
-    return "USD"
+METRIC_UNITS = {
+    **_OWN_METRIC_UNITS,
+    **{f"{figure}_{suffix}": "percent" for figure in _GROWTH_SUBJECTS for suffix in _GROWTH_PHRASES},
+}
