@@ -1,0 +1,191 @@
+import asyncio
+import re
+from pathlib import Path
+
+import pytest
+from mcp import Client
+
+from research_data.aggregate.tables.catalogue import TABLE_NAMES
+from research_data.interfaces.mcp_server import build_server
+
+REPO = Path(__file__).parents[3]
+SKILLS = REPO / ".agents" / "skills"
+AGENTS = REPO / ".claude" / "agents"
+RESEARCH_SKILL = SKILLS / "stock-research"
+WORD_LIMIT = 600
+TOOL_PREFIX = "mcp__research-data__"
+AGENT_NAMES = {"data-collector", "business-analyst", "management-analyst", "financial-analyst", "competitor-analyst",
+               "call-analyst", "call-trend-analyst", "prose-reviewer", "fact-checker", "question-consolidator"}
+WEB_SEARCHERS = {"business-analyst", "management-analyst", "competitor-analyst", "call-analyst"}
+REMOVED = ("scripts/stock-research", "THESIS.md", "swor.md", "valuation.md", "market-expectations", "run_phase",
+           "skill-python")
+AGENT_LIKE_NAME = re.compile(r"\b[a-z]+(?:-[a-z]+)*-(?:analyst|collector|reviewer|checker|consolidator)\b")
+TABLE_MARKER = re.compile(r"<!--\s*table:\s*(\S+)")
+TABLE_LISTING = re.compile(r"\bT:\s*`?([a-z_]+)")
+MARKDOWN_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
+REFERENCE_MENTION = re.compile(r"\breferences/[\w.-]+\.md\b")
+
+
+def front_matter(path) -> dict:
+    lines = Path(path).read_text().splitlines()
+    if not lines or lines[0].strip() != "---":
+        return {}
+    block = []
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        block.append(line)
+    else:
+        return {}
+    fields, current = {}, None
+    for line in block:
+        item = re.match(r"\s*-\s+(.*)", line)
+        if item and current is not None:
+            fields.setdefault(current, []).append(unquoted(item.group(1)))
+            continue
+        field = re.match(r"([\w-]+):\s*(.*)", line)
+        if field:
+            current = field.group(1)
+            if field.group(2):
+                fields[current] = unquoted(field.group(2))
+    return fields
+
+
+def unquoted(value: str) -> str:
+    value = value.strip()
+    return value[1:-1] if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'" else value
+
+
+def words(path) -> int:
+    return len(Path(path).read_text().split())
+
+
+def tools_of(path) -> list[str]:
+    tools = front_matter(path).get("tools", [])
+    if isinstance(tools, str):
+        tools = tools.split(",")
+    return [tool.strip() for tool in tools if tool.strip()]
+
+
+def markdown_files(*roots) -> list[Path]:
+    return sorted(path for root in roots if root.exists() for path in root.rglob("*.md"))
+
+
+def agent_files() -> list[Path]:
+    return sorted(AGENTS.glob("*.md")) if AGENTS.exists() else []
+
+
+def relative(path: Path) -> str:
+    return str(path.relative_to(REPO))
+
+
+def service_tool_names(context) -> set[str]:
+    async def listing():
+        async with Client(build_server(context)) as client:
+            return {tool.name for tool in (await client.list_tools()).tools}
+    return asyncio.run(listing())
+
+
+def test_front_matter_reads_scalars_and_flat_lists(tmp_path):
+    sample = tmp_path / "sample.md"
+    sample.write_text(
+        '---\nname: data-collector\ndescription: "Collects: filings"\ntools:\n  - Read\n  - Write\n---\nbody\n---\n')
+    assert front_matter(sample) == {"name": "data-collector", "description": "Collects: filings",
+                                    "tools": ["Read", "Write"]}
+    assert tools_of(sample) == ["Read", "Write"]
+    sample.write_text("---\nname: x\ntools: Read, Write, mcp__research-data__read_data\n---\n")
+    assert tools_of(sample) == ["Read", "Write", "mcp__research-data__read_data"]
+    sample.write_text("no front matter\n")
+    assert front_matter(sample) == {}
+
+
+def test_every_skill_agent_and_reference_file_is_at_most_600_words():
+    too_long = {relative(path): words(path) for path in markdown_files(SKILLS, AGENTS) if words(path) > WORD_LIMIT}
+    assert not too_long, f"files over {WORD_LIMIT} words: {too_long}"
+
+
+def test_the_ten_agents_exist_and_are_named_after_their_files():
+    present = {path.stem for path in agent_files()}
+    problems = [f".claude/agents/{name}.md is missing" for name in sorted(AGENT_NAMES - present)]
+    problems += [f"{relative(path)} is not one of the ten agents" for path in agent_files()
+                 if path.stem not in AGENT_NAMES]
+    for path in agent_files():
+        fields = front_matter(path)
+        if fields.get("name") != path.stem:
+            problems.append(f"{relative(path)} has name {fields.get('name')!r}, not {path.stem!r}")
+        if not fields.get("description"):
+            problems.append(f"{relative(path)} has no description")
+        if not tools_of(path):
+            problems.append(f"{relative(path)} lists no tools")
+    assert not problems, "; ".join(problems)
+
+
+def test_every_service_tool_an_agent_lists_exists(context_mini):
+    offered = service_tool_names(context_mini)
+    unknown = {relative(path): sorted(tool for tool in tools_of(path)
+                                      if tool.startswith(TOOL_PREFIX) and tool[len(TOOL_PREFIX):] not in offered)
+               for path in agent_files()}
+    unknown = {path: tools for path, tools in unknown.items() if tools}
+    assert not unknown, f"tools the service does not offer: {unknown}"
+
+
+def test_no_agent_can_dispatch_another_agent():
+    dispatchers = [relative(path) for path in agent_files() if "Agent" in tools_of(path)]
+    assert not dispatchers, f"agents that list the Agent tool: {dispatchers}"
+
+
+def test_only_the_named_agents_may_search_the_web():
+    searchers = [relative(path) for path in agent_files()
+                 if "WebSearch" in tools_of(path) and path.stem not in WEB_SEARCHERS]
+    fetchers = [relative(path) for path in agent_files() if "WebFetch" in tools_of(path)]
+    assert not searchers, f"agents that may not list WebSearch: {searchers}"
+    assert not fetchers, f"agents that may not list WebFetch: {fetchers}"
+
+
+def test_every_table_a_reference_file_names_can_be_built():
+    unknown = {}
+    for path in markdown_files(RESEARCH_SKILL / "references"):
+        text = path.read_text()
+        names = set(TABLE_MARKER.findall(text)) | set(TABLE_LISTING.findall(text))
+        missing = sorted(names - set(TABLE_NAMES))
+        if missing:
+            unknown[relative(path)] = missing
+    assert not unknown, f"tables the service does not build: {unknown}"
+
+
+def test_every_file_the_skill_or_an_agent_points_to_exists():
+    broken = {}
+    for path in markdown_files(SKILLS, AGENTS):
+        text = path.read_text()
+        targets = set(MARKDOWN_LINK.findall(text)) | set(REFERENCE_MENTION.findall(text))
+        missing = sorted(target for target in targets
+                         if not (path.parent / target).exists() and not (RESEARCH_SKILL / target).exists())
+        if missing:
+            broken[relative(path)] = missing
+    assert not broken, f"files that do not exist: {broken}"
+
+
+def test_every_agent_the_skill_dispatches_exists():
+    skill = RESEARCH_SKILL / "SKILL.md"
+    named = set(AGENT_LIKE_NAME.findall(skill.read_text())) if skill.exists() else set()
+    assert named == AGENT_NAMES, (
+        f"{relative(skill)} does not name {sorted(AGENT_NAMES - named)}; names unknown {sorted(named - AGENT_NAMES)}")
+
+
+def test_the_claude_skill_links_resolve():
+    broken = []
+    for skill in sorted(path for path in SKILLS.iterdir() if path.is_dir()):
+        link = REPO / ".claude" / "skills" / skill.name
+        if not link.is_symlink() or link.resolve() != skill.resolve():
+            broken.append(relative(link))
+    assert not broken, f"links that are not symlinks to their skill: {broken}"
+
+
+def test_nothing_refers_to_what_was_removed():
+    found = {}
+    for path in markdown_files(SKILLS, AGENTS):
+        text = path.read_text()
+        present = [name for name in REMOVED if name in text]
+        if present:
+            found[relative(path)] = present
+    assert not found, f"references to removed names: {found}"
