@@ -592,7 +592,9 @@ def test_the_second_number_of_a_range_takes_the_currency_sign_of_the_first():
 @pytest.mark.parametrize("header", [
     "| Year | Revenue ($ millions) | Net income |", "| Year | Revenue (millions) | Net income |",
     "| Year | Revenue (bn) | Net income |", "| Year | Gross margin (%) | Net margin |",
-    "| Year | Gross margin (percent) | Net margin |", "| Year | Revenue (M) | Net income |"])
+    "| Year | Gross margin (percent) | Net margin |", "| Year | Revenue (M) | Net income |",
+    "| Year | Revenue (MN) | Net income |", "| Year | Revenue ( Tn ) | Net income |",
+    "| Year | Revenue $bn | Net income |", "| Year | Revenue (US$ mn) | Net income |"])
 def test_a_bare_number_under_a_header_that_carries_a_unit_is_unmarked(header):
     figures = paragraph(header, "| --- | --- | --- |", "| FY2025 | 99,999 | (12,345.6) |")
 
@@ -613,6 +615,15 @@ def test_a_bare_number_in_a_table_without_a_unit_is_left_alone():
                         "| Stores | 1,018 | 1,034 |", "| Employees | 83,700 | 79,400 |")
 
     assert figures == []
+
+
+@pytest.mark.parametrize("lines", [
+    ("| Store count | TN | MN |", "| --- | --- | --- |", "| FY2025 | 12 | 15 |"),
+    ("| State | FY2024 | FY2025 |", "| --- | --- | --- |", "| TN | 12 | 15 |", "| MN | 9 | 11 |"),
+    ("| Stores by state | TN, MN and BN | Total |", "| --- | --- | --- |", "| FY2025 | 12 | 15 |"),
+])
+def test_a_state_code_is_not_a_scale_in_a_heading(lines):
+    assert paragraph(*lines) == []
 
 
 def test_a_year_and_a_cell_with_words_are_not_unmarked():

@@ -4,7 +4,9 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from research_data.aggregate.tables.model import Figure
-from research_data.domain.numbers import CURRENCY_SYMBOLS, MAGNITUDE, SCALE_TOKENS, SCALES, alternatives, magnitude
+from research_data.domain.numbers import (
+    CURRENCY_SYMBOLS, MAGNITUDE, SCALE_ABBREVIATIONS, SCALE_TOKENS, SCALE_WORDS, SCALES, alternatives, magnitude,
+)
 
 CURRENCY, PER_SHARE, PERCENT, SCALED = "currency", "per_share", "percent", "scaled"
 UNREADABLE, AMBIGUOUS, UNMARKED = "unreadable", "ambiguous", "unmarked"
@@ -19,8 +21,10 @@ AGREEING_UNITS = {
 }
 PER_SHARE_DECIMALS = 2
 TRILLION = 1_000_000_000_000
+TRILLION_WORDS = ("trillion", "trillions")
+TRILLION_ABBREVIATIONS = ("t", "tn", "trn")
 SCALE_FACTORS = {**{token: SCALES[name] for token, name in SCALE_TOKENS.items()},
-                 "trillion": TRILLION, "trillions": TRILLION, "t": TRILLION, "tn": TRILLION, "trn": TRILLION}
+                 **dict.fromkeys((*TRILLION_WORDS, *TRILLION_ABBREVIATIONS), TRILLION)}
 UNREADABLE_SCALE_STEMS = ("bil", "bn", "mil", "mn", "mm", "ml", "tril", "trn", "tn", "thou")
 FRONT_MATTER_FENCE = "---"
 FRONT_MATTER_ENDS = ("---", "...")
@@ -62,9 +66,11 @@ _JOINER = re.compile(r" ?, ?(?:(?:and|or) )?| (?:and|or|to) | ?[-–] ?|—", re
 _RANGE_JOINER = re.compile(r" to | ?[-–] ?|—", re.IGNORECASE)
 _CELL_SEPARATOR = re.compile(r"(?<!\\)\|")
 _BARE_NUMBER = re.compile(rf"[-+]?(?:(?P<plain>{MAGNITUDE})|\((?P<bracketed>{MAGNITUDE})\))")
+_SCALE_LETTERS = "".join(token.upper() for token in (*SCALE_ABBREVIATIONS, *TRILLION_ABBREVIATIONS) if len(token) == 1)
 _UNIT_WORDING = re.compile(
-    rf"[{re.escape(CURRENCY_SYMBOLS)}%]|\bper ?cent\b|(?-i:\(\s*[KMBT]\s*\))"
-    rf"|\b(?:{alternatives(t for t in SCALE_FACTORS if len(t) > 1)})\b", re.IGNORECASE)
+    rf"[{re.escape(CURRENCY_SYMBOLS)}%]|\bper ?cent\b|\b(?:{alternatives((*SCALE_WORDS, *TRILLION_WORDS))})\b"
+    rf"|\(\s*(?:{alternatives(t for t in (*SCALE_ABBREVIATIONS, *TRILLION_ABBREVIATIONS) if len(t) > 1)}"
+    rf"|(?-i:[{_SCALE_LETTERS}]))\s*\)", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
