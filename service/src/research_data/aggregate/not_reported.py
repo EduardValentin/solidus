@@ -77,18 +77,26 @@ def _swept_into_catch_alls(
     return reasons
 
 
-def _marked(value: LineItemValue, swept: Mapping[str, str]) -> LineItemValue:
-    if value.line_item in swept:
-        return replace(value, detail=swept[value.line_item])
+def _not_reported_for_lack_of_a_line(value: LineItemValue) -> LineItemValue:
     return replace(value, status=NOT_REPORTED, value=None, expression=None, detail=(
         f"no line on the fiscal {value.fiscal_year} balance sheet: "
         "every line with an amount is assigned to another line item"))
 
 
+def _marked(value: LineItemValue, swept: Mapping[str, str]) -> LineItemValue:
+    if value.line_item in swept:
+        return replace(value, detail=swept[value.line_item])
+    return _not_reported_for_lack_of_a_line(value)
+
+
+def _covered_years(checks: Sequence[CheckResult]) -> set[int]:
+    return {check.fiscal_year for check in checks if check.name == COVERAGE and check.status == PASS}
+
+
 def mark_balance_sheet_absences(
     values: Sequence[LineItemValue], checks: Sequence[CheckResult], filed: Mapping[int, FiledStatements]
 ) -> list[LineItemValue]:
-    covered_years = {check.fiscal_year for check in checks if check.name == COVERAGE and check.status == PASS}
+    covered_years = _covered_years(checks)
     year_ends = {value.fiscal_year: value.period_end for value in values if value.period_type == ANNUAL}
     swept = {
         year: _swept_into_catch_alls(filed[year], year_ends[year], values, year)
@@ -105,12 +113,13 @@ def mark_balance_sheet_absences(
 def with_unsourced_balance_sheet_lines(
     values: Sequence[LineItemValue], checks: Sequence[CheckResult]
 ) -> list[LineItemValue]:
-    covered_years = {check.fiscal_year for check in checks if check.name == COVERAGE and check.status == PASS}
+    covered_years = _covered_years(checks)
     year_ends = {value.fiscal_year: value.period_end for value in values if value.period_type == ANNUAL}
     valued = {(value.line_item, value.fiscal_year) for value in values if value.period_type == ANNUAL}
     return [
         *values,
-        *(_marked(LineItemValue(line_item, ANNUAL, year, None, year_ends[year], None, UNMAPPED, None, ""), {})
+        *(_not_reported_for_lack_of_a_line(
+            LineItemValue(line_item, ANNUAL, year, None, year_ends[year], None, UNMAPPED, None, ""))
           for year in sorted(covered_years & year_ends.keys())
           for line_item in REGISTRY if _on_balance_side(line_item) and (line_item, year) not in valued),
     ]

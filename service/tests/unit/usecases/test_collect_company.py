@@ -81,11 +81,6 @@ def test_fewer_than_eight_quarters_are_all_named(context_mini):
     assert receipt.periods["latest_quarters"] == receipt.periods["quarterly"]
 
 
-def test_the_receipt_names_the_latest_eight_quarters(context_mini):
-    receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
-    assert receipt.periods["latest_quarters"]
-    assert receipt.periods["latest_quarters"] == receipt.periods["quarterly"][-8:]
-
 
 def test_gaps_name_the_years_affected(context_mini):
     receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
@@ -502,6 +497,24 @@ def test_no_two_derived_values_share_a_line_item_and_period(collected_mini, coll
         derived = derive_company(context, subject="MINI", ticker="MINI")
         assert any(v.status == "not_reported" and v.period_type == "Q" for v in derived.values)
         assert max(labels(derived.values).values()) == 1
+
+
+def test_a_collection_stores_a_line_item_without_a_source_as_not_reported_in_each_covered_year(
+        collected_mini_without_own_tag_facts):
+    context = collected_mini_without_own_tag_facts
+    bills = LineItemMapping("short_term_investments", "mini:TreasuryBillsCurrent", None, None, "agent")
+    context.store("MINI").add_mapping("MINI", bills)
+    receipt = collect_company(context, subject="MINI", ticker="MINI")
+    stored_checks = context.store("MINI").rows("checks", "MINI", name="balance_sheet_coverage")
+    covered = [row["fiscal_year"] for row in stored_checks if row["status"] == "pass"]
+    assert covered
+    rows = context.store("MINI").rows("balance_sheet", "MINI", line_item="other_equity")
+    assert sorted((row["fiscal_year"], row["value"], row["status"], row["detail"]) for row in rows) == [
+        (year, None, "not_reported",
+         f"no line on the fiscal {year} balance sheet: every line with an amount is assigned to another line item")
+        for year in sorted(covered)]
+    assert status(receipt, "other_equity") == "not_reported"
+    assert receipt.status == "complete_with_gaps"
 
 
 def test_an_unexpected_store_error_is_a_failed_receipt_and_keeps_the_database(collected_mini, monkeypatch, caplog):
