@@ -90,6 +90,20 @@ def cell(markdown: str, row_label: str, column: str) -> str:
     return row[header.index(column)]
 
 
+def test_nike_keeps_every_quarter_of_its_window_and_the_oldest_still_builds(full_window_context):
+    context = full_window_context
+    receipt = collect_company(context, subject="NKE", ticker="NKE")
+    assert receipt.status != "failed", receipt.reason
+    revenues = read_data(context, subject="NKE", table="quarters", ticker="NKE",
+                         filters={"period_type": "Q", "line_item": "revenue"})
+    stored = {(row["fiscal_year"], row["fiscal_quarter"]) for row in read_data(
+        context, subject="NKE", table="quarters", ticker="NKE", filters={"period_type": "Q"})}
+    assert len(stored) > 12
+    year, number = min((row["fiscal_year"], row["fiscal_quarter"]) for row in revenues if row["value"] is not None)
+    table = read_table(context, subject="NKE", table=f"{QUARTER_TABLE} FY{year}Q{number}")
+    assert table["markdown"]
+
+
 def test_nike_segments_add_up_and_every_table_builds(full_window_context):
     context = full_window_context
     receipt = collect_company(context, subject="NKE", ticker="NKE")

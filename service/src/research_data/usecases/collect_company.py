@@ -64,7 +64,7 @@ from research_data.store.sqlite_store import DatabaseBusy, SchemaMismatch, Sqlit
 from research_data.usecases.context import ServiceContext
 
 QUARTERLY_REPORT_FORM = "10-Q"
-QUARTERS_STORED = 12
+QUARTERS_PER_YEAR = 4
 SHARES_OUTSTANDING = "shares_outstanding"
 FOUND_STATUSES = ("resolved", "computed")
 GAP_STATUSES = ("mismatch", "unmapped")
@@ -257,7 +257,7 @@ def _collect(
         [*saved.declarations, *extra.declarations],
         _with_extra(saved.breakdowns, extra.breakdowns, attrgetter("name")),
     )
-    return _derive(company, filings, parsed, skipped, facts, annual, corrections)
+    return _derive(company, filings, parsed, skipped, facts, annual, corrections, context.years)
 
 
 def _saved_corrections(context: ServiceContext, subject: str, ticker: str) -> _Corrections:
@@ -392,6 +392,7 @@ def _derive(
     facts: Sequence[Fact],
     annual: AnnualFacts,
     corrections: _Corrections,
+    years: int,
 ) -> DerivedCompany:
     stored_mappings = corrections.mappings
     filed = _annual_statements(annual, parsed)
@@ -411,7 +412,8 @@ def _derive(
         and REGISTRY[v.line_item].statement != COVER_STATEMENT
     }
     quarters = quarterly_values(
-        facts=facts, expressions_by_item=expressions_by_item, reference=annual.reference, quarters=QUARTERS_STORED)
+        facts=facts, expressions_by_item=expressions_by_item, reference=annual.reference,
+        quarters=QUARTERS_PER_YEAR * years)
     trailing = trailing_twelve_months(quarters, values)
     absences = quarterly_absences(
         values, quarters, facts=facts, mappings=stored_mappings,

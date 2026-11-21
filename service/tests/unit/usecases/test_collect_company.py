@@ -6,6 +6,7 @@ from collections import Counter
 from contextlib import ExitStack
 from dataclasses import replace
 
+import pytest
 from database_states import a_writer_holding_the_lock, kill_a_writer_mid_write
 from research_data.domain.records import Breakdown, BreakdownMember, LineItemMapping
 from research_data.store.sqlite_store import DatabaseBusy, SqliteStore
@@ -644,3 +645,16 @@ def test_a_collection_without_a_stored_breakdown_stores_no_breakdown_figures(col
     derived = derive_company(collected_mini, subject="MINI", ticker="MINI")
     assert derived.breakdown_figures == [] and derived.breakdown_failures == {}
     assert not any(c.name.startswith("breakdown:") for c in derived.checks)
+
+
+@pytest.mark.parametrize("years", [1, 3, 10])
+def test_every_quarter_of_the_history_window_is_requested_and_none_is_dropped(context_mini, monkeypatch, years):
+    requested = []
+    real = collecting.quarterly_values
+    def spy(**kwargs):
+        requested.append(kwargs["quarters"])
+        return real(**kwargs)
+
+    monkeypatch.setattr(collecting, "quarterly_values", spy)
+    collect_company(replace(context_mini, years=years), subject="MINI", ticker="MINI")
+    assert requested == [4 * years]
