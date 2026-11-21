@@ -46,8 +46,8 @@ _AS_HYPHEN = str.maketrans({"\u2212": "-", "\u2010": "-", "\u2011": "-"})
 _EMPHASIS = re.compile(r"[*_]+")
 _WHITESPACE = re.compile(r"\s+")
 _SENTENCE_END = re.compile(r"[.!?] (?=\S)")
-_PER_SHARE_WORDS = re.compile(
-    r"\b(?:per (?:(?:diluted|basic|common|ordinary) )?share|eps|dividends?)\b", re.IGNORECASE)
+_SHARE = r"(?:(?:diluted|basic|common|ordinary) )?share\b"
+_PER_SHARE_WORDS = re.compile(rf"\b(?:per {_SHARE}|eps|dividends?)\b", re.IGNORECASE)
 
 _CURRENCY = rf"[{re.escape(CURRENCY_SYMBOLS)}] ?"
 _SEPARATOR = r"(?: |[-‒–—])?"
@@ -60,7 +60,7 @@ _PERCENT = re.compile(r" ?%|[ -]?per ?cent\b", re.IGNORECASE)
 _SCALE_WORD = re.compile(
     rf"(?:{_SEPARATOR}(?P<spaced>{alternatives(t for t in SCALE_FACTORS if len(t) > 1)})"
     rf"|(?P<touching>{alternatives(t for t in SCALE_FACTORS if len(t) == 1)})){_END_OF_WORD}", re.IGNORECASE)
-_PER_SHARE = re.compile(r" (?:per|a) (?:(?:diluted|basic|common|ordinary) )?share\b", re.IGNORECASE)
+_PER_SHARE = re.compile(rf" (?:per|a) {_SHARE}", re.IGNORECASE)
 _WORD = re.compile(rf"{_SEPARATOR}(?P<word>[^\W\d_]+)")
 _JOINER = re.compile(r" ?, ?(?:(?:and|or) )?| (?:and|or|to) | ?[-–] ?|—", re.IGNORECASE)
 _RANGE_JOINER = re.compile(r" to | ?[-–] ?|—", re.IGNORECASE)

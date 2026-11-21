@@ -25,8 +25,6 @@ ANNUAL_REPORT_FORM = "10-K"
 SHORT_DURATION_MAX_DAYS = 130
 NINE_MONTH_MIN_DAYS = 240
 NINE_MONTH_MAX_DAYS = 300
-FISCAL_YEAR_MIN_DAYS = 300
-FISCAL_YEAR_MAX_DAYS = 400
 DAYS_PER_QUARTER = DAYS_PER_YEAR / 4
 INSTANT_STATEMENTS = frozenset({"balance", "cover"})
 WEIGHTED_AVERAGE_ITEMS = frozenset({DILUTED_SHARES})
@@ -97,7 +95,7 @@ def _period_facts(facts: list[Fact], end: date) -> list[Fact]:
 def _fiscal_year_facts(exact: list[Fact]) -> list[Fact]:
     return [
         f for f in exact
-        if f.form == ANNUAL_REPORT_FORM and FISCAL_YEAR_MIN_DAYS < (_days(f) or 0) < FISCAL_YEAR_MAX_DAYS
+        if f.form == ANNUAL_REPORT_FORM and is_annual(f.period)
     ]
 
 
