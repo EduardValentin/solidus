@@ -16,11 +16,12 @@ WORD_LIMIT = 600
 TOOL_PREFIX = "mcp__research-data__"
 AGENT_NAMES = {"data-collector", "business-analyst", "management-analyst", "financial-analyst", "competitor-analyst",
                "call-analyst", "call-trend-analyst", "prose-reviewer", "fact-checker", "question-consolidator"}
+ALLOWED_BUILT_IN_TOOLS = {"Read", "Write", "Edit", "Grep", "Glob", "WebSearch"}
 WEB_SEARCHERS = {"business-analyst", "management-analyst", "competitor-analyst", "call-analyst"}
 REMOVED = ("scripts/stock-research", "THESIS.md", "swor.md", "valuation.md", "market-expectations", "run_phase",
            "skill-python")
 AGENT_LIKE_NAME = re.compile(r"\b[a-z]+(?:-[a-z]+)*-(?:analyst|collector|reviewer|checker|consolidator)\b")
-TABLE_MARKER = re.compile(r"<!--\s*table:\s*(\S+)")
+TABLE_MARKER = re.compile(r"<!--\s*table:\s*([a-z_]+)")
 TABLE_LISTING = re.compile(r"\bT:\s*`?([a-z_]+)")
 MARKDOWN_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
 REFERENCE_MENTION = re.compile(r"\breferences/[\w.-]+\.md\b")
@@ -63,7 +64,7 @@ def words(path) -> int:
 def tools_of(path) -> list[str]:
     tools = front_matter(path).get("tools", [])
     if isinstance(tools, str):
-        tools = tools.split(",")
+        tools = tools.strip().removeprefix("[").removesuffix("]").split(",")
     return [tool.strip() for tool in tools if tool.strip()]
 
 
@@ -71,8 +72,27 @@ def markdown_files(*roots) -> list[Path]:
     return sorted(path for root in roots if root.exists() for path in root.rglob("*.md"))
 
 
-def agent_files() -> list[Path]:
-    return sorted(AGENTS.glob("*.md")) if AGENTS.exists() else []
+def agent_files(directory=AGENTS) -> list[Path]:
+    return sorted(directory.glob("*.md")) if directory.exists() else []
+
+
+def disallowed_tools(directory, offered) -> list[str]:
+    allowed = ALLOWED_BUILT_IN_TOOLS | {TOOL_PREFIX + name for name in offered}
+    return [f"{path.name} lists {tool}" for path in agent_files(directory)
+            for tool in tools_of(path) if tool not in allowed]
+
+
+def dispatching_agents(directory) -> list[str]:
+    return [path.name for path in agent_files(directory) if "Agent" in tools_of(path)]
+
+
+def web_searchers_outside_the_list(directory) -> list[str]:
+    return [path.name for path in agent_files(directory)
+            if "WebSearch" in tools_of(path) and path.stem not in WEB_SEARCHERS]
+
+
+def web_fetchers(directory) -> list[str]:
+    return [path.name for path in agent_files(directory) if "WebFetch" in tools_of(path)]
 
 
 def relative(path: Path) -> str:
@@ -121,23 +141,17 @@ def test_the_ten_agents_exist_and_are_named_after_their_files():
 
 
 def test_every_service_tool_an_agent_lists_exists(context_mini):
-    offered = service_tool_names(context_mini)
-    unknown = {relative(path): sorted(tool for tool in tools_of(path)
-                                      if tool.startswith(TOOL_PREFIX) and tool[len(TOOL_PREFIX):] not in offered)
-               for path in agent_files()}
-    unknown = {path: tools for path, tools in unknown.items() if tools}
-    assert not unknown, f"tools the service does not offer: {unknown}"
+    problems = disallowed_tools(AGENTS, service_tool_names(context_mini))
+    assert not problems, f"tools an agent may not hold: {problems}"
 
 
 def test_no_agent_can_dispatch_another_agent():
-    dispatchers = [relative(path) for path in agent_files() if "Agent" in tools_of(path)]
+    dispatchers = dispatching_agents(AGENTS)
     assert not dispatchers, f"agents that list the Agent tool: {dispatchers}"
 
 
 def test_only_the_named_agents_may_search_the_web():
-    searchers = [relative(path) for path in agent_files()
-                 if "WebSearch" in tools_of(path) and path.stem not in WEB_SEARCHERS]
-    fetchers = [relative(path) for path in agent_files() if "WebFetch" in tools_of(path)]
+    searchers, fetchers = web_searchers_outside_the_list(AGENTS), web_fetchers(AGENTS)
     assert not searchers, f"agents that may not list WebSearch: {searchers}"
     assert not fetchers, f"agents that may not list WebFetch: {fetchers}"
 
@@ -189,3 +203,50 @@ def test_nothing_refers_to_what_was_removed():
         if present:
             found[relative(path)] = present
     assert not found, f"references to removed names: {found}"
+
+
+OFFERED = {"read_data", "collect_company"}
+
+
+def write_agent(directory, name, tools):
+    directory.mkdir(exist_ok=True)
+    (directory / f"{name}.md").write_text(f"---\nname: {name}\ndescription: test\ntools: {tools}\n---\nbody\n")
+
+
+def test_front_matter_reads_a_flow_style_list(tmp_path):
+    write_agent(tmp_path, "x", "[Read, Agent]")
+    assert tools_of(tmp_path / "x.md") == ["Read", "Agent"]
+
+
+@pytest.mark.parametrize("entry", [
+    "mcp__research-data__nope", "mcp__research_data__read_data", "mcp__research-data", "mcp__research-data__*",
+    "Agent", "Agent(x)", "Task", "WebFetch", "Bash"])
+def test_the_allow_list_reports_every_entry_that_is_not_allowed(tmp_path, entry):
+    write_agent(tmp_path, "data-collector", f"Read, {entry}")
+    problems = disallowed_tools(tmp_path, OFFERED)
+    assert len(problems) == 1 and "data-collector.md" in problems[0] and entry in problems[0]
+
+
+def test_a_flow_style_list_cannot_hide_an_entry(tmp_path):
+    write_agent(tmp_path, "data-collector", "[Read, Agent]")
+    assert dispatching_agents(tmp_path) == ["data-collector.md"]
+    assert len(disallowed_tools(tmp_path, OFFERED)) == 1
+
+
+def test_a_fifth_agent_with_web_search_is_reported(tmp_path):
+    write_agent(tmp_path, "fact-checker", "Read, WebSearch")
+    write_agent(tmp_path, "call-analyst", "Read, WebSearch")
+    assert web_searchers_outside_the_list(tmp_path) == ["fact-checker.md"]
+
+
+def test_web_fetch_is_reported_for_every_agent(tmp_path):
+    write_agent(tmp_path, "call-analyst", "[Read, WebFetch]")
+    assert web_fetchers(tmp_path) == ["call-analyst.md"]
+
+
+def test_a_correct_agent_file_passes_all_three_guards(tmp_path):
+    write_agent(tmp_path, "call-analyst", "Read, Write, Edit, Grep, Glob, WebSearch, mcp__research-data__read_data")
+    assert disallowed_tools(tmp_path, OFFERED) == []
+    assert dispatching_agents(tmp_path) == []
+    assert web_searchers_outside_the_list(tmp_path) == []
+    assert web_fetchers(tmp_path) == []
