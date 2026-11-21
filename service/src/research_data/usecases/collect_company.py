@@ -25,6 +25,7 @@ from research_data.aggregate.not_reported import (
     mark_balance_sheet_absences,
     quarterly_absences,
     with_absences,
+    with_unsourced_balance_sheet_lines,
 )
 from research_data.aggregate.quarterly import quarterly_values, trailing_twelve_months
 from research_data.aggregate.segments import segment_figures
@@ -403,6 +404,7 @@ def _derive(
     checks = run_checks(values=values, annual_values=annual_values)
     values = apply_check_failures(values, checks)
     values = mark_balance_sheet_absences(values, checks, filed)
+    values = with_unsourced_balance_sheet_lines(values, checks)
     values = apply_declarations(values, corrections.declarations, filed, annual, stored_mappings)
     values = [v for v in values if v.line_item != SHARES_OUTSTANDING] + cover_page_shares(facts, annual)
     values = split_adjusted(values, facts, annual.reference)

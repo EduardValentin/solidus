@@ -102,6 +102,20 @@ def mark_balance_sheet_absences(
     ]
 
 
+def with_unsourced_balance_sheet_lines(
+    values: Sequence[LineItemValue], checks: Sequence[CheckResult]
+) -> list[LineItemValue]:
+    covered_years = {check.fiscal_year for check in checks if check.name == COVERAGE and check.status == PASS}
+    year_ends = {value.fiscal_year: value.period_end for value in values if value.period_type == ANNUAL}
+    valued = {(value.line_item, value.fiscal_year) for value in values if value.period_type == ANNUAL}
+    return [
+        *values,
+        *(_marked(LineItemValue(line_item, ANNUAL, year, None, year_ends[year], None, UNMAPPED, None, ""), {})
+          for year in sorted(covered_years & year_ends.keys())
+          for line_item in REGISTRY if _on_balance_side(line_item) and (line_item, year) not in valued),
+    ]
+
+
 def _known_tags(line_item: str, mappings: Sequence[LineItemMapping]) -> list[str]:
     stored = (concept for m in mappings if m.line_item == line_item for concept in concepts(m.expression))
     return list(dict.fromkeys([*REGISTRY[line_item].defaults, *stored]))
