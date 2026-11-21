@@ -4,7 +4,7 @@ from contextlib import closing
 from datetime import date
 from pathlib import Path
 
-from research_data.aggregate.citations import AMBIGUOUS, UNREADABLE, cited_figures, supports
+from research_data.aggregate.citations import AMBIGUOUS, UNMARKED, UNREADABLE, cited_figures, supports
 from research_data.aggregate.tables.catalogue import QUARTER_TABLE, TABLE_NAMES, ReportData, build_table
 from research_data.aggregate.tables.company import CompanyData
 from research_data.aggregate.tables.model import BuiltTable, Figure, render
@@ -23,7 +23,8 @@ OUT_OF_DATE = "the table is out of date"
 UNSUPPORTED = "not in a built table and not recorded from text"
 UNREADABLE_SCALE = "the figure's scale cannot be read"
 AMBIGUOUS_SCALE = 'write the scale or "per share" with this figure'
-PROBLEMS = {UNREADABLE: UNREADABLE_SCALE, AMBIGUOUS: AMBIGUOUS_SCALE}
+UNIT_IN_HEADING = "write the unit with this figure; a unit in a table heading is not read"
+PROBLEMS = {UNREADABLE: UNREADABLE_SCALE, AMBIGUOUS: AMBIGUOUS_SCALE, UNMARKED: UNIT_IN_HEADING}
 
 
 def read_table(context: ServiceContext, *, subject: str, table: str) -> dict:

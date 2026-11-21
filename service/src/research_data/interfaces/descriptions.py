@@ -3,8 +3,8 @@ from research_data.usecases import breakdowns, declarations, mappings, read, rep
 INSTRUCTIONS = (
     "Collects US-listed companies' SEC filings, prices and documents into one database per researched ticker. "
     "The collecting tools return a receipt, never the data; read the data back with read_data. "
-    "A report's tables of figures are written by place_tables, never typed, and check_report confirms every "
-    "figure the report cites. "
+    "A report's tables of figures are written by place_tables, never typed, and check_report checks every "
+    "figure the report writes with a currency sign, a percent sign, a scale or per-share wording. "
     "Calls run one at a time within one running service."
 )
 
@@ -142,8 +142,9 @@ CHECK_REPORT = (
     "Every table marker must hold the table as it would be built now. Every figure the report cites outside its "
     "tables must equal a figure in a built table placed in one of the subject's reports, or a figure recorded with "
     "record_text_figure, once rounded to the precision the report writes. A cited figure is a number written with "
-    "a currency sign, a percent sign, a scale such as million or billion, or per share; plain numbers such as "
-    "counts and years are not checked.\n"
+    "a currency sign, a percent sign, a scale such as million or billion, or per share; a number written with "
+    "none of those marks is not checked, so every amount in a sentence or in a table of your own carries its own "
+    "unit.\n"
     "How to write a figure so that it can be checked: write the scale with every amount, such as $46.4 billion. "
     "A number never takes its scale from a neighbour, so write $1.5 billion to $2.0 billion, not $1.5 to $2.0 "
     "billion. Write per-share amounts to the cent, such as $2.10 per share; a dollar amount with no scale is "
@@ -162,6 +163,9 @@ CHECK_REPORT = (
     f"- {report_tables.AMBIGUOUS_SCALE}: the amount has no scale of its own but is joined to a later amount "
     "that has one, as $1.5 is in $1.5 to $2.0 billion; write its own scale, as in $1.5 billion to $2.0 billion, or "
     "per share after it.\n"
+    f"- {report_tables.UNIT_IN_HEADING}: a cell of a table you wrote holds only a number while the table's "
+    "header row or the row's label names a unit, such as ($ millions); write the unit in the cell, as in "
+    "$46,398 million.\n"
     "A report that is not a Markdown file in the subject's folder, or a subject that has not been collected, "
     "returns an error that says why."
 )

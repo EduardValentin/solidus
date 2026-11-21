@@ -12,6 +12,7 @@ from research_data.config import PLACEHOLDER_USER_AGENT
 from research_data.fetch.price_source import YahooPriceSource
 from research_data.fetch.web_source import WebPage
 from research_data.fetch.sec_source import HttpSecSource
+from research_data.interfaces.descriptions import INSTRUCTIONS
 from research_data.interfaces.mcp_server import build_server
 from research_data.store.sqlite_store import TABLES
 from research_data.usecases import prices, read
@@ -152,8 +153,12 @@ async def test_the_new_tools_say_what_they_need_and_what_comes_back(context_mini
     check = tools["check_report"].description
     assert "changes nothing" in check
     for problem in ("not in a built table and not recorded from text", "the figure's scale cannot be read",
-                    'write the scale or "per share" with this figure'):
+                    'write the scale or "per share" with this figure',
+                    "write the unit with this figure; a unit in a table heading is not read"):
         assert problem in check
+    assert "a number written with none of those marks is not checked" in check
+    assert "confirms every figure" not in INSTRUCTIONS
+    assert "per-share wording" in INSTRUCTIONS
     assert "the amount has no scale of its own but is joined to a later amount" in check
     assert "left out of both files" in tools["update_index"].description
     assert tools["update_index"].input_schema["properties"] == {}

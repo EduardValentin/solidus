@@ -7,7 +7,7 @@ from research_data.aggregate.tables.model import Figure
 from research_data.domain.numbers import CURRENCY_SYMBOLS, MAGNITUDE, SCALE_TOKENS, SCALES, alternatives, magnitude
 
 CURRENCY, PER_SHARE, PERCENT, SCALED = "currency", "per_share", "percent", "scaled"
-UNREADABLE, AMBIGUOUS = "unreadable", "ambiguous"
+UNREADABLE, AMBIGUOUS, UNMARKED = "unreadable", "ambiguous", "unmarked"
 AGREEING_UNITS = {
     CURRENCY: frozenset({"USD"}),
     PER_SHARE: frozenset({"USD per share"}),
@@ -15,6 +15,7 @@ AGREEING_UNITS = {
     SCALED: frozenset({"USD", "shares", "count"}),
     UNREADABLE: frozenset(),
     AMBIGUOUS: frozenset(),
+    UNMARKED: frozenset(),
 }
 PER_SHARE_DECIMALS = 2
 TRILLION = 1_000_000_000_000
@@ -59,6 +60,11 @@ _PER_SHARE = re.compile(r" (?:per|a) (?:(?:diluted|basic|common|ordinary) )?shar
 _WORD = re.compile(rf"{_SEPARATOR}(?P<word>[^\W\d_]+)")
 _JOINER = re.compile(r" ?, ?(?:(?:and|or) )?| (?:and|or|to) | ?[-–] ?|—", re.IGNORECASE)
 _RANGE_JOINER = re.compile(r" to | ?[-–] ?|—", re.IGNORECASE)
+_CELL_SEPARATOR = re.compile(r"(?<!\\)\|")
+_BARE_NUMBER = re.compile(rf"[-+]?(?:(?P<plain>{MAGNITUDE})|\((?P<bracketed>{MAGNITUDE})\))")
+_UNIT_WORDING = re.compile(
+    rf"[{re.escape(CURRENCY_SYMBOLS)}%]|\bper ?cent\b|(?-i:\(\s*[KMBT]\s*\))"
+    rf"|\b(?:{alternatives(t for t in SCALE_FACTORS if len(t) > 1)})\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -102,6 +108,7 @@ class _Paragraph:
     text: str
     line_starts: tuple[tuple[int, int], ...]
     table_header: str | None
+    header_row: bool
 
     def line_at(self, position: int) -> int:
         return max(start for start in self.line_starts if start[0] <= position)[1]
@@ -192,7 +199,7 @@ def _fenced_code(lines: list[tuple[int, str]], start: int) -> set[int]:
 
 
 def _paragraphs(numbered: list[tuple[int, str]], hidden: set[int]) -> list[_Paragraph]:
-    gathered: list[tuple[list[tuple[int, str]], str | None]] = []
+    gathered: list[tuple[list[tuple[int, str]], str | None, bool]] = []
     prose: list[tuple[int, str]] | None = None
     header: str | None = None
     for index, (number, quoted) in enumerate(numbered):
@@ -204,16 +211,16 @@ def _paragraphs(numbered: list[tuple[int, str]], hidden: set[int]) -> list[_Para
         if not (follows and role == _TABLE_ROW):
             header = None
         if role == _TABLE_ROW:
+            gathered.append(([(number, text)], header or _normalised(text), header is None))
             header = header or _normalised(text)
-            gathered.append(([(number, text)], header))
         elif role == _HEADING:
-            gathered.append(([(number, text)], None))
+            gathered.append(([(number, text)], None, False))
         elif role in (_LIST_ITEM, _PROSE):
             if prose is None:
                 prose = []
-                gathered.append((prose, None))
+                gathered.append((prose, None, False))
             prose.append((number, text))
-    return [_paragraph_of(lines, header) for lines, header in gathered]
+    return [_paragraph_of(lines, header, header_row) for lines, header, header_row in gathered]
 
 
 def _role(text: str) -> str:
@@ -222,7 +229,7 @@ def _role(text: str) -> str:
     return next((role for role, opening in _LINE_ROLES if opening.match(text)), _PROSE)
 
 
-def _paragraph_of(lines: list[tuple[int, str]], table_header: str | None) -> _Paragraph:
+def _paragraph_of(lines: list[tuple[int, str]], table_header: str | None, header_row: bool) -> _Paragraph:
     text = ""
     line_starts = []
     for number, line in lines:
@@ -230,7 +237,7 @@ def _paragraph_of(lines: list[tuple[int, str]], table_header: str | None) -> _Pa
         if words:
             text = f"{text} {words}" if text else words
             line_starts.append((len(text) - len(words), number))
-    return _Paragraph(text, tuple(line_starts), table_header)
+    return _Paragraph(text, tuple(line_starts), table_header, header_row)
 
 
 def _normalised(text: str) -> str:
@@ -246,10 +253,40 @@ def _unless_between_digits(marks: re.Match) -> str:
 
 def _figures_in(paragraph: _Paragraph) -> list[CitedFigure]:
     numbers = _with_range_currency_signs(_numbers_in(paragraph.text), paragraph.text)
-    return [CitedFigure(paragraph.line_at(reading.number.start), paragraph.text[reading.number.start:reading.end],
-                        magnitude(reading.number.digits), reading.number.decimals, reading.scale, reading.kind,
-                        _speaks_of_per_share_amounts(paragraph.sentence_around(reading.number.start)))
-            for reading in _readings(numbers, paragraph.text) if reading.kind is not None]
+    marked = [(reading.number.start,
+               CitedFigure(paragraph.line_at(reading.number.start), paragraph.text[reading.number.start:reading.end],
+                           magnitude(reading.number.digits), reading.number.decimals, reading.scale, reading.kind,
+                           _speaks_of_per_share_amounts(paragraph.sentence_around(reading.number.start))))
+              for reading in _readings(numbers, paragraph.text) if reading.kind is not None]
+    return [figure for _, figure in sorted([*marked, *_unmarked_cells(paragraph)], key=lambda found: found[0])]
+
+
+def _unmarked_cells(paragraph: _Paragraph) -> list[tuple[int, CitedFigure]]:
+    if paragraph.table_header is None or paragraph.header_row:
+        return []
+    cells = _cells(paragraph.text)
+    if not cells or not (_UNIT_WORDING.search(paragraph.table_header) or _UNIT_WORDING.search(cells[0][1])):
+        return []
+    found = []
+    for start, cell in cells[1:]:
+        number = _BARE_NUMBER.fullmatch(cell)
+        if number is None or _YEAR.fullmatch(cell):
+            continue
+        digits = number["plain"] or number["bracketed"]
+        found.append((start, CitedFigure(paragraph.line_at(start), cell, magnitude(digits),
+                                         len(digits.partition(".")[2]), None, UNMARKED)))
+    return found
+
+
+def _cells(row: str) -> list[tuple[int, str]]:
+    bounds = [separator.start() for separator in _CELL_SEPARATOR.finditer(row)]
+    if row[bounds[-1] + 1:].strip():
+        bounds.append(len(row))
+    cells = []
+    for left, right in zip(bounds, bounds[1:]):
+        raw = row[left + 1:right]
+        cells.append((left + 1 + len(raw) - len(raw.lstrip()), raw.strip()))
+    return cells
 
 
 def _speaks_of_per_share_amounts(sentence: str) -> bool:

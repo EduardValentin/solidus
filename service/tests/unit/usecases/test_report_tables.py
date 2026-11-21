@@ -313,6 +313,19 @@ def test_a_figure_inside_a_table_the_analyst_wrote_is_checked(collected_mini, mi
         {"line": 6, "text": "$9.9 billion", "problem": "not in a built table and not recorded from text"}]
 
 
+def test_a_bare_number_in_an_analysts_table_under_a_unit_heading_is_reported(collected_mini, mini_report):
+    report = placed_report(collected_mini, mini_report,
+                           "| Year | Revenue ($ millions) | Net income |\n| --- | --- | --- |\n"
+                           "| FY2025 | 99,999 | 12,345 |\n\nRevenue was 99,999 in millions of dollars.")
+
+    answer = check_report(collected_mini, subject="MINI", report=report)
+
+    problem = "write the unit with this figure; a unit in a table heading is not read"
+    assert answer["status"] == "fail"
+    assert answer["findings"] == [{"line": 5, "text": "99,999", "problem": problem},
+                                  {"line": 5, "text": "12,345", "problem": problem}]
+
+
 def test_checking_changes_neither_the_report_nor_the_database(collected_mini, mini_report):
     report = placed_report(collected_mini, mini_report, "Operating margin was 71.3%.")
     path = collected_mini.workspace / report

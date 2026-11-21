@@ -587,3 +587,47 @@ def test_the_second_number_of_a_range_takes_the_currency_sign_of_the_first():
     _, second = cited_figures([(1, "EPS of $2.10–2.30.")])
 
     assert supports(Figure(2.3, "USD per share"), second)
+
+
+@pytest.mark.parametrize("header", [
+    "| Year | Revenue ($ millions) | Net income |", "| Year | Revenue (millions) | Net income |",
+    "| Year | Revenue (bn) | Net income |", "| Year | Gross margin (%) | Net margin |",
+    "| Year | Gross margin (percent) | Net margin |", "| Year | Revenue (M) | Net income |"])
+def test_a_bare_number_under_a_header_that_carries_a_unit_is_unmarked(header):
+    figures = paragraph(header, "| --- | --- | --- |", "| FY2025 | 99,999 | (12,345.6) |")
+
+    assert [(f.line, f.text, f.number, f.decimals, f.kind) for f in figures] == [
+        (3, "99,999", Decimal("99999"), 0, "unmarked"), (3, "(12,345.6)", Decimal("12345.6"), 1, "unmarked")]
+    assert not any(supported_by_any(f) for f in figures)
+
+
+def test_a_bare_number_in_a_row_whose_label_carries_a_unit_is_unmarked():
+    figures = paragraph("| Metric | FY2024 | FY2025 |", "| --- | --- | --- |",
+                        "| Revenue ($) | 44,100 | -46,400 |", "| Stores | 1,018 | 1,034 |")
+
+    assert [(f.line, f.text, f.kind) for f in figures] == [(3, "44,100", "unmarked"), (3, "-46,400", "unmarked")]
+
+
+def test_a_bare_number_in_a_table_without_a_unit_is_left_alone():
+    figures = paragraph("| Metric | FY2024 | FY2025 |", "| --- | --- | --- |",
+                        "| Stores | 1,018 | 1,034 |", "| Employees | 83,700 | 79,400 |")
+
+    assert figures == []
+
+
+def test_a_year_and_a_cell_with_words_are_not_unmarked():
+    figures = paragraph("| ($ millions) | 2024 | 2025 |", "| --- | --- | --- |",
+                        "| Founded | 1964 | 2025 |", "| Revenue | about 46 | 46 to 48 |")
+
+    assert figures == []
+
+
+def test_a_marked_figure_in_a_unit_headed_table_keeps_its_own_kind():
+    figures = paragraph("| Year | Revenue ($B) | Margin |", "| --- | --- | --- |",
+                        "| FY2025 | $46.4 | 42.9% |")
+
+    assert [(f.text, f.kind) for f in figures] == [("$46.4", "currency"), ("42.9%", "percent")]
+
+
+def test_the_header_row_itself_is_not_read_for_unmarked_cells():
+    assert paragraph("| Revenue ($ millions) | 12 | 15 |", "| --- | --- | --- |") == []
