@@ -89,11 +89,36 @@ def test_notes_that_follow_the_signatures_page_reference_are_found_after_item_15
     assert split_annual_report(html) == {"notes": body}
 
 
-def test_the_notes_start_at_the_last_real_heading_not_at_an_index_entry():
+def test_a_run_from_an_index_entry_through_the_statements_into_the_notes_is_kept_whole():
     body = _notes_body("Note 1 - Basis.")
     html = _divs("Notes to Consolidated Financial Statements", "F-7", "Report of Independent Auditors",
                  "CONSOLIDATED BALANCE SHEETS", "Cash 5", "Notes to Consolidated Financial Statements", body)
+    assert split_annual_report(html) == {
+        "notes": "\n\n".join(["F-7", "Report of Independent Auditors", "CONSOLIDATED BALANCE SHEETS", "Cash 5", body])}
+
+
+def test_a_table_of_contents_entry_loses_to_the_real_notes():
+    body = _notes_body("Note 1 - Basis.")
+    html = _divs("Notes to Consolidated Financial Statements", "F-7", "Item 9. Changes in and Disagreements",
+                 "Item 8. Financial Statements", "Notes to Consolidated Financial Statements", body,
+                 "Item 9. Changes in and Disagreements", "None.")
     assert split_annual_report(html) == {"notes": body}
+
+
+def test_the_notes_are_the_longest_run_not_a_later_exhibit_list():
+    notes = " ".join(["policy"] * 400)
+    exhibits = " ".join(["exhibit"] * 300)
+    html = _divs("Item 8. Financial Statements", "Notes to Consolidated Financial Statements", notes,
+                 "Item 9. Changes in and Disagreements", "None.", "Item 15. Exhibits",
+                 "Notes to Consolidated Financial Statements", exhibits)
+    assert split_annual_report(html) == {"notes": notes}
+
+
+def test_a_page_header_repeated_without_a_continued_mark_does_not_split_the_notes():
+    pages = [_notes_body(f"Note {number} - Policy.") for number in (1, 2, 3)]
+    html = _divs(*(part for page in pages for part in ("Notes to Consolidated Financial Statements", page)),
+                 "Item 9. Changes")
+    assert split_annual_report(html) == {"notes": "\n\n".join(pages)}
 
 
 @pytest.mark.parametrize("mark", ["(Continued)", "(continued)", "- Continued", "\u2013 Continued",

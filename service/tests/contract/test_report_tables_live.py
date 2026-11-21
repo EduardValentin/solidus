@@ -10,7 +10,7 @@ from research_data.parse.sec_json import find_company, parse_filings
 from research_data.usecases.breakdowns import propose_breakdown
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.context import ServiceContext
-from research_data.usecases.documents import collect_documents
+from research_data.usecases.documents import ANNUAL_REPORTS_KEPT, collect_documents
 from research_data.usecases.read import read_data
 from research_data.usecases.report_tables import QUARTER_TABLE, TABLE_NAMES, check_report, place_tables, read_table
 from research_data.usecases.web_documents import save_web_document
@@ -172,6 +172,25 @@ def nike_documents(live_context) -> dict:
 def test_an_annual_report_yields_notes_of_a_believable_size(live_context, nike_documents):
     notes = [document for document in nike_documents["written"] if document["kind"] == "annual_report_notes"]
     assert len(notes) == 2, nike_documents["missing"]
+    for document in notes:
+        words = len((live_context.workspace / document["path"]).read_text(encoding="utf-8").split())
+        assert words > MINIMUM_NOTES_WORDS, (document["path"], words)
+
+
+RUNNING_ITEM_HEADER = pytest.mark.xfail(strict=True, reason=(
+    "MSFT prints a bare 'Item 8' page header on every page of its financial statements, and an item heading "
+    "ends the notes, so only their first page is saved; awaiting a ruling"))
+NOTES_TICKERS = [pytest.param(ticker, marks=RUNNING_ITEM_HEADER) if ticker == "MSFT" else ticker
+                 for ticker in TEN_COMPANIES]
+
+
+@pytest.mark.parametrize("ticker", NOTES_TICKERS)
+def test_each_annual_report_yields_notes_or_names_them_missing(live_context, ticker):
+    receipt = collect_documents(live_context, subject=ticker, ticker=ticker)
+    assert receipt.status != "failed", receipt.reason
+    notes = [document for document in receipt.written if document["kind"] == "annual_report_notes"]
+    missing = [entry for entry in receipt.missing if entry.startswith("notes of the ")]
+    assert len(notes) + len(missing) == ANNUAL_REPORTS_KEPT, (notes, receipt.missing)
     for document in notes:
         words = len((live_context.workspace / document["path"]).read_text(encoding="utf-8").split())
         assert words > MINIMUM_NOTES_WORDS, (document["path"], words)

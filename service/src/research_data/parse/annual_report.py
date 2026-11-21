@@ -20,26 +20,32 @@ MINIMUM_NOTES_WORDS = 200
 
 def split_annual_report(html: bytes) -> dict[str, str]:
     sections: dict[str, list[str]] = {}
-    notes: list[str] = []
+    runs: list[list[str]] = []
     current: list[str] | None = None
-    in_notes = False
+    run: list[str] | None = None
     for paragraph in html_to_text(html).split("\n\n"):
         notes_heading = NOTES_HEADING.fullmatch(paragraph.strip().rstrip(".").strip())
         heading = _heading(paragraph)
         if notes_heading is not None:
-            if notes_heading["continued"] is None:
-                notes, in_notes, current = [], True, None
+            if run is None and notes_heading["continued"] is None:
+                run, current = [], None
+                runs.append(run)
         elif heading is not None:
-            current, in_notes = sections.setdefault(heading, []), False
+            current, run = sections.setdefault(heading, []), None
         elif ANY_ITEM_HEADING.match(paragraph) or paragraph == SIGNATURES:
-            current, in_notes = None, False
-        elif in_notes:
-            notes.append(paragraph)
+            current, run = None, None
+        elif run is not None:
+            run.append(paragraph)
         elif current is not None:
             current.append(paragraph)
-    if len(" ".join(notes).split()) >= MINIMUM_NOTES_WORDS:
+    notes = max(runs, key=_words, default=[])
+    if _words(notes) >= MINIMUM_NOTES_WORDS:
         sections["notes"] = notes
     return {name: "\n\n".join(paragraphs) for name, paragraphs in sections.items() if paragraphs}
+
+
+def _words(paragraphs: list[str]) -> int:
+    return len(" ".join(paragraphs).split())
 
 
 def _heading(paragraph: str) -> str | None:
