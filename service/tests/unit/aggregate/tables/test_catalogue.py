@@ -29,6 +29,7 @@ def report_data():
                    for statement, period in STATEMENTS.items()},
         breakdown_figures=[BreakdownFigure(name, "Member", 1, 2026, YEAR_END, 10 * MILLION, 100.0, None)
                            for name in ("segments", "regions", "products", "channels")],
+        stored_breakdowns={"segments", "regions", "products", "channels"},
         insider_transactions=[InsiderTransaction("Jane Doe", "Director", date(2026, 3, 1), "P", "acquired",
                                                  100.0, 50.0, True)],
     )

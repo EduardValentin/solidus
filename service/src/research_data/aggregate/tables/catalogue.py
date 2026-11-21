@@ -1,4 +1,4 @@
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 from research_data.aggregate.tables import company
@@ -17,6 +17,7 @@ class ReportData:
     peers: Sequence[CompanyData]
     presented: Mapping[str, Sequence[FiledRow]]
     breakdown_figures: Sequence[BreakdownFigure]
+    stored_breakdowns: Collection[str]
     insider_transactions: Sequence[InsiderTransaction]
 
 
@@ -32,7 +33,7 @@ def _presented(statement: str) -> Callable[[ReportData], BuiltTable]:
 
 
 def _breakdown(name: str) -> Callable[[ReportData], BuiltTable]:
-    return lambda data: revenue_breakdown(name, data.breakdown_figures)
+    return lambda data: revenue_breakdown(name, data.breakdown_figures, data.stored_breakdowns)
 
 
 _BUILDERS: dict[str, Callable[[ReportData], BuiltTable]] = {

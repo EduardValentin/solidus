@@ -29,7 +29,7 @@ from research_data.domain.records import (
     TextFigure,
 )
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 LOCK_TIMEOUT_SECONDS = 5.0
 PRIMARY_RESULT_CODE = 0xFF
 NOT_A_DATABASE_CODES = (sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT)

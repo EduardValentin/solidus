@@ -42,7 +42,7 @@ def with_tables(text: str, tables: Mapping[str, str]) -> str:
         ending = _ending(start_line) or default_ending
         if not _ending(start_line):
             placed[-1] += ending
-        body = [ending, *(f"{row}{ending}" for row in tables[block.spec].split("\n")), ending]
+        body = [ending, *(f"{row}{ending}" for row in tables[block.spec].removesuffix("\n").split("\n")), ending]
         if block.end is None:
             placed.extend(body)
             placed.append(END + (ending if _ending(start_line) else ""))

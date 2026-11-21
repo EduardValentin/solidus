@@ -73,3 +73,12 @@ def test_outside_tables_skips_markers_and_their_content_and_keeps_line_numbers()
     text = "one\n<!-- table: a -->\ninside\n<!-- end table -->\nfive\n<!-- table: b -->\nseven\n"
 
     assert outside_tables(text) == [(1, "one"), (5, "five"), (7, "seven")]
+
+
+def test_a_rendered_table_has_exactly_one_blank_line_before_the_end_marker():
+    text = "<!-- table: a -->\n<!-- end table -->\n"
+
+    placed = with_tables(text, {"a": TABLE + "\n"})
+
+    assert placed == "<!-- table: a -->\n\n" + TABLE + "\n\n<!-- end table -->\n"
+    assert with_tables(placed, {"a": TABLE + "\n"}) == placed

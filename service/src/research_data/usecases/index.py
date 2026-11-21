@@ -1,18 +1,16 @@
 import json
-import os
-import tempfile
 from contextlib import closing
 from pathlib import Path
 
 from research_data.domain.tickers import ticker_symbol
 from research_data.store.sqlite_store import SchemaMismatch
 from research_data.usecases.context import ServiceContext
-from research_data.usecases.read import STATEMENT_TABLES
+from research_data.usecases.files import replace_with
+from research_data.usecases.read import VALUE_TABLES
 from research_data.usecases.report_tables import under_raw
 
 SCHEMA_VERSION = 2
 INDEX_FILE_MODE = 0o644
-PERIOD_TABLES = (*STATEMENT_TABLES.values(), "quarters")
 COLUMNS = ("Ticker", "Company", "Latest period", "Collected", "Peers", "Reports")
 GENERATED_NOTE = "This file is generated from the ticker databases and must not be edited by hand."
 NOTHING_RESEARCHED = "No company has been researched yet."
@@ -60,7 +58,7 @@ def _entry(context: ServiceContext, ticker: str) -> dict:
         subject = next((row for row in companies if row["role"] == "subject"), None)
         if subject is None:
             raise _NoSubject(ticker)
-        periods = [row["period_end"] for table in PERIOD_TABLES for row in store.rows(table, subject["ticker"])]
+        periods = [row["period_end"] for table in VALUE_TABLES for row in store.rows(table, subject["ticker"])]
     return {
         "company": subject["name"],
         "sec_identifier": subject["cik"],
@@ -97,13 +95,5 @@ def _write_if_changed(path: Path, text: str) -> bool:
     if path.is_file() and path.read_text(encoding="utf-8") == text:
         return False
     path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
-    try:
-        with os.fdopen(descriptor, "w", newline="", encoding="utf-8") as file:
-            file.write(text)
-        os.chmod(temporary, INDEX_FILE_MODE)
-        os.replace(temporary, path)
-    except BaseException:
-        os.unlink(temporary)
-        raise
+    replace_with(path, text, INDEX_FILE_MODE)
     return True

@@ -5,7 +5,7 @@ import pytest
 
 from research_data.aggregate.tables.catalogue import TABLE_NAMES, UnknownReportTable
 from research_data.aggregate.tables.presented import statement_as_presented
-from research_data.domain.records import Company, TextFigure
+from research_data.domain.records import Breakdown, BreakdownMember, Company, TextFigure
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.read import read_data
 from research_data.usecases.report_tables import check_report, place_tables, read_table, report_data
@@ -258,6 +258,16 @@ def test_a_figure_in_another_report_of_the_same_ticker_supports_a_citation(colle
         "report": thesis, "status": "pass", "findings": []}
 
 
+@pytest.mark.parametrize("contents", ["", "\n| Hand typed | 25.0% |\n\n"])
+def test_an_empty_or_stale_table_in_another_report_supports_nothing(collected_mini, mini_report, contents):
+    thesis = mini_report((), name="thesis.md", before="# Thesis\n\nThe tax rate was 25.0%.\n")
+    other = collected_mini.workspace / "tickers" / "MINI" / "returns.md"
+    other.write_text(f"# Returns\n<!-- table: returns -->\n{contents}<!-- end table -->\n", encoding="utf-8")
+
+    assert check_report(collected_mini, subject="MINI", report=thesis)["findings"] == [
+        {"line": 3, "text": "25.0%", "problem": "not in a built table and not recorded from text"}]
+
+
 def test_a_table_in_a_report_under_raw_does_not_support_a_citation(collected_mini, mini_report):
     thesis = mini_report((), name="thesis.md", before="# Thesis\n\nThe tax rate was 25.0%.\n")
     raw = collected_mini.workspace / "tickers" / "MINI" / ".RAW"
@@ -344,6 +354,24 @@ def test_a_report_that_is_not_utf8_is_refused(collected_mini, mini_report):
 
     with pytest.raises(ValueError, match="UTF-8"):
         check_report(collected_mini, subject="MINI", report=report)
+
+
+def test_placing_tables_in_a_report_that_is_not_utf8_is_refused_by_name(collected_mini, mini_report):
+    report = mini_report()
+    (collected_mini.workspace / report).write_bytes(b"<!-- table: returns -->\n\xff\n<!-- end table -->\n")
+
+    with pytest.raises(ValueError, match=f"^{report} is not UTF-8 text$"):
+        place_tables(collected_mini, subject="MINI", report=report)
+
+
+def test_a_stored_breakdown_that_adds_up_in_no_year_is_refused_with_the_check_to_read(collected_mini):
+    with closing(collected_mini.store("MINI")) as store:
+        store.add_breakdown("MINI", Breakdown("segments", "revenue", (BreakdownMember("Widgets", ("mini:Nothing",)),),
+                                              None, None))
+
+    with pytest.raises(ValueError, match=(
+            "^the segments breakdown is stored but does not add up in any year; read the checks table$")):
+        read_table(collected_mini, subject="MINI", table="revenue_by_segment")
 
 
 def test_a_report_path_outside_the_tickers_folder_is_refused_by_the_check(collected_mini):

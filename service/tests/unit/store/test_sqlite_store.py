@@ -471,6 +471,14 @@ def test_a_database_of_another_schema_version_is_refused(tmp_path, open_store):
         open_store(path)
 
 
+@pytest.mark.parametrize("open_store", [SqliteStore, SqliteStore.read_only])
+def test_a_database_written_before_the_report_tables_is_refused_with_its_version(tmp_path, open_store):
+    path = written_with_version(tmp_path / "NKE.sqlite", 1)
+    with pytest.raises(SchemaMismatch, match=(
+            "^this database was written with schema version 1; this service uses version 2$")):
+        open_store(path)
+
+
 @pytest.mark.parametrize("write", [
     lambda s: s.replace_values("NKE", [fy_value("revenue", 2026, 1.0), fy_value("revenue", 2026, 2.0)]),
     lambda s: s.replace_values("NKE", [

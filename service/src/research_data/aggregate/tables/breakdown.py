@@ -1,11 +1,13 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 from research_data.aggregate.tables.model import BuiltTable, Cell, figure_cell
 from research_data.domain.records import BreakdownFigure
 
 
-def revenue_breakdown(name: str, figures: Sequence[BreakdownFigure]) -> BuiltTable:
+def revenue_breakdown(name: str, figures: Sequence[BreakdownFigure], stored_breakdowns: Collection[str]) -> BuiltTable:
     stored = [figure for figure in figures if figure.breakdown == name]
+    if not stored and name in stored_breakdowns:
+        raise ValueError(f"the {name} breakdown is stored but does not add up in any year; read the checks table")
     if not stored:
         raise ValueError(f"no breakdown named {name} is stored")
     years = sorted({figure.fiscal_year for figure in stored})

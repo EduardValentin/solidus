@@ -373,7 +373,7 @@ async def test_a_database_of_another_schema_version_is_an_error_that_says_so(col
         connection.execute("UPDATE schema_version SET version = 99")
     connection.close()
     result = await call(build_server(collected_mini), "read_data", {"subject": "MINI", "table": "income_statement"})
-    assert result == {"error": "this database was written with schema version 99; this service uses version 1"}
+    assert result == {"error": "this database was written with schema version 99; this service uses version 2"}
 
 
 @pytest.mark.anyio

@@ -12,6 +12,7 @@ from research_data.store.sqlite_store import SqliteStore, check_table
 from research_data.usecases.context import ServiceContext
 
 STATEMENT_TABLES = {"income": "income_statement", "balance": "balance_sheet", "cash_flow": "cash_flow"}
+VALUE_TABLES = (*STATEMENT_TABLES.values(), "quarters")
 BALANCE = "balance"
 REGISTRY_ORDER = list(REGISTRY)
 DEFAULT_ROWS = 200

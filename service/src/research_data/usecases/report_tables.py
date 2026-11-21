@@ -1,5 +1,3 @@
-import os
-import tempfile
 from contextlib import closing
 from datetime import date
 from pathlib import Path
@@ -15,9 +13,9 @@ from research_data.domain.records import (
 from research_data.domain.tickers import ticker_symbol
 from research_data.store.sqlite_store import SqliteStore
 from research_data.usecases.context import ServiceContext
-from research_data.usecases.read import STATEMENT_TABLES, annual_report_rows, line_item_value
+from research_data.usecases.files import replace_with
+from research_data.usecases.read import STATEMENT_TABLES, VALUE_TABLES, annual_report_rows, line_item_value
 
-VALUE_TABLES = (*STATEMENT_TABLES.values(), "quarters")
 NOT_PLACED = "the table is not placed"
 OUT_OF_DATE = "the table is out of date"
 UNSUPPORTED = "not in a built table and not recorded from text"
@@ -62,8 +60,7 @@ def place_tables(context: ServiceContext, *, subject: str, report: str) -> dict:
     path = report_path(context, subject, report)
     if not context.has_database(subject):
         raise ValueError(f"{subject} has not been collected")
-    with path.open(newline="", encoding="utf-8") as file:
-        text = file.read()
+    text = _read_report(path, report)
     specs = list(dict.fromkeys(marker.spec for marker in markers(text)))
     built: dict[str, str] = {}
     problems: list[str] = []
@@ -77,7 +74,7 @@ def place_tables(context: ServiceContext, *, subject: str, report: str) -> dict:
     placed_text = with_tables(text, built)
     changed = [spec for spec in built if _contents(text, spec) != _contents(placed_text, spec)]
     if placed_text != text:
-        _replace(path, placed_text)
+        replace_with(path, placed_text, path.stat().st_mode)
     return {"report": report, "placed": list(built), "changed": changed, "problems": problems}
 
 
@@ -92,8 +89,9 @@ def check_report(context: ServiceContext, *, subject: str, report: str) -> dict:
         data = report_data(store, subject)
         recorded = [Figure(row["value"], row["unit"]) for row in store.rows("text_figures")]
     built, refusals = _built_tables({marker.spec for each in texts for marker in markers(each)}, data)
-    placed = {marker.spec for each in texts for marker in markers(each) if marker.content is not None}
-    figures = [*recorded, *(figure for spec in placed & built.keys() for figure in built[spec].figures)]
+    rendered = {spec: render(table) for spec, table in built.items()}
+    current = {spec for each in texts for spec in _current_tables(each, rendered)}
+    figures = [*recorded, *(figure for spec in current for figure in built[spec].figures)]
     findings = sorted([*_marker_findings(text, built, refusals), *_unsupported_figures(text, figures)],
                       key=lambda finding: finding["line"])
     return {"report": report, "status": "fail" if findings else "pass", "findings": findings}
@@ -131,6 +129,13 @@ def _built_tables(specs: set[str], data: ReportData) -> tuple[dict[str, BuiltTab
     return built, refusals
 
 
+def _current_tables(text: str, rendered: dict[str, str]) -> set[str]:
+    fresh = markers(with_tables(text, rendered))
+    return {marker.spec for position, marker in enumerate(markers(text))
+            if marker.content is not None and marker.spec in rendered and position < len(fresh)
+            and fresh[position].spec == marker.spec and fresh[position].content == marker.content}
+
+
 def _marker_findings(text: str, built: dict[str, BuiltTable], refusals: dict[str, str]) -> list[dict]:
     fresh = markers(with_tables(text, {spec: render(table) for spec, table in built.items()}))
     findings = []
@@ -158,18 +163,6 @@ def _contents(text: str, spec: str) -> list[str | None]:
     return [marker.content for marker in markers(text) if marker.spec == spec]
 
 
-def _replace(path: Path, text: str) -> None:
-    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
-    try:
-        with os.fdopen(descriptor, "w", newline="", encoding="utf-8") as file:
-            file.write(text)
-        os.chmod(temporary, path.stat().st_mode)
-        os.replace(temporary, path)
-    except BaseException:
-        os.unlink(temporary)
-        raise
-
-
 def report_data(store: SqliteStore, subject: str) -> ReportData:
     companies = store.rows("companies")
     subject_row = next((row for row in companies if row["role"] == "subject"), None)
@@ -181,6 +174,7 @@ def report_data(store: SqliteStore, subject: str) -> ReportData:
         peers=[_company(store, row, labelled=False) for row in peers],
         presented=_presented(store, subject_row["ticker"]),
         breakdown_figures=[_breakdown_figure(row) for row in store.rows("breakdown_figures", subject)],
+        stored_breakdowns=frozenset(row["name"] for row in store.rows("breakdowns", subject)),
         insider_transactions=[_insider_transaction(row) for row in store.rows("insider_transactions", subject)],
     )
 

@@ -1,9 +1,5 @@
-import os
 import re
-import tempfile
-from collections.abc import Iterator
-from contextlib import closing, contextmanager
-from pathlib import Path
+from contextlib import closing
 
 from research_data.domain.errors import MalformedPayload
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
@@ -12,6 +8,7 @@ from research_data.parse.html_text import html_to_text
 from research_data.parse.pdf_text import pdf_to_text
 from research_data.store.sqlite_store import DatabaseBusy, SchemaMismatch
 from research_data.usecases.context import ServiceContext
+from research_data.usecases.files import written_beside
 
 WEB_KIND = "web"
 SAVED_FILE_MODE = 0o644
@@ -50,26 +47,13 @@ def save_web_document(context: ServiceContext, *, subject: str, ticker: str, url
     try:
         with closing(context.store(subject)) as store:
             path.parent.mkdir(parents=True, exist_ok=True)
-            with _written_beside(path, text) as draft, store.transaction():
+            with written_beside(path, text, SAVED_FILE_MODE) as draft, store.transaction():
                 store.add_document(ticker, WEB_KIND, "", None, stored_path, url=page.url, saved_at=context.now())
                 draft.replace(path)
             store.compact()
     except (SchemaMismatch, DatabaseBusy, OSError) as error:
         return _refused(str(error))
     return {"saved": True, "reason": None, "path": stored_path, "words": words}
-
-
-@contextmanager
-def _written_beside(path: Path, text: str) -> Iterator[Path]:
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, prefix=f".{path.name}.",
-                                     suffix=".partial", delete=False) as file:
-        file.write(text)
-    draft = Path(file.name)
-    os.chmod(draft, SAVED_FILE_MODE)
-    try:
-        yield draft
-    finally:
-        draft.unlink(missing_ok=True)
 
 
 def _refused(reason: str) -> dict:

@@ -24,7 +24,7 @@ def test_each_member_has_an_amount_a_share_and_a_growth_row():
         figure("North America", 1, 2025, 18_400 * MILLION, 40.0, None),
         figure("Footwear", 1, 2026, 30_000 * MILLION, 65.0, 1.0, breakdown="products"),
     ]
-    table = revenue_breakdown("regions", figures)
+    table = revenue_breakdown("regions", figures, {"regions", "products"})
 
     assert table.name == "revenue_by_region"
     assert table.title == "Revenue by region (millions of US dollars and percentages)"
@@ -41,4 +41,16 @@ def test_each_member_has_an_amount_a_share_and_a_growth_row():
 
 def test_a_breakdown_that_is_not_stored_is_refused():
     with pytest.raises(ValueError, match="^no breakdown named segments is stored$"):
-        revenue_breakdown("segments", [figure("Footwear", 1, 2026, MILLION, 100.0, None, breakdown="products")])
+        revenue_breakdown("segments", [figure("Footwear", 1, 2026, MILLION, 100.0, None, breakdown="products")],
+                          {"products"})
+
+
+def test_a_stored_breakdown_with_no_year_that_adds_up_points_at_the_checks():
+    with pytest.raises(ValueError, match=(
+            "^the segments breakdown is stored but does not add up in any year; read the checks table$")):
+        revenue_breakdown("segments", [figure("Europe", 1, 2026, 1.0, 1.0, None)], {"segments", "regions"})
+
+
+def test_a_breakdown_that_was_never_proposed_is_named_as_not_stored():
+    with pytest.raises(ValueError, match="^no breakdown named segments is stored$"):
+        revenue_breakdown("segments", [], {"regions"})
