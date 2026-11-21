@@ -161,9 +161,8 @@ def _computed_notes(
         if value is not None and _is_multi_concept_computation(value) and value.expression is not None:
             positions_by_expression.setdefault(value.expression, []).append(position)
     headings = [column.heading for column in columns]
-    several = len(positions_by_expression) > 1
     return [
-        f"{name}{f' ({_column_ranges(positions, headings)})' if several else ''} is computed from lines the "
+        f"{name}{f' ({_column_ranges(positions, headings)})' if len(positions) < len(headings) else ''} is computed from lines the "
         f"company reports: {_expression_text(expression, labels)}."
         for expression, positions in positions_by_expression.items()
     ]

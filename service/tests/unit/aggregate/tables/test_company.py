@@ -287,3 +287,15 @@ def test_a_formula_over_columns_that_are_not_next_to_each_other_joins_them():
 
     assert table.notes[0].startswith("Other liabilities (FY2023 to FY2024 and FY2026) is computed")
     assert table.notes[1].startswith("Other liabilities (FY2025) is computed")
+
+
+def test_a_formula_that_does_not_cover_every_column_names_its_columns_even_when_it_is_the_only_one():
+    table = balance_sheet(data(
+        [fy("other_liabilities", 2023, MILLION, "computed", SECOND_FORMULA),
+         fy("other_liabilities", 2024, MILLION, "computed", SECOND_FORMULA),
+         fy("other_liabilities", 2025, MILLION, "resolved", "us-gaap:OtherLiabilities")],
+        labels=FORMULA_LABELS,
+    ))
+
+    assert table.notes == ("Other liabilities (FY2023 to FY2024) is computed from lines the company reports: "
+                           "Accrued liabilities + Income taxes payable.",)
