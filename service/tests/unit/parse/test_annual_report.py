@@ -207,3 +207,19 @@ def test_a_table_of_contents_in_two_cells_opens_no_section():
         _heading_row("Item 1.", "Business"), "<div>We make widgets.</div>",
     ]).encode()
     assert split_annual_report(html) == {"business": "We make widgets."}
+
+
+def test_a_heading_table_with_the_label_in_one_row_and_the_title_in_the_next_opens_its_section():
+    html = ("<table><tr><td>Item 1.</td></tr><tr><td>Business</td></tr></table><div>We make widgets.</div>"
+            "<table><tr><td>Item 1A.</td></tr><tr><td>Risk Factors</td></tr></table><div>Widgets may fail.</div>"
+            "<table><tr><td>Item 2.</td></tr><tr><td>Properties</td></tr></table><div>A factory.</div>").encode()
+    assert split_annual_report(html) == {"business": "We make widgets.", "risk_factors": "Widgets may fail."}
+
+
+def test_a_heading_whose_long_title_wraps_into_a_second_row_opens_its_section():
+    html = ("<table><tr><td>Item 7.</td><td>Management’s Discussion and Analysis of Financial Condition</td></tr>"
+            "<tr><td></td><td>and Results of Operations</td></tr></table><div>Sales grew.</div>"
+            "<table><tr><td>Item 7A.</td><td>Quantitative and Qualitative Disclosures</td></tr>"
+            "<tr><td></td><td>About Market Risk</td></tr></table><div>Rates matter.</div>"
+            "<table><tr><td>Item 8.</td><td>Financial Statements</td></tr></table><div>Statements.</div>").encode()
+    assert split_annual_report(html) == {"management_discussion": "Sales grew.", "market_risk": "Rates matter."}

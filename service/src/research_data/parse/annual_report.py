@@ -66,6 +66,7 @@ def _words(paragraphs: list[str]) -> int:
 
 
 def _heading(paragraph: str) -> str | None:
-    if "\n" in paragraph:
+    if len(ANY_ITEM_HEADING.findall(paragraph)) > 1:
         return None
-    return next((name for name, pattern in SECTION_HEADINGS if pattern.match(paragraph)), None)
+    one_line = " ".join(paragraph.split("\n"))
+    return next((name for name, pattern in SECTION_HEADINGS if pattern.match(one_line)), None)
