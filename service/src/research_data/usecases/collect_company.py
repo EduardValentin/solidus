@@ -228,7 +228,7 @@ def _derive_or_fail(
 
 
 def _failed(sources: _Sources, reason: str) -> Receipt:
-    periods = {"annual": [], "quarterly": [], "latest_period_end": None}
+    periods = {"annual": [], "quarterly": [], "latest_quarters": [], "latest_period_end": None}
     return Receipt("failed", None, periods, [], [], sources.used, reason)
 
 
@@ -506,13 +506,15 @@ def _receipt(collection: DerivedCompany, sources: _Sources) -> Receipt:
         or any(check.status == "fail" for check in checks)
         or bool(collection.skipped)
     )
+    quarterly = [f"FY{year}Q{quarter}" for year, quarter in quarter_labels]
     return Receipt(
         status="complete_with_gaps" if has_gaps else "complete",
         company={"ticker": company.ticker, "name": company.name, "sec_identifier": company.cik,
                  "fiscal_year_end": company.fiscal_year_end},
         periods={
             "annual": list(collection.annual.fiscal_years),
-            "quarterly": [f"FY{year}Q{quarter}" for year, quarter in quarter_labels],
+            "quarterly": quarterly,
+            "latest_quarters": quarterly[-QUARTERS_SHOWN:],
             "latest_period_end": max(v.period_end for v in collection.values).isoformat(),
         },
         line_items=line_items,

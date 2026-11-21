@@ -69,11 +69,22 @@ def test_receipt_describes_the_company_periods_and_sources(context_mini):
     assert receipt.company == {"ticker": "MINI", "name": "Mini Corp", "sec_identifier": "0000000002",
                                "fiscal_year_end": "1231"}
     assert receipt.periods == {"annual": [2024, 2025], "quarterly": ["FY2024Q4", "FY2025Q4"],
-                               "latest_period_end": "2025-12-31"}
+                               "latest_quarters": ["FY2024Q4", "FY2025Q4"], "latest_period_end": "2025-12-31"}
     assert [source["endpoint"] for source in receipt.sources] == [
         "ticker list", "submissions", "company facts", f"filing {MINI_ACCESSION}"]
     assert {source["retrieved_at"] for source in receipt.sources} == {context_mini.now().isoformat()}
     assert receipt.reason is None
+
+
+def test_fewer_than_eight_quarters_are_all_named(context_mini):
+    receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
+    assert receipt.periods["latest_quarters"] == receipt.periods["quarterly"]
+
+
+def test_the_receipt_names_the_latest_eight_quarters(context_mini):
+    receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
+    assert receipt.periods["latest_quarters"]
+    assert receipt.periods["latest_quarters"] == receipt.periods["quarterly"][-8:]
 
 
 def test_gaps_name_the_years_affected(context_mini):
