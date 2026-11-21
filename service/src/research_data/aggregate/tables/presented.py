@@ -16,6 +16,7 @@ TABLE_UNITS = {"USD": "USD", "shares": "shares", "USD/shares": "USD per share"}
 UNIT_TITLES = {"USD": "millions of US dollars", "USD per share": "US dollars per share", "shares": "millions of shares"}
 INDENT = "  "
 SHORTEST_GAP_BETWEEN_YEARS = timedelta(days=300)
+SHORT_PERIOD_NOTE = "The latest annual report covers a period shorter than a fiscal year, which is not shown."
 
 
 def _fills_a_column(statement: str, row: FiledRow) -> bool:
@@ -41,6 +42,11 @@ def _year_by_end(statement: str, rows: Sequence[FiledRow]) -> dict[date, FiledRo
 
 def _preference(statement: str, row: FiledRow) -> tuple[bool, int]:
     return _fills_a_column(statement, row), row.period.days or 0
+
+
+def _covers_a_short_period(statement: str, rows: Sequence[FiledRow], ends: Sequence[date]) -> bool:
+    return any(not row.period.is_instant and not _fills_a_column(statement, row)
+               and (not ends or row.period.end > ends[0]) for row in rows)
 
 
 def _heading(statement: str, end: date) -> str:
@@ -76,5 +82,7 @@ def statement_as_presented(statement: str, rows: Sequence[FiledRow], company: st
     title += f" ({joined(unit_titles)})" if unit_titles else ""
     notes = () if table_rows else (
         f"The latest annual report has no {STATEMENT_NAMES[statement].lower()} the service could read.",)
+    if _covers_a_short_period(statement, shown, ends):
+        notes = (*notes, SHORT_PERIOD_NOTE)
     return BuiltTable(TABLE_NAMES[statement], title, ("", *(_heading(statement, end) for end in ends)),
                       tuple(table_rows), notes)

@@ -114,3 +114,17 @@ def test_a_year_column_never_takes_a_period_longer_than_a_fiscal_year():
     table = statement_as_presented("income", rows, NIKE)
 
     assert texts(table)[0] == ["Revenues", "46,398", "46,309"]
+
+
+def test_a_period_shorter_than_a_fiscal_year_is_named_in_a_note_and_not_shown():
+    transition = Period(date(2026, 6, 1), date(2027, 4, 30))
+    assert transition.days == 333
+    rows = row(1, "Revenues", {transition: 40_000e6, FISCAL_2026: 46_398e6, FISCAL_2025: 46_309e6})
+    table = statement_as_presented("income", rows, NIKE)
+
+    assert texts(table)[0] == ["Revenues", "46,398", "46,309"]
+    assert table.notes == ("The latest annual report covers a period shorter than a fiscal year, which is not shown.",)
+
+
+def test_a_statement_of_whole_fiscal_years_has_no_note():
+    assert statement_as_presented("income", nike_income_statement(), NIKE).notes == ()
