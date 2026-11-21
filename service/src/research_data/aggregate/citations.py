@@ -65,14 +65,15 @@ _WORD = re.compile(rf"{_SEPARATOR}(?P<word>[^\W\d_]+)")
 _JOINER = re.compile(r" ?, ?(?:(?:and|or) )?| (?:and|or|to) | ?[-–] ?|—", re.IGNORECASE)
 _RANGE_JOINER = re.compile(r" to | ?[-–] ?|—", re.IGNORECASE)
 _CELL_SEPARATOR = re.compile(r"(?<!\\)\|")
-_BRACKETED = re.compile(r"\(([^()]*)\)")
+_BRACKETED = re.compile(r"\([^()]*\)")
 _BARE_NUMBER = re.compile(rf"[-+]?(?:(?P<plain>{MAGNITUDE})|\((?P<bracketed>{MAGNITUDE})\))")
 _SCALE_LETTERS = "".join(token.upper() for token in (*SCALE_ABBREVIATIONS, *TRILLION_ABBREVIATIONS) if len(token) == 1)
+_IN_A_BRACKET = r"\([^()]*\b(?:{})\b[^()]*\)"
 _UNIT_WORDING = re.compile(
-    rf"[{re.escape(CURRENCY_SYMBOLS)}%]|\bper ?cent\b|\b(?:dollars?|percentages?)\b"
-    rf"|\b(?:{alternatives((*SCALE_WORDS, *TRILLION_WORDS))})\b"
-    rf"|\(\s*(?:{alternatives(t for t in (*SCALE_ABBREVIATIONS, *TRILLION_ABBREVIATIONS) if len(t) > 1)}"
-    rf"|(?-i:[{_SCALE_LETTERS}]))\s*\)", re.IGNORECASE)
+    rf"[{re.escape(CURRENCY_SYMBOLS)}%]|\bper ?cent\b|\b(?:{alternatives((*SCALE_WORDS, *TRILLION_WORDS))})\b"
+    rf"|{_IN_A_BRACKET.format(alternatives(t for t in (*SCALE_ABBREVIATIONS, *TRILLION_ABBREVIATIONS) if len(t) > 1))}"
+    rf"|{_IN_A_BRACKET.format(r'U\.?S\.? dollars?|percentages?')}"
+    rf"|\(\s*(?-i:[{_SCALE_LETTERS}])\s*\)", re.IGNORECASE)
 
 
 @dataclass(frozen=True)

@@ -594,7 +594,10 @@ def test_the_second_number_of_a_range_takes_the_currency_sign_of_the_first():
     "| Year | Revenue (bn) | Net income |", "| Year | Gross margin (%) | Net margin |",
     "| Year | Gross margin (percent) | Net margin |", "| Year | Revenue (M) | Net income |",
     "| Year | Revenue (MN) | Net income |", "| Year | Revenue ( Tn ) | Net income |",
-    "| Year | Revenue $bn | Net income |", "| Year | Revenue (US$ mn) | Net income |"])
+    "| Year | Revenue $bn | Net income |", "| Year | Revenue (US$ mn) | Net income |",
+    "| Year | Revenue (USD mn) | Net income |", "| Year | Revenue (in mn) | Net income |",
+    "| Year | Revenue (USD bn) | Net income |", "| Year | Revenue (US dollars) | Net income |",
+    "| Year | Margins (percentages) | Net income |"])
 def test_a_bare_number_under_a_header_that_carries_a_unit_is_unmarked(header):
     figures = paragraph(header, "| --- | --- | --- |", "| FY2025 | 99,999 | (12,345.6) |")
 
@@ -668,3 +671,15 @@ def test_only_the_line_just_above_a_table_is_its_title(above):
     figures = paragraph(*above, "| Metric | FY2024 | FY2025 |", "| --- | --- | --- |", "| Stores | 1,018 | 1,034 |")
 
     assert [f for f in figures if f.kind == "unmarked"] == []
+
+
+@pytest.mark.parametrize("lines", [
+    ("| Company | Stores | Employees |", "| --- | --- | --- |",
+     "| Dollar General | 20,000 | 170,000 |", "| Dollar Tree | 16,000 | 200,000 |"),
+    ("**Stores of discount rivals (Dollar General and Dollar Tree)**", "",
+     "| Year | Stores | Employees |", "| --- | --- | --- |", "| FY2025 | 20,000 | 170,000 |"),
+    ("| Year | Stores (Dollar General) | Employees |", "| --- | --- | --- |", "| FY2025 | 20,000 | 170,000 |"),
+    ("| Year | Dollars spent | Percentages |", "| --- | --- | --- |", "| FY2025 | 20,000 | 170,000 |"),
+])
+def test_a_company_named_dollar_is_not_a_unit(lines):
+    assert paragraph(*lines) == []
