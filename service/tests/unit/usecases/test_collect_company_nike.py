@@ -58,3 +58,19 @@ def test_nike_shares_outstanding_is_unmapped_and_the_collection_has_gaps(context
     assert status(receipt, "shares_outstanding") == "unmapped"
     assert status(receipt, "total_liabilities") == "unmapped"
     assert receipt.periods["annual"] == [2026] and receipt.periods["latest_period_end"] == "2026-08-31"
+
+
+def test_a_catch_all_line_item_gets_no_value_in_a_year_whose_coverage_fails(context_nike):
+    receipt = collect_company(context_nike, subject="NKE", ticker="NKE")
+    rows = context_nike.store("NKE")
+    assert check(receipt, "balance_sheet_coverage", 2026).status == "fail"
+    assert rows.rows("balance_sheet", "NKE", line_item="other_equity") == []
+    assert "other_equity" not in [line.name for line in receipt.line_items]
+
+
+def test_the_receipt_names_only_the_latest_eight_quarters(context_nike):
+    receipt = collect_company(context_nike, subject="NKE", ticker="NKE")
+    quarterly, latest = receipt.periods["quarterly"], receipt.periods["latest_quarters"]
+    assert len(quarterly) > 8
+    assert len(latest) == 8
+    assert latest == quarterly[-8:]
