@@ -179,6 +179,8 @@ def test_an_annual_report_yields_notes_of_a_believable_size(live_context, nike_d
 
 MINIMUM_SECTION_WORDS = {"annual_report_notes": MINIMUM_NOTES_WORDS, "annual_report_business": 1_000,
                          "annual_report_management_discussion": 1_000}
+ALWAYS_SAVED = {"annual_report_business", "annual_report_management_discussion"}
+TWO_PART_HEADINGS = {"AMZN", "COST", "NOW"}
 
 
 @pytest.mark.parametrize("ticker", TEN_COMPANIES)
@@ -190,9 +192,13 @@ def test_each_annual_report_yields_its_long_sections_or_names_them_missing(live_
         section = kind.removeprefix("annual_report_")
         missing = [entry for entry in receipt.missing if entry.startswith(f"{section} of the ")]
         assert len(saved) + len(missing) == ANNUAL_REPORTS_KEPT, (kind, saved, receipt.missing)
+        if kind in ALWAYS_SAVED:
+            assert missing == [], (kind, missing)
         for document in saved:
             words = len((live_context.workspace / document["path"]).read_text(encoding="utf-8").split())
             assert words > minimum, (document["path"], words)
+    if ticker in TWO_PART_HEADINGS:
+        assert [entry for entry in receipt.missing if " annual report" in entry] == [], receipt.missing
 
 
 def test_executive_changes_are_saved_when_the_company_filed_any(live_context, nike_documents):

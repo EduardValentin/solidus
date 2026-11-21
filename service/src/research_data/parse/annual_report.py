@@ -3,11 +3,15 @@ from collections import Counter
 
 from research_data.parse.html_text import html_to_text
 
-SECTION_HEADINGS = (
-    ("business", re.compile(r"item\s*1\b\.?\s*business", re.I)),
-    ("risk_factors", re.compile(r"item\s*1a\b\.?\s*risk\s*factors", re.I)),
-    ("management_discussion", re.compile(r"item\s*7\b\.?\s*management", re.I)),
-    ("market_risk", re.compile(r"item\s*7a\b", re.I)),
+LABEL_TITLE_SEPARATOR = r"[\s.:|\-\u2013\u2014]*"
+SECTION_HEADINGS = tuple(
+    (name, re.compile(rf"item\s*{label}\b{LABEL_TITLE_SEPARATOR}{title}", re.I))
+    for name, label, title in (
+        ("business", "1", "business"),
+        ("risk_factors", "1a", r"risk\s*factors"),
+        ("management_discussion", "7", "management"),
+        ("market_risk", "7a", ""),
+    )
 )
 ANY_ITEM_HEADING = re.compile(r"item\s*\d+[a-z]?\b", re.I)
 NOTES_HEADING = re.compile(
@@ -62,4 +66,6 @@ def _words(paragraphs: list[str]) -> int:
 
 
 def _heading(paragraph: str) -> str | None:
+    if "\n" in paragraph:
+        return None
     return next((name for name, pattern in SECTION_HEADINGS if pattern.match(paragraph)), None)

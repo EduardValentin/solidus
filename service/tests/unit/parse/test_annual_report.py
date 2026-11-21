@@ -160,3 +160,50 @@ def test_a_bare_label_that_appears_twice_still_ends_the_section_before_it():
     first, second = _notes_body("Note 1 - Basis."), _notes_body("Note 2 - Leases.")
     html = _divs("Notes to Consolidated Financial Statements", first, "Item 8", second, "Item 8", "More text.")
     assert split_annual_report(html) == {"notes": first}
+
+
+def _heading_row(label, title):
+    return f"<table><tr><td>{label}</td><td>{title}</td></tr></table>"
+
+
+def test_a_heading_whose_label_and_title_sit_in_two_table_cells_opens_and_ends_sections():
+    html = "".join([
+        _heading_row("Item 1.", "Business"), "<div>We make widgets.</div>",
+        _heading_row("Item 1A.", "Risk Factors"), "<div>Widgets may fall out of fashion.</div>",
+        _heading_row("Item 2.", "Properties"), "<div>We own a factory.</div>",
+        _heading_row("ITEM 7.", "MANAGEMENT’S DISCUSSION AND ANALYSIS"), "<div>Sales grew.</div>",
+        _heading_row("Item 8.", "Financial Statements"), "<div>See the statements.</div>",
+    ]).encode()
+    assert split_annual_report(html) == {"business": "We make widgets.",
+                                         "risk_factors": "Widgets may fall out of fashion.",
+                                         "management_discussion": "Sales grew."}
+
+
+@pytest.mark.parametrize("dash", ["—", "–", "-", " — "])
+def test_a_heading_whose_label_and_title_are_joined_by_a_dash_opens_and_ends_sections(dash):
+    html = _divs(f"Item 1{dash}Business", "We make widgets.", f"Item 1A{dash}Risk Factors", "Widgets may fail.",
+                 f"Item 7{dash}Management's Discussion and Analysis (amounts in millions)", "Sales grew.",
+                 f"Item 8{dash}Financial Statements and Supplementary Data", "See the statements.")
+    assert split_annual_report(html) == {"business": "We make widgets.", "risk_factors": "Widgets may fail.",
+                                         "management_discussion": "Sales grew."}
+
+
+def test_a_two_cell_heading_opens_and_ends_sections_while_its_label_runs_as_a_page_header():
+    business = ["We make widgets.", "Widgets are sold worldwide.", "We employ people."]
+    risks = ["Widgets may fall out of fashion.", "Suppliers may fail.", "Rates may rise."]
+    html = "".join([
+        _heading_row("Item 1.", "Business"), *(f"<div>{text}</div><div>Item 1</div>" for text in business),
+        _heading_row("Item 1A.", "Risk Factors"), *(f"<div>{text}</div><div>Item 1A</div>" for text in risks),
+        _heading_row("Item 1B.", "Unresolved Staff Comments"), "<div>None.</div>",
+    ]).encode()
+    assert split_annual_report(html) == {"business": "\n\n".join(business), "risk_factors": "\n\n".join(risks)}
+
+
+def test_a_table_of_contents_in_two_cells_opens_no_section():
+    html = "".join([
+        "<table><tr><td>Item 1.</td><td>Business</td><td>3</td></tr>",
+        "<tr><td>Item 1A.</td><td>Risk Factors</td><td>9</td></tr></table>",
+        "<div>Forward-looking statements are uncertain.</div>",
+        _heading_row("Item 1.", "Business"), "<div>We make widgets.</div>",
+    ]).encode()
+    assert split_annual_report(html) == {"business": "We make widgets."}
