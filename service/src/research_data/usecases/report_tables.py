@@ -2,7 +2,9 @@ from contextlib import closing
 from datetime import date
 from pathlib import Path
 
-from research_data.aggregate.citations import AMBIGUOUS, UNMARKED, UNREADABLE, cited_figures, supports
+from research_data.aggregate.citations import (
+    AMBIGUOUS, UNMARKED, UNREADABLE, CitedFigure, cited_figures, supports,
+)
 from research_data.aggregate.tables.catalogue import QUARTER_TABLE, TABLE_NAMES, ReportData, build_table
 from research_data.aggregate.tables.company import CompanyData
 from research_data.aggregate.tables.model import BuiltTable, Figure, render
@@ -22,6 +24,8 @@ UNSUPPORTED = "not in a built table and not recorded from text"
 UNREADABLE_SCALE = "the figure's scale cannot be read"
 AMBIGUOUS_SCALE = 'write the scale or "per share" with this figure'
 UNIT_IN_HEADING = "write the unit with this figure; a unit in a table heading is not read"
+IN_A_STALE_TABLE = ("the {spec} table in {report} would hold this figure but is out of date; "
+                    "run place_tables on that report")
 PROBLEMS = {UNREADABLE: UNREADABLE_SCALE, AMBIGUOUS: AMBIGUOUS_SCALE, UNMARKED: UNIT_IN_HEADING}
 
 
@@ -84,15 +88,17 @@ def check_report(context: ServiceContext, *, subject: str, report: str) -> dict:
     if not context.has_collected(subject):
         raise ValueError(f"{subject} has not been collected")
     text = _read_report(path, report)
-    texts = [text, *_other_reports(context, subject, path)]
+    reports = {report: text, **_other_reports(context, subject, path)}
     with closing(context.read_store(subject)) as store, store.transaction():
         data = report_data(store, subject)
         recorded = [Figure(row["value"], row["unit"]) for row in store.rows("text_figures")]
-    built, refusals = _built_tables({marker.spec for each in texts for marker in markers(each)}, data)
+    built, refusals = _built_tables({marker.spec for each in reports.values() for marker in markers(each)}, data)
     rendered = {spec: render(table) for spec, table in built.items()}
-    current = {spec for each in texts for spec in _current_tables(each, rendered)}
+    current = {spec for each in reports.values() for spec in _current_tables(each, rendered)}
     figures = [*recorded, *(figure for spec in current for figure in built[spec].figures)]
-    findings = sorted([*_marker_findings(text, built, refusals), *_unsupported_figures(text, figures)],
+    stale = {(name, spec): built[spec].figures for name, each in reports.items()
+             for spec in sorted(_placed_tables(each, rendered) - current)}
+    findings = sorted([*_marker_findings(text, built, refusals), *_unsupported_figures(text, figures, stale)],
                       key=lambda finding: finding["line"])
     return {"report": report, "status": "fail" if findings else "pass", "findings": findings}
 
@@ -107,15 +113,15 @@ def _read_report(path: Path, name: str) -> str:
         raise ValueError(f"{name} cannot be read: {error.strerror or error}") from None
 
 
-def _other_reports(context: ServiceContext, subject: str, report: Path) -> list[str]:
+def _other_reports(context: ServiceContext, subject: str, report: Path) -> dict[str, str]:
     folder = (context.workspace / "tickers" / subject).resolve()
     try:
         paths = sorted({path.resolve() for path in folder.rglob("*.md") if path.is_file()})
     except OSError as error:
         raise ValueError(f"tickers/{subject}/ cannot be searched: {error.strerror or error}") from None
-    return [_read_report(path, f"tickers/{subject}/{path.relative_to(folder).as_posix()}") for path in paths
-            if path != report and path.is_relative_to(folder)
-            and not under_raw(path.relative_to(folder))]
+    names = {path: f"tickers/{subject}/{path.relative_to(folder).as_posix()}" for path in paths
+             if path != report and path.is_relative_to(folder) and not under_raw(path.relative_to(folder))}
+    return {name: _read_report(path, name) for path, name in names.items()}
 
 
 def _built_tables(specs: set[str], data: ReportData) -> tuple[dict[str, BuiltTable], dict[str, str]]:
@@ -127,6 +133,10 @@ def _built_tables(specs: set[str], data: ReportData) -> tuple[dict[str, BuiltTab
         except ValueError as refusal:
             refusals[spec] = str(refusal)
     return built, refusals
+
+
+def _placed_tables(text: str, rendered: dict[str, str]) -> set[str]:
+    return {marker.spec for marker in markers(text) if marker.content is not None and marker.spec in rendered}
 
 
 def _current_tables(text: str, rendered: dict[str, str]) -> set[str]:
@@ -153,10 +163,22 @@ def _marker_findings(text: str, built: dict[str, BuiltTable], refusals: dict[str
     return findings
 
 
-def _unsupported_figures(text: str, figures: list[Figure]) -> list[dict]:
-    return [{"line": cited.line, "text": cited.text, "problem": PROBLEMS.get(cited.kind, UNSUPPORTED)}
+def _unsupported_figures(text: str, figures: list[Figure],
+                         stale: dict[tuple[str, str], list[Figure]]) -> list[dict]:
+    return [{"line": cited.line, "text": cited.text, "problem": _problem(cited, stale)}
             for cited in cited_figures(outside_tables(text))
             if not any(supports(figure, cited) for figure in figures)]
+
+
+def _problem(cited: CitedFigure, stale: dict[tuple[str, str], list[Figure]]) -> str:
+    if cited.kind in PROBLEMS:
+        return PROBLEMS[cited.kind]
+    holding = next((placement for placement, figures in stale.items()
+                    if any(supports(figure, cited) for figure in figures)), None)
+    if holding is None:
+        return UNSUPPORTED
+    report, spec = holding
+    return IN_A_STALE_TABLE.format(spec=spec, report=report)
 
 
 def _contents(text: str, spec: str) -> list[str | None]:
