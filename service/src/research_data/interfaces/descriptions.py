@@ -169,8 +169,9 @@ CHECK_REPORT = (
     "current, but the named table, placed in the named report, would hold it once that report's tables are placed "
     "again.\n"
     f"- {report_tables.UNIT_IN_HEADING}: a cell of a table you wrote holds only a number while the table's "
-    "header row or the row's label names a unit, such as ($ millions); write the unit in the cell, as in "
-    "$46,398 million.\n"
+    "header row, the row's label or a bracket in the line just above the table names a unit, such as ($ millions); "
+    "write the unit in the cell, as in $46,398 million. A pasted copy of a built table is reported this way: place "
+    "a built table with its marker, never copy it.\n"
     "A report that is not a Markdown file in the subject's folder, or a subject that has not been collected, "
     "returns an error that says why."
 )

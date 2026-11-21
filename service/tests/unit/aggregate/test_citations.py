@@ -642,3 +642,29 @@ def test_a_marked_figure_in_a_unit_headed_table_keeps_its_own_kind():
 
 def test_the_header_row_itself_is_not_read_for_unmarked_cells():
     assert paragraph("| Revenue ($ millions) | 12 | 15 |", "| --- | --- | --- |") == []
+
+
+@pytest.mark.parametrize("title", [
+    ("**Income statement (millions of US dollars)**", ""),
+    ("Revenue by segment (millions of US dollars and percentages)",),
+    ("### Per-share figures (US dollars per share)", ""),
+])
+def test_a_table_whose_title_line_states_a_unit_has_unmarked_bare_cells(title):
+    figures = paragraph(*title, "| Line item | FY2024 | FY2025 |", "| :--- | ---: | ---: |",
+                        "| Revenue | 44,100 | 2.10 |", "| Gross margin | 40.1% | 42.9% |")
+
+    assert [(f.text, f.kind) for f in figures] == [
+        ("44,100", "unmarked"), ("2.10", "unmarked"), ("40.1%", "percent"), ("42.9%", "percent")]
+
+
+@pytest.mark.parametrize("above", [
+    ("**Store count**", ""),
+    ("Figures are in millions of US dollars.", "", "Stores grew in every region.", ""),
+    ("Figures are in millions of US dollars.", "", ""),
+    ("| Note | in millions |", "", ),
+    ("Revenue grew to $46.4 billion, while stores grew 2%:",),
+])
+def test_only_the_line_just_above_a_table_is_its_title(above):
+    figures = paragraph(*above, "| Metric | FY2024 | FY2025 |", "| --- | --- | --- |", "| Stores | 1,018 | 1,034 |")
+
+    assert [f for f in figures if f.kind == "unmarked"] == []
