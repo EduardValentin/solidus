@@ -6,7 +6,8 @@ from pypdf import PdfReader
 from research_data.domain.errors import MalformedPayload
 
 PARAGRAPH_BREAK = re.compile(r"\n\s*\n")
-BREAK_INSIDE_SENTENCE = re.compile(r"(?<![.!?:\"')\]])[ \t]*\n[ \t]*")
+TRAILING_SPACES = re.compile(r"[ \t]+\n")
+BREAK_INSIDE_SENTENCE = re.compile(r"(?<![.!?:\"')\]])\n[ \t]*")
 
 
 def pdf_to_text(content: bytes) -> str:
@@ -19,5 +20,5 @@ def pdf_to_text(content: bytes) -> str:
 
 
 def _one_sentence_per_line(paragraph: str) -> str:
-    joined = BREAK_INSIDE_SENTENCE.sub(" ", paragraph)
+    joined = BREAK_INSIDE_SENTENCE.sub(" ", TRAILING_SPACES.sub("\n", paragraph))
     return "\n".join(" ".join(line.split()) for line in joined.split("\n"))
