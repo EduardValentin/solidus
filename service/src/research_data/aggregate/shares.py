@@ -1,3 +1,4 @@
+import re
 import math
 from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
@@ -159,6 +160,10 @@ def split_description(factor: float) -> str:
     size = Fraction(1 / factor if reverse else factor).limit_denominator(DESCRIBED_FACTOR_MAX_DENOMINATOR)
     new, old = (size.denominator, size.numerator) if reverse else (size.numerator, size.denominator)
     return f"restated for a {new}-for-{old} split"
+
+
+def is_split_restatement(detail: str) -> bool:
+    return re.search(r"restated for a \d+-for-\d+ split", detail) is not None
 
 
 def _restated(value: LineItemValue, factor: float) -> LineItemValue:

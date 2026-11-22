@@ -9,6 +9,9 @@ from pathlib import Path, PurePath
 
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import (
+    Breakdown,
+    BreakdownFigure,
+    BreakdownMember,
     CheckResult,
     Company,
     Fact,
@@ -26,7 +29,7 @@ from research_data.domain.records import (
     TextFigure,
 )
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 LOCK_TIMEOUT_SECONDS = 5.0
 PRIMARY_RESULT_CODE = 0xFF
 NOT_A_DATABASE_CODES = (sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT)
@@ -46,6 +49,8 @@ _SOURCES = {
     "filed_statement": ("filed_row", ("ticker", "accession", "statement", "position", "period_end")),
     "mappings": ("mapping", ("id",)),
     "declarations": ("not_reported_declaration", ("ticker", "line_item", "fiscal_year_from", "fiscal_year_to")),
+    "breakdowns": ("breakdown", ("id",)),
+    "breakdown_figures": ("breakdown_figure", ("ticker", "breakdown", "fiscal_year", "position")),
     "checks": ("check_result", ("ticker", "name", "fiscal_year")),
     "insider_transactions": ("insider_transaction", ("ticker", "date", "insider", "code", "shares", "accession")),
     "documents": ("document", ("ticker", "path")),
@@ -147,6 +152,16 @@ def _order(*parts):
 
 def _insert(table: str, columns: Sequence[str]) -> str:
     return f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})"
+
+
+def _members_json(members: Sequence[BreakdownMember]) -> str:
+    return json.dumps([{"name": member.name, "tags": list(member.tags)} for member in members])
+
+
+def _breakdown(name: str, line_item: str, members: str, fiscal_year_from: int | None,
+               fiscal_year_to: int | None) -> Breakdown:
+    return Breakdown(name, line_item, tuple(BreakdownMember(member["name"], tuple(member["tags"]))
+                                            for member in json.loads(members)), fiscal_year_from, fiscal_year_to)
 
 
 def _readable(columns: Sequence[str], row: tuple) -> dict:
@@ -283,9 +298,9 @@ class SqliteStore:
         ordered = sorted(rows, key=lambda r: _order(r.statement, r.position, r.period.end, r.period.start))
         self._replace("filed_row", ticker, (
             "fiscal_year", "accession", "statement", "position", "depth", "concept", "label", "is_total",
-            "period_start", "period_end", "value", "negated"), [
+            "period_start", "period_end", "value", "negated", "unit"), [
             (ticker, fiscal_year, accession, r.statement, r.position, r.depth, r.concept, r.label,
-             int(r.is_total), _iso(r.period.start), _iso(r.period.end), r.value, int(r.negated))
+             int(r.is_total), _iso(r.period.start), _iso(r.period.end), r.value, int(r.negated), r.unit)
             for r in ordered], extra=("accession", accession))
 
     def replace_segments(self, ticker: str, accession: str, figures: Sequence[SegmentFigure]) -> None:
@@ -379,6 +394,33 @@ class SqliteStore:
                 "VALUES (?, ?, ?, ?)",
                 (ticker, declaration.line_item, declaration.fiscal_year_from, declaration.fiscal_year_to))
 
+    def breakdowns(self, ticker: str) -> list[Breakdown]:
+        cursor = self._connection.execute(
+            "SELECT name, line_item, members, fiscal_year_from, fiscal_year_to "
+            "FROM breakdown WHERE ticker = ? ORDER BY id", (ticker,))
+        return [_breakdown(*row) for row in cursor]
+
+    def add_breakdown(self, ticker: str, breakdown: Breakdown) -> None:
+        with self.transaction():
+            cursor = self._connection.execute(
+                "SELECT id, name, line_item, members, fiscal_year_from, fiscal_year_to "
+                "FROM breakdown WHERE ticker = ? AND name = ?", (ticker, breakdown.name))
+            overlapping = {row[0]: saved for row in cursor if (saved := _breakdown(*row[1:])).overlaps(breakdown)}
+            remains = [remain for saved in overlapping.values() for remain in saved.without_years_of(breakdown)]
+            self._connection.executemany("DELETE FROM breakdown WHERE id = ?", [(i,) for i in overlapping])
+            self._connection.executemany(
+                _insert("breakdown", ("ticker", "name", "line_item", "members", "fiscal_year_from", "fiscal_year_to")),
+                [(ticker, b.name, b.line_item, _members_json(b.members), b.fiscal_year_from, b.fiscal_year_to)
+                 for b in [*remains, breakdown]])
+
+    def replace_breakdown_figures(self, ticker: str, figures: Sequence[BreakdownFigure]) -> None:
+        ordered = sorted(figures, key=lambda f: _order(f.breakdown, f.fiscal_year, f.position))
+        self._replace("breakdown_figure", ticker, (
+            "breakdown", "member", "position", "fiscal_year", "period_end", "value", "share_pct", "growth_pct"), [
+            (ticker, f.breakdown, f.member, f.position, f.fiscal_year, _iso(f.period_end), f.value, f.share_pct,
+             f.growth_pct)
+            for f in ordered])
+
     def replace_insider_transactions(self, ticker: str, rows: Sequence[InsiderTransaction]) -> None:
         ordered = sorted(rows, key=lambda r: _order(r.date, r.insider, r.code, r.shares, r.price, r.accession))
         self._replace("insider_transaction", ticker, (
@@ -387,12 +429,13 @@ class SqliteStore:
              int(r.open_market))
             for r in ordered])
 
-    def add_document(self, ticker: str, kind: str, accession: str, period_end: date | None, path: str) -> None:
+    def add_document(self, ticker: str, kind: str, accession: str, period_end: date | None, path: str, *,
+                     url: str | None = None, saved_at: datetime | None = None) -> None:
         with self.transaction():
             self._connection.execute("DELETE FROM document WHERE ticker = ? AND path = ?", (ticker, path))
             self._connection.execute(
-                _insert("document", ("ticker", "kind", "accession", "period_end", "path")),
-                (ticker, kind, accession, _iso(period_end), path))
+                _insert("document", ("ticker", "kind", "accession", "period_end", "path", "url", "saved_at")),
+                (ticker, kind, accession, _iso(period_end), path, url, _iso(saved_at)))
 
     def add_text_figure(self, ticker: str, figure: TextFigure) -> None:
         with self.transaction():
@@ -400,8 +443,10 @@ class SqliteStore:
                 "DELETE FROM text_figure WHERE ticker = ? AND name = ? AND period = ?",
                 (ticker, figure.name, figure.period))
             self._connection.execute(
-                _insert("text_figure", ("ticker", "name", "period", "value", "unit", "document", "passage")),
-                (ticker, figure.name, figure.period, figure.value, figure.unit, figure.document, figure.passage))
+                _insert("text_figure", ("ticker", "name", "period", "value", "unit", "document", "passage",
+                                        "passage_sha256", "source_url", "saved_at")),
+                (ticker, figure.name, figure.period, figure.value, figure.unit, figure.document, figure.passage,
+                 figure.passage_sha256, figure.source_url, figure.saved_at))
 
     def set_price(self, ticker: str, as_of: date, close: float, source: str) -> None:
         with self.transaction():

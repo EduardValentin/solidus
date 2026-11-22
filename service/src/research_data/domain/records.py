@@ -1,6 +1,8 @@
 from dataclasses import dataclass, replace
 from datetime import date
 
+from research_data.domain.periods import YearRange
+
 
 @dataclass(frozen=True)
 class Period:
@@ -85,6 +87,7 @@ class FiledRow:
     period: Period
     value: float
     negated: bool = False
+    unit: str | None = None
 
 
 @dataclass(frozen=True)
@@ -95,30 +98,16 @@ class LineItemMapping:
     fiscal_year_to: int | None
     origin: str
 
+    @property
+    def years(self) -> YearRange:
+        return YearRange(self.fiscal_year_from, self.fiscal_year_to)
+
     def overlaps(self, other: "LineItemMapping") -> bool:
-        starts_before_end = (
-            self.fiscal_year_from is None or other.fiscal_year_to is None
-            or self.fiscal_year_from <= other.fiscal_year_to
-        )
-        ends_after_start = (
-            other.fiscal_year_from is None or self.fiscal_year_to is None
-            or other.fiscal_year_from <= self.fiscal_year_to
-        )
-        return starts_before_end and ends_after_start
+        return self.years.overlaps(other.years)
 
     def without_years_of(self, other: "LineItemMapping") -> list["LineItemMapping"]:
-        if not self.overlaps(other):
-            return [self]
-        remains = []
-        if other.fiscal_year_from is not None and (
-            self.fiscal_year_from is None or self.fiscal_year_from < other.fiscal_year_from
-        ):
-            remains.append(replace(self, fiscal_year_to=other.fiscal_year_from - 1))
-        if other.fiscal_year_to is not None and (
-            self.fiscal_year_to is None or self.fiscal_year_to > other.fiscal_year_to
-        ):
-            remains.append(replace(self, fiscal_year_from=other.fiscal_year_to + 1))
-        return remains
+        return [replace(self, fiscal_year_from=r.start, fiscal_year_to=r.end)
+                for r in self.years.without(other.years)]
 
 
 @dataclass(frozen=True)
@@ -128,8 +117,7 @@ class NotReportedDeclaration:
     fiscal_year_to: int | None
 
     def covers(self, fiscal_year: int) -> bool:
-        return ((self.fiscal_year_from is None or self.fiscal_year_from <= fiscal_year)
-                and (self.fiscal_year_to is None or fiscal_year <= self.fiscal_year_to))
+        return YearRange(self.fiscal_year_from, self.fiscal_year_to).covers(fiscal_year)
 
 
 @dataclass(frozen=True)
@@ -174,7 +162,10 @@ class TextFigure:
     value: float
     unit: str
     document: str
-    passage: str
+    passage: str | None
+    passage_sha256: str
+    source_url: str | None = None
+    saved_at: str | None = None
 
 
 @dataclass(frozen=True)
@@ -218,3 +209,41 @@ class SegmentFigure:
     @property
     def member_labels(self) -> tuple[str, ...]:
         return tuple(label for _, _, label in self.dimensions)
+
+
+@dataclass(frozen=True)
+class BreakdownMember:
+    name: str
+    tags: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Breakdown:
+    name: str
+    line_item: str
+    members: tuple[BreakdownMember, ...]
+    fiscal_year_from: int | None
+    fiscal_year_to: int | None
+
+    @property
+    def years(self) -> YearRange:
+        return YearRange(self.fiscal_year_from, self.fiscal_year_to)
+
+    def overlaps(self, other: "Breakdown") -> bool:
+        return self.years.overlaps(other.years)
+
+    def without_years_of(self, other: "Breakdown") -> list["Breakdown"]:
+        return [replace(self, fiscal_year_from=r.start, fiscal_year_to=r.end)
+                for r in self.years.without(other.years)]
+
+
+@dataclass(frozen=True)
+class BreakdownFigure:
+    breakdown: str
+    member: str
+    position: int
+    fiscal_year: int
+    period_end: date
+    value: float | None
+    share_pct: float | None
+    growth_pct: float | None

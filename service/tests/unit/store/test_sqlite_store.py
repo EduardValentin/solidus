@@ -8,6 +8,9 @@ import pytest
 
 from database_states import a_writer_holding_the_lock, kill_a_writer_mid_write
 from research_data.domain.records import (
+    Breakdown,
+    BreakdownFigure,
+    BreakdownMember,
     CheckResult,
     Company,
     Fact,
@@ -138,6 +141,9 @@ def test_quarters_view_holds_quarterly_and_ttm_rows_only(store):
     ("segments", lambda s, t: s.replace_segments(t, "acc-1", [SegmentFigure(
         "us-gaap:Revenues", "Revenues", (("axis", "member", "Member"),),
         Period(date(2025, 6, 1), date(2026, 5, 31)), 3.0)]), "segments"),
+    ("breakdown figures", lambda s, t: s.replace_breakdown_figures(
+        t, [BreakdownFigure("segments", "Converse", 1, 2026, date(2026, 5, 31), 1_174e6, 2.5, -3.0)]),
+     "breakdown_figures"),
 ])
 def test_replace_only_touches_its_own_ticker(store, table, write, read):
     write(store, "NKE")
@@ -208,6 +214,54 @@ def test_mappings_of_other_line_items_and_tickers_are_untouched(store):
     assert [m.expression for m in store.mappings("LULU")] == ["c"]
 
 
+def segments_breakdown(start, end, *names):
+    members = tuple(BreakdownMember(name, (f"nke:{name}Member",)) for name in names)
+    return Breakdown("segments", "revenue", members, start, end)
+
+
+def test_a_breakdown_round_trips_with_its_members_in_order(store):
+    breakdown = Breakdown("segments", "revenue", (
+        BreakdownMember("NIKE Brand", ("nke:NikeBrandMember",)),
+        BreakdownMember("Converse", ("nke:ConverseMember", "srt:ReportableSegmentsMember"))), 2024, None)
+    store.add_breakdown("NKE", breakdown)
+    assert store.breakdowns("NKE") == [breakdown]
+    [row] = store.rows("breakdowns", "NKE")
+    assert row["members"] == ('[{"name": "NIKE Brand", "tags": ["nke:NikeBrandMember"]}, '
+                              '{"name": "Converse", "tags": ["nke:ConverseMember", "srt:ReportableSegmentsMember"]}]')
+    assert (row["name"], row["line_item"], row["fiscal_year_from"], row["fiscal_year_to"]) == (
+        "segments", "revenue", 2024, None)
+
+
+def test_a_new_breakdown_trims_the_years_it_covers_from_one_of_the_same_name(store):
+    store.add_breakdown("NKE", segments_breakdown(None, None, "Old"))
+    store.add_breakdown("NKE", segments_breakdown(2022, 2024, "New"))
+    assert [(b.members[0].name, b.fiscal_year_from, b.fiscal_year_to) for b in store.breakdowns("NKE")] == [
+        ("Old", None, 2021), ("Old", 2025, None), ("New", 2022, 2024)]
+
+
+def test_breakdowns_of_other_names_and_tickers_are_untouched(store):
+    regions = Breakdown("regions", "revenue", (BreakdownMember("Europe", ("nke:EuropeMember",)),), None, None)
+    store.add_breakdown("NKE", regions)
+    store.add_breakdown("LULU", segments_breakdown(None, None, "Lulu"))
+    store.add_breakdown("NKE", segments_breakdown(None, None, "Old"))
+    store.add_breakdown("NKE", segments_breakdown(None, None, "New"))
+    assert store.breakdowns("NKE") == [regions, segments_breakdown(None, None, "New")]
+    assert store.breakdowns("LULU") == [segments_breakdown(None, None, "Lulu")]
+
+
+def test_breakdown_figures_are_read_by_breakdown_then_year_then_position(store):
+    store.replace_breakdown_figures("NKE", [
+        BreakdownFigure("segments", "Converse", 1, 2026, date(2026, 5, 31), 1_174e6, 2.5, None),
+        BreakdownFigure("segments", "NIKE Brand", 0, 2026, date(2026, 5, 31), 45_222e6, 97.5, 1.2),
+        BreakdownFigure("segments", "NIKE Brand", 0, 2025, date(2025, 5, 31), 44_700e6, 97.0, None),
+    ])
+    assert [(r["fiscal_year"], r["member"], r["period_end"], r["share_pct"], r["growth_pct"])
+            for r in store.rows("breakdown_figures", "NKE")] == [
+        (2025, "NIKE Brand", "2025-05-31", 97.0, None),
+        (2026, "NIKE Brand", "2026-05-31", 97.5, 1.2),
+        (2026, "Converse", "2026-05-31", 2.5, None)]
+
+
 def test_a_segment_figure_with_two_dimensions_round_trips(store):
     figure = SegmentFigure(
         "us-gaap:Revenues", "Revenues",
@@ -226,6 +280,13 @@ def test_a_segment_figure_with_two_dimensions_round_trips(store):
 def test_a_negated_filed_row_round_trips(store):
     store.replace_filed_rows("NKE", 2026, "acc-1", [filed_row(1, negated=True), filed_row(2)])
     assert [r["negated"] for r in store.rows("filed_statement", "NKE")] == [True, False]
+
+
+def test_a_filed_row_keeps_its_unit(store):
+    per_share = FiledRow("income", 1, 1, "us-gaap:EarningsPerShareDiluted", "Diluted", False,
+                         Period(date(2025, 6, 1), date(2026, 5, 31)), 2.17, False, "USD/shares")
+    store.replace_filed_rows("NKE", 2026, "acc-1", [per_share, filed_row(2)])
+    assert [r["unit"] for r in store.rows("filed_statement", "NKE")] == ["USD/shares", None]
 
 
 def test_nested_transactions_roll_back_together(store):
@@ -304,10 +365,10 @@ def test_add_document_replaces_the_same_path_and_adds_a_new_path(store):
 
 
 def test_add_text_figure_replaces_the_same_name_and_period(store):
-    figure = TextFigure("store_count", "FY2026", 100.0, "count", "doc.htm", "100 stores")
+    figure = TextFigure("store_count", "FY2026", 100.0, "count", "doc.htm", "100 stores", "sha-100")
     store.add_text_figure("NKE", figure)
-    store.add_text_figure("NKE", TextFigure("store_count", "FY2026", 110.0, "count", "doc.htm", "110 stores"))
-    store.add_text_figure("NKE", TextFigure("store_count", "FY2025", 90.0, "count", "doc.htm", "90 stores"))
+    store.add_text_figure("NKE", TextFigure("store_count", "FY2026", 110.0, "count", "doc.htm", None, "sha-110"))
+    store.add_text_figure("NKE", TextFigure("store_count", "FY2025", 90.0, "count", "doc.htm", "90 stores", "sha-90"))
     assert [(r["period"], r["value"]) for r in store.rows("text_figures", "NKE")] == [
         ("FY2025", 90.0), ("FY2026", 110.0)]
 
@@ -410,6 +471,14 @@ def test_a_database_of_another_schema_version_is_refused(tmp_path, open_store):
         open_store(path)
 
 
+@pytest.mark.parametrize("open_store", [SqliteStore, SqliteStore.read_only])
+def test_a_database_written_before_the_report_tables_is_refused_with_its_version(tmp_path, open_store):
+    path = written_with_version(tmp_path / "NKE.sqlite", 1)
+    with pytest.raises(SchemaMismatch, match=(
+            "^this database was written with schema version 1; this service uses version 2$")):
+        open_store(path)
+
+
 @pytest.mark.parametrize("write", [
     lambda s: s.replace_values("NKE", [fy_value("revenue", 2026, 1.0), fy_value("revenue", 2026, 2.0)]),
     lambda s: s.replace_values("NKE", [
@@ -419,6 +488,9 @@ def test_a_database_of_another_schema_version_is_refused(tmp_path, open_store):
                                         MetricValue("eps", "FY", 2026, None, 2.0, ())]),
     lambda s: s.replace_checks("NKE", [CheckResult("x", None, "pass", ""), CheckResult("x", None, "fail", "")]),
     lambda s: s.replace_facts("NKE", [*_facts()[:1], *_facts()[:1]]),
+    lambda s: s.replace_breakdown_figures("NKE", [
+        BreakdownFigure("segments", "Converse", 1, 2026, date(2026, 5, 31), 1.0, None, None),
+        BreakdownFigure("segments", "Converse", 1, 2026, date(2026, 5, 31), 2.0, None, None)]),
 ])
 def test_a_duplicate_period_row_violates_the_unique_index(store, write):
     with pytest.raises(sqlite3.IntegrityError):

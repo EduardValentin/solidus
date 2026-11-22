@@ -1,14 +1,18 @@
+import hashlib
 from contextlib import closing
+from datetime import UTC, datetime
 
 import pytest
 
 from database_states import a_writer_holding_the_lock, free_pages, leave_free_pages
+from research_data.domain.records import Company
 from research_data.store.sqlite_store import DatabaseBusy, SqliteStore
 from research_data.usecases import text_figures
 from research_data.usecases.text_figures import SCALES, record_text_figure
 
 DOCUMENT = "tickers/NKE/.raw/documents/NKE/press-release-2026-06-30.md"
 GUIDANCE = "We expect full-year revenue of approximately $12.5 billion."
+FINGERPRINT = hashlib.sha256(GUIDANCE.encode("utf-8")).hexdigest()
 TEXT = f"""NIKE, Inc. Reports Fiscal 2026 Fourth Quarter Results
 
 Revenues rose 3 percent to $11,697 million. Diluted loss per share was (0.14) dollars.
@@ -76,16 +80,31 @@ def refused(reason):
     return {"stored": False, "reason": reason, "value": None}
 
 
-@pytest.fixture
-def context_with_document(context_mini):
+def test_a_subject_that_was_never_collected_is_refused_and_nothing_is_written(context_mini):
     write_document(context_mini, TEXT)
+
+    assert record(context_mini) == refused("NKE has not been collected")
+    assert not context_mini.database_path("NKE").exists()
+
+
+@pytest.fixture
+def collected_nke(context_mini):
+    with closing(context_mini.store("NKE")) as store:
+        store.upsert_company(Company("NKE", "0000320187", "NIKE, Inc.", "--05-31"), "subject",
+                             datetime(2026, 11, 19, tzinfo=UTC))
     return context_mini
 
 
 @pytest.fixture
-def context_with_nbsp_document(context_mini):
-    write_document(context_mini, NBSP_TEXT)
-    return context_mini
+def context_with_document(collected_nke):
+    write_document(collected_nke, TEXT)
+    return collected_nke
+
+
+@pytest.fixture
+def context_with_nbsp_document(collected_nke):
+    write_document(collected_nke, NBSP_TEXT)
+    return collected_nke
 
 
 def test_a_quoted_figure_is_stored_with_the_value_computed_from_the_text(context_with_document):
@@ -116,11 +135,39 @@ def test_a_document_outside_the_raw_folder_is_refused(context_with_document):
                   scale="units", unit="count", passage="1")["reason"] == "the document is not under the raw folder"
 
 
-def test_the_stored_figure_keeps_the_passage_and_document_as_given(context_with_document):
-    record(context_with_document, ticker="nke")
-    assert stored_figures(context_with_document) == [{
-        "ticker": "NKE", "name": "revenue_guidance", "period": "FY2027", "value": 12_500_000_000.0,
-        "unit": "USD", "document": DOCUMENT, "passage": GUIDANCE}]
+def add_document_row(context, kind, url=None, saved_at=None):
+    with closing(context.store("NKE")) as store:
+        store.add_document("NKE", kind, "" if kind == "web" else "0000320187-26-000042", None, DOCUMENT,
+                           url=url, saved_at=saved_at)
+
+
+def stored_figure(document_source, passage):
+    return [{"ticker": "NKE", "name": "revenue_guidance", "period": "FY2027", "value": 12_500_000_000.0,
+             "unit": "USD", "document": DOCUMENT, "passage": passage, "passage_sha256": FINGERPRINT,
+             **document_source}]
+
+
+NO_SOURCE = {"source_url": None, "saved_at": None}
+SPACED_GUIDANCE = "We expect full-year  revenue\nof approximately $12.5 billion."
+
+
+def test_a_figure_from_an_sec_document_keeps_its_passage_and_a_fingerprint(context_with_document):
+    add_document_row(context_with_document, "press_release")
+    record(context_with_document, ticker="nke", passage=SPACED_GUIDANCE)
+    assert stored_figures(context_with_document) == stored_figure(NO_SOURCE, SPACED_GUIDANCE)
+
+
+def test_a_figure_from_a_web_document_keeps_a_pointer_and_never_the_words(context_with_document):
+    add_document_row(context_with_document, "web", url="https://investor.nike.example.com/q4",
+                     saved_at=datetime(2026, 11, 19, 12, 0, tzinfo=UTC))
+    assert record(context_with_document, passage=SPACED_GUIDANCE)["stored"] is True
+    assert stored_figures(context_with_document) == stored_figure(
+        {"source_url": "https://investor.nike.example.com/q4", "saved_at": "2026-11-19T12:00:00+00:00"}, None)
+
+
+def test_a_figure_from_a_file_with_no_document_row_keeps_no_words(context_with_document):
+    assert record(context_with_document)["stored"] is True
+    assert stored_figures(context_with_document) == stored_figure(NO_SOURCE, None)
 
 
 @pytest.mark.parametrize("overrides, reason", [
@@ -145,7 +192,7 @@ def test_the_stored_figure_keeps_the_passage_and_document_as_given(context_with_
 ])
 def test_each_refusal_gives_its_reason_and_stores_nothing(context_with_document, overrides, reason):
     assert record(context_with_document, **overrides) == refused(reason)
-    assert not context_with_document.database_path("NKE").exists()
+    assert stored_figures(context_with_document) == []
 
 
 def test_an_absolute_path_is_refused(context_with_document):
@@ -199,9 +246,9 @@ def test_recording_the_same_figure_again_replaces_it(context_with_document):
         ("revenue_guidance", "FY2027", 11_697_000_000.0)]
 
 
-def test_a_transcript_saved_directly_under_the_raw_folder_is_accepted(context_mini):
-    write_document(context_mini, f"Operator: Welcome. CFO: {GUIDANCE}\n", "tickers/NKE/.raw/q4-fy2026-call.txt")
-    assert record(context_mini, document="tickers/NKE/.raw/q4-fy2026-call.txt")["stored"] is True
+def test_a_transcript_saved_directly_under_the_raw_folder_is_accepted(collected_nke):
+    write_document(collected_nke, f"Operator: Welcome. CFO: {GUIDANCE}\n", "tickers/NKE/.raw/q4-fy2026-call.txt")
+    assert record(collected_nke, document="tickers/NKE/.raw/q4-fy2026-call.txt")["stored"] is True
 
 
 @pytest.mark.parametrize("number, passage", [
@@ -295,7 +342,7 @@ def test_the_document_is_stored_as_its_resolved_path(context_with_document):
     ("passage", None), ("subject", None), ("number_as_written", 12.5), ("document", None), ("scale_passage", 5)])
 def test_an_argument_that_is_not_text_is_refused(context_with_document, argument, value):
     assert record(context_with_document, **{argument: value}) == refused(f"{argument} must be text")
-    assert not context_with_document.database_path("NKE").exists()
+    assert stored_figures(context_with_document) == []
 
 
 def test_a_number_after_a_leading_dot_is_part_of_a_longer_number(context_with_document):
@@ -381,9 +428,9 @@ def test_a_table_row_in_a_scaled_document_cannot_be_plain_dollars(context_with_d
                   passage="Diluted earnings per share | 3.95 | 4.10")["value"] == 3.95
 
 
-def test_a_passage_that_occurs_too_often_is_refused(context_mini):
-    write_document(context_mini, "1 " * 1_100)
-    assert record(context_mini, number_as_written="1", scale="millions", unit="count",
+def test_a_passage_that_occurs_too_often_is_refused(collected_nke):
+    write_document(collected_nke, "1 " * 1_100)
+    assert record(collected_nke, number_as_written="1", scale="millions", unit="count",
                   passage="1 1 1 1 1 1 1 1 1 1 1") == refused(
         "the passage occurs too many times to verify; quote a longer passage")
 
@@ -457,10 +504,10 @@ def test_a_percent_row_in_a_scaled_table_is_accepted_in_units(context_with_docum
                   unit="percent", passage="Gross margin | 44.7% | 43.5%")["value"] == 44.7
 
 
-def test_a_millions_of_dollars_heading_marks_a_scaled_table(context_mini):
+def test_a_millions_of_dollars_heading_marks_a_scaled_table(collected_nke):
     path = "tickers/NKE/.raw/documents/NKE/annual-report-2026/financials.md"
-    write_document(context_mini, "(Millions of U.S. dollars)\nRevenues | 11,697 | 12,500\n", path)
-    assert record(context_mini, document=path, number_as_written="11,697", scale="units",
+    write_document(collected_nke, "(Millions of U.S. dollars)\nRevenues | 11,697 | 12,500\n", path)
+    assert record(collected_nke, document=path, number_as_written="11,697", scale="units",
                   passage=TABLE_ROW) == refused(
         TABLE_REASON)
 
@@ -472,9 +519,9 @@ def test_non_ascii_lookalikes_of_scale_words_are_refused_without_error(context_w
     assert record(context_with_document, scale="units", passage="and then 12.5 m\u0130llion overall.")["stored"] is False
 
 
-def test_digits_missing_from_a_frequent_passage_do_not_appear(context_mini):
-    write_document(context_mini, "1 " * 1_100)
-    assert record(context_mini, number_as_written="2", scale="units", unit="count",
+def test_digits_missing_from_a_frequent_passage_do_not_appear(collected_nke):
+    write_document(collected_nke, "1 " * 1_100)
+    assert record(collected_nke, number_as_written="2", scale="units", unit="count",
                   passage="1 1 1 1 1 1 1 1 1 1 1") == refused("2 does not appear in the passage")
 
 

@@ -12,6 +12,7 @@ from research_data.store.sqlite_store import SqliteStore, check_table
 from research_data.usecases.context import ServiceContext
 
 STATEMENT_TABLES = {"income": "income_statement", "balance": "balance_sheet", "cash_flow": "cash_flow"}
+VALUE_TABLES = (*STATEMENT_TABLES.values(), "quarters")
 BALANCE = "balance"
 REGISTRY_ORDER = list(REGISTRY)
 DEFAULT_ROWS = 200
@@ -54,11 +55,11 @@ def read_statement_as_filed(
             row for table in STATEMENT_TABLES.values()
             for row in store.rows(table, ticker, fiscal_year=fiscal_year)
         ]
-        rows = _annual_report_rows(store, ticker, statement, fiscal_year, annual_values)
+        rows = annual_report_rows(store, ticker, statement, fiscal_year, annual_values)
         if not rows:
             return []
         parents = store.calculation_parents(ticker, rows[0]["accession"], statement)
-    values = [_line_item_value(row) for row in annual_values]
+    values = [line_item_value(row) for row in annual_values]
     return [
         {
             "position": row["position"],
@@ -68,13 +69,14 @@ def read_statement_as_filed(
             "is_total": bool(row["is_total"]),
             "negated": bool(row["negated"]),
             "value": row["value"],
+            "unit": row["unit"],
             "assigned_to": _assigned_to(values, row["concept"], statement, fiscal_year, parents),
         }
         for row in rows
     ]
 
 
-def _annual_report_rows(
+def annual_report_rows(
     store: SqliteStore, ticker: str, statement: str, fiscal_year: int, annual_values: Sequence[dict]
 ) -> list[dict]:
     if not annual_values:
@@ -92,7 +94,7 @@ def _annual_report_rows(
     return [longest_by_position[position] for position in sorted(longest_by_position)]
 
 
-def _line_item_value(row: dict) -> LineItemValue:
+def line_item_value(row: dict) -> LineItemValue:
     return LineItemValue(row["line_item"], row["period_type"], row["fiscal_year"], row["fiscal_quarter"],
                          date.fromisoformat(row["period_end"]), row["value"], row["status"], row["expression"],
                          row["detail"])

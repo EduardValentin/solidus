@@ -29,9 +29,11 @@ from research_data.usecases.context import ServiceContext
 
 ANNUAL_REPORT_FORM = "10-K"
 ANNUAL_REPORTS_KEPT = 2
-SECTIONS = ("business", "risk_factors", "management_discussion", "market_risk")
+SECTIONS = ("business", "risk_factors", "management_discussion", "market_risk", "notes")
 CURRENT_REPORT_FORM = "8-K"
 RESULTS_ITEM = "2.02"
+EXECUTIVE_CHANGE_ITEM = "5.02"
+EXECUTIVE_CHANGE_YEARS = 2
 PRESS_RELEASE_TYPE = "EX-99.1"
 PRESS_RELEASE_YEARS = 2
 PROXY_FORM = "DEF 14A"
@@ -132,14 +134,14 @@ def _is_file_name(name: str) -> bool:
     return FILE_NAME.fullmatch(name) is not None and name.strip(".") != ""
 
 
-def _release_names(results: Sequence[Filing]) -> dict[str, str]:
+def _dated_names(prefix: str, filings: Sequence[Filing]) -> dict[str, str]:
     names: dict[str, str] = {}
     taken: set[str] = set()
-    for filing in sorted(results, key=lambda f: f.filed):
-        released = _release_date(filing)
+    for filing in sorted(filings, key=lambda f: f.filed):
+        dated = _release_date(filing)
         names[filing.accession] = (
-            f"press-release-{released}-{filing.accession}.md" if released in taken else f"press-release-{released}.md")
-        taken.add(released)
+            f"{prefix}-{dated}-{filing.accession}.md" if dated in taken else f"{prefix}-{dated}.md")
+        taken.add(dated)
     return names
 
 
@@ -176,6 +178,7 @@ class _Collector:
             filings.extend(parse_filings(self._sec.submissions_page(page)))
         self._annual_reports(filings)
         self._press_releases(filings, _years_before(latest_filed, PRESS_RELEASE_YEARS))
+        self._executive_changes(filings, _years_before(latest_filed, EXECUTIVE_CHANGE_YEARS))
         self._proxy_statement(filings)
         self._insider_transactions(filings, _years_before(latest_filed, INSIDER_YEARS))
         return self._collected
@@ -219,7 +222,7 @@ class _Collector:
             f for f in filings
             if f.form == CURRENT_REPORT_FORM and RESULTS_ITEM in f.items.split(",") and f.filed > since
         ]
-        names = _release_names(results)
+        names = _dated_names("press-release", results)
         for filing in _newest_first(results):
             documents = parse_document_list(self._fetch(filing, f"{filing.accession}-index.html"))
             exhibit = next((d for d in documents if d.type == PRESS_RELEASE_TYPE), None)
@@ -228,6 +231,27 @@ class _Collector:
                 continue
             text = html_to_text(self._fetch(filing, exhibit.name))
             self._write("press_release", filing, filing.period_end, names[filing.accession], text + "\n")
+
+    def _executive_changes(self, filings: Sequence[Filing], since: date) -> None:
+        changes = [
+            f for f in filings
+            if f.form == CURRENT_REPORT_FORM and EXECUTIVE_CHANGE_ITEM in f.items.split(",") and f.filed > since
+        ]
+        names = _dated_names("executive-change", changes)
+        for filing in _newest_first(changes):
+            text = self._executive_change_text(filing)
+            if text is None:
+                self._collected.missing.append(f"executive change for {_release_date(filing)}")
+                continue
+            self._write("executive_change", filing, filing.period_end, names[filing.accession], text + "\n")
+
+    def _executive_change_text(self, filing: Filing) -> str | None:
+        if not _is_file_name(filing.primary_document):
+            return None
+        try:
+            return html_to_text(self._fetch(filing, filing.primary_document))
+        except (SecUnavailable, MalformedPayload):
+            return None
 
     def _proxy_statement(self, filings: Sequence[Filing]) -> None:
         proxies = _newest_first([f for f in filings if f.form == PROXY_FORM])

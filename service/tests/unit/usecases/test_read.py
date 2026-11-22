@@ -22,7 +22,7 @@ def test_statement_as_filed_lists_the_years_rows_in_presentation_order(collected
     revenue = rows[0]
     assert revenue == {"position": revenue["position"], "depth": revenue["depth"], "label": revenue["label"],
                        "concept": "us-gaap:Revenues", "is_total": False, "negated": False, "value": 1000.0,
-                       "assigned_to": "revenue"}
+                       "unit": "USD", "assigned_to": "revenue"}
     assert {r["concept"]: r["assigned_to"] for r in rows}["us-gaap:InterestIncomeExpenseNonoperatingNet"] is None
 
 

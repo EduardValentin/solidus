@@ -54,6 +54,19 @@ class _Figure:
     derivation: str = ""
 
 
+@dataclass(frozen=True)
+class _NineMonths:
+    value: float
+    derivation: str
+    quarters: tuple[Fact, ...] = ()
+
+
+@dataclass(frozen=True)
+class _Vintage:
+    year: Fact
+    nine_months: _NineMonths | None
+
+
 ConceptValue = Callable[[list[Fact], _Quarter], _Figure | None]
 
 
@@ -81,11 +94,15 @@ def _period_facts(facts: list[Fact], end: date) -> list[Fact]:
     return [f for f in facts if f.period.end == end and f.form in QUARTERLY_FORMS]
 
 
-def _fiscal_year_fact(exact: list[Fact]) -> Fact | None:
-    return _latest([
+def _fiscal_year_facts(exact: list[Fact]) -> list[Fact]:
+    return [
         f for f in exact
         if f.form == ANNUAL_REPORT_FORM and FISCAL_YEAR_MIN_DAYS < (_days(f) or 0) < FISCAL_YEAR_MAX_DAYS
-    ])
+    ]
+
+
+def _fiscal_year_fact(exact: list[Fact]) -> Fact | None:
+    return _latest(_fiscal_year_facts(exact))
 
 
 def _standalone_quarters_before(facts: list[Fact], fiscal_start: date, end: date) -> list[Fact] | None:
@@ -100,16 +117,83 @@ def _standalone_quarters_before(facts: list[Fact], fiscal_start: date, end: date
     return quarters
 
 
-def _first_nine_months(facts: list[Fact], fiscal_start: date, end: date) -> _Figure | None:
+def _three_quarters(quarters: Sequence[Fact]) -> _NineMonths:
+    return _NineMonths(sum(q.value for q in quarters), YEAR_LESS_THREE_QUARTERS, tuple(quarters))
+
+
+def _first_nine_months(facts: list[Fact], fiscal_start: date, end: date) -> _NineMonths | None:
     year_to_date = _latest([
         f for f in facts
         if f.period.start == fiscal_start and f.period.end < end
         and NINE_MONTH_MIN_DAYS <= (_days(f) or 0) <= NINE_MONTH_MAX_DAYS
     ])
     if year_to_date is not None:
-        return _Figure(year_to_date.value, YEAR_LESS_NINE_MONTHS)
+        return _NineMonths(year_to_date.value, YEAR_LESS_NINE_MONTHS)
     quarters = _standalone_quarters_before(facts, fiscal_start, end)
-    return None if quarters is None else _Figure(sum(q.value for q in quarters), YEAR_LESS_THREE_QUARTERS)
+    return None if quarters is None else _three_quarters(quarters)
+
+
+def _refiled_quarters(facts: list[Fact], quarters: tuple[Fact, ...], after: date, by: date) -> _NineMonths | None:
+    refiled = [_latest([f for f in facts if f.period == q.period and after < f.filed <= by]) for q in quarters]
+    return None if None in refiled else _three_quarters(refiled)
+
+
+def _nine_months_known_at(facts: list[Fact], year: Fact, end: date, earlier: _Vintage | None) -> _NineMonths | None:
+    nine_months = _first_nine_months(_filed_by(facts, year.filed), year.period.start, end)
+    previous = earlier.nine_months if earlier is not None else None
+    if nine_months is None or nine_months.derivation != YEAR_LESS_THREE_QUARTERS or previous is None \
+            or not previous.quarters:
+        return nine_months
+    return _refiled_quarters(facts, previous.quarters, earlier.year.filed, year.filed) or previous
+
+
+def _vintages(facts: list[Fact], exact: list[Fact], end: date) -> list[_Vintage]:
+    vintages: list[_Vintage] = []
+    for year in sorted(_fiscal_year_facts(exact), key=lambda f: (f.filed, f.accession)):
+        earlier = vintages[-1] if vintages else None
+        vintages.append(_Vintage(year, _nine_months_known_at(facts, year, end, earlier)))
+    return vintages
+
+
+def _same_nine_months(current: _Vintage, earlier: _Vintage) -> bool:
+    return earlier.nine_months is not None and current.nine_months.value == earlier.nine_months.value
+
+
+def _belongs_together(vintages: list[_Vintage], index: int) -> bool:
+    current = vintages[index]
+    if current.nine_months is None:
+        return False
+    if index == 0:
+        return True
+    earlier = vintages[index - 1]
+    return current.year.value == earlier.year.value or not _same_nine_months(current, earlier)
+
+
+def _first_of_its_vintage(vintages: list[_Vintage], index: int) -> int:
+    while index > 0 and vintages[index].year.value == vintages[index - 1].year.value \
+            and _same_nine_months(vintages[index], vintages[index - 1]):
+        index -= 1
+    return index
+
+
+def _vintage_derivation(vintages: list[_Vintage], chosen: int) -> str:
+    derivation = vintages[chosen].nine_months.derivation
+    if chosen == len(vintages) - 1:
+        return derivation
+    origin = _first_of_its_vintage(vintages, chosen)
+    if origin == 0:
+        return f"{derivation}, both as first reported; the year was later restated"
+    restated = vintages[origin].year.filed.isoformat()
+    return f"{derivation}, both as restated by {restated}; the year was later restated again"
+
+
+def _fourth_quarter(facts: list[Fact], exact: list[Fact], end: date) -> _Figure | None:
+    vintages = _vintages(facts, exact, end)
+    chosen = next((i for i in reversed(range(len(vintages))) if _belongs_together(vintages, i)), None)
+    if chosen is None:
+        return None
+    vintage = vintages[chosen]
+    return _Figure(vintage.year.value - vintage.nine_months.value, _vintage_derivation(vintages, chosen))
 
 
 def _flow_value(facts: list[Fact], quarter: _Quarter) -> _Figure | None:
@@ -119,13 +203,7 @@ def _flow_value(facts: list[Fact], quarter: _Quarter) -> _Figure | None:
         return _Figure(short.value)
 
     if quarter.number == 4:
-        annual = _fiscal_year_fact(exact)
-        if annual is None:
-            return None
-        nine_months = _first_nine_months(_filed_by(facts, annual.filed), annual.period.start, quarter.end)
-        if nine_months is None:
-            return None
-        return _Figure(annual.value - nine_months.value, nine_months.derivation)
+        return _fourth_quarter(facts, exact, quarter.end)
 
     current_ytd = _latest([f for f in exact if (_days(f) or 0) > SHORT_DURATION_MAX_DAYS])
     if current_ytd is None:

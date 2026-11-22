@@ -432,6 +432,79 @@ def test_a_derived_fourth_quarter_uses_figures_of_one_vintage():
     assert quarter([*facts, restated_year], "revenue", fiscal_year=2024, fiscal_quarter=4).value == 310.0
 
 
+def year_2024(value: float, filed: str) -> Fact:
+    return fact(REVENUE, "2024-01-01", "2024-12-31", value, form="10-K", filed=filed, accession=f"10-K-{filed}")
+
+
+def nine_months_2024(value: float, filed: str) -> Fact:
+    return fact(REVENUE, "2024-01-01", "2024-09-30", value, filed=filed, accession=f"10-Q-{filed}")
+
+
+def quarter_2024(start: str, end: str, value: float, filed: str) -> Fact:
+    return fact(REVENUE, start, end, value, filed=filed, accession=f"10-Q-{filed}")
+
+
+FIRST_REPORTED_2024 = [
+    quarter_2024("2024-01-01", "2024-03-31", 100.0, "2024-05-01"),
+    quarter_2024("2024-04-01", "2024-06-30", 100.0, "2024-08-01"),
+    quarter_2024("2024-07-01", "2024-09-30", 100.0, "2024-11-01"),
+    year_2024(400.0, "2025-02-15"),
+]
+NINE_MONTHS_2024 = nine_months_2024(300.0, "2024-11-01")
+NINE_MONTHS_RESTATED = nine_months_2024(270.0, "2025-11-01")
+NINE_MONTHS_RESTATED_AFTER_THE_ANNUAL_REPORT = nine_months_2024(270.0, "2026-05-01")
+YEAR_RESTATED = year_2024(360.0, "2026-02-15")
+YEAR_REPEATED = year_2024(400.0, "2026-02-15")
+YEAR_RESTATED_AGAIN = year_2024(350.0, "2027-02-15")
+YEAR_RESTATED_IN_2027 = year_2024(360.0, "2027-02-15")
+Q3_REFILED = quarter_2024("2024-07-01", "2024-09-30", 90.0, "2025-11-01")
+ALL_QUARTERS_REFILED = [quarter_2024("2024-01-01", "2024-03-31", 90.0, "2025-05-01"),
+                        quarter_2024("2024-04-01", "2024-06-30", 90.0, "2025-08-01"), Q3_REFILED]
+
+NINE_MONTHS = "full year minus the first nine months"
+THREE_QUARTERS = "full year minus the first three quarters"
+FIRST_REPORTED = "both as first reported; the year was later restated"
+RESTATED_BY_2026 = "both as restated by 2026-02-15; the year was later restated again"
+
+
+def fourth_quarter_2024(facts: list[Fact]) -> tuple[float | None, str, str]:
+    fourth = quarter(facts, "revenue", fiscal_year=2024, fiscal_quarter=4)
+    return fourth.value, fourth.status, fourth.detail
+
+
+@pytest.mark.parametrize(("later_filings", "value", "detail"), [
+    pytest.param([], 100.0, NINE_MONTHS, id="never restated"),
+    pytest.param([YEAR_RESTATED], 100.0, f"{NINE_MONTHS}, {FIRST_REPORTED}", id="only the year restated"),
+    pytest.param([NINE_MONTHS_RESTATED, YEAR_RESTATED], 90.0, NINE_MONTHS, id="both restated"),
+    pytest.param([NINE_MONTHS_RESTATED, YEAR_REPEATED], 130.0, NINE_MONTHS, id="the year only repeated"),
+    pytest.param([YEAR_RESTATED, YEAR_RESTATED_AGAIN], 100.0, f"{NINE_MONTHS}, {FIRST_REPORTED}",
+                 id="year restated twice, nine months never"),
+    pytest.param([NINE_MONTHS_RESTATED, YEAR_RESTATED, YEAR_RESTATED_AGAIN], 90.0,
+                 f"{NINE_MONTHS}, {RESTATED_BY_2026}", id="nine months belong to the first restatement"),
+    pytest.param([YEAR_REPEATED, YEAR_RESTATED_IN_2027], 100.0, f"{NINE_MONTHS}, {FIRST_REPORTED}",
+                 id="year repeated, then restated"),
+    pytest.param([YEAR_RESTATED, NINE_MONTHS_RESTATED_AFTER_THE_ANNUAL_REPORT], 100.0,
+                 f"{NINE_MONTHS}, {FIRST_REPORTED}", id="nine months restated after the restating annual report"),
+])
+def test_a_fourth_quarter_takes_the_latest_year_and_nine_months_that_belong_together(later_filings, value, detail):
+    facts = [*FIRST_REPORTED_2024, NINE_MONTHS_2024, *later_filings]
+    assert fourth_quarter_2024(facts) == (value, "computed", detail)
+
+
+@pytest.mark.parametrize(("refiled", "value", "detail"), [
+    pytest.param([], 100.0, f"{THREE_QUARTERS}, {FIRST_REPORTED}", id="no quarter re-filed"),
+    pytest.param([Q3_REFILED], 100.0, f"{THREE_QUARTERS}, {FIRST_REPORTED}", id="only the third quarter re-filed"),
+    pytest.param(ALL_QUARTERS_REFILED, 90.0, THREE_QUARTERS, id="all three quarters re-filed"),
+])
+def test_only_three_re_filed_quarters_are_a_restated_set(refiled, value, detail):
+    assert fourth_quarter_2024([*FIRST_REPORTED_2024, *refiled, YEAR_RESTATED]) == (value, "computed", detail)
+
+
+def test_nine_months_first_filed_after_the_years_own_annual_report_pair_with_the_restatement_they_came_with():
+    facts = [year_2024(400.0, "2025-02-15"), NINE_MONTHS_RESTATED, YEAR_RESTATED, YEAR_RESTATED_AGAIN]
+    assert fourth_quarter_2024(facts) == (90.0, "computed", f"{NINE_MONTHS}, {RESTATED_BY_2026}")
+
+
 def share_quarter(start: str, end: str, value: float, filed: str) -> Fact:
     return fact(SHARES, start, end, value, filed=filed, unit="shares")
 

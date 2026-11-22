@@ -13,6 +13,10 @@ def test_rows_carry_one_value_per_reported_period(mini):
     assert {(r.period.end.year, r.value) for r in revenue} == {(2025, 1000.0), (2024, 500.0)}
 
 
+def test_rows_carry_the_unit_of_their_fact(mini):
+    assert {r.unit for r in mini.rows["income"] if r.concept == "us-gaap:Revenues"} == {"USD"}
+
+
 def test_totals_and_leaves_come_from_the_calculation_file(mini):
     assert mini.leaves["balance"] == frozenset({
         "us-gaap:CashAndCashEquivalentsAtCarryingValue", "mini:TreasuryBillsCurrent",

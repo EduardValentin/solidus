@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from research_data.parse.annual_report import split_annual_report
 
 FIXTURES = Path(__file__).parent.parent.parent / "fixtures"
@@ -8,7 +10,7 @@ TENK_SAMPLE = (FIXTURES / "documents" / "tenk_sample.html").read_bytes()
 
 def test_sections_are_extracted_from_an_annual_report():
     sections = split_annual_report(TENK_SAMPLE)
-    assert set(sections) == {"business", "risk_factors", "management_discussion"}
+    assert set(sections) == {"business", "risk_factors", "management_discussion", "notes"}
     assert "smartphones" in sections["business"].lower() and "iPhone" in sections["business"]
     assert "Macroeconomic" in sections["risk_factors"] and "Supply Chain" in sections["risk_factors"]
     assert "Total net sales" in sections["management_discussion"]
@@ -47,3 +49,114 @@ def test_table_of_contents_rows_open_no_section():
 def test_a_heading_without_text_is_not_a_section():
     html = b"<div>Item 1. Business</div><div>We make widgets.</div><div>Item 7A. Market Risk</div>"
     assert split_annual_report(html) == {"business": "We make widgets."}
+
+
+def test_the_notes_run_from_their_heading_to_the_next_item():
+    notes = split_annual_report(TENK_SAMPLE)["notes"]
+    assert notes.startswith("Note 1 - Summary of Significant Accounting Policies")
+    assert "Revenue is recognized when control transfers." in notes and "Services net sales grew." in notes
+    assert "Notes to Consolidated Financial Statements" not in notes
+    assert "Item 9" not in notes and "None." not in notes
+
+
+def _notes_body(label):
+    return f"{label} " + " ".join(["policy"] * 200)
+
+
+def _divs(*paragraphs):
+    return "".join(f"<div>{p}</div>" for p in paragraphs).encode()
+
+
+def test_a_table_of_contents_line_does_not_start_the_notes():
+    html = _divs("Notes to Consolidated Financial Statements", "F-7", "Item 9. Changes in and Disagreements",
+                 "None.", "Item 1. Business", "We make widgets.")
+    assert split_annual_report(html) == {"business": "We make widgets."}
+
+
+def test_an_index_entry_followed_by_statements_leaves_no_notes():
+    html = _divs("Item 15. Exhibits", "See the index.", "SIGNATURES", "Signed.",
+                 "Notes to Consolidated Financial Statements", "F-7",
+                 "Report of Independent Auditors", "CONSOLIDATED BALANCE SHEETS", "Cash 5", "Note 1.")
+    assert "notes" not in split_annual_report(html)
+
+
+def test_notes_that_follow_the_signatures_page_reference_are_found_after_item_15():
+    body = _notes_body("Note 1 - Basis.")
+    html = _divs("Item 8. Financial Statements and Supplementary Data", "See page F-1.",
+                 "Item 15. Exhibits and Financial Statement Schedules", "See the index.",
+                 "SIGNATURES", "Pursuant to the requirements, the registrant has signed.",
+                 "Notes to the Condensed Consolidated Financial Statements", body, "SIGNATURES", "Signed.")
+    assert split_annual_report(html) == {"notes": body}
+
+
+def test_a_run_from_an_index_entry_through_the_statements_into_the_notes_is_kept_whole():
+    body = _notes_body("Note 1 - Basis.")
+    html = _divs("Notes to Consolidated Financial Statements", "F-7", "Report of Independent Auditors",
+                 "CONSOLIDATED BALANCE SHEETS", "Cash 5", "Notes to Consolidated Financial Statements", body)
+    assert split_annual_report(html) == {
+        "notes": "\n\n".join(["F-7", "Report of Independent Auditors", "CONSOLIDATED BALANCE SHEETS", "Cash 5", body])}
+
+
+def test_a_table_of_contents_entry_loses_to_the_real_notes():
+    body = _notes_body("Note 1 - Basis.")
+    html = _divs("Notes to Consolidated Financial Statements", "F-7", "Item 9. Changes in and Disagreements",
+                 "Item 8. Financial Statements", "Notes to Consolidated Financial Statements", body,
+                 "Item 9. Changes in and Disagreements", "None.")
+    assert split_annual_report(html) == {"notes": body}
+
+
+def test_the_notes_are_the_longest_run_not_a_later_exhibit_list():
+    notes = " ".join(["policy"] * 400)
+    exhibits = " ".join(["exhibit"] * 300)
+    html = _divs("Item 8. Financial Statements", "Notes to Consolidated Financial Statements", notes,
+                 "Item 9. Changes in and Disagreements", "None.", "Item 15. Exhibits",
+                 "Notes to Consolidated Financial Statements", exhibits)
+    assert split_annual_report(html) == {"notes": notes}
+
+
+def test_a_page_header_repeated_without_a_continued_mark_does_not_split_the_notes():
+    pages = [_notes_body(f"Note {number} - Policy.") for number in (1, 2, 3)]
+    html = _divs(*(part for page in pages for part in ("Notes to Consolidated Financial Statements", page)),
+                 "Item 9. Changes")
+    assert split_annual_report(html) == {"notes": "\n\n".join(pages)}
+
+
+@pytest.mark.parametrize("mark", ["(Continued)", "(continued)", "- Continued", "\u2013 Continued",
+                                  "\u2014 Continued", ", continued"])
+def test_a_running_continued_header_is_dropped_and_does_not_split_the_notes(mark):
+    first, second = _notes_body("Note 1 - Basis."), _notes_body("Note 2 - Leases.")
+    html = _divs("Notes to Consolidated Financial Statements", first,
+                 f"Notes to Consolidated Financial Statements {mark}", second, "Item 9. Changes")
+    assert split_annual_report(html) == {"notes": f"{first}\n\n{second}"}
+
+
+def test_a_heading_with_a_trailing_full_stop_is_a_notes_heading():
+    body = _notes_body("Note 1 - Basis.")
+    assert split_annual_report(_divs("Notes to Consolidated Financial Statements.", body)) == {"notes": body}
+
+
+def test_notes_of_fewer_than_two_hundred_words_are_left_out():
+    html = _divs("Notes to Consolidated Financial Statements", "Note 1 - Basis.", "Item 9. Changes")
+    assert split_annual_report(html) == {}
+
+
+@pytest.mark.parametrize("header", ["Item 8", "PART II"])
+def test_a_label_repeated_on_every_page_does_not_cut_the_notes(header):
+    pages = [_notes_body(f"Note {number} - Policy.") for number in range(1, 6)]
+    html = _divs("Item 8. Financial Statements and Supplementary Data", "Notes to Consolidated Financial Statements",
+                 *(part for page in pages for part in (page, header)), "Item 9. Changes in and Disagreements", "None.")
+    assert split_annual_report(html) == {"notes": "\n\n".join(pages)}
+
+
+def test_a_repeated_label_is_read_whatever_its_case_and_full_stop():
+    pages = [f"Page {number} of the business." for number in range(1, 5)]
+    html = _divs("Item 1. Business", pages[0], "ITEM 1.", pages[1], "Item 1", pages[2], "item 1.", pages[3],
+                 "Part I", "PART I.", "part i", "Item 1A. Risk Factors", "Widgets may fall out of fashion.")
+    assert split_annual_report(html) == {"business": "\n\n".join(pages),
+                                         "risk_factors": "Widgets may fall out of fashion."}
+
+
+def test_a_bare_label_that_appears_twice_still_ends_the_section_before_it():
+    first, second = _notes_body("Note 1 - Basis."), _notes_body("Note 2 - Leases.")
+    html = _divs("Notes to Consolidated Financial Statements", first, "Item 8", second, "Item 8", "More text.")
+    assert split_annual_report(html) == {"notes": first}

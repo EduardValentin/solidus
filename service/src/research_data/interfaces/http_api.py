@@ -6,19 +6,22 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Path, Query, Request
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, WithJsonSchema
 
 from research_data.interfaces import descriptions
 from research_data.interfaces.serial import use_case_lock
 from research_data.store.sqlite_store import DatabaseBusy, SchemaMismatch, UnknownTable
 from research_data.usecases import collect_company as company
-from research_data.usecases import declarations, documents, mappings, prices, read, text_figures
+from research_data.usecases import (
+    breakdowns, declarations, documents, index, mappings, prices, read, report_tables, text_figures, web_documents,
+)
 from research_data.usecases.context import ServiceContext
 
 logger = logging.getLogger(__name__)
 
 TITLE = "research-data"
 COMPANY_PATH = "/subjects/{subject}/companies/{ticker}"
+REPORTS_PATH = "/subjects/{subject}/reports"
 PAGING_PARAMETERS = {"ticker", "limit", "offset"}
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 FOREIGN_HOST = "this service only answers on localhost"
@@ -52,6 +55,23 @@ class QuotedFigure(BaseModel):
     document: str = Field(description=descriptions.DOCUMENT)
     passage: str = Field(description=descriptions.PASSAGE)
     scale_passage: str | None = Field(default=None, description=descriptions.SCALE_PASSAGE)
+
+
+class BreakdownProposal(BaseModel):
+    name: str = Field(description=descriptions.BREAKDOWN_NAME)
+    members: Annotated[Any, WithJsonSchema(descriptions.BREAKDOWN_MEMBERS_SCHEMA)] = Field(
+        description=descriptions.BREAKDOWN_MEMBERS)
+    fiscal_year_from: int | None = Field(default=None, description=descriptions.BREAKDOWN_YEAR_FROM)
+    fiscal_year_to: int | None = Field(default=None, description=descriptions.BREAKDOWN_YEAR_TO)
+
+
+class ReportFile(BaseModel):
+    report: str = Field(description=descriptions.REPORT)
+
+
+class WebDocument(BaseModel):
+    url: str = Field(description=descriptions.WEB_ADDRESS)
+    name: str = Field(description=descriptions.WEB_DOCUMENT_NAME)
 
 
 def _described(description: str) -> dict[str, str]:
@@ -133,6 +153,39 @@ def build_app(context: ServiceContext, allowed_hosts: Collection[str] = LOCAL_HO
         filters = {name: value for name, value in request.query_params.items() if name not in PAGING_PARAMETERS}
         return _read("read_data", lambda: read.read_page(
             context, subject=subject, table=table, ticker=ticker, filters=filters, limit=limit, offset=offset))
+
+    @app.post(f"{COMPANY_PATH}/breakdowns", **_described(descriptions.PROPOSE_BREAKDOWN))
+    def propose_breakdown(subject: Subject, ticker: Company, proposal: BreakdownProposal) -> Result:
+        return _answer("propose_breakdown", lambda: breakdowns.propose_breakdown(
+            context, subject=subject, ticker=ticker, **proposal.model_dump()).to_dict())
+
+    @app.get("/subjects/{subject}/report-tables/{table}", **_described(descriptions.READ_TABLE))
+    def read_table(
+        subject: Subject,
+        table: Annotated[str, Path(description=descriptions.REPORT_TABLE_PATH)],
+        argument: Annotated[str | None, Query(description=descriptions.REPORT_TABLE_ARGUMENT)] = None,
+    ) -> Result:
+        spec = table if argument is None else f"{table} {argument}"
+        return _answer("read_table", lambda: report_tables.read_table(context, subject=subject, table=spec))
+
+    @app.post(f"{REPORTS_PATH}/place", **_described(descriptions.PLACE_TABLES))
+    def place_tables(subject: Subject, body: ReportFile) -> Result:
+        return _answer("place_tables", lambda: report_tables.place_tables(
+            context, subject=subject, report=body.report))
+
+    @app.post(f"{REPORTS_PATH}/check", **_described(descriptions.CHECK_REPORT))
+    def check_report(subject: Subject, body: ReportFile) -> Result:
+        return _answer("check_report", lambda: report_tables.check_report(
+            context, subject=subject, report=body.report))
+
+    @app.post(f"{COMPANY_PATH}/web-documents", **_described(descriptions.SAVE_WEB_DOCUMENT))
+    def save_web_document(subject: Subject, ticker: Company, page: WebDocument) -> Result:
+        return _answer("save_web_document", lambda: web_documents.save_web_document(
+            context, subject=subject, ticker=ticker, **page.model_dump()))
+
+    @app.post("/index", **_described(descriptions.UPDATE_INDEX))
+    def update_index() -> Result:
+        return _answer("update_index", lambda: index.update_index(context))
 
     return app
 

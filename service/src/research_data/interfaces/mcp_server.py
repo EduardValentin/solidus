@@ -5,13 +5,15 @@ from contextlib import redirect_stdout
 from typing import Annotated, Any
 
 from mcp.server import MCPServer
-from pydantic import Field
+from pydantic import Field, WithJsonSchema
 
 from research_data.interfaces import descriptions
 from research_data.interfaces.serial import use_case_lock
 from research_data.store.sqlite_store import DatabaseBusy, SchemaMismatch
 from research_data.usecases import collect_company as company
-from research_data.usecases import declarations, documents, mappings, prices, read, text_figures
+from research_data.usecases import (
+    breakdowns, declarations, documents, index, mappings, prices, read, report_tables, text_figures, web_documents,
+)
 from research_data.usecases.context import ServiceContext
 
 logger = logging.getLogger(__name__)
@@ -23,6 +25,7 @@ Result = dict[str, Any]
 Subject = Annotated[str, Field(description=descriptions.SUBJECT)]
 Company = Annotated[str, Field(description=descriptions.COMPANY)]
 FiscalYear = Annotated[int, Field(description=descriptions.FISCAL_YEAR)]
+Report = Annotated[str, Field(description=descriptions.REPORT)]
 
 
 def build_server(context: ServiceContext) -> MCPServer:
@@ -113,6 +116,46 @@ def build_server(context: ServiceContext) -> MCPServer:
     ) -> Result:
         return _answer("read_data", lambda: read.read_page(
             context, subject=subject, table=table, ticker=ticker, filters=filters, limit=limit, offset=offset))
+
+    @register(descriptions.PROPOSE_BREAKDOWN)
+    def propose_breakdown(
+        subject: Subject,
+        ticker: Company,
+        name: Annotated[str, Field(description=descriptions.BREAKDOWN_NAME)],
+        members: Annotated[Any, WithJsonSchema(descriptions.BREAKDOWN_MEMBERS_SCHEMA),
+                           Field(description=descriptions.BREAKDOWN_MEMBERS)],
+        fiscal_year_from: Annotated[int | None, Field(description=descriptions.BREAKDOWN_YEAR_FROM)] = None,
+        fiscal_year_to: Annotated[int | None, Field(description=descriptions.BREAKDOWN_YEAR_TO)] = None,
+    ) -> Result:
+        return _answer("propose_breakdown", lambda: breakdowns.propose_breakdown(
+            context, subject=subject, ticker=ticker, name=name, members=members,
+            fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to).to_dict())
+
+    @register(descriptions.READ_TABLE)
+    def read_table(subject: Subject, table: Annotated[str, Field(description=descriptions.REPORT_TABLE)]) -> Result:
+        return _answer("read_table", lambda: report_tables.read_table(context, subject=subject, table=table))
+
+    @register(descriptions.PLACE_TABLES)
+    def place_tables(subject: Subject, report: Report) -> Result:
+        return _answer("place_tables", lambda: report_tables.place_tables(context, subject=subject, report=report))
+
+    @register(descriptions.CHECK_REPORT)
+    def check_report(subject: Subject, report: Report) -> Result:
+        return _answer("check_report", lambda: report_tables.check_report(context, subject=subject, report=report))
+
+    @register(descriptions.SAVE_WEB_DOCUMENT)
+    def save_web_document(
+        subject: Subject,
+        ticker: Company,
+        url: Annotated[str, Field(description=descriptions.WEB_ADDRESS)],
+        name: Annotated[str, Field(description=descriptions.WEB_DOCUMENT_NAME)],
+    ) -> Result:
+        return _answer("save_web_document", lambda: web_documents.save_web_document(
+            context, subject=subject, ticker=ticker, url=url, name=name))
+
+    @register(descriptions.UPDATE_INDEX)
+    def update_index() -> Result:
+        return _answer("update_index", lambda: index.update_index(context))
 
     return server
 
