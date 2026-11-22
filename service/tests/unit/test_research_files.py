@@ -21,7 +21,8 @@ AGENT_NAMES = {"data-collector", "business-analyst", "management-analyst", "fina
 ALLOWED_BUILT_IN_TOOLS = {"Read", "Write", "Edit", "Grep", "Glob", "WebSearch"}
 WEB_SEARCHERS = {"business-analyst", "management-analyst", "competitor-analyst", "call-analyst"}
 REMOVED = ("scripts/stock-research", "THESIS.md", "swor.md", "valuation.md", "market-expectations", "run_phase",
-           "skill-python")
+           "skill-python", "financials.json", "verdict.json", "projections.json", "cross-call-themes",
+           "business-and-moat", "upsert_ticker", "update_index.py", "worker-return-contract")
 AGENT_LIKE_NAME = re.compile(r"\b[a-z]+(?:-[a-z]+)*-(?:analyst|collector|reviewer|checker|consolidator)\b")
 TABLE_MARKER = re.compile(r"<!--\s*table:\s*([a-z_]+)")
 TABLE_LISTING = re.compile(r"\bT:\s*`?([a-z_]+)")
@@ -181,6 +182,15 @@ def test_every_file_the_skill_or_an_agent_points_to_exists():
         if missing:
             broken[relative(path)] = missing
     assert not broken, f"files that do not exist: {broken}"
+
+
+def test_every_agent_a_reference_file_names_is_one_of_the_ten():
+    unknown = {}
+    for path in markdown_files(RESEARCH_SKILL / "references"):
+        named = set(AGENT_LIKE_NAME.findall(path.read_text())) - AGENT_NAMES
+        if named:
+            unknown[relative(path)] = sorted(named)
+    assert not unknown, f"agents that do not exist: {unknown}"
 
 
 def test_every_agent_the_skill_dispatches_exists():

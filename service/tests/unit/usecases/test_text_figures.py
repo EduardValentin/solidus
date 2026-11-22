@@ -1,4 +1,5 @@
 import hashlib
+import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
 
@@ -6,7 +7,7 @@ import pytest
 
 from database_states import a_writer_holding_the_lock, free_pages, leave_free_pages
 from research_data.domain.records import Company
-from research_data.store.sqlite_store import DatabaseBusy, SqliteStore
+from research_data.store.sqlite_store import SCHEMA_VERSION, DatabaseBusy, SqliteStore
 from research_data.usecases import text_figures
 from research_data.usecases.text_figures import SCALES, record_text_figure
 
@@ -623,3 +624,14 @@ def test_a_figure_for_a_busy_database_is_refused_and_not_stored(context_with_doc
     with a_writer_holding_the_lock(path):
         assert record(context_with_document) == refused(str(DatabaseBusy()))
     assert stored_figures(context_with_document) == []
+
+
+def test_a_figure_for_a_database_of_another_schema_version_is_refused_and_not_stored(context_with_document):
+    path = context_with_document.database_path("NKE")
+    SqliteStore(path).close()
+    with sqlite3.connect(path) as connection:
+        connection.execute("UPDATE schema_version SET version = ?", (SCHEMA_VERSION + 1,))
+    connection.close()
+    assert record(context_with_document) == refused(
+        f"this database was written with schema version {SCHEMA_VERSION + 1}; "
+        f"this service uses version {SCHEMA_VERSION}")

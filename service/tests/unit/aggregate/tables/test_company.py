@@ -299,3 +299,16 @@ def test_a_formula_that_does_not_cover_every_column_names_its_columns_even_when_
 
     assert table.notes == ("Other liabilities (FY2023 to FY2024) is computed from lines the company reports: "
                            "Accrued liabilities + Income taxes payable.",)
+
+
+def test_a_computed_row_with_no_value_in_one_column_names_the_years_it_is_computed_for():
+    table = balance_sheet(data(
+        [fy("total_assets", year, MILLION) for year in (2023, 2024, 2025)]
+        + [fy("other_liabilities", 2023, MILLION, "computed", SECOND_FORMULA),
+           fy("other_liabilities", 2024, MILLION, "computed", SECOND_FORMULA)],
+        labels=FORMULA_LABELS,
+    ))
+
+    assert table.columns[1:] == ("FY2023", "FY2024", "FY2025")
+    assert table.notes == ("Other liabilities (FY2023 to FY2024) is computed from lines the company reports: "
+                           "Accrued liabilities + Income taxes payable.",)

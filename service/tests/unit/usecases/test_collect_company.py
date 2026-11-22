@@ -81,7 +81,6 @@ def test_fewer_than_eight_quarters_are_all_named(context_mini):
     assert receipt.periods["latest_quarters"] == receipt.periods["quarterly"]
 
 
-
 def test_gaps_name_the_years_affected(context_mini):
     receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
     [line] = [line for line in receipt.line_items if line.name == "operating_income"]

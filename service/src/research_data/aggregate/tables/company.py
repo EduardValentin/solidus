@@ -161,11 +161,12 @@ def _computed_notes(
         if value is not None and _is_multi_concept_computation(value) and value.expression is not None:
             positions_by_expression.setdefault(value.expression, []).append(position)
     headings = [column.heading for column in columns]
-    return [
-        f"{name}{f' ({_column_ranges(positions, headings)})' if len(positions) < len(headings) else ''} is computed from lines the "
-        f"company reports: {_expression_text(expression, labels)}."
-        for expression, positions in positions_by_expression.items()
-    ]
+    notes = []
+    for expression, positions in positions_by_expression.items():
+        years = f" ({_column_ranges(positions, headings)})" if len(positions) < len(headings) else ""
+        notes.append(f"{name}{years} is computed from lines the company reports: "
+                     f"{_expression_text(expression, labels)}.")
+    return notes
 
 
 def _table(data: CompanyData, name: str, title: str, row_keys: Sequence[str], columns: Sequence[_Column]) -> BuiltTable:
