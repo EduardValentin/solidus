@@ -87,6 +87,21 @@ def test_a_pdf_is_saved_as_text(collected_mini, content_type):
     assert text.count("revenue grew to $12.5 billion") == 5
 
 
+def test_a_pdf_sentence_split_over_two_lines_is_saved_on_one_line(collected_mini):
+    lines = ["Operator: we are going to continue to take it 90", "days at a time for now, said the chief executive."]
+    publish(collected_mini, a_pdf("\n".join(lines), " ".join([SENTENCE] * 4)), "application/pdf")
+    assert save(collected_mini)["saved"] is True
+    text = (collected_mini.workspace / PATH).read_text(encoding="utf-8")
+    assert "we are going to continue to take it 90 days at a time for now" in text
+
+
+def test_two_pdf_paragraphs_separated_by_a_blank_line_stay_two_paragraphs(collected_mini):
+    first, second = " ".join([SENTENCE] * 2), " ".join([SENTENCE] * 3)
+    publish(collected_mini, a_pdf(f"{first}\n  \n{second}"), "application/pdf")
+    assert save(collected_mini)["saved"] is True
+    assert (collected_mini.workspace / PATH).read_text(encoding="utf-8") == f"{first}\n\n{second}"
+
+
 def test_saving_again_replaces_the_file_and_the_row(collected_mini):
     publish(collected_mini, CALL.encode())
     save(collected_mini)

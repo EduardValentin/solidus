@@ -10,6 +10,11 @@ def test_text_is_read_from_a_pdf():
     assert text == "Revenue grew to $12.5 billion.\n\nMargins (adjusted) were 42.5 percent."
 
 
+def test_a_line_break_inside_a_paragraph_becomes_a_space():
+    text = pdf_to_text(a_pdf("we are going to continue to take it 90\ndays at a time  for now,\n   \nA new paragraph starts here."))
+    assert text == "we are going to continue to take it 90 days at a time for now,\n\nA new paragraph starts here."
+
+
 @pytest.mark.parametrize("content", [b"", b"plain words", b"<html><body>a page</body></html>", b"%PDF-1.7 broken"])
 def test_bytes_that_are_not_a_pdf_are_refused(content):
     with pytest.raises(MalformedPayload, match="not a readable PDF"):

@@ -141,6 +141,14 @@ def test_whitespace_differences_do_not_block_a_match(context_with_nbsp_document)
                   passage="revenue of approximately $12.5 billion")["stored"] is True
 
 
+@pytest.mark.parametrize("passage", [
+    "We expect full-year revenue of approximately $12.5 billion.",
+    "We expect full-year\nrevenue of approximately\n$12.5 billion."])
+def test_a_passage_is_found_in_a_paragraph_saved_on_one_line(collected_nke, passage):
+    write_document(collected_nke, "Outlook: We expect full-year revenue of approximately $12.5 billion. More follows.")
+    assert record(collected_nke, passage=passage)["stored"] is True
+
+
 def test_a_document_outside_the_raw_folder_is_refused(context_with_document):
     assert record(context_with_document, document="../../../etc/passwd", number_as_written="1",
                   scale="units", unit="count", passage="1")["reason"] == "the document is not under the raw folder"
