@@ -10,6 +10,12 @@ SOURCE_ROOTS = [
     {"root": "service/tests", "import_root": "service/tests"},
 ]
 
+LANGUAGE_LEVEL_STDLIB = {
+    "__future__", "abc", "bisect", "collections", "contextlib", "copy", "dataclasses", "datetime",
+    "decimal", "difflib", "enum", "fractions", "functools", "hashlib", "heapq", "itertools", "json",
+    "math", "numbers", "operator", "re", "statistics", "string", "textwrap", "types", "typing",
+}
+
 ABSTRACT_BASE_PATHS = {"typing.Protocol", "abc.ABC", "typing_extensions.Protocol"}
 CWD = Path.cwd()
 
@@ -102,7 +108,7 @@ class ImportGraph:
                     kept = self.runtime_only.direct_import_exists(importer=importer, imported=imported)
                     edge = {"from": path, "to": target, "kind": "import" if kept else "type-import"}
                     edges.append(edge)
-            for name in sorted(externals):
+            for name in sorted(externals - LANGUAGE_LEVEL_STDLIB):
                 edges.append({"from": path, "external": {"name": name, "tag": self.tag(name)}})
         return edges
 
