@@ -12,3 +12,6 @@ Thumbs.db
 __pycache__/
 *.pyc
 *.pyo
+
+# The architecture command's cache; regenerated, never committed.
+.architecture/
