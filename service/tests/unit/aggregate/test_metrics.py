@@ -78,6 +78,22 @@ def test_net_debt_subtracts_cash_and_short_term_investments():
     assert metric(compute_metrics(values), "net_debt").value == -1_085e6
 
 
+@pytest.mark.parametrize("operating_income", [-100.0, -40.0])
+@pytest.mark.parametrize("name", ["net_debt_to_ebitda", "ebitda_to_interest"])
+def test_a_ratio_on_ebitda_has_no_value_when_ebitda_is_zero_or_negative(name, operating_income):
+    values = annual_values(operating_income=operating_income, depreciation_amortization=40.0, interest_expense=10.0,
+                           long_term_debt=500.0, current_debt=0.0, cash=100.0, short_term_investments=0.0)
+    assert metric(compute_metrics(values), name).value is None
+
+
+def test_a_ratio_on_ebitda_keeps_its_value_when_ebitda_is_positive():
+    values = annual_values(operating_income=60.0, depreciation_amortization=40.0, interest_expense=10.0,
+                           long_term_debt=500.0, current_debt=0.0, cash=100.0, short_term_investments=0.0)
+    metrics = compute_metrics(values)
+    assert metric(metrics, "net_debt_to_ebitda").value == pytest.approx(4.0)
+    assert metric(metrics, "ebitda_to_interest").value == pytest.approx(10.0)
+
+
 def test_return_on_invested_capital_uses_operating_profit_after_tax():
     values = annual_values(operating_income=200.0, pretax_income=200.0, income_tax_expense=50.0,
                            long_term_debt=300.0, current_debt=0.0, book_equity=700.0, cash=100.0, short_term_investments=0.0)

@@ -39,6 +39,24 @@ def test_each_member_has_an_amount_a_share_and_a_growth_row():
     ]
 
 
+def test_growth_is_shown_only_when_both_years_are_above_zero():
+    figures = [
+        figure("Corporate", 1, 2025, 27 * MILLION, 0.1, None),
+        figure("Corporate", 1, 2026, -42 * MILLION, -0.1, -255.6),
+        figure("Europe", 2, 2025, -5 * MILLION, -0.1, None),
+        figure("Europe", 2, 2026, 13 * MILLION, 0.1, 360.0),
+        figure("Asia", 3, 2025, 10 * MILLION, 0.1, None),
+        figure("Asia", 3, 2026, 12 * MILLION, 0.1, 20.0),
+    ]
+    growth = [row for row in texts(revenue_breakdown("regions", figures, {"regions"})) if "growth" in row[0]]
+
+    assert growth == [
+        ["Corporate, growth against the prior year", "—", "—"],
+        ["Europe, growth against the prior year", "—", "—"],
+        ["Asia, growth against the prior year", "—", "20.0%"],
+    ]
+
+
 def test_a_breakdown_that_is_not_stored_is_refused():
     with pytest.raises(ValueError, match="^no breakdown named segments is stored$"):
         revenue_breakdown("segments", [figure("Footwear", 1, 2026, MILLION, 100.0, None, breakdown="products")],

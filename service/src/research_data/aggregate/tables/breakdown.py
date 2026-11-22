@@ -4,6 +4,15 @@ from research_data.aggregate.tables.model import BuiltTable, Cell, figure_cell
 from research_data.domain.records import BreakdownFigure
 
 
+def _positive(figure: BreakdownFigure | None) -> bool:
+    return figure is not None and figure.value is not None and figure.value > 0
+
+
+def _growth(figure: BreakdownFigure | None, prior: BreakdownFigure | None) -> float | None:
+    shown = _positive(figure) and (prior is None or _positive(prior))
+    return figure.growth_pct if shown else None
+
+
 def revenue_breakdown(name: str, figures: Sequence[BreakdownFigure], stored_breakdowns: Collection[str]) -> BuiltTable:
     stored = [figure for figure in figures if figure.breakdown == name]
     if not stored and name in stored_breakdowns:
@@ -23,7 +32,7 @@ def revenue_breakdown(name: str, figures: Sequence[BreakdownFigure], stored_brea
             (Cell(f"{member}, share of total revenue"),
              *(figure_cell(f.share_pct if f else None, "percent") for f in found)),
             (Cell(f"{member}, growth against the prior year"),
-             *(figure_cell(f.growth_pct if f else None, "percent") for f in found)),
+             *(figure_cell(_growth(f, by_year.get(year - 1)), "percent") for year, f in zip(years, found))),
         ]
     singular = name.removesuffix("s")
     return BuiltTable(f"revenue_by_{singular}", f"Revenue by {singular} (millions of US dollars and percentages)",

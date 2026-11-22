@@ -51,7 +51,8 @@ def breakdown_figures(breakdown: Breakdown, reports: Sequence[AnnualReportSegmen
             value = _value_ending(rows, report.period_end)
             prior = _value_ending(rows, report.prior_period_end)
             share = value / report.total * 100 if value is not None and report.total else None
-            growth = (value - prior) / prior * 100 if value is not None and prior is not None and prior > 0 else None
+            positive = value is not None and value > 0 and prior is not None and prior > 0
+            growth = (value - prior) / prior * 100 if positive else None
             figures.append(BreakdownFigure(breakdown.name, member.name, position, report.fiscal_year,
                                            report.period_end, value, share, growth))
     return figures
