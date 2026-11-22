@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 from research_data.aggregate.tables.company import date_text, joined
 from research_data.aggregate.tables.model import BuiltTable, Cell, figure_cell
+from research_data.domain.periods import is_annual
 from research_data.domain.records import FiledRow
 
 TABLE_NAMES = {
@@ -15,10 +16,11 @@ TABLE_UNITS = {"USD": "USD", "shares": "shares", "USD/shares": "USD per share"}
 UNIT_TITLES = {"USD": "millions of US dollars", "USD per share": "US dollars per share", "shares": "millions of shares"}
 INDENT = "  "
 SHORTEST_GAP_BETWEEN_YEARS = timedelta(days=300)
+SHORT_PERIOD_NOTE = "The latest annual report covers a period shorter than a fiscal year, which is not shown."
 
 
 def _fills_a_column(statement: str, row: FiledRow) -> bool:
-    return statement == "balance" or (row.period.days or 0) >= SHORTEST_GAP_BETWEEN_YEARS.days
+    return statement == "balance" or is_annual(row.period)
 
 
 def _column_ends(statement: str, rows: Sequence[FiledRow]) -> list[date]:
@@ -29,13 +31,22 @@ def _column_ends(statement: str, rows: Sequence[FiledRow]) -> list[date]:
     return [ends[0], *earlier[:1]]
 
 
-def _longest_by_end(rows: Sequence[FiledRow]) -> dict[date, FiledRow]:
-    longest: dict[date, FiledRow] = {}
+def _year_by_end(statement: str, rows: Sequence[FiledRow]) -> dict[date, FiledRow]:
+    chosen: dict[date, FiledRow] = {}
     for row in rows:
-        kept = longest.get(row.period.end)
-        if kept is None or (row.period.days or 0) > (kept.period.days or 0):
-            longest[row.period.end] = row
-    return longest
+        kept = chosen.get(row.period.end)
+        if kept is None or _preference(statement, row) > _preference(statement, kept):
+            chosen[row.period.end] = row
+    return chosen
+
+
+def _preference(statement: str, row: FiledRow) -> tuple[bool, int]:
+    return _fills_a_column(statement, row), row.period.days or 0
+
+
+def _covers_a_short_period(statement: str, rows: Sequence[FiledRow], ends: Sequence[date]) -> bool:
+    return any(not row.period.is_instant and not _fills_a_column(statement, row)
+               and (not ends or row.period.end > ends[0]) for row in rows)
 
 
 def _heading(statement: str, end: date) -> str:
@@ -53,7 +64,7 @@ def statement_as_presented(statement: str, rows: Sequence[FiledRow], company: st
     for row in shown:
         if row.period.end in ends:
             by_position.setdefault(row.position, []).append(row)
-    by_end = [_longest_by_end(by_position[position]) for position in sorted(by_position)]
+    by_end = [_year_by_end(statement, by_position[position]) for position in sorted(by_position)]
     lines = [(next(iter(line.values())), line) for line in by_end]
     shallowest = min((first.depth for first, _ in lines), default=0)
 
@@ -71,5 +82,7 @@ def statement_as_presented(statement: str, rows: Sequence[FiledRow], company: st
     title += f" ({joined(unit_titles)})" if unit_titles else ""
     notes = () if table_rows else (
         f"The latest annual report has no {STATEMENT_NAMES[statement].lower()} the service could read.",)
+    if _covers_a_short_period(statement, shown, ends):
+        notes = (*notes, SHORT_PERIOD_NOTE)
     return BuiltTable(TABLE_NAMES[statement], title, ("", *(_heading(statement, end) for end in ends)),
                       tuple(table_rows), notes)

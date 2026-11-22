@@ -1,7 +1,7 @@
 from dataclasses import dataclass, replace
 from datetime import date
 
-from research_data.domain.periods import YearRange
+from research_data.domain.year_range import YearRange
 
 
 @dataclass(frozen=True)

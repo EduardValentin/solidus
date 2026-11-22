@@ -4,7 +4,9 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from research_data.aggregate.tables.model import Figure
-from research_data.domain.numbers import CURRENCY_SYMBOLS, MAGNITUDE, SCALE_TOKENS, SCALES, alternatives, magnitude
+from research_data.domain.numbers import (
+    CURRENCY_SYMBOLS, MAGNITUDE, SCALE_ABBREVIATIONS, SCALE_TOKENS, SCALE_WORDS, SCALES, alternatives, magnitude,
+)
 
 CURRENCY, PER_SHARE, PERCENT, SCALED = "currency", "per_share", "percent", "scaled"
 UNREADABLE, AMBIGUOUS, UNMARKED = "unreadable", "ambiguous", "unmarked"
@@ -19,8 +21,10 @@ AGREEING_UNITS = {
 }
 PER_SHARE_DECIMALS = 2
 TRILLION = 1_000_000_000_000
+TRILLION_WORDS = ("trillion", "trillions")
+TRILLION_ABBREVIATIONS = ("t", "tn", "trn")
 SCALE_FACTORS = {**{token: SCALES[name] for token, name in SCALE_TOKENS.items()},
-                 "trillion": TRILLION, "trillions": TRILLION, "t": TRILLION, "tn": TRILLION, "trn": TRILLION}
+                 **dict.fromkeys((*TRILLION_WORDS, *TRILLION_ABBREVIATIONS), TRILLION)}
 UNREADABLE_SCALE_STEMS = ("bil", "bn", "mil", "mn", "mm", "ml", "tril", "trn", "tn", "thou")
 FRONT_MATTER_FENCE = "---"
 FRONT_MATTER_ENDS = ("---", "...")
@@ -42,8 +46,8 @@ _AS_HYPHEN = str.maketrans({"\u2212": "-", "\u2010": "-", "\u2011": "-"})
 _EMPHASIS = re.compile(r"[*_]+")
 _WHITESPACE = re.compile(r"\s+")
 _SENTENCE_END = re.compile(r"[.!?] (?=\S)")
-_PER_SHARE_WORDS = re.compile(
-    r"\b(?:per (?:(?:diluted|basic|common|ordinary) )?share|eps|dividends?)\b", re.IGNORECASE)
+_SHARE = r"(?:(?:diluted|basic|common|ordinary) )?share\b"
+_PER_SHARE_WORDS = re.compile(rf"\b(?:per {_SHARE}|eps|dividends?)\b", re.IGNORECASE)
 
 _CURRENCY = rf"[{re.escape(CURRENCY_SYMBOLS)}] ?"
 _SEPARATOR = r"(?: |[-‒–—])?"
@@ -56,15 +60,20 @@ _PERCENT = re.compile(r" ?%|[ -]?per ?cent\b", re.IGNORECASE)
 _SCALE_WORD = re.compile(
     rf"(?:{_SEPARATOR}(?P<spaced>{alternatives(t for t in SCALE_FACTORS if len(t) > 1)})"
     rf"|(?P<touching>{alternatives(t for t in SCALE_FACTORS if len(t) == 1)})){_END_OF_WORD}", re.IGNORECASE)
-_PER_SHARE = re.compile(r" (?:per|a) (?:(?:diluted|basic|common|ordinary) )?share\b", re.IGNORECASE)
+_PER_SHARE = re.compile(rf" (?:per|a) {_SHARE}", re.IGNORECASE)
 _WORD = re.compile(rf"{_SEPARATOR}(?P<word>[^\W\d_]+)")
 _JOINER = re.compile(r" ?, ?(?:(?:and|or) )?| (?:and|or|to) | ?[-–] ?|—", re.IGNORECASE)
 _RANGE_JOINER = re.compile(r" to | ?[-–] ?|—", re.IGNORECASE)
 _CELL_SEPARATOR = re.compile(r"(?<!\\)\|")
+_BRACKETED = re.compile(r"\([^()]*\)")
 _BARE_NUMBER = re.compile(rf"[-+]?(?:(?P<plain>{MAGNITUDE})|\((?P<bracketed>{MAGNITUDE})\))")
+_SCALE_LETTERS = "".join(token.upper() for token in (*SCALE_ABBREVIATIONS, *TRILLION_ABBREVIATIONS) if len(token) == 1)
+_IN_A_BRACKET = r"\([^()]*\b(?:{})\b[^()]*\)"
 _UNIT_WORDING = re.compile(
-    rf"[{re.escape(CURRENCY_SYMBOLS)}%]|\bper ?cent\b|(?-i:\(\s*[KMBT]\s*\))"
-    rf"|\b(?:{alternatives(t for t in SCALE_FACTORS if len(t) > 1)})\b", re.IGNORECASE)
+    rf"[{re.escape(CURRENCY_SYMBOLS)}%]|\bper ?cent\b|\b(?:{alternatives((*SCALE_WORDS, *TRILLION_WORDS))})\b"
+    rf"|{_IN_A_BRACKET.format(alternatives(t for t in (*SCALE_ABBREVIATIONS, *TRILLION_ABBREVIATIONS) if len(t) > 1))}"
+    rf"|{_IN_A_BRACKET.format(r'U\.?S\.? dollars?|percentages?')}"
+    rf"|\(\s*(?-i:[{_SCALE_LETTERS}])\s*\)", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -109,6 +118,7 @@ class _Paragraph:
     line_starts: tuple[tuple[int, int], ...]
     table_header: str | None
     header_row: bool
+    table_title: str = ""
 
     def line_at(self, position: int) -> int:
         return max(start for start in self.line_starts if start[0] <= position)[1]
@@ -199,9 +209,10 @@ def _fenced_code(lines: list[tuple[int, str]], start: int) -> set[int]:
 
 
 def _paragraphs(numbered: list[tuple[int, str]], hidden: set[int]) -> list[_Paragraph]:
-    gathered: list[tuple[list[tuple[int, str]], str | None, bool]] = []
+    gathered: list[tuple[list[tuple[int, str]], str | None, bool, str]] = []
     prose: list[tuple[int, str]] | None = None
     header: str | None = None
+    title = ""
     for index, (number, quoted) in enumerate(numbered):
         text = _QUOTE_MARKS.sub("", quoted)
         role = _BREAK if index in hidden else _role(text)
@@ -211,16 +222,30 @@ def _paragraphs(numbered: list[tuple[int, str]], hidden: set[int]) -> list[_Para
         if not (follows and role == _TABLE_ROW):
             header = None
         if role == _TABLE_ROW:
-            gathered.append(([(number, text)], header or _normalised(text), header is None))
+            if header is None:
+                title = _title_above(numbered, hidden, index)
+            gathered.append(([(number, text)], header or _normalised(text), header is None, title))
             header = header or _normalised(text)
         elif role == _HEADING:
-            gathered.append(([(number, text)], None, False))
+            gathered.append(([(number, text)], None, False, ""))
         elif role in (_LIST_ITEM, _PROSE):
             if prose is None:
                 prose = []
-                gathered.append((prose, None, False))
+                gathered.append((prose, None, False, ""))
             prose.append((number, text))
-    return [_paragraph_of(lines, header, header_row) for lines, header, header_row in gathered]
+    return [_paragraph_of(lines, header, header_row, title) for lines, header, header_row, title in gathered]
+
+
+def _title_above(numbered: list[tuple[int, str]], hidden: set[int], index: int) -> str:
+    first = numbered[index][0]
+    for back, (number, quoted) in enumerate(reversed(numbered[max(index - 2, 0):index]), start=1):
+        text = _QUOTE_MARKS.sub("", quoted)
+        role = _role(text)
+        if number != first - back or index - back in hidden or role == _TABLE_ROW:
+            return ""
+        if role != _BREAK:
+            return _normalised(text)
+    return ""
 
 
 def _role(text: str) -> str:
@@ -229,7 +254,8 @@ def _role(text: str) -> str:
     return next((role for role, opening in _LINE_ROLES if opening.match(text)), _PROSE)
 
 
-def _paragraph_of(lines: list[tuple[int, str]], table_header: str | None, header_row: bool) -> _Paragraph:
+def _paragraph_of(lines: list[tuple[int, str]], table_header: str | None, header_row: bool,
+                  table_title: str) -> _Paragraph:
     text = ""
     line_starts = []
     for number, line in lines:
@@ -237,7 +263,7 @@ def _paragraph_of(lines: list[tuple[int, str]], table_header: str | None, header
         if words:
             text = f"{text} {words}" if text else words
             line_starts.append((len(text) - len(words), number))
-    return _Paragraph(text, tuple(line_starts), table_header, header_row)
+    return _Paragraph(text, tuple(line_starts), table_header, header_row, table_title)
 
 
 def _normalised(text: str) -> str:
@@ -265,7 +291,10 @@ def _unmarked_cells(paragraph: _Paragraph) -> list[tuple[int, CitedFigure]]:
     if paragraph.table_header is None or paragraph.header_row:
         return []
     cells = _cells(paragraph.text)
-    if not cells or not (_UNIT_WORDING.search(paragraph.table_header) or _UNIT_WORDING.search(cells[0][1])):
+    if not cells:
+        return []
+    headings = (*_BRACKETED.findall(paragraph.table_title), paragraph.table_header, cells[0][1])
+    if not any(_UNIT_WORDING.search(heading) for heading in headings):
         return []
     found = []
     for start, cell in cells[1:]:

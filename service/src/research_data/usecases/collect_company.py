@@ -25,6 +25,7 @@ from research_data.aggregate.not_reported import (
     mark_balance_sheet_absences,
     quarterly_absences,
     with_absences,
+    with_unsourced_balance_sheet_lines,
 )
 from research_data.aggregate.quarterly import quarterly_values, trailing_twelve_months
 from research_data.aggregate.segments import segment_figures
@@ -64,7 +65,9 @@ from research_data.store.sqlite_store import DatabaseBusy, SchemaMismatch, Sqlit
 from research_data.usecases.context import ServiceContext
 
 QUARTERLY_REPORT_FORM = "10-Q"
-QUARTERS_STORED = 12
+QUARTERS_PER_YEAR = 4
+QUARTERS_SHOWN = 8
+MINIMUM_QUARTERS_STORED = QUARTERS_SHOWN + QUARTERS_PER_YEAR
 SHARES_OUTSTANDING = "shares_outstanding"
 FOUND_STATUSES = ("resolved", "computed")
 GAP_STATUSES = ("mismatch", "unmapped")
@@ -226,7 +229,7 @@ def _derive_or_fail(
 
 
 def _failed(sources: _Sources, reason: str) -> Receipt:
-    periods = {"annual": [], "quarterly": [], "latest_period_end": None}
+    periods = {"annual": [], "quarterly": [], "latest_quarters": [], "latest_period_end": None}
     return Receipt("failed", None, periods, [], [], sources.used, reason)
 
 
@@ -257,7 +260,7 @@ def _collect(
         [*saved.declarations, *extra.declarations],
         _with_extra(saved.breakdowns, extra.breakdowns, attrgetter("name")),
     )
-    return _derive(company, filings, parsed, skipped, facts, annual, corrections)
+    return _derive(company, filings, parsed, skipped, facts, annual, corrections, context.years)
 
 
 def _saved_corrections(context: ServiceContext, subject: str, ticker: str) -> _Corrections:
@@ -392,6 +395,7 @@ def _derive(
     facts: Sequence[Fact],
     annual: AnnualFacts,
     corrections: _Corrections,
+    years: int,
 ) -> DerivedCompany:
     stored_mappings = corrections.mappings
     filed = _annual_statements(annual, parsed)
@@ -400,6 +404,7 @@ def _derive(
     checks = run_checks(values=values, annual_values=annual_values)
     values = apply_check_failures(values, checks)
     values = mark_balance_sheet_absences(values, checks, filed)
+    values = with_unsourced_balance_sheet_lines(values, checks)
     values = apply_declarations(values, corrections.declarations, filed, annual, stored_mappings)
     values = [v for v in values if v.line_item != SHARES_OUTSTANDING] + cover_page_shares(facts, annual)
     values = split_adjusted(values, facts, annual.reference)
@@ -411,7 +416,8 @@ def _derive(
         and REGISTRY[v.line_item].statement != COVER_STATEMENT
     }
     quarters = quarterly_values(
-        facts=facts, expressions_by_item=expressions_by_item, reference=annual.reference, quarters=QUARTERS_STORED)
+        facts=facts, expressions_by_item=expressions_by_item, reference=annual.reference,
+        quarters=max(QUARTERS_PER_YEAR * years, MINIMUM_QUARTERS_STORED))
     trailing = trailing_twelve_months(quarters, values)
     absences = quarterly_absences(
         values, quarters, facts=facts, mappings=stored_mappings,
@@ -502,13 +508,15 @@ def _receipt(collection: DerivedCompany, sources: _Sources) -> Receipt:
         or any(check.status == "fail" for check in checks)
         or bool(collection.skipped)
     )
+    quarterly = [f"FY{year}Q{quarter}" for year, quarter in quarter_labels]
     return Receipt(
         status="complete_with_gaps" if has_gaps else "complete",
         company={"ticker": company.ticker, "name": company.name, "sec_identifier": company.cik,
                  "fiscal_year_end": company.fiscal_year_end},
         periods={
             "annual": list(collection.annual.fiscal_years),
-            "quarterly": [f"FY{year}Q{quarter}" for year, quarter in quarter_labels],
+            "quarterly": quarterly,
+            "latest_quarters": quarterly[-QUARTERS_SHOWN:],
             "latest_period_end": max(v.period_end for v in collection.values).isoformat(),
         },
         line_items=line_items,

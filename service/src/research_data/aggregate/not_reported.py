@@ -77,19 +77,34 @@ def _swept_into_catch_alls(
     return reasons
 
 
+def _no_line_detail(fiscal_year: int) -> str:
+    return (f"no line on the fiscal {fiscal_year} balance sheet: "
+            "every line with an amount is assigned to another line item")
+
+
+def _not_reported_for_lack_of_a_line(value: LineItemValue) -> LineItemValue:
+    return replace(value, status=NOT_REPORTED, value=None, expression=None, detail=_no_line_detail(value.fiscal_year))
+
+
 def _marked(value: LineItemValue, swept: Mapping[str, str]) -> LineItemValue:
     if value.line_item in swept:
         return replace(value, detail=swept[value.line_item])
-    return replace(value, status=NOT_REPORTED, value=None, expression=None, detail=(
-        f"no line on the fiscal {value.fiscal_year} balance sheet: "
-        "every line with an amount is assigned to another line item"))
+    return _not_reported_for_lack_of_a_line(value)
+
+
+def _year_ends(values: Sequence[LineItemValue]) -> dict[int, date]:
+    return {value.fiscal_year: value.period_end for value in values if value.period_type == ANNUAL}
+
+
+def _covered_years(checks: Sequence[CheckResult]) -> set[int]:
+    return {check.fiscal_year for check in checks if check.name == COVERAGE and check.status == PASS}
 
 
 def mark_balance_sheet_absences(
     values: Sequence[LineItemValue], checks: Sequence[CheckResult], filed: Mapping[int, FiledStatements]
 ) -> list[LineItemValue]:
-    covered_years = {check.fiscal_year for check in checks if check.name == COVERAGE and check.status == PASS}
-    year_ends = {value.fiscal_year: value.period_end for value in values if value.period_type == ANNUAL}
+    covered_years = _covered_years(checks)
+    year_ends = _year_ends(values)
     swept = {
         year: _swept_into_catch_alls(filed[year], year_ends[year], values, year)
         for year in covered_years if year in filed and year in year_ends
@@ -99,6 +114,21 @@ def mark_balance_sheet_absences(
         if value.period_type == ANNUAL and value.status == UNMAPPED and _on_balance_side(value.line_item)
         and value.fiscal_year in covered_years else value
         for value in values
+    ]
+
+
+def with_unsourced_balance_sheet_lines(
+    values: Sequence[LineItemValue], checks: Sequence[CheckResult]
+) -> list[LineItemValue]:
+    covered_years = _covered_years(checks)
+    year_ends = _year_ends(values)
+    valued = {(value.line_item, value.fiscal_year) for value in values if value.period_type == ANNUAL}
+    return [
+        *values,
+        *(LineItemValue(line_item, ANNUAL, year, None, year_ends[year], None, NOT_REPORTED, None,
+                        _no_line_detail(year))
+          for year in sorted(covered_years & year_ends.keys())
+          for line_item in REGISTRY if _on_balance_side(line_item) and (line_item, year) not in valued),
     ]
 
 

@@ -1,11 +1,13 @@
 import stat
 from contextlib import closing
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
 from database_states import a_writer_holding_the_lock
 from pdf_pages import a_pdf
+from research_data.domain.records import Company
 from research_data.fetch.web_source import WebPage
 from research_data.store.sqlite_store import SqliteStore
 from research_data.usecases.web_documents import save_web_document
@@ -44,6 +46,15 @@ def test_a_subject_that_was_never_collected_is_refused_and_nothing_is_written(co
     assert not (collected_mini.workspace / "tickers" / "TYPO").exists()
 
 
+def test_a_database_without_its_subject_is_refused_as_not_collected(collected_mini):
+    with closing(collected_mini.store("PEER")) as store:
+        store.upsert_company(Company("ZED", "0000000002", "Zed", "--12-31"), "peer", datetime(2026, 11, 19, tzinfo=UTC))
+    publish(collected_mini, CALL.encode())
+
+    assert save(collected_mini, subject="PEER", ticker="PEER") == refused("PEER has not been collected")
+    assert not (collected_mini.workspace / "tickers" / "PEER" / ".raw").exists()
+
+
 def test_a_page_is_saved_as_text_and_the_answer_holds_no_text(collected_mini):
     publish(collected_mini, CALL.encode())
     answer = save(collected_mini, ticker="mini")
@@ -74,6 +85,21 @@ def test_a_pdf_is_saved_as_text(collected_mini, content_type):
     assert save(collected_mini) == {"saved": True, "reason": None, "path": PATH, "words": 75}
     text = (collected_mini.workspace / PATH).read_text(encoding="utf-8")
     assert text.count("revenue grew to $12.5 billion") == 5
+
+
+def test_a_pdf_sentence_split_over_two_lines_is_saved_on_one_line(collected_mini):
+    lines = ["Operator: we are going to continue to take it 90", "days at a time for now, said the chief executive."]
+    publish(collected_mini, a_pdf("\n".join(lines), " ".join([SENTENCE] * 4)), "application/pdf")
+    assert save(collected_mini)["saved"] is True
+    text = (collected_mini.workspace / PATH).read_text(encoding="utf-8")
+    assert "we are going to continue to take it 90 days at a time for now" in text
+
+
+def test_two_pdf_paragraphs_separated_by_a_blank_line_stay_two_paragraphs(collected_mini):
+    first, second = " ".join([SENTENCE] * 2), " ".join([SENTENCE] * 3)
+    publish(collected_mini, a_pdf(f"{first}\n  \n{second}"), "application/pdf")
+    assert save(collected_mini)["saved"] is True
+    assert (collected_mini.workspace / PATH).read_text(encoding="utf-8") == f"{first}\n\n{second}"
 
 
 def test_saving_again_replaces_the_file_and_the_row(collected_mini):

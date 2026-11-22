@@ -2,7 +2,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from research_data.aggregate.tables.company import METRIC_PREFIX, CompanyData, date_text, line_cell, metric_note
+from research_data.aggregate.tables.company import (
+    METRIC_PREFIX, CompanyData, date_text, line_cell, zero_counted_notes,
+)
 from research_data.aggregate.tables.model import BuiltTable, Cell, figure_cell
 from research_data.aggregate.tables.names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS
 from research_data.domain.line_items import REGISTRY
@@ -59,14 +61,9 @@ def _row_name(key: str) -> str:
 
 
 def _zero_counted_notes(row_keys: Sequence[str], columns: Sequence[_Column]) -> list[str]:
-    zero_counted: dict[tuple[str, tuple[str, ...]], list[str]] = {}
     metrics = {key[len(METRIC_PREFIX):] for key in row_keys if key.startswith(METRIC_PREFIX)}
-    for column in columns:
-        for m in column.data.metrics:
-            if m.metric in metrics and m.period_type == "FY" and m.fiscal_year == column.fiscal_year \
-                    and m.inputs_not_reported:
-                zero_counted.setdefault((m.metric, m.inputs_not_reported), []).append(column.data.ticker)
-    return [metric_note(metric, inputs, tickers) for (metric, inputs), tickers in zero_counted.items()]
+    return zero_counted_notes((m, column.data.ticker) for column in columns for m in column.data.metrics
+                              if m.metric in metrics and m.period_type == "FY" and m.fiscal_year == column.fiscal_year)
 
 
 def _peer_table(subject: CompanyData, peers: Sequence[CompanyData], name: str, title: str,

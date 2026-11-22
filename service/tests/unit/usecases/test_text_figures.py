@@ -1,4 +1,5 @@
 import hashlib
+import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
 
@@ -6,7 +7,7 @@ import pytest
 
 from database_states import a_writer_holding_the_lock, free_pages, leave_free_pages
 from research_data.domain.records import Company
-from research_data.store.sqlite_store import DatabaseBusy, SqliteStore
+from research_data.store.sqlite_store import SCHEMA_VERSION, DatabaseBusy, SqliteStore
 from research_data.usecases import text_figures
 from research_data.usecases.text_figures import SCALES, record_text_figure
 
@@ -87,6 +88,16 @@ def test_a_subject_that_was_never_collected_is_refused_and_nothing_is_written(co
     assert not context_mini.database_path("NKE").exists()
 
 
+def test_a_database_without_its_subject_is_refused_as_not_collected(context_mini):
+    write_document(context_mini, TEXT)
+    with closing(context_mini.store("NKE")) as store:
+        store.upsert_company(Company("ADDYY", "0000000003", "adidas", "--12-31"), "peer",
+                             datetime(2026, 11, 19, tzinfo=UTC))
+
+    assert record(context_mini) == refused("NKE has not been collected")
+    assert stored_figures(context_mini) == []
+
+
 @pytest.fixture
 def collected_nke(context_mini):
     with closing(context_mini.store("NKE")) as store:
@@ -128,6 +139,14 @@ def test_a_number_that_is_not_in_the_passage_is_refused(context_with_document):
 def test_whitespace_differences_do_not_block_a_match(context_with_nbsp_document):
     assert record(context_with_nbsp_document, number_as_written="12.5", scale="billions", unit="USD",
                   passage="revenue of approximately $12.5 billion")["stored"] is True
+
+
+@pytest.mark.parametrize("passage", [
+    "We expect full-year revenue of approximately $12.5 billion.",
+    "We expect full-year\nrevenue of approximately\n$12.5 billion."])
+def test_a_passage_is_found_in_a_paragraph_saved_on_one_line(collected_nke, passage):
+    write_document(collected_nke, "Outlook: We expect full-year revenue of approximately $12.5 billion. More follows.")
+    assert record(collected_nke, passage=passage)["stored"] is True
 
 
 def test_a_document_outside_the_raw_folder_is_refused(context_with_document):
@@ -613,3 +632,14 @@ def test_a_figure_for_a_busy_database_is_refused_and_not_stored(context_with_doc
     with a_writer_holding_the_lock(path):
         assert record(context_with_document) == refused(str(DatabaseBusy()))
     assert stored_figures(context_with_document) == []
+
+
+def test_a_figure_for_a_database_of_another_schema_version_is_refused_and_not_stored(context_with_document):
+    path = context_with_document.database_path("NKE")
+    SqliteStore(path).close()
+    with sqlite3.connect(path) as connection:
+        connection.execute("UPDATE schema_version SET version = ?", (SCHEMA_VERSION + 1,))
+    connection.close()
+    assert record(context_with_document) == refused(
+        f"this database was written with schema version {SCHEMA_VERSION + 1}; "
+        f"this service uses version {SCHEMA_VERSION}")

@@ -11,7 +11,7 @@ from research_data.domain.numbers import (
 )
 from research_data.domain.records import TextFigure
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
-from research_data.store.sqlite_store import DatabaseBusy, SqliteStore
+from research_data.store.sqlite_store import DatabaseBusy, SchemaMismatch, SqliteStore
 from research_data.usecases.context import ServiceContext
 from research_data.usecases.web_documents import WEB_KIND
 
@@ -76,12 +76,12 @@ def record_text_figure(context: ServiceContext, *, subject: str, ticker: str, na
         _check_text(arguments)
         subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
         _check_kind(scale, unit, name, period)
-        if not context.has_database(subject):
+        if not context.has_collected(subject):
             raise _Refused(f"{subject} has not been collected")
         stored_path, text = _read_raw_document(context, subject, document)
         number = _parse_number(number_as_written)
         _check_quote(number, scale, unit, passage, scale_passage, _normalise(text))
-    except (InvalidTicker, _Refused) as refusal:
+    except (InvalidTicker, _Refused, SchemaMismatch, DatabaseBusy) as refusal:
         return {"stored": False, "reason": str(refusal), "value": None}
     value = float(number.value * SCALES[scale])
     try:
@@ -94,7 +94,7 @@ def record_text_figure(context: ServiceContext, *, subject: str, ticker: str, na
                 source_url=None if row is None else row["url"],
                 saved_at=None if row is None else row["saved_at"]))
             store.compact()
-    except DatabaseBusy as error:
+    except (SchemaMismatch, DatabaseBusy) as error:
         return {"stored": False, "reason": str(error), "value": None}
     return {"stored": True, "reason": None, "value": value}
 

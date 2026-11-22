@@ -6,6 +6,7 @@ from collections import Counter
 from contextlib import ExitStack
 from dataclasses import replace
 
+import pytest
 from database_states import a_writer_holding_the_lock, kill_a_writer_mid_write
 from research_data.domain.records import Breakdown, BreakdownMember, LineItemMapping
 from research_data.store.sqlite_store import DatabaseBusy, SqliteStore
@@ -68,11 +69,16 @@ def test_receipt_describes_the_company_periods_and_sources(context_mini):
     assert receipt.company == {"ticker": "MINI", "name": "Mini Corp", "sec_identifier": "0000000002",
                                "fiscal_year_end": "1231"}
     assert receipt.periods == {"annual": [2024, 2025], "quarterly": ["FY2024Q4", "FY2025Q4"],
-                               "latest_period_end": "2025-12-31"}
+                               "latest_quarters": ["FY2024Q4", "FY2025Q4"], "latest_period_end": "2025-12-31"}
     assert [source["endpoint"] for source in receipt.sources] == [
         "ticker list", "submissions", "company facts", f"filing {MINI_ACCESSION}"]
     assert {source["retrieved_at"] for source in receipt.sources} == {context_mini.now().isoformat()}
     assert receipt.reason is None
+
+
+def test_fewer_than_eight_quarters_are_all_named(context_mini):
+    receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
+    assert receipt.periods["latest_quarters"] == receipt.periods["quarterly"]
 
 
 def test_gaps_name_the_years_affected(context_mini):
@@ -492,6 +498,24 @@ def test_no_two_derived_values_share_a_line_item_and_period(collected_mini, coll
         assert max(labels(derived.values).values()) == 1
 
 
+def test_a_collection_stores_a_line_item_without_a_source_as_not_reported_in_each_covered_year(
+        collected_mini_without_own_tag_facts):
+    context = collected_mini_without_own_tag_facts
+    bills = LineItemMapping("short_term_investments", "mini:TreasuryBillsCurrent", None, None, "agent")
+    context.store("MINI").add_mapping("MINI", bills)
+    receipt = collect_company(context, subject="MINI", ticker="MINI")
+    stored_checks = context.store("MINI").rows("checks", "MINI", name="balance_sheet_coverage")
+    covered = [row["fiscal_year"] for row in stored_checks if row["status"] == "pass"]
+    assert covered
+    rows = context.store("MINI").rows("balance_sheet", "MINI", line_item="other_equity")
+    assert sorted((row["fiscal_year"], row["value"], row["status"], row["detail"]) for row in rows) == [
+        (year, None, "not_reported",
+         f"no line on the fiscal {year} balance sheet: every line with an amount is assigned to another line item")
+        for year in sorted(covered)]
+    assert status(receipt, "other_equity") == "not_reported"
+    assert receipt.status == "complete_with_gaps"
+
+
 def test_an_unexpected_store_error_is_a_failed_receipt_and_keeps_the_database(collected_mini, monkeypatch, caplog):
     before = collected_mini.store("MINI").rows("income_statement", "MINI")
 
@@ -644,3 +668,35 @@ def test_a_collection_without_a_stored_breakdown_stores_no_breakdown_figures(col
     derived = derive_company(collected_mini, subject="MINI", ticker="MINI")
     assert derived.breakdown_figures == [] and derived.breakdown_failures == {}
     assert not any(c.name.startswith("breakdown:") for c in derived.checks)
+
+
+def stored_quarter_labels(context):
+    rows = context.store("MINI").rows("quarters", "MINI", line_item="revenue", period_type="Q")
+    return sorted((row["fiscal_year"], row["fiscal_quarter"]) for row in rows)
+
+
+def quarters_requested(context, monkeypatch):
+    requested = []
+    real = collecting.quarterly_values
+
+    def spy(**kwargs):
+        requested.append(kwargs["quarters"])
+        return real(**kwargs)
+
+    monkeypatch.setattr(collecting, "quarterly_values", spy)
+    collect_company(context, subject="MINI", ticker="MINI")
+    return requested
+
+
+@pytest.mark.parametrize("years, kept", [(1, 12), (2, 12), (3, 12), (4, 16), (10, 40)])
+def test_a_window_keeps_four_quarters_a_year_and_never_fewer_than_twelve(context_mini, monkeypatch, years, kept):
+    assert quarters_requested(replace(context_mini, years=years), monkeypatch) == [kept]
+
+
+def test_a_one_year_window_drops_no_stored_quarter(context_mini, monkeypatch):
+    collect_company(context_mini, subject="MINI", ticker="MINI")
+    every_quarter = stored_quarter_labels(context_mini)
+    assert every_quarter
+    one_year = replace(context_mini, years=1)
+    collect_company(one_year, subject="MINI", ticker="MINI")
+    assert stored_quarter_labels(one_year) == every_quarter

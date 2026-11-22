@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -8,6 +9,8 @@ from research_data.fetch.price_source import PriceSource
 from research_data.fetch.sec_source import SecSource
 from research_data.fetch.web_source import WebSource
 from research_data.store.sqlite_store import NotAResearchDatabase, SqliteStore, holds_a_database
+
+SUBJECT_ROLE = "subject"
 
 
 @dataclass(frozen=True)
@@ -25,6 +28,12 @@ class ServiceContext:
 
     def has_database(self, subject: str) -> bool:
         return self._opened(subject, holds_a_database)
+
+    def has_collected(self, subject: str) -> bool:
+        if not self.has_database(subject):
+            return False
+        with closing(self.read_store(subject)) as store:
+            return bool(store.rows("companies", role=SUBJECT_ROLE))
 
     def store(self, subject: str) -> SqliteStore:
         return self._opened(subject, SqliteStore)

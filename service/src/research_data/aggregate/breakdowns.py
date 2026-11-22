@@ -2,14 +2,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from research_data.domain.periods import YearRange
+from research_data.domain.periods import is_annual
 from research_data.domain.records import Breakdown, BreakdownFigure, BreakdownMember, SegmentFigure
+from research_data.domain.year_range import YearRange
 
 BREAKDOWN_NAMES = ("segments", "regions", "products", "channels")
 BREAKDOWN_LINE_ITEMS = ("revenue",)
 BREAKDOWN_TOLERANCE = 0.001
-FISCAL_YEAR_MIN_DAYS = 300
-FISCAL_YEAR_MAX_DAYS = 400
 MEMBER_LABEL_SEPARATOR = " | "
 
 
@@ -34,8 +33,7 @@ def _rows(member: BreakdownMember, report: AnnualReportSegments) -> list[Segment
         figure for figure in report.figures
         if figure.concept in report.concepts
         and {tag for _, tag, _ in figure.dimensions} == tags
-        and figure.period.days is not None
-        and FISCAL_YEAR_MIN_DAYS <= figure.period.days <= FISCAL_YEAR_MAX_DAYS
+        and is_annual(figure.period)
     ]
 
 
@@ -53,7 +51,8 @@ def breakdown_figures(breakdown: Breakdown, reports: Sequence[AnnualReportSegmen
             value = _value_ending(rows, report.period_end)
             prior = _value_ending(rows, report.prior_period_end)
             share = value / report.total * 100 if value is not None and report.total else None
-            growth = (value - prior) / prior * 100 if value is not None and prior is not None and prior > 0 else None
+            positive = value is not None and value > 0 and prior is not None and prior > 0
+            growth = (value - prior) / prior * 100 if positive else None
             figures.append(BreakdownFigure(breakdown.name, member.name, position, report.fiscal_year,
                                            report.period_end, value, share, growth))
     return figures

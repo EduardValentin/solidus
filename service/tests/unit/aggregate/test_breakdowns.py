@@ -47,6 +47,13 @@ def test_a_member_without_a_prior_value_has_no_growth():
     assert converse.value == 1_174e6 and converse.growth_pct is None
 
 
+@pytest.mark.parametrize("later, prior", [(-42e6, 27e6), (0.0, 27e6), (27e6, 0.0), (27e6, -42e6)])
+def test_a_member_has_no_growth_when_either_year_is_zero_or_negative(later, prior):
+    corporate = breakdown_figures(breakdown(), [report(values={("us-gaap:CorporateNonSegmentMember",): later},
+                                                       prior={("us-gaap:CorporateNonSegmentMember",): prior})])[2]
+    assert corporate.value == later and corporate.growth_pct is None
+
+
 def test_a_breakdown_that_adds_up_has_no_failures():
     reports = [report()]
     assert reconciliation_failures(breakdown(), breakdown_figures(breakdown(), reports), reports) == {}

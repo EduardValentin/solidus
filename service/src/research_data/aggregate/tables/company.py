@@ -1,5 +1,5 @@
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -128,10 +128,45 @@ def _is_split_restatement(value: LineItemValue) -> bool:
     return REGISTRY[value.line_item].unit == "shares" and is_split_restatement(value.detail)
 
 
-def metric_note(metric: str, inputs: tuple[str, ...], headings: Sequence[str]) -> str:
+def _metric_note(metric: str, inputs: tuple[str, ...], headings: Sequence[str]) -> str:
     lines = joined([_lower_first(LINE_ITEM_NAMES[name]) for name in inputs])
     return (f"{_short_name(METRIC_NAMES[metric])} counts {lines} as zero in {joined(headings)}, "
             f"because the company does not report {'that line' if len(inputs) == 1 else 'those lines'}.")
+
+
+def zero_counted_notes(metrics_in_columns: Iterable[tuple[MetricValue | None, str]]) -> list[str]:
+    zero_counted: dict[tuple[str, tuple[str, ...]], list[str]] = {}
+    for metric, heading in metrics_in_columns:
+        if metric is not None and metric.inputs_not_reported:
+            zero_counted.setdefault((metric.metric, metric.inputs_not_reported), []).append(heading)
+    return [_metric_note(metric, inputs, headings) for (metric, inputs), headings in zero_counted.items()]
+
+
+def _column_ranges(positions: Sequence[int], headings: Sequence[str]) -> str:
+    runs: list[list[int]] = []
+    for position in positions:
+        if runs and runs[-1][-1] == position - 1:
+            runs[-1].append(position)
+        else:
+            runs.append([position])
+    return " and ".join(
+        headings[run[0]] if len(run) == 1 else f"{headings[run[0]]} to {headings[run[-1]]}" for run in runs)
+
+
+def _computed_notes(
+    name: str, found: Sequence[LineItemValue | None], columns: Sequence[_Column], labels: Mapping[str, str]
+) -> list[str]:
+    positions_by_expression: dict[str, list[int]] = {}
+    for position, value in enumerate(found):
+        if value is not None and _is_multi_concept_computation(value) and value.expression is not None:
+            positions_by_expression.setdefault(value.expression, []).append(position)
+    headings = [column.heading for column in columns]
+    notes = []
+    for expression, positions in positions_by_expression.items():
+        years = f" ({_column_ranges(positions, headings)})" if len(positions) < len(headings) else ""
+        notes.append(f"{name}{years} is computed from lines the company reports: "
+                     f"{_expression_text(expression, labels)}.")
+    return notes
 
 
 def _table(data: CompanyData, name: str, title: str, row_keys: Sequence[str], columns: Sequence[_Column]) -> BuiltTable:
@@ -156,27 +191,17 @@ def _table(data: CompanyData, name: str, title: str, row_keys: Sequence[str], co
             left_out.append(_lower_first(LINE_ITEM_NAMES[key]))
             continue
         computed = [v for v in found if v is not None and _is_multi_concept_computation(v)]
-        for expression in dict.fromkeys(v.expression for v in computed):
-            computed_notes.append(f"{LINE_ITEM_NAMES[key]} is computed from lines the company reports: "
-                                  f"{_expression_text(expression, data.labels)}.")
+        computed_notes.extend(_computed_notes(LINE_ITEM_NAMES[key], found, columns, data.labels))
         split_restated = split_restated or any(v is not None and _is_split_restatement(v) for v in found)
         label = f"{LINE_ITEM_NAMES[key]} (computed)" if computed else LINE_ITEM_NAMES[key]
         rows.append((Cell(label), *(line_cell(v, unit) for v in found)))
-
-    zero_counted: dict[tuple[str, tuple[str, ...]], list[str]] = {}
-    for key in row_keys:
-        if not key.startswith(METRIC_PREFIX):
-            continue
-        for column in columns:
-            metric = metrics.get((key[len(METRIC_PREFIX):], column.period))
-            if metric is not None and metric.inputs_not_reported:
-                zero_counted.setdefault((metric.metric, metric.inputs_not_reported), []).append(column.heading)
 
     notes = [
         *([f"Not reported by the company: {', '.join(left_out)}."] if left_out else []),
         *computed_notes,
         *([SHARE_SPLIT_NOTE] if split_restated else []),
-        *(metric_note(metric, inputs, headings) for (metric, inputs), headings in zero_counted.items()),
+        *zero_counted_notes((metrics.get((key[len(METRIC_PREFIX):], column.period)), column.heading)
+                            for key in row_keys if key.startswith(METRIC_PREFIX) for column in columns),
     ]
     return BuiltTable(name, title, ("", *(c.heading for c in columns)), tuple(rows), tuple(notes))
 

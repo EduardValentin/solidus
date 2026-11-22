@@ -90,6 +90,20 @@ def cell(markdown: str, row_label: str, column: str) -> str:
     return row[header.index(column)]
 
 
+def test_nike_keeps_every_quarter_of_its_window_and_the_oldest_still_builds(full_window_context):
+    context = full_window_context
+    receipt = collect_company(context, subject="NKE", ticker="NKE")
+    assert receipt.status != "failed", receipt.reason
+    revenues = read_data(context, subject="NKE", table="quarters", ticker="NKE",
+                         filters={"period_type": "Q", "line_item": "revenue"})
+    stored = {(row["fiscal_year"], row["fiscal_quarter"]) for row in read_data(
+        context, subject="NKE", table="quarters", ticker="NKE", filters={"period_type": "Q"})}
+    assert len(stored) > 12
+    year, number = min((row["fiscal_year"], row["fiscal_quarter"]) for row in revenues if row["value"] is not None)
+    table = read_table(context, subject="NKE", table=f"{QUARTER_TABLE} FY{year}Q{number}")
+    assert table["markdown"]
+
+
 def test_nike_segments_add_up_and_every_table_builds(full_window_context):
     context = full_window_context
     receipt = collect_company(context, subject="NKE", ticker="NKE")
@@ -179,6 +193,8 @@ def test_an_annual_report_yields_notes_of_a_believable_size(live_context, nike_d
 
 MINIMUM_SECTION_WORDS = {"annual_report_notes": MINIMUM_NOTES_WORDS, "annual_report_business": 1_000,
                          "annual_report_management_discussion": 1_000}
+ALWAYS_SAVED = {"annual_report_business", "annual_report_management_discussion"}
+TWO_PART_HEADINGS = {"AMZN", "COST", "NOW"}
 
 
 @pytest.mark.parametrize("ticker", TEN_COMPANIES)
@@ -190,9 +206,13 @@ def test_each_annual_report_yields_its_long_sections_or_names_them_missing(live_
         section = kind.removeprefix("annual_report_")
         missing = [entry for entry in receipt.missing if entry.startswith(f"{section} of the ")]
         assert len(saved) + len(missing) == ANNUAL_REPORTS_KEPT, (kind, saved, receipt.missing)
+        if kind in ALWAYS_SAVED:
+            assert missing == [], (kind, missing)
         for document in saved:
             words = len((live_context.workspace / document["path"]).read_text(encoding="utf-8").split())
             assert words > minimum, (document["path"], words)
+    if ticker in TWO_PART_HEADINGS:
+        assert [entry for entry in receipt.missing if " annual report" in entry] == [], receipt.missing
 
 
 def test_executive_changes_are_saved_when_the_company_filed_any(live_context, nike_documents):

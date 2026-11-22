@@ -10,6 +10,7 @@ from research_data.aggregate.not_reported import (
     mark_balance_sheet_absences,
     quarterly_absences,
     with_absences,
+    with_unsourced_balance_sheet_lines,
 )
 from research_data.domain.records import (
     CheckResult,
@@ -58,6 +59,21 @@ def test_an_unmapped_balance_line_item_is_not_reported_when_coverage_passes():
     [marked] = mark_balance_sheet_absences([unmapped], [coverage("pass")], {})
     assert marked == LineItemValue("current_debt", "FY", FISCAL_YEAR, None, YEAR_END, None, "not_reported", None,
                                    NOT_REPORTED_DETAIL)
+
+
+def test_a_balance_line_item_with_no_value_is_not_reported_when_coverage_passes():
+    values = [annual("cash", "resolved", 5.0)]
+    marked = with_unsourced_balance_sheet_lines(values, [coverage("pass")])
+    assert LineItemValue("other_equity", "FY", FISCAL_YEAR, None, YEAR_END, None, "not_reported", None,
+                         NOT_REPORTED_DETAIL) in marked
+    assert not any(value.line_item in ("revenue", "total_assets") for value in marked)
+    assert values[0] in marked
+
+
+@pytest.mark.parametrize("checks", [[coverage("fail")], [coverage("not_checked")], []])
+def test_a_balance_line_item_with_no_value_gets_none_when_coverage_does_not_pass(checks):
+    values = [annual("cash", "resolved", 5.0)]
+    assert with_unsourced_balance_sheet_lines(values, checks) == values
 
 
 @pytest.mark.parametrize("status", ["fail", "not_checked"])

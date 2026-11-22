@@ -57,6 +57,11 @@ def _ebitda(f: Figures) -> float:
     return f["operating_income"] + f["depreciation_amortization"]
 
 
+def _positive_ebitda(f: Figures) -> float | None:
+    ebitda = _ebitda(f)
+    return ebitda if ebitda > 0 else None
+
+
 def _tax_rate(f: Figures) -> float | None:
     return _ratio(f["income_tax_expense"], f["pretax_income"])
 
@@ -102,9 +107,9 @@ _FORMULAS = (
              lambda f: _ratio(_fcf(f), f["diluted_shares"])),
     _Formula("book_value_per_diluted_share", ("book_equity", "diluted_shares"),
              lambda f: _ratio(f["book_equity"], f["diluted_shares"])),
-    _Formula("net_debt_to_ebitda", _inputs(NET_DEBT, EBITDA), lambda f: _ratio(_net_debt(f), _ebitda(f))),
+    _Formula("net_debt_to_ebitda", _inputs(NET_DEBT, EBITDA), lambda f: _ratio(_net_debt(f), _positive_ebitda(f))),
     _Formula("ebitda_to_interest", _inputs(EBITDA, ("interest_expense",)),
-             lambda f: _ratio(_ebitda(f), f["interest_expense"])),
+             lambda f: _ratio(_positive_ebitda(f), f["interest_expense"])),
     _Formula("roic_pct", _inputs(NOPAT, INVESTED_CAPITAL), lambda f: _pct(_nopat(f), _invested_capital(f))),
     _Formula("roe_pct", ("net_income", "book_equity"), lambda f: _pct(f["net_income"], f["book_equity"])),
     _Formula("fcf_conversion_pct", _inputs(FCF, ("net_income",)), lambda f: _pct(_fcf(f), f["net_income"])),

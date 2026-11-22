@@ -259,13 +259,27 @@ def test_a_figure_in_another_report_of_the_same_ticker_supports_a_citation(colle
 
 
 @pytest.mark.parametrize("contents", ["", "\n| Hand typed | 25.0% |\n\n"])
-def test_an_empty_or_stale_table_in_another_report_supports_nothing(collected_mini, mini_report, contents):
-    thesis = mini_report((), name="thesis.md", before="# Thesis\n\nThe tax rate was 25.0%.\n")
-    other = collected_mini.workspace / "tickers" / "MINI" / "returns.md"
+def test_an_empty_or_stale_table_in_another_report_supports_nothing_and_is_named(collected_mini, mini_report,
+                                                                                 contents):
+    thesis = mini_report((), name="thesis.md", before="# Thesis\n\nThe tax rate was 25.0%. Margin was 99.9%.\n")
+    other = collected_mini.workspace / "tickers" / "MINI" / "analysis" / "returns.md"
+    other.parent.mkdir()
     other.write_text(f"# Returns\n<!-- table: returns -->\n{contents}<!-- end table -->\n", encoding="utf-8")
 
     assert check_report(collected_mini, subject="MINI", report=thesis)["findings"] == [
-        {"line": 3, "text": "25.0%", "problem": "not in a built table and not recorded from text"}]
+        {"line": 3, "text": "25.0%",
+         "problem": "the returns table in tickers/MINI/analysis/returns.md would hold this figure but is out of date; "
+                    "run place_tables on that report"},
+        {"line": 3, "text": "99.9%", "problem": "not in a built table and not recorded from text"}]
+
+
+def test_a_stale_table_is_not_named_when_a_current_copy_supports_the_figure(collected_mini, mini_report):
+    thesis = mini_report((), name="thesis.md", before="# Thesis\n\nThe tax rate was 25.0%.\n")
+    (collected_mini.workspace / "tickers" / "MINI" / "old.md").write_text(
+        "<!-- table: returns -->\n| Hand typed |\n<!-- end table -->\n", encoding="utf-8")
+    placed_report(collected_mini, mini_report, "", markers=("returns",))
+
+    assert check_report(collected_mini, subject="MINI", report=thesis)["status"] == "pass"
 
 
 def test_a_table_in_a_report_under_raw_does_not_support_a_citation(collected_mini, mini_report):
@@ -334,6 +348,21 @@ def test_a_bare_number_in_an_analysts_table_under_a_unit_heading_is_reported(col
     assert answer["status"] == "fail"
     assert answer["findings"] == [{"line": 5, "text": "99,999", "problem": problem},
                                   {"line": 5, "text": "12,345", "problem": problem}]
+
+
+def test_a_pasted_copy_of_a_built_table_is_reported(collected_mini, mini_report):
+    pasted = read_table(collected_mini, subject="MINI", table="income_statement")["markdown"]
+    report = placed_report(collected_mini, mini_report, f"Revenue is shown below.\n\n{pasted}", markers=())
+
+    lines = (collected_mini.workspace / report).read_text().splitlines()
+    revenue_line = next(number for number, line in enumerate(lines, start=1) if line.startswith("| Revenue |"))
+    revenue_cells = [cell.strip() for cell in lines[revenue_line - 1].strip("|").split("|")][1:]
+
+    findings = check_report(collected_mini, subject="MINI", report=report)["findings"]
+
+    problem = "write the unit with this figure; a unit in a table heading is not read"
+    assert [(f["text"], f["problem"]) for f in findings if f["line"] == revenue_line] == [
+        (cell, problem) for cell in revenue_cells]
 
 
 def test_checking_changes_neither_the_report_nor_the_database(collected_mini, mini_report):
