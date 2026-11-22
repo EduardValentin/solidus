@@ -213,7 +213,8 @@ def test_every_finding_of_check_report_has_an_instruction():
     text = (RESEARCH_SKILL / "references" / "check-findings.md").read_text()
     quoted = [part.strip() for match in QUOTED_IN_INSTRUCTION.findall(text) for group in match
               for part in group.split("…") if len(part.strip()) >= 8]
-    uncovered = [finding for finding in FINDINGS if not any(part in finding for part in quoted)]
+    singles = [part for part in quoted if " " in part and sum(part in finding for finding in FINDINGS) == 1]
+    uncovered = [finding for finding in FINDINGS if not any(part in finding for part in singles)]
     assert not uncovered, f"findings without an instruction in check-findings.md: {uncovered}"
 
 
