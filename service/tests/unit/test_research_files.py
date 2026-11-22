@@ -7,6 +7,8 @@ from mcp import Client
 
 from research_data.aggregate.tables.catalogue import TABLE_NAMES
 from research_data.interfaces.mcp_server import build_server
+from research_data.usecases.report_tables import (
+    AMBIGUOUS_SCALE, IN_A_STALE_TABLE, NOT_PLACED, OUT_OF_DATE, UNIT_IN_HEADING, UNREADABLE_SCALE, UNSUPPORTED)
 
 REPO = Path(__file__).parents[3]
 SKILLS = REPO / ".agents" / "skills"
@@ -24,6 +26,8 @@ AGENT_LIKE_NAME = re.compile(r"\b[a-z]+(?:-[a-z]+)*-(?:analyst|collector|reviewe
 TABLE_MARKER = re.compile(r"<!--\s*table:\s*([a-z_]+)")
 TABLE_LISTING = re.compile(r"\bT:\s*`?([a-z_]+)")
 MARKDOWN_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
+QUOTED_IN_INSTRUCTION = re.compile(r"`([^`]+)`|\"([^\"]+)\"")
+FINDINGS = (NOT_PLACED, OUT_OF_DATE, UNSUPPORTED, UNREADABLE_SCALE, AMBIGUOUS_SCALE, UNIT_IN_HEADING, IN_A_STALE_TABLE)
 REFERENCE_MENTION = re.compile(r"\breferences/[\w.-]+\.md\b")
 
 
@@ -193,6 +197,14 @@ def test_the_claude_skill_links_resolve():
         if not link.is_symlink() or link.resolve() != skill.resolve():
             broken.append(relative(link))
     assert not broken, f"links that are not symlinks to their skill: {broken}"
+
+
+def test_every_finding_of_check_report_has_an_instruction():
+    text = (RESEARCH_SKILL / "references" / "check-findings.md").read_text()
+    quoted = [part.strip() for match in QUOTED_IN_INSTRUCTION.findall(text) for group in match
+              for part in group.split("…") if len(part.strip()) >= 8]
+    uncovered = [finding for finding in FINDINGS if not any(part in finding for part in quoted)]
+    assert not uncovered, f"findings without an instruction in check-findings.md: {uncovered}"
 
 
 def test_nothing_refers_to_what_was_removed():
