@@ -15,3 +15,8 @@ __pycache__/
 
 # The architecture command's cache; regenerated, never committed.
 .architecture/
+
+# The architecture model and its current picture are tracked in this project,
+# also where a personal git ignore file excludes them.
+!docs/architecture/architecture.json
+!docs/architecture/current.md
