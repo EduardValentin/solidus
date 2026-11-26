@@ -102,7 +102,7 @@ def _refusing_a_file_that_is_not_a_database(path: Path) -> Iterator[None]:
         yield
     except sqlite3.DatabaseError as error:
         if getattr(error, "sqlite_errorcode", 0) & PRIMARY_RESULT_CODE in NOT_A_DATABASE_CODES:
-            raise NotAResearchDatabase(path) from error
+            raise NotAResearchDatabase(path.as_posix()) from error
         raise
 
 
@@ -268,7 +268,7 @@ class SqliteStore:
 
     def _check_schema_version(self) -> None:
         if not self._has_the_schema_table():
-            raise NotAResearchDatabase(self._path)
+            raise NotAResearchDatabase(self._path.as_posix())
         [(version,)] = self._connection.execute("SELECT version FROM schema_version").fetchall()
         if version != SCHEMA_VERSION:
             raise SchemaMismatch(

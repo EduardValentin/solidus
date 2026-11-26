@@ -2,7 +2,6 @@ from collections.abc import Collection, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import date, datetime
-from pathlib import PurePath
 from typing import Protocol
 
 from research_data.domain.records import (
@@ -48,8 +47,8 @@ class SchemaMismatch(Exception):
 
 
 class NotAResearchDatabase(SchemaMismatch):
-    def __init__(self, path: PurePath) -> None:
-        super().__init__(f"this file is not a readable research database: {path.as_posix()}")
+    def __init__(self, path: str) -> None:
+        super().__init__(f"this file is not a readable research database: {path}")
 
 
 class UnknownColumn(ValueError):

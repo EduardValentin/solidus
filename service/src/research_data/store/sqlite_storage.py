@@ -53,4 +53,4 @@ class SqliteStorage:
         try:
             return open_at(path)
         except NotAResearchDatabase as refusal:
-            raise NotAResearchDatabase(path.relative_to(self._root)) from refusal
+            raise NotAResearchDatabase(path.relative_to(self._root).as_posix()) from refusal
