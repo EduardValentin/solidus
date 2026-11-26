@@ -94,7 +94,6 @@ def record_text_figure(context: ServiceContext, *, subject: str, ticker: str, na
                 passage_sha256=hashlib.sha256(_normalise(passage).encode("utf-8")).hexdigest(),
                 source_url=None if row is None else row["url"],
                 saved_at=None if row is None else row["saved_at"]))
-            store.compact()
     except (SchemaMismatch, DatabaseBusy) as error:
         return {"stored": False, "reason": str(error), "value": None}
     return {"stored": True, "reason": None, "value": value}

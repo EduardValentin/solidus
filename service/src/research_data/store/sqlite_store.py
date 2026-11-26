@@ -199,7 +199,7 @@ class SqliteStore:
 
     def _create_schema(self) -> None:
         schema = resources.files("research_data.store").joinpath("schema.sql").read_text()
-        with self.transaction():
+        with self._outermost():
             for statement in schema.split(";\n\n"):
                 self._connection.execute(statement)
             self._connection.execute(_insert("schema_version", ("version",)), (SCHEMA_VERSION,))
@@ -215,7 +215,7 @@ class SqliteStore:
     def close(self) -> None:
         self._connection.close()
 
-    def compact(self) -> None:
+    def _compact(self) -> None:
         try:
             self._connection.execute("VACUUM")
         except (DatabaseBusy, sqlite3.Error) as error:
@@ -223,6 +223,15 @@ class SqliteStore:
 
     @contextmanager
     def transaction(self) -> Iterator[None]:
+        nested = self._depth > 0
+        changes_before = self._connection.total_changes
+        with self._outermost():
+            yield
+        if not nested and self._connection.total_changes != changes_before:
+            self._compact()
+
+    @contextmanager
+    def _outermost(self) -> Iterator[None]:
         if self._depth > 0:
             self._depth += 1
             try:

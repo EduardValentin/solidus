@@ -31,7 +31,6 @@ def collect_price(context: ServiceContext, *, subject: str, ticker: str) -> dict
                 store.set_price(ticker, quote.as_of, quote.close, quote.source)
                 if splits:
                     store.replace_splits(ticker, splits)
-            store.compact()
     except (SchemaMismatch, DatabaseBusy) as error:
         return _failed(str(error))
     return {"status": "complete", "as_of": quote.as_of.isoformat(), "source": quote.source}

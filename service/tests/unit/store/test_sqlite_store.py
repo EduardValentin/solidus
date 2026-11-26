@@ -436,15 +436,100 @@ def test_a_read_only_store_reads_and_refuses_to_write(tmp_path):
     assert path.read_bytes() == before
 
 
-def test_a_committed_transaction_does_not_compact_the_file_until_asked(tmp_path):
+def statements_run(monkeypatch) -> list[str]:
+    execute = sqlite_store._Connection.execute
+    run = []
+
+    def recording(connection, sql, parameters=()):
+        run.append(sql)
+        return execute(connection, sql, parameters)
+
+    monkeypatch.setattr(sqlite_store._Connection, "execute", recording)
+    return run
+
+
+def test_a_write_transaction_compacts_the_file_once_it_commits(tmp_path):
     path = tmp_path / "NKE.sqlite"
     store = SqliteStore(path)
+    empty = path.stat().st_size
     store.replace_values("NKE", [fy_value("revenue", year, 1.0) for year in range(1900, 2900)])
     store.replace_values("NKE", [])
-    grown = path.stat().st_size
-    store.compact()
     store.close()
-    assert path.stat().st_size < grown
+    assert path.stat().st_size == empty
+
+
+def test_compaction_runs_after_the_outermost_commit_and_only_once(store, monkeypatch):
+    run = statements_run(monkeypatch)
+    with store.transaction():
+        store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
+        with store.transaction():
+            store.replace_splits("NKE", [Split(date(2024, 12, 24), 2.0)])
+    assert [sql for sql in run if sql in ("BEGIN", "COMMIT", "VACUUM")] == ["BEGIN", "COMMIT", "VACUUM"]
+
+
+def test_a_transaction_that_wrote_nothing_does_not_compact(store, monkeypatch):
+    store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
+    run = statements_run(monkeypatch)
+    with store.transaction():
+        store.rows("price")
+    assert "VACUUM" not in run
+
+
+def test_a_transaction_that_fails_does_not_compact(store, monkeypatch):
+    run = statements_run(monkeypatch)
+    with pytest.raises(RuntimeError), store.transaction():
+        store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
+        raise RuntimeError
+    assert "VACUUM" not in run
+
+
+def test_a_read_only_store_never_compacts(tmp_path, monkeypatch):
+    path = tmp_path / "NKE.sqlite"
+    SqliteStore(path).close()
+    store = SqliteStore.read_only(path)
+    run = statements_run(monkeypatch)
+    with store.transaction():
+        store.rows("price")
+    with pytest.raises(sqlite3.OperationalError), store.transaction():
+        store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
+    store.close()
+    assert "VACUUM" not in run
+
+
+def test_opening_a_new_database_does_not_compact(tmp_path, monkeypatch):
+    run = statements_run(monkeypatch)
+    SqliteStore(tmp_path / "NKE.sqlite").close()
+    assert "VACUUM" not in run
+
+
+def test_compaction_against_a_busy_database_does_not_raise_and_keeps_the_write(store, monkeypatch, caplog):
+    execute = sqlite_store._Connection.execute
+
+    def busy_when_compacting(connection, sql, parameters=()):
+        if sql == "VACUUM":
+            raise DatabaseBusy()
+        return execute(connection, sql, parameters)
+
+    monkeypatch.setattr(sqlite_store._Connection, "execute", busy_when_compacting)
+    with caplog.at_level(logging.WARNING):
+        store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
+    assert "another operation is writing" in caplog.text
+    assert store.rows("price", "NKE") == [{"ticker": "NKE", "as_of": "2026-11-18", "close": 70.0, "source": "yahoo"}]
+
+
+def test_compaction_that_fails_does_not_raise_and_keeps_the_write(store, monkeypatch, caplog):
+    execute = sqlite_store._Connection.execute
+
+    def full_disk(connection, sql, parameters=()):
+        if sql == "VACUUM":
+            raise sqlite3.OperationalError("database or disk is full")
+        return execute(connection, sql, parameters)
+
+    monkeypatch.setattr(sqlite_store._Connection, "execute", full_disk)
+    with caplog.at_level(logging.WARNING):
+        store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
+    assert "database or disk is full" in caplog.text
+    assert store.rows("price", "NKE") == [{"ticker": "NKE", "as_of": "2026-11-18", "close": 70.0, "source": "yahoo"}]
 
 
 def written_with_version(path: Path, version: int) -> Path:
@@ -569,29 +654,6 @@ def test_a_write_to_a_locked_database_raises_database_busy(short_lock_timeout, s
     with a_writer_holding_the_lock(tmp_path / "NKE.sqlite"), pytest.raises(DatabaseBusy):
         store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
     assert store.rows("price") == []
-
-
-def test_compaction_against_a_held_lock_does_not_raise_and_keeps_the_write(short_lock_timeout, store, tmp_path):
-    store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
-    with a_writer_holding_the_lock(tmp_path / "NKE.sqlite"):
-        store.compact()
-    assert store.rows("price", "NKE") == [{"ticker": "NKE", "as_of": "2026-11-18", "close": 70.0, "source": "yahoo"}]
-
-
-def test_compaction_that_fails_does_not_raise_and_keeps_the_write(store, monkeypatch, caplog):
-    store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
-    execute = sqlite_store._Connection.execute
-
-    def full_disk(connection, sql, parameters=()):
-        if sql == "VACUUM":
-            raise sqlite3.OperationalError("database or disk is full")
-        return execute(connection, sql, parameters)
-
-    monkeypatch.setattr(sqlite_store._Connection, "execute", full_disk)
-    with caplog.at_level(logging.WARNING):
-        store.compact()
-    assert "database or disk is full" in caplog.text
-    assert store.rows("price", "NKE") == [{"ticker": "NKE", "as_of": "2026-11-18", "close": 70.0, "source": "yahoo"}]
 
 
 def a_text_file(path: Path) -> None:

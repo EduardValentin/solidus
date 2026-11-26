@@ -46,7 +46,6 @@ def save_web_document(context: ServiceContext, *, subject: str, ticker: str, url
             with store.transaction():
                 store.add_document(ticker, WEB_KIND, "", None, stored_path, url=page.url, saved_at=context.now())
                 context.files.save(stored_path, text)
-            store.compact()
     except (SchemaMismatch, DatabaseBusy, OSError) as error:
         return _refused(str(error))
     return {"saved": True, "reason": None, "path": stored_path, "words": words}

@@ -209,7 +209,6 @@ def write_derived(
             if save_breakdown is not None:
                 store.add_breakdown(ticker, save_breakdown)
             _write(store, derived, "subject" if ticker == subject else "peer", context.now())
-        store.compact()
 
 
 def _derive_or_fail(

@@ -114,7 +114,6 @@ def _store(context: ServiceContext, subject: str, ticker: str, collected: _Colle
             store.replace_insider_transactions(ticker, collected.transactions)
             for document in collected.documents:
                 context.files.save(document.path, document.content)
-        store.compact()
 
 
 def _years_before(day: date, years: int) -> date:

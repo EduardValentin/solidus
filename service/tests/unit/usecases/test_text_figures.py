@@ -616,13 +616,13 @@ def test_the_file_is_compact_after_the_write(context_with_document):
 
 def test_a_stored_figure_is_reported_stored_when_compaction_is_busy(context_with_document, short_lock_timeout,
                                                                     monkeypatch):
-    compact = SqliteStore.compact
+    compact = SqliteStore._compact
 
     def compact_while_locked(store):
         with a_writer_holding_the_lock(context_with_document.database_path("NKE")):
             compact(store)
 
-    monkeypatch.setattr(SqliteStore, "compact", compact_while_locked)
+    monkeypatch.setattr(SqliteStore, "_compact", compact_while_locked)
     assert record(context_with_document)["stored"] is True
     assert [row["value"] for row in stored_figures(context_with_document)] == [12.5e9]
 
