@@ -1,4 +1,5 @@
 import shutil
+from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -16,6 +17,7 @@ from research_data.parse.xbrl_instance import parse_instance
 from research_data.parse.xbrl_linkbases import parse_calculation, parse_label_roles, parse_labels, parse_presentation
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.context import ServiceContext
+from research_data.usecases.prices import collect_price
 
 MINI = Path(__file__).parent.parent / "fixtures" / "xbrl" / "mini"
 
@@ -218,6 +220,29 @@ def context_nike() -> ServiceContext:
 def collected_mini(context_mini) -> ServiceContext:
     collect_company(context_mini, subject="MINI", ticker="MINI")
     return context_mini
+
+
+@pytest.fixture
+def priced_mini(collected_mini) -> ServiceContext:
+    collect_price(collected_mini, subject="MINI", ticker="MINI")
+    return collected_mini
+
+
+@pytest.fixture
+def projectable_mini(priced_mini) -> ServiceContext:
+    """MINI reports no share count, so give its latest year 40 million diluted shares and the earnings per share."""
+    with closing(priced_mini.store("MINI")) as store:
+        values = store.line_item_values("MINI")
+        latest = max(row.fiscal_year for row in values if row.period_type == "FY")
+        store.replace_values("MINI", [
+            replace(row, value=40.0, status="resolved")
+            if (row.line_item, row.period_type, row.fiscal_year) == ("diluted_shares", "FY", latest) else row
+            for row in values])
+        store.replace_metrics("MINI", [
+            replace(row, value=3.0)
+            if (row.metric, row.period_type, row.fiscal_year) == ("eps", "FY", latest) else row
+            for row in store.metrics("MINI")])
+    return priced_mini
 
 
 @pytest.fixture
