@@ -9,8 +9,9 @@ ALLOWED = {
     "fetch": {"domain", "fetch"},
     "parse": {"domain", "parse"},
     "aggregate": {"domain", "aggregate"},
+    "reports": {"domain", "aggregate", "reports"},
     "store": {"domain", "store"},
-    "usecases": {"domain", "parse", "aggregate", "usecases"},
+    "usecases": {"domain", "parse", "aggregate", "reports", "usecases"},
     "interfaces": {"usecases", "domain", "interfaces"},
 }
 PORTS = "research_data.usecases.ports"
@@ -112,6 +113,24 @@ def test_every_disk_import_form_is_seen():
 def test_the_fetch_and_store_layers_name_the_ports_module_and_nothing_else_of_the_use_cases():
     assert MODULES_ALLOWED_TO["fetch"] == {PORTS}
     assert MODULES_ALLOWED_TO["store"] == {PORTS}
+
+
+def test_report_tables_and_citations_live_in_the_reports_package():
+    assert (PACKAGE / "reports" / "tables").is_dir()
+    assert (PACKAGE / "reports" / "citations.py").is_file()
+    assert not (PACKAGE / "aggregate" / "tables").exists()
+    assert not (PACKAGE / "aggregate" / "citations.py").exists()
+
+
+def test_an_import_from_aggregate_into_reports_is_a_break():
+    source = "from research_data.reports.tables.model import Figure\nfrom research_data.domain.records import Period\n"
+    found = [module for module, _ in _imports(source, "research_data.aggregate") if _breaks("aggregate", module)]
+    assert found == ["research_data.reports.tables.model"]
+
+
+def test_an_import_from_reports_into_aggregate_is_not_a_break():
+    source = "from research_data.aggregate.annual import fiscal_year_of\n"
+    assert [module for module, _ in _imports(source, "research_data.reports") if _breaks("reports", module)] == []
 
 
 def test_every_import_form_is_seen():

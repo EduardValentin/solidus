@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 
-from research_data.aggregate.tables.company import date_text
-from research_data.aggregate.tables.model import BuiltTable, Cell, figure_cell
+from research_data.reports.tables.company import date_text
+from research_data.reports.tables.model import BuiltTable, Cell, figure_cell
 from research_data.domain.records import InsiderTransaction
 
 COLUMNS = ("Person", "Role", "Shares bought on the open market", "Average price paid",

@@ -1,6 +1,6 @@
 from collections.abc import Collection, Sequence
 
-from research_data.aggregate.tables.model import BuiltTable, Cell, figure_cell
+from research_data.reports.tables.model import BuiltTable, Cell, figure_cell
 from research_data.domain.records import BreakdownFigure
 
 

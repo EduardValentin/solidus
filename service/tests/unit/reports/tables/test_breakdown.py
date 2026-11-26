@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from research_data.aggregate.tables.breakdown import revenue_breakdown
+from research_data.reports.tables.breakdown import revenue_breakdown
 from research_data.domain.records import BreakdownFigure
 
 MILLION = 1_000_000.0

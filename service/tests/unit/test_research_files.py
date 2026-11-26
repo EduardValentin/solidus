@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from mcp import Client
 
-from research_data.aggregate.tables.catalogue import TABLE_NAMES
+from research_data.reports.tables.catalogue import TABLE_NAMES
 from research_data.interfaces.mcp_server import build_server
 from research_data.usecases.report_tables import (
     AMBIGUOUS_SCALE, IN_A_STALE_TABLE, NOT_PLACED, OUT_OF_DATE, UNIT_IN_HEADING, UNREADABLE_SCALE, UNSUPPORTED)

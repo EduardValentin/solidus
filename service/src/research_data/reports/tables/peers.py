@@ -2,11 +2,11 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from research_data.aggregate.tables.company import (
+from research_data.reports.tables.company import (
     METRIC_PREFIX, CompanyData, date_text, line_cell, zero_counted_notes,
 )
-from research_data.aggregate.tables.model import BuiltTable, Cell, figure_cell
-from research_data.aggregate.tables.names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS
+from research_data.reports.tables.model import BuiltTable, Cell, figure_cell
+from research_data.reports.tables.names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS
 from research_data.domain.line_items import REGISTRY
 
 FURTHEST_PAIRING_DAYS = 200

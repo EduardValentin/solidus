@@ -1,14 +1,14 @@
 from contextlib import closing
 from pathlib import PurePosixPath
 
-from research_data.aggregate.citations import (
+from research_data.reports.citations import (
     AMBIGUOUS, UNMARKED, UNREADABLE, CitedFigure, cited_figures, supports,
 )
 from research_data.aggregate.claims import ANNUAL
-from research_data.aggregate.tables.catalogue import QUARTER_TABLE, TABLE_NAMES, ReportData, build_table
-from research_data.aggregate.tables.company import CompanyData
-from research_data.aggregate.tables.model import BuiltTable, Figure, render
-from research_data.aggregate.tables.placement import markers, outside_tables, with_tables
+from research_data.reports.tables.catalogue import QUARTER_TABLE, TABLE_NAMES, ReportData, build_table
+from research_data.reports.tables.company import CompanyData
+from research_data.reports.tables.model import BuiltTable, Figure, render
+from research_data.reports.tables.placement import markers, outside_tables, with_tables
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import CollectedCompany, FiledRow
 from research_data.domain.tickers import ticker_symbol

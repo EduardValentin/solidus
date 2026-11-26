@@ -5,8 +5,8 @@ from datetime import date
 
 from research_data.aggregate.growth import GROWTH_FIGURES
 from research_data.aggregate.shares import is_split_restatement
-from research_data.aggregate.tables.model import BuiltTable, Cell, figure_cell
-from research_data.aggregate.tables.names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS
+from research_data.reports.tables.model import BuiltTable, Cell, figure_cell
+from research_data.reports.tables.names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS
 from research_data.domain.expressions import concepts, parse
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import LineItemValue, MetricValue

@@ -3,8 +3,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from research_data.aggregate.tables.catalogue import TABLE_NAMES, UnknownReportTable
-from research_data.aggregate.tables.presented import statement_as_presented
+from research_data.reports.tables.catalogue import TABLE_NAMES, UnknownReportTable
+from research_data.reports.tables.presented import statement_as_presented
 from research_data.domain.records import Breakdown, BreakdownMember, Company, TextFigure
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.read import read_data

@@ -1,4 +1,4 @@
-from research_data.aggregate.tables.placement import Marker, markers, outside_tables, with_tables
+from research_data.reports.tables.placement import Marker, markers, outside_tables, with_tables
 
 TABLE = "| a | b |\n| - | - |\n| 1 | 2 |"
 

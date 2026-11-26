@@ -2,8 +2,8 @@ from datetime import date
 
 import pytest
 
-from research_data.aggregate.tables.catalogue import TABLE_NAMES, ReportData, UnknownReportTable, build_table
-from research_data.aggregate.tables.company import CompanyData
+from research_data.reports.tables.catalogue import TABLE_NAMES, ReportData, UnknownReportTable, build_table
+from research_data.reports.tables.company import CompanyData
 from research_data.domain.records import (
     BreakdownFigure, FiledRow, InsiderTransaction, LineItemValue, MetricValue, Period,
 )
