@@ -8,7 +8,10 @@ from research_data.reports.tables.model import BuiltTable
 from research_data.reports.tables.peers import peer_growth, peer_margins, peer_returns
 from research_data.reports.tables.people import insider_transactions
 from research_data.reports.tables.presented import statement_as_presented
-from research_data.domain.records import BreakdownFigure, FiledRow, InsiderTransaction
+from research_data.reports.tables.projections import (
+    CASE_USAGE, projection_assumptions, projection_case, projection_summary,
+)
+from research_data.domain.records import BreakdownFigure, FiledRow, InsiderTransaction, ProjectionCase
 
 
 @dataclass(frozen=True)
@@ -19,6 +22,7 @@ class ReportData:
     breakdown_figures: Sequence[BreakdownFigure]
     stored_breakdowns: Collection[str]
     insider_transactions: Sequence[InsiderTransaction]
+    projections: Sequence[ProjectionCase] = ()
 
 
 class UnknownReportTable(ValueError):
@@ -26,6 +30,7 @@ class UnknownReportTable(ValueError):
 
 
 QUARTER_TABLE = "quarter_results"
+PROJECTION_CASE_TABLE = "projection_case"
 
 
 def _presented(statement: str) -> Callable[[ReportData], BuiltTable]:
@@ -57,6 +62,26 @@ _BUILDERS: dict[str, Callable[[ReportData], BuiltTable]] = {
     "peer_growth": lambda data: peer_growth(data.subject, data.peers),
     "peer_margins": lambda data: peer_margins(data.subject, data.peers),
     "peer_returns": lambda data: peer_returns(data.subject, data.peers),
+    "projection_assumptions": lambda data: projection_assumptions(data.projections, data.subject.ticker),
+    "projection_summary": lambda data: projection_summary(data.projections, data.subject.ticker),
+}
+
+
+@dataclass(frozen=True)
+class ArgumentTable:
+    build: Callable[[ReportData, str], BuiltTable]
+    missing: str
+    extra: str
+
+
+_ARGUMENT_BUILDERS: dict[str, ArgumentTable] = {
+    QUARTER_TABLE: ArgumentTable(
+        lambda data, quarter: company.quarter_results(data.subject, quarter),
+        f"{QUARTER_TABLE} needs a quarter, such as {QUARTER_TABLE} FY2026Q2",
+        f"{QUARTER_TABLE} takes one argument, a quarter such as FY2026Q2",
+    ),
+    PROJECTION_CASE_TABLE: ArgumentTable(
+        lambda data, case: projection_case(data.projections, case, data.subject.ticker), CASE_USAGE, CASE_USAGE),
 }
 
 TABLE_NAMES: tuple[str, ...] = (
@@ -65,6 +90,7 @@ TABLE_NAMES: tuple[str, ...] = (
     "unresolved_line_items", "revenue_by_segment", "revenue_by_region", "revenue_by_product",
     "revenue_by_channel", "cash_spent", "insider_transactions", "quarterly_results", QUARTER_TABLE,
     "peer_growth", "peer_margins", "peer_returns",
+    "projection_assumptions", PROJECTION_CASE_TABLE, "projection_summary",
 )
 
 
@@ -73,12 +99,13 @@ def build_table(spec: str, data: ReportData) -> BuiltTable:
     if name not in TABLE_NAMES:
         raise UnknownReportTable(
             f"{name or 'an empty name'} is not a report table; use one of {', '.join(TABLE_NAMES)}")
-    if name == QUARTER_TABLE:
+    if name in _ARGUMENT_BUILDERS:
+        takes = _ARGUMENT_BUILDERS[name]
         if not arguments:
-            raise ValueError(f"{QUARTER_TABLE} needs a quarter, such as {QUARTER_TABLE} FY2026Q2")
+            raise ValueError(takes.missing)
         if len(arguments) > 1:
-            raise ValueError(f"{QUARTER_TABLE} takes one argument, a quarter such as FY2026Q2")
-        return company.quarter_results(data.subject, arguments[0])
+            raise ValueError(takes.extra)
+        return takes.build(data, arguments[0])
     if arguments:
         raise ValueError(f"{name} takes no argument")
     return _BUILDERS[name](data)
