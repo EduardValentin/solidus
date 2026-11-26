@@ -75,8 +75,8 @@ _SOURCES = {
     "filings": ("filing", ("ticker", "filed", "accession")),
     "facts": ("fact", ("ticker", "concept", "period_end", "filed", "period_start", "unit", "accession", "value")),
     "splits": ("split", ("ticker", "date")),
-    "projections": ("projections", ("ticker", "scenario")),
-    "projection_years": ("projection_years", ("ticker", "scenario", "year_offset")),
+    "projections": ("projection_case", ("ticker", "scenario")),
+    "projection_years": ("projection_year", ("ticker", "scenario", "year_offset")),
 }
 TABLES = tuple(_SOURCES)
 VALUE_VIEWS = ("income_statement", "balance_sheet", "cash_flow", "quarters")
@@ -588,21 +588,21 @@ class SqliteStore:
     def replace_projection_case(self, ticker: str, case: ProjectionCase) -> None:
         assumptions = case.assumptions
         with self.transaction():
-            for table in ("projections", "projection_years"):
+            for table in ("projection_case", "projection_year"):
                 self._connection.execute(
                     f"DELETE FROM {table} WHERE ticker = ? AND scenario = ?", (ticker, case.case))
             self._connection.execute(
-                _insert("projections", ("ticker", "scenario", "stage", *ASSUMPTION_COLUMNS, "base_fiscal_year",
-                                        "price", "price_as_of", "dividends_per_share_total", "share_price_year5",
-                                        "yearly_return_pct", "computed_at")),
+                _insert("projection_case", ("ticker", "scenario", "stage", *ASSUMPTION_COLUMNS, "base_fiscal_year",
+                                           "price", "price_as_of", "dividends_per_share_total", "share_price_year5",
+                                           "yearly_return_pct", "computed_at")),
                 (ticker, case.case, case.stage, *(getattr(assumptions, name) for name in ASSUMPTION_COLUMNS),
                  case.base.year.fiscal_year, case.base.price, _iso(case.base.price_as_of),
                  case.dividends_per_share_total, case.share_price_year5, case.yearly_return_pct,
                  case.computed_at.isoformat()))
             self._connection.executemany(
-                _insert("projection_years", ("ticker", "scenario", "year_offset", "fiscal_year", "revenue",
-                                             "diluted_shares", "revenue_growth_pct", "net_margin_pct", "net_income",
-                                             "fcf_margin_pct", "fcf", "eps", "dividend_per_share")),
+                _insert("projection_year", ("ticker", "scenario", "year_offset", "fiscal_year", "revenue",
+                                              "diluted_shares", "revenue_growth_pct", "net_margin_pct", "net_income",
+                                              "fcf_margin_pct", "fcf", "eps", "dividend_per_share")),
                 [_projection_year_row(ticker, case.case, year_offset=offset, year=year)
                  for offset, year in enumerate((case.base.year, *case.years))])
 

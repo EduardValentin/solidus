@@ -190,7 +190,7 @@ CREATE TABLE IF NOT EXISTS split (
     ratio REAL NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS projections (
+CREATE TABLE IF NOT EXISTS projection_case (
     ticker TEXT NOT NULL,
     scenario TEXT NOT NULL,
     stage TEXT NOT NULL,
@@ -213,7 +213,7 @@ CREATE TABLE IF NOT EXISTS projections (
     computed_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS projection_years (
+CREATE TABLE IF NOT EXISTS projection_year (
     ticker TEXT NOT NULL,
     scenario TEXT NOT NULL,
     year_offset INTEGER NOT NULL,
@@ -247,11 +247,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS breakdown_figure_key
 CREATE UNIQUE INDEX IF NOT EXISTS check_result_key
     ON check_result (ticker, name, COALESCE(fiscal_year, 0));
 
-CREATE UNIQUE INDEX IF NOT EXISTS projection_key
-    ON projections (ticker, scenario);
+CREATE UNIQUE INDEX IF NOT EXISTS projection_case_key
+    ON projection_case (ticker, scenario);
 
 CREATE UNIQUE INDEX IF NOT EXISTS projection_year_key
-    ON projection_years (ticker, scenario, year_offset);
+    ON projection_year (ticker, scenario, year_offset);
 
 CREATE VIEW IF NOT EXISTS income_statement AS
     SELECT * FROM line_item_value WHERE period_type = 'FY' AND statement = 'income';

@@ -867,8 +867,8 @@ def test_companies_come_back_with_their_role_and_collection_time(store):
 
 def make_it_a_version_2_database(path: Path) -> None:
     with closing(sqlite3.connect(path, isolation_level=None)) as connection:
-        connection.execute("DROP TABLE projections")
-        connection.execute("DROP TABLE projection_years")
+        connection.execute("DROP TABLE projection_case")
+        connection.execute("DROP TABLE projection_year")
         connection.execute("UPDATE schema_version SET version = 2")
 
 
@@ -907,3 +907,15 @@ def test_a_read_only_open_at_the_current_version_succeeds_while_a_writer_holds_t
         assert [row["ticker"] for row in store.rows("companies")] == ["LULU", "NKE"]
         store.close()
         writer.execute("ROLLBACK")
+
+
+@pytest.mark.parametrize("open_store", [SqliteStore, SqliteStore.read_only], ids=["writable", "read-only"])
+def test_a_migrated_database_has_the_two_singular_projection_tables_and_their_indexes(tmp_path, open_store):
+    path = tmp_path / "NKE.sqlite"
+    file_bytes_after_writing(path)
+    make_it_a_version_2_database(path)
+    open_store(path).close()
+    with closing(sqlite3.connect(path)) as connection:
+        names = {name for (name,) in connection.execute(
+            "SELECT name FROM sqlite_master WHERE name LIKE 'projection%'")}
+    assert names == {"projection_case", "projection_year", "projection_case_key", "projection_year_key"}
