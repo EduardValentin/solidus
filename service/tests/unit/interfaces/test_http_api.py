@@ -23,6 +23,7 @@ from research_data.interfaces.mcp_server import build_server
 from research_data.interfaces.serial import use_case_lock
 from research_data.store.sqlite_store import SCHEMA_VERSION
 from research_data.usecases import prices, read
+from research_data.usecases.projections import ASSUMPTION_NAMES
 from research_data.usecases.context_operations import ContextOperations
 from research_data.usecases.operations import DEFAULT_ROWS
 from research_data.usecases.errors import DatabaseBusy, SchemaMismatch, UnknownTable
@@ -50,10 +51,12 @@ ROUTES = {
     ("post", "/subjects/{subject}/reports/check"),
     ("post", "/subjects/{subject}/companies/{ticker}/web-documents"),
     ("post", "/index"),
+    ("put", "/subjects/{subject}/projections/{case}"),
 }
 REPORT = "tickers/MINI/financials.md"
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
+ASSUMPTIONS = {name: 5 for name in ASSUMPTION_NAMES}
 NORTH_SOUTH = [{"name": "North", "tags": ["mini:NorthMember"]}, {"name": "South", "tags": ["mini:SouthMember"]}]
 
 
@@ -340,7 +343,7 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
     bodies = [operation["requestBody"]["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]
               for operations in document["paths"].values() for operation in operations.values()
               if "requestBody" in operation]
-    assert len(bodies) == 7
+    assert len(bodies) == 8
     for body in bodies:
         for field, schema in document["components"]["schemas"][body]["properties"].items():
             assert schema.get("description", "").strip(), f"{body}.{field}"
@@ -654,6 +657,9 @@ STUB_ROUTES = [
     ("post", f"{COMPANY}/web-documents", {"json": {"url": WEB_ADDRESS, "name": "call"}}, "save_web_document",
      {**STUB_COMPANY, "url": WEB_ADDRESS, "name": "call"}),
     ("post", "/index", {}, "update_index", {}),
+    ("put", "/subjects/MINI/projections/base", {"json": {"stage": "proposed", "assumptions": ASSUMPTIONS}},
+     "compute_projections",
+     {"subject": "MINI", "case": "base", "stage": "proposed", "assumptions": ASSUMPTIONS}),
 ]
 UNLOCKED_OPERATIONS = {"read_statement_as_filed", "read_data"}
 
@@ -723,3 +729,21 @@ def test_calls_run_one_at_a_time(stub_client, operations):
         responses = list(pool.map(lambda _: stub_client.post("/index"), range(6)))
     assert [response.status_code for response in responses] == [200] * 6
     assert max(overlaps) == 1
+
+
+def test_the_projection_route_describes_its_case_stage_and_assumptions(client):
+    document = client.get("/openapi.json").json()
+    operation = document["paths"]["/subjects/{subject}/projections/{case}"]["put"]
+    case = next(entry for entry in operation["parameters"] if entry["name"] == "case")
+    assert "bull" in case["description"] and "base" in case["description"] and "bear" in case["description"]
+    body = document["components"]["schemas"]["ProjectionProposal"]
+    assert "proposed" in body["properties"]["stage"]["description"]
+    assumptions = body["properties"]["assumptions"]
+    assert set(assumptions["properties"]) == set(ASSUMPTION_NAMES) and assumptions["additionalProperties"] is False
+    assert "stores nothing" in operation["description"]
+
+
+def test_a_refused_projection_is_answered_200_with_its_reasons(client):
+    response = client.put("/subjects/MINI/projections/base", json={"stage": "proposed", "assumptions": {}})
+    assert response.status_code == 200
+    assert response.json()["accepted"] is False and "pe_year5 is missing" in response.json()["reasons"]

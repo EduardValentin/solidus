@@ -126,6 +126,17 @@ def build_server(operations: ResearchOperations) -> MCPServer:
             subject=subject, ticker=ticker, name=name, members=members,
             fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to))
 
+    @register(descriptions.COMPUTE_PROJECTIONS)
+    def compute_projections(
+        subject: Subject,
+        case: Annotated[str, Field(description=descriptions.PROJECTION_CASE)],
+        stage: Annotated[str, Field(description=descriptions.PROJECTION_STAGE)],
+        assumptions: Annotated[Any, WithJsonSchema(descriptions.PROJECTION_ASSUMPTIONS_SCHEMA),
+                               Field(description=descriptions.PROJECTION_ASSUMPTIONS)],
+    ) -> Result:
+        return _answer("compute_projections", lambda: operations.compute_projections(
+            subject=subject, case=case, stage=stage, assumptions=assumptions))
+
     @register(descriptions.READ_TABLE)
     def read_table(subject: Subject, table: Annotated[str, Field(description=descriptions.REPORT_TABLE)]) -> Result:
         return _answer("read_table", lambda: operations.read_table(subject=subject, table=table))

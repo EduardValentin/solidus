@@ -1,7 +1,7 @@
 from contextlib import closing
 from dataclasses import dataclass
 
-from research_data.aggregate.projections import project, read_assumptions
+from research_data.aggregate.projections import ASSUMPTION_NAMES, project, read_assumptions
 from research_data.domain.records import (
     PROJECTION_CASES,
     PROJECTION_STAGES,

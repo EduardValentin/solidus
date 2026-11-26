@@ -18,6 +18,7 @@ from research_data.store.sqlite_store import SCHEMA_VERSION, TABLES
 from research_data.usecases import prices, read
 from research_data.usecases.context_operations import ContextOperations
 from research_data.usecases.declarations import declare_not_reported
+from research_data.usecases.projections import ASSUMPTION_NAMES
 from research_data.usecases.operations import DEFAULT_ROWS
 from research_data.usecases.errors import DatabaseBusy, SchemaMismatch, UnknownTable
 from research_data.usecases.ports import WebPage
@@ -28,10 +29,12 @@ DOCUMENT = "tickers/MINI/.raw/documents/MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
 TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statement_as_filed",
          "propose_mapping", "declare_not_reported", "record_text_figure", "read_data",
-         "propose_breakdown", "read_table", "place_tables", "check_report", "save_web_document", "update_index"}
+         "propose_breakdown", "read_table", "place_tables", "check_report", "save_web_document", "update_index",
+         "compute_projections"}
 REPORT = "tickers/MINI/financials.md"
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
+ASSUMPTIONS = {name: 5 for name in ASSUMPTION_NAMES}
 NORTH_SOUTH = [{"name": "North", "tags": ["mini:NorthMember"]}, {"name": "South", "tags": ["mini:SouthMember"]}]
 
 
@@ -69,9 +72,9 @@ def write_report(context, prose="Operating margin was 71.3%."):
 
 
 @pytest.mark.anyio
-async def test_the_server_offers_fourteen_tools(mini_context):
+async def test_the_server_offers_fifteen_tools(mini_context):
     names = await tool_names(build_server(ContextOperations(mini_context)))
-    assert names == TOOLS and len(names) == 14
+    assert names == TOOLS and len(names) == 15
 
 
 @pytest.mark.anyio
@@ -435,6 +438,8 @@ STUB_TOOLS = [
     ("save_web_document", {**STUB_COMPANY, "url": WEB_ADDRESS, "name": "call"},
      {**STUB_COMPANY, "url": WEB_ADDRESS, "name": "call"}),
     ("update_index", {}, {}),
+    ("compute_projections", {"subject": "MINI", "case": "base", "stage": "proposed", "assumptions": ASSUMPTIONS},
+     {"subject": "MINI", "case": "base", "stage": "proposed", "assumptions": ASSUMPTIONS}),
 ]
 
 
@@ -487,3 +492,28 @@ async def test_the_lock_is_held_during_every_operation(operations, tool, argumen
     operations.while_running = lambda name: held.append((name, use_case_lock.locked()))
     await call_raw(operations, tool, arguments)
     assert held == [(tool, True)]
+
+
+@pytest.mark.anyio
+async def test_compute_projections_lists_its_ten_required_assumptions(context_mini):
+    async with Client(build_server(ContextOperations(context_mini))) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+    tool = tools["compute_projections"]
+    assumptions = tool.input_schema["properties"]["assumptions"]
+    assert set(assumptions["properties"]) == set(ASSUMPTION_NAMES) and len(ASSUMPTION_NAMES) == 10
+    assert set(assumptions["required"]) == set(ASSUMPTION_NAMES) and assumptions["additionalProperties"] is False
+    assert all(entry["type"] == "number" and entry["description"] for entry in assumptions["properties"].values())
+    assert set(tool.input_schema["required"]) == {"subject", "case", "stage", "assumptions"}
+    assert "stores nothing" in tool.description and "latest fiscal year" in tool.description
+
+
+@pytest.mark.anyio
+async def test_the_table_descriptions_name_the_projection_tables(context_mini):
+    async with Client(build_server(ContextOperations(context_mini))) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+    read_data = tools["read_data"].input_schema["properties"]["table"]["description"]
+    assert "projections:" in read_data and "projection_years:" in read_data
+    table = tools["read_table"].input_schema["properties"]["table"]["description"]
+    for name in ("projection_assumptions", "projection_case", "projection_summary"):
+        assert name in table
+    assert "projection_case also takes a case" in table and "compute_projections" in table
