@@ -15,10 +15,24 @@ REPO = Path(__file__).parents[3]
 SKILLS = REPO / ".agents" / "skills"
 AGENTS = REPO / ".claude" / "agents"
 RESEARCH_SKILL = SKILLS / "stock-research"
+VERDICT_SKILL = SKILLS / "stock-verdict"
+SKILL_FOLDERS = (RESEARCH_SKILL, VERDICT_SKILL)
 WORD_LIMIT = 600
 TOOL_PREFIX = "mcp__research-data__"
-AGENT_NAMES = {"data-collector", "business-analyst", "management-analyst", "financial-analyst", "competitor-analyst",
-               "call-analyst", "call-trend-analyst", "prose-reviewer", "fact-checker", "question-consolidator"}
+RESEARCH_AGENTS = {"data-collector", "business-analyst", "management-analyst", "financial-analyst", "competitor-analyst",
+                   "call-analyst", "call-trend-analyst", "prose-reviewer", "fact-checker", "question-consolidator"}
+VERDICT_AGENTS = {"projection-analyst", "verdict-analyst", "prose-reviewer", "fact-checker"}
+AGENT_NAMES = RESEARCH_AGENTS | VERDICT_AGENTS
+NEW_AGENTS = VERDICT_AGENTS - RESEARCH_AGENTS
+VERDICT_PRINCIPLES = (
+    "We focus on fundamentals, not on short-term events.",
+    "We do not gamble. We invest based on company fundamentals.",
+    "Company fundamentals are the only thing that matters in the investing decision.",
+    "The management team is as important as the fundamentals. A good company with a bad management team is uninvestable.",
+    "We make no assumptions from technicals or price. Assumptions and judgments rest on long-term fundamentals, "
+    "management competence and business facts.")
+EXCLUDED_BY_THE_ANTI_GOALS = ("position size", "sell trigger", "watch list", "buy zone", "margin of safety",
+                              "conviction", "consensus", "reverse DCF", "probability")
 ALLOWED_BUILT_IN_TOOLS = {"Read", "Write", "Edit", "Grep", "Glob", "WebSearch"}
 WEB_SEARCHERS = {"business-analyst", "management-analyst", "competitor-analyst", "call-analyst"}
 REMOVED = ("scripts/stock-research", "THESIS.md", "swor.md", "valuation.md", "market-expectations", "run_phase",
@@ -31,6 +45,7 @@ MARKDOWN_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
 QUOTED_IN_INSTRUCTION = re.compile(r"`([^`]+)`|\"([^\"]+)\"")
 FINDINGS = (NOT_PLACED, OUT_OF_DATE, UNSUPPORTED, UNREADABLE_SCALE, AMBIGUOUS_SCALE, UNIT_IN_HEADING, IN_A_STALE_TABLE)
 REFERENCE_MENTION = re.compile(r"\breferences/[\w.-]+\.md\b")
+FULL_PATH_MENTION = re.compile(r"\.agents/skills/[\w./-]+\.md\b")
 
 
 def front_matter(path) -> dict:
@@ -101,6 +116,29 @@ def web_fetchers(directory) -> list[str]:
     return [path.name for path in agent_files(directory) if "WebFetch" in tools_of(path)]
 
 
+def reference_files() -> list[Path]:
+    return markdown_files(*(skill / "references" for skill in SKILL_FOLDERS))
+
+
+def folders_a_pointer_may_resolve_in(path: Path) -> list[Path]:
+    own = [skill for skill in SKILL_FOLDERS if skill in path.parents]
+    return [path.parent, *(own or SKILL_FOLDERS), REPO]
+
+
+def pointers_of(text: str) -> set[str]:
+    return (set(MARKDOWN_LINK.findall(text)) | set(FULL_PATH_MENTION.findall(text))
+            | set(REFERENCE_MENTION.findall(FULL_PATH_MENTION.sub("", text))))
+
+
+def collapsed(text: str) -> str:
+    return " ".join(text.split())
+
+
+def anti_goal_words_in(path: Path) -> list[str]:
+    text = path.read_text().lower()
+    return [word for word in EXCLUDED_BY_THE_ANTI_GOALS if word.lower() in text]
+
+
 def relative(path: Path) -> str:
     return str(path.relative_to(REPO))
 
@@ -130,10 +168,10 @@ def test_every_skill_agent_and_reference_file_is_at_most_600_words():
     assert not too_long, f"files over {WORD_LIMIT} words: {too_long}"
 
 
-def test_the_ten_agents_exist_and_are_named_after_their_files():
+def test_the_twelve_agents_exist_and_are_named_after_their_files():
     present = {path.stem for path in agent_files()}
     problems = [f".claude/agents/{name}.md is missing" for name in sorted(AGENT_NAMES - present)]
-    problems += [f"{relative(path)} is not one of the ten agents" for path in agent_files()
+    problems += [f"{relative(path)} is not one of the twelve agents" for path in agent_files()
                  if path.stem not in AGENT_NAMES]
     for path in agent_files():
         fields = front_matter(path)
@@ -164,7 +202,7 @@ def test_only_the_named_agents_may_search_the_web():
 
 def test_every_table_a_reference_file_names_can_be_built():
     unknown = {}
-    for path in markdown_files(RESEARCH_SKILL / "references"):
+    for path in reference_files():
         text = path.read_text()
         names = set(TABLE_MARKER.findall(text)) | set(TABLE_LISTING.findall(text))
         missing = sorted(names - set(TABLE_NAMES))
@@ -177,28 +215,68 @@ def test_every_file_the_skill_or_an_agent_points_to_exists():
     broken = {}
     for path in markdown_files(SKILLS, AGENTS):
         text = path.read_text()
-        targets = set(MARKDOWN_LINK.findall(text)) | set(REFERENCE_MENTION.findall(text))
-        missing = sorted(target for target in targets
-                         if not (path.parent / target).exists() and not (RESEARCH_SKILL / target).exists())
+        folders = folders_a_pointer_may_resolve_in(path)
+        missing = sorted(target for target in pointers_of(text)
+                         if not any((folder / target).exists() for folder in folders))
         if missing:
             broken[relative(path)] = missing
     assert not broken, f"files that do not exist: {broken}"
 
 
-def test_every_agent_a_reference_file_names_is_one_of_the_ten():
+def test_every_agent_a_reference_file_names_is_one_of_the_twelve():
     unknown = {}
-    for path in markdown_files(RESEARCH_SKILL / "references"):
+    for path in reference_files():
         named = set(AGENT_LIKE_NAME.findall(path.read_text())) - AGENT_NAMES
         if named:
             unknown[relative(path)] = sorted(named)
     assert not unknown, f"agents that do not exist: {unknown}"
 
 
-def test_every_agent_the_skill_dispatches_exists():
-    skill = RESEARCH_SKILL / "SKILL.md"
-    named = set(AGENT_LIKE_NAME.findall(skill.read_text())) if skill.exists() else set()
-    assert named == AGENT_NAMES, (
-        f"{relative(skill)} does not name {sorted(AGENT_NAMES - named)}; names unknown {sorted(named - AGENT_NAMES)}")
+def test_every_agent_a_skill_dispatches_exists():
+    research, verdict = RESEARCH_SKILL / "SKILL.md", VERDICT_SKILL / "SKILL.md"
+    problems = []
+    for skill, allowed, required in ((research, RESEARCH_AGENTS, RESEARCH_AGENTS), (verdict, VERDICT_AGENTS, NEW_AGENTS)):
+        if not skill.exists():
+            problems.append(f"{relative(skill)} is missing")
+            continue
+        named = set(AGENT_LIKE_NAME.findall(skill.read_text()))
+        if required - named:
+            problems.append(f"{relative(skill)} does not name {sorted(required - named)}")
+        if named - allowed:
+            problems.append(f"{relative(skill)} names unknown {sorted(named - allowed)}")
+    assert not problems, "; ".join(problems)
+
+
+def test_the_verdict_skill_opens_with_the_owners_principles():
+    skill = VERDICT_SKILL / "SKILL.md"
+    assert skill.exists(), f"{relative(skill)} is missing"
+    text = collapsed(skill.read_text())
+    absent = [sentence for sentence in VERDICT_PRINCIPLES if sentence not in text]
+    assert not absent, f"{relative(skill)} lacks the principles: {absent}"
+
+
+def test_no_verdict_file_names_what_the_anti_goals_exclude():
+    found = {relative(path): anti_goal_words_in(path)
+             for path in markdown_files(VERDICT_SKILL, *(AGENTS / f"{name}.md" for name in NEW_AGENTS))
+             if anti_goal_words_in(path)}
+    assert not found, f"words the anti-goals exclude: {found}"
+
+
+def test_the_anti_goal_check_catches_a_word_whatever_its_case(tmp_path):
+    sample = tmp_path / "sample.md"
+    sample.write_text("A Margin of Safety and a clean line.\n")
+    assert anti_goal_words_in(sample) == ["margin of safety"]
+    sample.write_text("A clean line.\n")
+    assert anti_goal_words_in(sample) == []
+
+
+def test_a_pointer_may_cross_to_the_other_skill_only_by_its_full_path(tmp_path):
+    text = "See references/review.md and .agents/skills/stock-research/references/review.md and [x](a/b.md)."
+    assert pointers_of(text) == {"references/review.md", ".agents/skills/stock-research/references/review.md", "a/b.md"}
+    verdict_file = VERDICT_SKILL / "SKILL.md"
+    assert folders_a_pointer_may_resolve_in(verdict_file) == [VERDICT_SKILL, VERDICT_SKILL, REPO]
+    assert RESEARCH_SKILL not in folders_a_pointer_may_resolve_in(verdict_file)
+    assert RESEARCH_SKILL in folders_a_pointer_may_resolve_in(AGENTS / "x.md")
 
 
 def test_the_claude_skill_links_resolve():
