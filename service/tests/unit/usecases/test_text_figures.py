@@ -7,7 +7,8 @@ import pytest
 
 from database_states import a_writer_holding_the_lock, free_pages, leave_free_pages
 from research_data.domain.records import Company
-from research_data.store.sqlite_store import SCHEMA_VERSION, DatabaseBusy, SqliteStore
+from research_data.store.sqlite_store import SCHEMA_VERSION, SqliteStore
+from research_data.usecases.ports import DatabaseBusy
 from research_data.usecases import text_figures
 from research_data.usecases.text_figures import SCALES, record_text_figure
 

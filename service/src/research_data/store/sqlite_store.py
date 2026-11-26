@@ -5,7 +5,7 @@ from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
 from datetime import date, datetime
 from importlib import resources
-from pathlib import Path, PurePath
+from pathlib import Path
 
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import (
@@ -27,6 +27,13 @@ from research_data.domain.records import (
     SegmentFigure,
     Split,
     TextFigure,
+)
+from research_data.usecases.ports import (
+    DatabaseBusy,
+    NotAResearchDatabase,
+    SchemaMismatch,
+    UnknownColumn,
+    UnknownTable,
 )
 
 SCHEMA_VERSION = 2
@@ -61,28 +68,6 @@ _SOURCES = {
     "splits": ("split", ("ticker", "date")),
 }
 TABLES = tuple(_SOURCES)
-
-
-class UnknownTable(ValueError):
-    pass
-
-
-class SchemaMismatch(Exception):
-    pass
-
-
-class NotAResearchDatabase(SchemaMismatch):
-    def __init__(self, path: PurePath) -> None:
-        super().__init__(f"this file is not a readable research database: {path.as_posix()}")
-
-
-class UnknownColumn(ValueError):
-    pass
-
-
-class DatabaseBusy(Exception):
-    def __init__(self) -> None:
-        super().__init__("another operation is writing to this database; try again shortly")
 
 
 @contextmanager

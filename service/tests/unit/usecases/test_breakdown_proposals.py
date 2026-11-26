@@ -4,7 +4,7 @@ import pytest
 
 from database_states import a_writer_holding_the_lock
 from research_data.domain.records import CheckResult
-from research_data.store.sqlite_store import DatabaseBusy
+from research_data.usecases.ports import DatabaseBusy
 from research_data.usecases.breakdowns import BreakdownResult, propose_breakdown
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.read import read_data

@@ -9,7 +9,7 @@ from pydantic import Field, WithJsonSchema
 
 from research_data.interfaces import descriptions
 from research_data.interfaces.serial import use_case_lock
-from research_data.store.sqlite_store import DatabaseBusy, SchemaMismatch
+from research_data.usecases.ports import DatabaseBusy, SchemaMismatch
 from research_data.usecases import collect_company as company
 from research_data.usecases import (
     breakdowns, declarations, documents, index, mappings, prices, read, report_tables, text_figures, web_documents,

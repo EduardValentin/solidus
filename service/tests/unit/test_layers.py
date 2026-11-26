@@ -4,7 +4,6 @@ from pathlib import Path
 import pytest
 
 PACKAGE = Path(__file__).parents[2] / "src" / "research_data"
-STORE_ERRORS = frozenset({"UnknownTable", "UnknownColumn", "SchemaMismatch", "DatabaseBusy"})
 ALLOWED = {
     "domain": {"domain"},
     "fetch": {"domain", "fetch"},
@@ -14,7 +13,8 @@ ALLOWED = {
     "usecases": {"domain", "fetch", "parse", "aggregate", "store", "usecases"},
     "interfaces": {"usecases", "domain", "interfaces"},
 }
-MODULES_ALLOWED_TO = {layer: set() for layer in ALLOWED} | {"fetch": {"research_data.usecases.ports"}}
+PORTS = "research_data.usecases.ports"
+MODULES_ALLOWED_TO = {layer: set() for layer in ALLOWED} | {"fetch": {PORTS}, "store": {PORTS}}
 DISK_MODULES = frozenset({"os", "shutil", "tempfile"})
 DISK_ACCESS_EXEMPT = {"context.py": "builds the database path until the storage interface exists (step 3)"}
 
@@ -43,13 +43,8 @@ def _layer(module: str) -> str:
     return module.split(".")[1]
 
 
-def _breaks(layer: str, module: str, names: tuple[str, ...]) -> bool:
-    target = _layer(module)
-    if target in ALLOWED[layer]:
-        return False
-    if module in MODULES_ALLOWED_TO[layer]:
-        return False
-    return not (layer == "interfaces" and target == "store" and names and set(names) <= STORE_ERRORS)
+def _breaks(layer: str, module: str) -> bool:
+    return _layer(module) not in ALLOWED[layer] and module not in MODULES_ALLOWED_TO[layer]
 
 
 @pytest.mark.parametrize("layer", sorted(ALLOWED))
@@ -57,8 +52,8 @@ def test_each_layer_imports_only_the_layers_below_it(layer):
     breaks = [
         f"{path.relative_to(PACKAGE)} imports {module}"
         for path in sorted((PACKAGE / layer).rglob("*.py"))
-        for module, names in _imports(path.read_text(), _package_of(path))
-        if _breaks(layer, module, names)
+        for module, _ in _imports(path.read_text(), _package_of(path))
+        if _breaks(layer, module)
     ]
     assert breaks == []
 
@@ -103,8 +98,9 @@ def test_every_disk_import_form_is_seen():
     assert sorted(_disk_imports(source)) == ["os", "pathlib.Path", "shutil", "tempfile"]
 
 
-def test_the_fetch_layer_names_the_ports_module_and_nothing_else_of_the_use_cases():
-    assert MODULES_ALLOWED_TO["fetch"] == {"research_data.usecases.ports"}
+def test_the_fetch_and_store_layers_name_the_ports_module_and_nothing_else_of_the_use_cases():
+    assert MODULES_ALLOWED_TO["fetch"] == {PORTS}
+    assert MODULES_ALLOWED_TO["store"] == {PORTS}
 
 
 def test_every_import_form_is_seen():
@@ -116,7 +112,7 @@ from research_data.fetch.sec_source import SecSource
 from . import sibling
 from .sibling import helper
 from ..fetch import sec_source
-from ..store.sqlite_store import SchemaMismatch
+from ..store.sqlite_store import SqliteStore
 
 
 def late():
@@ -129,7 +125,7 @@ def late():
         ("research_data.usecases.sibling", ()),
         ("research_data.usecases.sibling", ("helper",)),
         ("research_data.fetch", ("sec_source",)),
-        ("research_data.store.sqlite_store", ("SchemaMismatch",)),
+        ("research_data.store.sqlite_store", ("SqliteStore",)),
         ("research_data.aggregate.annual", ("fiscal_year_of",)),
     ])
 

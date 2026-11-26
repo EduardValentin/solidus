@@ -3,7 +3,7 @@ from contextlib import closing
 from pathlib import PurePosixPath
 
 from research_data.domain.tickers import ticker_symbol
-from research_data.store.sqlite_store import SchemaMismatch
+from research_data.usecases.ports import SchemaMismatch
 from research_data.usecases.context import SUBJECT_ROLE, ServiceContext
 from research_data.usecases.read import VALUE_TABLES
 from research_data.usecases.report_tables import under_raw

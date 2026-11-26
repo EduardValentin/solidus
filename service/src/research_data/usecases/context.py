@@ -8,7 +8,8 @@ from research_data.domain.tickers import ticker_symbol
 from research_data.fetch.price_source import PriceSource
 from research_data.fetch.sec_source import SecSource
 from research_data.fetch.web_source import WebSource
-from research_data.store.sqlite_store import NotAResearchDatabase, SqliteStore, holds_a_database
+from research_data.store.sqlite_store import SqliteStore, holds_a_database
+from research_data.usecases.ports import NotAResearchDatabase
 from research_data.usecases.ports import WorkspaceFiles
 
 SUBJECT_ROLE = "subject"

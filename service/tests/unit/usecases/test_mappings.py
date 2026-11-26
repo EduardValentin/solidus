@@ -5,7 +5,8 @@ import pytest
 
 from database_states import a_writer_holding_the_lock
 from research_data.fetch.sec_http import SecUnavailable
-from research_data.store.sqlite_store import DatabaseBusy, SqliteStore
+from research_data.store.sqlite_store import SqliteStore
+from research_data.usecases.ports import DatabaseBusy
 from research_data.usecases import mappings as mappings_usecase
 
 from research_data.domain.records import LineItemMapping

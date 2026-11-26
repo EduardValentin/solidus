@@ -11,7 +11,8 @@ from research_data.domain.numbers import (
 )
 from research_data.domain.records import TextFigure
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
-from research_data.store.sqlite_store import DatabaseBusy, SchemaMismatch, SqliteStore
+from research_data.store.sqlite_store import SqliteStore
+from research_data.usecases.ports import DatabaseBusy, SchemaMismatch
 from research_data.usecases.context import ServiceContext
 from research_data.usecases.web_documents import WEB_KIND
 

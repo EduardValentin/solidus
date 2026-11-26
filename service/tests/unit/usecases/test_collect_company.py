@@ -9,7 +9,8 @@ from dataclasses import replace
 import pytest
 from database_states import a_writer_holding_the_lock, kill_a_writer_mid_write
 from research_data.domain.records import Breakdown, BreakdownMember, LineItemMapping
-from research_data.store.sqlite_store import DatabaseBusy, SqliteStore
+from research_data.store.sqlite_store import SqliteStore
+from research_data.usecases.ports import DatabaseBusy
 from research_data.usecases import collect_company as collecting
 from research_data.usecases.collect_company import _receipt, _Sources, collect_company, derive_company
 

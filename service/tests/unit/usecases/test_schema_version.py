@@ -2,7 +2,8 @@ import sqlite3
 
 import pytest
 
-from research_data.store.sqlite_store import SCHEMA_VERSION, SchemaMismatch
+from research_data.store.sqlite_store import SCHEMA_VERSION
+from research_data.usecases.ports import SchemaMismatch
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.documents import collect_documents
 from research_data.usecases.mappings import propose_mapping
