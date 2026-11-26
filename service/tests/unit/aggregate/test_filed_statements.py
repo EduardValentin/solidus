@@ -1,7 +1,7 @@
 from datetime import date
 
 from research_data.aggregate.filed_statements import (
-    FiledStatements, annual_report_statement, build_filed_statements,
+    AnnualReportStatement, FiledStatements, annual_report_statement, build_filed_statements,
 )
 from research_data.domain.records import Filing, FiledRow, InstanceFact, Period, PresentationRow, StatementRef
 
@@ -165,7 +165,7 @@ def row(position, start=date(2025, 6, 1), label="Label"):
 
 def test_the_statement_of_the_annual_report_is_its_accession_and_rows():
     rows = [row(1), row(2)]
-    assert annual_report_statement([filing("acc-k")], {"acc-k": rows}) == ("acc-k", rows)
+    assert annual_report_statement([filing("acc-k")], {"acc-k": rows}) == AnnualReportStatement("acc-k", rows)
 
 
 def test_a_statement_of_a_filing_that_is_not_an_annual_report_is_ignored():
@@ -184,25 +184,25 @@ def test_no_rows_give_no_statement():
 def test_the_longest_period_wins_at_each_position():
     nine_months = row(1, date(2025, 9, 1), "nine months")
     year = row(1, date(2025, 6, 1), "year")
-    assert annual_report_statement([filing("acc-k")], {"acc-k": [nine_months, year, row(2)]}) == (
+    assert annual_report_statement([filing("acc-k")], {"acc-k": [nine_months, year, row(2)]}) == AnnualReportStatement(
         "acc-k", [year, row(2)])
 
 
 def test_an_instant_row_counts_as_the_shortest_period():
     instant = row(1, None, "instant")
     year = row(1, date(2025, 6, 1), "year")
-    assert annual_report_statement([filing("acc-k")], {"acc-k": [instant, year]}) == ("acc-k", [year])
+    assert annual_report_statement([filing("acc-k")], {"acc-k": [instant, year]}) == AnnualReportStatement("acc-k", [year])
 
 
 def test_equally_long_periods_keep_the_first_row_met_in_accession_order():
     later = row(1, label="later accession")
     earlier = row(1, label="earlier accession")
     filings = [filing("acc-a"), filing("acc-b")]
-    assert annual_report_statement(filings, {"acc-b": [later], "acc-a": [earlier]}) == ("acc-a", [earlier])
+    assert annual_report_statement(filings, {"acc-b": [later], "acc-a": [earlier]}) == AnnualReportStatement("acc-a", [earlier])
 
 
 def test_rows_come_back_in_position_order_and_the_accession_is_the_first_position_s():
     first = row(1, label="from b")
     second = row(2, label="from a")
     filings = [filing("acc-a"), filing("acc-b")]
-    assert annual_report_statement(filings, {"acc-a": [second], "acc-b": [first]}) == ("acc-b", [first, second])
+    assert annual_report_statement(filings, {"acc-a": [second], "acc-b": [first]}) == AnnualReportStatement("acc-b", [first, second])

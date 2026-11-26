@@ -7,6 +7,7 @@ from research_data.aggregate.checks import (
     BalanceYear,
     Disagreement,
     IdentityArithmetic,
+    ProposedSource,
     conflicting_claims,
     first_disagreement,
     identity_arithmetic,
@@ -189,7 +190,8 @@ def _double_claims(simulation: _Simulation) -> list[str]:
         BalanceYear(year, simulation.derived.filed_by_year.get(year), simulation.derived.annual.period_end(year))
         for year in simulation.years
     ]
-    conflicts = conflicting_claims(simulation.mapping.line_item, simulation.concepts, years, simulation.annual_values)
+    conflicts = conflicting_claims(
+        ProposedSource(simulation.mapping.line_item, simulation.concepts), years, simulation.annual_values)
     return [f"{concept} is already used by {other}" for concept, other in conflicts]
 
 
@@ -209,9 +211,9 @@ def _broken_identities(simulation: _Simulation) -> list[str]:
 
 def _arithmetic_sentence(arithmetic: IdentityArithmetic, fiscal_year: int) -> str:
     terms = []
-    for name, sign, value in arithmetic.terms:
-        term = f"{name} {_number(value)}"
-        terms.append(f"{'-' if sign < 0 else '+'} {term}" if terms or sign < 0 else term)
+    for each in arithmetic.terms:
+        term = f"{each.name} {_number(each.value)}"
+        terms.append(f"{'-' if each.sign < 0 else '+'} {term}" if terms or each.sign < 0 else term)
     return (f"in {fiscal_year} {arithmetic.total_name} is {_number(arithmetic.total)}, "
             f"but {' '.join(terms)} gives {_number(arithmetic.computed)}")
 

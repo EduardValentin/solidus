@@ -88,30 +88,31 @@ def _parse_number(number_as_written: str) -> _Number | None:
 
 
 def _quote_refusal(number: _Number, quote: QuotedFigure, text: str) -> str | None:
-    quoted = normalise(quote.passage)
-    if len(quoted) < MINIMUM_PASSAGE_LENGTH:
+    normalised_passage = normalise(quote.passage)
+    if len(normalised_passage) < MINIMUM_PASSAGE_LENGTH:
         return "the passage is too short to verify"
-    if quoted not in text:
+    if normalised_passage not in text:
         return "the passage is not in the document"
     if quote.scale_passage is not None:
         heading = normalise(quote.scale_passage)
         if len(heading) < MINIMUM_SCALE_PASSAGE_LENGTH or heading not in text:
             return "the scale passage is not in the document"
-    if number.digits not in quoted:
+    if number.digits not in normalised_passage:
         return f"{number.written} does not appear in the passage"
-    claim = _Claim(number, quote.scale, quoted, quote.scale_passage, _mentioned_scales(quote, quoted),
-                   _table_scales(quote, quoted, text))
+    claim = _Claim(number, quote.scale, normalised_passage, quote.scale_passage,
+                   _mentioned_scales(quote, normalised_passage), _table_scales(quote, normalised_passage, text))
     return _unsupported_reason(claim, text)
 
 
-def _mentioned_scales(quote: QuotedFigure, quoted: str) -> tuple[str, ...]:
+def _mentioned_scales(quote: QuotedFigure, normalised_passage: str) -> tuple[str, ...]:
     if quote.unit not in PLAIN_AMOUNT_UNITS or quote.scale != "units":
         return ()
-    return tuple(name for name, word in _SCALE_WORDS.items() if word.search(quoted))
+    return tuple(name for name, word in _SCALE_WORDS.items() if word.search(normalised_passage))
 
 
-def _table_scales(quote: QuotedFigure, quoted: str, text: str) -> tuple[str, ...]:
-    if quote.unit not in PLAIN_AMOUNT_UNITS or quote.scale != "units" or TABLE_CELL_SEPARATOR not in quoted:
+def _table_scales(quote: QuotedFigure, normalised_passage: str, text: str) -> tuple[str, ...]:
+    is_plain_amount = quote.unit in PLAIN_AMOUNT_UNITS and quote.scale == "units"
+    if not is_plain_amount or TABLE_CELL_SEPARATOR not in normalised_passage:
         return ()
     if quote.scale_passage is not None and not _names_a_scale(quote.scale_passage):
         return ()

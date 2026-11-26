@@ -90,13 +90,18 @@ def _disk_imports(source: str) -> list[str]:
     found = []
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Import):
-            found.extend(alias.name for alias in node.names if alias.name in DISK_MODULES)
+            found.extend(alias.name for alias in node.names if alias.name.split(".")[0] in DISK_MODULES)
         elif isinstance(node, ast.ImportFrom) and node.level == 0:
-            if node.module in DISK_MODULES:
-                found.append(node.module)
-            elif node.module == "pathlib":
-                found.extend(f"pathlib.{alias.name}" for alias in node.names if alias.name == "Path")
+            found.extend(_disk_names_from(node))
     return found
+
+
+def _disk_names_from(node: ast.ImportFrom) -> list[str]:
+    if node.module in DISK_MODULES:
+        return [node.module]
+    if node.module == "pathlib":
+        return [f"pathlib.{alias.name}" for alias in node.names if alias.name == "Path"]
+    return []
 
 
 def test_no_use_case_touches_the_disk_except_through_the_file_interface():
@@ -133,6 +138,10 @@ def test_only_the_data_reader_uses_the_raw_tables():
 def test_every_disk_import_form_is_seen():
     source = "import os\nimport shutil as s\nfrom pathlib import Path, PurePosixPath\nfrom tempfile import mkstemp\n"
     assert sorted(_disk_imports(source)) == ["os", "pathlib.Path", "shutil", "tempfile"]
+
+
+def test_a_dotted_import_of_a_disk_module_is_seen():
+    assert _disk_imports("import os.path\nimport tempfile.helpers as helpers\n") == ["os.path", "tempfile.helpers"]
 
 
 def test_the_fetch_layer_names_the_ports_module_and_the_store_layer_the_ports_and_errors_modules():

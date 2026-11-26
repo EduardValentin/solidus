@@ -4,7 +4,7 @@ from datetime import date
 from research_data.aggregate.annual import AnnualFacts
 from research_data.aggregate.annual_values import AnnualValues
 from research_data.aggregate.checks import (
-    BalanceYear, IdentityArithmetic, apply_check_failures, conflicting_claims, first_disagreement,
+    BalanceYear, IdentityArithmetic, IdentityTerm, ProposedSource, apply_check_failures, conflicting_claims, first_disagreement,
     identity_arithmetic, run_checks,
 )
 from research_data.aggregate.filed_statements import FiledStatements
@@ -337,7 +337,7 @@ GROSS_PROFIT_BRIDGE = next(identity for identity in IDENTITIES if identity.name 
 def test_identity_arithmetic_returns_the_total_and_each_signed_part_with_the_computed_sum():
     figures = {"gross_profit": 60.0, "revenue": 100.0, "cost_of_revenue": 30.0}
     arithmetic = identity_arithmetic(GROSS_PROFIT_BRIDGE, figures)
-    assert arithmetic == IdentityArithmetic("gross_profit", 60.0, (("revenue", 1, 100.0), ("cost_of_revenue", -1, 30.0)),
+    assert arithmetic == IdentityArithmetic("gross_profit", 60.0, (IdentityTerm("revenue", 1, 100.0), IdentityTerm("cost_of_revenue", -1, 30.0)),
                                             70.0)
 
 
@@ -362,11 +362,12 @@ def test_two_line_items_claiming_one_balance_sheet_path_are_returned_as_pairs():
     values = [claim("book_equity", "us-gaap:StockholdersEquity"),
               claim("other_equity", "us-gaap:RetainedEarningsAccumulatedDeficit")]
     concepts = ["us-gaap:RetainedEarningsAccumulatedDeficit", "us-gaap:AdditionalPaidInCapital"]
-    assert conflicting_claims("other_equity", concepts, [year], values) == [
+    assert conflicting_claims(ProposedSource("other_equity", concepts), [year], values) == [
         ("us-gaap:RetainedEarningsAccumulatedDeficit", "book_equity")]
 
 
 def test_a_balance_sheet_path_claimed_only_by_the_proposed_line_item_conflicts_with_nothing():
     year = BalanceYear(2025, equity_subtotal_filing()[2025], date(2025, 12, 31))
     values = [claim("other_equity", "us-gaap:RetainedEarningsAccumulatedDeficit")]
-    assert conflicting_claims("other_equity", ["us-gaap:RetainedEarningsAccumulatedDeficit"], [year], values) == []
+    assert conflicting_claims(
+        ProposedSource("other_equity", ["us-gaap:RetainedEarningsAccumulatedDeficit"]), [year], values) == []

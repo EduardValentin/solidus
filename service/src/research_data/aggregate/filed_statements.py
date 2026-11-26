@@ -58,22 +58,30 @@ def _period_start(row: FiledRow) -> date:
     return row.period.start or row.period.end
 
 
+@dataclass(frozen=True)
+class AnnualReportStatement:
+    accession: str
+    rows: list[FiledRow]
+
+
 def annual_report_statement(
     filings: Sequence[Filing], rows_by_accession: Mapping[str, Sequence[FiledRow]]
-) -> tuple[str, list[FiledRow]] | None:
+) -> AnnualReportStatement | None:
     annual_reports = {filing.accession for filing in filings if filing.form == ANNUAL_REPORT_FORM}
     longest_by_position: dict[int, tuple[str, FiledRow]] = {}
-    for accession in sorted(rows_by_accession):
-        if accession not in annual_reports:
-            continue
-        for row in rows_by_accession[accession]:
-            kept = longest_by_position.get(row.position)
-            if kept is None or _period_start(row) < _period_start(kept[1]):
-                longest_by_position[row.position] = (accession, row)
+    annual_report_rows = (
+        (accession, row)
+        for accession in sorted(rows_by_accession) if accession in annual_reports
+        for row in rows_by_accession[accession]
+    )
+    for accession, row in annual_report_rows:
+        kept = longest_by_position.get(row.position)
+        if kept is None or _period_start(row) < _period_start(kept[1]):
+            longest_by_position[row.position] = (accession, row)
     if not longest_by_position:
         return None
     ordered = [longest_by_position[position] for position in sorted(longest_by_position)]
-    return ordered[0][0], [row for _, row in ordered]
+    return AnnualReportStatement(ordered[0][0], [row for _, row in ordered])
 
 
 def latest_filed_value(

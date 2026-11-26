@@ -46,7 +46,7 @@ def company(ticker):
     return Company(ticker, "0000320187", f"{ticker} Inc", "--05-31")
 
 
-def fy_value(line_item, fiscal_year, value, status="resolved"):
+def fy_value(line_item, fiscal_year, value, *, status="resolved"):
     return LineItemValue(line_item, "FY", fiscal_year, None, date(fiscal_year, 5, 31), value, status, None, "")
 
 
@@ -54,7 +54,7 @@ def filed(accession, filed_on):
     return Filing(accession, "10-K", filed_on, date(2026, 5, 31), "doc.htm", "")
 
 
-def a_filed_row_of(statement, position, start, value=1.0):
+def a_filed_row_of(statement, position, start, *, value=1.0):
     return FiledRow(statement, position, 1, f"mini:Concept{position}", f"Label {position}", position == 1,
                     Period(start, date(2026, 5, 31)), value, position == 2, "USD" if position == 1 else None)
 
@@ -66,7 +66,7 @@ def a_value_of_every_kind():
     return [
         fy_value("total_assets", 2026, 2.0), fy_value("revenue", 2026, 1.0), fy_value("revenue", 2025, 0.5),
         fy_value("cfo", 2026, 3.0), fy_value("shares_outstanding", 2026, 1.4e9),
-        fy_value("net_income", 2026, None, "mismatch"), quarter, ttm, cover_quarter,
+        fy_value("net_income", 2026, None, status="mismatch"), quarter, ttm, cover_quarter,
     ]
 
 
@@ -162,7 +162,7 @@ def test_filed_rows_come_back_as_the_records_that_were_written_by_position(store
     written = [a_filed_row_of("income", 2, date(2025, 6, 1)), a_filed_row_of("income", 1, date(2025, 6, 1)),
                a_filed_row_of("balance", 1, None)]
     store.replace_filed_rows("NKE", 2026, "acc-k", written)
-    store.replace_filed_rows("NKE", 2026, "acc-q", [a_filed_row_of("income", 1, date(2026, 3, 1), 9.0)])
+    store.replace_filed_rows("NKE", 2026, "acc-q", [a_filed_row_of("income", 1, date(2026, 3, 1), value=9.0)])
     assert store.filed_rows("NKE", "acc-k", "income") == [written[1], written[0]]
     assert store.filed_rows("NKE", "acc-k", "balance") == [written[2]]
     assert store.filed_rows("NKE", "acc-q", "balance") == []
@@ -171,8 +171,8 @@ def test_filed_rows_come_back_as_the_records_that_were_written_by_position(store
 
 def test_replacing_filed_rows_keeps_the_other_accessions_of_the_ticker(store):
     store.replace_filed_rows("NKE", 2026, "acc-a", [a_filed_row_of("income", 1, None)])
-    store.replace_filed_rows("NKE", 2026, "acc-b", [a_filed_row_of("income", 1, None, 2.0)])
-    store.replace_filed_rows("NKE", 2026, "acc-a", [a_filed_row_of("income", 1, None, 3.0)])
+    store.replace_filed_rows("NKE", 2026, "acc-b", [a_filed_row_of("income", 1, None, value=2.0)])
+    store.replace_filed_rows("NKE", 2026, "acc-a", [a_filed_row_of("income", 1, None, value=3.0)])
     assert [r.value for r in store.filed_rows("NKE", "acc-a", "income")] == [3.0]
     assert [r.value for r in store.filed_rows("NKE", "acc-b", "income")] == [2.0]
 
@@ -180,7 +180,7 @@ def test_replacing_filed_rows_keeps_the_other_accessions_of_the_ticker(store):
 def test_filed_rows_by_accession_hold_one_statement_of_one_year_and_period(store):
     first_year = a_filed_row_of("income", 1, date(2025, 6, 1))
     second_position = a_filed_row_of("income", 2, date(2025, 6, 1))
-    nine_months = a_filed_row_of("income", 1, date(2025, 9, 1), 4.0)
+    nine_months = a_filed_row_of("income", 1, date(2025, 9, 1), value=4.0)
     other_period = FiledRow("income", 1, 1, "mini:Concept1", "Label 1", False,
                             Period(date(2024, 6, 1), date(2025, 5, 31)), 7.0)
     store.replace_filed_rows("NKE", 2026, "acc-b", [second_position, first_year, other_period])
@@ -240,22 +240,23 @@ def test_pruning_drops_the_other_accessions_of_that_ticker_only(store):
     assert store.calculation_parents("LULU", "acc-old", "balance") == {"cash": "current"}
 
 
-def mapping(expression, year_from=None, year_to=None, line_item="revenue"):
+def mapping(expression, *, year_from=None, year_to=None, line_item="revenue"):
     return LineItemMapping(line_item, expression, year_from, year_to, "agent")
 
 
 def test_replacing_a_line_items_mappings_stores_the_list_given(store):
-    early, late = mapping("early", None, 2019), mapping("late", 2020, None)
+    early, late = mapping("early", year_to=2019), mapping("late", year_from=2020)
     store.replace_mappings("NKE", "revenue", [early, late])
     assert store.mappings("NKE") == [early, late]
-    store.replace_mappings("NKE", "revenue", [early, mapping("late", 2020, 2021), mapping("late", 2025, None),
-                                              mapping("new", 2022, 2024)])
+    store.replace_mappings("NKE", "revenue", [
+        early, mapping("late", year_from=2020, year_to=2021), mapping("late", year_from=2025),
+        mapping("new", year_from=2022, year_to=2024)])
     assert [(m.expression, m.fiscal_year_from, m.fiscal_year_to) for m in store.mappings("NKE")] == [
         ("early", None, 2019), ("late", 2020, 2021), ("late", 2025, None), ("new", 2022, 2024)]
 
 
 def test_replacing_with_an_empty_list_removes_the_line_items_mappings(store):
-    store.replace_mappings("NKE", "revenue", [mapping("old", 2020, 2022)])
+    store.replace_mappings("NKE", "revenue", [mapping("old", year_from=2020, year_to=2022)])
     store.replace_mappings("NKE", "revenue", [])
     assert store.mappings("NKE") == []
 
@@ -270,7 +271,7 @@ def test_replacing_mappings_leaves_other_line_items_and_tickers_alone(store):
 
 
 def test_the_last_mapping_given_is_stored_anew_after_the_ones_kept(store):
-    same = mapping("same", None, 2019)
+    same = mapping("same", year_to=2019)
     store.replace_mappings("NKE", "revenue", [same])
     store.replace_mappings("NKE", "net_income", [mapping("b", line_item="net_income")])
     store.replace_mappings("NKE", "revenue", [same])
@@ -278,10 +279,11 @@ def test_the_last_mapping_given_is_stored_anew_after_the_ones_kept(store):
 
 
 def test_mappings_kept_by_a_replace_stay_before_the_ones_it_adds(store):
-    early, old = mapping("early", None, 2019), mapping("old", 2020, 2022)
+    early, old = mapping("early", year_to=2019), mapping("old", year_from=2020, year_to=2022)
     store.replace_mappings("NKE", "revenue", [early, old])
     store.replace_mappings("NKE", "net_income", [mapping("b", line_item="net_income")])
-    store.replace_mappings("NKE", "revenue", [early, mapping("old", 2020, 2020), mapping("new", 2021, 2022)])
+    store.replace_mappings("NKE", "revenue", [
+        early, mapping("old", year_from=2020, year_to=2020), mapping("new", year_from=2021, year_to=2022)])
     assert [m.expression for m in store.mappings("NKE")] == ["early", "b", "old", "new"]
 
 

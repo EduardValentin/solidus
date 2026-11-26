@@ -14,7 +14,7 @@ from research_data.domain.records import CollectedCompany, FiledRow
 from research_data.domain.tickers import ticker_symbol
 from research_data.usecases.ports import StoreReader
 from research_data.usecases.context import SUBJECT_ROLE, ServiceContext
-from research_data.usecases.read import STATEMENT_TABLES, annual_report_of
+from research_data.usecases.read import STATEMENT_TABLES, StatementOfYear, annual_report_of
 
 NOT_PLACED = "the table is not placed"
 OUT_OF_DATE = "the table is out of date"
@@ -217,7 +217,7 @@ def _presented(store: StoreReader, ticker: str) -> dict[str, list[FiledRow]]:
             continue
         latest = max(value.fiscal_year for value in annual_values)
         latest_values = [value for value in annual_values if value.fiscal_year == latest]
-        annual_report = annual_report_of(store, ticker, statement, latest_values)
+        annual_report = annual_report_of(store, StatementOfYear(ticker, statement, latest_values))
         if annual_report is not None:
-            presented[statement] = store.filed_rows(ticker, annual_report[0], statement)
+            presented[statement] = store.filed_rows(ticker, annual_report.accession, statement)
     return presented

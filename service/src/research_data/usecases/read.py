@@ -1,9 +1,14 @@
 from collections.abc import Mapping, Sequence
 from contextlib import closing
+from dataclasses import dataclass
 
 from research_data.aggregate.claims import ANNUAL, assigned_line_item
-from research_data.aggregate.filed_statements import annual_report_statement, calculation_ancestors
-from research_data.domain.records import FiledRow, LineItemValue
+from research_data.aggregate.filed_statements import (
+    AnnualReportStatement,
+    annual_report_statement,
+    calculation_ancestors,
+)
+from research_data.domain.records import LineItemValue
 from research_data.domain.tickers import ticker_symbol
 from research_data.usecases.context import ServiceContext
 from research_data.usecases.operations import DEFAULT_ROWS
@@ -46,11 +51,11 @@ def read_statement_as_filed(
         return []
     with closing(context.read_store(subject)) as store, store.transaction():
         values = [value for value in store.line_item_values(ticker, fiscal_year) if value.period_type == ANNUAL]
-        annual_report = annual_report_of(store, ticker, statement, values)
+        annual_report = annual_report_of(store, StatementOfYear(ticker, statement, values))
         if annual_report is None:
             return []
-        accession, rows = annual_report
-        parents = store.calculation_parents(ticker, accession, statement)
+        rows = annual_report.rows
+        parents = store.calculation_parents(ticker, annual_report.accession, statement)
     return [
         {
             "position": row.position,
@@ -69,11 +74,16 @@ def read_statement_as_filed(
     ]
 
 
-def annual_report_of(
-    store: StoreReader, ticker: str, statement: str, annual_values: Sequence[LineItemValue]
-) -> tuple[str, list[FiledRow]] | None:
-    if not annual_values:
+@dataclass(frozen=True)
+class StatementOfYear:
+    ticker: str
+    statement: str
+    annual_values: Sequence[LineItemValue]
+
+
+def annual_report_of(store: StoreReader, wanted: StatementOfYear) -> AnnualReportStatement | None:
+    if not wanted.annual_values:
         return None
-    first = annual_values[0]
-    by_accession = store.filed_rows_by_accession(ticker, statement, first.fiscal_year, first.period_end)
-    return annual_report_statement(store.filings(ticker), by_accession)
+    first = wanted.annual_values[0]
+    by_accession = store.filed_rows_by_accession(wanted.ticker, wanted.statement, first.fiscal_year, first.period_end)
+    return annual_report_statement(store.filings(wanted.ticker), by_accession)

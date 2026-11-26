@@ -30,7 +30,7 @@ def record_text_figure(context: ServiceContext, *, subject: str, ticker: str, na
     if refusal is not None:
         return _refused(refusal)
     subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
-    raw = _read_raw_document(context, subject, document)
+    raw = _raw_document_or_refusal(context, subject, document)
     if isinstance(raw, str):
         return _refused(raw)
     quote = QuotedFigure(number_as_written, scale, unit, passage, scale_passage)
@@ -95,7 +95,7 @@ def _check_kind(scale: str, unit: str, name: str, period: str) -> str | None:
     return None
 
 
-def _read_raw_document(context: ServiceContext, subject: str, document: str) -> _RawDocument | str:
+def _raw_document_or_refusal(context: ServiceContext, subject: str, document: str) -> _RawDocument | str:
     raw_root = PurePosixPath("tickers", subject, ".raw")
     raw_folder = context.files.resolved(raw_root.as_posix())
     path = context.files.resolved(document)

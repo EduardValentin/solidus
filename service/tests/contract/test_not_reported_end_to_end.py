@@ -3,6 +3,7 @@ from dataclasses import replace
 
 import pytest
 
+from disk_context import disk_context
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.context import ServiceContext
 from research_data.usecases.mappings import propose_mapping
@@ -40,7 +41,7 @@ def _coverage(context: ServiceContext, fiscal_year: int) -> dict:
 
 @pytest.fixture(scope="module")
 def fully_assigned(live_context, tmp_path_factory) -> ServiceContext:
-    context = replace(live_context, workspace=tmp_path_factory.mktemp("not-reported"), years=TEN_YEARS)
+    context = disk_context(tmp_path_factory.mktemp("not-reported"), replace(live_context, years=TEN_YEARS))
     receipt = collect_company(context, subject=TICKER, ticker=TICKER)
     assert receipt.status != "failed", receipt.reason
     assets, liabilities = _unassigned_balance_lines(context, FISCAL_YEAR)

@@ -141,15 +141,15 @@ def _insert(table: str, columns: Sequence[str]) -> str:
     return f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})"
 
 
-def _difference[T](saved: Sequence[tuple[int, T]], wanted: Sequence[T]) -> tuple[list[int], list[T]]:
+def _rows_to_replace[T](saved: Sequence[tuple[int, T]], wanted: Sequence[T]) -> tuple[list[int], list[T]]:
     carried, fresh = list(wanted[:-1]), list(wanted[-1:])
-    stale = []
+    stale_ids = []
     for row_id, record in saved:
         if record in carried:
             carried.remove(record)
         else:
-            stale.append(row_id)
-    return stale, [*carried, *fresh]
+            stale_ids.append(row_id)
+    return stale_ids, [*carried, *fresh]
 
 
 def _members_json(members: Sequence[BreakdownMember]) -> str:
@@ -261,7 +261,7 @@ class SqliteStore:
 
     def _create_schema(self) -> None:
         schema = resources.files("research_data.store").joinpath("schema.sql").read_text()
-        with self._outermost():
+        with self._uncompacted_transaction():
             for statement in schema.split(";\n\n"):
                 self._connection.execute(statement)
             self._connection.execute(_insert("schema_version", ("version",)), (SCHEMA_VERSION,))
@@ -287,13 +287,13 @@ class SqliteStore:
     def transaction(self) -> Iterator[None]:
         nested = self._depth > 0
         changes_before = self._connection.total_changes
-        with self._outermost():
+        with self._uncompacted_transaction():
             yield
         if not nested and self._connection.total_changes != changes_before:
             self._compact()
 
     @contextmanager
-    def _outermost(self) -> Iterator[None]:
+    def _uncompacted_transaction(self) -> Iterator[None]:
         if self._depth > 0:
             self._depth += 1
             try:
@@ -429,11 +429,12 @@ class SqliteStore:
             cursor = self._connection.execute(
                 "SELECT id, line_item, expression, fiscal_year_from, fiscal_year_to, origin "
                 "FROM mapping WHERE ticker = ? AND line_item = ? ORDER BY id", (ticker, line_item))
-            stale, added = _difference([(row[0], LineItemMapping(*row[1:])) for row in cursor], mappings)
-            self._connection.executemany("DELETE FROM mapping WHERE id = ?", [(i,) for i in stale])
+            saved = [(row[0], LineItemMapping(*row[1:])) for row in cursor]
+            stale_ids, to_insert = _rows_to_replace(saved, mappings)
+            self._connection.executemany("DELETE FROM mapping WHERE id = ?", [(i,) for i in stale_ids])
             self._connection.executemany(
                 _insert("mapping", ("ticker", "line_item", "expression", "fiscal_year_from", "fiscal_year_to", "origin")),
-                [(ticker, m.line_item, m.expression, m.fiscal_year_from, m.fiscal_year_to, m.origin) for m in added])
+                [(ticker, m.line_item, m.expression, m.fiscal_year_from, m.fiscal_year_to, m.origin) for m in to_insert])
 
     def declarations(self, ticker: str) -> list[NotReportedDeclaration]:
         cursor = self._connection.execute(
@@ -459,12 +460,12 @@ class SqliteStore:
             cursor = self._connection.execute(
                 "SELECT id, name, line_item, members, fiscal_year_from, fiscal_year_to "
                 "FROM breakdown WHERE ticker = ? AND name = ? ORDER BY id", (ticker, name))
-            stale, added = _difference([(row[0], _breakdown(*row[1:])) for row in cursor], breakdowns)
-            self._connection.executemany("DELETE FROM breakdown WHERE id = ?", [(i,) for i in stale])
+            stale_ids, to_insert = _rows_to_replace([(row[0], _breakdown(*row[1:])) for row in cursor], breakdowns)
+            self._connection.executemany("DELETE FROM breakdown WHERE id = ?", [(i,) for i in stale_ids])
             self._connection.executemany(
                 _insert("breakdown", ("ticker", "name", "line_item", "members", "fiscal_year_from", "fiscal_year_to")),
                 [(ticker, b.name, b.line_item, _members_json(b.members), b.fiscal_year_from, b.fiscal_year_to)
-                 for b in added])
+                 for b in to_insert])
 
     def replace_breakdown_figures(self, ticker: str, figures: Sequence[BreakdownFigure]) -> None:
         ordered = sorted(figures, key=lambda f: _order(f.breakdown, f.fiscal_year, f.position))

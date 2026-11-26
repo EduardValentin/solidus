@@ -7,6 +7,7 @@ from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from typing import NamedTuple
 from pathlib import Path, PurePosixPath
 
 from research_data.domain.line_items import REGISTRY
@@ -140,7 +141,7 @@ def _replaced[T](saved: Sequence[T], wanted: Sequence[T], in_scope: Callable[[T]
     return [*kept, *carried, *fresh]
 
 
-def _by(*parts):
+def _sqlite_order(*parts):
     return tuple((part is not None, part) for part in parts)
 
 
@@ -148,14 +149,41 @@ ANNUAL_STATEMENTS = ("income", "balance", "cash_flow")
 QUARTERLY_PERIODS = ("Q", "TTM")
 
 
+class _FiledRowEntry(NamedTuple):
+    fiscal_year: int
+    accession: str
+    row: FiledRow
+
+
+class _SegmentEntry(NamedTuple):
+    accession: str
+    figure: SegmentFigure
+
+
+class _ParentEntry(NamedTuple):
+    accession: str
+    statement: str
+    child: str
+    parent: str
+
+
+class _DocumentEntry(NamedTuple):
+    kind: str
+    accession: str
+    period_end: date | None
+    path: str
+    url: str | None
+    saved_at: datetime | None
+
+
 @dataclass
 class _Database:
     companies: dict[str, CollectedCompany] = field(default_factory=dict)
     filings: dict[str, list[Filing]] = field(default_factory=dict)
     facts: dict[str, list[Fact]] = field(default_factory=dict)
-    filed_rows: dict[str, list[tuple[int, str, FiledRow]]] = field(default_factory=dict)
-    segments: dict[str, list[tuple[str, SegmentFigure]]] = field(default_factory=dict)
-    calculation_parents: dict[str, list[tuple[str, str, str, str]]] = field(default_factory=dict)
+    filed_rows: dict[str, list[_FiledRowEntry]] = field(default_factory=dict)
+    segments: dict[str, list[_SegmentEntry]] = field(default_factory=dict)
+    calculation_parents: dict[str, list[_ParentEntry]] = field(default_factory=dict)
     values: dict[str, list[LineItemValue]] = field(default_factory=dict)
     metrics: dict[str, list[MetricValue]] = field(default_factory=dict)
     checks: dict[str, list[CheckResult]] = field(default_factory=dict)
@@ -164,8 +192,7 @@ class _Database:
     breakdowns: dict[str, list[Breakdown]] = field(default_factory=dict)
     breakdown_figures: dict[str, list[BreakdownFigure]] = field(default_factory=dict)
     insider_transactions: dict[str, list[InsiderTransaction]] = field(default_factory=dict)
-    documents: dict[str, list[tuple[str, str, str, date | None, str | None, datetime | None]]] = field(
-        default_factory=dict)
+    documents: dict[str, list[_DocumentEntry]] = field(default_factory=dict)
     text_figures: dict[str, list[TextFigure]] = field(default_factory=dict)
     prices: dict[str, tuple[date, float, str]] = field(default_factory=dict)
     splits: dict[str, list[Split]] = field(default_factory=dict)
@@ -202,39 +229,39 @@ class InMemoryStore:
         self._database.companies[company.ticker] = CollectedCompany(company, role, collected_at)
 
     def replace_filings(self, ticker: str, filings: Sequence[Filing]) -> None:
-        self._database.filings[ticker] = sorted(filings, key=lambda f: _by(f.filed, f.accession))
+        self._database.filings[ticker] = sorted(filings, key=lambda f: _sqlite_order(f.filed, f.accession))
 
     def replace_facts(self, ticker: str, facts: Sequence[Fact]) -> None:
         self._database.facts[ticker] = list(facts)
 
     def replace_filed_rows(self, ticker: str, fiscal_year: int, accession: str, rows: Sequence[FiledRow]) -> None:
-        kept = [each for each in self._database.filed_rows.get(ticker, []) if each[1] != accession]
-        ordered = sorted(rows, key=lambda r: _by(r.statement, r.position, r.period.end, r.period.start))
-        self._database.filed_rows[ticker] = [*kept, *((fiscal_year, accession, row) for row in ordered)]
+        kept = [entry for entry in self._database.filed_rows.get(ticker, []) if entry.accession != accession]
+        ordered = sorted(rows, key=lambda r: _sqlite_order(r.statement, r.position, r.period.end, r.period.start))
+        self._database.filed_rows[ticker] = [*kept, *(_FiledRowEntry(fiscal_year, accession, row) for row in ordered)]
 
     def replace_segments(self, ticker: str, accession: str, figures: Sequence[SegmentFigure]) -> None:
-        kept = [each for each in self._database.segments.get(ticker, []) if each[0] != accession]
-        self._database.segments[ticker] = [*kept, *((accession, figure) for figure in figures)]
+        kept = [entry for entry in self._database.segments.get(ticker, []) if entry.accession != accession]
+        self._database.segments[ticker] = [*kept, *(_SegmentEntry(accession, figure) for figure in figures)]
 
     def replace_calculation_parents(self, ticker: str, accession: str,
                                     parents: Mapping[str, Mapping[str, str]]) -> None:
-        kept = [each for each in self._database.calculation_parents.get(ticker, []) if each[0] != accession]
-        added = [(accession, statement, child, parent)
+        kept = [entry for entry in self._database.calculation_parents.get(ticker, []) if entry.accession != accession]
+        added = [_ParentEntry(accession, statement, child, parent)
                  for statement, by_child in parents.items() for child, parent in by_child.items()]
         self._database.calculation_parents[ticker] = [*kept, *added]
 
     def calculation_parents(self, ticker: str, accession: str, statement: str) -> dict[str, str]:
-        return {child: parent for each, kind, child, parent in self._database.calculation_parents.get(ticker, [])
-                if (each, kind) == (accession, statement)}
+        return {entry.child: entry.parent for entry in self._database.calculation_parents.get(ticker, [])
+                if (entry.accession, entry.statement) == (accession, statement)}
 
     def prune_filed(self, ticker: str, keep_accessions: Collection[str]) -> None:
         database = self._database
-        database.filed_rows[ticker] = [each for each in database.filed_rows.get(ticker, [])
-                                       if each[1] in keep_accessions]
-        database.segments[ticker] = [each for each in database.segments.get(ticker, [])
-                                     if each[0] in keep_accessions]
-        database.calculation_parents[ticker] = [each for each in database.calculation_parents.get(ticker, [])
-                                                if each[0] in keep_accessions]
+        database.filed_rows[ticker] = [entry for entry in database.filed_rows.get(ticker, [])
+                                       if entry.accession in keep_accessions]
+        database.segments[ticker] = [entry for entry in database.segments.get(ticker, [])
+                                     if entry.accession in keep_accessions]
+        database.calculation_parents[ticker] = [entry for entry in database.calculation_parents.get(ticker, [])
+                                                if entry.accession in keep_accessions]
 
     def replace_values(self, ticker: str, values: Sequence[LineItemValue]) -> None:
         self._database.values[ticker] = list(values)
@@ -278,8 +305,8 @@ class InMemoryStore:
 
     def add_document(self, ticker: str, kind: str, accession: str, period_end: date | None, path: str, *,
                      url: str | None = None, saved_at: datetime | None = None) -> None:
-        kept = [each for each in self._database.documents.get(ticker, []) if each[3] != path]
-        self._database.documents[ticker] = [*kept, (kind, accession, period_end, path, url, saved_at)]
+        kept = [entry for entry in self._database.documents.get(ticker, []) if entry.path != path]
+        self._database.documents[ticker] = [*kept, _DocumentEntry(kind, accession, period_end, path, url, saved_at)]
 
     def add_text_figure(self, ticker: str, figure: TextFigure) -> None:
         kept = [each for each in self._database.text_figures.get(ticker, [])
@@ -301,15 +328,15 @@ class InMemoryStore:
         annual = [each for each in values if each.period_type == "FY"]
         statements = [
             sorted((each for each in annual if REGISTRY[each.line_item].statement == statement),
-                   key=lambda v: _by(v.fiscal_year, v.line_item))
+                   key=lambda v: _sqlite_order(v.fiscal_year, v.line_item))
             for statement in ANNUAL_STATEMENTS]
         quarters = sorted((each for each in values if each.period_type in QUARTERLY_PERIODS),
-                          key=lambda v: _by(v.fiscal_year, v.fiscal_quarter, v.period_type, v.line_item))
+                          key=lambda v: _sqlite_order(v.fiscal_year, v.fiscal_quarter, v.period_type, v.line_item))
         return [each for group in (*statements, quarters) for each in group]
 
     def metrics(self, ticker: str) -> list[MetricValue]:
         return sorted(self._database.metrics.get(ticker, []),
-                      key=lambda m: _by(m.fiscal_year, m.fiscal_quarter, m.period_type, m.metric))
+                      key=lambda m: _sqlite_order(m.fiscal_year, m.fiscal_quarter, m.period_type, m.metric))
 
     def filings(self, ticker: str) -> list[Filing]:
         return list(self._database.filings.get(ticker, []))
@@ -317,40 +344,43 @@ class InMemoryStore:
     def filed_rows_by_accession(self, ticker: str, statement: str, fiscal_year: int,
                                 period_end: date) -> dict[str, list[FiledRow]]:
         by_accession: dict[str, list[FiledRow]] = {}
-        for year, accession, row in self._ordered_filed_rows(ticker):
-            if (year, row.statement, row.period.end) == (fiscal_year, statement, period_end):
-                by_accession.setdefault(accession, []).append(row)
+        for entry in self._ordered_filed_rows(ticker):
+            row = entry.row
+            if (entry.fiscal_year, row.statement, row.period.end) == (fiscal_year, statement, period_end):
+                by_accession.setdefault(entry.accession, []).append(row)
         return by_accession
 
     def filed_rows(self, ticker: str, accession: str, statement: str) -> list[FiledRow]:
-        return [row for _, each, row in self._ordered_filed_rows(ticker)
-                if (each, row.statement) == (accession, statement)]
+        return [entry.row for entry in self._ordered_filed_rows(ticker)
+                if (entry.accession, entry.row.statement) == (accession, statement)]
 
     def labels(self, ticker: str) -> dict[str, str]:
-        ordered = sorted(self._ordered_filed_rows(ticker), key=lambda each: each[0])
-        return {row.concept: row.label for _, _, row in ordered}
+        ordered = sorted(self._ordered_filed_rows(ticker), key=lambda entry: entry.fiscal_year)
+        return {entry.row.concept: entry.row.label for entry in ordered}
 
     def breakdown_figures(self, ticker: str) -> list[BreakdownFigure]:
         return sorted(self._database.breakdown_figures.get(ticker, []),
-                      key=lambda f: _by(f.breakdown, f.fiscal_year, f.position))
+                      key=lambda f: _sqlite_order(f.breakdown, f.fiscal_year, f.position))
 
     def insider_transactions(self, ticker: str) -> list[InsiderTransaction]:
         return sorted(self._database.insider_transactions.get(ticker, []),
-                      key=lambda t: _by(t.date, t.insider, t.code, t.shares, t.accession, t.price))
+                      key=lambda t: _sqlite_order(t.date, t.insider, t.code, t.shares, t.accession, t.price))
 
     def text_figures(self) -> list[TextFigure]:
         every = [(ticker, figure) for ticker, figures in self._database.text_figures.items() for figure in figures]
-        return [figure for _, figure in sorted(every, key=lambda each: _by(each[0], each[1].name, each[1].period))]
+        by_ticker_name_period = sorted(every, key=lambda pair: _sqlite_order(pair[0], pair[1].name, pair[1].period))
+        return [figure for _, figure in by_ticker_name_period]
 
     def documents_at(self, path: str) -> list[SavedDocument]:
-        found = [(ticker, SavedDocument(kind, url, saved_at))
-                 for ticker, documents in self._database.documents.items()
-                 for kind, _, _, each, url, saved_at in documents if each == path]
-        return [document for _, document in sorted(found, key=lambda each: each[0])]
+        found = [(ticker, SavedDocument(entry.kind, entry.url, entry.saved_at))
+                 for ticker, entries in self._database.documents.items()
+                 for entry in entries if entry.path == path]
+        return [document for _, document in sorted(found, key=lambda pair: pair[0])]
 
-    def _ordered_filed_rows(self, ticker: str) -> list[tuple[int, str, FiledRow]]:
+    def _ordered_filed_rows(self, ticker: str) -> list[_FiledRowEntry]:
         return sorted(self._database.filed_rows.get(ticker, []),
-                      key=lambda each: _by(each[1], each[2].statement, each[2].position, each[2].period.end))
+                      key=lambda entry: _sqlite_order(
+                          entry.accession, entry.row.statement, entry.row.position, entry.row.period.end))
 
 
 def _refused_as_read_only(*arguments, **keywords):

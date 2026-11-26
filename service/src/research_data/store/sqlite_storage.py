@@ -22,13 +22,13 @@ class SqliteStorage:
         self._root = root
 
     def open(self, subject: str) -> SqliteStore:
-        return self._opened(subject, SqliteStore)
+        return self._at_database_of(subject, SqliteStore)
 
     def open_read_only(self, subject: str) -> SqliteStore:
-        return self._opened(subject, SqliteStore.read_only)
+        return self._at_database_of(subject, SqliteStore.read_only)
 
     def holds(self, subject: str) -> bool:
-        return self._opened(subject, holds_a_database)
+        return self._at_database_of(subject, holds_a_database)
 
     def subjects(self) -> list[str]:
         tickers = self._root / TICKERS
@@ -48,7 +48,7 @@ class SqliteStorage:
         symbol = ticker_symbol(subject)
         return self._root / TICKERS / symbol / f"{symbol}{DATABASE_SUFFIX}"
 
-    def _opened[Opened](self, subject: str, open_at: Callable[[Path], Opened]) -> Opened:
+    def _at_database_of[Opened](self, subject: str, open_at: Callable[[Path], Opened]) -> Opened:
         path = self._path(subject)
         try:
             return open_at(path)

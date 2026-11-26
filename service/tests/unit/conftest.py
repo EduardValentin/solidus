@@ -193,8 +193,7 @@ def _context(sec_fixtures: Path, years: int) -> ServiceContext:
 
 
 def _sqlite_context(tmp_path: Path, sec_fixtures: Path, years: int) -> DiskContext:
-    return disk_context(tmp_path / "workspace", FakeSecSource(sec_fixtures), FakePriceSource(), FakeWebSource(),
-                        years, lambda: COLLECTED_AT)
+    return disk_context(tmp_path / "workspace", _context(sec_fixtures, years))
 
 
 @pytest.fixture
