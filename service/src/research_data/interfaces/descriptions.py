@@ -32,10 +32,10 @@ TABLE_CONTENTS = (
     "filings: the filings collected",
     "facts: the raw tagged figures with the filing each came from",
     "splits: share splits",
-    "projections: one row per stored projection case (bull, base, bear) with its stage, the ten assumptions, the "
-    "base fiscal year, the closing price and its date, the year-five share price and the yearly return",
-    "projection_years: each stored case's base year (year_offset 0) and its five projected years, with revenue, "
-    "net income, free cash flow, share count, earnings per share and dividend per share",
+    "projections: one row per stored projection case (the case is in the column scenario) with its stage, the ten "
+    "assumptions, the base fiscal year, the closing price and its date, the year-five share price and the yearly return",
+    "projection_years: each stored case (the case is in the column scenario) with its base year (year_offset 0) and "
+    "its five projected years, with revenue, net income, free cash flow, share count, earnings per share and dividend per share",
 )
 
 COLLECT_COMPANY = (
@@ -132,7 +132,7 @@ COMPUTE_PROJECTIONS = (
     "subject must have been collected with collect_company and collect_price first. Computing a case again "
     "replaces the stored one.\n"
     "Returns whether it was accepted, the reasons, the case and stage, the base fiscal year, the price and its "
-    "date, and the year-five revenue, earnings per share, share price and yearly return. The stored years are read "
+    "date, and the year-five revenue in US dollars, not millions, earnings per share, share price and yearly return. The stored years are read "
     "with read_data from projection_years, and the three projection tables show them in a report.\n"
     "A refused call stores nothing and names every problem, such as an assumption that is missing, not a number "
     "or out of range, a case or stage that does not exist, a subject that has not been collected, or a closing "
@@ -339,26 +339,27 @@ REPORT_TABLE_ARGUMENT = (
 )
 PROJECTION_CASE = f"The case to store: one of {', '.join(projections.PROJECTION_CASES)}."
 PROJECTION_STAGE = (
-    f"The stage of the case: one of {', '.join(projections.PROJECTION_STAGES)}. A proposed case is a first "
-    "attempt and a settled case is the one to keep."
+    f"The stage of the case: one of {', '.join(projections.PROJECTION_STAGES)}. Use proposed for assumptions "
+    "you propose or the owner is still discussing. Use settled only after the owner has agreed to this case's "
+    "assumptions; the assumptions table then states that the owner settled them."
 )
 ASSUMPTION_DESCRIPTIONS = {
     "revenue_growth_pct_year1": "Growth of revenue against the prior year in the first projected year, as a percent: "
-                                "8.5 means 8.5%.",
+                                "8.5 means 8.5%. Accepted: above -100 and at most 1000.",
     "revenue_growth_pct_year5": "Growth of revenue against the prior year in the fifth projected year, as a percent: "
-                                "5 means 5%. The years between move in equal steps.",
-    "net_margin_pct_year1": "Net income as a percent of revenue in the first projected year: 12 means 12%.",
+                                "5 means 5%. The years between move in equal steps. Accepted: above -100 and at most 1000.",
+    "net_margin_pct_year1": "Net income as a percent of revenue in the first projected year: 12 means 12%. Accepted: -100 to 100.",
     "net_margin_pct_year5": "Net income as a percent of revenue in the fifth projected year: 14 means 14%. The years "
-                            "between move in equal steps.",
-    "fcf_margin_pct_year1": "Free cash flow as a percent of revenue in the first projected year: 10 means 10%.",
+                            "between move in equal steps. Accepted: -100 to 100.",
+    "fcf_margin_pct_year1": "Free cash flow as a percent of revenue in the first projected year: 10 means 10%. Accepted: -100 to 100.",
     "fcf_margin_pct_year5": "Free cash flow as a percent of revenue in the fifth projected year: 12 means 12%. The "
-                            "years between move in equal steps.",
+                            "years between move in equal steps. Accepted: -100 to 100.",
     "share_count_change_pct": "Yearly percent change of the diluted share count, negative when buybacks shrink it: "
-                              "-1.5 means 1.5% fewer shares each year.",
+                              "-1.5 means 1.5% fewer shares each year. Accepted: above -100 and at most 1000.",
     "dividend_per_share_year1": "The dividend per share of the first projected year in US dollars, such as 1.20; 0 "
-                                "for a company that pays none.",
-    "dividend_growth_pct": "Yearly percent growth of the dividend per share: 6 means 6%.",
-    "pe_year5": "The price-to-earnings multiple applied to year-five earnings per share, such as 22.",
+                                "for a company that pays none. Accepted: 0 to 1000000.",
+    "dividend_growth_pct": "Yearly percent growth of the dividend per share: 6 means 6%. Accepted: above -100 and at most 1000.",
+    "pe_year5": "The price-to-earnings multiple applied to year-five earnings per share, such as 22. Accepted: above 0 and at most 1000.",
 }
 PROJECTION_ASSUMPTIONS = (
     f"The ten assumptions, each a number: {', '.join(projections.ASSUMPTION_NAMES)}. A percent is written as a "

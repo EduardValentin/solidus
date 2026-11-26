@@ -468,7 +468,8 @@ def test_a_database_of_another_schema_version_is_a_409_that_says_so(sqlite_colle
     response = sqlite_collected_client.get("/subjects/MINI/tables/income_statement")
     assert response.status_code == 409
     assert response.json() == {"error": "this database was written with schema version 99; "
-                                        f"this service uses version {SCHEMA_VERSION}"}
+                                        f"this service uses version {SCHEMA_VERSION}; "
+                                        "rebuild the image with docker compose build"}
 
 
 def test_a_busy_database_answers_503(sqlite_collected_mini, sqlite_collected_client, short_lock_timeout):
@@ -737,7 +738,8 @@ def test_the_projection_route_describes_its_case_stage_and_assumptions(client):
     case = next(entry for entry in operation["parameters"] if entry["name"] == "case")
     assert "bull" in case["description"] and "base" in case["description"] and "bear" in case["description"]
     body = document["components"]["schemas"]["ProjectionProposal"]
-    assert "proposed" in body["properties"]["stage"]["description"]
+    assert "only after the owner has agreed" in body["properties"]["stage"]["description"]
+    assert "the one to keep" not in body["properties"]["stage"]["description"]
     assumptions = body["properties"]["assumptions"]
     assert set(assumptions["properties"]) == set(ASSUMPTION_NAMES) and assumptions["additionalProperties"] is False
     assert "stores nothing" in operation["description"]
