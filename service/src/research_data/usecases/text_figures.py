@@ -6,7 +6,8 @@ from pathlib import PurePosixPath
 from research_data.domain.numbers import SCALES
 from research_data.domain.records import SavedDocument, TextFigure
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
-from research_data.usecases.ports import DatabaseBusy, SchemaMismatch, Store
+from research_data.usecases.errors import DatabaseBusy, SchemaMismatch
+from research_data.usecases.ports import Store
 from research_data.usecases.context import ServiceContext
 from research_data.usecases.quoted_figures import QuotedFigure, figure_value, normalise, quote_refusal
 from research_data.usecases.web_documents import WEB_KIND

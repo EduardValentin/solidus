@@ -23,7 +23,8 @@ from research_data.parse.sec_json import (
     parse_filings,
     parse_reported_fiscal_years,
 )
-from research_data.usecases.ports import DatabaseBusy, SchemaMismatch, SecUnavailable
+from research_data.usecases.errors import DatabaseBusy, SchemaMismatch
+from research_data.usecases.ports import SecUnavailable
 from research_data.usecases.context import ServiceContext
 
 ANNUAL_REPORT_FORM = "10-K"

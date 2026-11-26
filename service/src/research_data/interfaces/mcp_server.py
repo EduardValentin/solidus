@@ -10,7 +10,7 @@ from pydantic import Field, WithJsonSchema
 from research_data.interfaces import descriptions
 from research_data.interfaces.serial import use_case_lock
 from research_data.usecases.operations import DEFAULT_ROWS, ResearchOperations
-from research_data.usecases.ports import DatabaseBusy, SchemaMismatch
+from research_data.usecases.errors import DatabaseBusy, SchemaMismatch
 
 logger = logging.getLogger(__name__)
 

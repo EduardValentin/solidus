@@ -17,9 +17,10 @@ ALLOWED = {
 }
 PORTS = "research_data.usecases.ports"
 OPERATIONS = "research_data.usecases.operations"
+ERRORS = "research_data.usecases.errors"
 NAME_LIST_READER = "descriptions.py"
 MODULES_ALLOWED_TO = {layer: set() for layer in ALLOWED} | {
-    "fetch": {PORTS}, "store": {PORTS}, "interfaces": {OPERATIONS, PORTS}}
+    "fetch": {PORTS}, "store": {PORTS, ERRORS}, "interfaces": {OPERATIONS, ERRORS}}
 DISK_MODULES = frozenset({"os", "shutil", "tempfile"})
 
 
@@ -116,9 +117,9 @@ def test_every_disk_import_form_is_seen():
     assert sorted(_disk_imports(source)) == ["os", "pathlib.Path", "shutil", "tempfile"]
 
 
-def test_the_fetch_and_store_layers_name_the_ports_module_and_nothing_else_of_the_use_cases():
+def test_the_fetch_layer_names_the_ports_module_and_the_store_layer_the_ports_and_errors_modules():
     assert MODULES_ALLOWED_TO["fetch"] == {PORTS}
-    assert MODULES_ALLOWED_TO["store"] == {PORTS}
+    assert MODULES_ALLOWED_TO["store"] == {PORTS, ERRORS}
 
 
 def test_report_tables_and_citations_live_in_the_reports_package():
@@ -166,9 +167,15 @@ def test_an_entry_point_naming_a_use_case_module_is_a_break():
     assert found == ["research_data.usecases", "research_data.usecases.context"]
 
 
-def test_an_entry_point_may_name_the_operations_and_the_ports():
-    source = "from research_data.usecases.operations import DEFAULT_ROWS\nfrom research_data.usecases.ports import UnknownTable\n"
+def test_an_entry_point_may_name_the_operations_and_the_errors():
+    source = "from research_data.usecases.operations import DEFAULT_ROWS\nfrom research_data.usecases.errors import UnknownTable\n"
     assert [m for m, _ in _imports(source, "research_data.interfaces") if _breaks("interfaces", m)] == []
+
+
+def test_an_entry_point_naming_the_ports_is_a_break():
+    source = "from research_data.usecases.ports import Store\n"
+    found = [module for module, _ in _imports(source, "research_data.interfaces") if _breaks("interfaces", module)]
+    assert found == ["research_data.usecases.ports"]
 
 
 def test_only_the_name_list_reader_names_other_use_case_modules():

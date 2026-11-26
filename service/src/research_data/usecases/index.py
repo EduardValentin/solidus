@@ -2,7 +2,7 @@ import json
 from contextlib import closing
 from pathlib import PurePosixPath
 
-from research_data.usecases.ports import SchemaMismatch
+from research_data.usecases.errors import SchemaMismatch
 from research_data.usecases.context import SUBJECT_ROLE, ServiceContext
 from research_data.usecases.report_tables import under_raw
 

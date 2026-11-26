@@ -7,7 +7,7 @@ from database_states import kill_a_writer_mid_write
 from fakes import add_mapping
 from research_data.domain.records import LineItemMapping
 from research_data.store.sqlite_store import SqliteStore
-from research_data.usecases.ports import UnknownColumn, UnknownTable
+from research_data.usecases.errors import UnknownColumn, UnknownTable
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.read import read_data, read_page, read_statement_as_filed
 

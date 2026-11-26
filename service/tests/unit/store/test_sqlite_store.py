@@ -30,7 +30,13 @@ from research_data.domain.records import (
 )
 from research_data.store import sqlite_store
 from research_data.store.sqlite_store import SCHEMA_VERSION, SqliteStore
-from research_data.usecases.ports import DatabaseBusy, NotAResearchDatabase, SchemaMismatch, UnknownColumn, UnknownTable
+from research_data.usecases.errors import (
+    DatabaseBusy,
+    NotAResearchDatabase,
+    SchemaMismatch,
+    UnknownColumn,
+    UnknownTable,
+)
 
 COLLECTED_AT = datetime(2026, 11, 19, 9, 30)
 

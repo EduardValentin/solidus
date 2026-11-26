@@ -2,7 +2,7 @@ import sqlite3
 
 import pytest
 
-from research_data.usecases.ports import NotAResearchDatabase
+from research_data.usecases.errors import NotAResearchDatabase
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.context import ServiceContext
 from research_data.usecases.declarations import declare_not_reported

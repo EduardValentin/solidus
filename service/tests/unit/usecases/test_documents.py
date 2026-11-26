@@ -13,7 +13,7 @@ from research_data.domain.errors import MalformedPayload
 from research_data.usecases.ports import SecUnavailable
 from research_data.fetch.workspace_files import DiskWorkspaceFiles
 from research_data.store.sqlite_store import SCHEMA_VERSION, SqliteStore
-from research_data.usecases.ports import DatabaseBusy
+from research_data.usecases.errors import DatabaseBusy
 from research_data.usecases.documents import collect_documents
 
 DOCUMENTS = "tickers/MINI/.raw/documents/MINI"

@@ -12,7 +12,7 @@ from fakes import add_breakdown, add_mapping
 from research_data.aggregate.corrections import Corrections
 from research_data.domain.records import Breakdown, BreakdownMember, CheckResult, LineItemMapping
 from research_data.store.sqlite_store import SqliteStore
-from research_data.usecases.ports import DatabaseBusy
+from research_data.usecases.errors import DatabaseBusy
 from research_data.usecases import collect_company as collecting
 from research_data.usecases.collect_company import _receipt, _Sources, collect_company, derive_company
 

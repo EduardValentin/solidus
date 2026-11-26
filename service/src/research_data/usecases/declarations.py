@@ -8,7 +8,7 @@ from research_data.aggregate.not_reported import DECLARABLE_STATEMENTS, UNMAPPED
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import LineItemValue, NotReportedDeclaration
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
-from research_data.usecases.ports import DatabaseBusy
+from research_data.usecases.errors import DatabaseBusy
 from research_data.usecases.collect_company import (
     FOUND_STATUSES,
     CollectionFailed,

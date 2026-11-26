@@ -3,7 +3,8 @@ import math
 from contextlib import closing
 
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
-from research_data.usecases.ports import DatabaseBusy, PriceUnavailable, SchemaMismatch
+from research_data.usecases.errors import DatabaseBusy, SchemaMismatch
+from research_data.usecases.ports import PriceUnavailable
 from research_data.usecases.context import ServiceContext
 
 logger = logging.getLogger(__name__)

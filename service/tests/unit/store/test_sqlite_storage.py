@@ -5,7 +5,7 @@ import pytest
 from research_data.domain.records import Company, LineItemValue
 from research_data.domain.tickers import InvalidTicker
 from research_data.store.sqlite_storage import SqliteStorage
-from research_data.usecases.ports import NotAResearchDatabase, UnknownColumn, UnknownTable
+from research_data.usecases.errors import NotAResearchDatabase, UnknownColumn, UnknownTable
 
 COLLECTED_AT = datetime(2026, 11, 19, 9, 30)
 REFUSAL = "this file is not a readable research database: tickers/NKE/NKE.sqlite"

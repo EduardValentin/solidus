@@ -19,7 +19,8 @@ from research_data.usecases import prices, read
 from research_data.usecases.context_operations import ContextOperations
 from research_data.usecases.declarations import declare_not_reported
 from research_data.usecases.operations import DEFAULT_ROWS
-from research_data.usecases.ports import DatabaseBusy, SchemaMismatch, UnknownTable, WebPage
+from research_data.usecases.errors import DatabaseBusy, SchemaMismatch, UnknownTable
+from research_data.usecases.ports import WebPage
 from research_data.usecases.report_tables import read_table
 from research_data.runtime import build_context
 

@@ -24,7 +24,8 @@ from research_data.interfaces.serial import use_case_lock
 from research_data.usecases import prices, read
 from research_data.usecases.context_operations import ContextOperations
 from research_data.usecases.operations import DEFAULT_ROWS
-from research_data.usecases.ports import DatabaseBusy, SchemaMismatch, UnknownTable, WebPage
+from research_data.usecases.errors import DatabaseBusy, SchemaMismatch, UnknownTable
+from research_data.usecases.ports import WebPage
 
 DOCUMENT = "tickers/MINI/.raw/documents/MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
