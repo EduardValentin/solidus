@@ -334,6 +334,9 @@ class InMemoryStore:
         saved = self._database.prices.get(ticker)
         return None if saved is None else PriceQuote(*saved)
 
+    def splits(self, ticker: str) -> list[Split]:
+        return sorted(self._database.splits.get(ticker, []), key=lambda split: split.date)
+
     def companies(self) -> list[CollectedCompany]:
         return [self._database.companies[ticker] for ticker in sorted(self._database.companies)]
 

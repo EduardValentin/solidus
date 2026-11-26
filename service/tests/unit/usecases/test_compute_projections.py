@@ -1,10 +1,10 @@
 from contextlib import closing
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
-from research_data.domain.records import PROJECTED_YEARS
+from research_data.domain.records import PROJECTED_YEARS, Split
 from research_data.usecases.projections import compute_projections
 
 ASSUMPTIONS = {
@@ -81,7 +81,7 @@ def test_unsound_assumptions_store_nothing(priced_mini):
     answer = _compute(priced_mini, assumptions={**ASSUMPTIONS, "pe_year5": -1.0, "dividend_growth_pct": "high"})
 
     assert not answer.accepted
-    assert answer.reasons == ["dividend_growth_pct must be a number", "pe_year5 must be above 0"]
+    assert answer.reasons == ["dividend_growth_pct must be a number", "pe_year5 must be above 0 and at most 1000"]
     assert _stored(priced_mini) == []
 
 
@@ -156,3 +156,52 @@ def test_a_later_price_does_not_move_a_stored_case(projectable_mini):
         store.set_price("MINI", date(2026, 11, 19), 250.0, "fake")
 
     assert _stored(projectable_mini)[0].base.price == 100.0
+
+
+def _change_base_figure(context, name, **changes):
+    row = _base_figure(context, name)
+    with closing(context.store("MINI")) as store:
+        values = store.line_item_values("MINI")
+        store.replace_values("MINI", [replace(each, **changes) if each == row else each for each in values])
+    return row
+
+
+def _split(context, day):
+    with closing(context.store("MINI")) as store:
+        store.replace_splits("MINI", [Split(day, 2.0)])
+
+
+@pytest.mark.parametrize("name, noun", [("revenue", "revenue"), ("diluted_shares", "diluted share count")])
+@pytest.mark.parametrize("amount", [0.0, -5.0])
+def test_a_base_that_is_not_above_zero_is_refused(projectable_mini, name, noun, amount):
+    row = _change_base_figure(projectable_mini, name, value=amount)
+
+    answer = _compute(projectable_mini)
+
+    assert answer.reasons == [f"MINI's {noun} for FY{row.fiscal_year} is not above zero"]
+    assert _stored(projectable_mini) == []
+
+
+def test_a_share_count_from_before_a_later_split_is_refused(projectable_mini):
+    row = _base_figure(projectable_mini, "diluted_shares")
+    split_day = row.period_end + timedelta(days=30)
+    _split(projectable_mini, split_day)
+
+    answer = _compute(projectable_mini)
+
+    assert answer.reasons == [f"MINI's share count for FY{row.fiscal_year} is from before the share split of "
+                              f"{split_day.isoformat()}; collect again after the next quarterly filing"]
+    assert _stored(projectable_mini) == []
+
+
+def test_a_split_on_or_before_the_base_period_end_is_accepted(projectable_mini):
+    _split(projectable_mini, _base_figure(projectable_mini, "diluted_shares").period_end)
+
+    assert _compute(projectable_mini).accepted
+
+
+def test_a_restated_share_count_is_accepted_after_a_later_split(projectable_mini):
+    row = _change_base_figure(projectable_mini, "diluted_shares", detail="restated for a 2-for-1 split")
+    _split(projectable_mini, row.period_end + timedelta(days=30))
+
+    assert _compute(projectable_mini).accepted

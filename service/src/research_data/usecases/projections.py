@@ -2,6 +2,7 @@ from contextlib import closing
 from dataclasses import dataclass
 
 from research_data.aggregate.projections import ASSUMPTION_NAMES, project, read_assumptions
+from research_data.aggregate.shares import is_split_restatement
 from research_data.domain.records import (
     PROJECTION_CASES,
     PROJECTION_STAGES,
@@ -10,12 +11,15 @@ from research_data.domain.records import (
     ProjectionBase,
     ProjectionCase,
     ProjectionYear,
+    Split,
 )
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
 from research_data.usecases.context import ServiceContext
 from research_data.usecases.errors import DatabaseBusy
 
 ANNUAL = "FY"
+REVENUE = "revenue"
+DILUTED_SHARES = "diluted_shares"
 
 
 @dataclass(frozen=True)
@@ -55,15 +59,23 @@ def compute_projections(
     try:
         if not context.has_collected(subject):
             return _rejected(case, stage, [f"{subject} has not been collected"])
-        with closing(context.read_store(subject)) as reader:
+        with closing(context.read_store(subject)) as reader, reader.transaction():
             quote = reader.price(subject)
             values = reader.line_item_values(subject)
             metrics = reader.metrics(subject)
+            splits = reader.splits(subject)
         if quote is None:
             return _rejected(case, stage, [f"{subject} has no closing price; collect it with collect_price"])
-        year = _base_year(subject, values, metrics)
-        if isinstance(year, list):
-            return _rejected(case, stage, year)
+        latest = _latest_annual(values)
+        if not latest:
+            return _rejected(case, stage, [f"{subject} has no annual figures"])
+        problems = _base_problems(subject, latest)
+        if problems:
+            return _rejected(case, stage, problems)
+        split_problem = _split_problem(subject, latest[DILUTED_SHARES], splits)
+        if split_problem:
+            return _rejected(case, stage, [split_problem])
+        year = _base_year(latest, metrics)
         base = ProjectionBase(year, quote.close, quote.as_of)
         projected = project(base, read)
         stored = ProjectionCase(
@@ -85,25 +97,49 @@ def _rejected(case: str, stage: str, reasons: list[str]) -> ProjectionResult:
     return ProjectionResult(False, reasons, case, stage)
 
 
-def _base_year(
-    subject: str, values: list[LineItemValue], metrics: list[MetricValue],
-) -> ProjectionYear | list[str]:
-    annual_values = [row for row in values if row.period_type == ANNUAL]
-    if not annual_values:
-        return [f"{subject} has no annual figures"]
-    fiscal_year = max(row.fiscal_year for row in annual_values)
-    line_items = {row.line_item: row.value for row in annual_values if row.fiscal_year == fiscal_year}
+def _latest_annual(values: list[LineItemValue]) -> dict[str, LineItemValue]:
+    annual = [row for row in values if row.period_type == ANNUAL]
+    if not annual:
+        return {}
+    fiscal_year = max(row.fiscal_year for row in annual)
+    return {row.line_item: row for row in annual if row.fiscal_year == fiscal_year}
+
+
+def _base_problems(subject: str, latest: dict[str, LineItemValue]) -> list[str]:
+    problems = []
+    for line_item, noun in ((REVENUE, "revenue"), (DILUTED_SHARES, "diluted share count")):
+        row = latest.get(line_item)
+        if row is None or row.value is None:
+            problems.append(f"{subject}'s {noun} for FY{_fiscal_year(latest)} is not resolved")
+    if problems:
+        return problems
+    for line_item, noun in ((REVENUE, "revenue"), (DILUTED_SHARES, "diluted share count")):
+        if latest[line_item].value <= 0:
+            problems.append(f"{subject}'s {noun} for FY{_fiscal_year(latest)} is not above zero")
+    return problems
+
+
+def _fiscal_year(latest: dict[str, LineItemValue]) -> int:
+    return next(iter(latest.values())).fiscal_year
+
+
+def _split_problem(subject: str, shares: LineItemValue, splits: list[Split]) -> str | None:
+    if shares.period_end is None or is_split_restatement(shares.detail):
+        return None
+    later = [split.date for split in splits if split.date > shares.period_end]
+    if not later:
+        return None
+    return (f"{subject}'s share count for FY{shares.fiscal_year} is from before the share split of "
+            f"{min(later).isoformat()}; collect again after the next quarterly filing")
+
+
+def _base_year(latest: dict[str, LineItemValue], metrics: list[MetricValue]) -> ProjectionYear:
+    fiscal_year = _fiscal_year(latest)
     figures = {row.metric: row.value for row in metrics
                if row.period_type == ANNUAL and row.fiscal_year == fiscal_year}
-    unresolved = []
-    if line_items.get("revenue") is None:
-        unresolved.append(f"{subject}'s revenue for FY{fiscal_year} is not resolved")
-    if line_items.get("diluted_shares") is None:
-        unresolved.append(f"{subject}'s diluted share count for FY{fiscal_year} is not resolved")
-    if unresolved:
-        return unresolved
+    net_income = latest.get("net_income")
     return ProjectionYear(
-        fiscal_year=fiscal_year, revenue=line_items["revenue"], diluted_shares=line_items["diluted_shares"],
+        fiscal_year=fiscal_year, revenue=latest[REVENUE].value, diluted_shares=latest[DILUTED_SHARES].value,
         revenue_growth_pct=figures.get("revenue_growth_pct"), net_margin_pct=figures.get("net_margin_pct"),
-        net_income=line_items.get("net_income"), fcf_margin_pct=figures.get("fcf_margin_pct"),
+        net_income=None if net_income is None else net_income.value, fcf_margin_pct=figures.get("fcf_margin_pct"),
         fcf=figures.get("fcf"), eps=figures.get("eps"), dividend_per_share=None)

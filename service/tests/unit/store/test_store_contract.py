@@ -581,6 +581,12 @@ def test_a_case_that_ends_in_a_loss_keeps_its_empty_results(store):
     assert read == case
 
 
+def test_the_stored_splits_are_read_back_oldest_first(store):
+    assert store.splits("NKE") == []
+    store.replace_splits("NKE", [Split(date(2015, 12, 24), 2.0), Split(date(2012, 4, 2), 3.0)])
+    assert store.splits("NKE") == [Split(date(2012, 4, 2), 3.0), Split(date(2015, 12, 24), 2.0)]
+
+
 def test_the_stored_price_is_read_back(store):
     assert store.price("NKE") is None
     store.set_price("NKE", date(2026, 11, 18), 70.5, "yahoo")

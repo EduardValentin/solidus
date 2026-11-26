@@ -1,3 +1,4 @@
+import math
 from datetime import date
 
 import pytest
@@ -78,16 +79,21 @@ NAMES = ", ".join(ASSUMPTION_NAMES)
     ({**STEADY, "pe_year5": True}, "pe_year5 must be a number"),
     ({**STEADY, "pe_year5": float("nan")}, "pe_year5 must be a number"),
     ({**STEADY, "pe_year5": float("inf")}, "pe_year5 must be a number"),
-    ({**STEADY, "revenue_growth_pct_year1": -100}, "revenue_growth_pct_year1 must be above -100"),
-    ({**STEADY, "revenue_growth_pct_year5": -150}, "revenue_growth_pct_year5 must be above -100"),
-    ({**STEADY, "share_count_change_pct": -100}, "share_count_change_pct must be above -100"),
-    ({**STEADY, "dividend_growth_pct": -100}, "dividend_growth_pct must be above -100"),
+    ({**STEADY, "revenue_growth_pct_year1": -100}, "revenue_growth_pct_year1 must be above -100 and at most 1000"),
+    ({**STEADY, "revenue_growth_pct_year5": -150}, "revenue_growth_pct_year5 must be above -100 and at most 1000"),
+    ({**STEADY, "share_count_change_pct": -100}, "share_count_change_pct must be above -100 and at most 1000"),
+    ({**STEADY, "dividend_growth_pct": -100}, "dividend_growth_pct must be above -100 and at most 1000"),
     ({**STEADY, "net_margin_pct_year1": 101}, "net_margin_pct_year1 must be between -100 and 100"),
     ({**STEADY, "net_margin_pct_year5": -101}, "net_margin_pct_year5 must be between -100 and 100"),
     ({**STEADY, "fcf_margin_pct_year1": 100.5}, "fcf_margin_pct_year1 must be between -100 and 100"),
     ({**STEADY, "fcf_margin_pct_year5": -200}, "fcf_margin_pct_year5 must be between -100 and 100"),
-    ({**STEADY, "pe_year5": 0}, "pe_year5 must be above 0"),
-    ({**STEADY, "dividend_per_share_year1": -0.5}, "dividend_per_share_year1 must not be negative"),
+    ({**STEADY, "revenue_growth_pct_year1": 1000.5}, "revenue_growth_pct_year1 must be above -100 and at most 1000"),
+    ({**STEADY, "dividend_growth_pct": 1e100}, "dividend_growth_pct must be above -100 and at most 1000"),
+    ({**STEADY, "pe_year5": 1001}, "pe_year5 must be above 0 and at most 1000"),
+    ({**STEADY, "dividend_per_share_year1": 1000001}, "dividend_per_share_year1 must be between 0 and 1000000"),
+    ({**STEADY, "pe_year5": 10**400}, "pe_year5 must be a number"),
+    ({**STEADY, "pe_year5": 0}, "pe_year5 must be above 0 and at most 1000"),
+    ({**STEADY, "dividend_per_share_year1": -0.5}, "dividend_per_share_year1 must be between 0 and 1000000"),
 ])
 def test_each_unsound_assumption_is_named(raw, reason):
     assumptions, reasons = read_assumptions(raw)
@@ -99,4 +105,28 @@ def test_every_problem_is_named_in_one_answer():
     raw = {k: v for k, v in STEADY.items() if k != "dividend_growth_pct"}
     raw.update(pe_year5=0, beta=1)
     assert read_assumptions(raw) == (None, ["dividend_growth_pct is missing", "beta is not an assumption",
-                                            "pe_year5 must be above 0"])
+                                            "pe_year5 must be above 0 and at most 1000"])
+
+
+def test_the_largest_allowed_numbers_give_finite_figures():
+    case = project(
+        ProjectionBase(year=ProjectionYear(fiscal_year=2026, revenue=1e12, diluted_shares=100.0,
+                                           revenue_growth_pct=None, net_margin_pct=None, net_income=None,
+                                           fcf_margin_pct=None, fcf=None, eps=None, dividend_per_share=None),
+                       price=0.01, price_as_of=date(2026, 11, 18)),
+        ProjectionAssumptions(
+            revenue_growth_pct_year1=1000, revenue_growth_pct_year5=1000, net_margin_pct_year1=100,
+            net_margin_pct_year5=100, fcf_margin_pct_year1=100, fcf_margin_pct_year5=100,
+            share_count_change_pct=1000, dividend_per_share_year1=1000000, dividend_growth_pct=1000,
+            pe_year5=1000))
+    figures = [case.dividends_per_share_total, case.share_price_year5, case.yearly_return_pct]
+    for year in case.years:
+        figures += [year.revenue, year.net_income, year.fcf, year.diluted_shares, year.eps, year.dividend_per_share]
+    assert all(math.isfinite(figure) for figure in figures)
+
+
+def test_free_cash_flow_margin_moves_in_equal_yearly_steps():
+    case = _case(fcf_margin_pct_year1=8, fcf_margin_pct_year5=12, revenue_growth_pct_year1=0,
+                 revenue_growth_pct_year5=0)
+    assert [y.fcf_margin_pct for y in case.years] == pytest.approx([8, 9, 10, 11, 12])
+    assert [y.fcf for y in case.years] == pytest.approx([80, 90, 100, 110, 120])

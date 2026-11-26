@@ -658,6 +658,9 @@ class SqliteStore:
         return next((PriceQuote(date.fromisoformat(row["as_of"]), row["close"], row["source"])
                      for row in self.rows("price", ticker)), None)
 
+    def splits(self, ticker: str) -> list[Split]:
+        return [Split(date.fromisoformat(row["date"]), row["ratio"]) for row in self.rows("splits", ticker)]
+
     def rows(self, table: str, ticker: str | None = None, /, **filters) -> list[dict]:
         check_table(table)
         source, order = _SOURCES[table]

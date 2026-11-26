@@ -6,6 +6,9 @@ from research_data.domain.records import PROJECTED_YEARS, ProjectionAssumptions,
 ASSUMPTION_NAMES = tuple(field.name for field in fields(ProjectionAssumptions))
 RATES_ABOVE_MINUS_100 = (
     "revenue_growth_pct_year1", "revenue_growth_pct_year5", "share_count_change_pct", "dividend_growth_pct")
+MAXIMUM_RATE = 1000
+MAXIMUM_MULTIPLE = 1000
+MAXIMUM_DIVIDEND = 1000000
 MARGINS = ("net_margin_pct_year1", "net_margin_pct_year5", "fcf_margin_pct_year1", "fcf_margin_pct_year5")
 
 
@@ -18,18 +21,23 @@ class ProjectedCase:
 
 
 def _is_number(value: object) -> bool:
-    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
+    if not isinstance(value, int | float) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except OverflowError:
+        return False
 
 
 def _range_problem(name: str, value: float) -> str | None:
-    if name in RATES_ABOVE_MINUS_100 and value <= -100:
-        return f"{name} must be above -100"
+    if name in RATES_ABOVE_MINUS_100 and not -100 < value <= MAXIMUM_RATE:
+        return f"{name} must be above -100 and at most {MAXIMUM_RATE}"
     if name in MARGINS and not -100 <= value <= 100:
         return f"{name} must be between -100 and 100"
-    if name == "pe_year5" and value <= 0:
-        return "pe_year5 must be above 0"
-    if name == "dividend_per_share_year1" and value < 0:
-        return "dividend_per_share_year1 must not be negative"
+    if name == "pe_year5" and not 0 < value <= MAXIMUM_MULTIPLE:
+        return f"pe_year5 must be above 0 and at most {MAXIMUM_MULTIPLE}"
+    if name == "dividend_per_share_year1" and not 0 <= value <= MAXIMUM_DIVIDEND:
+        return f"dividend_per_share_year1 must be between 0 and {MAXIMUM_DIVIDEND}"
     return None
 
 
