@@ -3,6 +3,7 @@ import logging
 import sqlite3
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
+from dataclasses import fields
 from datetime import date, datetime
 from importlib import resources
 from pathlib import Path
@@ -24,6 +25,12 @@ from research_data.domain.records import (
     MetricValue,
     NotReportedDeclaration,
     Period,
+    PriceQuote,
+    PROJECTION_CASES,
+    ProjectionAssumptions,
+    ProjectionBase,
+    ProjectionCase,
+    ProjectionYear,
     SavedDocument,
     SegmentFigure,
     Split,
@@ -37,10 +44,11 @@ from research_data.usecases.errors import (
     UnknownTable,
 )
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 LOCK_TIMEOUT_SECONDS = 5.0
 PRIMARY_RESULT_CODE = 0xFF
 NOT_A_DATABASE_CODES = (sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT)
+ASSUMPTION_COLUMNS = tuple(field.name for field in fields(ProjectionAssumptions))
 LABEL_SEPARATOR = " | "
 BOOLEAN_COLUMNS = frozenset({"is_total", "negated", "open_market"})
 
@@ -67,6 +75,8 @@ _SOURCES = {
     "filings": ("filing", ("ticker", "filed", "accession")),
     "facts": ("fact", ("ticker", "concept", "period_end", "filed", "period_start", "unit", "accession", "value")),
     "splits": ("split", ("ticker", "date")),
+    "projections": ("projection_case", ("ticker", "scenario")),
+    "projection_years": ("projection_year", ("ticker", "scenario", "year_offset")),
 }
 TABLES = tuple(_SOURCES)
 VALUE_VIEWS = ("income_statement", "balance_sheet", "cash_flow", "quarters")
@@ -104,6 +114,48 @@ def _refusing_a_file_that_is_not_a_database(path: Path) -> Iterator[None]:
         if getattr(error, "sqlite_errorcode", 0) & PRIMARY_RESULT_CODE in NOT_A_DATABASE_CODES:
             raise NotAResearchDatabase(path.as_posix()) from error
         raise
+
+
+def _schema_statements() -> list[str]:
+    return resources.files("research_data.store").joinpath("schema.sql").read_text().split(";\n\n")
+
+
+def _statements_creating_the_projection_tables() -> list[str]:
+    return [statement for statement in _schema_statements() if "projection" in statement]
+
+
+MIGRATIONS = {2: _statements_creating_the_projection_tables}
+
+
+def _stored_version(connection: sqlite3.Connection) -> int | None:
+    has_the_schema_table = connection.execute(
+        "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_version'").fetchall()
+    if has_the_schema_table != [(1,)]:
+        return None
+    [(version,)] = connection.execute("SELECT version FROM schema_version").fetchall()
+    return version
+
+
+def _migrate_to_the_current_version(connection: sqlite3.Connection) -> None:
+    if _stored_version(connection) not in MIGRATIONS:
+        return
+    connection.execute("BEGIN IMMEDIATE")
+    try:
+        version = _stored_version(connection)
+        if version in MIGRATIONS:
+            for statement in MIGRATIONS[version]():
+                connection.execute(statement)
+            connection.execute("UPDATE schema_version SET version = ?", (version + 1,))
+    except BaseException:
+        connection.execute("ROLLBACK")
+        raise
+    connection.execute("COMMIT")
+
+
+def _roll_back_a_killed_writer_and_migrate(path: Path) -> None:
+    with _refusing_a_file_that_is_not_a_database(path):
+        with closing(_connect(f"{path.resolve().as_uri()}?mode=rw", uri=True)) as connection:
+            _migrate_to_the_current_version(connection)
 
 
 def _roll_back_a_killed_writer(path: Path) -> None:
@@ -211,6 +263,26 @@ def _saved_document(row: dict) -> SavedDocument:
     return SavedDocument(row["kind"], row["url"], None if saved_at is None else datetime.fromisoformat(saved_at))
 
 
+def _projection_year(row: dict) -> ProjectionYear:
+    return ProjectionYear(row["fiscal_year"], row["revenue"], row["diluted_shares"], row["revenue_growth_pct"],
+                          row["net_margin_pct"], row["net_income"], row["fcf_margin_pct"], row["fcf"], row["eps"],
+                          row["dividend_per_share"])
+
+
+def _projection_case(row: dict, years: Sequence[dict]) -> ProjectionCase:
+    ordered = [_projection_year(year) for year in sorted(years, key=lambda year: year["year_offset"])]
+    assumptions = ProjectionAssumptions(*(row[name] for name in ASSUMPTION_COLUMNS))
+    base = ProjectionBase(ordered[0], row["price"], date.fromisoformat(row["price_as_of"]))
+    return ProjectionCase(row["scenario"], row["stage"], assumptions, base, tuple(ordered[1:]),
+                          row["dividends_per_share_total"], row["share_price_year5"], row["yearly_return_pct"],
+                          datetime.fromisoformat(row["computed_at"]))
+
+
+def _projection_year_row(ticker: str, case: str, *, year_offset: int, year: ProjectionYear) -> tuple:
+    return (ticker, case, year_offset, year.fiscal_year, year.revenue, year.diluted_shares, year.revenue_growth_pct,
+            year.net_margin_pct, year.net_income, year.fcf_margin_pct, year.fcf, year.eps, year.dividend_per_share)
+
+
 def _readable(columns: Sequence[str], row: tuple) -> dict:
     return {
         column: bool(value) if column in BOOLEAN_COLUMNS and value is not None else value
@@ -230,6 +302,7 @@ class SqliteStore:
                 if self._is_empty():
                     self._create_schema()
                 else:
+                    _migrate_to_the_current_version(self._connection)
                     self._check_schema_version()
         except BaseException:
             self.close()
@@ -237,7 +310,7 @@ class SqliteStore:
 
     @classmethod
     def read_only(cls, path: Path) -> "SqliteStore":
-        _roll_back_a_killed_writer(path)
+        _roll_back_a_killed_writer_and_migrate(path)
         store = cls.__new__(cls)
         store._path = path
         store._connection = _connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
@@ -260,9 +333,8 @@ class SqliteStore:
         return cursor.fetchall() == [(1,)]
 
     def _create_schema(self) -> None:
-        schema = resources.files("research_data.store").joinpath("schema.sql").read_text()
         with self._uncompacted_transaction():
-            for statement in schema.split(";\n\n"):
+            for statement in _schema_statements():
                 self._connection.execute(statement)
             self._connection.execute(_insert("schema_version", ("version",)), (SCHEMA_VERSION,))
 
@@ -271,8 +343,9 @@ class SqliteStore:
             raise NotAResearchDatabase(self._path.as_posix())
         [(version,)] = self._connection.execute("SELECT version FROM schema_version").fetchall()
         if version != SCHEMA_VERSION:
-            raise SchemaMismatch(
-                f"this database was written with schema version {version}; this service uses version {SCHEMA_VERSION}")
+            reason = f"this database was written with schema version {version}; this service uses version {SCHEMA_VERSION}"
+            raise SchemaMismatch(f"{reason}; rebuild the image with docker compose build"
+                                 if version > SCHEMA_VERSION else reason)
 
     def close(self) -> None:
         self._connection.close()
@@ -513,6 +586,27 @@ class SqliteStore:
         self._replace("split", ticker, ("date", "ratio"), [
             (ticker, _iso(s.date), s.ratio) for s in ordered])
 
+    def replace_projection_case(self, ticker: str, case: ProjectionCase) -> None:
+        assumptions = case.assumptions
+        with self.transaction():
+            for table in ("projection_case", "projection_year"):
+                self._connection.execute(
+                    f"DELETE FROM {table} WHERE ticker = ? AND scenario = ?", (ticker, case.case))
+            self._connection.execute(
+                _insert("projection_case", ("ticker", "scenario", "stage", *ASSUMPTION_COLUMNS, "base_fiscal_year",
+                                           "price", "price_as_of", "dividends_per_share_total", "share_price_year5",
+                                           "yearly_return_pct", "computed_at")),
+                (ticker, case.case, case.stage, *(getattr(assumptions, name) for name in ASSUMPTION_COLUMNS),
+                 case.base.year.fiscal_year, case.base.price, _iso(case.base.price_as_of),
+                 case.dividends_per_share_total, case.share_price_year5, case.yearly_return_pct,
+                 case.computed_at.isoformat()))
+            self._connection.executemany(
+                _insert("projection_year", ("ticker", "scenario", "year_offset", "fiscal_year", "revenue",
+                                              "diluted_shares", "revenue_growth_pct", "net_margin_pct", "net_income",
+                                              "fcf_margin_pct", "fcf", "eps", "dividend_per_share")),
+                [_projection_year_row(ticker, case.case, year_offset=offset, year=year)
+                 for offset, year in enumerate((case.base.year, *case.years))])
+
     def companies(self) -> list[CollectedCompany]:
         return [_collected_company(row) for row in self.rows("companies")]
 
@@ -554,6 +648,19 @@ class SqliteStore:
 
     def documents_at(self, path: str) -> list[SavedDocument]:
         return [_saved_document(row) for row in self.rows("documents", path=path)]
+
+    def projection_cases(self, ticker: str) -> list[ProjectionCase]:
+        years = self.rows("projection_years", ticker)
+        cases = [_projection_case(row, [year for year in years if year["scenario"] == row["scenario"]])
+                 for row in self.rows("projections", ticker)]
+        return sorted(cases, key=lambda case: PROJECTION_CASES.index(case.case))
+
+    def price(self, ticker: str) -> PriceQuote | None:
+        return next((PriceQuote(date.fromisoformat(row["as_of"]), row["close"], row["source"])
+                     for row in self.rows("price", ticker)), None)
+
+    def splits(self, ticker: str) -> list[Split]:
+        return [Split(date.fromisoformat(row["date"]), row["ratio"]) for row in self.rows("splits", ticker)]
 
     def rows(self, table: str, ticker: str | None = None, /, **filters) -> list[dict]:
         check_table(table)

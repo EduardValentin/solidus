@@ -5,7 +5,7 @@ from research_data.reports.citations import (
     AMBIGUOUS, UNMARKED, UNREADABLE, CitedFigure, cited_figures, supports,
 )
 from research_data.aggregate.claims import ANNUAL
-from research_data.reports.tables.catalogue import QUARTER_TABLE, TABLE_NAMES, ReportData, build_table
+from research_data.reports.tables.catalogue import PROJECTION_CASE_TABLE, QUARTER_TABLE, TABLE_NAMES, ReportData, build_table
 from research_data.reports.tables.company import CompanyData
 from research_data.reports.tables.model import BuiltTable, Figure, render
 from research_data.reports.tables.placement import markers, outside_tables, with_tables
@@ -197,6 +197,7 @@ def report_data(store: StoreReader, subject: str) -> ReportData:
         breakdown_figures=store.breakdown_figures(subject),
         stored_breakdowns=frozenset(breakdown.name for breakdown in store.breakdowns(subject)),
         insider_transactions=store.insider_transactions(subject),
+        projections=store.projection_cases(subject_company.company.ticker),
     )
 
 

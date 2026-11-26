@@ -61,6 +61,12 @@ class BreakdownProposal(BaseModel):
     fiscal_year_to: int | None = Field(default=None, description=descriptions.BREAKDOWN_YEAR_TO)
 
 
+class ProjectionProposal(BaseModel):
+    stage: str = Field(description=descriptions.PROJECTION_STAGE)
+    assumptions: Annotated[Any, WithJsonSchema(descriptions.PROJECTION_ASSUMPTIONS_SCHEMA)] = Field(
+        description=descriptions.PROJECTION_ASSUMPTIONS)
+
+
 class ReportFile(BaseModel):
     report: str = Field(description=descriptions.REPORT)
 
@@ -152,6 +158,15 @@ def build_app(operations: ResearchOperations, allowed_hosts: Collection[str] = L
     def propose_breakdown(subject: Subject, ticker: Company, proposal: BreakdownProposal) -> Result:
         return _answer("propose_breakdown", lambda: operations.propose_breakdown(
             subject=subject, ticker=ticker, **proposal.model_dump()))
+
+    @app.put("/subjects/{subject}/projections/{case}", **_described(descriptions.COMPUTE_PROJECTIONS))
+    def compute_projections(
+        subject: Subject,
+        case: Annotated[str, Path(description=descriptions.PROJECTION_CASE)],
+        proposal: ProjectionProposal,
+    ) -> Result:
+        return _answer("compute_projections", lambda: operations.compute_projections(
+            subject=subject, case=case, **proposal.model_dump()))
 
     @app.get("/subjects/{subject}/report-tables/{table}", **_described(descriptions.READ_TABLE))
     def read_table(

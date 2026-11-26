@@ -21,6 +21,11 @@ from research_data.domain.records import (
     MetricValue,
     NotReportedDeclaration,
     Period,
+    PriceQuote,
+    ProjectionAssumptions,
+    ProjectionBase,
+    ProjectionCase,
+    ProjectionYear,
     SavedDocument,
     SegmentFigure,
     Split,
@@ -509,6 +514,7 @@ WRITES = {
         "NKE", TextFigure("store_count", "FY2026", 100.0, "count", "doc.htm", "100", "sha-100")),
     "set_price": lambda store: store.set_price("NKE", date(2026, 11, 18), 100.0, "fake"),
     "replace_splits": lambda store: store.replace_splits("NKE", []),
+    "replace_projection_case": lambda store: store.replace_projection_case("NKE", a_projection_case()),
 }
 
 
@@ -524,3 +530,64 @@ def test_every_write_to_a_store_opened_read_only_is_refused(read_only_store, wri
         with read_only_store.transaction():
             WRITES[write](read_only_store)
     assert read_only_store.companies() == [] and read_only_store.line_item_values("NKE") == []
+
+
+def a_projected_year(fiscal_year):
+    return ProjectionYear(fiscal_year, 50_000.0, 1_500.0, 8.0, 12.0, 6_000.0, 11.0, 5_500.0, 4.0, 1.5)
+
+
+def a_projection_case(name="base", stage="proposed", *, share_price_year5=120.0, yearly_return_pct=11.5):
+    assumptions = ProjectionAssumptions(8.0, 6.0, 11.0, 12.0, 10.0, 11.0, -1.0, 1.5, 5.0, 25.0)
+    base_year = ProjectionYear(2026, 46_000.0, 1_520.0, None, 11.0, 5_000.0, 10.0, 4_600.0, 3.3, 1.4)
+    return ProjectionCase(
+        name, stage, assumptions, ProjectionBase(base_year, 90.0, date(2026, 11, 18)),
+        tuple(a_projected_year(2026 + offset) for offset in range(1, 6)), 8.0, share_price_year5,
+        yearly_return_pct, datetime(2026, 11, 26, 10, 0))
+
+
+def test_a_projection_case_is_read_back_as_it_was_stored(store):
+    case = a_projection_case()
+    store.replace_projection_case("NKE", case)
+    assert store.projection_cases("NKE") == [case]
+
+
+def test_storing_a_case_again_replaces_it_and_leaves_the_others(store):
+    for name in ("bull", "base", "bear"):
+        store.replace_projection_case("NKE", a_projection_case(name))
+    settled = a_projection_case("base", "settled")
+    store.replace_projection_case("NKE", settled)
+    cases = store.projection_cases("NKE")
+    assert [(case.case, case.stage) for case in cases] == [("bull", "proposed"), ("base", "settled"),
+                                                           ("bear", "proposed")]
+    assert cases[1] == settled
+
+
+def test_the_cases_are_read_in_the_order_bull_base_bear(store):
+    for name in ("bear", "bull", "base"):
+        store.replace_projection_case("NKE", a_projection_case(name))
+    assert [case.case for case in store.projection_cases("NKE")] == ["bull", "base", "bear"]
+
+
+def test_the_cases_of_one_ticker_are_not_read_for_another(store):
+    store.replace_projection_case("NKE", a_projection_case())
+    assert store.projection_cases("LULU") == []
+
+
+def test_a_case_that_ends_in_a_loss_keeps_its_empty_results(store):
+    case = a_projection_case("bear", share_price_year5=None, yearly_return_pct=None)
+    store.replace_projection_case("NKE", case)
+    [read] = store.projection_cases("NKE")
+    assert (read.share_price_year5, read.yearly_return_pct) == (None, None)
+    assert read == case
+
+
+def test_the_stored_splits_are_read_back_oldest_first(store):
+    assert store.splits("NKE") == []
+    store.replace_splits("NKE", [Split(date(2015, 12, 24), 2.0), Split(date(2012, 4, 2), 3.0)])
+    assert store.splits("NKE") == [Split(date(2012, 4, 2), 3.0), Split(date(2015, 12, 24), 2.0)]
+
+
+def test_the_stored_price_is_read_back(store):
+    assert store.price("NKE") is None
+    store.set_price("NKE", date(2026, 11, 18), 70.5, "yahoo")
+    assert store.price("NKE") == PriceQuote(date(2026, 11, 18), 70.5, "yahoo")

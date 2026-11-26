@@ -19,6 +19,7 @@ from research_data.domain.records import (
     MetricValue,
     NotReportedDeclaration,
     PriceQuote,
+    ProjectionCase,
     SavedDocument,
     SegmentFigure,
     Split,
@@ -74,6 +75,12 @@ class StoreReader(Protocol):
 
     def documents_at(self, path: str) -> list[SavedDocument]: ...
 
+    def projection_cases(self, ticker: str) -> list[ProjectionCase]: ...
+
+    def price(self, ticker: str) -> PriceQuote | None: ...
+
+    def splits(self, ticker: str) -> list[Split]: ...
+
 
 class Store(StoreReader, Protocol):
     def upsert_company(self, company: Company, role: str, collected_at: datetime) -> None: ...
@@ -115,6 +122,8 @@ class Store(StoreReader, Protocol):
     def set_price(self, ticker: str, as_of: date, close: float, source: str) -> None: ...
 
     def replace_splits(self, ticker: str, splits: Sequence[Split]) -> None: ...
+
+    def replace_projection_case(self, ticker: str, case: ProjectionCase) -> None: ...
 
 
 class Storage(Protocol):

@@ -1,6 +1,7 @@
 import logging
 import re
 import sqlite3
+from contextlib import closing
 from datetime import date, datetime
 from pathlib import Path
 
@@ -100,7 +101,7 @@ def test_subject_and_peers_share_one_file(store):
 
 
 def test_unknown_table_is_rejected(store):
-    with pytest.raises(UnknownTable, match="^sqlite_master is not a table; use one of companies, .*splits$"):
+    with pytest.raises(UnknownTable, match="^sqlite_master is not a table; use one of companies, .*projection_years$"):
         store.rows("sqlite_master")
 
 
@@ -531,7 +532,7 @@ def test_a_database_of_another_schema_version_is_refused(tmp_path, open_store):
     path = written_with_version(tmp_path / "NKE.sqlite", SCHEMA_VERSION + 1)
     with pytest.raises(SchemaMismatch, match=(
             f"^this database was written with schema version {SCHEMA_VERSION + 1}; "
-            f"this service uses version {SCHEMA_VERSION}$")):
+            f"this service uses version {SCHEMA_VERSION}; rebuild the image with docker compose build$")):
         open_store(path)
 
 
@@ -539,7 +540,7 @@ def test_a_database_of_another_schema_version_is_refused(tmp_path, open_store):
 def test_a_database_written_before_the_report_tables_is_refused_with_its_version(tmp_path, open_store):
     path = written_with_version(tmp_path / "NKE.sqlite", 1)
     with pytest.raises(SchemaMismatch, match=(
-            "^this database was written with schema version 1; this service uses version 2$")):
+            f"^this database was written with schema version 1; this service uses version {SCHEMA_VERSION}$")):
         open_store(path)
 
 
@@ -862,3 +863,75 @@ def test_companies_come_back_with_their_role_and_collection_time(store):
     assert store.companies() == [
         CollectedCompany(company("LULU"), "peer", datetime(2026, 11, 20, 8, 0)),
         CollectedCompany(company("NKE"), "subject", COLLECTED_AT)]
+
+
+def make_it_a_version_2_database(path: Path) -> None:
+    with closing(sqlite3.connect(path, isolation_level=None)) as connection:
+        connection.execute("DROP TABLE projection_case")
+        connection.execute("DROP TABLE projection_year")
+        connection.execute("UPDATE schema_version SET version = 2")
+
+
+def stored_version(path: Path) -> int:
+    with closing(sqlite3.connect(path)) as connection:
+        [(version,)] = connection.execute("SELECT version FROM schema_version").fetchall()
+    return version
+
+
+def rows_before_projections(store) -> list:
+    return [store.rows(table) for table in ("companies", "income_statement", "mappings", "checks")]
+
+
+@pytest.mark.parametrize("open_store", [SqliteStore, SqliteStore.read_only], ids=["writable", "read-only"])
+def test_a_version_2_database_gains_the_projection_tables_when_opened(tmp_path, open_store):
+    path = tmp_path / "NKE.sqlite"
+    file_bytes_after_writing(path)
+    intact = SqliteStore(path)
+    expected = rows_before_projections(intact)
+    intact.close()
+    make_it_a_version_2_database(path)
+    store = open_store(path)
+    assert store.projection_cases("NKE") == []
+    assert rows_before_projections(store) == expected
+    assert [store.rows("projections"), store.rows("projection_years")] == [[], []]
+    store.close()
+    assert stored_version(path) == SCHEMA_VERSION == 3
+
+
+def schema_rows(path: Path) -> list:
+    with closing(sqlite3.connect(path)) as connection:
+        return sorted(connection.execute(
+            "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").fetchall(),
+            key=repr)
+
+
+def test_a_migrated_version_2_database_has_the_schema_of_a_new_one(tmp_path):
+    fresh, migrated = tmp_path / "fresh.sqlite", tmp_path / "migrated.sqlite"
+    SqliteStore(fresh).close()
+    SqliteStore(migrated).close()
+    make_it_a_version_2_database(migrated)
+    SqliteStore(migrated).close()
+    assert schema_rows(migrated) == schema_rows(fresh)
+
+
+def test_a_read_only_open_at_the_current_version_succeeds_while_a_writer_holds_the_reserved_lock(tmp_path):
+    path = tmp_path / "NKE.sqlite"
+    file_bytes_after_writing(path)
+    with closing(sqlite3.connect(path, isolation_level=None)) as writer:
+        writer.execute("BEGIN IMMEDIATE")
+        store = SqliteStore.read_only(path)
+        assert [row["ticker"] for row in store.rows("companies")] == ["LULU", "NKE"]
+        store.close()
+        writer.execute("ROLLBACK")
+
+
+@pytest.mark.parametrize("open_store", [SqliteStore, SqliteStore.read_only], ids=["writable", "read-only"])
+def test_a_migrated_database_has_the_two_singular_projection_tables_and_their_indexes(tmp_path, open_store):
+    path = tmp_path / "NKE.sqlite"
+    file_bytes_after_writing(path)
+    make_it_a_version_2_database(path)
+    open_store(path).close()
+    with closing(sqlite3.connect(path)) as connection:
+        names = {name for (name,) in connection.execute(
+            "SELECT name FROM sqlite_master WHERE name LIKE 'projection%'")}
+    assert names == {"projection_case", "projection_year", "projection_case_key", "projection_year_key"}

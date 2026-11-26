@@ -1,4 +1,5 @@
 from contextlib import closing
+from datetime import date
 from datetime import UTC, datetime
 
 import pytest
@@ -10,6 +11,7 @@ from research_data.usecases.collect_company import collect_company
 from research_data.usecases.read import read_data
 from research_data.usecases.report_tables import check_report, place_tables, read_table, report_data
 from research_data.usecases.derivation import save_breakdown
+from research_data.usecases.projections import compute_projections
 
 REVENUE_BY_TABLES = {name for name in TABLE_NAMES if name.startswith("revenue_by_")}
 
@@ -93,7 +95,7 @@ def test_every_table_that_needs_no_breakdown_builds_for_a_collected_company(sqli
     year, number = max((q["fiscal_year"], q["fiscal_quarter"]) for q in quarters if q["period_type"] == "Q")
 
     for name in TABLE_NAMES:
-        if name in REVENUE_BY_TABLES:
+        if name in REVENUE_BY_TABLES or name.startswith("projection_"):
             continue
         spec = f"{name} FY{year}Q{number}" if name == "quarter_results" else name
         assert read_table(sqlite_collected_mini, subject="MINI", table=spec)["markdown"].startswith("**")
@@ -558,3 +560,72 @@ def test_a_currency_amount_with_a_scale_is_not_backed_by_a_per_share_figure(sqli
 
     assert answer["findings"] == [
         {"line": 3, "text": "$2.5 billion", "problem": "not in a built table and not recorded from text"}]
+
+
+ASSUMPTIONS = {
+    "revenue_growth_pct_year1": 10.0, "revenue_growth_pct_year5": 6.0, "net_margin_pct_year1": 12.0,
+    "net_margin_pct_year5": 14.0, "fcf_margin_pct_year1": 10.0, "fcf_margin_pct_year5": 12.0,
+    "share_count_change_pct": -1.0, "dividend_per_share_year1": 0.5, "dividend_growth_pct": 5.0, "pe_year5": 20.0,
+}
+PROJECTION_MARKERS = ("projection_assumptions", "projection_case base", "projection_summary")
+
+
+def _compute_three(context):
+    for case, margin in (("bull", 16.0), ("base", 14.0), ("bear", 10.0)):
+        answer = compute_projections(context, subject="MINI", case=case, stage="proposed",
+                                     assumptions={**ASSUMPTIONS, "net_margin_pct_year5": margin})
+        assert answer.accepted, answer.reasons
+
+
+def _base_yearly_return(context) -> str:
+    with closing(context.read_store("MINI")) as store:
+        [base] = [stored for stored in store.projection_cases("MINI") if stored.case == "base"]
+    return f"{base.yearly_return_pct:.1f}%"
+
+
+def test_placing_and_checking_a_report_with_projection_tables(projectable_mini, mini_report):
+    _compute_three(projectable_mini)
+    prose = f"The base case returns {_base_yearly_return(projectable_mini)} a year."
+    report = mini_report(PROJECTION_MARKERS, before=f"# Projections\n\n{prose}\n")
+
+    placed = place_tables(projectable_mini, subject="MINI", report=report)
+
+    assert placed["placed"] == list(PROJECTION_MARKERS) and placed["problems"] == []
+    text = projectable_mini.files.read(report).decode()
+    assert "**What each case returns" in text and "**Base case, five years from FY" in text
+    assert check_report(projectable_mini, subject="MINI", report=report) == {
+        "report": report, "status": "pass", "findings": []}
+
+
+def test_a_figure_of_an_unstored_case_fails_the_check(projectable_mini, mini_report):
+    compute_projections(projectable_mini, subject="MINI", case="base", stage="proposed", assumptions=ASSUMPTIONS)
+    report = mini_report(("projection_case base",), before="# Projections\n\nThe bull case returns 99.9% a year.\n")
+    place_tables(projectable_mini, subject="MINI", report=report)
+
+    findings = check_report(projectable_mini, subject="MINI", report=report)["findings"]
+
+    assert [(finding["text"], finding["problem"]) for finding in findings] == [
+        ("99.9%", "not in a built table and not recorded from text")]
+
+
+def test_a_marker_for_projections_that_are_not_stored_is_left_as_it_was(projectable_mini, mini_report):
+    report = mini_report(("projection_summary",))
+    before = projectable_mini.files.read(report)
+
+    placed = place_tables(projectable_mini, subject="MINI", report=report)
+
+    assert projectable_mini.files.read(report) == before
+    assert placed["problems"] == ["no projections are stored for MINI; compute them with compute_projections"]
+
+
+def test_a_collection_after_the_projections_leaves_the_placed_tables_current(projectable_mini, mini_report):
+    _compute_three(projectable_mini)
+    prose = f"The base case returns {_base_yearly_return(projectable_mini)} a year."
+    report = mini_report(PROJECTION_MARKERS, before=f"# Projections\n\n{prose}\n")
+    place_tables(projectable_mini, subject="MINI", report=report)
+    with closing(projectable_mini.store("MINI")) as store:
+        store.set_price("MINI", date(2026, 11, 19), 250.0, "fake")
+
+    collect_company(projectable_mini, subject="MINI", ticker="MINI")
+
+    assert check_report(projectable_mini, subject="MINI", report=report)["status"] == "pass"

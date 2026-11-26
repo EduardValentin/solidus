@@ -11,7 +11,7 @@ from research_data.usecases.prices import collect_price
 from research_data.usecases.read import read_data, read_statement_as_filed
 
 MISMATCH = (f"this database was written with schema version {SCHEMA_VERSION + 1}; "
-            f"this service uses version {SCHEMA_VERSION}")
+            f"this service uses version {SCHEMA_VERSION}; rebuild the image with docker compose build")
 
 
 @pytest.fixture

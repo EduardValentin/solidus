@@ -12,8 +12,17 @@ from research_data.usecases.breakdowns import propose_breakdown
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.context import ServiceContext
 from research_data.usecases.documents import ANNUAL_REPORTS_KEPT, collect_documents
+from research_data.usecases.prices import collect_price
+from research_data.usecases.projections import compute_projections
 from research_data.usecases.read import read_data
-from research_data.usecases.report_tables import QUARTER_TABLE, TABLE_NAMES, check_report, place_tables, read_table
+from research_data.usecases.report_tables import (
+    PROJECTION_CASE_TABLE,
+    QUARTER_TABLE,
+    TABLE_NAMES,
+    check_report,
+    place_tables,
+    read_table,
+)
 from research_data.usecases.web_documents import save_web_document
 from test_ten_companies import TEN_COMPANIES
 
@@ -25,6 +34,23 @@ BUSINESS_SEGMENTS_AXIS = "us-gaap:StatementBusinessSegmentsAxis"
 CORPORATE_MEMBER = "us-gaap:CorporateNonSegmentMember"
 UNSTORED_BREAKDOWNS = {"revenue_by_region", "revenue_by_product", "revenue_by_channel"}
 SHARED_TABLES = tuple(name for name in TABLE_NAMES if not name.startswith("revenue_by_"))
+PROJECTION_TABLES = ("projection_assumptions", PROJECTION_CASE_TABLE, "projection_summary")
+PROJECTED_CASE = "base"
+CASE_ASSUMPTIONS = {
+    "bull": {"revenue_growth_pct_year1": 12.0, "revenue_growth_pct_year5": 9.0, "net_margin_pct_year1": 12.0,
+             "net_margin_pct_year5": 14.0, "fcf_margin_pct_year1": 11.0, "fcf_margin_pct_year5": 13.0,
+             "share_count_change_pct": -1.5, "dividend_per_share_year1": 1.5, "dividend_growth_pct": 8.0,
+             "pe_year5": 28.0},
+    "base": {"revenue_growth_pct_year1": 7.0, "revenue_growth_pct_year5": 5.0, "net_margin_pct_year1": 10.0,
+             "net_margin_pct_year5": 11.0, "fcf_margin_pct_year1": 9.0, "fcf_margin_pct_year5": 10.0,
+             "share_count_change_pct": -0.5, "dividend_per_share_year1": 1.5, "dividend_growth_pct": 5.0,
+             "pe_year5": 22.0},
+    "bear": {"revenue_growth_pct_year1": 2.0, "revenue_growth_pct_year5": 1.0, "net_margin_pct_year1": 8.0,
+             "net_margin_pct_year5": 7.0, "fcf_margin_pct_year1": 7.0, "fcf_margin_pct_year5": 6.0,
+             "share_count_change_pct": 0.5, "dividend_per_share_year1": 1.5, "dividend_growth_pct": 0.0,
+             "pe_year5": 15.0},
+}
+NO_PROJECTIONS = "no projections are stored for"
 TAG_NAME = re.compile(r"\b[a-z][a-z0-9-]*:[A-Za-z]")
 NIKE_TRANSCRIPT = ("https://s1.q4cdn.com/806093406/files/doc_financials/2026/q4/"
                    "NIKE-Inc-Q4FY26-OFFICIAL-Transcript_-FINAL.pdf")
@@ -72,7 +98,24 @@ def latest_quarter(context: ServiceContext, ticker: str) -> str:
 
 
 def table_spec(context: ServiceContext, ticker: str, name: str) -> str:
-    return f"{name} {latest_quarter(context, ticker)}" if name == QUARTER_TABLE else name
+    if name == QUARTER_TABLE:
+        return f"{name} {latest_quarter(context, ticker)}"
+    return f"{name} {PROJECTED_CASE}" if name == PROJECTION_CASE_TABLE else name
+
+
+def store_projection_cases(context: ServiceContext, ticker: str) -> list[str]:
+    price = collect_price(context, subject=ticker, ticker=ticker)
+    if price["status"] == "failed":
+        return [price["reason"]]
+    results = [compute_projections(context, subject=ticker, case=case, stage="proposed", assumptions=assumptions)
+               for case, assumptions in CASE_ASSUMPTIONS.items()]
+    return [reason for result in results for reason in result.reasons]
+
+
+def assert_the_projection_tables_refuse(context: ServiceContext, ticker: str) -> None:
+    for name in PROJECTION_TABLES:
+        with pytest.raises(ValueError, match=NO_PROJECTIONS):
+            read_table(context, subject=ticker, table=table_spec(context, ticker, name))
 
 
 def cells(line: str) -> list[str]:
@@ -124,6 +167,7 @@ def test_nike_segments_add_up_and_every_table_builds(full_window_context):
                           filters={"line_item": "revenue", "fiscal_year": latest_year})
     assert sum(proposal.values[latest_year].values()) == pytest.approx(revenue["value"], rel=1e-3)
 
+    assert store_projection_cases(context, "NKE") == []
     for name in TABLE_NAMES:
         spec = table_spec(context, "NKE", name)
         if name in UNSTORED_BREAKDOWNS:
@@ -156,7 +200,12 @@ def test_nike_segments_add_up_and_every_table_builds(full_window_context):
 def test_every_shared_table_builds_for_ten_companies(live_context, ticker):
     receipt = collect_company(live_context, subject=ticker, ticker=ticker)
     assert receipt.status != "failed", receipt.reason
+    refusals = store_projection_cases(live_context, ticker)
+    if refusals:
+        assert_the_projection_tables_refuse(live_context, ticker)
     for name in SHARED_TABLES:
+        if refusals and name in PROJECTION_TABLES:
+            continue
         spec = table_spec(live_context, ticker, name)
         markdown = read_table(live_context, subject=ticker, table=spec)["markdown"]
         assert not TAG_NAME.search(markdown), (spec, markdown)

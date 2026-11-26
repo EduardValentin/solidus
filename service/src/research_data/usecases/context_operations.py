@@ -1,6 +1,7 @@
 from research_data.usecases import collect_company as company
 from research_data.usecases import (
-    breakdowns, declarations, documents, index, mappings, prices, read, report_tables, text_figures, web_documents,
+    breakdowns, declarations, documents, index, mappings, prices, projections, read, report_tables, text_figures,
+    web_documents,
 )
 from research_data.usecases.context import ServiceContext
 
@@ -60,6 +61,10 @@ class ContextOperations:
         return breakdowns.propose_breakdown(
             self._context, subject=subject, ticker=ticker, name=name, members=members,
             fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to).to_dict()
+
+    def compute_projections(self, *, subject: str, case: str, stage: str, assumptions: object) -> dict:
+        return projections.compute_projections(
+            self._context, subject=subject, case=case, stage=stage, assumptions=assumptions).to_dict()
 
     def read_table(self, *, subject: str, table: str) -> dict:
         return report_tables.read_table(self._context, subject=subject, table=table)

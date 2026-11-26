@@ -190,6 +190,59 @@ class PriceQuote:
     source: str
 
 
+PROJECTION_CASES = ("bull", "base", "bear")
+PROJECTION_STAGES = ("proposed", "settled")
+PROJECTED_YEARS = 5
+
+
+@dataclass(frozen=True)
+class ProjectionAssumptions:
+    revenue_growth_pct_year1: float
+    revenue_growth_pct_year5: float
+    net_margin_pct_year1: float
+    net_margin_pct_year5: float
+    fcf_margin_pct_year1: float
+    fcf_margin_pct_year5: float
+    share_count_change_pct: float
+    dividend_per_share_year1: float
+    dividend_growth_pct: float
+    pe_year5: float
+
+
+@dataclass(frozen=True)
+class ProjectionYear:
+    fiscal_year: int
+    revenue: float
+    diluted_shares: float
+    revenue_growth_pct: float | None
+    net_margin_pct: float | None
+    net_income: float | None
+    fcf_margin_pct: float | None
+    fcf: float | None
+    eps: float | None
+    dividend_per_share: float | None
+
+
+@dataclass(frozen=True)
+class ProjectionBase:
+    year: ProjectionYear
+    price: float
+    price_as_of: date
+
+
+@dataclass(frozen=True)
+class ProjectionCase:
+    case: str
+    stage: str
+    assumptions: ProjectionAssumptions
+    base: ProjectionBase
+    years: tuple[ProjectionYear, ...]
+    dividends_per_share_total: float
+    share_price_year5: float | None
+    yearly_return_pct: float | None
+    computed_at: datetime
+
+
 @dataclass(frozen=True)
 class Split:
     date: date
