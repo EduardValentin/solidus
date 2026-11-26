@@ -1,8 +1,8 @@
 from collections.abc import Sequence
 from datetime import date, timedelta
 
-from research_data.aggregate.tables.company import date_text, joined
-from research_data.aggregate.tables.model import BuiltTable, Cell, figure_cell
+from research_data.reports.tables.company import date_text, joined
+from research_data.reports.tables.model import BuiltTable, Cell, figure_cell
 from research_data.domain.periods import is_annual
 from research_data.domain.records import FiledRow
 

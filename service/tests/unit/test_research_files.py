@@ -5,8 +5,9 @@ from pathlib import Path
 import pytest
 from mcp import Client
 
-from research_data.aggregate.tables.catalogue import TABLE_NAMES
+from research_data.reports.tables.catalogue import TABLE_NAMES
 from research_data.interfaces.mcp_server import build_server
+from research_data.usecases.context_operations import ContextOperations
 from research_data.usecases.report_tables import (
     AMBIGUOUS_SCALE, IN_A_STALE_TABLE, NOT_PLACED, OUT_OF_DATE, UNIT_IN_HEADING, UNREADABLE_SCALE, UNSUPPORTED)
 
@@ -106,7 +107,7 @@ def relative(path: Path) -> str:
 
 def service_tool_names(context) -> set[str]:
     async def listing():
-        async with Client(build_server(context)) as client:
+        async with Client(build_server(ContextOperations(context))) as client:
             return {tool.name for tool in (await client.list_tools()).tools}
     return asyncio.run(listing())
 

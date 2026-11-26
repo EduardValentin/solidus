@@ -6,7 +6,8 @@ import pytest
 import requests
 import responses
 
-from research_data.fetch.sec_http import RateLimiter, SecHttp, SecUnavailable
+from research_data.fetch.sec_http import RateLimiter, SecHttp
+from research_data.usecases.ports import SecUnavailable
 
 URL = "https://data.sec.gov/submissions/CIK0000320187.json"
 

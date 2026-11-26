@@ -8,7 +8,8 @@ from responses import matchers
 
 from research_data.domain.records import PriceQuote, Split
 from research_data.fetch import price_source
-from research_data.fetch.price_source import PriceUnavailable, YahooPriceSource
+from research_data.fetch.price_source import YahooPriceSource
+from research_data.usecases.ports import PriceUnavailable
 
 CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/AAPL"
 

@@ -4,8 +4,6 @@ import threading
 import time
 from collections.abc import Callable, Sequence
 from contextlib import closing
-from dataclasses import dataclass
-from typing import Protocol
 from urllib.parse import urljoin, urlsplit
 
 import requests
@@ -14,6 +12,8 @@ from urllib3 import HTTPConnectionPool, PoolManager
 from urllib3.connection import HTTPConnection, HTTPSConnection
 from urllib3.exceptions import LocationParseError
 from urllib3.util import parse_url
+
+from research_data.usecases.ports import WebPage, WebUnavailable
 
 MAXIMUM_BYTES = 50 * 1024 * 1024
 TIMEOUT_SECONDS = 30
@@ -33,21 +33,6 @@ NON_PUBLIC_IPV6_NETWORKS = tuple(ipaddress.ip_network(network) for network in (
 ))
 
 type Address = ipaddress.IPv4Address | ipaddress.IPv6Address
-
-
-@dataclass(frozen=True)
-class WebPage:
-    url: str
-    content_type: str
-    content: bytes
-
-
-class WebUnavailable(Exception):
-    pass
-
-
-class WebSource(Protocol):
-    def fetch(self, url: str) -> WebPage: ...
 
 
 def _addresses_of(host: str) -> list[str]:

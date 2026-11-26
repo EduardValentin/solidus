@@ -3,7 +3,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
-from research_data.aggregate.tables.model import Figure
+from research_data.reports.tables.model import Figure
 from research_data.domain.numbers import (
     CURRENCY_SYMBOLS, MAGNITUDE, SCALE_ABBREVIATIONS, SCALE_TOKENS, SCALE_WORDS, SCALES, alternatives, magnitude,
 )

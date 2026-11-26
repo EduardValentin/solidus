@@ -1,20 +1,10 @@
 import json
 from datetime import timedelta
-from typing import Protocol
 
-from research_data.fetch.sec_http import SecHttp
 from research_data.domain.errors import MalformedPayload
+from research_data.fetch.sec_http import SecHttp
 
 DAILY = timedelta(hours=24)
-
-
-class SecSource(Protocol):
-    def company_tickers(self) -> dict: ...
-    def submissions(self, cik: str) -> dict: ...
-    def submissions_page(self, name: str) -> dict: ...
-    def company_facts(self, cik: str) -> dict: ...
-    def filing_index(self, cik: str, accession: str) -> dict: ...
-    def filing_file(self, cik: str, accession: str, name: str) -> bytes: ...
 
 
 def _filing_folder(cik: str, accession: str) -> str:

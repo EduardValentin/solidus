@@ -5,6 +5,7 @@ from datetime import date
 
 import pytest
 
+from disk_context import disk_context
 from research_data.domain.expressions import concepts
 from research_data.domain.periods import is_annual
 from research_data.domain.records import Period
@@ -19,7 +20,7 @@ pytestmark = pytest.mark.live
 
 @pytest.fixture(scope="module")
 def full_window_context(live_context, tmp_path_factory) -> ServiceContext:
-    return replace(live_context, workspace=tmp_path_factory.mktemp("full-window"), years=FULL_WINDOW_YEARS)
+    return disk_context(tmp_path_factory.mktemp("full-window"), replace(live_context, years=FULL_WINDOW_YEARS))
 
 
 @pytest.fixture(scope="module", params=["AAPL", "COST", "NKE", "NFLX"])

@@ -10,12 +10,8 @@ from pydantic import BaseModel, Field, WithJsonSchema
 
 from research_data.interfaces import descriptions
 from research_data.interfaces.serial import use_case_lock
-from research_data.store.sqlite_store import DatabaseBusy, SchemaMismatch, UnknownTable
-from research_data.usecases import collect_company as company
-from research_data.usecases import (
-    breakdowns, declarations, documents, index, mappings, prices, read, report_tables, text_figures, web_documents,
-)
-from research_data.usecases.context import ServiceContext
+from research_data.usecases.operations import DEFAULT_ROWS, ResearchOperations
+from research_data.usecases.errors import DatabaseBusy, SchemaMismatch, UnknownTable
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +74,7 @@ def _described(description: str) -> dict[str, str]:
     return {"summary": description.split("\n", 1)[0], "description": description}
 
 
-def build_app(context: ServiceContext, allowed_hosts: Collection[str] = LOCAL_HOSTS) -> FastAPI:
+def build_app(operations: ResearchOperations, allowed_hosts: Collection[str] = LOCAL_HOSTS) -> FastAPI:
     app = FastAPI(title=TITLE)
 
     @app.middleware("http")
@@ -98,17 +94,15 @@ def build_app(context: ServiceContext, allowed_hosts: Collection[str] = LOCAL_HO
 
     @app.post(f"{COMPANY_PATH}/collect", **_described(descriptions.COLLECT_COMPANY))
     def collect_company(subject: Subject, ticker: Company) -> Result:
-        return _answer("collect_company", lambda: company.collect_company(
-            context, subject=subject, ticker=ticker).to_dict())
+        return _answer("collect_company", lambda: operations.collect_company(subject=subject, ticker=ticker))
 
     @app.post(f"{COMPANY_PATH}/documents/collect", **_described(descriptions.COLLECT_DOCUMENTS))
     def collect_documents(subject: Subject, ticker: Company) -> Result:
-        return _answer("collect_documents", lambda: documents.collect_documents(
-            context, subject=subject, ticker=ticker).to_dict())
+        return _answer("collect_documents", lambda: operations.collect_documents(subject=subject, ticker=ticker))
 
     @app.post(f"{COMPANY_PATH}/price/collect", **_described(descriptions.COLLECT_PRICE))
     def collect_price(subject: Subject, ticker: Company) -> Result:
-        return _answer("collect_price", lambda: prices.collect_price(context, subject=subject, ticker=ticker))
+        return _answer("collect_price", lambda: operations.collect_price(subject=subject, ticker=ticker))
 
     @app.get(f"{COMPANY_PATH}/statements/{{statement}}/{{fiscal_year}}/as-filed",
              **_described(descriptions.READ_STATEMENT_AS_FILED))
@@ -118,23 +112,23 @@ def build_app(context: ServiceContext, allowed_hosts: Collection[str] = LOCAL_HO
         statement: Annotated[str, Path(description=descriptions.STATEMENT)],
         fiscal_year: Annotated[int, Path(description=descriptions.FISCAL_YEAR)],
     ) -> Result:
-        return _read("read_statement_as_filed", lambda: {"rows": read.read_statement_as_filed(
-            context, subject=subject, ticker=ticker, statement=statement, fiscal_year=fiscal_year)})
+        return _read("read_statement_as_filed", lambda: {"rows": operations.read_statement_as_filed(
+            subject=subject, ticker=ticker, statement=statement, fiscal_year=fiscal_year)})
 
     @app.post(f"{COMPANY_PATH}/mappings", **_described(descriptions.PROPOSE_MAPPING))
     def propose_mapping(subject: Subject, ticker: Company, proposal: MappingProposal) -> Result:
-        return _answer("propose_mapping", lambda: mappings.propose_mapping(
-            context, subject=subject, ticker=ticker, **proposal.model_dump()).to_dict())
+        return _answer("propose_mapping", lambda: operations.propose_mapping(
+            subject=subject, ticker=ticker, **proposal.model_dump()))
 
     @app.post(f"{COMPANY_PATH}/not-reported", **_described(descriptions.DECLARE_NOT_REPORTED))
     def declare_not_reported(subject: Subject, ticker: Company, claim: NotReportedClaim) -> Result:
-        return _answer("declare_not_reported", lambda: declarations.declare_not_reported(
-            context, subject=subject, ticker=ticker, **claim.model_dump()).to_dict())
+        return _answer("declare_not_reported", lambda: operations.declare_not_reported(
+            subject=subject, ticker=ticker, **claim.model_dump()))
 
     @app.post(f"{COMPANY_PATH}/text-figures", **_described(descriptions.RECORD_TEXT_FIGURE))
     def record_text_figure(subject: Subject, ticker: Company, figure: QuotedFigure) -> Result:
-        return _answer("record_text_figure", lambda: text_figures.record_text_figure(
-            context, subject=subject, ticker=ticker, **figure.model_dump()))
+        return _answer("record_text_figure", lambda: operations.record_text_figure(
+            subject=subject, ticker=ticker, **figure.model_dump()))
 
     @app.get("/subjects/{subject}/tables/{table}", summary=descriptions.READ_DATA.split("\n", 1)[0],
              description=f"{descriptions.READ_DATA}\n{descriptions.QUERY_FILTERS}")
@@ -143,7 +137,7 @@ def build_app(context: ServiceContext, allowed_hosts: Collection[str] = LOCAL_HO
         subject: Subject,
         table: Annotated[str, Path(description=descriptions.TABLE)],
         ticker: Annotated[str | None, Query(description=descriptions.TICKER_FILTER)] = None,
-        limit: Annotated[int, Query(description=descriptions.LIMIT)] = read.DEFAULT_ROWS,
+        limit: Annotated[int, Query(description=descriptions.LIMIT)] = DEFAULT_ROWS,
         offset: Annotated[int, Query(description=descriptions.OFFSET)] = 0,
     ) -> Result:
         counts = Counter(name for name, _ in request.query_params.multi_items())
@@ -151,13 +145,13 @@ def build_app(context: ServiceContext, allowed_hosts: Collection[str] = LOCAL_HO
         if repeated:
             return JSONResponse({"error": f"{repeated[0]} is given more than once"}, status_code=400)
         filters = {name: value for name, value in request.query_params.items() if name not in PAGING_PARAMETERS}
-        return _read("read_data", lambda: read.read_page(
-            context, subject=subject, table=table, ticker=ticker, filters=filters, limit=limit, offset=offset))
+        return _read("read_data", lambda: operations.read_data(
+            subject=subject, table=table, ticker=ticker, filters=filters, limit=limit, offset=offset))
 
     @app.post(f"{COMPANY_PATH}/breakdowns", **_described(descriptions.PROPOSE_BREAKDOWN))
     def propose_breakdown(subject: Subject, ticker: Company, proposal: BreakdownProposal) -> Result:
-        return _answer("propose_breakdown", lambda: breakdowns.propose_breakdown(
-            context, subject=subject, ticker=ticker, **proposal.model_dump()).to_dict())
+        return _answer("propose_breakdown", lambda: operations.propose_breakdown(
+            subject=subject, ticker=ticker, **proposal.model_dump()))
 
     @app.get("/subjects/{subject}/report-tables/{table}", **_described(descriptions.READ_TABLE))
     def read_table(
@@ -166,26 +160,24 @@ def build_app(context: ServiceContext, allowed_hosts: Collection[str] = LOCAL_HO
         argument: Annotated[str | None, Query(description=descriptions.REPORT_TABLE_ARGUMENT)] = None,
     ) -> Result:
         spec = table if argument is None else f"{table} {argument}"
-        return _answer("read_table", lambda: report_tables.read_table(context, subject=subject, table=spec))
+        return _answer("read_table", lambda: operations.read_table(subject=subject, table=spec))
 
     @app.post(f"{REPORTS_PATH}/place", **_described(descriptions.PLACE_TABLES))
     def place_tables(subject: Subject, body: ReportFile) -> Result:
-        return _answer("place_tables", lambda: report_tables.place_tables(
-            context, subject=subject, report=body.report))
+        return _answer("place_tables", lambda: operations.place_tables(subject=subject, report=body.report))
 
     @app.post(f"{REPORTS_PATH}/check", **_described(descriptions.CHECK_REPORT))
     def check_report(subject: Subject, body: ReportFile) -> Result:
-        return _answer("check_report", lambda: report_tables.check_report(
-            context, subject=subject, report=body.report))
+        return _answer("check_report", lambda: operations.check_report(subject=subject, report=body.report))
 
     @app.post(f"{COMPANY_PATH}/web-documents", **_described(descriptions.SAVE_WEB_DOCUMENT))
     def save_web_document(subject: Subject, ticker: Company, page: WebDocument) -> Result:
-        return _answer("save_web_document", lambda: web_documents.save_web_document(
-            context, subject=subject, ticker=ticker, **page.model_dump()))
+        return _answer("save_web_document", lambda: operations.save_web_document(
+            subject=subject, ticker=ticker, **page.model_dump()))
 
     @app.post("/index", **_described(descriptions.UPDATE_INDEX))
     def update_index() -> Result:
-        return _answer("update_index", lambda: index.update_index(context))
+        return _answer("update_index", lambda: operations.update_index())
 
     return app
 

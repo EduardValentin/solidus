@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from research_data.aggregate.breakdowns import (
-    AnnualReportSegments, breakdown_figures, member_labels, reconciliation_failures,
+    AnnualReportSegments, apply_breakdowns, breakdown_figures, member_labels, reconciliation_failures,
 )
 from research_data.domain.records import Breakdown, BreakdownMember, Period, SegmentFigure
 
@@ -124,3 +124,20 @@ def test_member_labels_show_the_companys_wording():
         figure(("nke:NIKEBrandMember",), 1.0, end=END_2025, labels=("Nike brand",))])
     labels = member_labels(breakdown([("NIKE Brand", ("nke:NIKEBrandMember",))]), [r])
     assert labels == {"NIKE Brand": "NIKE Brand | Nike brand"}
+
+
+def test_a_year_that_does_not_reconcile_loses_its_figures_and_fails_its_check():
+    balanced, unbalanced = report(), report(total=50_000e6, year=2025)
+    applied = apply_breakdowns([breakdown()], {"revenue": [unbalanced, balanced]})
+    assert {figure.fiscal_year for figure in applied.figures} == {2026}
+    assert set(applied.failures["segments"]) == {2025}
+    assert [(c.name, c.fiscal_year, c.status) for c in applied.checks] == [
+        ("breakdown:segments", 2025, "fail"), ("breakdown:segments", 2026, "pass")]
+    assert applied.checks[1].detail == ""
+
+
+def test_only_the_years_a_breakdown_covers_are_applied_and_checked():
+    applied = apply_breakdowns([breakdown(year_from=2026)], {"revenue": [report(year=2025), report()]})
+    assert {figure.fiscal_year for figure in applied.figures} == {2026}
+    assert [c.fiscal_year for c in applied.checks] == [2026]
+    assert applied.failures == {}

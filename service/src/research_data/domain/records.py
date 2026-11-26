@@ -1,5 +1,5 @@
-from dataclasses import dataclass, replace
-from datetime import date
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime
 
 from research_data.domain.year_range import YearRange
 
@@ -26,6 +26,20 @@ class Company:
     cik: str
     name: str
     fiscal_year_end: str
+
+
+@dataclass(frozen=True)
+class CollectedCompany:
+    company: Company
+    role: str
+    collected_at: datetime
+
+
+@dataclass(frozen=True)
+class SavedDocument:
+    kind: str
+    url: str | None
+    saved_at: datetime | None
 
 
 @dataclass(frozen=True)
@@ -139,6 +153,7 @@ class CheckResult:
     fiscal_year: int | None
     status: str
     detail: str
+    summary: str = field(default="", compare=False)
 
 
 @dataclass(frozen=True)

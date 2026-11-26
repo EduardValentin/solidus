@@ -1,15 +1,18 @@
-from collections.abc import Sequence
+from collections import defaultdict
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
 from research_data.domain.periods import is_annual
-from research_data.domain.records import Breakdown, BreakdownFigure, BreakdownMember, SegmentFigure
+from research_data.domain.records import Breakdown, BreakdownFigure, BreakdownMember, CheckResult, SegmentFigure
 from research_data.domain.year_range import YearRange
 
 BREAKDOWN_NAMES = ("segments", "regions", "products", "channels")
 BREAKDOWN_LINE_ITEMS = ("revenue",)
 BREAKDOWN_TOLERANCE = 0.001
 MEMBER_LABEL_SEPARATOR = " | "
+BREAKDOWN_CHECK_PREFIX = "breakdown:"
+MEMBERS_NO_LONGER_ADD_UP = "the members no longer add up to revenue"
 
 
 @dataclass(frozen=True)
@@ -20,6 +23,13 @@ class AnnualReportSegments:
     total: float | None
     concepts: frozenset[str]
     figures: Sequence[SegmentFigure]
+
+
+@dataclass(frozen=True)
+class AppliedBreakdowns:
+    figures: list[BreakdownFigure]
+    failures: dict[str, dict[int, str]]
+    checks: list[CheckResult]
 
 
 def _covered(breakdown: Breakdown, reports: Sequence[AnnualReportSegments]) -> list[AnnualReportSegments]:
@@ -88,3 +98,25 @@ def member_labels(breakdown: Breakdown, reports: Sequence[AnnualReportSegments])
                 seen.setdefault(MEMBER_LABEL_SEPARATOR.join(row.member_labels))
         labels[member.name] = MEMBER_LABEL_SEPARATOR.join(seen)
     return labels
+
+
+def apply_breakdowns(
+    breakdowns: Sequence[Breakdown], reports_by_line_item: Mapping[str, Sequence[AnnualReportSegments]],
+) -> AppliedBreakdowns:
+    figures: list[BreakdownFigure] = []
+    failures: dict[str, dict[int, str]] = defaultdict(dict)
+    checks: list[CheckResult] = []
+    for breakdown in breakdowns:
+        reports = _covered(breakdown, reports_by_line_item[breakdown.line_item])
+        computed = breakdown_figures(breakdown, reports)
+        failed = reconciliation_failures(breakdown, computed, reports)
+        if failed:
+            failures[breakdown.name].update(failed)
+        figures.extend(figure for figure in computed if figure.fiscal_year not in failed)
+        checks.extend(
+            CheckResult(f"{BREAKDOWN_CHECK_PREFIX}{breakdown.name}", report.fiscal_year,
+                        "fail" if report.fiscal_year in failed else "pass", failed.get(report.fiscal_year, ""),
+                        MEMBERS_NO_LONGER_ADD_UP if report.fiscal_year in failed else "")
+            for report in reports
+        )
+    return AppliedBreakdowns(figures, dict(failures), checks)

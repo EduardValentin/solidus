@@ -1,6 +1,6 @@
 import pytest
 
-from research_data.aggregate.tables.model import UNITS, BuiltTable, Cell, Figure, figure_cell, render
+from research_data.reports.tables.model import UNITS, BuiltTable, Cell, Figure, figure_cell, render
 
 
 def test_amounts_are_shown_in_millions_and_keep_their_exact_value():

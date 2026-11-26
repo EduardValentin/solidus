@@ -10,6 +10,7 @@ COVER_STATEMENT = "cover"
 FOUND_STATUSES = ("resolved", "computed")
 NOT_REPORTED = "not_reported"
 ANNUAL = "FY"
+REGISTRY_ORDER = list(REGISTRY)
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,21 @@ def claims_of(
         if claim.direct or (claim.on_balance_side and claimed & set(ancestors)):
             claims.append(claim)
     return sorted(claims, key=lambda claim: claim.line_item)
+
+
+def _preference(claim: Claim) -> tuple:
+    return len(claim.concepts) > 1, REGISTRY_ORDER.index(claim.line_item)
+
+
+def assigned_line_item(
+    values: Iterable[LineItemValue], *, fiscal_year: int, statement: str, concept: str,
+    ancestors: Sequence[str] = (),
+) -> str | None:
+    claims = claims_of(values, fiscal_year=fiscal_year, statement=statement, concept=concept, ancestors=ancestors)
+    candidates = [claim for claim in claims if claim.direct] or [claim for claim in claims if claim.on_balance_side]
+    if not candidates:
+        return None
+    return min(candidates, key=_preference).line_item
 
 
 def concept_off_statement(item: LineItem, statements: FiledStatements | None, concept: str) -> bool:

@@ -3,8 +3,8 @@ import math
 from contextlib import closing
 
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
-from research_data.fetch.price_source import PriceUnavailable
-from research_data.store.sqlite_store import DatabaseBusy, SchemaMismatch
+from research_data.usecases.errors import DatabaseBusy, SchemaMismatch
+from research_data.usecases.ports import PriceUnavailable
 from research_data.usecases.context import ServiceContext
 
 logger = logging.getLogger(__name__)
@@ -31,7 +31,6 @@ def collect_price(context: ServiceContext, *, subject: str, ticker: str) -> dict
                 store.set_price(ticker, quote.as_of, quote.close, quote.source)
                 if splits:
                     store.replace_splits(ticker, splits)
-            store.compact()
     except (SchemaMismatch, DatabaseBusy) as error:
         return _failed(str(error))
     return {"status": "complete", "as_of": quote.as_of.isoformat(), "source": quote.source}

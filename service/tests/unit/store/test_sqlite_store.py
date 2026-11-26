@@ -12,6 +12,7 @@ from research_data.domain.records import (
     BreakdownFigure,
     BreakdownMember,
     CheckResult,
+    CollectedCompany,
     Company,
     Fact,
     Filing,
@@ -24,15 +25,15 @@ from research_data.domain.records import (
     MetricValue,
     NotReportedDeclaration,
     Period,
+    SavedDocument,
     SegmentFigure,
 )
 from research_data.store import sqlite_store
-from research_data.store.sqlite_store import (
-    SCHEMA_VERSION,
+from research_data.store.sqlite_store import SCHEMA_VERSION, SqliteStore
+from research_data.usecases.errors import (
     DatabaseBusy,
     NotAResearchDatabase,
     SchemaMismatch,
-    SqliteStore,
     UnknownColumn,
     UnknownTable,
 )
@@ -63,7 +64,8 @@ def file_bytes_after_writing(path: Path) -> bytes:
     store.upsert_company(company("NKE"), "subject", COLLECTED_AT)
     store.upsert_company(company("LULU"), "peer", COLLECTED_AT)
     store.replace_values("NKE", [fy_value("revenue", 2026, 46_398e6), fy_value("net_income", 2026, 5e9)])
-    store.add_mapping("NKE", LineItemMapping("operating_income", "us-gaap:OperatingIncomeLoss", None, None, "default"))
+    store.replace_mappings("NKE", "operating_income", [
+        LineItemMapping("operating_income", "us-gaap:OperatingIncomeLoss", None, None, "default")])
     store.replace_checks("NKE", [CheckResult("balance", 2026, "pass", "")])
     store.close()
     return path.read_bytes()
@@ -79,9 +81,9 @@ def test_a_failed_transaction_leaves_previous_contents(store):
 
 
 def test_agent_mappings_survive_a_replace_of_values(store):
-    store.add_mapping("NKE", LineItemMapping(
+    store.replace_mappings("NKE", "operating_income", [LineItemMapping(
         "operating_income", "us-gaap:GrossProfit - us-gaap:SellingGeneralAndAdministrativeExpense",
-        None, None, "agent"))
+        None, None, "agent")])
     store.replace_values("NKE", [])
     assert [m.origin for m in store.mappings("NKE")] == ["agent"]
 
@@ -191,27 +193,21 @@ def test_a_filter_value_with_a_quote_is_matched_as_data(store):
     assert len(store.rows("checks")) == 1
 
 
-def test_a_new_mapping_trims_an_overlapping_one_and_keeps_a_disjoint_one(store):
-    store.add_mapping("NKE", LineItemMapping("revenue", "old-early", None, 2019, "agent"))
-    store.add_mapping("NKE", LineItemMapping("revenue", "old-late", 2020, None, "agent"))
-    store.add_mapping("NKE", LineItemMapping("revenue", "new", 2022, 2024, "agent"))
-    assert [(m.expression, m.fiscal_year_from, m.fiscal_year_to) for m in store.mappings("NKE")] == [
-        ("old-early", None, 2019), ("old-late", 2020, 2021), ("old-late", 2025, None), ("new", 2022, 2024)]
+def mapping_ids(store, ticker):
+    return [(row["id"], row["expression"]) for row in store.rows("mappings", ticker)]
 
 
-def test_a_mapping_covering_another_entirely_replaces_it(store):
-    store.add_mapping("NKE", LineItemMapping("revenue", "old", 2020, 2022, "agent"))
-    store.add_mapping("NKE", LineItemMapping("revenue", "new", None, None, "agent"))
-    assert [m.expression for m in store.mappings("NKE")] == ["new"]
-
-
-def test_mappings_of_other_line_items_and_tickers_are_untouched(store):
-    store.add_mapping("NKE", LineItemMapping("revenue", "a", None, None, "agent"))
-    store.add_mapping("NKE", LineItemMapping("net_income", "b", None, None, "agent"))
-    store.add_mapping("LULU", LineItemMapping("revenue", "c", None, None, "agent"))
-    store.add_mapping("NKE", LineItemMapping("revenue", "d", None, None, "agent"))
-    assert [m.expression for m in store.mappings("NKE")] == ["b", "d"]
-    assert [m.expression for m in store.mappings("LULU")] == ["c"]
+def test_a_replace_of_mappings_keeps_the_rows_it_does_not_change_under_their_ids(store):
+    early = LineItemMapping("revenue", "early", None, 2019, "agent")
+    old = LineItemMapping("revenue", "old", 2020, 2022, "agent")
+    store.replace_mappings("NKE", "revenue", [early, old])
+    store.replace_mappings("NKE", "net_income", [LineItemMapping("net_income", "b", None, None, "agent")])
+    first = mapping_ids(store, "NKE")
+    store.replace_mappings("NKE", "revenue", [
+        early, LineItemMapping("revenue", "old", 2020, 2020, "agent"),
+        LineItemMapping("revenue", "new", 2021, 2022, "agent")])
+    assert first == [(1, "early"), (2, "old"), (3, "b")]
+    assert mapping_ids(store, "NKE") == [(1, "early"), (3, "b"), (4, "old"), (5, "new")]
 
 
 def segments_breakdown(start, end, *names):
@@ -223,30 +219,13 @@ def test_a_breakdown_round_trips_with_its_members_in_order(store):
     breakdown = Breakdown("segments", "revenue", (
         BreakdownMember("NIKE Brand", ("nke:NikeBrandMember",)),
         BreakdownMember("Converse", ("nke:ConverseMember", "srt:ReportableSegmentsMember"))), 2024, None)
-    store.add_breakdown("NKE", breakdown)
+    store.replace_breakdowns("NKE", "segments", [breakdown])
     assert store.breakdowns("NKE") == [breakdown]
     [row] = store.rows("breakdowns", "NKE")
     assert row["members"] == ('[{"name": "NIKE Brand", "tags": ["nke:NikeBrandMember"]}, '
                               '{"name": "Converse", "tags": ["nke:ConverseMember", "srt:ReportableSegmentsMember"]}]')
     assert (row["name"], row["line_item"], row["fiscal_year_from"], row["fiscal_year_to"]) == (
         "segments", "revenue", 2024, None)
-
-
-def test_a_new_breakdown_trims_the_years_it_covers_from_one_of_the_same_name(store):
-    store.add_breakdown("NKE", segments_breakdown(None, None, "Old"))
-    store.add_breakdown("NKE", segments_breakdown(2022, 2024, "New"))
-    assert [(b.members[0].name, b.fiscal_year_from, b.fiscal_year_to) for b in store.breakdowns("NKE")] == [
-        ("Old", None, 2021), ("Old", 2025, None), ("New", 2022, 2024)]
-
-
-def test_breakdowns_of_other_names_and_tickers_are_untouched(store):
-    regions = Breakdown("regions", "revenue", (BreakdownMember("Europe", ("nke:EuropeMember",)),), None, None)
-    store.add_breakdown("NKE", regions)
-    store.add_breakdown("LULU", segments_breakdown(None, None, "Lulu"))
-    store.add_breakdown("NKE", segments_breakdown(None, None, "Old"))
-    store.add_breakdown("NKE", segments_breakdown(None, None, "New"))
-    assert store.breakdowns("NKE") == [regions, segments_breakdown(None, None, "New")]
-    assert store.breakdowns("LULU") == [segments_breakdown(None, None, "Lulu")]
 
 
 def test_breakdown_figures_are_read_by_breakdown_then_year_then_position(store):
@@ -443,15 +422,100 @@ def test_a_read_only_store_reads_and_refuses_to_write(tmp_path):
     assert path.read_bytes() == before
 
 
-def test_a_committed_transaction_does_not_compact_the_file_until_asked(tmp_path):
+def statements_run(monkeypatch) -> list[str]:
+    execute = sqlite_store._Connection.execute
+    run = []
+
+    def recording(connection, sql, parameters=()):
+        run.append(sql)
+        return execute(connection, sql, parameters)
+
+    monkeypatch.setattr(sqlite_store._Connection, "execute", recording)
+    return run
+
+
+def test_a_write_transaction_compacts_the_file_once_it_commits(tmp_path):
     path = tmp_path / "NKE.sqlite"
     store = SqliteStore(path)
+    empty = path.stat().st_size
     store.replace_values("NKE", [fy_value("revenue", year, 1.0) for year in range(1900, 2900)])
     store.replace_values("NKE", [])
-    grown = path.stat().st_size
-    store.compact()
     store.close()
-    assert path.stat().st_size < grown
+    assert path.stat().st_size == empty
+
+
+def test_compaction_runs_after_the_outermost_commit_and_only_once(store, monkeypatch):
+    run = statements_run(monkeypatch)
+    with store.transaction():
+        store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
+        with store.transaction():
+            store.replace_splits("NKE", [Split(date(2024, 12, 24), 2.0)])
+    assert [sql for sql in run if sql in ("BEGIN", "COMMIT", "VACUUM")] == ["BEGIN", "COMMIT", "VACUUM"]
+
+
+def test_a_transaction_that_wrote_nothing_does_not_compact(store, monkeypatch):
+    store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
+    run = statements_run(monkeypatch)
+    with store.transaction():
+        store.rows("price")
+    assert "VACUUM" not in run
+
+
+def test_a_transaction_that_fails_does_not_compact(store, monkeypatch):
+    run = statements_run(monkeypatch)
+    with pytest.raises(RuntimeError), store.transaction():
+        store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
+        raise RuntimeError
+    assert "VACUUM" not in run
+
+
+def test_a_read_only_store_never_compacts(tmp_path, monkeypatch):
+    path = tmp_path / "NKE.sqlite"
+    SqliteStore(path).close()
+    store = SqliteStore.read_only(path)
+    run = statements_run(monkeypatch)
+    with store.transaction():
+        store.rows("price")
+    with pytest.raises(sqlite3.OperationalError), store.transaction():
+        store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
+    store.close()
+    assert "VACUUM" not in run
+
+
+def test_opening_a_new_database_does_not_compact(tmp_path, monkeypatch):
+    run = statements_run(monkeypatch)
+    SqliteStore(tmp_path / "NKE.sqlite").close()
+    assert "VACUUM" not in run
+
+
+def test_compaction_against_a_busy_database_does_not_raise_and_keeps_the_write(store, monkeypatch, caplog):
+    execute = sqlite_store._Connection.execute
+
+    def busy_when_compacting(connection, sql, parameters=()):
+        if sql == "VACUUM":
+            raise DatabaseBusy()
+        return execute(connection, sql, parameters)
+
+    monkeypatch.setattr(sqlite_store._Connection, "execute", busy_when_compacting)
+    with caplog.at_level(logging.WARNING):
+        store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
+    assert "another operation is writing" in caplog.text
+    assert store.rows("price", "NKE") == [{"ticker": "NKE", "as_of": "2026-11-18", "close": 70.0, "source": "yahoo"}]
+
+
+def test_compaction_that_fails_does_not_raise_and_keeps_the_write(store, monkeypatch, caplog):
+    execute = sqlite_store._Connection.execute
+
+    def full_disk(connection, sql, parameters=()):
+        if sql == "VACUUM":
+            raise sqlite3.OperationalError("database or disk is full")
+        return execute(connection, sql, parameters)
+
+    monkeypatch.setattr(sqlite_store._Connection, "execute", full_disk)
+    with caplog.at_level(logging.WARNING):
+        store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
+    assert "database or disk is full" in caplog.text
+    assert store.rows("price", "NKE") == [{"ticker": "NKE", "as_of": "2026-11-18", "close": 70.0, "source": "yahoo"}]
 
 
 def written_with_version(path: Path, version: int) -> Path:
@@ -578,29 +642,6 @@ def test_a_write_to_a_locked_database_raises_database_busy(short_lock_timeout, s
     assert store.rows("price") == []
 
 
-def test_compaction_against_a_held_lock_does_not_raise_and_keeps_the_write(short_lock_timeout, store, tmp_path):
-    store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
-    with a_writer_holding_the_lock(tmp_path / "NKE.sqlite"):
-        store.compact()
-    assert store.rows("price", "NKE") == [{"ticker": "NKE", "as_of": "2026-11-18", "close": 70.0, "source": "yahoo"}]
-
-
-def test_compaction_that_fails_does_not_raise_and_keeps_the_write(store, monkeypatch, caplog):
-    store.set_price("NKE", date(2026, 11, 18), 70.0, "yahoo")
-    execute = sqlite_store._Connection.execute
-
-    def full_disk(connection, sql, parameters=()):
-        if sql == "VACUUM":
-            raise sqlite3.OperationalError("database or disk is full")
-        return execute(connection, sql, parameters)
-
-    monkeypatch.setattr(sqlite_store._Connection, "execute", full_disk)
-    with caplog.at_level(logging.WARNING):
-        store.compact()
-    assert "database or disk is full" in caplog.text
-    assert store.rows("price", "NKE") == [{"ticker": "NKE", "as_of": "2026-11-18", "close": 70.0, "source": "yahoo"}]
-
-
 def a_text_file(path: Path) -> None:
     path.write_text("version https://git-lfs.github.com/spec/v1\n<<<<<<< HEAD\n")
 
@@ -659,3 +700,165 @@ def test_a_failed_open_closes_its_connection(tmp_path, monkeypatch, open_store, 
     for connection in opened:
         with pytest.raises(sqlite3.ProgrammingError):
             connection.execute("SELECT 1")
+
+
+def _line_item_value(row):
+    return LineItemValue(row["line_item"], row["period_type"], row["fiscal_year"], row["fiscal_quarter"],
+                         date.fromisoformat(row["period_end"]), row["value"], row["status"], row["expression"],
+                         row["detail"])
+
+
+def all_four_views(store, ticker, **filters):
+    return [row for view in ("income_statement", "balance_sheet", "cash_flow", "quarters")
+            for row in store.rows(view, ticker, **filters)]
+
+
+def a_value_of_every_kind():
+    quarter = LineItemValue("revenue", "Q", 2026, 3, date(2026, 2, 28), 5.0, "resolved", "us-gaap:Revenues", "")
+    ttm = LineItemValue("net_income", "TTM", 2026, 3, date(2026, 2, 28), None, "unmapped", None, "no source")
+    cover_quarter = LineItemValue("shares_outstanding", "Q", 2026, 3, date(2026, 2, 28), 1.5e9, "resolved", None, "")
+    return [
+        fy_value("total_assets", 2026, 2.0), fy_value("revenue", 2026, 1.0), fy_value("revenue", 2025, 0.5),
+        fy_value("cfo", 2026, 3.0), fy_value("shares_outstanding", 2026, 1.4e9), fy_value("net_income", 2026, None, "mismatch"),
+        quarter, ttm, cover_quarter,
+    ]
+
+
+def test_the_line_item_values_are_the_rows_of_the_four_views_in_their_order(store):
+    store.replace_values("NKE", a_value_of_every_kind())
+    store.replace_values("LULU", [fy_value("revenue", 2026, 9.0)])
+    assert store.line_item_values("NKE") == [_line_item_value(row) for row in all_four_views(store, "NKE")]
+    assert len(store.line_item_values("NKE")) == len(a_value_of_every_kind()) - 1
+
+
+def test_line_item_values_come_back_as_the_records_that_were_written(store):
+    written = a_value_of_every_kind()
+    store.replace_values("NKE", written)
+    cover_page_year = fy_value("shares_outstanding", 2026, 1.4e9)
+    assert sorted(store.line_item_values("NKE"), key=repr) == sorted(
+        [value for value in written if value != cover_page_year], key=repr)
+
+
+def test_line_item_values_can_be_limited_to_one_fiscal_year(store):
+    store.replace_values("NKE", a_value_of_every_kind())
+    assert [(v.line_item, v.fiscal_year) for v in store.line_item_values("NKE", 2025)] == [("revenue", 2025)]
+    assert [r["line_item"] for r in all_four_views(store, "NKE", fiscal_year=2026)] == [
+        v.line_item for v in store.line_item_values("NKE", 2026)]
+
+
+def test_metrics_come_back_as_the_records_that_were_written(store):
+    written = [
+        MetricValue("net_debt", "FY", 2026, None, -3.0, ("long_term_debt", "cash"), ("current_debt",)),
+        MetricValue("gross_margin_pct", "Q", 2026, 3, None, ()),
+        MetricValue("gross_margin_pct", "TTM", 2026, 3, 44.5, ("gross_profit", "revenue")),
+    ]
+    store.replace_metrics("NKE", written)
+    store.replace_metrics("LULU", [MetricValue("net_debt", "FY", 2026, None, 1.0, ())])
+    assert sorted(store.metrics("NKE"), key=repr) == sorted(written, key=repr)
+    assert [(m.metric, m.period_type, m.fiscal_year, m.fiscal_quarter) for m in store.metrics("NKE")] == [
+        (r["metric"], r["period_type"], r["fiscal_year"], r["fiscal_quarter"]) for r in store.rows("metrics", "NKE")]
+
+
+def test_filings_come_back_as_the_records_that_were_written(store):
+    written = [
+        Filing("acc-q", "10-Q", date(2026, 4, 1), date(2026, 2, 28), "q.htm", "2.02"),
+        Filing("acc-k", "10-K", date(2026, 7, 20), date(2026, 5, 31), "k.htm", ""),
+        Filing("acc-8k", "8-K", date(2026, 6, 1), None, "e.htm", "5.02,9.01"),
+    ]
+    store.replace_filings("NKE", written)
+    store.replace_filings("LULU", [_filing("acc-l", date(2026, 3, 1))])
+    assert store.filings("NKE") == sorted(written, key=lambda f: (f.filed, f.accession))
+
+
+def a_filed_row_of(statement, position, start, value=1.0):
+    return FiledRow(statement, position, 1, f"mini:Concept{position}", f"Label {position}", position == 1,
+                    Period(start, date(2026, 5, 31)), value, position == 2, "USD" if position == 1 else None)
+
+
+def test_filed_rows_come_back_as_the_records_that_were_written(store):
+    written = [a_filed_row_of("income", 2, date(2025, 6, 1)), a_filed_row_of("income", 1, date(2025, 6, 1)),
+               a_filed_row_of("balance", 1, None)]
+    store.replace_filed_rows("NKE", 2026, "acc-k", written)
+    store.replace_filed_rows("NKE", 2026, "acc-q", [a_filed_row_of("income", 1, date(2026, 3, 1), 9.0)])
+    assert store.filed_rows("NKE", "acc-k", "income") == [written[1], written[0]]
+    assert store.filed_rows("NKE", "acc-k", "balance") == [written[2]]
+    assert store.filed_rows("NKE", "acc-q", "balance") == []
+    assert store.filed_rows("LULU", "acc-k", "income") == []
+
+
+def test_filed_rows_by_accession_hold_one_statement_of_one_year_and_period(store):
+    first_year = a_filed_row_of("income", 1, date(2025, 6, 1))
+    second_position = a_filed_row_of("income", 2, date(2025, 6, 1))
+    nine_months = a_filed_row_of("income", 1, date(2025, 9, 1), 4.0)
+    other_period = FiledRow("income", 1, 1, "mini:Concept1", "Label 1", False,
+                            Period(date(2024, 6, 1), date(2025, 5, 31)), 7.0)
+    store.replace_filed_rows("NKE", 2026, "acc-b", [second_position, first_year, other_period])
+    store.replace_filed_rows("NKE", 2026, "acc-a", [nine_months])
+    store.replace_filed_rows("NKE", 2025, "acc-old", [first_year])
+    store.replace_filed_rows("NKE", 2026, "acc-bs", [a_filed_row_of("balance", 1, None)])
+    assert store.filed_rows_by_accession("NKE", "income", 2026, date(2026, 5, 31)) == {
+        "acc-a": [nine_months], "acc-b": [first_year, second_position]}
+    assert list(store.filed_rows_by_accession("NKE", "income", 2026, date(2026, 5, 31))) == ["acc-a", "acc-b"]
+    assert store.filed_rows_by_accession("NKE", "income", 2027, date(2026, 5, 31)) == {}
+    assert store.filed_rows_by_accession("LULU", "income", 2026, date(2026, 5, 31)) == {}
+
+
+def test_labels_are_the_latest_fiscal_year_label_of_each_concept(store):
+    old = FiledRow("income", 1, 0, "us-gaap:Revenues", "Sales", False, Period(date(2024, 6, 1), date(2025, 5, 31)), 1.0)
+    new = FiledRow("income", 1, 0, "us-gaap:Revenues", "Revenues", False, Period(date(2025, 6, 1), date(2026, 5, 31)), 2.0)
+    other = FiledRow("balance", 2, 0, "us-gaap:Assets", "Total assets", True, Period(None, date(2026, 5, 31)), 3.0)
+    store.replace_filed_rows("NKE", 2026, "acc-a", [new, other])
+    store.replace_filed_rows("NKE", 2025, "acc-z", [old])
+    store.replace_filed_rows("LULU", 2026, "acc-l", [FiledRow(
+        "income", 1, 0, "us-gaap:Revenues", "Net revenue", False, Period(None, date(2026, 5, 31)), 1.0)])
+    assert store.labels("NKE") == {"us-gaap:Revenues": "Revenues", "us-gaap:Assets": "Total assets"}
+    assert store.labels("MISSING") == {}
+
+
+def test_breakdown_figures_come_back_as_the_records_that_were_written(store):
+    written = [
+        BreakdownFigure("segments", "Converse", 1, 2026, date(2026, 5, 31), 1_174e6, 2.5, None),
+        BreakdownFigure("segments", "NIKE Brand", 0, 2026, date(2026, 5, 31), 45_222e6, 97.5, 1.2),
+        BreakdownFigure("segments", "NIKE Brand", 0, 2025, date(2025, 5, 31), None, None, None),
+    ]
+    store.replace_breakdown_figures("NKE", written)
+    store.replace_breakdown_figures("LULU", [written[0]])
+    assert store.breakdown_figures("NKE") == [written[2], written[1], written[0]]
+
+
+def test_insider_transactions_come_back_as_the_records_that_were_written(store):
+    written = [
+        InsiderTransaction("B Smith", "CFO", date(2026, 2, 3), "S", "disposed", 200.0, None, False, "acc-2", "4"),
+        InsiderTransaction("A Jones", "CEO", date(2026, 1, 2), "P", "acquired", 10.0, 5.0, True, "acc-1", "4"),
+    ]
+    store.replace_insider_transactions("NKE", written)
+    store.replace_insider_transactions("LULU", [written[0]])
+    assert store.insider_transactions("NKE") == [written[1], written[0]]
+
+
+def test_text_figures_come_back_as_the_records_that_were_written(store):
+    web = TextFigure("guidance", "FY2027", 1.5e9, "USD", "tickers/NKE/.raw/web/call.md", None, "ab" * 32,
+                     "https://investor.example.com/call", "2026-11-19T09:30:00")
+    quoted = TextFigure("buyback", "FY2026", 2e9, "USD", "tickers/NKE/.raw/q4.md", "a passage of the text", "cd" * 32)
+    store.add_text_figure("NKE", web)
+    store.add_text_figure("LULU", quoted)
+    assert store.text_figures() == [quoted, web]
+
+
+def test_documents_at_a_path_come_back_as_the_saved_documents(store):
+    store.add_document("NKE", "web", "", None, "tickers/NKE/.raw/call.md",
+                       url="https://investor.example.com/call", saved_at=COLLECTED_AT)
+    store.add_document("LULU", "press_release", "acc-1", date(2026, 5, 31), "tickers/NKE/.raw/call.md")
+    store.add_document("NKE", "press_release", "acc-2", date(2026, 5, 31), "tickers/NKE/.raw/other.md")
+    assert store.documents_at("tickers/NKE/.raw/call.md") == [
+        SavedDocument("press_release", None, None),
+        SavedDocument("web", "https://investor.example.com/call", COLLECTED_AT)]
+    assert store.documents_at("tickers/NKE/.raw/missing.md") == []
+
+
+def test_companies_come_back_with_their_role_and_collection_time(store):
+    store.upsert_company(company("NKE"), "subject", COLLECTED_AT)
+    store.upsert_company(company("LULU"), "peer", datetime(2026, 11, 20, 8, 0))
+    assert store.companies() == [
+        CollectedCompany(company("LULU"), "peer", datetime(2026, 11, 20, 8, 0)),
+        CollectedCompany(company("NKE"), "subject", COLLECTED_AT)]

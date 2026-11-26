@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from types import MappingProxyType
 
 from research_data.aggregate.annual import AnnualFacts
 from research_data.aggregate.filed_statements import FiledStatements, latest_filed_value
@@ -8,16 +9,15 @@ class AnnualValues:
     def __init__(self, annual: AnnualFacts, filed: Mapping[int, FiledStatements]):
         self.annual = annual
         self.filed = filed
-        self._values: dict[str, dict[int, float]] = {}
+        self._values: dict[str, Mapping[int, float]] = {}
 
     def from_filed_statement(self, concept: str) -> bool:
         return not self.annual.carries(concept)
 
-    def values(self, concept: str) -> dict[int, float]:
+    def values(self, concept: str) -> Mapping[int, float]:
         if concept not in self._values:
-            self._values[concept] = (
-                self._filed_values(concept) if self.from_filed_statement(concept) else self.annual.values(concept)
-            )
+            found = self._filed_values(concept) if self.from_filed_statement(concept) else self.annual.values(concept)
+            self._values[concept] = MappingProxyType(found)
         return self._values[concept]
 
     def _filed_values(self, concept: str) -> dict[int, float]:

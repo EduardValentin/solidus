@@ -2,11 +2,11 @@ from datetime import date
 
 import pytest
 
-from research_data.aggregate.tables.company import (
+from research_data.reports.tables.company import (
     CompanyData, balance_sheet, cash_flow, cash_spent, compound_growth, growth, income_statement,
     quarter_results, quarterly_results, returns, unresolved_line_items,
 )
-from research_data.aggregate.tables.model import render
+from research_data.reports.tables.model import render
 from research_data.domain.records import LineItemValue, MetricValue
 
 YEAR_END = {2023: date(2023, 8, 31), 2024: date(2024, 8, 31), 2025: date(2025, 8, 31), 2026: date(2026, 8, 31)}

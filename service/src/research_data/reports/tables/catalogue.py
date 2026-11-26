@@ -1,13 +1,13 @@
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 
-from research_data.aggregate.tables import company
-from research_data.aggregate.tables.breakdown import revenue_breakdown
-from research_data.aggregate.tables.company import CompanyData
-from research_data.aggregate.tables.model import BuiltTable
-from research_data.aggregate.tables.peers import peer_growth, peer_margins, peer_returns
-from research_data.aggregate.tables.people import insider_transactions
-from research_data.aggregate.tables.presented import statement_as_presented
+from research_data.reports.tables import company
+from research_data.reports.tables.breakdown import revenue_breakdown
+from research_data.reports.tables.company import CompanyData
+from research_data.reports.tables.model import BuiltTable
+from research_data.reports.tables.peers import peer_growth, peer_margins, peer_returns
+from research_data.reports.tables.people import insider_transactions
+from research_data.reports.tables.presented import statement_as_presented
 from research_data.domain.records import BreakdownFigure, FiledRow, InsiderTransaction
 
 

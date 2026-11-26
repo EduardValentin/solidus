@@ -3,6 +3,7 @@ from dataclasses import replace
 
 import pytest
 
+from disk_context import disk_context
 from research_data.usecases.collect_company import collect_company
 
 FULL_WINDOW_YEARS = 10
@@ -12,7 +13,7 @@ pytestmark = pytest.mark.live
 
 @pytest.fixture(scope="module")
 def full_window_context(live_context, tmp_path_factory):
-    return replace(live_context, workspace=tmp_path_factory.mktemp("fiscal-year-names"), years=FULL_WINDOW_YEARS)
+    return disk_context(tmp_path_factory.mktemp("fiscal-year-names"), replace(live_context, years=FULL_WINDOW_YEARS))
 
 
 @pytest.mark.parametrize("ticker, year_end, name", [

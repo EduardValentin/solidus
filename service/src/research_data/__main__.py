@@ -2,8 +2,8 @@ import logging
 import sys
 
 from research_data.config import ConfigError, api_host
-from research_data.usecases.context import ServiceContext
-from research_data.usecases.runtime import build_context
+from research_data.runtime import build_operations
+from research_data.usecases.operations import ResearchOperations
 
 MODES = ("mcp", "api")
 API_PORT = 8321
@@ -21,11 +21,11 @@ def main(argv: list[str]) -> int:
 def _serve_mcp() -> int:
     from research_data.interfaces.mcp_server import build_server
 
-    context = _context()
-    if context is None:
+    operations = _operations()
+    if operations is None:
         return 2
     logging.basicConfig(stream=sys.stderr, level=logging.INFO)
-    build_server(context).run("stdio")
+    build_server(operations).run("stdio")
     return 0
 
 
@@ -34,17 +34,17 @@ def _serve_api() -> int:
 
     from research_data.interfaces.http_api import build_app
 
-    context = _context()
-    if context is None:
+    operations = _operations()
+    if operations is None:
         return 2
     logging.basicConfig(stream=sys.stderr, level=logging.INFO)
-    uvicorn.run(build_app(context), host=api_host(), port=API_PORT)
+    uvicorn.run(build_app(operations), host=api_host(), port=API_PORT)
     return 0
 
 
-def _context() -> ServiceContext | None:
+def _operations() -> ResearchOperations | None:
     try:
-        return build_context()
+        return build_operations()
     except (ConfigError, ValueError) as error:
         print(f"research-data cannot start: {error}", file=sys.stderr)
         return None

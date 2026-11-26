@@ -1,29 +1,34 @@
 import copy
 import json
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
 
 import pytest
 
 from database_states import a_writer_holding_the_lock
 from research_data.domain.records import LineItemMapping, NotReportedDeclaration
-from research_data.store.sqlite_store import DatabaseBusy
+from research_data.usecases.errors import DatabaseBusy
 from research_data.usecases import declarations as declarations_usecase
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.declarations import DeclarationResult, declare_not_reported
 from research_data.usecases.mappings import propose_mapping
-from research_data.usecases.read import read_data
+from research_data.usecases.derivation import save_mapping
 
 OPERATING_INCOME_FORMULA = "us-gaap:GrossProfit - us-gaap:SellingGeneralAndAdministrativeExpense"
 NOT_REPORTED_DETAIL = "declared not reported; no row of the fiscal {} income statement carries one of its known tags"
 
 
-def annual_rows(context, line_item, table="income_statement"):
-    rows = read_data(context, subject="MINI", table=table, ticker="MINI", filters={"line_item": line_item})
-    return {row["fiscal_year"]: (row["status"], row["value"], row["detail"]) for row in rows}
+def values_of(context, line_item):
+    with closing(context.read_store("MINI")) as store:
+        return [value for value in store.line_item_values("MINI") if value.line_item == line_item]
+
+
+def annual_rows(context, line_item):
+    return {value.fiscal_year: (value.status, value.value, value.detail)
+            for value in values_of(context, line_item) if value.period_type == "FY"}
 
 
 def quarter_rows(context, line_item):
-    return read_data(context, subject="MINI", table="quarters", ticker="MINI", filters={"line_item": line_item})
+    return [value for value in values_of(context, line_item) if value.period_type != "FY"]
 
 
 def declare(context, line_item, fiscal_year_from=None, fiscal_year_to=None):
@@ -102,17 +107,17 @@ def test_a_range_covering_no_collected_year_is_rejected(collected_mini):
 
 
 def test_a_rejected_declaration_writes_nothing(collected_mini):
-    before = collected_mini.store("MINI").rows("cash_flow", "MINI")
+    before = collected_mini.store("MINI").line_item_values("MINI")
     result = declare(collected_mini, "capex")
     assert result == DeclarationResult(False, [
         "capex stays unmapped in 2024, 2025: "
         "declared not reported, but fiscal 2025 has no filed cash_flow statement to check"], [])
     assert collected_mini.store("MINI").declarations("MINI") == []
-    assert collected_mini.store("MINI").rows("cash_flow", "MINI") == before
+    assert collected_mini.store("MINI").line_item_values("MINI") == before
 
 
 def test_a_declaration_against_a_known_tag_on_the_statement_is_rejected(collected_mini):
-    collected_mini.store("MINI").add_mapping("MINI", LineItemMapping(
+    save_mapping(collected_mini.store("MINI"), "MINI", LineItemMapping(
         "nonoperating_income", "us-gaap:InterestIncomeExpenseNonoperatingNet", 2030, None, "agent"))
     assert declare(collected_mini, "nonoperating_income").reasons == [
         "nonoperating_income stays unmapped in 2024, 2025: declared not reported, but the filed income statement "
@@ -132,23 +137,23 @@ def test_a_malformed_declaration_is_rejected_with_its_reason(collected_mini, sub
     assert not result.accepted and result.reasons[0].startswith(reason) and result.fiscal_years == []
 
 
-def test_a_declaration_against_a_busy_database_is_refused_and_stores_nothing(collected_mini, short_lock_timeout):
-    with a_writer_holding_the_lock(collected_mini.database_path("MINI")):
-        result = declare(collected_mini, "research_development")
+def test_a_declaration_against_a_busy_database_is_refused_and_stores_nothing(sqlite_collected_mini, short_lock_timeout):
+    with a_writer_holding_the_lock(sqlite_collected_mini.database_path("MINI")):
+        result = declare(sqlite_collected_mini, "research_development")
     assert result == DeclarationResult(False, [str(DatabaseBusy())], [])
-    assert collected_mini.store("MINI").declarations("MINI") == []
+    assert sqlite_collected_mini.store("MINI").declarations("MINI") == []
 
 
-def test_a_declaration_whose_write_finds_the_database_busy_is_refused(collected_mini, short_lock_timeout, monkeypatch):
+def test_a_declaration_whose_write_finds_the_database_busy_is_refused(sqlite_collected_mini, short_lock_timeout, monkeypatch):
     derive = declarations_usecase.derive_company
     with ExitStack() as lock:
         def derive_then_lock(*arguments, **keywords):
             derived = derive(*arguments, **keywords)
-            lock.enter_context(a_writer_holding_the_lock(collected_mini.database_path("MINI")))
+            lock.enter_context(a_writer_holding_the_lock(sqlite_collected_mini.database_path("MINI")))
             return derived
 
         monkeypatch.setattr(declarations_usecase, "derive_company", derive_then_lock)
-        result = declare(collected_mini, "research_development")
+        result = declare(sqlite_collected_mini, "research_development")
     assert result == DeclarationResult(False, [str(DatabaseBusy())], [])
-    assert collected_mini.store("MINI").declarations("MINI") == []
-    assert annual_rows(collected_mini, "research_development")[2025][0] == "unmapped"
+    assert sqlite_collected_mini.store("MINI").declarations("MINI") == []
+    assert annual_rows(sqlite_collected_mini, "research_development")[2025][0] == "unmapped"

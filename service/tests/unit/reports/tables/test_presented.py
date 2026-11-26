@@ -1,6 +1,6 @@
 from datetime import date
 
-from research_data.aggregate.tables.presented import statement_as_presented
+from research_data.reports.tables.presented import statement_as_presented
 from research_data.domain.records import FiledRow, Period
 
 FISCAL_2026 = Period(date(2025, 6, 1), date(2026, 5, 31))

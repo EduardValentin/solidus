@@ -5,7 +5,7 @@ from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
 from datetime import date, datetime
 from importlib import resources
-from pathlib import Path, PurePath
+from pathlib import Path
 
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import (
@@ -13,6 +13,7 @@ from research_data.domain.records import (
     BreakdownFigure,
     BreakdownMember,
     CheckResult,
+    CollectedCompany,
     Company,
     Fact,
     Filing,
@@ -23,10 +24,17 @@ from research_data.domain.records import (
     MetricValue,
     NotReportedDeclaration,
     Period,
-    PriceQuote,
+    SavedDocument,
     SegmentFigure,
     Split,
     TextFigure,
+)
+from research_data.usecases.errors import (
+    DatabaseBusy,
+    NotAResearchDatabase,
+    SchemaMismatch,
+    UnknownColumn,
+    UnknownTable,
 )
 
 SCHEMA_VERSION = 2
@@ -61,28 +69,7 @@ _SOURCES = {
     "splits": ("split", ("ticker", "date")),
 }
 TABLES = tuple(_SOURCES)
-
-
-class UnknownTable(ValueError):
-    pass
-
-
-class SchemaMismatch(Exception):
-    pass
-
-
-class NotAResearchDatabase(SchemaMismatch):
-    def __init__(self, path: PurePath) -> None:
-        super().__init__(f"this file is not a readable research database: {path.as_posix()}")
-
-
-class UnknownColumn(ValueError):
-    pass
-
-
-class DatabaseBusy(Exception):
-    def __init__(self) -> None:
-        super().__init__("another operation is writing to this database; try again shortly")
+VALUE_VIEWS = ("income_statement", "balance_sheet", "cash_flow", "quarters")
 
 
 @contextmanager
@@ -115,7 +102,7 @@ def _refusing_a_file_that_is_not_a_database(path: Path) -> Iterator[None]:
         yield
     except sqlite3.DatabaseError as error:
         if getattr(error, "sqlite_errorcode", 0) & PRIMARY_RESULT_CODE in NOT_A_DATABASE_CODES:
-            raise NotAResearchDatabase(path) from error
+            raise NotAResearchDatabase(path.as_posix()) from error
         raise
 
 
@@ -154,6 +141,17 @@ def _insert(table: str, columns: Sequence[str]) -> str:
     return f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})"
 
 
+def _rows_to_replace[T](saved: Sequence[tuple[int, T]], wanted: Sequence[T]) -> tuple[list[int], list[T]]:
+    carried, fresh = list(wanted[:-1]), list(wanted[-1:])
+    stale_ids = []
+    for row_id, record in saved:
+        if record in carried:
+            carried.remove(record)
+        else:
+            stale_ids.append(row_id)
+    return stale_ids, [*carried, *fresh]
+
+
 def _members_json(members: Sequence[BreakdownMember]) -> str:
     return json.dumps([{"name": member.name, "tags": list(member.tags)} for member in members])
 
@@ -162,6 +160,55 @@ def _breakdown(name: str, line_item: str, members: str, fiscal_year_from: int | 
                fiscal_year_to: int | None) -> Breakdown:
     return Breakdown(name, line_item, tuple(BreakdownMember(member["name"], tuple(member["tags"]))
                                             for member in json.loads(members)), fiscal_year_from, fiscal_year_to)
+
+
+def _filed_row(row: dict) -> FiledRow:
+    return FiledRow(row["statement"], row["position"], row["depth"], row["concept"], row["label"], row["is_total"],
+                    Period(_date(row["period_start"]), date.fromisoformat(row["period_end"])), row["value"],
+                    row["negated"], row["unit"])
+
+
+def _line_item_value(row: dict) -> LineItemValue:
+    return LineItemValue(row["line_item"], row["period_type"], row["fiscal_year"], row["fiscal_quarter"],
+                         date.fromisoformat(row["period_end"]), row["value"], row["status"], row["expression"],
+                         row["detail"])
+
+
+def _metric_value(row: dict) -> MetricValue:
+    return MetricValue(row["metric"], row["period_type"], row["fiscal_year"], row["fiscal_quarter"], row["value"],
+                       tuple(filter(None, row["inputs"].split(","))),
+                       tuple(filter(None, row["inputs_not_reported"].split(","))))
+
+
+def _breakdown_figure(row: dict) -> BreakdownFigure:
+    return BreakdownFigure(row["breakdown"], row["member"], row["position"], row["fiscal_year"],
+                           date.fromisoformat(row["period_end"]), row["value"], row["share_pct"], row["growth_pct"])
+
+
+def _insider_transaction(row: dict) -> InsiderTransaction:
+    return InsiderTransaction(row["insider"], row["role"], date.fromisoformat(row["date"]), row["code"],
+                              row["direction"], row["shares"], row["price"], row["open_market"], row["accession"],
+                              row["form"])
+
+
+def _filing(row: dict) -> Filing:
+    return Filing(row["accession"], row["form"], date.fromisoformat(row["filed"]), _date(row["period_end"]),
+                  row["primary_document"], row["items"])
+
+
+def _collected_company(row: dict) -> CollectedCompany:
+    return CollectedCompany(Company(row["ticker"], row["cik"], row["name"], row["fiscal_year_end"]), row["role"],
+                            datetime.fromisoformat(row["collected_at"]))
+
+
+def _text_figure(row: dict) -> TextFigure:
+    return TextFigure(row["name"], row["period"], row["value"], row["unit"], row["document"], row["passage"],
+                      row["passage_sha256"], row["source_url"], row["saved_at"])
+
+
+def _saved_document(row: dict) -> SavedDocument:
+    saved_at = row["saved_at"]
+    return SavedDocument(row["kind"], row["url"], None if saved_at is None else datetime.fromisoformat(saved_at))
 
 
 def _readable(columns: Sequence[str], row: tuple) -> dict:
@@ -214,14 +261,14 @@ class SqliteStore:
 
     def _create_schema(self) -> None:
         schema = resources.files("research_data.store").joinpath("schema.sql").read_text()
-        with self.transaction():
+        with self._uncompacted_transaction():
             for statement in schema.split(";\n\n"):
                 self._connection.execute(statement)
             self._connection.execute(_insert("schema_version", ("version",)), (SCHEMA_VERSION,))
 
     def _check_schema_version(self) -> None:
         if not self._has_the_schema_table():
-            raise NotAResearchDatabase(self._path)
+            raise NotAResearchDatabase(self._path.as_posix())
         [(version,)] = self._connection.execute("SELECT version FROM schema_version").fetchall()
         if version != SCHEMA_VERSION:
             raise SchemaMismatch(
@@ -230,7 +277,7 @@ class SqliteStore:
     def close(self) -> None:
         self._connection.close()
 
-    def compact(self) -> None:
+    def _compact(self) -> None:
         try:
             self._connection.execute("VACUUM")
         except (DatabaseBusy, sqlite3.Error) as error:
@@ -238,6 +285,15 @@ class SqliteStore:
 
     @contextmanager
     def transaction(self) -> Iterator[None]:
+        nested = self._depth > 0
+        changes_before = self._connection.total_changes
+        with self._uncompacted_transaction():
+            yield
+        if not nested and self._connection.total_changes != changes_before:
+            self._compact()
+
+    @contextmanager
+    def _uncompacted_transaction(self) -> Iterator[None]:
         if self._depth > 0:
             self._depth += 1
             try:
@@ -368,18 +424,17 @@ class SqliteStore:
             "FROM mapping WHERE ticker = ? ORDER BY id", (ticker,))
         return [LineItemMapping(*row) for row in cursor]
 
-    def add_mapping(self, ticker: str, mapping: LineItemMapping) -> None:
+    def replace_mappings(self, ticker: str, line_item: str, mappings: Sequence[LineItemMapping]) -> None:
         with self.transaction():
             cursor = self._connection.execute(
                 "SELECT id, line_item, expression, fiscal_year_from, fiscal_year_to, origin "
-                "FROM mapping WHERE ticker = ? AND line_item = ?", (ticker, mapping.line_item))
-            overlapping = {row[0]: saved for row in cursor if (saved := LineItemMapping(*row[1:])).overlaps(mapping)}
-            remains = [remain for saved in overlapping.values() for remain in saved.without_years_of(mapping)]
-            self._connection.executemany("DELETE FROM mapping WHERE id = ?", [(i,) for i in overlapping])
+                "FROM mapping WHERE ticker = ? AND line_item = ? ORDER BY id", (ticker, line_item))
+            saved = [(row[0], LineItemMapping(*row[1:])) for row in cursor]
+            stale_ids, to_insert = _rows_to_replace(saved, mappings)
+            self._connection.executemany("DELETE FROM mapping WHERE id = ?", [(i,) for i in stale_ids])
             self._connection.executemany(
                 _insert("mapping", ("ticker", "line_item", "expression", "fiscal_year_from", "fiscal_year_to", "origin")),
-                [(ticker, m.line_item, m.expression, m.fiscal_year_from, m.fiscal_year_to, m.origin)
-                 for m in [*remains, mapping]])
+                [(ticker, m.line_item, m.expression, m.fiscal_year_from, m.fiscal_year_to, m.origin) for m in to_insert])
 
     def declarations(self, ticker: str) -> list[NotReportedDeclaration]:
         cursor = self._connection.execute(
@@ -400,18 +455,17 @@ class SqliteStore:
             "FROM breakdown WHERE ticker = ? ORDER BY id", (ticker,))
         return [_breakdown(*row) for row in cursor]
 
-    def add_breakdown(self, ticker: str, breakdown: Breakdown) -> None:
+    def replace_breakdowns(self, ticker: str, name: str, breakdowns: Sequence[Breakdown]) -> None:
         with self.transaction():
             cursor = self._connection.execute(
                 "SELECT id, name, line_item, members, fiscal_year_from, fiscal_year_to "
-                "FROM breakdown WHERE ticker = ? AND name = ?", (ticker, breakdown.name))
-            overlapping = {row[0]: saved for row in cursor if (saved := _breakdown(*row[1:])).overlaps(breakdown)}
-            remains = [remain for saved in overlapping.values() for remain in saved.without_years_of(breakdown)]
-            self._connection.executemany("DELETE FROM breakdown WHERE id = ?", [(i,) for i in overlapping])
+                "FROM breakdown WHERE ticker = ? AND name = ? ORDER BY id", (ticker, name))
+            stale_ids, to_insert = _rows_to_replace([(row[0], _breakdown(*row[1:])) for row in cursor], breakdowns)
+            self._connection.executemany("DELETE FROM breakdown WHERE id = ?", [(i,) for i in stale_ids])
             self._connection.executemany(
                 _insert("breakdown", ("ticker", "name", "line_item", "members", "fiscal_year_from", "fiscal_year_to")),
                 [(ticker, b.name, b.line_item, _members_json(b.members), b.fiscal_year_from, b.fiscal_year_to)
-                 for b in [*remains, breakdown]])
+                 for b in to_insert])
 
     def replace_breakdown_figures(self, ticker: str, figures: Sequence[BreakdownFigure]) -> None:
         ordered = sorted(figures, key=lambda f: _order(f.breakdown, f.fiscal_year, f.position))
@@ -458,6 +512,48 @@ class SqliteStore:
         ordered = sorted(splits, key=lambda s: _order(s.date, s.ratio))
         self._replace("split", ticker, ("date", "ratio"), [
             (ticker, _iso(s.date), s.ratio) for s in ordered])
+
+    def companies(self) -> list[CollectedCompany]:
+        return [_collected_company(row) for row in self.rows("companies")]
+
+    def line_item_values(self, ticker: str, fiscal_year: int | None = None) -> list[LineItemValue]:
+        filters = {} if fiscal_year is None else {"fiscal_year": fiscal_year}
+        return [_line_item_value(row) for view in VALUE_VIEWS for row in self.rows(view, ticker, **filters)]
+
+    def metrics(self, ticker: str) -> list[MetricValue]:
+        return [_metric_value(row) for row in self.rows("metrics", ticker)]
+
+    def filings(self, ticker: str) -> list[Filing]:
+        return [_filing(row) for row in self.rows("filings", ticker)]
+
+    def filed_rows_by_accession(self, ticker: str, statement: str, fiscal_year: int,
+                                period_end: date) -> dict[str, list[FiledRow]]:
+        rows = self.rows("filed_statement", ticker, fiscal_year=fiscal_year, statement=statement,
+                         period_end=_iso(period_end))
+        by_accession: dict[str, list[FiledRow]] = {}
+        for row in rows:
+            by_accession.setdefault(row["accession"], []).append(_filed_row(row))
+        return by_accession
+
+    def filed_rows(self, ticker: str, accession: str, statement: str) -> list[FiledRow]:
+        return [_filed_row(row) for row in self.rows("filed_statement", ticker, accession=accession,
+                                                     statement=statement)]
+
+    def labels(self, ticker: str) -> dict[str, str]:
+        rows = sorted(self.rows("filed_statement", ticker), key=lambda row: row["fiscal_year"])
+        return {row["concept"]: row["label"] for row in rows}
+
+    def breakdown_figures(self, ticker: str) -> list[BreakdownFigure]:
+        return [_breakdown_figure(row) for row in self.rows("breakdown_figures", ticker)]
+
+    def insider_transactions(self, ticker: str) -> list[InsiderTransaction]:
+        return [_insider_transaction(row) for row in self.rows("insider_transactions", ticker)]
+
+    def text_figures(self) -> list[TextFigure]:
+        return [_text_figure(row) for row in self.rows("text_figures")]
+
+    def documents_at(self, path: str) -> list[SavedDocument]:
+        return [_saved_document(row) for row in self.rows("documents", path=path)]
 
     def rows(self, table: str, ticker: str | None = None, /, **filters) -> list[dict]:
         check_table(table)

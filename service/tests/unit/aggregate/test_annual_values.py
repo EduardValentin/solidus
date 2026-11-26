@@ -1,5 +1,7 @@
 from datetime import date
 
+import pytest
+
 from research_data.aggregate.annual import AnnualFacts
 from research_data.aggregate.annual_values import AnnualValues
 from research_data.aggregate.filed_statements import FiledStatements
@@ -63,3 +65,9 @@ def test_a_year_no_filed_statement_shows_stays_missing():
     ]
     filed = {2025: FiledStatements({"balance": [], "income": rows}, {}, False)}
     assert AnnualValues(annual_facts(), filed).values(own_income) == {2024: 10.0, 2025: 12.0}
+
+
+def test_the_values_of_a_concept_cannot_be_changed_by_the_caller():
+    values = AnnualValues(annual_facts(), {})
+    with pytest.raises(TypeError):
+        values.values("us-gaap:Revenues")[2025] = 1.0

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from disk_context import disk_context
 from research_data.parse.sec_json import find_company, parse_filings
 from research_data.usecases.breakdowns import propose_breakdown
 from research_data.usecases.collect_company import collect_company
@@ -39,7 +40,7 @@ RECENT_DAYS = 2 * 365 - 30
 
 @pytest.fixture(scope="module")
 def full_window_context(live_context, tmp_path_factory) -> ServiceContext:
-    return replace(live_context, workspace=tmp_path_factory.mktemp("report-tables"), years=FULL_WINDOW_YEARS)
+    return disk_context(tmp_path_factory.mktemp("report-tables"), replace(live_context, years=FULL_WINDOW_YEARS))
 
 
 def latest_annual_report(context: ServiceContext, ticker: str) -> dict:

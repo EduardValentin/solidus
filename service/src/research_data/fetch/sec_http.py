@@ -6,19 +6,11 @@ from datetime import timedelta
 import requests
 
 from research_data.fetch.raw_cache import RawCache
+from research_data.usecases.ports import SecUnavailable
 
 REQUEST_TIMEOUT_SECONDS = 30
 MAX_ATTEMPTS = 3
 FAIL_AT_ONCE = {403, 404}
-
-
-class SecUnavailable(Exception):
-    def __init__(self, status: int, url: str) -> None:
-        super().__init__(
-            f"SEC could not be reached for {url}" if status == 0 else f"SEC returned {status} for {url}"
-        )
-        self.status = status
-        self.url = url
 
 
 class RateLimiter:

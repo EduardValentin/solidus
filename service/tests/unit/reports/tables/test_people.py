@@ -1,6 +1,6 @@
 from datetime import date
 
-from research_data.aggregate.tables.people import insider_transactions
+from research_data.reports.tables.people import insider_transactions
 from research_data.domain.records import InsiderTransaction
 
 

@@ -11,7 +11,6 @@ from research_data.aggregate.risk_changes import risk_changes
 from research_data.domain.errors import MalformedPayload
 from research_data.domain.records import Filing, InsiderTransaction
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
-from research_data.fetch.sec_http import SecUnavailable
 from research_data.parse.annual_report import split_annual_report
 from research_data.parse.filing_index import parse_document_list
 from research_data.parse.form4 import parse_form4, parse_form4_issuer
@@ -24,7 +23,8 @@ from research_data.parse.sec_json import (
     parse_filings,
     parse_reported_fiscal_years,
 )
-from research_data.store.sqlite_store import DatabaseBusy, SchemaMismatch
+from research_data.usecases.errors import DatabaseBusy, SchemaMismatch
+from research_data.usecases.ports import SecUnavailable
 from research_data.usecases.context import ServiceContext
 
 ANNUAL_REPORT_FORM = "10-K"
@@ -108,15 +108,12 @@ def _failed(reason: str) -> DocumentReceipt:
 
 def _store(context: ServiceContext, subject: str, ticker: str, collected: _Collected) -> None:
     with closing(context.store(subject)) as store:
-        for document in collected.documents:
-            path = context.workspace / document.path
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(document.content, encoding="utf-8")
         with store.transaction():
             for document in collected.documents:
                 store.add_document(ticker, document.kind, document.accession, document.period_end, document.path)
             store.replace_insider_transactions(ticker, collected.transactions)
-        store.compact()
+            for document in collected.documents:
+                context.files.save(document.path, document.content)
 
 
 def _years_before(day: date, years: int) -> date:
@@ -286,5 +283,5 @@ class _Collector:
         return self._sec.filing_file(self._cik, filing.accession, name)
 
     def _write(self, kind: str, filing: Filing, period_end: date | None, name: str, content: str) -> None:
-        relative = (self._folder / name).relative_to(self._context.workspace).as_posix()
-        self._collected.documents.append(_Document(kind, filing.accession, period_end, relative, content))
+        path = f"{self._folder}/{name}"
+        self._collected.documents.append(_Document(kind, filing.accession, period_end, path, content))
