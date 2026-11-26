@@ -139,6 +139,11 @@ def anti_goal_words_in(path: Path) -> list[str]:
     return [word for word in EXCLUDED_BY_THE_ANTI_GOALS if word.lower() in text]
 
 
+def verdict_files(agents_directory=AGENTS) -> list[Path]:
+    new_agents = [agents_directory / f"{name}.md" for name in sorted(NEW_AGENTS)]
+    return [*markdown_files(VERDICT_SKILL), *(path for path in new_agents if path.exists())]
+
+
 def relative(path: Path) -> str:
     return str(path.relative_to(REPO))
 
@@ -223,12 +228,13 @@ def test_every_file_the_skill_or_an_agent_points_to_exists():
     assert not broken, f"files that do not exist: {broken}"
 
 
-def test_every_agent_a_reference_file_names_is_one_of_the_twelve():
+def test_every_agent_a_reference_file_names_belongs_to_its_skill():
     unknown = {}
-    for path in reference_files():
-        named = set(AGENT_LIKE_NAME.findall(path.read_text())) - AGENT_NAMES
-        if named:
-            unknown[relative(path)] = sorted(named)
+    for skill, agents in ((RESEARCH_SKILL, RESEARCH_AGENTS), (VERDICT_SKILL, VERDICT_AGENTS)):
+        for path in markdown_files(skill / "references"):
+            named = set(AGENT_LIKE_NAME.findall(path.read_text())) - agents
+            if named:
+                unknown[relative(path)] = sorted(named)
     assert not unknown, f"agents that do not exist: {unknown}"
 
 
@@ -256,9 +262,7 @@ def test_the_verdict_skill_opens_with_the_owners_principles():
 
 
 def test_no_verdict_file_names_what_the_anti_goals_exclude():
-    found = {relative(path): anti_goal_words_in(path)
-             for path in markdown_files(VERDICT_SKILL, *(AGENTS / f"{name}.md" for name in NEW_AGENTS))
-             if anti_goal_words_in(path)}
+    found = {relative(path): anti_goal_words_in(path) for path in verdict_files() if anti_goal_words_in(path)}
     assert not found, f"words the anti-goals exclude: {found}"
 
 
@@ -268,6 +272,15 @@ def test_the_anti_goal_check_catches_a_word_whatever_its_case(tmp_path):
     assert anti_goal_words_in(sample) == ["margin of safety"]
     sample.write_text("A clean line.\n")
     assert anti_goal_words_in(sample) == []
+
+
+def test_the_anti_goal_check_reads_an_existing_new_agent_file(tmp_path):
+    write_agent(tmp_path, "verdict-analyst", "Read")
+    (tmp_path / "verdict-analyst.md").write_text("---\nname: verdict-analyst\n---\nHigh conviction.\n")
+    files = verdict_files(tmp_path)
+    assert tmp_path / "verdict-analyst.md" in files
+    assert tmp_path / "projection-analyst.md" not in files
+    assert [anti_goal_words_in(path) for path in files if path.parent == tmp_path] == [["conviction"]]
 
 
 def test_a_pointer_may_cross_to_the_other_skill_only_by_its_full_path(tmp_path):
