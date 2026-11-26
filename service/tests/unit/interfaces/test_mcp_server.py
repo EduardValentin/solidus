@@ -18,7 +18,7 @@ from research_data.store.sqlite_store import TABLES
 from research_data.usecases import prices, read
 from research_data.usecases.declarations import declare_not_reported
 from research_data.usecases.report_tables import read_table
-from research_data.usecases.runtime import build_context
+from research_data.runtime import build_context
 
 DOCUMENT = "tickers/MINI/.raw/documents/MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."

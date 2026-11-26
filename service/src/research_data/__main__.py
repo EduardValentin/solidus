@@ -3,7 +3,7 @@ import sys
 
 from research_data.config import ConfigError, api_host
 from research_data.usecases.context import ServiceContext
-from research_data.usecases.runtime import build_context
+from research_data.runtime import build_context
 
 MODES = ("mcp", "api")
 API_PORT = 8321

@@ -7,12 +7,12 @@ PACKAGE = Path(__file__).parents[2] / "src" / "research_data"
 STORE_ERRORS = frozenset({"UnknownTable", "UnknownColumn", "SchemaMismatch", "DatabaseBusy"})
 ALLOWED = {
     "domain": {"domain"},
-    "fetch": {"domain", "fetch", "config"},
+    "fetch": {"domain", "fetch"},
     "parse": {"domain", "parse"},
     "aggregate": {"domain", "aggregate"},
     "store": {"domain", "store"},
-    "usecases": {"domain", "fetch", "parse", "aggregate", "store", "usecases", "config"},
-    "interfaces": {"usecases", "domain", "config", "interfaces"},
+    "usecases": {"domain", "fetch", "parse", "aggregate", "store", "usecases"},
+    "interfaces": {"usecases", "domain", "interfaces"},
 }
 
 
@@ -54,6 +54,18 @@ def test_each_layer_imports_only_the_layers_below_it(layer):
         for path in sorted((PACKAGE / layer).rglob("*.py"))
         for module, names in _imports(path.read_text(), _package_of(path))
         if _breaks(layer, module, names)
+    ]
+    assert breaks == []
+
+
+def test_only_the_startup_code_reads_the_configuration():
+    startup = {"research_data.config", "research_data.runtime"}
+    breaks = [
+        f"{path.relative_to(PACKAGE)} imports {module}"
+        for path in sorted(PACKAGE.rglob("*.py"))
+        if path.parent != PACKAGE
+        for module, _ in _imports(path.read_text(), _package_of(path))
+        if module in startup
     ]
     assert breaks == []
 
