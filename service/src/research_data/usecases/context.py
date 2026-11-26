@@ -2,13 +2,14 @@ from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from research_data.domain.tickers import ticker_symbol
 from research_data.fetch.price_source import PriceSource
 from research_data.fetch.sec_source import SecSource
 from research_data.fetch.web_source import WebSource
 from research_data.store.sqlite_store import NotAResearchDatabase, SqliteStore, holds_a_database
+from research_data.usecases.ports import WorkspaceFiles
 
 SUBJECT_ROLE = "subject"
 
@@ -19,6 +20,7 @@ class ServiceContext:
     sec: SecSource
     prices: PriceSource
     web: WebSource
+    files: WorkspaceFiles
     years: int
     now: Callable[[], datetime]
 
@@ -48,5 +50,5 @@ class ServiceContext:
         except NotAResearchDatabase as refusal:
             raise NotAResearchDatabase(path.relative_to(self.workspace)) from refusal
 
-    def documents_dir(self, subject: str, ticker: str) -> Path:
-        return self.workspace / "tickers" / ticker_symbol(subject) / ".raw" / "documents" / ticker_symbol(ticker)
+    def documents_dir(self, subject: str, ticker: str) -> PurePosixPath:
+        return PurePosixPath("tickers", ticker_symbol(subject), ".raw", "documents", ticker_symbol(ticker))

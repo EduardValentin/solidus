@@ -1,6 +1,6 @@
 from contextlib import closing
 from datetime import date
-from pathlib import Path
+from pathlib import PurePosixPath
 
 from research_data.aggregate.citations import (
     AMBIGUOUS, UNMARKED, UNREADABLE, CitedFigure, cited_figures, supports,
@@ -15,7 +15,6 @@ from research_data.domain.records import (
 from research_data.domain.tickers import ticker_symbol
 from research_data.store.sqlite_store import SqliteStore
 from research_data.usecases.context import SUBJECT_ROLE, ServiceContext
-from research_data.usecases.files import replace_with
 from research_data.usecases.read import STATEMENT_TABLES, VALUE_TABLES, annual_report_rows, line_item_value
 
 NOT_PLACED = "the table is not placed"
@@ -38,23 +37,23 @@ def read_table(context: ServiceContext, *, subject: str, table: str) -> dict:
     return {"table": table, "markdown": render(build_table(table, data))}
 
 
-def under_raw(relative: Path) -> bool:
+def under_raw(relative: PurePosixPath) -> bool:
     return ".raw" in (part.casefold() for part in relative.parts)
 
 
-def report_path(context: ServiceContext, subject: str, report: str) -> Path:
+def report_path(context: ServiceContext, subject: str, report: str) -> str:
     subject = ticker_symbol(subject)
-    if Path(report).is_absolute():
+    if PurePosixPath(report).is_absolute():
         raise ValueError(f"report must be a path relative to the workspace, not {report}")
     if not report.endswith(".md"):
         raise ValueError(f"report must be a Markdown file ending in .md, not {report}")
-    folder = (context.workspace / "tickers" / subject).resolve()
-    path = (context.workspace / report).resolve()
-    if not path.is_relative_to(folder):
+    folder = context.files.resolved(f"tickers/{subject}")
+    path = context.files.resolved(report)
+    if folder is None or path is None or not PurePosixPath(path).is_relative_to(folder):
         raise ValueError(f"report must lie under tickers/{subject}/, not {report}")
-    if under_raw(path.relative_to(folder)):
+    if under_raw(PurePosixPath(path).relative_to(folder)):
         raise ValueError(f"report must not lie under a .raw folder: {report}")
-    if not path.is_file():
+    if context.files.size(path) is None:
         raise ValueError(f"report does not exist: {report}")
     return path
 
@@ -64,7 +63,7 @@ def place_tables(context: ServiceContext, *, subject: str, report: str) -> dict:
     path = report_path(context, subject, report)
     if not context.has_collected(subject):
         raise ValueError(f"{subject} has not been collected")
-    text = _read_report(path, report)
+    text = _read_report(context, path, report)
     specs = list(dict.fromkeys(marker.spec for marker in markers(text)))
     built: dict[str, str] = {}
     problems: list[str] = []
@@ -78,7 +77,7 @@ def place_tables(context: ServiceContext, *, subject: str, report: str) -> dict:
     placed_text = with_tables(text, built)
     changed = [spec for spec in built if _contents(text, spec) != _contents(placed_text, spec)]
     if placed_text != text:
-        replace_with(path, placed_text, path.stat().st_mode)
+        context.files.save(path, placed_text)
     return {"report": report, "placed": list(built), "changed": changed, "problems": problems}
 
 
@@ -87,7 +86,7 @@ def check_report(context: ServiceContext, *, subject: str, report: str) -> dict:
     path = report_path(context, subject, report)
     if not context.has_collected(subject):
         raise ValueError(f"{subject} has not been collected")
-    text = _read_report(path, report)
+    text = _read_report(context, path, report)
     reports = {report: text, **_other_reports(context, subject, path)}
     with closing(context.read_store(subject)) as store, store.transaction():
         data = report_data(store, subject)
@@ -103,25 +102,26 @@ def check_report(context: ServiceContext, *, subject: str, report: str) -> dict:
     return {"report": report, "status": "fail" if findings else "pass", "findings": findings}
 
 
-def _read_report(path: Path, name: str) -> str:
+def _read_report(context: ServiceContext, path: str, name: str) -> str:
     try:
-        with path.open(newline="", encoding="utf-8") as file:
-            return file.read()
+        return context.files.read(path).decode("utf-8")
     except UnicodeDecodeError:
         raise ValueError(f"{name} is not UTF-8 text") from None
     except OSError as error:
         raise ValueError(f"{name} cannot be read: {error.strerror or error}") from None
 
 
-def _other_reports(context: ServiceContext, subject: str, report: Path) -> dict[str, str]:
-    folder = (context.workspace / "tickers" / subject).resolve()
+def _other_reports(context: ServiceContext, subject: str, report: str) -> dict[str, str]:
+    folder = context.files.resolved(f"tickers/{subject}")
     try:
-        paths = sorted({path.resolve() for path in folder.rglob("*.md") if path.is_file()})
+        found = context.files.files_under(f"tickers/{subject}", ".md")
     except OSError as error:
         raise ValueError(f"tickers/{subject}/ cannot be searched: {error.strerror or error}") from None
-    names = {path: f"tickers/{subject}/{path.relative_to(folder).as_posix()}" for path in paths
-             if path != report and path.is_relative_to(folder) and not under_raw(path.relative_to(folder))}
-    return {name: _read_report(path, name) for path, name in names.items()}
+    paths = sorted({path for path in map(context.files.resolved, found) if path is not None})
+    names = {path: f"tickers/{subject}/{PurePosixPath(path).relative_to(folder).as_posix()}" for path in paths
+             if folder is not None and path != report and PurePosixPath(path).is_relative_to(folder)
+             and not under_raw(PurePosixPath(path).relative_to(folder))}
+    return {name: _read_report(context, path, name) for path, name in names.items()}
 
 
 def _built_tables(specs: set[str], data: ReportData) -> tuple[dict[str, BuiltTable], dict[str, str]]:

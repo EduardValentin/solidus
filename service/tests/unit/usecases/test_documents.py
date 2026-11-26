@@ -2,16 +2,18 @@ import json
 import logging
 import shutil
 import sqlite3
-from contextlib import closing
+from contextlib import closing, contextmanager
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from database_states import free_pages, leave_free_pages
-from fakes import edit_recent_filings
+from fakes import InMemoryWorkspaceFiles, edit_recent_filings
 from research_data.domain.errors import MalformedPayload
 from research_data.fetch.sec_http import SecUnavailable
-from research_data.store.sqlite_store import SCHEMA_VERSION, SqliteStore
+from research_data.fetch.workspace_files import DiskWorkspaceFiles
+from research_data.store.sqlite_store import SCHEMA_VERSION, DatabaseBusy, SqliteStore
 from research_data.usecases.documents import collect_documents
 
 DOCUMENTS = "tickers/MINI/.raw/documents/MINI"
@@ -346,7 +348,7 @@ def test_a_schema_mismatch_leaves_no_document_files(context_with_filings):
         connection.execute("UPDATE schema_version SET version = ?", (SCHEMA_VERSION + 1,))
     receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
     assert receipt.status == "failed" and receipt.reason.startswith("this database was written with schema version")
-    assert not context_with_filings.documents_dir("MINI", "MINI").exists()
+    assert not (context_with_filings.workspace / context_with_filings.documents_dir("MINI", "MINI")).exists()
 
 
 def test_the_file_is_compact_after_the_write(context_with_filings):
@@ -358,9 +360,59 @@ def test_the_file_is_compact_after_the_write(context_with_filings):
 
 
 def test_a_document_that_cannot_be_written_is_a_failed_receipt(context_with_filings, monkeypatch):
-    def disk_full(path, *arguments, **keywords):
+    def disk_full(files, path, text):
         raise OSError(28, "No space left on device")
 
-    monkeypatch.setattr(Path, "write_text", disk_full)
+    monkeypatch.setattr(DiskWorkspaceFiles, "save", disk_full)
     receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
     assert (receipt.status, receipt.reason, receipt.written) == ("failed", "[Errno 28] No space left on device", [])
+
+
+def document_rows(context):
+    with closing(context.read_store("MINI")) as store:
+        return store.rows("documents")
+
+
+def test_a_save_that_fails_on_the_second_document_leaves_no_row_and_no_partial_file(context_with_filings):
+    files = InMemoryWorkspaceFiles(fail_on_save=2)
+    context = replace(context_with_filings, files=files)
+
+    receipt = collect_documents(context, subject="MINI", ticker="MINI")
+
+    assert (receipt.status, receipt.reason, receipt.written) == ("failed", "[Errno 28] No space left on device", [])
+    assert document_rows(context) == []
+    assert list(files.files) == [f"{DOCUMENTS}/annual-report-2025/business.md"]
+
+
+def test_a_commit_that_fails_after_the_saves_leaves_complete_files_and_the_rows_as_they_were(
+        context_with_filings, monkeypatch):
+    files = InMemoryWorkspaceFiles()
+    context = replace(context_with_filings, files=files)
+    transaction = SqliteStore.transaction
+
+    @contextmanager
+    def refuse_the_commit(store):
+        outermost = store._depth == 0
+        with transaction(store):
+            yield
+            if outermost and files.saves:
+                raise DatabaseBusy()
+
+    monkeypatch.setattr(SqliteStore, "transaction", refuse_the_commit)
+    receipt = collect_documents(context, subject="MINI", ticker="MINI")
+    monkeypatch.undo()
+
+    assert (receipt.status, receipt.reason) == ("failed", str(DatabaseBusy()))
+    assert document_rows(context) == []
+    assert len(files.files) == 14 and all(files.files.values())
+
+
+def test_a_whole_collection_needs_no_folder_on_disk_for_documents(context_with_filings):
+    files = InMemoryWorkspaceFiles()
+    context = replace(context_with_filings, files=files)
+
+    receipt = collect_documents(context, subject="MINI", ticker="MINI")
+
+    assert receipt.status == "complete"
+    assert sorted(files.files) == sorted(written["path"] for written in receipt.written)
+    assert not (context.workspace / "tickers" / "MINI" / ".raw").exists()

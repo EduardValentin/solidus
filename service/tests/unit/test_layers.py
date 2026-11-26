@@ -14,6 +14,9 @@ ALLOWED = {
     "usecases": {"domain", "fetch", "parse", "aggregate", "store", "usecases"},
     "interfaces": {"usecases", "domain", "interfaces"},
 }
+MODULES_ALLOWED_TO = {layer: set() for layer in ALLOWED} | {"fetch": {"research_data.usecases.ports"}}
+DISK_MODULES = frozenset({"os", "shutil", "tempfile"})
+DISK_ACCESS_EXEMPT = {"context.py": "builds the database path until the storage interface exists (step 3)"}
 
 
 def _imports(source: str, package: str) -> list[tuple[str, tuple[str, ...]]]:
@@ -44,6 +47,8 @@ def _breaks(layer: str, module: str, names: tuple[str, ...]) -> bool:
     target = _layer(module)
     if target in ALLOWED[layer]:
         return False
+    if module in MODULES_ALLOWED_TO[layer]:
+        return False
     return not (layer == "interfaces" and target == "store" and names and set(names) <= STORE_ERRORS)
 
 
@@ -68,6 +73,38 @@ def test_only_the_startup_code_reads_the_configuration():
         if module in startup
     ]
     assert breaks == []
+
+
+def _disk_imports(source: str) -> list[str]:
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            found.extend(alias.name for alias in node.names if alias.name in DISK_MODULES)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+            if node.module in DISK_MODULES:
+                found.append(node.module)
+            elif node.module == "pathlib":
+                found.extend(f"pathlib.{alias.name}" for alias in node.names if alias.name == "Path")
+    return found
+
+
+def test_no_use_case_touches_the_disk_except_through_the_file_interface():
+    breaks = [
+        f"{path.name} imports {module}"
+        for path in sorted((PACKAGE / "usecases").rglob("*.py"))
+        if path.name not in DISK_ACCESS_EXEMPT
+        for module in _disk_imports(path.read_text())
+    ]
+    assert breaks == []
+
+
+def test_every_disk_import_form_is_seen():
+    source = "import os\nimport shutil as s\nfrom pathlib import Path, PurePosixPath\nfrom tempfile import mkstemp\n"
+    assert sorted(_disk_imports(source)) == ["os", "pathlib.Path", "shutil", "tempfile"]
+
+
+def test_the_fetch_layer_names_the_ports_module_and_nothing_else_of_the_use_cases():
+    assert MODULES_ALLOWED_TO["fetch"] == {"research_data.usecases.ports"}
 
 
 def test_every_import_form_is_seen():

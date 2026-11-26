@@ -8,10 +8,8 @@ from research_data.parse.html_text import html_to_text
 from research_data.parse.pdf_text import pdf_to_text
 from research_data.store.sqlite_store import DatabaseBusy, SchemaMismatch
 from research_data.usecases.context import ServiceContext
-from research_data.usecases.files import written_beside
 
 WEB_KIND = "web"
-SAVED_FILE_MODE = 0o644
 MINIMUM_WORDS = 50
 PLAIN_FILE_NAME = re.compile(r"[A-Za-z0-9.\-]+")
 PDF_TYPE = "application/pdf"
@@ -42,14 +40,12 @@ def save_web_document(context: ServiceContext, *, subject: str, ticker: str, url
     words = len(text.split())
     if words < MINIMUM_WORDS:
         return _refused("the page holds almost no text")
-    path = context.documents_dir(subject, ticker) / WEB_KIND / f"{name}.md"
-    stored_path = path.relative_to(context.workspace).as_posix()
+    stored_path = (context.documents_dir(subject, ticker) / WEB_KIND / f"{name}.md").as_posix()
     try:
         with closing(context.store(subject)) as store:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with written_beside(path, text, SAVED_FILE_MODE) as draft, store.transaction():
+            with store.transaction():
                 store.add_document(ticker, WEB_KIND, "", None, stored_path, url=page.url, saved_at=context.now())
-                draft.replace(path)
+                context.files.save(stored_path, text)
             store.compact()
     except (SchemaMismatch, DatabaseBusy, OSError) as error:
         return _refused(str(error))

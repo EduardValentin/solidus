@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import dataclass
 from decimal import Decimal
-from pathlib import Path
+from pathlib import PurePosixPath
 
 from research_data.domain.numbers import (
     CURRENCY_SYMBOLS, END_OF_TOKEN, MAGNITUDE, SCALE_TOKENS, SCALES, alternatives, magnitude, scale_of,
@@ -122,24 +122,22 @@ def _check_kind(scale: str, unit: str, name: str, period: str) -> None:
 
 
 def _read_raw_document(context: ServiceContext, subject: str, document: str) -> tuple[str, str]:
-    raw_root = context.workspace / "tickers" / subject / ".raw"
-    try:
-        raw_folder = raw_root.resolve()
-        path = (context.workspace / document).resolve()
-    except (OSError, ValueError):
-        raise _Refused("the document is not under the raw folder") from None
-    if Path(document).is_absolute() or not path.is_relative_to(raw_folder):
+    raw_root = PurePosixPath("tickers", subject, ".raw")
+    raw_folder = context.files.resolved(raw_root.as_posix())
+    path = context.files.resolved(document)
+    if (PurePosixPath(document).is_absolute() or raw_folder is None or path is None
+            or not PurePosixPath(path).is_relative_to(raw_folder)):
         raise _Refused("the document is not under the raw folder")
+    size = context.files.size(path)
+    if size is None:
+        raise _Refused("the document does not exist")
+    if size > MAXIMUM_DOCUMENT_BYTES:
+        raise _Refused("the document is too large to verify")
     try:
-        if path.is_file():
-            if path.stat().st_size > MAXIMUM_DOCUMENT_BYTES:
-                raise _Refused("the document is too large to verify")
-            text = path.read_text(encoding="utf-8", errors="replace")
-            stored_path = (raw_root / path.relative_to(raw_folder)).relative_to(context.workspace).as_posix()
-            return stored_path, text
+        text = context.files.read(path).decode("utf-8", errors="replace")
     except OSError:
-        pass
-    raise _Refused("the document does not exist")
+        raise _Refused("the document does not exist") from None
+    return (raw_root / PurePosixPath(path).relative_to(raw_folder)).as_posix(), text
 
 
 def _parse_number(number_as_written: str) -> _Number:

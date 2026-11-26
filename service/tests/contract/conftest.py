@@ -8,6 +8,7 @@ from research_data.fetch.raw_cache import RawCache
 from research_data.fetch.sec_http import SecHttp
 from research_data.fetch.sec_source import HttpSecSource
 from research_data.fetch.web_source import HttpWebSource
+from research_data.fetch.workspace_files import DiskWorkspaceFiles
 from research_data.usecases.context import ServiceContext
 
 
@@ -23,6 +24,7 @@ def live_context(tmp_path_factory) -> ServiceContext:
         sec=HttpSecSource(SecHttp(user_agent, RawCache(workspace / ".raw" / "sec"))),
         prices=YahooPriceSource(),
         web=HttpWebSource(),
+        files=DiskWorkspaceFiles(workspace),
         years=1,
         now=lambda: datetime.now(UTC),
     )

@@ -108,14 +108,12 @@ def _failed(reason: str) -> DocumentReceipt:
 
 def _store(context: ServiceContext, subject: str, ticker: str, collected: _Collected) -> None:
     with closing(context.store(subject)) as store:
-        for document in collected.documents:
-            path = context.workspace / document.path
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(document.content, encoding="utf-8")
         with store.transaction():
             for document in collected.documents:
                 store.add_document(ticker, document.kind, document.accession, document.period_end, document.path)
             store.replace_insider_transactions(ticker, collected.transactions)
+            for document in collected.documents:
+                context.files.save(document.path, document.content)
         store.compact()
 
 
@@ -286,5 +284,5 @@ class _Collector:
         return self._sec.filing_file(self._cik, filing.accession, name)
 
     def _write(self, kind: str, filing: Filing, period_end: date | None, name: str, content: str) -> None:
-        relative = (self._folder / name).relative_to(self._context.workspace).as_posix()
-        self._collected.documents.append(_Document(kind, filing.accession, period_end, relative, content))
+        path = (self._folder / name).as_posix()
+        self._collected.documents.append(_Document(kind, filing.accession, period_end, path, content))
