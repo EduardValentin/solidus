@@ -9,6 +9,8 @@ from research_data.fetch.web_source import HttpWebSource
 from research_data.fetch.workspace_files import DiskWorkspaceFiles
 from research_data.store.sqlite_storage import SqliteStorage
 from research_data.usecases.context import ServiceContext
+from research_data.usecases.context_operations import ContextOperations
+from research_data.usecases.operations import ResearchOperations
 
 
 def build_context() -> ServiceContext:
@@ -24,3 +26,7 @@ def build_context() -> ServiceContext:
         years=config.years_of_history(),
         now=lambda: datetime.now(UTC),
     )
+
+
+def build_operations() -> ResearchOperations:
+    return ContextOperations(build_context())

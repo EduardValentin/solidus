@@ -12,11 +12,14 @@ ALLOWED = {
     "reports": {"domain", "aggregate", "reports"},
     "store": {"domain", "store"},
     "usecases": {"domain", "parse", "aggregate", "reports", "usecases"},
-    "interfaces": {"usecases", "domain", "portfolio", "interfaces"},
+    "interfaces": {"domain", "portfolio", "interfaces"},
     "portfolio": {"domain", "portfolio"},
 }
 PORTS = "research_data.usecases.ports"
-MODULES_ALLOWED_TO = {layer: set() for layer in ALLOWED} | {"fetch": {PORTS}, "store": {PORTS}}
+OPERATIONS = "research_data.usecases.operations"
+NAME_LIST_READER = "descriptions.py"
+MODULES_ALLOWED_TO = {layer: set() for layer in ALLOWED} | {
+    "fetch": {PORTS}, "store": {PORTS}, "interfaces": {OPERATIONS, PORTS}}
 DISK_MODULES = frozenset({"os", "shutil", "tempfile"})
 
 
@@ -44,7 +47,9 @@ def _layer(module: str) -> str:
     return module.split(".")[1]
 
 
-def _breaks(layer: str, module: str) -> bool:
+def _breaks(layer: str, module: str, importer: str = "") -> bool:
+    if importer == NAME_LIST_READER and _layer(module) == "usecases":
+        return False
     return _layer(module) not in ALLOWED[layer] and module not in MODULES_ALLOWED_TO[layer]
 
 
@@ -54,7 +59,7 @@ def test_each_layer_imports_only_the_layers_below_it(layer):
         f"{path.relative_to(PACKAGE)} imports {module}"
         for path in sorted((PACKAGE / layer).rglob("*.py"))
         for module, _ in _imports(path.read_text(), _package_of(path))
-        if _breaks(layer, module)
+        if _breaks(layer, module, path.name)
     ]
     assert breaks == []
 
@@ -153,6 +158,24 @@ def test_the_portfolio_may_import_the_domain_and_the_interfaces_may_import_the_p
     portfolio = "from research_data.portfolio.holdings import Holding\n"
     assert [m for m, _ in _imports(domain, "research_data.portfolio") if _breaks("portfolio", m)] == []
     assert [m for m, _ in _imports(portfolio, "research_data.interfaces") if _breaks("interfaces", m)] == []
+
+
+def test_an_entry_point_naming_a_use_case_module_is_a_break():
+    source = "from research_data.usecases import prices\nfrom research_data.usecases.context import ServiceContext\n"
+    found = [module for module, _ in _imports(source, "research_data.interfaces") if _breaks("interfaces", module)]
+    assert found == ["research_data.usecases", "research_data.usecases.context"]
+
+
+def test_an_entry_point_may_name_the_operations_and_the_ports():
+    source = "from research_data.usecases.operations import DEFAULT_ROWS\nfrom research_data.usecases.ports import UnknownTable\n"
+    assert [m for m, _ in _imports(source, "research_data.interfaces") if _breaks("interfaces", m)] == []
+
+
+def test_only_the_name_list_reader_names_other_use_case_modules():
+    source = "from research_data.usecases import read\n"
+    found = [module for module, _ in _imports(source, "research_data.interfaces") if _breaks("interfaces", module)]
+    assert found == ["research_data.usecases"]
+    assert [m for m, _ in _imports(source, "research_data.interfaces") if _breaks("interfaces", m, NAME_LIST_READER)] == []
 
 
 def test_every_import_form_is_seen():

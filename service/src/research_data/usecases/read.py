@@ -6,11 +6,11 @@ from research_data.aggregate.filed_statements import annual_report_statement, ca
 from research_data.domain.records import FiledRow, LineItemValue
 from research_data.domain.tickers import ticker_symbol
 from research_data.usecases.context import ServiceContext
+from research_data.usecases.operations import DEFAULT_ROWS
 from research_data.usecases.ports import Store
 
 STATEMENT_TABLES = {"income": "income_statement", "balance": "balance_sheet", "cash_flow": "cash_flow"}
 BALANCE = "balance"
-DEFAULT_ROWS = 200
 MAXIMUM_ROWS = 1000
 
 

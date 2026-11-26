@@ -5,6 +5,8 @@ import re
 import subprocess
 import sqlite3
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import anyio
@@ -13,13 +15,16 @@ from fastapi.testclient import TestClient
 from mcp import Client
 
 from database_states import a_writer_holding_the_lock
+from fakes import RecordingOperations
 from research_data.__main__ import main
 from research_data.config import PLACEHOLDER_USER_AGENT
 from research_data.interfaces.http_api import build_app
 from research_data.interfaces.mcp_server import build_server
 from research_data.interfaces.serial import use_case_lock
 from research_data.usecases import prices, read
-from research_data.usecases.ports import WebPage
+from research_data.usecases.context_operations import ContextOperations
+from research_data.usecases.operations import DEFAULT_ROWS
+from research_data.usecases.ports import DatabaseBusy, SchemaMismatch, UnknownTable, WebPage
 
 DOCUMENT = "tickers/MINI/.raw/documents/MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
@@ -52,27 +57,27 @@ NORTH_SOUTH = [{"name": "North", "tags": ["mini:NorthMember"]}, {"name": "South"
 
 @pytest.fixture
 def client(context_mini):
-    return TestClient(build_app(context_mini, allowed_hosts=TEST_HOSTS))
+    return TestClient(build_app(ContextOperations(context_mini), allowed_hosts=TEST_HOSTS))
 
 
 @pytest.fixture
 def collected_client(collected_mini):
-    return TestClient(build_app(collected_mini, allowed_hosts=TEST_HOSTS))
+    return TestClient(build_app(ContextOperations(collected_mini), allowed_hosts=TEST_HOSTS))
 
 
 @pytest.fixture
 def sqlite_client(sqlite_context_mini):
-    return TestClient(build_app(sqlite_context_mini, allowed_hosts=TEST_HOSTS))
+    return TestClient(build_app(ContextOperations(sqlite_context_mini), allowed_hosts=TEST_HOSTS))
 
 
 @pytest.fixture
 def sqlite_collected_client(sqlite_collected_mini):
-    return TestClient(build_app(sqlite_collected_mini, allowed_hosts=TEST_HOSTS))
+    return TestClient(build_app(ContextOperations(sqlite_collected_mini), allowed_hosts=TEST_HOSTS))
 
 
 def mcp_call(context, name, arguments):
     async def call():
-        async with Client(build_server(context)) as mcp_client:
+        async with Client(build_server(ContextOperations(context))) as mcp_client:
             result = await mcp_client.call_tool(name, arguments)
         assert not result.is_error
         return result.structured_content
@@ -372,10 +377,10 @@ def test_api_mode_refuses_to_start_without_a_real_user_agent(monkeypatch, capsys
 
 
 def test_the_default_hosts_are_localhost_only(context_mini):
-    local = TestClient(build_app(context_mini), base_url="http://localhost:8321")
+    local = TestClient(build_app(ContextOperations(context_mini)), base_url="http://localhost:8321")
     assert local.get("/health").json() == {"status": "ok"}
-    assert TestClient(build_app(context_mini), base_url="http://127.0.0.1:8321").get("/health").status_code == 200
-    assert TestClient(build_app(context_mini)).get("/health").status_code == 400
+    assert TestClient(build_app(ContextOperations(context_mini)), base_url="http://127.0.0.1:8321").get("/health").status_code == 200
+    assert TestClient(build_app(ContextOperations(context_mini))).get("/health").status_code == 400
 
 
 def test_a_request_for_another_host_is_a_400(client):
@@ -605,3 +610,114 @@ def test_an_index_request_from_another_website_is_a_403_and_writes_nothing(sqlit
     response = sqlite_collected_client.post("/index", headers={"Origin": "https://evil.example"})
     assert response.status_code == 403
     assert not (sqlite_collected_mini.workspace / "tickers.json").exists()
+
+
+BUSY = "another operation is writing to this database; try again shortly"
+STUB_COMPANY = {"subject": "MINI", "ticker": "MINI"}
+STUB_FIGURE = {"name": "revenue", "period": "FY2025", "number_as_written": "1,000", "scale": "millions",
+               "unit": "USD", "document": DOCUMENT, "passage": PASSAGE}
+STUB_ROUTES = [
+    ("post", f"{COMPANY}/collect", {}, "collect_company", STUB_COMPANY),
+    ("post", f"{COMPANY}/documents/collect", {}, "collect_documents", STUB_COMPANY),
+    ("post", f"{COMPANY}/price/collect", {}, "collect_price", STUB_COMPANY),
+    ("get", f"{COMPANY}/statements/income/2025/as-filed", {}, "read_statement_as_filed",
+     {**STUB_COMPANY, "statement": "income", "fiscal_year": 2025}),
+    ("post", f"{COMPANY}/mappings",
+     {"json": {"line_item": "revenue", "expression": "us-gaap:Revenues", "fiscal_year_from": 2020}},
+     "propose_mapping", {**STUB_COMPANY, "line_item": "revenue", "expression": "us-gaap:Revenues",
+                         "fiscal_year_from": 2020, "fiscal_year_to": None}),
+    ("post", f"{COMPANY}/not-reported", {"json": {"line_item": "revenue", "fiscal_year_to": 2022}},
+     "declare_not_reported", {**STUB_COMPANY, "line_item": "revenue", "fiscal_year_from": None,
+                              "fiscal_year_to": 2022}),
+    ("post", f"{COMPANY}/text-figures", {"json": STUB_FIGURE}, "record_text_figure",
+     {**STUB_COMPANY, **STUB_FIGURE, "scale_passage": None}),
+    ("get", "/subjects/MINI/tables/income_statement",
+     {"params": {"ticker": "MINI", "fiscal_year": "2025", "limit": 3, "offset": 1}}, "read_data",
+     {"subject": "MINI", "table": "income_statement", "ticker": "MINI", "filters": {"fiscal_year": "2025"},
+      "limit": 3, "offset": 1}),
+    ("get", "/subjects/MINI/tables/income_statement", {}, "read_data",
+     {"subject": "MINI", "table": "income_statement", "ticker": None, "filters": {}, "limit": DEFAULT_ROWS,
+      "offset": 0}),
+    ("post", f"{COMPANY}/breakdowns",
+     {"json": {"name": "region", "members": NORTH_SOUTH, "fiscal_year_from": 2021}}, "propose_breakdown",
+     {**STUB_COMPANY, "name": "region", "members": NORTH_SOUTH, "fiscal_year_from": 2021, "fiscal_year_to": None}),
+    ("get", "/subjects/MINI/report-tables/quarter_results", {"params": {"argument": "FY2026Q2"}}, "read_table",
+     {"subject": "MINI", "table": "quarter_results FY2026Q2"}),
+    ("get", "/subjects/MINI/report-tables/income_statement", {}, "read_table",
+     {"subject": "MINI", "table": "income_statement"}),
+    ("post", "/subjects/MINI/reports/place", {"json": {"report": REPORT}}, "place_tables",
+     {"subject": "MINI", "report": REPORT}),
+    ("post", "/subjects/MINI/reports/check", {"json": {"report": REPORT}}, "check_report",
+     {"subject": "MINI", "report": REPORT}),
+    ("post", f"{COMPANY}/web-documents", {"json": {"url": WEB_ADDRESS, "name": "call"}}, "save_web_document",
+     {**STUB_COMPANY, "url": WEB_ADDRESS, "name": "call"}),
+    ("post", "/index", {}, "update_index", {}),
+]
+UNLOCKED_OPERATIONS = {"read_statement_as_filed", "read_data"}
+
+
+@pytest.fixture
+def operations():
+    return RecordingOperations()
+
+
+@pytest.fixture
+def stub_client(operations):
+    return TestClient(build_app(operations, allowed_hosts=TEST_HOSTS))
+
+
+@pytest.mark.parametrize("method, path, options, operation, arguments", STUB_ROUTES)
+def test_every_route_passes_its_arguments_to_the_operation(
+        stub_client, operations, method, path, options, operation, arguments):
+    response = getattr(stub_client, method)(path, **options)
+    assert response.status_code == 200
+    assert operations.calls == [(operation, arguments)]
+
+
+def test_the_answer_of_a_statement_read_is_wrapped_as_rows(stub_client):
+    assert stub_client.get(f"{COMPANY}/statements/income/2025/as-filed").json() == {
+        "rows": [{"row": "read_statement_as_filed"}]}
+
+
+def test_the_answer_of_an_operation_is_the_response_body(stub_client):
+    assert stub_client.post(f"{COMPANY}/collect").json() == {"operation": "collect_company"}
+
+
+@pytest.mark.parametrize("error, status, body", [
+    (UnknownTable("nope is not a table"), 404, {"error": "nope is not a table"}),
+    (SchemaMismatch("the schema differs"), 409, {"error": "the schema differs"}),
+    (DatabaseBusy(), 503, {"error": BUSY}),
+    (ValueError("that is not valid"), 400, {"error": "that is not valid"}),
+    (RuntimeError("disk on fire"), 500, {"error": "internal error: RuntimeError: disk on fire"}),
+])
+@pytest.mark.parametrize("method, path, options, operation, arguments", STUB_ROUTES)
+def test_every_error_class_has_its_response(
+        stub_client, operations, method, path, options, operation, arguments, error, status, body):
+    operations.failure = error
+    response = getattr(stub_client, method)(path, **options)
+    assert (response.status_code, response.json()) == (status, body)
+
+
+@pytest.mark.parametrize("method, path, options, operation, arguments", STUB_ROUTES)
+def test_the_lock_is_held_during_every_operation_except_the_two_reads(
+        stub_client, operations, method, path, options, operation, arguments):
+    held = []
+    operations.while_running = lambda name: held.append((name, use_case_lock.locked()))
+    getattr(stub_client, method)(path, **options)
+    assert held == [(operation, operation not in UNLOCKED_OPERATIONS)]
+
+
+def test_calls_run_one_at_a_time(stub_client, operations):
+    running, overlaps = [], []
+
+    def slowly(operation):
+        running.append(operation)
+        overlaps.append(len(running))
+        time.sleep(0.02)
+        running.pop()
+
+    operations.while_running = slowly
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        responses = list(pool.map(lambda _: stub_client.post("/index"), range(6)))
+    assert [response.status_code for response in responses] == [200] * 6
+    assert max(overlaps) == 1
