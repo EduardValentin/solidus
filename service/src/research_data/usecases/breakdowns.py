@@ -8,6 +8,7 @@ from research_data.aggregate.breakdowns import (
     breakdown_figures,
     member_labels,
 )
+from research_data.aggregate.corrections import Corrections
 from research_data.domain.records import Breakdown, BreakdownMember
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
 from research_data.usecases.ports import DatabaseBusy
@@ -53,7 +54,7 @@ def propose_breakdown(
     if malformed:
         return _rejected(malformed)
     try:
-        derived = derive_company(context, subject=subject, ticker=ticker, extra_breakdowns=[breakdown])
+        derived = derive_company(context, subject=subject, ticker=ticker, extra=Corrections(breakdowns=[breakdown]))
     except CollectionFailed as failure:
         return _rejected([str(failure)])
     years = [year for year in derived.annual.fiscal_years if breakdown.years.covers(year)]
@@ -73,7 +74,7 @@ def propose_breakdown(
     if reasons:
         return _rejected(reasons, labels)
     try:
-        write_derived(context, subject, derived, save_breakdown=breakdown)
+        write_derived(context, subject, derived, save=Corrections(breakdowns=[breakdown]))
     except DatabaseBusy as error:
         return _rejected([str(error)], labels)
     except Exception as error:

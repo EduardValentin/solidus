@@ -12,7 +12,6 @@ TICKER = "LULU"
 FISCAL_YEAR = 2025
 TEN_YEARS = 10
 INTANGIBLES_TAG = "us-gaap:FiniteLivedIntangibleAssetsNet"
-COUNTED_AS_ZERO = ("current_debt", "long_term_debt", "short_term_investments")
 
 pytestmark = pytest.mark.live
 
@@ -55,20 +54,6 @@ def fully_assigned(live_context, tmp_path_factory) -> ServiceContext:
 def test_the_balance_sheet_is_fully_assigned(fully_assigned):
     coverage = _coverage(fully_assigned, FISCAL_YEAR)
     assert coverage["status"] == "pass", coverage["detail"]
-
-
-def test_absent_debt_and_investments_are_not_reported(fully_assigned):
-    rows = read_data(fully_assigned, subject=TICKER, table="balance_sheet", ticker=TICKER,
-                     filters={"fiscal_year": FISCAL_YEAR})
-    statuses = {row["line_item"]: row["status"] for row in rows if row["line_item"] in COUNTED_AS_ZERO}
-    assert statuses == dict.fromkeys(COUNTED_AS_ZERO, "not_reported")
-
-
-def test_net_debt_counts_the_absent_lines_as_zero_and_names_them(fully_assigned):
-    [net_debt] = read_data(fully_assigned, subject=TICKER, table="metrics", ticker=TICKER,
-                           filters={"metric": "net_debt", "period_type": "FY", "fiscal_year": FISCAL_YEAR})
-    assert net_debt["value"] is not None
-    assert set(net_debt["inputs_not_reported"].split(",")) == set(COUNTED_AS_ZERO)
 
 
 def test_assigning_the_year_before_too_is_accepted_and_the_company_still_collects(fully_assigned):

@@ -16,6 +16,7 @@ VALUE_AGREEMENT = "value_agreement"
 ITEM_AGREEMENT_PREFIX = f"{VALUE_AGREEMENT}:"
 AGREEMENT_TOLERANCE = 0.5
 IDENTITY_TOLERANCE = 0.001
+DOES_NOT_ADD_UP = "does not add up"
 
 
 @dataclass(frozen=True)
@@ -119,7 +120,8 @@ def _coverage(
         for label, entries in (("unassigned", unassigned), ("assigned twice", assigned_twice))
         if entries
     ]
-    return CheckResult(COVERAGE, fiscal_year, "fail" if parts else "pass", "; ".join(parts))
+    detail = "; ".join(parts)
+    return CheckResult(COVERAGE, fiscal_year, "fail" if parts else "pass", detail, detail)
 
 
 def _value_agreement(
@@ -134,6 +136,7 @@ def _value_agreement(
             continue
         with_found_items.add(statement)
         disagreements: list[str] = []
+        disagreeing: list[str] = []
         for concept in concepts(item.expression):
             if annual_values.from_filed_statement(concept):
                 continue
@@ -144,17 +147,21 @@ def _value_agreement(
             compared.add(statement)
             if _disagrees(stored, reported):
                 disagreements.append(f"{concept}: stored {stored}, filed {reported}")
+                disagreeing.append(concept)
         if disagreements:
+            verb = "disagrees" if len(disagreeing) == 1 else "disagree"
             failures.append(CheckResult(
                 f"{ITEM_AGREEMENT_PREFIX}{item.line_item}", fiscal_year, "fail", "; ".join(disagreements),
+                f"{', '.join(disagreeing)} {verb} with the filed statement",
             ))
     uncompared = [statement for statement in CHECKED_STATEMENTS if statement in with_found_items - compared]
     not_compared = f"not compared: {', '.join(uncompared)}" if uncompared else ""
     if failures:
         failing = ", ".join(sorted(f.name.removeprefix(ITEM_AGREEMENT_PREFIX) for f in failures))
         detail = f"{failing}; {not_compared}" if not_compared else failing
-        return [CheckResult(VALUE_AGREEMENT, fiscal_year, "fail", detail), *failures]
-    return [CheckResult(VALUE_AGREEMENT, fiscal_year, "pass" if compared else "not_checked", not_compared)]
+        return [CheckResult(VALUE_AGREEMENT, fiscal_year, "fail", detail, detail), *failures]
+    return [CheckResult(
+        VALUE_AGREEMENT, fiscal_year, "pass" if compared else "not_checked", not_compared, not_compared)]
 
 
 def _identity(identity: Identity, figures: Mapping[str, float], fiscal_year: int) -> CheckResult:
@@ -164,7 +171,7 @@ def _identity(identity: Identity, figures: Mapping[str, float], fiscal_year: int
     total, computed = arithmetic.total, arithmetic.computed
     if abs(total - computed) <= IDENTITY_TOLERANCE * abs(total):
         return CheckResult(identity.name, fiscal_year, "pass", "")
-    return CheckResult(identity.name, fiscal_year, "fail", f"{identity.total} {total} vs {computed}")
+    return CheckResult(identity.name, fiscal_year, "fail", f"{identity.total} {total} vs {computed}", DOES_NOT_ADD_UP)
 
 
 def run_checks(

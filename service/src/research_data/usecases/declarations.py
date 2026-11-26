@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from functools import cached_property
 
 from research_data.aggregate.claims import COVER_STATEMENT, NOT_REPORTED
+from research_data.aggregate.corrections import Corrections
 from research_data.aggregate.not_reported import DECLARABLE_STATEMENTS, UNMAPPED
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import LineItemValue, NotReportedDeclaration
@@ -70,7 +71,7 @@ def declare_not_reported(
     if malformed:
         return _rejected(malformed)
     try:
-        derived = derive_company(context, subject=subject, ticker=ticker, extra_declarations=[declaration])
+        derived = derive_company(context, subject=subject, ticker=ticker, extra=Corrections(declarations=[declaration]))
     except CollectionFailed as failure:
         return _rejected([str(failure)])
     simulation = _Simulation(derived, declaration)
@@ -79,7 +80,7 @@ def declare_not_reported(
         if reasons:
             return _rejected(reasons)
     try:
-        write_derived(context, subject, derived, save_declaration=declaration)
+        write_derived(context, subject, derived, save=Corrections(declarations=[declaration]))
     except DatabaseBusy as error:
         return _rejected([str(error)])
     except Exception as error:

@@ -9,7 +9,8 @@ from dataclasses import replace
 import pytest
 from database_states import a_writer_holding_the_lock, kill_a_writer_mid_write
 from fakes import add_breakdown, add_mapping
-from research_data.domain.records import Breakdown, BreakdownMember, LineItemMapping
+from research_data.aggregate.corrections import Corrections
+from research_data.domain.records import Breakdown, BreakdownMember, CheckResult, LineItemMapping
 from research_data.store.sqlite_store import SqliteStore
 from research_data.usecases.ports import DatabaseBusy
 from research_data.usecases import collect_company as collecting
@@ -236,6 +237,22 @@ def test_a_failed_value_agreement_reaches_the_receipt_without_figures(sqlite_con
         "us-gaap:LiabilitiesAndStockholdersEquity, us-gaap:StockholdersEquity disagree with the filed statement")
     [stored] = sqlite_context_mini.store("MINI").rows("checks", "MINI", name="value_agreement:revenue", fiscal_year=2025)
     assert stored["detail"] == "us-gaap:Revenues: stored 1001, filed 1000.0"
+
+
+def test_a_failing_check_without_a_summary_puts_no_figure_in_the_receipt(sqlite_collected_mini):
+    derived = derive_company(sqlite_collected_mini, subject="MINI", ticker="MINI")
+    failing = CheckResult("future_check", 2025, "fail", "stored 1001 vs 1000.0")
+    receipt = _receipt(replace(derived, checks=[failing]), _Sources(sqlite_collected_mini.now))
+    assert [(c.name, c.fiscal_year, c.status, c.detail) for c in receipt.checks] == [
+        ("future_check", 2025, "fail", "")]
+    assert not any(character.isdigit() for c in receipt.checks for character in c.detail)
+
+
+def test_corrections_given_to_a_derivation_are_applied(sqlite_collected_mini):
+    bills = LineItemMapping("short_term_investments", "mini:TreasuryBillsCurrent", None, None, "agent")
+    derived = derive_company(sqlite_collected_mini, subject="MINI", ticker="MINI", extra=Corrections(mappings=[bills]))
+    assert {v.status for v in derived.values if v.line_item == "short_term_investments" and v.period_type == "FY"} == {
+        "resolved"}
 
 
 def test_a_failed_identity_reaches_the_receipt_without_figures(sqlite_context_mini, mini_sec):

@@ -12,6 +12,7 @@ from research_data.aggregate.checks import (
     identity_arithmetic,
 )
 from research_data.aggregate.claims import COVER_STATEMENT, concept_off_statement
+from research_data.aggregate.corrections import Corrections
 from research_data.aggregate.filed_statements import latest_filed_value
 from research_data.domain.expressions import ExpressionError, concepts
 from research_data.domain.line_items import IDENTITIES, REGISTRY, LineItem
@@ -113,7 +114,7 @@ def propose_mapping(
     if malformed:
         return _rejected(malformed)
     try:
-        derived = derive_company(context, subject=subject, ticker=ticker, extra_mappings=[mapping])
+        derived = derive_company(context, subject=subject, ticker=ticker, extra=Corrections(mappings=[mapping]))
     except CollectionFailed as failure:
         return _rejected([str(failure)])
     simulation = _Simulation(derived, mapping)
@@ -122,7 +123,7 @@ def propose_mapping(
         if reasons:
             return _rejected(reasons, simulation.labels)
     try:
-        write_derived(context, subject, derived, save_mapping=mapping)
+        write_derived(context, subject, derived, save=Corrections(mappings=[mapping]))
     except DatabaseBusy as error:
         return _rejected([str(error)], simulation.labels)
     except Exception as error:

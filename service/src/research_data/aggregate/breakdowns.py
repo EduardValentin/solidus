@@ -12,6 +12,7 @@ BREAKDOWN_LINE_ITEMS = ("revenue",)
 BREAKDOWN_TOLERANCE = 0.001
 MEMBER_LABEL_SEPARATOR = " | "
 BREAKDOWN_CHECK_PREFIX = "breakdown:"
+MEMBERS_NO_LONGER_ADD_UP = "the members no longer add up to revenue"
 
 
 @dataclass(frozen=True)
@@ -114,7 +115,8 @@ def apply_breakdowns(
         figures.extend(figure for figure in computed if figure.fiscal_year not in failed)
         checks.extend(
             CheckResult(f"{BREAKDOWN_CHECK_PREFIX}{breakdown.name}", report.fiscal_year,
-                        "fail" if report.fiscal_year in failed else "pass", failed.get(report.fiscal_year, ""))
+                        "fail" if report.fiscal_year in failed else "pass", failed.get(report.fiscal_year, ""),
+                        MEMBERS_NO_LONGER_ADD_UP if report.fiscal_year in failed else "")
             for report in reports
         )
     return AppliedBreakdowns(figures, dict(failures), checks)

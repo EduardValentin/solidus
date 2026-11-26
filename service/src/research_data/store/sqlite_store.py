@@ -24,7 +24,6 @@ from research_data.domain.records import (
     MetricValue,
     NotReportedDeclaration,
     Period,
-    PriceQuote,
     SavedDocument,
     SegmentFigure,
     Split,

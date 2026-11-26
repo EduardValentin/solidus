@@ -2,20 +2,19 @@ import logging
 from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
 from contextlib import closing
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
 from operator import attrgetter
 
 from research_data.aggregate.annual import AnnualFacts, UnknownFiscalYear, filings_to_read
 from research_data.aggregate.annual_values import AnnualValues
 from research_data.aggregate.breakdowns import (
-    BREAKDOWN_CHECK_PREFIX,
     BREAKDOWN_LINE_ITEMS,
     AnnualReportSegments,
     apply_breakdowns,
 )
-from research_data.aggregate.corrections import with_extra
-from research_data.aggregate.checks import ITEM_AGREEMENT_PREFIX, apply_check_failures, run_checks
+from research_data.aggregate.corrections import Corrections, with_extra
+from research_data.aggregate.checks import apply_check_failures, run_checks
 from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
 from research_data.aggregate.claims import COVER_STATEMENT, NOT_REPORTED
 from research_data.aggregate.mapping import resolve
@@ -33,7 +32,7 @@ from research_data.aggregate.segments import segment_figures
 from research_data.aggregate.shares import cover_page_shares, split_adjusted
 from research_data.domain.errors import MalformedPayload
 from research_data.domain.expressions import concepts
-from research_data.domain.line_items import IDENTITIES, REGISTRY
+from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import (
     Breakdown,
     BreakdownFigure,
@@ -44,7 +43,6 @@ from research_data.domain.records import (
     LineItemMapping,
     LineItemValue,
     MetricValue,
-    NotReportedDeclaration,
     SegmentFigure,
 )
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
@@ -70,7 +68,6 @@ SHARES_OUTSTANDING = "shares_outstanding"
 FOUND_STATUSES = ("resolved", "computed")
 GAP_STATUSES = ("mismatch", "unmapped")
 STATUS_SEVERITY = ("mismatch", "unmapped", NOT_REPORTED, "computed", "resolved")
-IDENTITY_NAMES = frozenset(identity.name for identity in IDENTITIES)
 
 logger = logging.getLogger(__name__)
 
@@ -95,7 +92,11 @@ class Receipt:
     skipped_filings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        return {**asdict(self), "checks": [_check_entry(check) for check in self.checks]}
+
+
+def _check_entry(check: CheckResult) -> dict:
+    return {"name": check.name, "fiscal_year": check.fiscal_year, "status": check.status, "detail": check.detail}
 
 
 class _Sources:
@@ -116,13 +117,6 @@ class _ParsedFiling:
 
 class CollectionFailed(Exception):
     pass
-
-
-@dataclass(frozen=True)
-class _Corrections:
-    mappings: Sequence[LineItemMapping] = ()
-    declarations: Sequence[NotReportedDeclaration] = ()
-    breakdowns: Sequence[Breakdown] = ()
 
 
 @dataclass(frozen=True)
@@ -164,7 +158,7 @@ def collect_company(context: ServiceContext, *, subject: str, ticker: str) -> Re
     except InvalidTicker as error:
         return _failed(sources, str(error))
     try:
-        collection = _derive_or_fail(context, subject, ticker, sources, _Corrections())
+        collection = _derive_or_fail(context, subject, ticker, sources, Corrections())
         write_derived(context, subject, collection)
     except (CollectionFailed, SchemaMismatch, DatabaseBusy) as failure:
         return _failed(sources, str(failure))
@@ -175,28 +169,25 @@ def collect_company(context: ServiceContext, *, subject: str, ticker: str) -> Re
 
 
 def derive_company(
-    context: ServiceContext, *, subject: str, ticker: str, extra_mappings: Sequence[LineItemMapping] = (),
-    extra_declarations: Sequence[NotReportedDeclaration] = (), extra_breakdowns: Sequence[Breakdown] = (),
+    context: ServiceContext, *, subject: str, ticker: str, extra: Corrections = Corrections(),
 ) -> DerivedCompany:
     subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
-    return _derive_or_fail(context, subject, ticker, _Sources(context.now), _Corrections(
-        extra_mappings, extra_declarations, extra_breakdowns))
+    return _derive_or_fail(context, subject, ticker, _Sources(context.now), extra)
 
 
 def write_derived(
-    context: ServiceContext, subject: str, derived: DerivedCompany, *, save_mapping: LineItemMapping | None = None,
-    save_declaration: NotReportedDeclaration | None = None, save_breakdown: Breakdown | None = None,
+    context: ServiceContext, subject: str, derived: DerivedCompany, *, save: Corrections = Corrections(),
 ) -> None:
     subject = ticker_symbol(subject)
     ticker = derived.company.ticker
     with closing(context.store(subject)) as store:
         with store.transaction():
-            if save_mapping is not None:
-                _save_mapping(store, ticker, save_mapping)
-            if save_declaration is not None:
-                store.add_declaration(ticker, save_declaration)
-            if save_breakdown is not None:
-                _save_breakdown(store, ticker, save_breakdown)
+            for mapping in save.mappings:
+                _save_mapping(store, ticker, mapping)
+            for declaration in save.declarations:
+                store.add_declaration(ticker, declaration)
+            for breakdown in save.breakdowns:
+                _save_breakdown(store, ticker, breakdown)
             _write(store, derived, "subject" if ticker == subject else "peer", context.now())
 
 
@@ -211,7 +202,7 @@ def _save_breakdown(store: Store, ticker: str, breakdown: Breakdown) -> None:
 
 
 def _derive_or_fail(
-    context: ServiceContext, subject: str, ticker: str, sources: _Sources, extra: _Corrections,
+    context: ServiceContext, subject: str, ticker: str, sources: _Sources, extra: Corrections,
 ) -> DerivedCompany:
     try:
         collection = _collect(context, subject, ticker, sources, extra)
@@ -233,7 +224,7 @@ def _failed(sources: _Sources, reason: str) -> Receipt:
 
 
 def _collect(
-    context: ServiceContext, subject: str, ticker: str, sources: _Sources, extra: _Corrections,
+    context: ServiceContext, subject: str, ticker: str, sources: _Sources, extra: Corrections,
 ) -> DerivedCompany | None:
     sec = context.sec
     cik, _ = find_company(sec.company_tickers(), ticker)
@@ -254,7 +245,7 @@ def _collect(
         sources.add(f"submissions page {page}")
     parsed, skipped = _parse_filings(sec, cik, filings_to_read(annual, facts, filings), sources)
     saved = _saved_corrections(context, subject, ticker)
-    corrections = _Corrections(
+    corrections = Corrections(
         with_extra(saved.mappings, extra.mappings, attrgetter("line_item")),
         [*saved.declarations, *extra.declarations],
         with_extra(saved.breakdowns, extra.breakdowns, attrgetter("name")),
@@ -262,11 +253,11 @@ def _collect(
     return _derive(company, filings, parsed, skipped, facts, annual, corrections, context.years)
 
 
-def _saved_corrections(context: ServiceContext, subject: str, ticker: str) -> _Corrections:
+def _saved_corrections(context: ServiceContext, subject: str, ticker: str) -> Corrections:
     if not context.has_database(subject):
-        return _Corrections()
+        return Corrections()
     with closing(context.read_store(subject)) as store:
-        return _Corrections(store.mappings(ticker), store.declarations(ticker), store.breakdowns(ticker))
+        return Corrections(store.mappings(ticker), store.declarations(ticker), store.breakdowns(ticker))
 
 
 def _parse_filings(
@@ -347,7 +338,7 @@ def _derive(
     skipped: list[str],
     facts: Sequence[Fact],
     annual: AnnualFacts,
-    corrections: _Corrections,
+    corrections: Corrections,
     years: int,
 ) -> DerivedCompany:
     stored_mappings = corrections.mappings
@@ -435,20 +426,6 @@ def _status_detail(status: str, years: Sequence[int]) -> str:
     return ""
 
 
-def _figure_free(check: CheckResult) -> CheckResult:
-    if check.status != "fail":
-        return check
-    if check.name.startswith(ITEM_AGREEMENT_PREFIX):
-        names = [part.partition(": stored ")[0] for part in check.detail.split("; ")]
-        verb = "disagrees" if len(names) == 1 else "disagree"
-        return replace(check, detail=f"{', '.join(names)} {verb} with the filed statement")
-    if check.name in IDENTITY_NAMES:
-        return replace(check, detail="does not add up")
-    if check.name.startswith(BREAKDOWN_CHECK_PREFIX):
-        return replace(check, detail="the members no longer add up to revenue")
-    return check
-
-
 def _receipt(collection: DerivedCompany, sources: _Sources) -> Receipt:
     company = collection.company
     annual_values = [v for v in collection.values if v.period_type == "FY"]
@@ -473,7 +450,10 @@ def _receipt(collection: DerivedCompany, sources: _Sources) -> Receipt:
             "latest_period_end": max(v.period_end for v in collection.values).isoformat(),
         },
         line_items=line_items,
-        checks=[_figure_free(c) for c in checks if c.fiscal_year == latest_year or c.status == "fail"],
+        checks=[
+            CheckResult(c.name, c.fiscal_year, c.status, c.summary)
+            for c in checks if c.fiscal_year == latest_year or c.status == "fail"
+        ],
         sources=sources.used,
         reason=None,
         checks_summary=dict(Counter(check.status for check in checks)),

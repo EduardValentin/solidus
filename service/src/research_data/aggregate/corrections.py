@@ -1,6 +1,14 @@
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 
-from research_data.domain.records import Breakdown, LineItemMapping
+from research_data.domain.records import Breakdown, LineItemMapping, NotReportedDeclaration
+
+
+@dataclass(frozen=True)
+class Corrections:
+    mappings: Sequence[LineItemMapping] = ()
+    declarations: Sequence[NotReportedDeclaration] = ()
+    breakdowns: Sequence[Breakdown] = ()
 
 
 def with_extra[T: (LineItemMapping, Breakdown)](
