@@ -532,7 +532,7 @@ def test_a_database_of_another_schema_version_is_refused(tmp_path, open_store):
     path = written_with_version(tmp_path / "NKE.sqlite", SCHEMA_VERSION + 1)
     with pytest.raises(SchemaMismatch, match=(
             f"^this database was written with schema version {SCHEMA_VERSION + 1}; "
-            f"this service uses version {SCHEMA_VERSION}$")):
+            f"this service uses version {SCHEMA_VERSION}; rebuild the image with docker compose build$")):
         open_store(path)
 
 
@@ -896,6 +896,22 @@ def test_a_version_2_database_gains_the_projection_tables_when_opened(tmp_path, 
     assert [store.rows("projections"), store.rows("projection_years")] == [[], []]
     store.close()
     assert stored_version(path) == SCHEMA_VERSION == 3
+
+
+def schema_rows(path: Path) -> list:
+    with closing(sqlite3.connect(path)) as connection:
+        return sorted(connection.execute(
+            "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").fetchall(),
+            key=repr)
+
+
+def test_a_migrated_version_2_database_has_the_schema_of_a_new_one(tmp_path):
+    fresh, migrated = tmp_path / "fresh.sqlite", tmp_path / "migrated.sqlite"
+    SqliteStore(fresh).close()
+    SqliteStore(migrated).close()
+    make_it_a_version_2_database(migrated)
+    SqliteStore(migrated).close()
+    assert schema_rows(migrated) == schema_rows(fresh)
 
 
 def test_a_read_only_open_at_the_current_version_succeeds_while_a_writer_holds_the_reserved_lock(tmp_path):

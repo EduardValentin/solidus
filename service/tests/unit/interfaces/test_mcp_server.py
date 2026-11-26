@@ -387,7 +387,7 @@ async def test_a_database_of_another_schema_version_is_an_error_that_says_so(sql
         connection.execute("UPDATE schema_version SET version = 99")
     connection.close()
     result = await call(build_server(ContextOperations(sqlite_collected_mini)), "read_data", {"subject": "MINI", "table": "income_statement"})
-    assert result == {"error": f"this database was written with schema version 99; this service uses version {SCHEMA_VERSION}"}
+    assert result == {"error": f"this database was written with schema version 99; this service uses version {SCHEMA_VERSION}; rebuild the image with docker compose build"}
 
 
 @pytest.mark.anyio

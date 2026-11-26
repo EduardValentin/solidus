@@ -343,8 +343,9 @@ class SqliteStore:
             raise NotAResearchDatabase(self._path.as_posix())
         [(version,)] = self._connection.execute("SELECT version FROM schema_version").fetchall()
         if version != SCHEMA_VERSION:
-            raise SchemaMismatch(
-                f"this database was written with schema version {version}; this service uses version {SCHEMA_VERSION}")
+            reason = f"this database was written with schema version {version}; this service uses version {SCHEMA_VERSION}"
+            raise SchemaMismatch(f"{reason}; rebuild the image with docker compose build"
+                                 if version > SCHEMA_VERSION else reason)
 
     def close(self) -> None:
         self._connection.close()

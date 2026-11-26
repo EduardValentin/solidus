@@ -59,9 +59,9 @@ def test_the_assumptions_note_says_proposed_until_all_three_are_settled():
     settled = three(stage="settled")
     later = replace(settled[1], computed_at=datetime(2026, 11, 22, 8, 0, tzinfo=UTC))
 
-    assert projection_assumptions([settled[0], later, settled[2]]).notes[1] == (
+    assert projection_assumptions([settled[0], later, settled[2]], "MINI").notes[1] == (
         "The owner settled these assumptions on 22 Nov 2026.")
-    assert projection_assumptions([settled[0], replace(settled[1], stage="proposed"), settled[2]]).notes[1] == (
+    assert projection_assumptions([settled[0], replace(settled[1], stage="proposed"), settled[2]], "MINI").notes[1] == (
         "These assumptions are proposals; the owner has not settled them.")
 
 
@@ -148,11 +148,11 @@ def test_a_missing_case_is_named():
     bull, base, _ = three()
 
     with pytest.raises(ValueError, match="^the bear case is not stored$"):
-        projection_assumptions([bull, base])
+        projection_assumptions([bull, base], "MINI")
     with pytest.raises(ValueError, match="^the bull case is not stored$"):
-        projection_summary([base])
+        projection_summary([base], "MINI")
     with pytest.raises(ValueError, match="^the bear case is not stored$"):
-        projection_case([bull, base], "bear")
+        projection_case([bull, base], "bear", "MINI")
 
 
 def test_no_stored_case_is_refused_by_all_three_tables():
@@ -167,4 +167,27 @@ def test_no_stored_case_is_refused_by_all_three_tables():
 
 def test_a_case_that_is_not_one_of_the_three_is_refused():
     with pytest.raises(ValueError, match="^projection_case needs a case: bull, base or bear$"):
-        projection_case(three(), "middle")
+        projection_case(three(), "middle", "MINI")
+
+
+def _starting_from(case, fiscal_year):
+    return replace(case, base=replace(case.base, year=replace(case.base.year, fiscal_year=fiscal_year)))
+
+
+def test_cases_with_different_base_years_each_name_theirs():
+    bull, base, bear = three()
+    mixed = [bull, base, _starting_from(bear, 2025)]
+    notes = (
+        "The bull case starts from FY2026.", "The base case starts from FY2026.",
+        "The bear case starts from FY2025.")
+
+    assert projection_summary(mixed, "MINI").notes == (
+        *notes, "The closing share price is that of 18 Nov 2026.")
+    assert projection_assumptions(mixed, "MINI").notes == (
+        "Between year one and year five, revenue growth and the two margins move in equal yearly steps.",
+        *notes, "These assumptions are proposals; the owner has not settled them.")
+
+
+def test_cases_with_one_base_year_name_none():
+    assert not any("starts from" in note for note in projection_summary(three(), "MINI").notes)
+    assert not any("starts from" in note for note in projection_assumptions(three(), "MINI").notes)

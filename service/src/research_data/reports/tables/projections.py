@@ -54,7 +54,13 @@ def _loss_note(case: ProjectionCase) -> str:
     return f"The {case.case} case ends year five with a loss, so it has no share price and no yearly return."
 
 
-def projection_assumptions(cases: Sequence[ProjectionCase], subject: str = "") -> BuiltTable:
+def _base_year_notes(ordered: Sequence[ProjectionCase]) -> tuple[str, ...]:
+    if len({case.base.year.fiscal_year for case in ordered}) == 1:
+        return ()
+    return tuple(f"The {case.case} case starts from FY{case.base.year.fiscal_year}." for case in ordered)
+
+
+def projection_assumptions(cases: Sequence[ProjectionCase], subject: str) -> BuiltTable:
     ordered = _all_three(cases, subject)
     rows = tuple(
         (Cell(label), *(figure_cell(getattr(case.assumptions, field), unit) for case in ordered))
@@ -65,14 +71,14 @@ def projection_assumptions(cases: Sequence[ProjectionCase], subject: str = "") -
     else:
         settled = PROPOSED_NOTE
     return BuiltTable("projection_assumptions", ASSUMPTIONS_TITLE, ("", "Bull", "Base", "Bear"), rows,
-                      (STEPS_NOTE, settled))
+                      (STEPS_NOTE, *_base_year_notes(ordered), settled))
 
 
 def _year_cells(label: str, field: str, unit: str, years: Sequence[ProjectionYear]) -> tuple[Cell, ...]:
     return (Cell(label), *(figure_cell(getattr(year, field), unit) for year in years))
 
 
-def projection_case(cases: Sequence[ProjectionCase], case: str, subject: str = "") -> BuiltTable:
+def projection_case(cases: Sequence[ProjectionCase], case: str, subject: str) -> BuiltTable:
     if case not in PROJECTION_CASES:
         raise ValueError(CASE_USAGE)
     stored = _by_case(cases, subject)
@@ -102,7 +108,7 @@ def _price_day_notes(ordered: Sequence[ProjectionCase]) -> tuple[str, ...]:
                  for case in ordered)
 
 
-def projection_summary(cases: Sequence[ProjectionCase], subject: str = "") -> BuiltTable:
+def projection_summary(cases: Sequence[ProjectionCase], subject: str) -> BuiltTable:
     bull, base, bear = ordered = _all_three(cases, subject)
     measures = (
         ("Earnings per diluted share in year five", [case.years[-1].eps for case in ordered], "USD per share"),
@@ -116,7 +122,7 @@ def projection_summary(cases: Sequence[ProjectionCase], subject: str = "") -> Bu
          "percent"),
     )
     rows = tuple((Cell(label), *(figure_cell(value, unit) for value in values)) for label, values, unit in measures)
-    notes = [*_price_day_notes(ordered), *(_loss_note(case) for case in ordered if case.share_price_year5 is None)]
+    notes = [*_base_year_notes(ordered), *_price_day_notes(ordered), *(_loss_note(case) for case in ordered if case.share_price_year5 is None)]
     if _above(bear, base):
         notes.append("The bear case ends year five above the base case.")
     if _above(base, bull):

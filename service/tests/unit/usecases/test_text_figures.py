@@ -253,4 +253,4 @@ def test_a_figure_for_a_database_of_another_schema_version_is_refused_and_not_st
     connection.close()
     assert record(sqlite_context_with_document) == refused(
         f"this database was written with schema version {SCHEMA_VERSION + 1}; "
-        f"this service uses version {SCHEMA_VERSION}")
+        f"this service uses version {SCHEMA_VERSION}; rebuild the image with docker compose build")
