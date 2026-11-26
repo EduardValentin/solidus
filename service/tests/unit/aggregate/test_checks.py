@@ -3,9 +3,13 @@ from datetime import date
 
 from research_data.aggregate.annual import AnnualFacts
 from research_data.aggregate.annual_values import AnnualValues
-from research_data.aggregate.checks import apply_check_failures, run_checks
+from research_data.aggregate.checks import (
+    BalanceYear, IdentityArithmetic, apply_check_failures, conflicting_claims, first_disagreement,
+    identity_arithmetic, run_checks,
+)
 from research_data.aggregate.filed_statements import FiledStatements
 from research_data.aggregate.mapping import resolve
+from research_data.domain.line_items import IDENTITIES
 from research_data.domain.records import CheckResult, FiledRow, LineItemMapping, LineItemValue, Period
 
 
@@ -325,3 +329,44 @@ def test_coverage_passes_when_an_own_tag_line_is_assigned(annual_without_treasur
     assert check(checks, "balance_sheet_coverage", 2025).status == "pass"
     assert check(checks, "value_agreement", 2025).status == "pass"
     assert not [c for c in checks if c.name == "value_agreement:short_term_investments"]
+
+
+GROSS_PROFIT_BRIDGE = next(identity for identity in IDENTITIES if identity.name == "gross_profit_bridge")
+
+
+def test_identity_arithmetic_returns_the_total_and_each_signed_part_with_the_computed_sum():
+    figures = {"gross_profit": 60.0, "revenue": 100.0, "cost_of_revenue": 30.0}
+    arithmetic = identity_arithmetic(GROSS_PROFIT_BRIDGE, figures)
+    assert arithmetic == IdentityArithmetic("gross_profit", 60.0, (("revenue", 1, 100.0), ("cost_of_revenue", -1, 30.0)),
+                                            70.0)
+
+
+def test_identity_arithmetic_is_none_when_a_participant_has_no_figure():
+    assert identity_arithmetic(GROSS_PROFIT_BRIDGE, {"gross_profit": 60.0, "revenue": 100.0}) is None
+
+
+def test_the_first_disagreeing_tag_is_returned_with_both_values_in_tag_order():
+    stored = {"a": 10.0, "b": 20.0, "c": 30.0}
+    filed = {"a": 10.2, "b": 25.0, "c": 99.0}
+    found = first_disagreement(["a", "b", "c"], stored, filed)
+    assert (found.concept, found.stored, found.filed) == ("b", 20.0, 25.0)
+
+
+def test_no_disagreement_is_found_when_values_are_missing_or_within_the_tolerance():
+    assert first_disagreement(["a", "b", "c"], {"a": 10.0, "b": 20.0}, {"a": 10.4, "c": 5.0}) is None
+
+
+def test_two_line_items_claiming_one_balance_sheet_path_are_returned_as_pairs():
+    statements = equity_subtotal_filing()[2025]
+    year = BalanceYear(2025, statements, date(2025, 12, 31))
+    values = [claim("book_equity", "us-gaap:StockholdersEquity"),
+              claim("other_equity", "us-gaap:RetainedEarningsAccumulatedDeficit")]
+    concepts = ["us-gaap:RetainedEarningsAccumulatedDeficit", "us-gaap:AdditionalPaidInCapital"]
+    assert conflicting_claims("other_equity", concepts, [year], values) == [
+        ("us-gaap:RetainedEarningsAccumulatedDeficit", "book_equity")]
+
+
+def test_a_balance_sheet_path_claimed_only_by_the_proposed_line_item_conflicts_with_nothing():
+    year = BalanceYear(2025, equity_subtotal_filing()[2025], date(2025, 12, 31))
+    values = [claim("other_equity", "us-gaap:RetainedEarningsAccumulatedDeficit")]
+    assert conflicting_claims("other_equity", ["us-gaap:RetainedEarningsAccumulatedDeficit"], [year], values) == []

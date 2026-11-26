@@ -2,12 +2,14 @@
 import copy
 import gzip
 import json
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
+from operator import attrgetter
 from pathlib import Path, PurePosixPath
 
+from research_data.aggregate.corrections import with_extra
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import (
     Breakdown,
@@ -127,6 +129,28 @@ class InMemoryWorkspaceFiles:
         return sorted(path for path in self.files if path.startswith(f"{folder}/") and path.endswith(suffix))
 
 
+def _replaced[T](saved: Sequence[T], wanted: Sequence[T], in_scope: Callable[[T], bool]) -> list[T]:
+    carried, fresh = list(wanted[:-1]), list(wanted[-1:])
+    kept = []
+    for record in saved:
+        if not in_scope(record):
+            kept.append(record)
+        elif record in carried:
+            carried.remove(record)
+            kept.append(record)
+    return [*kept, *carried, *fresh]
+
+
+def add_mapping(store, ticker: str, mapping: LineItemMapping) -> None:
+    merged = with_extra(store.mappings(ticker), [mapping], attrgetter("line_item"))
+    store.replace_mappings(ticker, mapping.line_item, [each for each in merged if each.line_item == mapping.line_item])
+
+
+def add_breakdown(store, ticker: str, breakdown: Breakdown) -> None:
+    merged = with_extra(store.breakdowns(ticker), [breakdown], attrgetter("name"))
+    store.replace_breakdowns(ticker, breakdown.name, [each for each in merged if each.name == breakdown.name])
+
+
 def _by(*parts):
     return tuple((part is not None, part) for part in parts)
 
@@ -235,12 +259,9 @@ class InMemoryStore:
     def mappings(self, ticker: str) -> list[LineItemMapping]:
         return list(self._database.mappings.get(ticker, []))
 
-    def add_mapping(self, ticker: str, mapping: LineItemMapping) -> None:
+    def replace_mappings(self, ticker: str, line_item: str, mappings: Sequence[LineItemMapping]) -> None:
         saved = self._database.mappings.get(ticker, [])
-        elsewhere = [each for each in saved if each.line_item != mapping.line_item or not each.overlaps(mapping)]
-        remains = [remain for each in saved if each.line_item == mapping.line_item and each.overlaps(mapping)
-                   for remain in each.without_years_of(mapping)]
-        self._database.mappings[ticker] = [*elsewhere, *remains, mapping]
+        self._database.mappings[ticker] = _replaced(saved, mappings, lambda each: each.line_item == line_item)
 
     def declarations(self, ticker: str) -> list[NotReportedDeclaration]:
         return list(self._database.declarations.get(ticker, []))
@@ -256,12 +277,9 @@ class InMemoryStore:
     def breakdowns(self, ticker: str) -> list[Breakdown]:
         return list(self._database.breakdowns.get(ticker, []))
 
-    def add_breakdown(self, ticker: str, breakdown: Breakdown) -> None:
+    def replace_breakdowns(self, ticker: str, name: str, breakdowns: Sequence[Breakdown]) -> None:
         saved = self._database.breakdowns.get(ticker, [])
-        elsewhere = [each for each in saved if each.name != breakdown.name or not each.overlaps(breakdown)]
-        remains = [remain for each in saved if each.name == breakdown.name and each.overlaps(breakdown)
-                   for remain in each.without_years_of(breakdown)]
-        self._database.breakdowns[ticker] = [*elsewhere, *remains, breakdown]
+        self._database.breakdowns[ticker] = _replaced(saved, breakdowns, lambda each: each.name == name)
 
     def replace_breakdown_figures(self, ticker: str, figures: Sequence[BreakdownFigure]) -> None:
         self._database.breakdown_figures[ticker] = list(figures)

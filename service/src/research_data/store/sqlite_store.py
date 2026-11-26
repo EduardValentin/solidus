@@ -142,6 +142,17 @@ def _insert(table: str, columns: Sequence[str]) -> str:
     return f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})"
 
 
+def _difference[T](saved: Sequence[tuple[int, T]], wanted: Sequence[T]) -> tuple[list[int], list[T]]:
+    carried, fresh = list(wanted[:-1]), list(wanted[-1:])
+    stale = []
+    for row_id, record in saved:
+        if record in carried:
+            carried.remove(record)
+        else:
+            stale.append(row_id)
+    return stale, [*carried, *fresh]
+
+
 def _members_json(members: Sequence[BreakdownMember]) -> str:
     return json.dumps([{"name": member.name, "tags": list(member.tags)} for member in members])
 
@@ -414,18 +425,16 @@ class SqliteStore:
             "FROM mapping WHERE ticker = ? ORDER BY id", (ticker,))
         return [LineItemMapping(*row) for row in cursor]
 
-    def add_mapping(self, ticker: str, mapping: LineItemMapping) -> None:
+    def replace_mappings(self, ticker: str, line_item: str, mappings: Sequence[LineItemMapping]) -> None:
         with self.transaction():
             cursor = self._connection.execute(
                 "SELECT id, line_item, expression, fiscal_year_from, fiscal_year_to, origin "
-                "FROM mapping WHERE ticker = ? AND line_item = ?", (ticker, mapping.line_item))
-            overlapping = {row[0]: saved for row in cursor if (saved := LineItemMapping(*row[1:])).overlaps(mapping)}
-            remains = [remain for saved in overlapping.values() for remain in saved.without_years_of(mapping)]
-            self._connection.executemany("DELETE FROM mapping WHERE id = ?", [(i,) for i in overlapping])
+                "FROM mapping WHERE ticker = ? AND line_item = ? ORDER BY id", (ticker, line_item))
+            stale, added = _difference([(row[0], LineItemMapping(*row[1:])) for row in cursor], mappings)
+            self._connection.executemany("DELETE FROM mapping WHERE id = ?", [(i,) for i in stale])
             self._connection.executemany(
                 _insert("mapping", ("ticker", "line_item", "expression", "fiscal_year_from", "fiscal_year_to", "origin")),
-                [(ticker, m.line_item, m.expression, m.fiscal_year_from, m.fiscal_year_to, m.origin)
-                 for m in [*remains, mapping]])
+                [(ticker, m.line_item, m.expression, m.fiscal_year_from, m.fiscal_year_to, m.origin) for m in added])
 
     def declarations(self, ticker: str) -> list[NotReportedDeclaration]:
         cursor = self._connection.execute(
@@ -446,18 +455,17 @@ class SqliteStore:
             "FROM breakdown WHERE ticker = ? ORDER BY id", (ticker,))
         return [_breakdown(*row) for row in cursor]
 
-    def add_breakdown(self, ticker: str, breakdown: Breakdown) -> None:
+    def replace_breakdowns(self, ticker: str, name: str, breakdowns: Sequence[Breakdown]) -> None:
         with self.transaction():
             cursor = self._connection.execute(
                 "SELECT id, name, line_item, members, fiscal_year_from, fiscal_year_to "
-                "FROM breakdown WHERE ticker = ? AND name = ?", (ticker, breakdown.name))
-            overlapping = {row[0]: saved for row in cursor if (saved := _breakdown(*row[1:])).overlaps(breakdown)}
-            remains = [remain for saved in overlapping.values() for remain in saved.without_years_of(breakdown)]
-            self._connection.executemany("DELETE FROM breakdown WHERE id = ?", [(i,) for i in overlapping])
+                "FROM breakdown WHERE ticker = ? AND name = ? ORDER BY id", (ticker, name))
+            stale, added = _difference([(row[0], _breakdown(*row[1:])) for row in cursor], breakdowns)
+            self._connection.executemany("DELETE FROM breakdown WHERE id = ?", [(i,) for i in stale])
             self._connection.executemany(
                 _insert("breakdown", ("ticker", "name", "line_item", "members", "fiscal_year_from", "fiscal_year_to")),
                 [(ticker, b.name, b.line_item, _members_json(b.members), b.fiscal_year_from, b.fiscal_year_to)
-                 for b in [*remains, breakdown]])
+                 for b in added])
 
     def replace_breakdown_figures(self, ticker: str, figures: Sequence[BreakdownFigure]) -> None:
         ordered = sorted(figures, key=lambda f: _order(f.breakdown, f.fiscal_year, f.position))

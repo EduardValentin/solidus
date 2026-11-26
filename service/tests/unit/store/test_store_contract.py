@@ -237,32 +237,54 @@ def test_pruning_drops_the_other_accessions_of_that_ticker_only(store):
     assert store.calculation_parents("LULU", "acc-old", "balance") == {"cash": "current"}
 
 
-def test_a_new_mapping_trims_an_overlapping_one_and_keeps_a_disjoint_one(store):
-    store.add_mapping("NKE", LineItemMapping("revenue", "old-early", None, 2019, "agent"))
-    store.add_mapping("NKE", LineItemMapping("revenue", "old-late", 2020, None, "agent"))
-    store.add_mapping("NKE", LineItemMapping("revenue", "new", 2022, 2024, "agent"))
+def mapping(expression, year_from=None, year_to=None, line_item="revenue"):
+    return LineItemMapping(line_item, expression, year_from, year_to, "agent")
+
+
+def test_replacing_a_line_items_mappings_stores_the_list_given(store):
+    early, late = mapping("early", None, 2019), mapping("late", 2020, None)
+    store.replace_mappings("NKE", "revenue", [early, late])
+    assert store.mappings("NKE") == [early, late]
+    store.replace_mappings("NKE", "revenue", [early, mapping("late", 2020, 2021), mapping("late", 2025, None),
+                                              mapping("new", 2022, 2024)])
     assert [(m.expression, m.fiscal_year_from, m.fiscal_year_to) for m in store.mappings("NKE")] == [
-        ("old-early", None, 2019), ("old-late", 2020, 2021), ("old-late", 2025, None), ("new", 2022, 2024)]
+        ("early", None, 2019), ("late", 2020, 2021), ("late", 2025, None), ("new", 2022, 2024)]
 
 
-def test_a_mapping_covering_another_entirely_replaces_it(store):
-    store.add_mapping("NKE", LineItemMapping("revenue", "old", 2020, 2022, "agent"))
-    store.add_mapping("NKE", LineItemMapping("revenue", "new", None, None, "agent"))
-    assert [m.expression for m in store.mappings("NKE")] == ["new"]
+def test_replacing_with_an_empty_list_removes_the_line_items_mappings(store):
+    store.replace_mappings("NKE", "revenue", [mapping("old", 2020, 2022)])
+    store.replace_mappings("NKE", "revenue", [])
+    assert store.mappings("NKE") == []
 
 
-def test_mappings_of_other_line_items_and_tickers_are_untouched(store):
-    store.add_mapping("NKE", LineItemMapping("revenue", "a", None, None, "agent"))
-    store.add_mapping("NKE", LineItemMapping("net_income", "b", None, None, "agent"))
-    store.add_mapping("LULU", LineItemMapping("revenue", "c", None, None, "agent"))
-    store.add_mapping("NKE", LineItemMapping("revenue", "d", None, None, "agent"))
+def test_replacing_mappings_leaves_other_line_items_and_tickers_alone(store):
+    store.replace_mappings("NKE", "revenue", [mapping("a")])
+    store.replace_mappings("NKE", "net_income", [mapping("b", line_item="net_income")])
+    store.replace_mappings("LULU", "revenue", [mapping("c")])
+    store.replace_mappings("NKE", "revenue", [mapping("d")])
     assert [m.expression for m in store.mappings("NKE")] == ["b", "d"]
     assert [m.expression for m in store.mappings("LULU")] == ["c"]
 
 
+def test_the_last_mapping_given_is_stored_anew_after_the_ones_kept(store):
+    same = mapping("same", None, 2019)
+    store.replace_mappings("NKE", "revenue", [same])
+    store.replace_mappings("NKE", "net_income", [mapping("b", line_item="net_income")])
+    store.replace_mappings("NKE", "revenue", [same])
+    assert [m.expression for m in store.mappings("NKE")] == ["b", "same"]
+
+
+def test_mappings_kept_by_a_replace_stay_before_the_ones_it_adds(store):
+    early, old = mapping("early", None, 2019), mapping("old", 2020, 2022)
+    store.replace_mappings("NKE", "revenue", [early, old])
+    store.replace_mappings("NKE", "net_income", [mapping("b", line_item="net_income")])
+    store.replace_mappings("NKE", "revenue", [early, mapping("old", 2020, 2020), mapping("new", 2021, 2022)])
+    assert [m.expression for m in store.mappings("NKE")] == ["early", "b", "old", "new"]
+
+
 def test_mappings_survive_a_replace_of_values(store):
     mapping = LineItemMapping("operating_income", "us-gaap:OperatingIncomeLoss", None, None, "agent")
-    store.add_mapping("NKE", mapping)
+    store.replace_mappings("NKE", "operating_income", [mapping])
     store.replace_values("NKE", [])
     assert store.mappings("NKE") == [mapping]
 
@@ -281,23 +303,34 @@ def test_a_breakdown_round_trips_with_its_members_in_order(store):
     breakdown = Breakdown("segments", "revenue", (
         BreakdownMember("NIKE Brand", ("nke:NikeBrandMember",)),
         BreakdownMember("Converse", ("nke:ConverseMember", "srt:ReportableSegmentsMember"))), 2024, None)
-    store.add_breakdown("NKE", breakdown)
+    store.replace_breakdowns("NKE", "segments", [breakdown])
     assert store.breakdowns("NKE") == [breakdown]
 
 
-def test_a_new_breakdown_trims_the_years_it_covers_from_one_of_the_same_name(store):
-    store.add_breakdown("NKE", segments_breakdown(None, None, "Old"))
-    store.add_breakdown("NKE", segments_breakdown(2022, 2024, "New"))
+def test_replacing_a_breakdown_keeps_the_untouched_pieces_before_the_new_ones(store):
+    store.replace_breakdowns("NKE", "segments", [segments_breakdown(None, None, "Old")])
+    store.replace_breakdowns("NKE", "segments", [
+        segments_breakdown(None, 2021, "Old"), segments_breakdown(2025, None, "Old"),
+        segments_breakdown(2022, 2024, "New")])
     assert [(b.members[0].name, b.fiscal_year_from, b.fiscal_year_to) for b in store.breakdowns("NKE")] == [
         ("Old", None, 2021), ("Old", 2025, None), ("New", 2022, 2024)]
 
 
-def test_breakdowns_of_other_names_and_tickers_are_untouched(store):
+def test_the_last_breakdown_given_is_stored_anew_after_the_ones_kept(store):
     regions = Breakdown("regions", "revenue", (BreakdownMember("Europe", ("nke:EuropeMember",)),), None, None)
-    store.add_breakdown("NKE", regions)
-    store.add_breakdown("LULU", segments_breakdown(None, None, "Lulu"))
-    store.add_breakdown("NKE", segments_breakdown(None, None, "Old"))
-    store.add_breakdown("NKE", segments_breakdown(None, None, "New"))
+    same = segments_breakdown(None, 2019, "Same")
+    store.replace_breakdowns("NKE", "segments", [same])
+    store.replace_breakdowns("NKE", "regions", [regions])
+    store.replace_breakdowns("NKE", "segments", [same])
+    assert store.breakdowns("NKE") == [regions, same]
+
+
+def test_replacing_breakdowns_leaves_other_names_and_tickers_alone(store):
+    regions = Breakdown("regions", "revenue", (BreakdownMember("Europe", ("nke:EuropeMember",)),), None, None)
+    store.replace_breakdowns("NKE", "regions", [regions])
+    store.replace_breakdowns("LULU", "segments", [segments_breakdown(None, None, "Lulu")])
+    store.replace_breakdowns("NKE", "segments", [segments_breakdown(None, None, "Old")])
+    store.replace_breakdowns("NKE", "segments", [segments_breakdown(None, None, "New")])
     assert store.breakdowns("NKE") == [regions, segments_breakdown(None, None, "New")]
     assert store.breakdowns("LULU") == [segments_breakdown(None, None, "Lulu")]
 
@@ -398,7 +431,7 @@ def test_a_failed_transaction_leaves_the_previous_contents(store):
         with store.transaction():
             store.replace_values("NKE", [])
             store.upsert_company(company("LULU"), "peer", COLLECTED_AT)
-            store.add_mapping("NKE", LineItemMapping("revenue", "x", None, None, "agent"))
+            store.replace_mappings("NKE", "revenue", [LineItemMapping("revenue", "x", None, None, "agent")])
             raise RuntimeError("SEC went away")
     assert [v.value for v in store.line_item_values("NKE")] == [1.0]
     assert [each.company.ticker for each in store.companies()] == ["NKE"]

@@ -5,12 +5,13 @@ from datetime import date
 from types import MappingProxyType
 
 from research_data.domain.periods import is_annual
-from research_data.domain.records import Fact
+from research_data.domain.records import Fact, Filing
 
 FY_END_TOLERANCE_DAYS = 10
 EARLY_JANUARY_LAST_DAY = 10
 DAYS_PER_YEAR = 365.25
 ANNUAL_REPORT_FORM = "10-K"
+QUARTERLY_REPORT_FORM = "10-Q"
 NO_REPORTED_FISCAL_YEARS: Mapping[str, int] = MappingProxyType({})
 
 
@@ -188,3 +189,16 @@ class AnnualFacts:
             if year not in earliest or fact.filed < earliest[year].filed:
                 earliest[year] = fact
         return {year: fact.accession for year, fact in sorted(earliest.items())}
+
+
+def filings_to_read(annual: AnnualFacts, facts: Sequence[Fact], filings: Sequence[Filing]) -> dict[str, int]:
+    fiscal_year_by_accession = {accession: year for year, accession in annual.annual_report_accessions().items()}
+    if not fiscal_year_by_accession:
+        return {}
+    latest_year = max(fiscal_year_by_accession.values())
+    latest_accession = next(a for a, year in fiscal_year_by_accession.items() if year == latest_year)
+    latest_filed = min(fact.filed for fact in facts if fact.accession == latest_accession)
+    for filing in filings:
+        if filing.form == QUARTERLY_REPORT_FORM and filing.filed > latest_filed:
+            fiscal_year_by_accession[filing.accession] = latest_year + 1
+    return fiscal_year_by_accession

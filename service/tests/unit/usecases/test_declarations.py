@@ -5,6 +5,7 @@ from contextlib import ExitStack, closing
 import pytest
 
 from database_states import a_writer_holding_the_lock
+from fakes import add_mapping
 from research_data.domain.records import LineItemMapping, NotReportedDeclaration
 from research_data.usecases.ports import DatabaseBusy
 from research_data.usecases import declarations as declarations_usecase
@@ -116,7 +117,7 @@ def test_a_rejected_declaration_writes_nothing(collected_mini):
 
 
 def test_a_declaration_against_a_known_tag_on_the_statement_is_rejected(collected_mini):
-    collected_mini.store("MINI").add_mapping("MINI", LineItemMapping(
+    add_mapping(collected_mini.store("MINI"), "MINI", LineItemMapping(
         "nonoperating_income", "us-gaap:InterestIncomeExpenseNonoperatingNet", 2030, None, "agent"))
     assert declare(collected_mini, "nonoperating_income").reasons == [
         "nonoperating_income stays unmapped in 2024, 2025: declared not reported, but the filed income statement "

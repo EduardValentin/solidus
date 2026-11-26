@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from fakes import add_breakdown
 from research_data.reports.tables.catalogue import TABLE_NAMES, UnknownReportTable
 from research_data.reports.tables.presented import statement_as_presented
 from research_data.domain.records import Breakdown, BreakdownMember, Company, TextFigure
@@ -395,7 +396,7 @@ def test_placing_tables_in_a_report_that_is_not_utf8_is_refused_by_name(sqlite_c
 
 def test_a_stored_breakdown_that_adds_up_in_no_year_is_refused_with_the_check_to_read(collected_mini):
     with closing(collected_mini.store("MINI")) as store:
-        store.add_breakdown("MINI", Breakdown("segments", "revenue", (BreakdownMember("Widgets", ("mini:Nothing",)),),
+        add_breakdown(store, "MINI", Breakdown("segments", "revenue", (BreakdownMember("Widgets", ("mini:Nothing",)),),
                                               None, None))
 
     with pytest.raises(ValueError, match=(

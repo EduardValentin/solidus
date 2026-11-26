@@ -2,8 +2,10 @@ from datetime import date, timedelta
 
 import pytest
 
-from research_data.aggregate.annual import AnnualFacts, FiscalYearReference, fiscal_year_of, fiscal_year_reference
-from research_data.domain.records import Fact, Period
+from research_data.aggregate.annual import (
+    AnnualFacts, FiscalYearReference, filings_to_read, fiscal_year_of, fiscal_year_reference,
+)
+from research_data.domain.records import Fact, Filing, Period
 
 INSTANT_CONCEPTS = {"us-gaap:Assets"}
 
@@ -225,3 +227,29 @@ def test_without_stated_fiscal_years_the_calendar_year_names_the_year():
     reference = reference_ending(date(2026, 5, 31))
     assert reference == FiscalYearReference(date(2026, 5, 31), 2026)
     assert fiscal_year_of(date(2024, 5, 31), reference) == 2024
+
+
+def filing(accession, form, filed):
+    return Filing(accession, form, date.fromisoformat(filed), None, "doc.htm", "")
+
+
+def two_annual_reports():
+    facts = [annual("us-gaap:Revenues", 2024, 100.0, filed="2025-02-01", accession="A-2024"),
+             annual("us-gaap:Revenues", 2025, 120.0, filed="2026-02-01", accession="A-2025")]
+    return facts, AnnualFacts(facts, years=10)
+
+
+def test_the_annual_reports_are_read_under_their_own_fiscal_years():
+    facts, annual_facts = two_annual_reports()
+    assert filings_to_read(annual_facts, facts, []) == {"A-2024": 2024, "A-2025": 2025}
+
+
+def test_a_quarterly_report_filed_after_the_latest_annual_report_belongs_to_the_next_fiscal_year():
+    facts, annual_facts = two_annual_reports()
+    filings = [filing("Q-LATE", "10-Q", "2026-05-01"), filing("Q-EARLY", "10-Q", "2025-05-01"),
+               filing("K-LATE", "10-K/A", "2026-06-01")]
+    assert filings_to_read(annual_facts, facts, filings) == {"A-2024": 2024, "A-2025": 2025, "Q-LATE": 2026}
+
+
+def test_a_company_without_annual_reports_reads_nothing():
+    assert filings_to_read(AnnualFacts([], years=10), [], [filing("Q", "10-Q", "2026-05-01")]) == {}

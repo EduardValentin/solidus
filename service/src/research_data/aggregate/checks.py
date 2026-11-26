@@ -1,5 +1,5 @@
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date
 
 from research_data.aggregate.annual_values import AnnualValues
@@ -18,6 +18,28 @@ AGREEMENT_TOLERANCE = 0.5
 IDENTITY_TOLERANCE = 0.001
 
 
+@dataclass(frozen=True)
+class IdentityArithmetic:
+    total_name: str
+    total: float
+    terms: tuple[tuple[str, int, float], ...]
+    computed: float
+
+
+@dataclass(frozen=True)
+class Disagreement:
+    concept: str
+    stored: float
+    filed: float
+
+
+@dataclass(frozen=True)
+class BalanceYear:
+    fiscal_year: int
+    statements: FiledStatements | None
+    period_end: date
+
+
 def valued_balance_leaves(statements: FiledStatements | None, period_end: date) -> list[str]:
     if statements is None or not statements.has_calculation or BALANCE not in statements.rows:
         return []
@@ -33,6 +55,49 @@ def covering_line_items(
     claims = claims_of(values, fiscal_year=fiscal_year, statement=BALANCE, concept=concept,
                        ancestors=statements.ancestors(BALANCE, concept))
     return [claim.line_item for claim in claims if claim.on_balance_side]
+
+
+def identity_arithmetic(identity: Identity, figures: Mapping[str, float]) -> IdentityArithmetic | None:
+    participants = [identity.total, *(name for _, name in identity.parts)]
+    if any(name not in figures for name in participants):
+        return None
+    terms = tuple((name, sign, figures[name]) for sign, name in identity.parts)
+    return IdentityArithmetic(identity.total, figures[identity.total], terms,
+                              sum(sign * value for _, sign, value in terms))
+
+
+def _disagrees(stored: float, filed: float) -> bool:
+    return abs(stored - filed) >= AGREEMENT_TOLERANCE
+
+
+def first_disagreement(
+    concepts: Sequence[str], stored: Mapping[str, float], filed: Mapping[str, float],
+) -> Disagreement | None:
+    return next(
+        (Disagreement(concept, stored[concept], filed[concept]) for concept in concepts
+         if concept in stored and concept in filed and _disagrees(stored[concept], filed[concept])),
+        None,
+    )
+
+
+def conflicting_claims(
+    line_item: str, concepts: Sequence[str], years: Sequence[BalanceYear], values: Sequence[LineItemValue],
+) -> list[tuple[str, str]]:
+    conflicts: set[tuple[str, str]] = set()
+    for year in years:
+        for leaf in valued_balance_leaves(year.statements, year.period_end):
+            ancestors = year.statements.ancestors(BALANCE, leaf)
+            claims = [claim for claim in claims_of(values, fiscal_year=year.fiscal_year, statement=BALANCE,
+                                                   concept=leaf, ancestors=ancestors) if claim.on_balance_side]
+            if line_item not in (claim.line_item for claim in claims):
+                continue
+            path = {leaf, *ancestors}
+            conflicts.update(
+                (concept, claim.line_item)
+                for concept in concepts if concept in path
+                for claim in claims if claim.line_item != line_item
+            )
+    return sorted(conflicts, key=lambda pair: (concepts.index(pair[0]), pair[1]))
 
 
 def _coverage(
@@ -77,7 +142,7 @@ def _value_agreement(
             if stored is None or reported is None:
                 continue
             compared.add(statement)
-            if abs(stored - reported) >= AGREEMENT_TOLERANCE:
+            if _disagrees(stored, reported):
                 disagreements.append(f"{concept}: stored {stored}, filed {reported}")
         if disagreements:
             failures.append(CheckResult(
@@ -93,11 +158,10 @@ def _value_agreement(
 
 
 def _identity(identity: Identity, figures: Mapping[str, float], fiscal_year: int) -> CheckResult:
-    participants = [identity.total, *(name for _, name in identity.parts)]
-    if any(name not in figures for name in participants):
+    arithmetic = identity_arithmetic(identity, figures)
+    if arithmetic is None:
         return CheckResult(identity.name, fiscal_year, "not_checked", "")
-    total = figures[identity.total]
-    computed = sum(sign * figures[name] for sign, name in identity.parts)
+    total, computed = arithmetic.total, arithmetic.computed
     if abs(total - computed) <= IDENTITY_TOLERANCE * abs(total):
         return CheckResult(identity.name, fiscal_year, "pass", "")
     return CheckResult(identity.name, fiscal_year, "fail", f"{identity.total} {total} vs {computed}")

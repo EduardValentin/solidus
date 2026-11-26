@@ -6,14 +6,15 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime
 from operator import attrgetter
 
-from research_data.aggregate.annual import AnnualFacts, UnknownFiscalYear
+from research_data.aggregate.annual import AnnualFacts, UnknownFiscalYear, filings_to_read
 from research_data.aggregate.annual_values import AnnualValues
 from research_data.aggregate.breakdowns import (
+    BREAKDOWN_CHECK_PREFIX,
     BREAKDOWN_LINE_ITEMS,
     AnnualReportSegments,
-    breakdown_figures,
-    reconciliation_failures,
+    apply_breakdowns,
 )
+from research_data.aggregate.corrections import with_extra
 from research_data.aggregate.checks import ITEM_AGREEMENT_PREFIX, apply_check_failures, run_checks
 from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
 from research_data.aggregate.claims import COVER_STATEMENT, NOT_REPORTED
@@ -62,7 +63,6 @@ from research_data.parse.xbrl_linkbases import parse_calculation, parse_label_ro
 from research_data.usecases.ports import DatabaseBusy, SchemaMismatch, SecSource, SecUnavailable, Store
 from research_data.usecases.context import ServiceContext
 
-QUARTERLY_REPORT_FORM = "10-Q"
 QUARTERS_PER_YEAR = 4
 QUARTERS_SHOWN = 8
 MINIMUM_QUARTERS_STORED = QUARTERS_SHOWN + QUARTERS_PER_YEAR
@@ -71,7 +71,6 @@ FOUND_STATUSES = ("resolved", "computed")
 GAP_STATUSES = ("mismatch", "unmapped")
 STATUS_SEVERITY = ("mismatch", "unmapped", NOT_REPORTED, "computed", "resolved")
 IDENTITY_NAMES = frozenset(identity.name for identity in IDENTITIES)
-BREAKDOWN_CHECK_PREFIX = "breakdown:"
 
 logger = logging.getLogger(__name__)
 
@@ -124,13 +123,6 @@ class _Corrections:
     mappings: Sequence[LineItemMapping] = ()
     declarations: Sequence[NotReportedDeclaration] = ()
     breakdowns: Sequence[Breakdown] = ()
-
-
-@dataclass(frozen=True)
-class _AppliedBreakdowns:
-    figures: list[BreakdownFigure]
-    failures: dict[str, dict[int, str]]
-    checks: list[CheckResult]
 
 
 @dataclass(frozen=True)
@@ -200,12 +192,22 @@ def write_derived(
     with closing(context.store(subject)) as store:
         with store.transaction():
             if save_mapping is not None:
-                store.add_mapping(ticker, save_mapping)
+                _save_mapping(store, ticker, save_mapping)
             if save_declaration is not None:
                 store.add_declaration(ticker, save_declaration)
             if save_breakdown is not None:
-                store.add_breakdown(ticker, save_breakdown)
+                _save_breakdown(store, ticker, save_breakdown)
             _write(store, derived, "subject" if ticker == subject else "peer", context.now())
+
+
+def _save_mapping(store: Store, ticker: str, mapping: LineItemMapping) -> None:
+    merged = with_extra(store.mappings(ticker), [mapping], attrgetter("line_item"))
+    store.replace_mappings(ticker, mapping.line_item, [each for each in merged if each.line_item == mapping.line_item])
+
+
+def _save_breakdown(store: Store, ticker: str, breakdown: Breakdown) -> None:
+    merged = with_extra(store.breakdowns(ticker), [breakdown], attrgetter("name"))
+    store.replace_breakdowns(ticker, breakdown.name, [each for each in merged if each.name == breakdown.name])
 
 
 def _derive_or_fail(
@@ -250,12 +252,12 @@ def _collect(
     for page in older_pages(submissions, annual.period_end(annual.fiscal_years[0])):
         filings.extend(parse_filings(sec.submissions_page(page)))
         sources.add(f"submissions page {page}")
-    parsed, skipped = _parse_filings(sec, cik, _filings_to_read(annual, facts, filings), sources)
+    parsed, skipped = _parse_filings(sec, cik, filings_to_read(annual, facts, filings), sources)
     saved = _saved_corrections(context, subject, ticker)
     corrections = _Corrections(
-        _with_extra(saved.mappings, extra.mappings, attrgetter("line_item")),
+        with_extra(saved.mappings, extra.mappings, attrgetter("line_item")),
         [*saved.declarations, *extra.declarations],
-        _with_extra(saved.breakdowns, extra.breakdowns, attrgetter("name")),
+        with_extra(saved.breakdowns, extra.breakdowns, attrgetter("name")),
     )
     return _derive(company, filings, parsed, skipped, facts, annual, corrections, context.years)
 
@@ -265,31 +267,6 @@ def _saved_corrections(context: ServiceContext, subject: str, ticker: str) -> _C
         return _Corrections()
     with closing(context.read_store(subject)) as store:
         return _Corrections(store.mappings(ticker), store.declarations(ticker), store.breakdowns(ticker))
-
-
-def _with_extra[T: (LineItemMapping, Breakdown)](
-    saved: Sequence[T], extra: Sequence[T], key: Callable[[T], str],
-) -> list[T]:
-    kept = list(saved)
-    for new in extra:
-        kept = [
-            remain for old in kept
-            for remain in (old.without_years_of(new) if key(old) == key(new) else [old])
-        ]
-    return [*kept, *extra]
-
-
-def _filings_to_read(annual: AnnualFacts, facts: Sequence[Fact], filings: Sequence[Filing]) -> dict[str, int]:
-    fiscal_year_by_accession = {accession: year for year, accession in annual.annual_report_accessions().items()}
-    if not fiscal_year_by_accession:
-        return {}
-    latest_year = max(fiscal_year_by_accession.values())
-    latest_accession = next(a for a, year in fiscal_year_by_accession.items() if year == latest_year)
-    latest_filed = min(fact.filed for fact in facts if fact.accession == latest_accession)
-    for filing in filings:
-        if filing.form == QUARTERLY_REPORT_FORM and filing.filed > latest_filed:
-            fiscal_year_by_accession[filing.accession] = latest_year + 1
-    return fiscal_year_by_accession
 
 
 def _parse_filings(
@@ -363,27 +340,6 @@ def _segment_reports(
     return reports
 
 
-def _apply_breakdowns(
-    breakdowns: Sequence[Breakdown], reports_by_line_item: dict[str, list[AnnualReportSegments]],
-) -> _AppliedBreakdowns:
-    figures: list[BreakdownFigure] = []
-    failures: dict[str, dict[int, str]] = defaultdict(dict)
-    checks: list[CheckResult] = []
-    for breakdown in breakdowns:
-        reports = [r for r in reports_by_line_item[breakdown.line_item] if breakdown.years.covers(r.fiscal_year)]
-        computed = breakdown_figures(breakdown, reports)
-        failed = reconciliation_failures(breakdown, computed, reports)
-        if failed:
-            failures[breakdown.name].update(failed)
-        figures.extend(figure for figure in computed if figure.fiscal_year not in failed)
-        checks.extend(
-            CheckResult(f"{BREAKDOWN_CHECK_PREFIX}{breakdown.name}", report.fiscal_year,
-                        "fail" if report.fiscal_year in failed else "pass", failed.get(report.fiscal_year, ""))
-            for report in reports
-        )
-    return _AppliedBreakdowns(figures, dict(failures), checks)
-
-
 def _derive(
     company: Company,
     filings: Sequence[Filing],
@@ -421,7 +377,7 @@ def _derive(
         quarterly_reports=[filing.statements for filing in parsed.values() if filing.fiscal_year > latest_year])
     all_values = [*values, *with_absences([*quarters, *trailing], absences)]
     base_metrics = compute_metrics(all_values)
-    breakdowns = _apply_breakdowns(corrections.breakdowns, {
+    breakdowns = apply_breakdowns(corrections.breakdowns, {
         line_item: _segment_reports(annual, parsed, values, line_item) for line_item in BREAKDOWN_LINE_ITEMS})
     return DerivedCompany(
         company=company,

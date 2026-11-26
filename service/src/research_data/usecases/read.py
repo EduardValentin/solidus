@@ -1,9 +1,8 @@
 from collections.abc import Mapping, Sequence
 from contextlib import closing
 
-from research_data.aggregate.claims import ANNUAL, Claim, claims_of
+from research_data.aggregate.claims import ANNUAL, assigned_line_item
 from research_data.aggregate.filed_statements import annual_report_statement, calculation_ancestors
-from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import FiledRow, LineItemValue
 from research_data.domain.tickers import ticker_symbol
 from research_data.usecases.context import ServiceContext
@@ -11,7 +10,6 @@ from research_data.usecases.ports import Store
 
 STATEMENT_TABLES = {"income": "income_statement", "balance": "balance_sheet", "cash_flow": "cash_flow"}
 BALANCE = "balance"
-REGISTRY_ORDER = list(REGISTRY)
 DEFAULT_ROWS = 200
 MAXIMUM_ROWS = 1000
 
@@ -63,7 +61,9 @@ def read_statement_as_filed(
             "negated": row.negated,
             "value": row.value,
             "unit": row.unit,
-            "assigned_to": _assigned_to(values, row.concept, statement, fiscal_year, parents),
+            "assigned_to": assigned_line_item(
+                values, fiscal_year=fiscal_year, statement=statement, concept=row.concept,
+                ancestors=calculation_ancestors(parents, row.concept) if statement == BALANCE else ()),
         }
         for row in rows
     ]
@@ -77,18 +77,3 @@ def annual_report_of(
     first = annual_values[0]
     by_accession = store.filed_rows_by_accession(ticker, statement, first.fiscal_year, first.period_end)
     return annual_report_statement(store.filings(ticker), by_accession)
-
-
-def _preference(claim: Claim) -> tuple:
-    return len(claim.concepts) > 1, REGISTRY_ORDER.index(claim.line_item)
-
-
-def _assigned_to(
-    values: Sequence[LineItemValue], concept: str, statement: str, fiscal_year: int, parents: dict[str, str]
-) -> str | None:
-    ancestors = calculation_ancestors(parents, concept) if statement == BALANCE else ()
-    claims = claims_of(values, fiscal_year=fiscal_year, statement=statement, concept=concept, ancestors=ancestors)
-    candidates = [claim for claim in claims if claim.direct] or [claim for claim in claims if claim.on_balance_side]
-    if not candidates:
-        return None
-    return min(candidates, key=_preference).line_item

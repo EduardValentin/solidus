@@ -3,15 +3,18 @@ from dataclasses import dataclass
 from functools import cached_property
 
 from research_data.aggregate.checks import (
-    AGREEMENT_TOLERANCE,
-    BALANCE,
     ITEM_AGREEMENT_PREFIX,
-    valued_balance_leaves,
+    BalanceYear,
+    Disagreement,
+    IdentityArithmetic,
+    conflicting_claims,
+    first_disagreement,
+    identity_arithmetic,
 )
-from research_data.aggregate.claims import COVER_STATEMENT, claims_of, concept_off_statement
+from research_data.aggregate.claims import COVER_STATEMENT, concept_off_statement
 from research_data.aggregate.filed_statements import latest_filed_value
 from research_data.domain.expressions import ExpressionError, concepts
-from research_data.domain.line_items import IDENTITIES, REGISTRY, Identity, LineItem
+from research_data.domain.line_items import IDENTITIES, REGISTRY, LineItem
 from research_data.domain.records import LineItemMapping, LineItemValue
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
 from research_data.usecases.ports import DatabaseBusy
@@ -51,11 +54,7 @@ class _Simulation:
 
     @cached_property
     def years(self) -> list[int]:
-        start, end = self.mapping.fiscal_year_from, self.mapping.fiscal_year_to
-        return [
-            year for year in self.derived.annual.fiscal_years
-            if (start is None or start <= year) and (end is None or year <= end)
-        ]
+        return [year for year in self.derived.annual.fiscal_years if self.mapping.years.covers(year)]
 
     @cached_property
     def annual_values(self) -> list[LineItemValue]:
@@ -68,11 +67,11 @@ class _Simulation:
             if v.line_item == self.mapping.line_item and v.value is not None
         }
 
-    def figure(self, line_item: str, fiscal_year: int) -> float | None:
-        return next(
-            (v.value for v in self.annual_values if v.line_item == line_item and v.fiscal_year == fiscal_year),
-            None,
-        )
+    def figures(self, fiscal_year: int) -> dict[str, float]:
+        return {
+            v.line_item: v.value for v in self.annual_values
+            if v.fiscal_year == fiscal_year and v.value is not None
+        }
 
     @cached_property
     def labels(self) -> dict[str, str]:
@@ -185,27 +184,12 @@ def _unsourced(simulation: _Simulation) -> list[str]:
 def _double_claims(simulation: _Simulation) -> list[str]:
     if simulation.item.balance_side is None:
         return []
-    line_item = simulation.mapping.line_item
-    conflicts: set[tuple[str, str]] = set()
-    for year in simulation.years:
-        statements = simulation.derived.filed_by_year.get(year)
-        for leaf in valued_balance_leaves(statements, simulation.derived.annual.period_end(year)):
-            ancestors = statements.ancestors(BALANCE, leaf)
-            claims = [claim for claim in claims_of(simulation.annual_values, fiscal_year=year, statement=BALANCE,
-                                                   concept=leaf, ancestors=ancestors) if claim.on_balance_side]
-            if line_item not in (claim.line_item for claim in claims):
-                continue
-            path = {leaf, *ancestors}
-            conflicts.update(
-                (concept, claim.line_item)
-                for concept in simulation.concepts if concept in path
-                for claim in claims if claim.line_item != line_item
-            )
-    order = simulation.concepts
-    return [
-        f"{concept} is already used by {other}"
-        for concept, other in sorted(conflicts, key=lambda pair: (order.index(pair[0]), pair[1]))
+    years = [
+        BalanceYear(year, simulation.derived.filed_by_year.get(year), simulation.derived.annual.period_end(year))
+        for year in simulation.years
     ]
+    conflicts = conflicting_claims(simulation.mapping.line_item, simulation.concepts, years, simulation.annual_values)
+    return [f"{concept} is already used by {other}" for concept, other in conflicts]
 
 
 def _broken_identities(simulation: _Simulation) -> list[str]:
@@ -217,26 +201,18 @@ def _broken_identities(simulation: _Simulation) -> list[str]:
         failed = simulation.failed_years(identity.name)
         if failed:
             reason = f"{identity.name} fails in {_years(failed)}"
-            arithmetic = _identity_arithmetic(simulation, identity, max(failed))
-            reasons.append(f"{reason}: {arithmetic}" if arithmetic else reason)
+            arithmetic = identity_arithmetic(identity, simulation.figures(max(failed)))
+            reasons.append(f"{reason}: {_arithmetic_sentence(arithmetic, max(failed))}" if arithmetic else reason)
     return reasons
 
 
-def _identity_arithmetic(simulation: _Simulation, identity: Identity, fiscal_year: int) -> str | None:
-    participants = [identity.total, *(name for _, name in identity.parts)]
-    if any(simulation.figure(name, fiscal_year) is None for name in participants):
-        return None
-    total = simulation.figure(identity.total, fiscal_year)
+def _arithmetic_sentence(arithmetic: IdentityArithmetic, fiscal_year: int) -> str:
     terms = []
-    computed = 0.0
-    for sign, name in identity.parts:
-        value = simulation.figure(name, fiscal_year)
-        computed += sign * value
-        operator = "-" if sign < 0 else "+"
+    for name, sign, value in arithmetic.terms:
         term = f"{name} {_number(value)}"
-        terms.append(f"{operator} {term}" if terms or sign < 0 else term)
-    return (f"in {fiscal_year} {identity.total} is {_number(total)}, "
-            f"but {' '.join(terms)} gives {_number(computed)}")
+        terms.append(f"{'-' if sign < 0 else '+'} {term}" if terms or sign < 0 else term)
+    return (f"in {fiscal_year} {arithmetic.total_name} is {_number(arithmetic.total)}, "
+            f"but {' '.join(terms)} gives {_number(arithmetic.computed)}")
 
 
 def _disagreements(simulation: _Simulation) -> list[str]:
@@ -244,20 +220,25 @@ def _disagreements(simulation: _Simulation) -> list[str]:
     failed = simulation.failed_years(f"{ITEM_AGREEMENT_PREFIX}{line_item}")
     if not failed:
         return []
-    return [f"{line_item} disagrees with the filed statement in {_years(failed)}: "
-            f"{_first_disagreement(simulation, max(failed))}"]
+    reason = f"{line_item} disagrees with the filed statement in {_years(failed)}"
+    found = _first_disagreement(simulation, max(failed))
+    if found is None:
+        return [reason]
+    return [f"{reason}: in {max(failed)} {found.concept} is {_number(found.stored)} in company facts "
+            f"and {_number(found.filed)} in the filing"]
 
 
-def _first_disagreement(simulation: _Simulation, fiscal_year: int) -> str:
+def _first_disagreement(simulation: _Simulation, fiscal_year: int) -> Disagreement | None:
     derived = simulation.derived
     period_end = derived.annual.period_end(fiscal_year)
+    stored, filed = {}, {}
     for concept in simulation.concepts:
-        stored = derived.annual_values.values(concept).get(fiscal_year)
-        filed = latest_filed_value(derived.filed_by_year, simulation.item.statement, concept, fiscal_year, period_end)
-        if stored is not None and filed is not None and abs(stored - filed) >= AGREEMENT_TOLERANCE:
-            return (f"in {fiscal_year} {concept} is {_number(stored)} in company facts "
-                    f"and {_number(filed)} in the filing")
-    raise AssertionError(f"value_agreement failed in {fiscal_year} without a disagreeing concept")
+        stored_value = derived.annual_values.values(concept).get(fiscal_year)
+        filed_value = latest_filed_value(derived.filed_by_year, simulation.item.statement, concept, fiscal_year,
+                                         period_end)
+        if stored_value is not None and filed_value is not None:
+            stored[concept], filed[concept] = stored_value, filed_value
+    return first_disagreement(simulation.concepts, stored, filed)
 
 
 _RULES: tuple[Callable[[_Simulation], list[str]], ...] = (

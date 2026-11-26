@@ -4,6 +4,7 @@ from contextlib import closing
 import pytest
 
 from database_states import kill_a_writer_mid_write
+from fakes import add_mapping
 from research_data.domain.records import LineItemMapping
 from research_data.store.sqlite_store import SqliteStore
 from research_data.usecases.ports import UnknownColumn, UnknownTable
@@ -28,7 +29,7 @@ def test_statement_as_filed_lists_the_years_rows_in_presentation_order(collected
 
 
 def test_a_line_under_a_claimed_total_is_assigned_through_its_ancestor(collected_mini):
-    collected_mini.store("MINI").add_mapping("MINI", LineItemMapping(
+    add_mapping(collected_mini.store("MINI"), "MINI", LineItemMapping(
         "other_assets", "us-gaap:AssetsCurrent", None, None, "agent"))
     collect_company(collected_mini, subject="MINI", ticker="MINI")
     rows = read_statement_as_filed(collected_mini, subject="MINI", ticker="MINI", statement="balance", fiscal_year=2025)
@@ -86,7 +87,7 @@ def test_any_filter_on_a_known_table_without_a_database_reads_nothing(sqlite_con
 
 
 def test_a_line_item_of_another_statement_does_not_assign_a_row(collected_mini):
-    collected_mini.store("MINI").add_mapping("MINI", LineItemMapping(
+    add_mapping(collected_mini.store("MINI"), "MINI", LineItemMapping(
         "interest_expense", "mini:TreasuryBillsCurrent", None, None, "agent"))
     collect_company(collected_mini, subject="MINI", ticker="MINI")
     rows = read_statement_as_filed(collected_mini, subject="MINI", ticker="MINI", statement="balance", fiscal_year=2025)

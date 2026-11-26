@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from fakes import edit_recent_filings
+from fakes import add_mapping, edit_recent_filings
 from research_data.domain.records import LineItemMapping
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.context import ServiceContext
@@ -25,7 +25,7 @@ def _with_broken_form4(context, mini_sec):
 
 
 def _collected_with_nonoperating(collected):
-    collected.store("MINI").add_mapping("MINI", LineItemMapping(
+    add_mapping(collected.store("MINI"), "MINI", LineItemMapping(
         "nonoperating_income", "us-gaap:InterestIncomeExpenseNonoperatingNet", None, None, "agent"))
     collect_company(collected, subject="MINI", ticker="MINI")
     return collected
