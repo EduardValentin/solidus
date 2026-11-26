@@ -30,8 +30,7 @@ from research_data.domain.records import (
     TextFigure,
 )
 from research_data.domain.tickers import ticker_symbol
-from research_data.fetch.sec_http import SecUnavailable
-from research_data.fetch.web_source import WebPage, WebUnavailable
+from research_data.usecases.ports import SecUnavailable, WebPage, WebUnavailable
 
 
 class FakeSecSource:

@@ -8,7 +8,7 @@ import pytest
 from database_states import a_writer_holding_the_lock
 from pdf_pages import a_pdf
 from research_data.domain.records import Company
-from research_data.fetch.web_source import WebPage
+from research_data.usecases.ports import WebPage
 from research_data.store.sqlite_store import SqliteStore
 from research_data.usecases.web_documents import save_web_document
 

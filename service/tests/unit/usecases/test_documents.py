@@ -11,7 +11,7 @@ import pytest
 from database_states import free_pages, leave_free_pages
 from fakes import InMemoryWorkspaceFiles, edit_recent_filings
 from research_data.domain.errors import MalformedPayload
-from research_data.fetch.sec_http import SecUnavailable
+from research_data.usecases.ports import SecUnavailable
 from research_data.fetch.workspace_files import DiskWorkspaceFiles
 from research_data.store.sqlite_store import SCHEMA_VERSION, SqliteStore
 from research_data.usecases.ports import DatabaseBusy

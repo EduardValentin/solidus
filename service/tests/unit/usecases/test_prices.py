@@ -7,7 +7,7 @@ import pytest
 from database_states import free_pages, leave_free_pages
 from fakes import FakePriceSource
 from research_data.domain.records import Split
-from research_data.fetch.price_source import PriceUnavailable
+from research_data.usecases.ports import PriceUnavailable
 from research_data.store.sqlite_store import SqliteStore
 from research_data.usecases.prices import collect_price
 

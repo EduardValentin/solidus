@@ -10,13 +10,13 @@ from database_states import a_writer_holding_the_lock
 from research_data.__main__ import main
 from research_data.config import PLACEHOLDER_USER_AGENT
 from research_data.fetch.price_source import YahooPriceSource
-from research_data.fetch.web_source import WebPage
 from research_data.fetch.sec_source import HttpSecSource
 from research_data.interfaces.descriptions import INSTRUCTIONS
 from research_data.interfaces.mcp_server import build_server
 from research_data.store.sqlite_store import TABLES
 from research_data.usecases import prices, read
 from research_data.usecases.declarations import declare_not_reported
+from research_data.usecases.ports import WebPage
 from research_data.usecases.report_tables import read_table
 from research_data.runtime import build_context
 

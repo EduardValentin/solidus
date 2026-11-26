@@ -10,7 +10,7 @@ ALLOWED = {
     "parse": {"domain", "parse"},
     "aggregate": {"domain", "aggregate"},
     "store": {"domain", "store"},
-    "usecases": {"domain", "fetch", "parse", "aggregate", "usecases"},
+    "usecases": {"domain", "parse", "aggregate", "usecases"},
     "interfaces": {"usecases", "domain", "interfaces"},
 }
 PORTS = "research_data.usecases.ports"
@@ -119,7 +119,7 @@ def test_every_import_form_is_seen():
 import research_data.store.sqlite_store
 import json
 from research_data import config
-from research_data.fetch.sec_source import SecSource
+from research_data.usecases.ports import SecSource
 from . import sibling
 from .sibling import helper
 from ..fetch import sec_source
@@ -132,7 +132,7 @@ def late():
     assert sorted(_imports(source, "research_data.usecases")) == sorted([
         ("research_data.store.sqlite_store", ()),
         ("research_data.config", ()),
-        ("research_data.fetch.sec_source", ("SecSource",)),
+        ("research_data.usecases.ports", ("SecSource",)),
         ("research_data.usecases.sibling", ()),
         ("research_data.usecases.sibling", ("helper",)),
         ("research_data.fetch", ("sec_source",)),

@@ -12,7 +12,6 @@ from research_data.aggregate.risk_changes import risk_changes
 from research_data.domain.errors import MalformedPayload
 from research_data.domain.records import Filing, InsiderTransaction
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
-from research_data.fetch.sec_http import SecUnavailable
 from research_data.parse.annual_report import split_annual_report
 from research_data.parse.filing_index import parse_document_list
 from research_data.parse.form4 import parse_form4, parse_form4_issuer
@@ -25,7 +24,7 @@ from research_data.parse.sec_json import (
     parse_filings,
     parse_reported_fiscal_years,
 )
-from research_data.usecases.ports import DatabaseBusy, SchemaMismatch
+from research_data.usecases.ports import DatabaseBusy, SchemaMismatch, SecUnavailable
 from research_data.usecases.context import ServiceContext
 
 ANNUAL_REPORT_FORM = "10-K"

@@ -4,10 +4,9 @@ from pathlib import PurePosixPath
 
 from research_data.domain.errors import MalformedPayload
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
-from research_data.fetch.web_source import WebPage, WebUnavailable
 from research_data.parse.html_text import html_to_text
 from research_data.parse.pdf_text import pdf_to_text
-from research_data.usecases.ports import DatabaseBusy, SchemaMismatch
+from research_data.usecases.ports import DatabaseBusy, SchemaMismatch, WebPage, WebUnavailable
 from research_data.usecases.context import ServiceContext
 
 WEB_KIND = "web"

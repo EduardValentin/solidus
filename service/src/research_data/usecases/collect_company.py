@@ -47,8 +47,6 @@ from research_data.domain.records import (
     SegmentFigure,
 )
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
-from research_data.fetch.sec_http import SecUnavailable
-from research_data.fetch.sec_source import SecSource
 from research_data.parse.filing_index import NoStructuredData, locate_files, parse_summary
 from research_data.parse.sec_json import (
     UnknownTicker,
@@ -61,7 +59,7 @@ from research_data.parse.sec_json import (
 )
 from research_data.parse.xbrl_instance import parse_instance
 from research_data.parse.xbrl_linkbases import parse_calculation, parse_label_roles, parse_labels, parse_presentation
-from research_data.usecases.ports import DatabaseBusy, SchemaMismatch, Store
+from research_data.usecases.ports import DatabaseBusy, SchemaMismatch, SecSource, SecUnavailable, Store
 from research_data.usecases.context import ServiceContext
 
 QUARTERLY_REPORT_FORM = "10-Q"

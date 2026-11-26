@@ -5,10 +5,7 @@ from datetime import datetime
 from pathlib import PurePosixPath
 
 from research_data.domain.tickers import ticker_symbol
-from research_data.fetch.price_source import PriceSource
-from research_data.fetch.sec_source import SecSource
-from research_data.fetch.web_source import WebSource
-from research_data.usecases.ports import RawTables, Storage, Store, WorkspaceFiles
+from research_data.usecases.ports import PriceSource, RawTables, SecSource, Storage, Store, WebSource, WorkspaceFiles
 
 SUBJECT_ROLE = "subject"
 

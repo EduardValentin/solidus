@@ -18,8 +18,8 @@ from research_data.config import PLACEHOLDER_USER_AGENT
 from research_data.interfaces.http_api import build_app
 from research_data.interfaces.mcp_server import build_server
 from research_data.interfaces.serial import use_case_lock
-from research_data.fetch.web_source import WebPage
 from research_data.usecases import prices, read
+from research_data.usecases.ports import WebPage
 
 DOCUMENT = "tickers/MINI/.raw/documents/MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."

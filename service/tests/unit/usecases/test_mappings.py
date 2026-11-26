@@ -5,7 +5,7 @@ import pytest
 
 from database_states import a_writer_holding_the_lock
 from fakes import InMemoryStore
-from research_data.fetch.sec_http import SecUnavailable
+from research_data.usecases.ports import SecUnavailable
 from research_data.usecases.ports import DatabaseBusy
 from research_data.usecases import mappings as mappings_usecase
 

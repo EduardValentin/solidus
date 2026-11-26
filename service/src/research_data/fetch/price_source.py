@@ -2,13 +2,14 @@ import json
 import time
 from collections.abc import Callable
 from datetime import UTC, date, datetime
-from typing import Protocol, TypeVar
+from typing import TypeVar
 
 import pandas as pd
 import requests
 import yfinance as yf
 
 from research_data.domain.records import PriceQuote, Split
+from research_data.usecases.ports import PriceUnavailable
 
 T = TypeVar("T")
 
@@ -23,18 +24,6 @@ RETRY_DELAYS_SECONDS = (2, 4, 8)
 THROTTLE_MARKERS = ("429", "too many requests", "expecting value")
 YFINANCE = "yfinance"
 CHART_API = "yahoo chart api"
-
-
-class PriceSource(Protocol):
-    def latest_close(self, ticker: str) -> PriceQuote: ...
-    def splits(self, ticker: str) -> list[Split]: ...
-
-
-class PriceUnavailable(RuntimeError):
-    def __init__(self, ticker: str, reason: str) -> None:
-        super().__init__(f"price data for {ticker} is unavailable: {reason}")
-        self.ticker = ticker
-        self.reason = reason
 
 
 class _NoData(RuntimeError):

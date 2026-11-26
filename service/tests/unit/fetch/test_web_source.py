@@ -9,7 +9,8 @@ import urllib3.connection
 import urllib3.util.connection
 
 from research_data.fetch import web_source
-from research_data.fetch.web_source import HttpWebSource, WebPage, WebUnavailable
+from research_data.fetch.web_source import HttpWebSource
+from research_data.usecases.ports import WebPage, WebUnavailable
 
 URL = "https://investor.example.com/q4-call"
 PAGE = b"<html><body><p>Our quarter went well.</p></body></html>"
