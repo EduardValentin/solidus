@@ -190,6 +190,45 @@ CREATE TABLE IF NOT EXISTS split (
     ratio REAL NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS projections (
+    ticker TEXT NOT NULL,
+    scenario TEXT NOT NULL,
+    stage TEXT NOT NULL,
+    revenue_growth_pct_year1 REAL NOT NULL,
+    revenue_growth_pct_year5 REAL NOT NULL,
+    net_margin_pct_year1 REAL NOT NULL,
+    net_margin_pct_year5 REAL NOT NULL,
+    fcf_margin_pct_year1 REAL NOT NULL,
+    fcf_margin_pct_year5 REAL NOT NULL,
+    share_count_change_pct REAL NOT NULL,
+    dividend_per_share_year1 REAL NOT NULL,
+    dividend_growth_pct REAL NOT NULL,
+    pe_year5 REAL NOT NULL,
+    base_fiscal_year INTEGER NOT NULL,
+    price REAL NOT NULL,
+    price_as_of TEXT NOT NULL,
+    dividends_per_share_total REAL NOT NULL,
+    share_price_year5 REAL,
+    yearly_return_pct REAL,
+    computed_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS projection_years (
+    ticker TEXT NOT NULL,
+    scenario TEXT NOT NULL,
+    year_offset INTEGER NOT NULL,
+    fiscal_year INTEGER NOT NULL,
+    revenue REAL NOT NULL,
+    diluted_shares REAL NOT NULL,
+    revenue_growth_pct REAL,
+    net_margin_pct REAL,
+    net_income REAL,
+    fcf_margin_pct REAL,
+    fcf REAL,
+    eps REAL,
+    dividend_per_share REAL
+);
+
 CREATE UNIQUE INDEX IF NOT EXISTS fact_key
     ON fact (ticker, concept, unit, COALESCE(period_start, ''), period_end, accession);
 
@@ -207,6 +246,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS breakdown_figure_key
 
 CREATE UNIQUE INDEX IF NOT EXISTS check_result_key
     ON check_result (ticker, name, COALESCE(fiscal_year, 0));
+
+CREATE UNIQUE INDEX IF NOT EXISTS projection_key
+    ON projections (ticker, scenario);
+
+CREATE UNIQUE INDEX IF NOT EXISTS projection_year_key
+    ON projection_years (ticker, scenario, year_offset);
 
 CREATE VIEW IF NOT EXISTS income_statement AS
     SELECT * FROM line_item_value WHERE period_type = 'FY' AND statement = 'income';

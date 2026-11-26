@@ -21,6 +21,7 @@ from research_data.config import PLACEHOLDER_USER_AGENT
 from research_data.interfaces.http_api import build_app
 from research_data.interfaces.mcp_server import build_server
 from research_data.interfaces.serial import use_case_lock
+from research_data.store.sqlite_store import SCHEMA_VERSION
 from research_data.usecases import prices, read
 from research_data.usecases.context_operations import ContextOperations
 from research_data.usecases.operations import DEFAULT_ROWS
@@ -464,7 +465,7 @@ def test_a_database_of_another_schema_version_is_a_409_that_says_so(sqlite_colle
     response = sqlite_collected_client.get("/subjects/MINI/tables/income_statement")
     assert response.status_code == 409
     assert response.json() == {"error": "this database was written with schema version 99; "
-                                        "this service uses version 2"}
+                                        f"this service uses version {SCHEMA_VERSION}"}
 
 
 def test_a_busy_database_answers_503(sqlite_collected_mini, sqlite_collected_client, short_lock_timeout):

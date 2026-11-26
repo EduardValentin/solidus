@@ -32,6 +32,9 @@ TABLE_CONTENTS = (
     "filings: the filings collected",
     "facts: the raw tagged figures with the filing each came from",
     "splits: share splits",
+    "projections: one row per projection case (bull, base, bear) with its stage, the ten assumptions, the base "
+    "year, the price used, and the results",
+    "projection_years: each projection case's base year (year_offset 0) and five projected years",
 )
 
 COLLECT_COMPANY = (

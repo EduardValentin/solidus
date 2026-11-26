@@ -14,7 +14,7 @@ from research_data.fetch.sec_source import HttpSecSource
 from research_data.interfaces.descriptions import INSTRUCTIONS
 from research_data.interfaces.mcp_server import build_server
 from research_data.interfaces.serial import use_case_lock
-from research_data.store.sqlite_store import TABLES
+from research_data.store.sqlite_store import SCHEMA_VERSION, TABLES
 from research_data.usecases import prices, read
 from research_data.usecases.context_operations import ContextOperations
 from research_data.usecases.declarations import declare_not_reported
@@ -384,7 +384,7 @@ async def test_a_database_of_another_schema_version_is_an_error_that_says_so(sql
         connection.execute("UPDATE schema_version SET version = 99")
     connection.close()
     result = await call(build_server(ContextOperations(sqlite_collected_mini)), "read_data", {"subject": "MINI", "table": "income_statement"})
-    assert result == {"error": "this database was written with schema version 99; this service uses version 2"}
+    assert result == {"error": f"this database was written with schema version 99; this service uses version {SCHEMA_VERSION}"}
 
 
 @pytest.mark.anyio

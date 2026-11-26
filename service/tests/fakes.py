@@ -26,6 +26,8 @@ from research_data.domain.records import (
     MetricValue,
     NotReportedDeclaration,
     PriceQuote,
+    PROJECTION_CASES,
+    ProjectionCase,
     SavedDocument,
     SegmentFigure,
     Split,
@@ -196,6 +198,7 @@ class _Database:
     text_figures: dict[str, list[TextFigure]] = field(default_factory=dict)
     prices: dict[str, tuple[date, float, str]] = field(default_factory=dict)
     splits: dict[str, list[Split]] = field(default_factory=dict)
+    projection_cases: dict[str, list[ProjectionCase]] = field(default_factory=dict)
 
 
 class InMemoryStore:
@@ -318,6 +321,18 @@ class InMemoryStore:
 
     def replace_splits(self, ticker: str, splits: Sequence[Split]) -> None:
         self._database.splits[ticker] = list(splits)
+
+    def replace_projection_case(self, ticker: str, case: ProjectionCase) -> None:
+        kept = [each for each in self._database.projection_cases.get(ticker, []) if each.case != case.case]
+        self._database.projection_cases[ticker] = [*kept, case]
+
+    def projection_cases(self, ticker: str) -> list[ProjectionCase]:
+        return sorted(self._database.projection_cases.get(ticker, []),
+                      key=lambda case: PROJECTION_CASES.index(case.case))
+
+    def price(self, ticker: str) -> PriceQuote | None:
+        saved = self._database.prices.get(ticker)
+        return None if saved is None else PriceQuote(*saved)
 
     def companies(self) -> list[CollectedCompany]:
         return [self._database.companies[ticker] for ticker in sorted(self._database.companies)]
