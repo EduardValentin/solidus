@@ -120,27 +120,39 @@ def _schema_statements() -> list[str]:
     return resources.files("research_data.store").joinpath("schema.sql").read_text().split(";\n\n")
 
 
-MIGRATIONS = {2: _schema_statements}
+def _statements_creating_the_projection_tables() -> list[str]:
+    return [statement for statement in _schema_statements() if "projection" in statement]
+
+
+MIGRATIONS = {2: _statements_creating_the_projection_tables}
+
+
+def _stored_version(connection: sqlite3.Connection) -> int | None:
+    has_the_schema_table = connection.execute(
+        "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_version'").fetchall()
+    if has_the_schema_table != [(1,)]:
+        return None
+    [(version,)] = connection.execute("SELECT version FROM schema_version").fetchall()
+    return version
 
 
 def _migrate_to_the_current_version(connection: sqlite3.Connection) -> None:
+    if _stored_version(connection) not in MIGRATIONS:
+        return
     connection.execute("BEGIN IMMEDIATE")
     try:
-        has_the_schema_table = connection.execute(
-            "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_version'").fetchall()
-        if has_the_schema_table == [(1,)]:
-            [(version,)] = connection.execute("SELECT version FROM schema_version").fetchall()
-            if version in MIGRATIONS:
-                for statement in MIGRATIONS[version]():
-                    connection.execute(statement)
-                connection.execute("UPDATE schema_version SET version = ?", (version + 1,))
+        version = _stored_version(connection)
+        if version in MIGRATIONS:
+            for statement in MIGRATIONS[version]():
+                connection.execute(statement)
+            connection.execute("UPDATE schema_version SET version = ?", (version + 1,))
     except BaseException:
         connection.execute("ROLLBACK")
         raise
     connection.execute("COMMIT")
 
 
-def _migrate_before_a_read_only_open(path: Path) -> None:
+def _roll_back_a_killed_writer_and_migrate(path: Path) -> None:
     with _refusing_a_file_that_is_not_a_database(path):
         with closing(_connect(f"{path.resolve().as_uri()}?mode=rw", uri=True)) as connection:
             _migrate_to_the_current_version(connection)
@@ -266,7 +278,7 @@ def _projection_case(row: dict, years: Sequence[dict]) -> ProjectionCase:
                           datetime.fromisoformat(row["computed_at"]))
 
 
-def _projection_year_row(ticker: str, case: str, year_offset: int, year: ProjectionYear) -> tuple:
+def _projection_year_row(ticker: str, case: str, *, year_offset: int, year: ProjectionYear) -> tuple:
     return (ticker, case, year_offset, year.fiscal_year, year.revenue, year.diluted_shares, year.revenue_growth_pct,
             year.net_margin_pct, year.net_income, year.fcf_margin_pct, year.fcf, year.eps, year.dividend_per_share)
 
@@ -298,8 +310,7 @@ class SqliteStore:
 
     @classmethod
     def read_only(cls, path: Path) -> "SqliteStore":
-        _roll_back_a_killed_writer(path)
-        _migrate_before_a_read_only_open(path)
+        _roll_back_a_killed_writer_and_migrate(path)
         store = cls.__new__(cls)
         store._path = path
         store._connection = _connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
@@ -592,7 +603,7 @@ class SqliteStore:
                 _insert("projection_years", ("ticker", "scenario", "year_offset", "fiscal_year", "revenue",
                                              "diluted_shares", "revenue_growth_pct", "net_margin_pct", "net_income",
                                              "fcf_margin_pct", "fcf", "eps", "dividend_per_share")),
-                [_projection_year_row(ticker, case.case, offset, year)
+                [_projection_year_row(ticker, case.case, year_offset=offset, year=year)
                  for offset, year in enumerate((case.base.year, *case.years))])
 
     def companies(self) -> list[CollectedCompany]:

@@ -896,3 +896,14 @@ def test_a_version_2_database_gains_the_projection_tables_when_opened(tmp_path, 
     assert [store.rows("projections"), store.rows("projection_years")] == [[], []]
     store.close()
     assert stored_version(path) == SCHEMA_VERSION == 3
+
+
+def test_a_read_only_open_at_the_current_version_succeeds_while_a_writer_holds_the_reserved_lock(tmp_path):
+    path = tmp_path / "NKE.sqlite"
+    file_bytes_after_writing(path)
+    with closing(sqlite3.connect(path, isolation_level=None)) as writer:
+        writer.execute("BEGIN IMMEDIATE")
+        store = SqliteStore.read_only(path)
+        assert [row["ticker"] for row in store.rows("companies")] == ["LULU", "NKE"]
+        store.close()
+        writer.execute("ROLLBACK")
