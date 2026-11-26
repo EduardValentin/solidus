@@ -19,7 +19,7 @@ from research_data.domain.line_items import IDENTITIES, REGISTRY, LineItem
 from research_data.domain.records import LineItemMapping, LineItemValue
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
 from research_data.usecases.errors import DatabaseBusy
-from research_data.usecases.collect_company import CollectionFailed, DerivedCompany, derive_company, write_derived
+from research_data.usecases.derivation import CollectionFailed, DerivedCompany, derive_company, write_derived
 from research_data.usecases.context import ServiceContext
 
 AGENT_ORIGIN = "agent"

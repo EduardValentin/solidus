@@ -2,10 +2,11 @@ import json
 
 import pytest
 
-from fakes import add_mapping, edit_recent_filings
+from fakes import edit_recent_filings
 from research_data.domain.records import LineItemMapping
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.context import ServiceContext
+from research_data.usecases.derivation import save_mapping
 
 PROXY_ACCESSION = "0000000000-26-000012"
 BROKEN_FORM4_ACCESSION = "0000000000-26-000014"
@@ -25,7 +26,7 @@ def _with_broken_form4(context, mini_sec):
 
 
 def _collected_with_nonoperating(collected):
-    add_mapping(collected.store("MINI"), "MINI", LineItemMapping(
+    save_mapping(collected.store("MINI"), "MINI", LineItemMapping(
         "nonoperating_income", "us-gaap:InterestIncomeExpenseNonoperatingNet", None, None, "agent"))
     collect_company(collected, subject="MINI", ticker="MINI")
     return collected

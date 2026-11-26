@@ -9,7 +9,7 @@ from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import LineItemValue, NotReportedDeclaration
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
 from research_data.usecases.errors import DatabaseBusy
-from research_data.usecases.collect_company import (
+from research_data.usecases.derivation import (
     FOUND_STATUSES,
     CollectionFailed,
     DerivedCompany,

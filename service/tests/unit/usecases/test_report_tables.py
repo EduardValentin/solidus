@@ -3,13 +3,13 @@ from datetime import UTC, datetime
 
 import pytest
 
-from fakes import add_breakdown
 from research_data.reports.tables.catalogue import TABLE_NAMES, UnknownReportTable
 from research_data.reports.tables.presented import statement_as_presented
 from research_data.domain.records import Breakdown, BreakdownMember, Company, TextFigure
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.read import read_data
 from research_data.usecases.report_tables import check_report, place_tables, read_table, report_data
+from research_data.usecases.derivation import save_breakdown
 
 REVENUE_BY_TABLES = {name for name in TABLE_NAMES if name.startswith("revenue_by_")}
 
@@ -396,7 +396,7 @@ def test_placing_tables_in_a_report_that_is_not_utf8_is_refused_by_name(sqlite_c
 
 def test_a_stored_breakdown_that_adds_up_in_no_year_is_refused_with_the_check_to_read(collected_mini):
     with closing(collected_mini.store("MINI")) as store:
-        add_breakdown(store, "MINI", Breakdown("segments", "revenue", (BreakdownMember("Widgets", ("mini:Nothing",)),),
+        save_breakdown(store, "MINI", Breakdown("segments", "revenue", (BreakdownMember("Widgets", ("mini:Nothing",)),),
                                               None, None))
 
     with pytest.raises(ValueError, match=(

@@ -7,10 +7,8 @@ from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from operator import attrgetter
 from pathlib import Path, PurePosixPath
 
-from research_data.aggregate.corrections import with_extra
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import (
     Breakdown,
@@ -140,16 +138,6 @@ def _replaced[T](saved: Sequence[T], wanted: Sequence[T], in_scope: Callable[[T]
             carried.remove(record)
             kept.append(record)
     return [*kept, *carried, *fresh]
-
-
-def add_mapping(store, ticker: str, mapping: LineItemMapping) -> None:
-    merged = with_extra(store.mappings(ticker), [mapping], attrgetter("line_item"))
-    store.replace_mappings(ticker, mapping.line_item, [each for each in merged if each.line_item == mapping.line_item])
-
-
-def add_breakdown(store, ticker: str, breakdown: Breakdown) -> None:
-    merged = with_extra(store.breakdowns(ticker), [breakdown], attrgetter("name"))
-    store.replace_breakdowns(ticker, breakdown.name, [each for each in merged if each.name == breakdown.name])
 
 
 def _by(*parts):

@@ -108,6 +108,24 @@ def test_no_use_case_touches_the_disk_except_through_the_file_interface():
     assert breaks == []
 
 
+PROPOSAL_MODULES = ("mappings.py", "breakdowns.py", "declarations.py")
+
+
+def test_the_proposal_use_cases_do_not_import_the_collection_use_case():
+    breaks = [
+        f"{name} imports {module}"
+        for name in PROPOSAL_MODULES
+        for module, _ in _imports((PACKAGE / "usecases" / name).read_text(), "research_data.usecases")
+        if module == "research_data.usecases.collect_company"
+    ]
+    assert breaks == []
+
+
+def test_a_proposal_module_importing_the_collection_use_case_is_seen():
+    source = "from research_data.usecases.collect_company import CollectionFailed\n"
+    assert [m for m, _ in _imports(source, "research_data.usecases")] == ["research_data.usecases.collect_company"]
+
+
 def test_only_the_data_reader_uses_the_raw_tables():
     assert _raw_table_users() == ["read.py"]
 

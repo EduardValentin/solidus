@@ -8,13 +8,14 @@ from dataclasses import replace
 
 import pytest
 from database_states import a_writer_holding_the_lock, kill_a_writer_mid_write
-from fakes import add_breakdown, add_mapping
 from research_data.aggregate.corrections import Corrections
 from research_data.domain.records import Breakdown, BreakdownMember, CheckResult, LineItemMapping
 from research_data.store.sqlite_store import SqliteStore
 from research_data.usecases.errors import DatabaseBusy
 from research_data.usecases import collect_company as collecting
-from research_data.usecases.collect_company import _receipt, _Sources, collect_company, derive_company
+from research_data.usecases import derivation
+from research_data.usecases.collect_company import _receipt, collect_company
+from research_data.usecases.derivation import Sources, derive_company, save_breakdown, save_mapping
 
 MINI_ACCESSION = "0000000000-26-000001"
 
@@ -49,7 +50,7 @@ def test_unknown_ticker_fails_with_a_reason(context_mini):
 
 def test_stored_agent_mapping_is_reapplied_on_the_next_collection(context_mini):
     collect_company(context_mini, subject="MINI", ticker="MINI")
-    add_mapping(context_mini.store("MINI"), "MINI", LineItemMapping(
+    save_mapping(context_mini.store("MINI"), "MINI", LineItemMapping(
         "operating_income", "us-gaap:GrossProfit - us-gaap:SellingGeneralAndAdministrativeExpense", None, None, "agent"))
     receipt = collect_company(context_mini, subject="MINI", ticker="MINI")
     assert status(receipt, "operating_income") == "computed"
@@ -224,7 +225,7 @@ def _set_filed(mini_sec, concept, context, value):
 
 def test_a_failed_value_agreement_reaches_the_receipt_without_figures(sqlite_context_mini, mini_sec):
     collect_company(sqlite_context_mini, subject="MINI", ticker="MINI")
-    add_mapping(sqlite_context_mini.store("MINI"), "MINI", LineItemMapping(
+    save_mapping(sqlite_context_mini.store("MINI"), "MINI", LineItemMapping(
         "total_liabilities", "us-gaap:LiabilitiesAndStockholdersEquity - us-gaap:StockholdersEquity", None, None,
         "agent"))
     _set_fact(mini_sec, "us-gaap:Revenues", "2025-12-31", 1001)
@@ -242,7 +243,7 @@ def test_a_failed_value_agreement_reaches_the_receipt_without_figures(sqlite_con
 def test_a_failing_check_without_a_summary_puts_no_figure_in_the_receipt(sqlite_collected_mini):
     derived = derive_company(sqlite_collected_mini, subject="MINI", ticker="MINI")
     failing = CheckResult("future_check", 2025, "fail", "stored 1001 vs 1000.0")
-    receipt = _receipt(replace(derived, checks=[failing]), _Sources(sqlite_collected_mini.now))
+    receipt = _receipt(replace(derived, checks=[failing]), Sources(sqlite_collected_mini.now))
     assert [(c.name, c.fiscal_year, c.status, c.detail) for c in receipt.checks] == [
         ("future_check", 2025, "fail", "")]
     assert not any(character.isdigit() for c in receipt.checks for character in c.detail)
@@ -272,7 +273,7 @@ def test_an_unexpected_error_fails_the_collection_and_writes_nothing(sqlite_cont
     def broken(values):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr("research_data.usecases.collect_company.compute_metrics", broken)
+    monkeypatch.setattr("research_data.usecases.derivation.compute_metrics", broken)
     with caplog.at_level(logging.ERROR):
         receipt = collect_company(sqlite_context_mini, subject="MINI", ticker="MINI")
     assert receipt.status == "failed" and receipt.reason == "internal error: RuntimeError: boom"
@@ -281,7 +282,7 @@ def test_an_unexpected_error_fails_the_collection_and_writes_nothing(sqlite_cont
 
 
 def test_a_failure_on_a_fresh_workspace_creates_no_database(sqlite_context_mini, monkeypatch):
-    monkeypatch.setattr("research_data.usecases.collect_company.compute_metrics", lambda values: 1 / 0)
+    monkeypatch.setattr("research_data.usecases.derivation.compute_metrics", lambda values: 1 / 0)
     assert collect_company(sqlite_context_mini, subject="MINI", ticker="MINI").status == "failed"
     assert not (sqlite_context_mini.workspace / "tickers").exists()
 
@@ -399,7 +400,7 @@ def test_cover_page_share_dates_never_become_quarter_ends(sqlite_context_mini, m
 
 def test_a_not_reported_line_is_not_a_gap_in_the_receipt(sqlite_collected_mini):
     bills = LineItemMapping("short_term_investments", "mini:TreasuryBillsCurrent", None, None, "agent")
-    add_mapping(sqlite_collected_mini.store("MINI"), "MINI", bills)
+    save_mapping(sqlite_collected_mini.store("MINI"), "MINI", bills)
     receipt = collect_company(sqlite_collected_mini, subject="MINI", ticker="MINI")
     [goodwill] = [line for line in receipt.line_items if line.name == "goodwill"]
     assert (goodwill.status, goodwill.detail) == ("not_reported", "not reported in 2024, 2025")
@@ -414,7 +415,7 @@ def test_a_not_reported_line_is_not_a_gap_in_the_receipt(sqlite_collected_mini):
         checks=[c for c in derived.checks if c.status != "fail"],
     )
     assert any(v.status == "not_reported" for v in without_gaps.values)
-    assert _receipt(without_gaps, _Sources(sqlite_collected_mini.now)).status == "complete"
+    assert _receipt(without_gaps, Sources(sqlite_collected_mini.now)).status == "complete"
 
 
 def test_collection_succeeds_after_a_writer_was_killed(sqlite_collected_mini):
@@ -441,14 +442,14 @@ def test_a_busy_database_is_a_failed_receipt_with_a_plain_reason(sqlite_collecte
 
 def test_a_database_busy_at_the_write_is_a_failed_receipt_with_a_plain_reason(
         sqlite_collected_mini, short_lock_timeout, monkeypatch):
-    derive = collecting._derive_or_fail
+    derive = collecting.derive_or_fail
     with ExitStack() as lock:
         def derive_then_lock(*arguments):
             derived = derive(*arguments)
             lock.enter_context(a_writer_holding_the_lock(sqlite_collected_mini.database_path("MINI")))
             return derived
 
-        monkeypatch.setattr(collecting, "_derive_or_fail", derive_then_lock)
+        monkeypatch.setattr(collecting, "derive_or_fail", derive_then_lock)
         receipt = collect_company(sqlite_collected_mini, subject="MINI", ticker="MINI")
     assert (receipt.status, receipt.reason) == ("failed", str(DatabaseBusy()))
 
@@ -457,7 +458,7 @@ def test_a_fully_assigned_balance_sheet_with_an_own_tag_marks_absent_lines_not_r
         sqlite_collected_mini_without_own_tag_facts):
     context = sqlite_collected_mini_without_own_tag_facts
     bills = LineItemMapping("short_term_investments", "mini:TreasuryBillsCurrent", None, None, "agent")
-    add_mapping(context.store("MINI"), "MINI", bills)
+    save_mapping(context.store("MINI"), "MINI", bills)
     receipt = collect_company(context, subject="MINI", ticker="MINI")
     assert check(receipt, "balance_sheet_coverage", 2025).status == "pass"
     [goodwill] = [line for line in receipt.line_items if line.name == "goodwill"]
@@ -475,8 +476,8 @@ BILLS = "mini:TreasuryBillsCurrent"
 
 def with_bills_as_investments_in_2025_only(context):
     store = context.store("MINI")
-    add_mapping(store, "MINI", LineItemMapping("short_term_investments", BILLS, 2025, 2025, "agent"))
-    add_mapping(store, "MINI", LineItemMapping("other_assets", BILLS, 2024, 2024, "agent"))
+    save_mapping(store, "MINI", LineItemMapping("short_term_investments", BILLS, 2025, 2025, "agent"))
+    save_mapping(store, "MINI", LineItemMapping("other_assets", BILLS, 2024, 2024, "agent"))
     return store
 
 
@@ -521,7 +522,7 @@ def test_a_collection_stores_a_line_item_without_a_source_as_not_reported_in_eac
         sqlite_collected_mini_without_own_tag_facts):
     context = sqlite_collected_mini_without_own_tag_facts
     bills = LineItemMapping("short_term_investments", "mini:TreasuryBillsCurrent", None, None, "agent")
-    add_mapping(context.store("MINI"), "MINI", bills)
+    save_mapping(context.store("MINI"), "MINI", bills)
     receipt = collect_company(context, subject="MINI", ticker="MINI")
     stored_checks = context.store("MINI").rows("checks", "MINI", name="balance_sheet_coverage")
     covered = [row["fiscal_year"] for row in stored_checks if row["status"] == "pass"]
@@ -593,8 +594,8 @@ def _collect_a_company_without_debt(context, mini_sec):
     _reword(mini_sec / "company_facts.json", WITHOUT_DEBT)
     collect_company(context, subject="MINI", ticker="MINI")
     store = context.store("MINI")
-    add_mapping(store, "MINI", LineItemMapping("short_term_investments", BILLS, None, None, "agent"))
-    add_mapping(store, "MINI", LineItemMapping(
+    save_mapping(store, "MINI", LineItemMapping("short_term_investments", BILLS, None, None, "agent"))
+    save_mapping(store, "MINI", LineItemMapping(
         "other_liabilities", "us-gaap:OtherLiabilitiesNoncurrent + us-gaap:AccruedLiabilitiesCurrent", None, None,
         "agent"))
     collect_company(context, subject="MINI", ticker="MINI")
@@ -651,8 +652,8 @@ def test_debt_assigned_to_other_liabilities_is_never_counted_as_no_debt(sqlite_c
     _reword(mini_sec / "company_facts.json", DEBT_UNDER_OTHER_TAGS)
     collect_company(sqlite_context_mini, subject="MINI", ticker="MINI")
     store = sqlite_context_mini.store("MINI")
-    add_mapping(store, "MINI", LineItemMapping("short_term_investments", BILLS, None, None, "agent"))
-    add_mapping(store, "MINI", LineItemMapping(
+    save_mapping(store, "MINI", LineItemMapping("short_term_investments", BILLS, None, None, "agent"))
+    save_mapping(store, "MINI", LineItemMapping(
         "other_liabilities", "us-gaap:SeniorNotes + us-gaap:CommercialPaper", None, None, "agent"))
     receipt = collect_company(sqlite_context_mini, subject="MINI", ticker="MINI")
     assert check(receipt, "balance_sheet_coverage", 2025).status == "pass"
@@ -673,7 +674,7 @@ def test_growth_figures_reach_the_metrics_table(sqlite_collected_mini):
 
 
 def test_a_stored_breakdown_that_does_not_add_up_fails_a_check_the_receipt_states_without_figures(sqlite_collected_mini):
-    add_breakdown(sqlite_collected_mini.store("MINI"), "MINI", Breakdown(
+    save_breakdown(sqlite_collected_mini.store("MINI"), "MINI", Breakdown(
         "segments", "revenue", (BreakdownMember("North", ("mini:NorthMember",)),), 2025, None))
     receipt = collect_company(sqlite_collected_mini, subject="MINI", ticker="MINI")
     assert check(receipt, "breakdown:segments", 2025).detail == "the members no longer add up to revenue"
@@ -696,13 +697,13 @@ def stored_quarter_labels(context):
 
 def quarters_requested(context, monkeypatch):
     requested = []
-    real = collecting.quarterly_values
+    real = derivation.quarterly_values
 
     def spy(**kwargs):
         requested.append(kwargs["quarters"])
         return real(**kwargs)
 
-    monkeypatch.setattr(collecting, "quarterly_values", spy)
+    monkeypatch.setattr(derivation, "quarterly_values", spy)
     collect_company(context, subject="MINI", ticker="MINI")
     return requested
 
