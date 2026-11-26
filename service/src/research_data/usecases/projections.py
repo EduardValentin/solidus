@@ -1,11 +1,14 @@
 from contextlib import closing
 from dataclasses import dataclass
+from datetime import date
 
-from research_data.aggregate.projections import ASSUMPTION_NAMES, project, read_assumptions
+from research_data.aggregate.annual import ANNUAL_REPORT_FORM
+from research_data.aggregate.projections import ASSUMPTION_NAMES, project, read_assumptions, unshowable_figures
 from research_data.aggregate.shares import is_split_restatement
 from research_data.domain.records import (
     PROJECTION_CASES,
     PROJECTION_STAGES,
+    Filing,
     LineItemValue,
     MetricValue,
     ProjectionBase,
@@ -18,6 +21,7 @@ from research_data.usecases.context import ServiceContext
 from research_data.usecases.errors import DatabaseBusy
 
 ANNUAL = "FY"
+ANNUAL_REPORT_FORMS = (ANNUAL_REPORT_FORM, f"{ANNUAL_REPORT_FORM}/A")
 REVENUE = "revenue"
 DILUTED_SHARES = "diluted_shares"
 
@@ -64,6 +68,7 @@ def compute_projections(
             values = reader.line_item_values(subject)
             metrics = reader.metrics(subject)
             splits = reader.splits(subject)
+            filings = reader.filings(subject)
         if quote is None:
             return _rejected(case, stage, [f"{subject} has no closing price; collect it with collect_price"])
         latest = _latest_annual(values)
@@ -72,12 +77,16 @@ def compute_projections(
         problems = _base_problems(subject, latest)
         if problems:
             return _rejected(case, stage, problems)
-        split_problem = _split_problem(subject, latest[DILUTED_SHARES], splits)
+        shares = latest[DILUTED_SHARES]
+        split_problem = _split_problem(subject, shares, _splits_after_the_report(shares, splits, filings))
         if split_problem:
             return _rejected(case, stage, [split_problem])
         year = _base_year(latest, metrics)
         base = ProjectionBase(year, quote.close, quote.as_of)
         projected = project(base, read)
+        too_large = unshowable_figures(projected)
+        if too_large:
+            return _rejected(case, stage, too_large)
         stored = ProjectionCase(
             case, stage, read, base, projected.years, projected.dividends_per_share_total,
             projected.share_price_year5, projected.yearly_return_pct, context.now())
@@ -123,10 +132,16 @@ def _fiscal_year(latest: dict[str, LineItemValue]) -> int:
     return next(iter(latest.values())).fiscal_year
 
 
-def _split_problem(subject: str, shares: LineItemValue, splits: list[Split]) -> str | None:
+def _splits_after_the_report(shares: LineItemValue, splits: list[Split], filings: list[Filing]) -> list[date]:
     if shares.period_end is None or is_split_restatement(shares.detail):
-        return None
-    later = [split.date for split in splits if split.date > shares.period_end]
+        return []
+    filed = [filing.filed for filing in filings
+             if filing.form in ANNUAL_REPORT_FORMS and filing.period_end == shares.period_end]
+    cutoff = min(filed, default=shares.period_end)
+    return [split.date for split in splits if split.date > cutoff]
+
+
+def _split_problem(subject: str, shares: LineItemValue, later: list[date]) -> str | None:
     if not later:
         return None
     return (f"{subject}'s share count for FY{shares.fiscal_year} is from before the share split of "

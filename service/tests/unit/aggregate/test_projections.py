@@ -1,9 +1,10 @@
 import math
+from dataclasses import replace
 from datetime import date
 
 import pytest
 
-from research_data.aggregate.projections import ASSUMPTION_NAMES, project, read_assumptions
+from research_data.aggregate.projections import ASSUMPTION_NAMES, TOO_LARGE, project, read_assumptions, unshowable_figures
 from research_data.domain.records import ProjectionAssumptions, ProjectionBase, ProjectionYear
 
 STEADY = dict(revenue_growth_pct_year1=10, revenue_growth_pct_year5=10, net_margin_pct_year1=10, net_margin_pct_year5=10,
@@ -108,21 +109,34 @@ def test_every_problem_is_named_in_one_answer():
                                             "pe_year5 must be above 0 and at most 1000"])
 
 
-def test_the_largest_allowed_numbers_give_finite_figures():
-    case = project(
-        ProjectionBase(year=ProjectionYear(fiscal_year=2026, revenue=1e12, diluted_shares=100.0,
-                                           revenue_growth_pct=None, net_margin_pct=None, net_income=None,
-                                           fcf_margin_pct=None, fcf=None, eps=None, dividend_per_share=None),
-                       price=0.01, price_as_of=date(2026, 11, 18)),
-        ProjectionAssumptions(
-            revenue_growth_pct_year1=1000, revenue_growth_pct_year5=1000, net_margin_pct_year1=100,
-            net_margin_pct_year5=100, fcf_margin_pct_year1=100, fcf_margin_pct_year5=100,
-            share_count_change_pct=1000, dividend_per_share_year1=1000000, dividend_growth_pct=1000,
-            pe_year5=1000))
-    figures = [case.dividends_per_share_total, case.share_price_year5, case.yearly_return_pct]
-    for year in case.years:
-        figures += [year.revenue, year.net_income, year.fcf, year.diluted_shares, year.eps, year.dividend_per_share]
-    assert all(math.isfinite(figure) for figure in figures)
+def _shown(case) -> list:
+    return unshowable_figures(case)
+
+
+def test_shares_that_collapse_give_figures_too_large_to_show():
+    base = ProjectionBase(year=replace(BASE.year, revenue=1e12, diluted_shares=100e6), price=20.0,
+                          price_as_of=date(2026, 11, 18))
+    case = project(base, ProjectionAssumptions(**{**STEADY, "revenue_growth_pct_year1": 1000,
+                                                  "revenue_growth_pct_year5": 1000, "share_count_change_pct": -99.9}))
+
+    assert _shown(case) == [TOO_LARGE]
+
+
+def test_a_case_that_stays_under_the_limit_has_nothing_to_refuse():
+    assert _shown(_case()) == []
+
+
+@pytest.mark.parametrize("field, value", [("share_price_year5", 1e15), ("yearly_return_pct", float("inf")),
+                                          ("dividends_per_share_total", -1e15)])
+def test_each_result_is_checked_against_the_limit(field, value):
+    assert _shown(replace(_case(), **{field: value})) == [TOO_LARGE]
+
+
+def test_a_value_inside_a_projected_year_is_checked():
+    case = _case()
+    huge = replace(case, years=(*case.years[:4], replace(case.years[4], fcf=1e15)))
+
+    assert _shown(huge) == [TOO_LARGE]
 
 
 def test_free_cash_flow_margin_moves_in_equal_yearly_steps():

@@ -135,7 +135,7 @@ COMPUTE_PROJECTIONS = (
     "date, and the year-five revenue in US dollars, not millions, earnings per share, share price and yearly return. The stored years are read "
     "with read_data from projection_years, and the three projection tables show them in a report.\n"
     "A refused call stores nothing and names every problem, such as an assumption that is missing, not a number "
-    "or out of range, a case or stage that does not exist, a subject that has not been collected, or a closing "
+    "or out of range, assumptions that give figures of 1e15 or more, a case or stage that does not exist, a subject that has not been collected, or a closing "
     "price, revenue or diluted share count that is missing."
 )
 READ_TABLE = (

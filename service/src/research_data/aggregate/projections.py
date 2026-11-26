@@ -9,6 +9,9 @@ RATES_ABOVE_MINUS_100 = (
 MAXIMUM_RATE = 1000
 MAXIMUM_MULTIPLE = 1000
 MAXIMUM_DIVIDEND = 1000000
+LARGEST_FIGURE = 1e15
+TOO_LARGE = ("the assumptions give figures too large to show; lower the growth rates or the multiple, "
+             "or raise the share count change")
 MARGINS = ("net_margin_pct_year1", "net_margin_pct_year5", "fcf_margin_pct_year1", "fcf_margin_pct_year5")
 
 
@@ -84,3 +87,11 @@ def project(base: ProjectionBase, assumptions: ProjectionAssumptions) -> Project
     price_year5 = eps_year5 * a.pe_year5 if eps_year5 > 0 else None
     return_pct = None if price_year5 is None else _yearly_return_pct(price_year5, dividends, base.price)
     return ProjectedCase(tuple(years), dividends, price_year5, return_pct)
+
+
+def unshowable_figures(case: ProjectedCase) -> list[str]:
+    figures = [case.dividends_per_share_total, case.share_price_year5, case.yearly_return_pct]
+    for year in case.years:
+        figures += [getattr(year, field.name) for field in fields(year)]
+    numbers = [figure for figure in figures if figure is not None]
+    return [TOO_LARGE] if any(not math.isfinite(n) or abs(n) >= LARGEST_FIGURE for n in numbers) else []

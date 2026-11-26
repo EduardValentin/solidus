@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from research_data.aggregate.projections import project
+from research_data.aggregate.projections import project, unshowable_figures
 from research_data.domain.records import ProjectionAssumptions, ProjectionBase, ProjectionCase, ProjectionYear
 from research_data.reports.tables.model import render
 from research_data.reports.tables.projections import projection_assumptions, projection_case, projection_summary
@@ -191,3 +191,21 @@ def test_cases_with_different_base_years_each_name_theirs():
 def test_cases_with_one_base_year_name_none():
     assert not any("starts from" in note for note in projection_summary(three(), "MINI").notes)
     assert not any("starts from" in note for note in projection_assumptions(three(), "MINI").notes)
+
+
+def test_cases_at_the_bounds_that_stay_under_the_limit_render_in_all_three_tables():
+    base = ProjectionBase(replace(BASE_YEAR, revenue=1e9, diluted_shares=100.0), 0.01, PRICE_DAY)
+    assumptions = ProjectionAssumptions(
+        revenue_growth_pct_year1=1000, revenue_growth_pct_year5=1000, net_margin_pct_year1=100,
+        net_margin_pct_year5=100, fcf_margin_pct_year1=100, fcf_margin_pct_year5=100, share_count_change_pct=1000,
+        dividend_per_share_year1=1000000, dividend_growth_pct=1000, pe_year5=1000)
+    result = project(base, assumptions)
+    assert unshowable_figures(result) == []
+    stored = [ProjectionCase(name, "proposed", assumptions, base, result.years, result.dividends_per_share_total,
+                             result.share_price_year5, result.yearly_return_pct, COMPUTED)
+              for name in ("bull", "base", "bear")]
+
+    rendered = [render(projection_assumptions(stored, "MINI")), render(projection_summary(stored, "MINI")),
+                *(render(projection_case(stored, name, "MINI")) for name in ("bull", "base", "bear"))]
+
+    assert all(rendered)

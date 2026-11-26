@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from research_data.domain.records import PROJECTED_YEARS, Split
+from research_data.domain.records import PROJECTED_YEARS, Filing, Split
 from research_data.usecases.projections import compute_projections
 
 ASSUMPTIONS = {
@@ -182,9 +182,18 @@ def test_a_base_that_is_not_above_zero_is_refused(projectable_mini, name, noun, 
     assert _stored(projectable_mini) == []
 
 
+def _file_annual_report(context, *, days_after_year_end, form="10-K"):
+    year_end = _base_figure(context, "diluted_shares").period_end
+    filed = year_end + timedelta(days=days_after_year_end)
+    with closing(context.store("MINI")) as store:
+        store.replace_filings("MINI", [Filing("acc-base", form, filed, year_end, "report.htm", "")])
+    return year_end, filed
+
+
 def test_a_share_count_from_before_a_later_split_is_refused(projectable_mini):
     row = _base_figure(projectable_mini, "diluted_shares")
-    split_day = row.period_end + timedelta(days=30)
+    _, filed = _file_annual_report(projectable_mini, days_after_year_end=40)
+    split_day = filed + timedelta(days=1)
     _split(projectable_mini, split_day)
 
     answer = _compute(projectable_mini)
@@ -194,7 +203,42 @@ def test_a_share_count_from_before_a_later_split_is_refused(projectable_mini):
     assert _stored(projectable_mini) == []
 
 
+def test_a_split_between_the_year_end_and_the_annual_report_is_accepted(projectable_mini):
+    year_end, filed = _file_annual_report(projectable_mini, days_after_year_end=40)
+    _split(projectable_mini, filed - timedelta(days=1))
+
+    assert _compute(projectable_mini).accepted
+
+
+def test_a_split_on_the_filing_date_is_accepted(projectable_mini):
+    _, filed = _file_annual_report(projectable_mini, days_after_year_end=40)
+    _split(projectable_mini, filed)
+
+    assert _compute(projectable_mini).accepted
+
+
+def test_an_amended_annual_report_does_not_move_the_cutoff_later(projectable_mini):
+    year_end = _base_figure(projectable_mini, "diluted_shares").period_end
+    original, amended = year_end + timedelta(days=40), year_end + timedelta(days=200)
+    with closing(projectable_mini.store("MINI")) as store:
+        store.replace_filings("MINI", [Filing("acc-a", "10-K/A", amended, year_end, "a.htm", ""),
+                                       Filing("acc-o", "10-K", original, year_end, "o.htm", "")])
+    _split(projectable_mini, original + timedelta(days=1))
+
+    assert not _compute(projectable_mini).accepted
+
+
+def test_without_an_annual_report_the_period_end_is_the_cutoff(projectable_mini):
+    year_end = _base_figure(projectable_mini, "diluted_shares").period_end
+    with closing(projectable_mini.store("MINI")) as store:
+        store.replace_filings("MINI", [])
+    _split(projectable_mini, year_end + timedelta(days=1))
+
+    assert not _compute(projectable_mini).accepted
+
+
 def test_a_split_on_or_before_the_base_period_end_is_accepted(projectable_mini):
+    _file_annual_report(projectable_mini, days_after_year_end=40)
     _split(projectable_mini, _base_figure(projectable_mini, "diluted_shares").period_end)
 
     assert _compute(projectable_mini).accepted
@@ -202,6 +246,7 @@ def test_a_split_on_or_before_the_base_period_end_is_accepted(projectable_mini):
 
 def test_a_restated_share_count_is_accepted_after_a_later_split(projectable_mini):
     row = _change_base_figure(projectable_mini, "diluted_shares", detail="restated for a 2-for-1 split")
-    _split(projectable_mini, row.period_end + timedelta(days=30))
+    _, filed = _file_annual_report(projectable_mini, days_after_year_end=40)
+    _split(projectable_mini, filed + timedelta(days=30))
 
     assert _compute(projectable_mini).accepted
