@@ -32,7 +32,8 @@ VERDICT_PRINCIPLES = (
     "We make no assumptions from technicals or price. Assumptions and judgments rest on long-term fundamentals, "
     "management competence and business facts.")
 EXCLUDED_BY_THE_ANTI_GOALS = ("position size", "sell trigger", "watch list", "buy zone", "margin of safety",
-                              "conviction", "consensus", "reverse DCF", "probability")
+                              "conviction", "consensus", "reverse DCF", "probability", "price target",
+                              "analyst estimate")
 ALLOWED_BUILT_IN_TOOLS = {"Read", "Write", "Edit", "Grep", "Glob", "WebSearch"}
 WEB_SEARCHERS = {"business-analyst", "management-analyst", "competitor-analyst", "call-analyst"}
 REMOVED = ("scripts/stock-research", "THESIS.md", "swor.md", "valuation.md", "market-expectations", "run_phase",
@@ -46,6 +47,9 @@ QUOTED_IN_INSTRUCTION = re.compile(r"`([^`]+)`|\"([^\"]+)\"")
 FINDINGS = (NOT_PLACED, OUT_OF_DATE, UNSUPPORTED, UNREADABLE_SCALE, AMBIGUOUS_SCALE, UNIT_IN_HEADING, IN_A_STALE_TABLE)
 REFERENCE_MENTION = re.compile(r"\breferences/[\w.-]+\.md\b")
 FULL_PATH_MENTION = re.compile(r"\.agents/skills/[\w./-]+\.md\b")
+RETURNED_LINE_NAME = re.compile(r"`([A-Z][\w ]*:)`")
+VERDICT_READERS = (VERDICT_SKILL / "SKILL.md", VERDICT_SKILL / "references" / "settling-assumptions.md")
+VERDICT_WRITERS = ("projection-analyst", "verdict-analyst")
 
 
 def front_matter(path) -> dict:
@@ -142,6 +146,21 @@ def anti_goal_words_in(path: Path) -> list[str]:
 def verdict_files(agents_directory=AGENTS) -> list[Path]:
     new_agents = [agents_directory / f"{name}.md" for name in sorted(NEW_AGENTS)]
     return [*markdown_files(VERDICT_SKILL), *(path for path in new_agents if path.exists())]
+
+
+def section_of(path: Path, heading: str) -> str:
+    match = re.search(rf"^## {re.escape(heading)}\n(.*?)(?=^## |\Z)", path.read_text(), re.M | re.S)
+    return match.group(1) if match else ""
+
+
+def names_in(text: str, name: str) -> bool:
+    return re.search(rf"(?<!\w){re.escape(name)}", text) is not None
+
+
+def lines_read_but_not_returned(readers, agent_paths) -> list[str]:
+    returned = "\n".join(section_of(path, "Return") for path in agent_paths)
+    read = {name for path in readers for name in RETURNED_LINE_NAME.findall(path.read_text())}
+    return sorted(name for name in read if not names_in(returned, name))
 
 
 def relative(path: Path) -> str:
@@ -281,6 +300,24 @@ def test_the_anti_goal_check_reads_an_existing_new_agent_file(tmp_path):
     assert tmp_path / "verdict-analyst.md" in files
     assert tmp_path / "projection-analyst.md" not in files
     assert [anti_goal_words_in(path) for path in files if path.parent == tmp_path] == [["conviction"]]
+
+
+def test_every_line_the_verdict_skill_reads_from_an_agent_is_one_it_returns():
+    writers = [AGENTS / f"{name}.md" for name in VERDICT_WRITERS]
+    missing = lines_read_but_not_returned(VERDICT_READERS, writers)
+    assert not missing, f"lines the verdict skill reads that no analyst returns: {missing}"
+    handed = section_of(AGENTS / "projection-analyst.md", "What you are handed")
+    assert names_in(handed, "`Settled:`") and names_in(handed, "`Settled: as stored`"), \
+        "projection-analyst.md does not say what it does with the Settled: lines it is handed"
+
+
+def test_a_line_read_but_not_returned_is_reported(tmp_path):
+    reader, agent = tmp_path / "SKILL.md", tmp_path / "agent.md"
+    reader.write_text("Print the `Lens:` and `Verdict:` lines, and `lowercase:` is no line.\n")
+    agent.write_text("## Return\n\n    Lens: <lens>\n\n## Never\n\n- Never return `Verdict:`.\n")
+    assert lines_read_but_not_returned([reader], [agent]) == ["Verdict:"]
+    agent.write_text("## Return\n\n    Lens: <lens>\n    Verdict: <verdict>\n")
+    assert lines_read_but_not_returned([reader], [agent]) == []
 
 
 def test_a_pointer_may_cross_to_the_other_skill_only_by_its_full_path(tmp_path):
