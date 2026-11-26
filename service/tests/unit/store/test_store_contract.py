@@ -1,3 +1,4 @@
+import sqlite3
 from contextlib import closing
 from datetime import date, datetime
 
@@ -25,8 +26,10 @@ from research_data.domain.records import (
     Split,
     TextFigure,
 )
+from research_data.store.sqlite_storage import SqliteStorage
 from research_data.store.sqlite_store import SqliteStore
 from research_data.usecases.collect_company import collect_company
+from research_data.usecases.ports import Store
 
 COLLECTED_AT = datetime(2026, 11, 19, 9, 30)
 FISCAL_YEAR = Period(date(2025, 6, 1), date(2026, 5, 31))
@@ -470,3 +473,52 @@ def test_a_whole_collection_reads_back_alike_from_both_stores(context_mini, sqli
             assert memory.filed_rows("MINI", accession, statement) == disk.filed_rows("MINI", accession, statement)
             assert memory.calculation_parents("MINI", accession, statement) == disk.calculation_parents(
                 "MINI", accession, statement)
+
+
+@pytest.fixture(params=["sqlite", "in-memory"])
+def read_only_store(request, tmp_path):
+    storage = SqliteStorage(tmp_path) if request.param == "sqlite" else InMemoryStorage()
+    storage.open("NKE").close()
+    opened = storage.open_read_only("NKE")
+    yield opened
+    opened.close()
+
+
+WRITES = {
+    "upsert_company": lambda store: store.upsert_company(company("NKE"), "subject", COLLECTED_AT),
+    "replace_filings": lambda store: store.replace_filings("NKE", [filed("0001", date(2026, 7, 1))]),
+    "replace_facts": lambda store: store.replace_facts("NKE", []),
+    "replace_filed_rows": lambda store: store.replace_filed_rows(
+        "NKE", 2026, "0001", [a_filed_row_of("income", 1, date(2025, 6, 1))]),
+    "replace_segments": lambda store: store.replace_segments("NKE", "0001", []),
+    "replace_calculation_parents": lambda store: store.replace_calculation_parents("NKE", "0001", {}),
+    "prune_filed": lambda store: store.prune_filed("NKE", []),
+    "replace_values": lambda store: store.replace_values("NKE", [fy_value("revenue", 2026, 1.0)]),
+    "replace_metrics": lambda store: store.replace_metrics("NKE", []),
+    "replace_checks": lambda store: store.replace_checks("NKE", []),
+    "replace_mappings": lambda store: store.replace_mappings("NKE", "revenue", [mapping("early")]),
+    "add_declaration": lambda store: store.add_declaration("NKE", NotReportedDeclaration("capex", None, None)),
+    "replace_breakdowns": lambda store: store.replace_breakdowns(
+        "NKE", "segments", [segments_breakdown(2020, 2026, "Nike")]),
+    "replace_breakdown_figures": lambda store: store.replace_breakdown_figures("NKE", []),
+    "replace_insider_transactions": lambda store: store.replace_insider_transactions("NKE", []),
+    "add_document": lambda store: store.add_document("NKE", "10-K", "0001", None, "doc.htm"),
+    "add_text_figure": lambda store: store.add_text_figure(
+        "NKE", TextFigure("store_count", "FY2026", 100.0, "count", "doc.htm", "100", "sha-100")),
+    "set_price": lambda store: store.set_price("NKE", date(2026, 11, 18), 100.0, "fake"),
+    "replace_splits": lambda store: store.replace_splits("NKE", []),
+}
+
+
+def test_the_writes_tested_are_every_write_the_store_adds_to_the_read_side():
+    assert sorted(WRITES) == sorted(name for name in vars(Store) if not name.startswith("_"))
+
+
+@pytest.mark.parametrize("write", sorted(WRITES))
+def test_every_write_to_a_store_opened_read_only_is_refused(read_only_store, write):
+    with pytest.raises(sqlite3.OperationalError, match="^attempt to write a readonly database$"):
+        WRITES[write](read_only_store)
+    with pytest.raises(sqlite3.OperationalError, match="^attempt to write a readonly database$"):
+        with read_only_store.transaction():
+            WRITES[write](read_only_store)
+    assert read_only_store.companies() == [] and read_only_store.line_item_values("NKE") == []

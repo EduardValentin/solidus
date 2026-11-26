@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import PurePosixPath
 
 from research_data.domain.tickers import ticker_symbol
-from research_data.usecases.ports import PriceSource, RawTables, SecSource, Storage, Store, WebSource, WorkspaceFiles
+from research_data.usecases.ports import PriceSource, RawTables, SecSource, Storage, Store, StoreReader, WebSource, WorkspaceFiles
 
 SUBJECT_ROLE = "subject"
 
@@ -33,7 +33,7 @@ class ServiceContext:
     def store(self, subject: str) -> Store:
         return self.storage.open(subject)
 
-    def read_store(self, subject: str) -> Store:
+    def read_store(self, subject: str) -> StoreReader:
         return self.storage.open_read_only(subject)
 
     def documents_dir(self, subject: str, ticker: str) -> str:

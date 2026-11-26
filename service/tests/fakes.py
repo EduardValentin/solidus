@@ -2,6 +2,7 @@
 import copy
 import gzip
 import json
+import sqlite3
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -32,7 +33,7 @@ from research_data.domain.records import (
     TextFigure,
 )
 from research_data.domain.tickers import ticker_symbol
-from research_data.usecases.ports import SecUnavailable, WebPage, WebUnavailable
+from research_data.usecases.ports import SecUnavailable, Store, WebPage, WebUnavailable
 
 
 class FakeSecSource:
@@ -364,6 +365,18 @@ class InMemoryStore:
                       key=lambda each: _by(each[1], each[2].statement, each[2].position, each[2].period.end))
 
 
+def _refused_as_read_only(*arguments, **keywords):
+    raise sqlite3.OperationalError("attempt to write a readonly database")
+
+
+class _ReadOnlyInMemoryStore(InMemoryStore):
+    pass
+
+
+for _writer in (name for name in vars(Store) if not name.startswith("_")):
+    setattr(_ReadOnlyInMemoryStore, _writer, _refused_as_read_only)
+
+
 class InMemoryStorage:
     def __init__(self) -> None:
         self._databases: dict[str, _Database] = {}
@@ -375,7 +388,7 @@ class InMemoryStorage:
         symbol = ticker_symbol(subject)
         if symbol not in self._databases:
             raise FileNotFoundError(symbol)
-        return InMemoryStore(self._databases[symbol])
+        return _ReadOnlyInMemoryStore(self._databases[symbol])
 
     def holds(self, subject: str) -> bool:
         return ticker_symbol(subject) in self._databases

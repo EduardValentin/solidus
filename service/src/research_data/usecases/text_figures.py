@@ -7,7 +7,7 @@ from research_data.domain.numbers import SCALES
 from research_data.domain.records import SavedDocument, TextFigure
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
 from research_data.usecases.errors import DatabaseBusy, SchemaMismatch
-from research_data.usecases.ports import Store
+from research_data.usecases.ports import StoreReader
 from research_data.usecases.context import ServiceContext
 from research_data.usecases.quoted_figures import QuotedFigure, figure_value, normalise, quote_refusal
 from research_data.usecases.web_documents import WEB_KIND
@@ -71,7 +71,7 @@ def _request_refusal(context: ServiceContext, arguments: dict) -> str | None:
     return reason
 
 
-def _saved_document(store: Store, path: str) -> SavedDocument | None:
+def _saved_document(store: StoreReader, path: str) -> SavedDocument | None:
     documents = store.documents_at(path)
     return next((document for document in documents if document.kind == WEB_KIND), documents[0] if documents else None)
 

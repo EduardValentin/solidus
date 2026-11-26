@@ -12,7 +12,7 @@ from research_data.reports.tables.placement import markers, outside_tables, with
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import CollectedCompany, FiledRow
 from research_data.domain.tickers import ticker_symbol
-from research_data.usecases.ports import Store
+from research_data.usecases.ports import StoreReader
 from research_data.usecases.context import SUBJECT_ROLE, ServiceContext
 from research_data.usecases.read import STATEMENT_TABLES, annual_report_of
 
@@ -184,7 +184,7 @@ def _contents(text: str, spec: str) -> list[str | None]:
     return [marker.content for marker in markers(text) if marker.spec == spec]
 
 
-def report_data(store: Store, subject: str) -> ReportData:
+def report_data(store: StoreReader, subject: str) -> ReportData:
     companies = store.companies()
     subject_company = next((each for each in companies if each.role == SUBJECT_ROLE), None)
     if subject_company is None:
@@ -200,7 +200,7 @@ def report_data(store: Store, subject: str) -> ReportData:
     )
 
 
-def _company(store: Store, collected: CollectedCompany, *, labelled: bool) -> CompanyData:
+def _company(store: StoreReader, collected: CollectedCompany, *, labelled: bool) -> CompanyData:
     ticker = collected.company.ticker
     return CompanyData(
         ticker, collected.company.name, store.line_item_values(ticker), store.metrics(ticker),
@@ -208,7 +208,7 @@ def _company(store: Store, collected: CollectedCompany, *, labelled: bool) -> Co
     )
 
 
-def _presented(store: Store, ticker: str) -> dict[str, list[FiledRow]]:
+def _presented(store: StoreReader, ticker: str) -> dict[str, list[FiledRow]]:
     presented: dict[str, list[FiledRow]] = {}
     values = [value for value in store.line_item_values(ticker) if value.period_type == ANNUAL]
     for statement in STATEMENT_TABLES:
