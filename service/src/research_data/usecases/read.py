@@ -6,8 +6,8 @@ from research_data.aggregate.filed_statements import annual_report_statement, ca
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import FiledRow, LineItemValue
 from research_data.domain.tickers import ticker_symbol
-from research_data.store.sqlite_store import SqliteStore, check_table
 from research_data.usecases.context import ServiceContext
+from research_data.usecases.ports import Store
 
 STATEMENT_TABLES = {"income": "income_statement", "balance": "balance_sheet", "cash_flow": "cash_flow"}
 BALANCE = "balance"
@@ -32,11 +32,10 @@ def read_data(
 ) -> list[dict]:
     subject = ticker_symbol(subject)
     ticker = None if ticker is None else ticker_symbol(ticker)
-    check_table(table)
+    context.raw_tables.check_table(table)
     if not context.has_database(subject):
         return []
-    with closing(context.read_store(subject)) as store, store.transaction():
-        return store.rows(table, ticker, **(filters or {}))
+    return context.raw_tables.rows(subject, table, ticker, filters or {})
 
 
 def read_statement_as_filed(
@@ -71,7 +70,7 @@ def read_statement_as_filed(
 
 
 def annual_report_of(
-    store: SqliteStore, ticker: str, statement: str, annual_values: Sequence[LineItemValue]
+    store: Store, ticker: str, statement: str, annual_values: Sequence[LineItemValue]
 ) -> tuple[str, list[FiledRow]] | None:
     if not annual_values:
         return None

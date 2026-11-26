@@ -2,13 +2,11 @@ import json
 from contextlib import closing
 from pathlib import PurePosixPath
 
-from research_data.domain.tickers import ticker_symbol
 from research_data.usecases.ports import SchemaMismatch
 from research_data.usecases.context import SUBJECT_ROLE, ServiceContext
 from research_data.usecases.report_tables import under_raw
 
 SCHEMA_VERSION = 2
-DATABASE_SUFFIX = ".sqlite"
 COLUMNS = ("Ticker", "Company", "Latest period", "Collected", "Peers", "Reports")
 GENERATED_NOTE = "This file is generated from the ticker databases and must not be edited by hand."
 NOTHING_RESEARCHED = "No company has been researched yet."
@@ -22,7 +20,7 @@ class _NoSubject(Exception):
 def update_index(context: ServiceContext) -> dict:
     entries: dict[str, dict] = {}
     skipped: list[str] = []
-    for ticker in _folder_tickers(context):
+    for ticker in context.storage.subjects():
         try:
             if context.has_database(ticker):
                 entries[ticker] = _entry(context, ticker)
@@ -34,18 +32,6 @@ def update_index(context: ServiceContext) -> dict:
     }
     written = [name for name, text in contents.items() if _write_if_changed(context, name, text)]
     return {"tickers": list(entries), "written": written, "skipped": skipped}
-
-
-def _folder_tickers(context: ServiceContext) -> list[str]:
-    databases = (PurePosixPath(path).parts for path in context.files.files_under("tickers", DATABASE_SUFFIX))
-    return sorted({parts[1] for parts in databases if len(parts) == 3 and _is_ticker(parts[1])})
-
-
-def _is_ticker(name: str) -> bool:
-    try:
-        return ticker_symbol(name) == name
-    except ValueError:
-        return False
 
 
 def _entry(context: ServiceContext, ticker: str) -> dict:

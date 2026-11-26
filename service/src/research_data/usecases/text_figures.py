@@ -11,8 +11,7 @@ from research_data.domain.numbers import (
 )
 from research_data.domain.records import SavedDocument, TextFigure
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
-from research_data.store.sqlite_store import SqliteStore
-from research_data.usecases.ports import DatabaseBusy, SchemaMismatch
+from research_data.usecases.ports import DatabaseBusy, SchemaMismatch, Store
 from research_data.usecases.context import ServiceContext
 from research_data.usecases.web_documents import WEB_KIND
 
@@ -99,7 +98,7 @@ def record_text_figure(context: ServiceContext, *, subject: str, ticker: str, na
     return {"stored": True, "reason": None, "value": value}
 
 
-def _saved_document(store: SqliteStore, path: str) -> SavedDocument | None:
+def _saved_document(store: Store, path: str) -> SavedDocument | None:
     documents = store.documents_at(path)
     return next((document for document in documents if document.kind == WEB_KIND), documents[0] if documents else None)
 

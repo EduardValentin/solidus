@@ -337,7 +337,11 @@ def test_build_context_wires_the_real_adapters_from_the_environment(monkeypatch,
     monkeypatch.setenv("SR_SEC_USER_AGENT", "Research Bot research@example.org")
     monkeypatch.setenv("SR_YEARS_OF_HISTORY", "3")
     context = build_context()
-    assert context.workspace == tmp_path and context.years == 3
+    assert context.years == 3
+    context.files.save("probe.txt", "kept")
+    context.store("MINI").close()
+    assert (tmp_path / "probe.txt").read_text() == "kept" and (tmp_path / "tickers" / "MINI" / "MINI.sqlite").is_file()
+    assert context.raw_tables is context.storage
     assert isinstance(context.sec, HttpSecSource) and isinstance(context.prices, YahooPriceSource)
     assert context.now().tzinfo is UTC
 

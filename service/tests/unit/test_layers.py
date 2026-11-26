@@ -10,13 +10,12 @@ ALLOWED = {
     "parse": {"domain", "parse"},
     "aggregate": {"domain", "aggregate"},
     "store": {"domain", "store"},
-    "usecases": {"domain", "fetch", "parse", "aggregate", "store", "usecases"},
+    "usecases": {"domain", "fetch", "parse", "aggregate", "usecases"},
     "interfaces": {"usecases", "domain", "interfaces"},
 }
 PORTS = "research_data.usecases.ports"
 MODULES_ALLOWED_TO = {layer: set() for layer in ALLOWED} | {"fetch": {PORTS}, "store": {PORTS}}
 DISK_MODULES = frozenset({"os", "shutil", "tempfile"})
-DISK_ACCESS_EXEMPT = {"context.py": "builds the database path until the storage interface exists (step 3)"}
 
 
 def _imports(source: str, package: str) -> list[tuple[str, tuple[str, ...]]]:
@@ -70,6 +69,15 @@ def test_only_the_startup_code_reads_the_configuration():
     assert breaks == []
 
 
+def _raw_table_users() -> list[str]:
+    return [
+        path.name
+        for path in sorted((PACKAGE / "usecases").rglob("*.py"))
+        if any(isinstance(node, ast.Attribute) and node.attr == "raw_tables"
+               for node in ast.walk(ast.parse(path.read_text())))
+    ]
+
+
 def _disk_imports(source: str) -> list[str]:
     found = []
     for node in ast.walk(ast.parse(source)):
@@ -87,10 +95,13 @@ def test_no_use_case_touches_the_disk_except_through_the_file_interface():
     breaks = [
         f"{path.name} imports {module}"
         for path in sorted((PACKAGE / "usecases").rglob("*.py"))
-        if path.name not in DISK_ACCESS_EXEMPT
         for module in _disk_imports(path.read_text())
     ]
     assert breaks == []
+
+
+def test_only_the_data_reader_uses_the_raw_tables():
+    assert _raw_table_users() == ["read.py"]
 
 
 def test_every_disk_import_form_is_seen():

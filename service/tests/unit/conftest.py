@@ -5,12 +5,12 @@ from pathlib import Path
 
 import pytest
 
+from disk_context import disk_context
 from fakes import FakePriceSource, FakeSecSource, FakeWebSource
 from research_data.aggregate.annual import AnnualFacts
 from research_data.aggregate.annual_values import AnnualValues
 from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
 from research_data.domain.records import Fact, FiledRow, InstanceFact, LineItemValue, Period
-from research_data.fetch.workspace_files import DiskWorkspaceFiles
 from research_data.parse.filing_index import parse_summary
 from research_data.parse.xbrl_instance import parse_instance
 from research_data.parse.xbrl_linkbases import parse_calculation, parse_label_roles, parse_labels, parse_presentation
@@ -181,8 +181,8 @@ COLLECTED_AT = datetime(2026, 11, 19, 12, 0, tzinfo=UTC)
 
 def _context(tmp_path: Path, sec_fixtures: Path, years: int) -> ServiceContext:
     workspace = tmp_path / "workspace"
-    return ServiceContext(workspace, FakeSecSource(sec_fixtures), FakePriceSource(), FakeWebSource(),
-                          DiskWorkspaceFiles(workspace), years, lambda: COLLECTED_AT)
+    return disk_context(workspace, FakeSecSource(sec_fixtures), FakePriceSource(), FakeWebSource(), years,
+                        lambda: COLLECTED_AT)
 
 
 @pytest.fixture

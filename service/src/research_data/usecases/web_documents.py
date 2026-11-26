@@ -1,5 +1,6 @@
 import re
 from contextlib import closing
+from pathlib import PurePosixPath
 
 from research_data.domain.errors import MalformedPayload
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
@@ -40,7 +41,7 @@ def save_web_document(context: ServiceContext, *, subject: str, ticker: str, url
     words = len(text.split())
     if words < MINIMUM_WORDS:
         return _refused("the page holds almost no text")
-    stored_path = (context.documents_dir(subject, ticker) / WEB_KIND / f"{name}.md").as_posix()
+    stored_path = (PurePosixPath(context.documents_dir(subject, ticker)) / WEB_KIND / f"{name}.md").as_posix()
     try:
         with closing(context.store(subject)) as store:
             with store.transaction():

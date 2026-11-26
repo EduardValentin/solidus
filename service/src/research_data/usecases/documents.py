@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from contextlib import closing
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date
+from pathlib import PurePosixPath
 
 from research_data.aggregate.annual import FiscalYearReference, fiscal_year_of, fiscal_year_reference
 from research_data.aggregate.risk_changes import risk_changes
@@ -162,7 +163,7 @@ class _Collector:
         self._context = context
         self._sec = context.sec
         self._ticker = ticker
-        self._folder = context.documents_dir(subject, ticker)
+        self._folder = PurePosixPath(context.documents_dir(subject, ticker))
         self._cik = ""
         self._collected = _Collected()
 

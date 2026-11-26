@@ -2,13 +2,13 @@ from datetime import UTC, datetime
 
 import pytest
 
+from disk_context import disk_context
 from research_data.config import ConfigError, sec_user_agent
 from research_data.fetch.price_source import YahooPriceSource
 from research_data.fetch.raw_cache import RawCache
 from research_data.fetch.sec_http import SecHttp
 from research_data.fetch.sec_source import HttpSecSource
 from research_data.fetch.web_source import HttpWebSource
-from research_data.fetch.workspace_files import DiskWorkspaceFiles
 from research_data.usecases.context import ServiceContext
 
 
@@ -19,12 +19,11 @@ def live_context(tmp_path_factory) -> ServiceContext:
     except ConfigError:
         pytest.skip("the live suite calls the SEC and needs SR_SEC_USER_AGENT set to a real name and email")
     workspace = tmp_path_factory.mktemp("workspace")
-    return ServiceContext(
-        workspace=workspace,
-        sec=HttpSecSource(SecHttp(user_agent, RawCache(workspace / ".raw" / "sec"))),
-        prices=YahooPriceSource(),
-        web=HttpWebSource(),
-        files=DiskWorkspaceFiles(workspace),
+    return disk_context(
+        workspace,
+        HttpSecSource(SecHttp(user_agent, RawCache(workspace / ".raw" / "sec"))),
+        YahooPriceSource(),
+        HttpWebSource(),
         years=1,
         now=lambda: datetime.now(UTC),
     )

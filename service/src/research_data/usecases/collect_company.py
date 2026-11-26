@@ -61,8 +61,7 @@ from research_data.parse.sec_json import (
 )
 from research_data.parse.xbrl_instance import parse_instance
 from research_data.parse.xbrl_linkbases import parse_calculation, parse_label_roles, parse_labels, parse_presentation
-from research_data.store.sqlite_store import SqliteStore
-from research_data.usecases.ports import DatabaseBusy, SchemaMismatch
+from research_data.usecases.ports import DatabaseBusy, SchemaMismatch, Store
 from research_data.usecases.context import ServiceContext
 
 QUARTERLY_REPORT_FORM = "10-Q"
@@ -442,7 +441,7 @@ def _derive(
     )
 
 
-def _write(store: SqliteStore, collection: DerivedCompany, role: str, collected_at: datetime) -> None:
+def _write(store: Store, collection: DerivedCompany, role: str, collected_at: datetime) -> None:
     ticker = collection.company.ticker
     with store.transaction():
         store.upsert_company(collection.company, role, collected_at)
