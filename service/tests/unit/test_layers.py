@@ -12,7 +12,8 @@ ALLOWED = {
     "reports": {"domain", "aggregate", "reports"},
     "store": {"domain", "store"},
     "usecases": {"domain", "parse", "aggregate", "reports", "usecases"},
-    "interfaces": {"usecases", "domain", "interfaces"},
+    "interfaces": {"usecases", "domain", "portfolio", "interfaces"},
+    "portfolio": {"domain", "portfolio"},
 }
 PORTS = "research_data.usecases.ports"
 MODULES_ALLOWED_TO = {layer: set() for layer in ALLOWED} | {"fetch": {PORTS}, "store": {PORTS}}
@@ -131,6 +132,27 @@ def test_an_import_from_aggregate_into_reports_is_a_break():
 def test_an_import_from_reports_into_aggregate_is_not_a_break():
     source = "from research_data.aggregate.annual import fiscal_year_of\n"
     assert [module for module, _ in _imports(source, "research_data.reports") if _breaks("reports", module)] == []
+
+
+@pytest.mark.parametrize("neighbour", ["store", "usecases", "fetch", "parse"])
+def test_the_portfolio_importing_company_research_code_is_a_break(neighbour):
+    source = f"from research_data.{neighbour}.anything import Something\n"
+    found = [module for module, _ in _imports(source, "research_data.portfolio") if _breaks("portfolio", module)]
+    assert found == [f"research_data.{neighbour}.anything"]
+
+
+@pytest.mark.parametrize("layer", ["store", "usecases", "fetch", "parse"])
+def test_company_research_code_importing_the_portfolio_is_a_break(layer):
+    source = "from research_data.portfolio.holdings import Holding\n"
+    found = [module for module, _ in _imports(source, f"research_data.{layer}") if _breaks(layer, module)]
+    assert found == ["research_data.portfolio.holdings"]
+
+
+def test_the_portfolio_may_import_the_domain_and_the_interfaces_may_import_the_portfolio():
+    domain = "from research_data.domain.records import Period\n"
+    portfolio = "from research_data.portfolio.holdings import Holding\n"
+    assert [m for m, _ in _imports(domain, "research_data.portfolio") if _breaks("portfolio", m)] == []
+    assert [m for m, _ in _imports(portfolio, "research_data.interfaces") if _breaks("interfaces", m)] == []
 
 
 def test_every_import_form_is_seen():
