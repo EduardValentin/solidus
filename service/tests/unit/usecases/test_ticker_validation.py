@@ -13,7 +13,7 @@ OPERATING_INCOME_FORMULA = "us-gaap:GrossProfit - us-gaap:SellingGeneralAndAdmin
 
 
 def assert_nothing_created(context):
-    assert not context.workspace.exists()
+    assert context.files.files == {} and context.storage.subjects() == []
     assert not Path("/tmp/evil").exists() and not Path("/TMP/EVIL").exists()
 
 
@@ -58,8 +58,6 @@ def test_readers_refuse_an_invalid_symbol(context_mini, text, role):
 
 @pytest.mark.parametrize("text", INVALID)
 def test_the_context_refuses_an_invalid_subject(context_mini, text):
-    with pytest.raises(InvalidTicker):
-        context_mini.database_path(text)
     with pytest.raises(InvalidTicker):
         context_mini.store(text)
     with pytest.raises(InvalidTicker):

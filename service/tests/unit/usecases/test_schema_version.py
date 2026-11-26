@@ -15,11 +15,11 @@ MISMATCH = (f"this database was written with schema version {SCHEMA_VERSION + 1}
 
 
 @pytest.fixture
-def newer_database(collected_mini):
-    with sqlite3.connect(collected_mini.database_path("MINI")) as connection:
+def newer_database(sqlite_collected_mini):
+    with sqlite3.connect(sqlite_collected_mini.database_path("MINI")) as connection:
         connection.execute("UPDATE schema_version SET version = ?", (SCHEMA_VERSION + 1,))
     connection.close()
-    return collected_mini
+    return sqlite_collected_mini
 
 
 def test_collecting_into_a_database_of_another_version_fails_with_the_reason(newer_database):

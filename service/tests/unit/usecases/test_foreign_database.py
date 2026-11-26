@@ -23,11 +23,11 @@ def a_database_of_another_application(path):
 
 
 @pytest.fixture(params=[a_merge_conflict, a_database_of_another_application])
-def foreign_file(request, context_mini) -> ServiceContext:
-    path = context_mini.database_path("MINI")
+def foreign_file(request, sqlite_context_mini) -> ServiceContext:
+    path = sqlite_context_mini.database_path("MINI")
     path.parent.mkdir(parents=True)
     request.param(path)
-    return context_mini
+    return sqlite_context_mini
 
 
 def test_collecting_into_a_file_that_is_not_a_research_database_fails_with_a_plain_reason(foreign_file):

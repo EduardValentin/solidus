@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from disk_context import disk_context
-from fakes import FakePriceSource, FakeSecSource, FakeWebSource
+from disk_context import DiskContext, disk_context
+from fakes import FakePriceSource, FakeSecSource, FakeWebSource, InMemoryStorage, InMemoryWorkspaceFiles
 from research_data.aggregate.annual import AnnualFacts
 from research_data.aggregate.annual_values import AnnualValues
 from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
@@ -179,10 +179,22 @@ FIXTURES = Path(__file__).parent.parent / "fixtures"
 COLLECTED_AT = datetime(2026, 11, 19, 12, 0, tzinfo=UTC)
 
 
-def _context(tmp_path: Path, sec_fixtures: Path, years: int) -> ServiceContext:
-    workspace = tmp_path / "workspace"
-    return disk_context(workspace, FakeSecSource(sec_fixtures), FakePriceSource(), FakeWebSource(), years,
-                        lambda: COLLECTED_AT)
+class _NoRawTables:
+    def check_table(self, table: str) -> None:
+        raise AssertionError("the in-memory context has no raw tables; read_data needs the sqlite context")
+
+    def rows(self, subject, table, ticker, filters) -> list[dict]:
+        raise AssertionError("the in-memory context has no raw tables; read_data needs the sqlite context")
+
+
+def _context(sec_fixtures: Path, years: int) -> ServiceContext:
+    return ServiceContext(FakeSecSource(sec_fixtures), FakePriceSource(), FakeWebSource(), InMemoryWorkspaceFiles(),
+                          InMemoryStorage(), _NoRawTables(), years, lambda: COLLECTED_AT)
+
+
+def _sqlite_context(tmp_path: Path, sec_fixtures: Path, years: int) -> DiskContext:
+    return disk_context(tmp_path / "workspace", FakeSecSource(sec_fixtures), FakePriceSource(), FakeWebSource(),
+                        years, lambda: COLLECTED_AT)
 
 
 @pytest.fixture
@@ -194,19 +206,35 @@ def mini_sec(tmp_path) -> Path:
 
 
 @pytest.fixture
-def context_mini(tmp_path, mini_sec) -> ServiceContext:
-    return _context(tmp_path, mini_sec, years=10)
+def context_mini(mini_sec) -> ServiceContext:
+    return _context(mini_sec, years=10)
 
 
 @pytest.fixture
-def context_nike(tmp_path) -> ServiceContext:
-    return _context(tmp_path, FIXTURES / "sec" / "nke-fy2026", years=1)
+def context_nike() -> ServiceContext:
+    return _context(FIXTURES / "sec" / "nke-fy2026", years=1)
 
 
 @pytest.fixture
 def collected_mini(context_mini) -> ServiceContext:
     collect_company(context_mini, subject="MINI", ticker="MINI")
     return context_mini
+
+
+@pytest.fixture
+def sqlite_context_mini(tmp_path, mini_sec) -> DiskContext:
+    return _sqlite_context(tmp_path, mini_sec, years=10)
+
+
+@pytest.fixture
+def sqlite_context_nike(tmp_path) -> DiskContext:
+    return _sqlite_context(tmp_path, FIXTURES / "sec" / "nke-fy2026", years=1)
+
+
+@pytest.fixture
+def sqlite_collected_mini(sqlite_context_mini) -> DiskContext:
+    collect_company(sqlite_context_mini, subject="MINI", ticker="MINI")
+    return sqlite_context_mini
 
 
 @pytest.fixture

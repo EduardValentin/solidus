@@ -41,6 +41,11 @@ def mini_context(context_mini):
     return context_mini
 
 
+@pytest.fixture
+def sqlite_mini_context(sqlite_context_mini):
+    return sqlite_context_mini
+
+
 async def tool_names(server):
     async with Client(server) as client:
         return {tool.name for tool in (await client.list_tools()).tools}
@@ -83,9 +88,9 @@ async def test_an_unknown_table_is_a_plain_refusal_not_an_internal_error(collect
 
 
 @pytest.mark.anyio
-async def test_placing_and_checking_a_report_through_the_tools(collected_mini):
-    server = build_server(collected_mini)
-    path = write_report(collected_mini)
+async def test_placing_and_checking_a_report_through_the_tools(sqlite_collected_mini):
+    server = build_server(sqlite_collected_mini)
+    path = write_report(sqlite_collected_mini)
     placed = await call(server, "place_tables", {"subject": "MINI", "report": REPORT})
     assert placed == {"report": REPORT, "placed": ["income_statement"], "changed": ["income_statement"],
                       "problems": []}
@@ -137,10 +142,10 @@ async def test_a_web_document_is_saved_through_the_tool_and_the_answer_holds_no_
 
 
 @pytest.mark.anyio
-async def test_the_index_is_rebuilt_through_the_tool(collected_mini):
-    result = await call(build_server(collected_mini), "update_index", {})
+async def test_the_index_is_rebuilt_through_the_tool(sqlite_collected_mini):
+    result = await call(build_server(sqlite_collected_mini), "update_index", {})
     assert result == {"tickers": ["MINI"], "written": ["tickers.json", "INDEX.md"], "skipped": []}
-    assert (collected_mini.workspace / "INDEX.md").is_file()
+    assert (sqlite_collected_mini.workspace / "INDEX.md").is_file()
 
 
 @pytest.mark.anyio
@@ -221,9 +226,7 @@ async def test_declare_not_reported_is_listed_described_and_answers_like_the_use
 
 @pytest.mark.anyio
 async def test_record_text_figure_tool_stores_a_quoted_figure(collected_mini):
-    document = collected_mini.workspace / DOCUMENT
-    document.parent.mkdir(parents=True)
-    document.write_text(PASSAGE, encoding="utf-8")
+    collected_mini.files.save(DOCUMENT, PASSAGE)
     result = await call(build_server(collected_mini), "record_text_figure", {
         "subject": "MINI", "ticker": "MINI", "name": "revenue", "period": "FY2025", "number_as_written": "1,000",
         "scale": "millions", "unit": "USD", "document": DOCUMENT, "passage": PASSAGE})
@@ -231,8 +234,8 @@ async def test_record_text_figure_tool_stores_a_quoted_figure(collected_mini):
 
 
 @pytest.mark.anyio
-async def test_read_data_tool_returns_filtered_rows(collected_mini):
-    result = await call(build_server(collected_mini), "read_data", {
+async def test_read_data_tool_returns_filtered_rows(sqlite_collected_mini):
+    result = await call(build_server(sqlite_collected_mini), "read_data", {
         "subject": "MINI", "table": "income_statement", "ticker": "MINI",
         "filters": {"line_item": "revenue", "fiscal_year": 2025}})
     assert result["table"] == "income_statement" and result["row_count"] == 1 and result["truncated"] is False
@@ -248,23 +251,23 @@ async def test_read_data_tool_returns_filtered_rows(collected_mini):
     ("read_statement_as_filed", {"subject": "MINI", "ticker": "MINI", "statement": "equity", "fiscal_year": 2025},
      "equity is not a statement"),
 ])
-async def test_a_rejected_request_returns_an_error(collected_mini, name, arguments, error):
-    result = await call(build_server(collected_mini), name, arguments)
+async def test_a_rejected_request_returns_an_error(sqlite_collected_mini, name, arguments, error):
+    result = await call(build_server(sqlite_collected_mini), name, arguments)
     assert set(result) == {"error"} and result["error"].startswith(error)
 
 
 @pytest.mark.anyio
-async def test_a_filter_on_ticker_reads_that_company(collected_mini):
-    result = await call(build_server(collected_mini), "read_data", {
+async def test_a_filter_on_ticker_reads_that_company(sqlite_collected_mini):
+    result = await call(build_server(sqlite_collected_mini), "read_data", {
         "subject": "MINI", "table": "companies", "filters": {"ticker": "MINI"}})
     assert [row["ticker"] for row in result["rows"]] == ["MINI"]
 
 
 @pytest.mark.anyio
-async def test_an_unknown_table_is_an_error_before_any_database_exists(context_mini):
-    result = await call(build_server(context_mini), "read_data", {"subject": "ZZZZ", "table": "nope"})
+async def test_an_unknown_table_is_an_error_before_any_database_exists(sqlite_context_mini):
+    result = await call(build_server(sqlite_context_mini), "read_data", {"subject": "ZZZZ", "table": "nope"})
     assert result["error"].startswith("nope is not a table; use one of companies")
-    assert not (context_mini.workspace / "tickers").exists()
+    assert not (sqlite_context_mini.workspace / "tickers").exists()
 
 
 @pytest.mark.anyio
@@ -280,8 +283,8 @@ async def test_an_unexpected_failure_returns_an_internal_error_and_logs_it(conte
 
 
 @pytest.mark.anyio
-async def test_read_data_pages_through_the_rows(collected_mini):
-    server = build_server(collected_mini)
+async def test_read_data_pages_through_the_rows(sqlite_collected_mini):
+    server = build_server(sqlite_collected_mini)
     everything = await call(server, "read_data", {"subject": "MINI", "table": "income_statement"})
     total = everything["row_count"]
     assert total > 3 and len(everything["rows"]) == total and everything["truncated"] is False
@@ -372,18 +375,18 @@ async def test_the_proposal_tool_warns_against_putting_debt_in_an_other_bucket(c
 
 
 @pytest.mark.anyio
-async def test_a_database_of_another_schema_version_is_an_error_that_says_so(collected_mini):
-    with sqlite3.connect(collected_mini.database_path("MINI")) as connection:
+async def test_a_database_of_another_schema_version_is_an_error_that_says_so(sqlite_collected_mini):
+    with sqlite3.connect(sqlite_collected_mini.database_path("MINI")) as connection:
         connection.execute("UPDATE schema_version SET version = 99")
     connection.close()
-    result = await call(build_server(collected_mini), "read_data", {"subject": "MINI", "table": "income_statement"})
+    result = await call(build_server(sqlite_collected_mini), "read_data", {"subject": "MINI", "table": "income_statement"})
     assert result == {"error": "this database was written with schema version 99; this service uses version 2"}
 
 
 @pytest.mark.anyio
-async def test_a_busy_database_is_an_error_message(collected_mini, short_lock_timeout):
-    with a_writer_holding_the_lock(collected_mini.database_path("MINI")):
-        result = await call(build_server(collected_mini), "read_data", {"subject": "MINI", "table": "income_statement"})
+async def test_a_busy_database_is_an_error_message(sqlite_collected_mini, short_lock_timeout):
+    with a_writer_holding_the_lock(sqlite_collected_mini.database_path("MINI")):
+        result = await call(build_server(sqlite_collected_mini), "read_data", {"subject": "MINI", "table": "income_statement"})
     assert result == {"error": "another operation is writing to this database; try again shortly"}
 
 

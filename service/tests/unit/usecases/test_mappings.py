@@ -1,11 +1,11 @@
 import json
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
 
 import pytest
 
 from database_states import a_writer_holding_the_lock
+from fakes import InMemoryStore
 from research_data.fetch.sec_http import SecUnavailable
-from research_data.store.sqlite_store import SqliteStore
 from research_data.usecases.ports import DatabaseBusy
 from research_data.usecases import mappings as mappings_usecase
 
@@ -19,18 +19,22 @@ OPERATING_INCOME_LABELS = {"us-gaap:GrossProfit": "Gross profit",
                            "us-gaap:SellingGeneralAndAdministrativeExpense": "Selling and administrative expense"}
 
 
+def annual_value(context, line_item, fiscal_year):
+    with closing(context.read_store("MINI")) as store:
+        [value] = [each for each in store.line_item_values("MINI", fiscal_year)
+                   if each.line_item == line_item and each.period_type == "FY"]
+    return value
+
+
 def operating_income_status(context, fiscal_year):
-    [row] = read_data(context, subject="MINI", table="income_statement", ticker="MINI",
-                      filters={"line_item": "operating_income", "fiscal_year": fiscal_year})
-    return row["status"]
+    return annual_value(context, "operating_income", fiscal_year).status
 
 
 def test_formula_for_an_unpresented_line_is_accepted_and_stored(collected_mini):
     result = propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item="operating_income",
                              expression="us-gaap:GrossProfit - us-gaap:SellingGeneralAndAdministrativeExpense")
     assert result.accepted and result.values[2025] == 150.0
-    assert read_data(collected_mini, subject="MINI", table="income_statement", ticker="MINI",
-                     filters={"line_item": "operating_income", "fiscal_year": 2025})[0]["status"] == "computed"
+    assert operating_income_status(collected_mini, 2025) == "computed"
 
 
 def test_a_formula_that_breaks_the_income_bridge_is_rejected(collected_mini_with_nonoperating):
@@ -57,10 +61,10 @@ def test_a_concept_from_outside_the_statement_is_rejected(collected_mini):
     assert result.reasons == ["us-gaap:Revenues is not on the balance statement in 2024, 2025"]
 
 
-def test_assigning_the_unclaimed_line_clears_the_coverage_failure(collected_mini):
-    propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item="short_term_investments",
+def test_assigning_the_unclaimed_line_clears_the_coverage_failure(sqlite_collected_mini):
+    propose_mapping(sqlite_collected_mini, subject="MINI", ticker="MINI", line_item="short_term_investments",
                     expression="mini:TreasuryBillsCurrent")
-    coverage = read_data(collected_mini, subject="MINI", table="checks", ticker="MINI",
+    coverage = read_data(sqlite_collected_mini, subject="MINI", table="checks", ticker="MINI",
                          filters={"name": "balance_sheet_coverage"})
     assert "mini:TreasuryBillsCurrent" not in coverage[0]["detail"]
 
@@ -92,12 +96,12 @@ def test_a_concept_without_an_annual_value_is_rejected(collected_mini):
 
 
 def test_a_rejected_proposal_leaves_the_mappings_and_values_unchanged(collected_mini):
-    before = collected_mini.store("MINI").rows("income_statement", "MINI")
+    before = collected_mini.store("MINI").line_item_values("MINI")
     result = propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item="short_term_investments",
                              expression="us-gaap:Revenues")
     assert not result.accepted
     assert collected_mini.store("MINI").mappings("MINI") == []
-    assert collected_mini.store("MINI").rows("income_statement", "MINI") == before
+    assert collected_mini.store("MINI").line_item_values("MINI") == before
 
 
 def test_an_accepted_proposal_is_stored_as_an_agent_mapping_and_survives_a_later_collection(collected_mini):
@@ -184,18 +188,18 @@ def test_an_accepted_proposal_is_written_from_its_one_derivation(collected_mini,
 
 
 def test_a_failed_write_saves_nothing_and_says_why(collected_mini, monkeypatch):
-    before = collected_mini.store("MINI").rows("income_statement", "MINI")
+    before = collected_mini.store("MINI").line_item_values("MINI")
 
     def broken(self, ticker, values):
         raise RuntimeError("disk full")
 
-    monkeypatch.setattr(SqliteStore, "replace_values", broken)
+    monkeypatch.setattr(InMemoryStore, "replace_values", broken)
     result = propose_mapping(collected_mini, subject="MINI", ticker="MINI", line_item="operating_income",
                              expression=OPERATING_INCOME_FORMULA)
     assert result == ProposalResult(False, ["could not store the mapping: RuntimeError: disk full"], {},
                                     OPERATING_INCOME_LABELS)
     assert collected_mini.store("MINI").mappings("MINI") == []
-    assert collected_mini.store("MINI").rows("income_statement", "MINI") == before
+    assert collected_mini.store("MINI").line_item_values("MINI") == before
 
 
 def test_a_proposal_result_reads_as_a_dictionary_keyed_by_fiscal_year_text():
@@ -217,9 +221,8 @@ def test_total_liabilities_can_still_be_mapped_as_total_less_equity(collected_mi
     assert result.accepted and result.values == {2024: 250.0, 2025: 500.0}
     assert result.labels == {"us-gaap:LiabilitiesAndStockholdersEquity": "Total liabilities and shareholders' equity",
                              "us-gaap:StockholdersEquity": "Total shareholders' equity"}
-    [row] = read_data(collected_mini, subject="MINI", table="balance_sheet", ticker="MINI",
-                      filters={"line_item": "total_liabilities", "fiscal_year": 2025})
-    assert (row["value"], row["status"]) == (500.0, "computed")
+    value = annual_value(collected_mini, "total_liabilities", 2025)
+    assert (value.value, value.status) == (500.0, "computed")
 
 
 def test_a_rejected_proposal_shows_the_wording_of_each_tag_or_nothing_off_the_statements(collected_mini):
@@ -247,9 +250,8 @@ def test_a_proposal_using_a_companys_own_tag_is_accepted(collected_mini_without_
                              expression="mini:TreasuryBillsCurrent")
     assert result == ProposalResult(True, [], {2024: 100.0, 2025: 200.0},
                                     {"mini:TreasuryBillsCurrent": "Treasury bills"})
-    [row] = read_data(context, subject="MINI", table="balance_sheet", ticker="MINI",
-                      filters={"line_item": "short_term_investments", "fiscal_year": 2025})
-    assert (row["status"], row["detail"]) == ("resolved", f"stored mapping; {OWN_TAG_DETAIL}")
+    value = annual_value(context, "short_term_investments", 2025)
+    assert (value.status, value.detail) == ("resolved", f"stored mapping; {OWN_TAG_DETAIL}")
 
 
 def test_a_proposal_using_an_own_tag_absent_from_the_statement_is_rejected(collected_mini_without_own_tag_facts):
@@ -264,23 +266,23 @@ def propose_operating_income(context):
                            expression=OPERATING_INCOME_FORMULA)
 
 
-def test_a_proposal_against_a_busy_database_is_refused_and_stores_nothing(collected_mini, short_lock_timeout):
-    with a_writer_holding_the_lock(collected_mini.database_path("MINI")):
-        result = propose_operating_income(collected_mini)
+def test_a_proposal_against_a_busy_database_is_refused_and_stores_nothing(sqlite_collected_mini, short_lock_timeout):
+    with a_writer_holding_the_lock(sqlite_collected_mini.database_path("MINI")):
+        result = propose_operating_income(sqlite_collected_mini)
     assert result == ProposalResult(False, [str(DatabaseBusy())], {}, {})
-    assert collected_mini.store("MINI").mappings("MINI") == []
+    assert sqlite_collected_mini.store("MINI").mappings("MINI") == []
 
 
-def test_a_proposal_whose_write_finds_the_database_busy_is_refused(collected_mini, short_lock_timeout, monkeypatch):
+def test_a_proposal_whose_write_finds_the_database_busy_is_refused(sqlite_collected_mini, short_lock_timeout, monkeypatch):
     derive = mappings_usecase.derive_company
     with ExitStack() as lock:
         def derive_then_lock(*arguments, **keywords):
             derived = derive(*arguments, **keywords)
-            lock.enter_context(a_writer_holding_the_lock(collected_mini.database_path("MINI")))
+            lock.enter_context(a_writer_holding_the_lock(sqlite_collected_mini.database_path("MINI")))
             return derived
 
         monkeypatch.setattr(mappings_usecase, "derive_company", derive_then_lock)
-        result = propose_operating_income(collected_mini)
+        result = propose_operating_income(sqlite_collected_mini)
     assert result == ProposalResult(False, [str(DatabaseBusy())], {}, OPERATING_INCOME_LABELS)
-    assert collected_mini.store("MINI").mappings("MINI") == []
-    assert operating_income_status(collected_mini, 2025) == "unmapped"
+    assert sqlite_collected_mini.store("MINI").mappings("MINI") == []
+    assert operating_income_status(sqlite_collected_mini, 2025) == "unmapped"
