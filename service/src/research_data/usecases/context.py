@@ -36,7 +36,7 @@ class ServiceContext:
         if not self.has_database(subject):
             return False
         with closing(self.read_store(subject)) as store:
-            return bool(store.rows("companies", role=SUBJECT_ROLE))
+            return any(each.role == SUBJECT_ROLE for each in store.companies())
 
     def store(self, subject: str) -> SqliteStore:
         return self._opened(subject, SqliteStore)

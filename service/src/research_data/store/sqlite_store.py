@@ -13,6 +13,7 @@ from research_data.domain.records import (
     BreakdownFigure,
     BreakdownMember,
     CheckResult,
+    CollectedCompany,
     Company,
     Fact,
     Filing,
@@ -24,6 +25,7 @@ from research_data.domain.records import (
     NotReportedDeclaration,
     Period,
     PriceQuote,
+    SavedDocument,
     SegmentFigure,
     Split,
     TextFigure,
@@ -68,6 +70,7 @@ _SOURCES = {
     "splits": ("split", ("ticker", "date")),
 }
 TABLES = tuple(_SOURCES)
+VALUE_VIEWS = ("income_statement", "balance_sheet", "cash_flow", "quarters")
 
 
 @contextmanager
@@ -147,6 +150,55 @@ def _breakdown(name: str, line_item: str, members: str, fiscal_year_from: int | 
                fiscal_year_to: int | None) -> Breakdown:
     return Breakdown(name, line_item, tuple(BreakdownMember(member["name"], tuple(member["tags"]))
                                             for member in json.loads(members)), fiscal_year_from, fiscal_year_to)
+
+
+def _filed_row(row: dict) -> FiledRow:
+    return FiledRow(row["statement"], row["position"], row["depth"], row["concept"], row["label"], row["is_total"],
+                    Period(_date(row["period_start"]), date.fromisoformat(row["period_end"])), row["value"],
+                    row["negated"], row["unit"])
+
+
+def _line_item_value(row: dict) -> LineItemValue:
+    return LineItemValue(row["line_item"], row["period_type"], row["fiscal_year"], row["fiscal_quarter"],
+                         date.fromisoformat(row["period_end"]), row["value"], row["status"], row["expression"],
+                         row["detail"])
+
+
+def _metric_value(row: dict) -> MetricValue:
+    return MetricValue(row["metric"], row["period_type"], row["fiscal_year"], row["fiscal_quarter"], row["value"],
+                       tuple(filter(None, row["inputs"].split(","))),
+                       tuple(filter(None, row["inputs_not_reported"].split(","))))
+
+
+def _breakdown_figure(row: dict) -> BreakdownFigure:
+    return BreakdownFigure(row["breakdown"], row["member"], row["position"], row["fiscal_year"],
+                           date.fromisoformat(row["period_end"]), row["value"], row["share_pct"], row["growth_pct"])
+
+
+def _insider_transaction(row: dict) -> InsiderTransaction:
+    return InsiderTransaction(row["insider"], row["role"], date.fromisoformat(row["date"]), row["code"],
+                              row["direction"], row["shares"], row["price"], row["open_market"], row["accession"],
+                              row["form"])
+
+
+def _filing(row: dict) -> Filing:
+    return Filing(row["accession"], row["form"], date.fromisoformat(row["filed"]), _date(row["period_end"]),
+                  row["primary_document"], row["items"])
+
+
+def _collected_company(row: dict) -> CollectedCompany:
+    return CollectedCompany(Company(row["ticker"], row["cik"], row["name"], row["fiscal_year_end"]), row["role"],
+                            datetime.fromisoformat(row["collected_at"]))
+
+
+def _text_figure(row: dict) -> TextFigure:
+    return TextFigure(row["name"], row["period"], row["value"], row["unit"], row["document"], row["passage"],
+                      row["passage_sha256"], row["source_url"], row["saved_at"])
+
+
+def _saved_document(row: dict) -> SavedDocument:
+    saved_at = row["saved_at"]
+    return SavedDocument(row["kind"], row["url"], None if saved_at is None else datetime.fromisoformat(saved_at))
 
 
 def _readable(columns: Sequence[str], row: tuple) -> dict:
@@ -452,6 +504,48 @@ class SqliteStore:
         ordered = sorted(splits, key=lambda s: _order(s.date, s.ratio))
         self._replace("split", ticker, ("date", "ratio"), [
             (ticker, _iso(s.date), s.ratio) for s in ordered])
+
+    def companies(self) -> list[CollectedCompany]:
+        return [_collected_company(row) for row in self.rows("companies")]
+
+    def line_item_values(self, ticker: str, fiscal_year: int | None = None) -> list[LineItemValue]:
+        filters = {} if fiscal_year is None else {"fiscal_year": fiscal_year}
+        return [_line_item_value(row) for view in VALUE_VIEWS for row in self.rows(view, ticker, **filters)]
+
+    def metrics(self, ticker: str) -> list[MetricValue]:
+        return [_metric_value(row) for row in self.rows("metrics", ticker)]
+
+    def filings(self, ticker: str) -> list[Filing]:
+        return [_filing(row) for row in self.rows("filings", ticker)]
+
+    def filed_rows_by_accession(self, ticker: str, statement: str, fiscal_year: int,
+                                period_end: date) -> dict[str, list[FiledRow]]:
+        rows = self.rows("filed_statement", ticker, fiscal_year=fiscal_year, statement=statement,
+                         period_end=_iso(period_end))
+        by_accession: dict[str, list[FiledRow]] = {}
+        for row in rows:
+            by_accession.setdefault(row["accession"], []).append(_filed_row(row))
+        return by_accession
+
+    def filed_rows(self, ticker: str, accession: str, statement: str) -> list[FiledRow]:
+        return [_filed_row(row) for row in self.rows("filed_statement", ticker, accession=accession,
+                                                     statement=statement)]
+
+    def labels(self, ticker: str) -> dict[str, str]:
+        rows = sorted(self.rows("filed_statement", ticker), key=lambda row: row["fiscal_year"])
+        return {row["concept"]: row["label"] for row in rows}
+
+    def breakdown_figures(self, ticker: str) -> list[BreakdownFigure]:
+        return [_breakdown_figure(row) for row in self.rows("breakdown_figures", ticker)]
+
+    def insider_transactions(self, ticker: str) -> list[InsiderTransaction]:
+        return [_insider_transaction(row) for row in self.rows("insider_transactions", ticker)]
+
+    def text_figures(self) -> list[TextFigure]:
+        return [_text_figure(row) for row in self.rows("text_figures")]
+
+    def documents_at(self, path: str) -> list[SavedDocument]:
+        return [_saved_document(row) for row in self.rows("documents", path=path)]
 
     def rows(self, table: str, ticker: str | None = None, /, **filters) -> list[dict]:
         check_table(table)

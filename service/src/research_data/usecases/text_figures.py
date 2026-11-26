@@ -9,7 +9,7 @@ from pathlib import PurePosixPath
 from research_data.domain.numbers import (
     CURRENCY_SYMBOLS, END_OF_TOKEN, MAGNITUDE, SCALE_TOKENS, SCALES, alternatives, magnitude, scale_of,
 )
-from research_data.domain.records import TextFigure
+from research_data.domain.records import SavedDocument, TextFigure
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
 from research_data.store.sqlite_store import SqliteStore
 from research_data.usecases.ports import DatabaseBusy, SchemaMismatch
@@ -87,21 +87,21 @@ def record_text_figure(context: ServiceContext, *, subject: str, ticker: str, na
     value = float(number.value * SCALES[scale])
     try:
         with closing(context.store(subject)) as store:
-            row = _document_row(store, stored_path)
+            saved = _saved_document(store, stored_path)
             store.add_text_figure(ticker, TextFigure(
                 name, period, value, unit, stored_path,
-                passage=None if row is None or row["kind"] == WEB_KIND else passage,
+                passage=None if saved is None or saved.kind == WEB_KIND else passage,
                 passage_sha256=hashlib.sha256(_normalise(passage).encode("utf-8")).hexdigest(),
-                source_url=None if row is None else row["url"],
-                saved_at=None if row is None else row["saved_at"]))
+                source_url=None if saved is None else saved.url,
+                saved_at=None if saved is None or saved.saved_at is None else saved.saved_at.isoformat()))
     except (SchemaMismatch, DatabaseBusy) as error:
         return {"stored": False, "reason": str(error), "value": None}
     return {"stored": True, "reason": None, "value": value}
 
 
-def _document_row(store: SqliteStore, path: str) -> dict | None:
-    rows = store.rows("documents", path=path)
-    return next((row for row in rows if row["kind"] == WEB_KIND), rows[0] if rows else None)
+def _saved_document(store: SqliteStore, path: str) -> SavedDocument | None:
+    documents = store.documents_at(path)
+    return next((document for document in documents if document.kind == WEB_KIND), documents[0] if documents else None)
 
 
 def _check_text(arguments: dict) -> None:

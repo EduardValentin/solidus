@@ -1,21 +1,20 @@
 from contextlib import closing
-from datetime import date
 from pathlib import PurePosixPath
 
 from research_data.aggregate.citations import (
     AMBIGUOUS, UNMARKED, UNREADABLE, CitedFigure, cited_figures, supports,
 )
+from research_data.aggregate.claims import ANNUAL
 from research_data.aggregate.tables.catalogue import QUARTER_TABLE, TABLE_NAMES, ReportData, build_table
 from research_data.aggregate.tables.company import CompanyData
 from research_data.aggregate.tables.model import BuiltTable, Figure, render
 from research_data.aggregate.tables.placement import markers, outside_tables, with_tables
-from research_data.domain.records import (
-    BreakdownFigure, FiledRow, InsiderTransaction, MetricValue, Period,
-)
+from research_data.domain.line_items import REGISTRY
+from research_data.domain.records import CollectedCompany, FiledRow
 from research_data.domain.tickers import ticker_symbol
 from research_data.store.sqlite_store import SqliteStore
 from research_data.usecases.context import SUBJECT_ROLE, ServiceContext
-from research_data.usecases.read import STATEMENT_TABLES, VALUE_TABLES, annual_report_rows, line_item_value
+from research_data.usecases.read import STATEMENT_TABLES, annual_report_of
 
 NOT_PLACED = "the table is not placed"
 OUT_OF_DATE = "the table is out of date"
@@ -90,7 +89,7 @@ def check_report(context: ServiceContext, *, subject: str, report: str) -> dict:
     reports = {report: text, **_other_reports(context, subject, path)}
     with closing(context.read_store(subject)) as store, store.transaction():
         data = report_data(store, subject)
-        recorded = [Figure(row["value"], row["unit"]) for row in store.rows("text_figures")]
+        recorded = [Figure(figure.value, figure.unit) for figure in store.text_figures()]
     built, refusals = _built_tables({marker.spec for each in reports.values() for marker in markers(each)}, data)
     rendered = {spec: render(table) for spec, table in built.items()}
     current = {spec for each in reports.values() for spec in _current_tables(each, rendered)}
@@ -186,70 +185,39 @@ def _contents(text: str, spec: str) -> list[str | None]:
 
 
 def report_data(store: SqliteStore, subject: str) -> ReportData:
-    companies = store.rows("companies")
-    subject_row = next((row for row in companies if row["role"] == SUBJECT_ROLE), None)
-    if subject_row is None:
+    companies = store.companies()
+    subject_company = next((each for each in companies if each.role == SUBJECT_ROLE), None)
+    if subject_company is None:
         raise ValueError(f"{subject} has not been collected")
-    peers = sorted((row for row in companies if row["role"] != SUBJECT_ROLE), key=lambda row: row["ticker"])
+    peers = sorted((each for each in companies if each.role != SUBJECT_ROLE), key=lambda each: each.company.ticker)
     return ReportData(
-        subject=_company(store, subject_row, labelled=True),
-        peers=[_company(store, row, labelled=False) for row in peers],
-        presented=_presented(store, subject_row["ticker"]),
-        breakdown_figures=[_breakdown_figure(row) for row in store.rows("breakdown_figures", subject)],
-        stored_breakdowns=frozenset(row["name"] for row in store.rows("breakdowns", subject)),
-        insider_transactions=[_insider_transaction(row) for row in store.rows("insider_transactions", subject)],
+        subject=_company(store, subject_company, labelled=True),
+        peers=[_company(store, each, labelled=False) for each in peers],
+        presented=_presented(store, subject_company.company.ticker),
+        breakdown_figures=store.breakdown_figures(subject),
+        stored_breakdowns=frozenset(breakdown.name for breakdown in store.breakdowns(subject)),
+        insider_transactions=store.insider_transactions(subject),
     )
 
 
-def _company(store: SqliteStore, row: dict, *, labelled: bool) -> CompanyData:
-    ticker = row["ticker"]
+def _company(store: SqliteStore, collected: CollectedCompany, *, labelled: bool) -> CompanyData:
+    ticker = collected.company.ticker
     return CompanyData(
-        ticker, row["name"],
-        [line_item_value(value) for table in VALUE_TABLES for value in store.rows(table, ticker)],
-        [_metric_value(metric) for metric in store.rows("metrics", ticker)],
-        _labels(store, ticker) if labelled else {},
+        ticker, collected.company.name, store.line_item_values(ticker), store.metrics(ticker),
+        store.labels(ticker) if labelled else {},
     )
-
-
-def _labels(store: SqliteStore, ticker: str) -> dict[str, str]:
-    rows = sorted(store.rows("filed_statement", ticker), key=lambda row: row["fiscal_year"])
-    return {row["concept"]: row["label"] for row in rows}
 
 
 def _presented(store: SqliteStore, ticker: str) -> dict[str, list[FiledRow]]:
     presented: dict[str, list[FiledRow]] = {}
-    for statement, table in STATEMENT_TABLES.items():
-        annual_values = store.rows(table, ticker)
+    values = [value for value in store.line_item_values(ticker) if value.period_type == ANNUAL]
+    for statement in STATEMENT_TABLES:
+        annual_values = [value for value in values if REGISTRY[value.line_item].statement == statement]
         if not annual_values:
             continue
-        latest = max(row["fiscal_year"] for row in annual_values)
-        latest_values = [row for row in annual_values if row["fiscal_year"] == latest]
-        report = annual_report_rows(store, ticker, statement, latest, latest_values)
-        if report:
-            presented[statement] = [
-                _filed_row(row) for row in store.rows("filed_statement", ticker, accession=report[0]["accession"],
-                                                      statement=statement)]
+        latest = max(value.fiscal_year for value in annual_values)
+        latest_values = [value for value in annual_values if value.fiscal_year == latest]
+        annual_report = annual_report_of(store, ticker, statement, latest_values)
+        if annual_report is not None:
+            presented[statement] = store.filed_rows(ticker, annual_report[0], statement)
     return presented
-
-
-def _filed_row(row: dict) -> FiledRow:
-    start = None if row["period_start"] is None else date.fromisoformat(row["period_start"])
-    return FiledRow(row["statement"], row["position"], row["depth"], row["concept"], row["label"], row["is_total"],
-                    Period(start, date.fromisoformat(row["period_end"])), row["value"], row["negated"], row["unit"])
-
-
-def _metric_value(row: dict) -> MetricValue:
-    return MetricValue(row["metric"], row["period_type"], row["fiscal_year"], row["fiscal_quarter"], row["value"],
-                       tuple(filter(None, row["inputs"].split(","))),
-                       tuple(filter(None, row["inputs_not_reported"].split(","))))
-
-
-def _breakdown_figure(row: dict) -> BreakdownFigure:
-    return BreakdownFigure(row["breakdown"], row["member"], row["position"], row["fiscal_year"],
-                           date.fromisoformat(row["period_end"]), row["value"], row["share_pct"], row["growth_pct"])
-
-
-def _insider_transaction(row: dict) -> InsiderTransaction:
-    return InsiderTransaction(row["insider"], row["role"], date.fromisoformat(row["date"]), row["code"],
-                              row["direction"], row["shares"], row["price"], row["open_market"], row["accession"],
-                              row["form"])

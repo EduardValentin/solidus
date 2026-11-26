@@ -1,18 +1,15 @@
 from collections.abc import Mapping, Sequence
 from contextlib import closing
-from datetime import date
 
-from research_data.aggregate.annual import ANNUAL_REPORT_FORM
-from research_data.aggregate.claims import Claim, claims_of
-from research_data.aggregate.filed_statements import calculation_ancestors
+from research_data.aggregate.claims import ANNUAL, Claim, claims_of
+from research_data.aggregate.filed_statements import annual_report_statement, calculation_ancestors
 from research_data.domain.line_items import REGISTRY
-from research_data.domain.records import LineItemValue
+from research_data.domain.records import FiledRow, LineItemValue
 from research_data.domain.tickers import ticker_symbol
 from research_data.store.sqlite_store import SqliteStore, check_table
 from research_data.usecases.context import ServiceContext
 
 STATEMENT_TABLES = {"income": "income_statement", "balance": "balance_sheet", "cash_flow": "cash_flow"}
-VALUE_TABLES = (*STATEMENT_TABLES.values(), "quarters")
 BALANCE = "balance"
 REGISTRY_ORDER = list(REGISTRY)
 DEFAULT_ROWS = 200
@@ -51,53 +48,36 @@ def read_statement_as_filed(
     if not context.has_database(subject):
         return []
     with closing(context.read_store(subject)) as store, store.transaction():
-        annual_values = [
-            row for table in STATEMENT_TABLES.values()
-            for row in store.rows(table, ticker, fiscal_year=fiscal_year)
-        ]
-        rows = annual_report_rows(store, ticker, statement, fiscal_year, annual_values)
-        if not rows:
+        values = [value for value in store.line_item_values(ticker, fiscal_year) if value.period_type == ANNUAL]
+        annual_report = annual_report_of(store, ticker, statement, values)
+        if annual_report is None:
             return []
-        parents = store.calculation_parents(ticker, rows[0]["accession"], statement)
-    values = [line_item_value(row) for row in annual_values]
+        accession, rows = annual_report
+        parents = store.calculation_parents(ticker, accession, statement)
     return [
         {
-            "position": row["position"],
-            "depth": row["depth"],
-            "label": row["label"],
-            "concept": row["concept"],
-            "is_total": bool(row["is_total"]),
-            "negated": bool(row["negated"]),
-            "value": row["value"],
-            "unit": row["unit"],
-            "assigned_to": _assigned_to(values, row["concept"], statement, fiscal_year, parents),
+            "position": row.position,
+            "depth": row.depth,
+            "label": row.label,
+            "concept": row.concept,
+            "is_total": row.is_total,
+            "negated": row.negated,
+            "value": row.value,
+            "unit": row.unit,
+            "assigned_to": _assigned_to(values, row.concept, statement, fiscal_year, parents),
         }
         for row in rows
     ]
 
 
-def annual_report_rows(
-    store: SqliteStore, ticker: str, statement: str, fiscal_year: int, annual_values: Sequence[dict]
-) -> list[dict]:
+def annual_report_of(
+    store: SqliteStore, ticker: str, statement: str, annual_values: Sequence[LineItemValue]
+) -> tuple[str, list[FiledRow]] | None:
     if not annual_values:
-        return []
-    period_end = annual_values[0]["period_end"]
-    annual_reports = {row["accession"] for row in store.rows("filings", ticker, form=ANNUAL_REPORT_FORM)}
-    longest_by_position: dict[int, dict] = {}
-    for row in store.rows("filed_statement", ticker, fiscal_year=fiscal_year, statement=statement,
-                          period_end=period_end):
-        if row["accession"] not in annual_reports:
-            continue
-        kept = longest_by_position.get(row["position"])
-        if kept is None or (row["period_start"] or period_end) < (kept["period_start"] or period_end):
-            longest_by_position[row["position"]] = row
-    return [longest_by_position[position] for position in sorted(longest_by_position)]
-
-
-def line_item_value(row: dict) -> LineItemValue:
-    return LineItemValue(row["line_item"], row["period_type"], row["fiscal_year"], row["fiscal_quarter"],
-                         date.fromisoformat(row["period_end"]), row["value"], row["status"], row["expression"],
-                         row["detail"])
+        return None
+    first = annual_values[0]
+    by_accession = store.filed_rows_by_accession(ticker, statement, first.fiscal_year, first.period_end)
+    return annual_report_statement(store.filings(ticker), by_accession)
 
 
 def _preference(claim: Claim) -> tuple:

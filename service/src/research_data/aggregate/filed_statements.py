@@ -3,9 +3,11 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 
+from research_data.aggregate.annual import ANNUAL_REPORT_FORM
 from research_data.domain.records import (
     CalculationArc,
     FiledRow,
+    Filing,
     InstanceFact,
     Period,
     PresentationRow,
@@ -50,6 +52,28 @@ class FiledStatements:
         if not matches:
             return None
         return max(matches, key=lambda row: row.period.days or 0).value
+
+
+def _period_start(row: FiledRow) -> date:
+    return row.period.start or row.period.end
+
+
+def annual_report_statement(
+    filings: Sequence[Filing], rows_by_accession: Mapping[str, Sequence[FiledRow]]
+) -> tuple[str, list[FiledRow]] | None:
+    annual_reports = {filing.accession for filing in filings if filing.form == ANNUAL_REPORT_FORM}
+    longest_by_position: dict[int, tuple[str, FiledRow]] = {}
+    for accession in sorted(rows_by_accession):
+        if accession not in annual_reports:
+            continue
+        for row in rows_by_accession[accession]:
+            kept = longest_by_position.get(row.position)
+            if kept is None or _period_start(row) < _period_start(kept[1]):
+                longest_by_position[row.position] = (accession, row)
+    if not longest_by_position:
+        return None
+    ordered = [longest_by_position[position] for position in sorted(longest_by_position)]
+    return ordered[0][0], [row for _, row in ordered]
 
 
 def latest_filed_value(

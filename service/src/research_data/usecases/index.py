@@ -5,7 +5,6 @@ from pathlib import PurePosixPath
 from research_data.domain.tickers import ticker_symbol
 from research_data.usecases.ports import SchemaMismatch
 from research_data.usecases.context import SUBJECT_ROLE, ServiceContext
-from research_data.usecases.read import VALUE_TABLES
 from research_data.usecases.report_tables import under_raw
 
 SCHEMA_VERSION = 2
@@ -51,17 +50,18 @@ def _is_ticker(name: str) -> bool:
 
 def _entry(context: ServiceContext, ticker: str) -> dict:
     with closing(context.read_store(ticker)) as store, store.transaction():
-        companies = store.rows("companies")
-        subject = next((row for row in companies if row["role"] == SUBJECT_ROLE), None)
+        companies = store.companies()
+        subject = next((each for each in companies if each.role == SUBJECT_ROLE), None)
         if subject is None:
             raise _NoSubject(ticker)
-        periods = [row["period_end"] for table in VALUE_TABLES for row in store.rows(table, subject["ticker"])]
+        periods = [value.period_end for value in store.line_item_values(subject.company.ticker)]
+    latest_period_end = max(periods, default=None)
     return {
-        "company": subject["name"],
-        "sec_identifier": subject["cik"],
-        "latest_period_end": max(periods, default=None),
-        "collected": subject["collected_at"][:10],
-        "peers": sorted(row["ticker"] for row in companies if row["role"] != SUBJECT_ROLE),
+        "company": subject.company.name,
+        "sec_identifier": subject.company.cik,
+        "latest_period_end": None if latest_period_end is None else latest_period_end.isoformat(),
+        "collected": subject.collected_at.date().isoformat(),
+        "peers": sorted(each.company.ticker for each in companies if each.role != SUBJECT_ROLE),
         "reports": _reports(context, ticker),
     }
 
