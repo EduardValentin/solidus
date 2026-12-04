@@ -9,7 +9,7 @@ from pydantic import Field, WithJsonSchema
 
 from research_data.interfaces import descriptions
 from research_data.interfaces.serial import use_case_lock
-from research_data.usecases.operations import DEFAULT_ROWS, ResearchOperations
+from research_data.usecases.operations import DEFAULT_ROWS, CollectionOperations
 from research_data.usecases.errors import DatabaseBusy, SchemaMismatch
 
 logger = logging.getLogger(__name__)
@@ -24,7 +24,7 @@ FiscalYear = Annotated[int, Field(description=descriptions.FISCAL_YEAR)]
 Report = Annotated[str, Field(description=descriptions.REPORT)]
 
 
-def build_server(operations: ResearchOperations) -> MCPServer:
+def build_server(operations: CollectionOperations) -> MCPServer:
     server = MCPServer(SERVER_NAME, instructions=descriptions.INSTRUCTIONS)
 
     def register(description: str) -> Callable[[Callable[..., Result]], Callable[..., Result]]:

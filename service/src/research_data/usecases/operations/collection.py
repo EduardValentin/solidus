@@ -3,7 +3,7 @@ from typing import Protocol
 DEFAULT_ROWS = 200
 
 
-class ResearchOperations(Protocol):
+class CollectionOperations(Protocol):
     def collect_company(self, *, subject: str, ticker: str) -> dict: ...
 
     def collect_documents(self, *, subject: str, ticker: str) -> dict: ...

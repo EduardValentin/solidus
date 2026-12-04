@@ -51,7 +51,8 @@ def _layer(module: str) -> str:
 def _breaks(layer: str, module: str, importer: str = "") -> bool:
     if importer == NAME_LIST_READER and _layer(module) == "usecases":
         return False
-    return _layer(module) not in ALLOWED[layer] and module not in MODULES_ALLOWED_TO[layer]
+    named = any(module == allowed or module.startswith(f"{allowed}.") for allowed in MODULES_ALLOWED_TO[layer])
+    return _layer(module) not in ALLOWED[layer] and not named
 
 
 @pytest.mark.parametrize("layer", sorted(ALLOWED))
@@ -245,3 +246,20 @@ def test_a_relative_import_in_a_sub_package_resolves_to_its_layer():
         ("research_data.store", ("sqlite_store",)),
         ("research_data.domain.records", ("Period",)),
     ]
+
+
+def test_the_store_may_import_any_module_under_the_ports_package():
+    source = ("from research_data.usecases.ports.company_store import Store\n"
+              "from research_data.usecases.ports import Storage\n")
+    assert [m for m, _ in _imports(source, "research_data.store.postgres") if _breaks("store", m)] == []
+
+
+def test_a_module_whose_name_only_starts_like_the_ports_package_is_a_break():
+    source = "from research_data.usecases.ports_extra import Anything\n"
+    found = [m for m, _ in _imports(source, "research_data.store") if _breaks("store", m)]
+    assert found == ["research_data.usecases.ports_extra"]
+
+
+def test_an_entry_point_may_import_any_module_under_the_operations_package():
+    source = "from research_data.usecases.operations.collection import CollectionOperations\n"
+    assert [m for m, _ in _imports(source, "research_data.interfaces.http") if _breaks("interfaces", m)] == []

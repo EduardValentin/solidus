@@ -3,7 +3,7 @@ import sys
 
 from research_data.config import ConfigError, api_host
 from research_data.runtime import build_operations
-from research_data.usecases.operations import ResearchOperations
+from research_data.usecases.operations import CollectionOperations
 
 MODES = ("mcp", "api")
 API_PORT = 8321
@@ -42,7 +42,7 @@ def _serve_api() -> int:
     return 0
 
 
-def _operations() -> ResearchOperations | None:
+def _operations() -> CollectionOperations | None:
     try:
         return build_operations()
     except (ConfigError, ValueError) as error:

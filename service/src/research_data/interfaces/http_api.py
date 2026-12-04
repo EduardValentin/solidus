@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, WithJsonSchema
 
 from research_data.interfaces import descriptions
 from research_data.interfaces.serial import use_case_lock
-from research_data.usecases.operations import DEFAULT_ROWS, ResearchOperations
+from research_data.usecases.operations import DEFAULT_ROWS, CollectionOperations
 from research_data.usecases.errors import DatabaseBusy, SchemaMismatch, UnknownTable
 
 logger = logging.getLogger(__name__)
@@ -80,7 +80,7 @@ def _described(description: str) -> dict[str, str]:
     return {"summary": description.split("\n", 1)[0], "description": description}
 
 
-def build_app(operations: ResearchOperations, allowed_hosts: Collection[str] = LOCAL_HOSTS) -> FastAPI:
+def build_app(operations: CollectionOperations, allowed_hosts: Collection[str] = LOCAL_HOSTS) -> FastAPI:
     app = FastAPI(title=TITLE)
 
     @app.middleware("http")
