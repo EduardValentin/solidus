@@ -3,7 +3,7 @@ import pytest
 
 from postgres_database import database_url_for_tests, fresh_database
 from research_data.store.postgres.company_store import PostgresStorage
-from research_data.store.postgres.connection import connect
+from research_data.store.postgres.connection import PooledConnections, connect
 
 
 @pytest.fixture(scope="session")
@@ -43,3 +43,10 @@ def store(storage):
     opened = storage.open()
     yield opened
     opened.close()
+
+
+@pytest.fixture
+def committing_storage(database_url):
+    connections = PooledConnections(database_url)
+    yield PostgresStorage(connections)
+    connections.close()
