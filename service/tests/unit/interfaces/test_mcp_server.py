@@ -12,7 +12,7 @@ from research_data.config import PLACEHOLDER_USER_AGENT
 from research_data.fetch.price_source import YahooPriceSource
 from research_data.fetch.sec_source import HttpSecSource
 from research_data.interfaces.descriptions import INSTRUCTIONS
-from research_data.interfaces.mcp_server import build_server
+from research_data.interfaces.mcp.server import build_server
 from research_data.interfaces.serial import use_case_lock
 from research_data.store.sqlite_store import SCHEMA_VERSION, TABLES
 from research_data.usecases import prices, read

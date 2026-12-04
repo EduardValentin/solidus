@@ -19,7 +19,7 @@ def main(argv: list[str]) -> int:
 
 
 def _serve_mcp() -> int:
-    from research_data.interfaces.mcp_server import build_server
+    from research_data.interfaces.mcp.server import build_server
 
     operations = _operations()
     if operations is None:
@@ -32,7 +32,7 @@ def _serve_mcp() -> int:
 def _serve_api() -> int:
     import uvicorn
 
-    from research_data.interfaces.http_api import build_app
+    from research_data.interfaces.http.app import build_app
 
     operations = _operations()
     if operations is None:

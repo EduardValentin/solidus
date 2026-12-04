@@ -1,0 +1,43 @@
+from collections.abc import Awaitable, Callable, Collection
+from urllib.parse import urlsplit
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, Response
+
+from research_data.interfaces.http.answers import Result
+from research_data.interfaces.http.collection_routes import build_router
+from research_data.usecases.operations import CollectionOperations
+
+TITLE = "research-data"
+LOCAL_HOSTS = ("localhost", "127.0.0.1")
+FOREIGN_HOST = "this service only answers on localhost"
+FOREIGN_ORIGIN = "requests from other websites are not accepted"
+
+
+def build_app(operations: CollectionOperations, allowed_hosts: Collection[str] = LOCAL_HOSTS) -> FastAPI:
+    app = FastAPI(title=TITLE)
+
+    @app.middleware("http")
+    async def answer_local_requests_only(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if _hostname(f"//{request.headers.get('host', '')}") not in allowed_hosts:
+            return JSONResponse({"error": FOREIGN_HOST}, status_code=400)
+        origin = request.headers.get("origin")
+        if origin is not None and _hostname(origin) not in allowed_hosts:
+            return JSONResponse({"error": FOREIGN_ORIGIN}, status_code=403)
+        return await call_next(request)
+
+    @app.get("/health", summary="Says whether the service is running.")
+    async def health() -> Result:
+        return {"status": "ok"}
+
+    app.include_router(build_router(operations))
+    return app
+
+
+def _hostname(url: str) -> str | None:
+    try:
+        return urlsplit(url).hostname
+    except ValueError:
+        return None

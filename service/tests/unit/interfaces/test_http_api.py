@@ -18,8 +18,8 @@ from database_states import a_writer_holding_the_lock
 from fakes import RecordingOperations
 from research_data.__main__ import main
 from research_data.config import PLACEHOLDER_USER_AGENT
-from research_data.interfaces.http_api import build_app
-from research_data.interfaces.mcp_server import build_server
+from research_data.interfaces.http.app import build_app
+from research_data.interfaces.mcp.server import build_server
 from research_data.interfaces.serial import use_case_lock
 from research_data.store.sqlite_store import SCHEMA_VERSION
 from research_data.usecases import prices, read
@@ -456,7 +456,7 @@ class _LockTakenByAReader:
 
 
 def test_reads_do_not_take_the_use_case_lock(sqlite_collected_client, monkeypatch):
-    monkeypatch.setattr("research_data.interfaces.http_api.use_case_lock", _LockTakenByAReader())
+    monkeypatch.setattr("research_data.interfaces.http.answers.use_case_lock", _LockTakenByAReader())
     assert sqlite_collected_client.get("/subjects/MINI/tables/income_statement").status_code == 200
     assert sqlite_collected_client.get(f"{COMPANY}/statements/income/2025/as-filed").status_code == 200
 
