@@ -52,7 +52,7 @@ def tool_arguments() -> dict[str, set[str]]:
 
 def test_every_operation_has_a_route_and_a_tool():
     names = set(operation_signatures())
-    assert len(names) == 15
+    assert len(names) == 12
     assert route_names() == names
     assert set(tool_arguments()) == names
 

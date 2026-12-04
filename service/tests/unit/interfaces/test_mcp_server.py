@@ -29,9 +29,7 @@ DOCUMENT = "tickers/MINI/.raw/documents/MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
 TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statement_as_filed",
          "propose_mapping", "declare_not_reported", "record_text_figure", "read_data",
-         "propose_breakdown", "read_table", "place_tables", "check_report", "save_web_document", "update_index",
-         "compute_projections"}
-REPORT = "tickers/MINI/financials.md"
+         "propose_breakdown", "read_table", "save_web_document", "compute_projections"}
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
 ASSUMPTIONS = {name: 5 for name in ASSUMPTION_NAMES}
@@ -65,16 +63,10 @@ async def call(server, name, arguments):
     return result.structured_content
 
 
-def write_report(context, prose="Operating margin was 71.3%."):
-    path = context.workspace / REPORT
-    path.write_text(f"# Financials\n\n{prose}\n\n<!-- table: income_statement -->\n\n<!-- end table -->\n")
-    return path
-
-
 @pytest.mark.anyio
-async def test_the_server_offers_fifteen_tools(mini_context):
+async def test_the_server_offers_twelve_tools(mini_context):
     names = await tool_names(build_server(ContextOperations(mini_context)))
-    assert names == TOOLS and len(names) == 15
+    assert names == TOOLS and len(names) == 12
 
 
 @pytest.mark.anyio
@@ -92,28 +84,6 @@ async def test_a_table_is_read_through_the_tool(collected_mini):
 async def test_an_unknown_table_is_a_plain_refusal_not_an_internal_error(collected_mini, table, error):
     result = await call(build_server(ContextOperations(collected_mini)), "read_table", {"subject": "MINI", "table": table})
     assert set(result) == {"error"} and result["error"].startswith(error)
-
-
-@pytest.mark.anyio
-async def test_placing_and_checking_a_report_through_the_tools(sqlite_collected_mini):
-    server = build_server(ContextOperations(sqlite_collected_mini))
-    path = write_report(sqlite_collected_mini)
-    placed = await call(server, "place_tables", {"subject": "MINI", "report": REPORT})
-    assert placed == {"report": REPORT, "placed": ["income_statement"], "changed": ["income_statement"],
-                      "problems": []}
-    assert "**Income statement (" in path.read_text()
-    before = path.read_bytes()
-    checked = await call(server, "check_report", {"subject": "MINI", "report": REPORT})
-    assert checked == {"report": REPORT, "status": "fail", "findings": [
-        {"line": 3, "text": "71.3%", "problem": "not in a built table and not recorded from text"}]}
-    assert path.read_bytes() == before
-
-
-@pytest.mark.anyio
-@pytest.mark.parametrize("tool", ["place_tables", "check_report"])
-async def test_a_report_outside_the_tickers_folder_is_a_plain_refusal(collected_mini, tool):
-    result = await call(build_server(ContextOperations(collected_mini)), tool, {"subject": "MINI", "report": "notes/x.md"})
-    assert result == {"error": "report must lie under tickers/MINI/, not notes/x.md"}
 
 
 @pytest.mark.anyio
@@ -149,31 +119,13 @@ async def test_a_web_document_is_saved_through_the_tool_and_the_answer_holds_no_
 
 
 @pytest.mark.anyio
-async def test_the_index_is_rebuilt_through_the_tool(sqlite_collected_mini):
-    result = await call(build_server(ContextOperations(sqlite_collected_mini)), "update_index", {})
-    assert result == {"tickers": ["MINI"], "written": ["tickers.json", "INDEX.md"], "skipped": []}
-    assert (sqlite_collected_mini.workspace / "INDEX.md").is_file()
-
-
-@pytest.mark.anyio
 async def test_the_new_tools_say_what_they_need_and_what_comes_back(context_mini):
     async with Client(build_server(ContextOperations(context_mini))) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
     breakdown = tools["propose_breakdown"].description
     assert "add up to the company's revenue" in breakdown and "dimensions" in breakdown
     assert "never holds the text" in tools["save_web_document"].description
-    check = tools["check_report"].description
-    assert "changes nothing" in check
-    for problem in ("not in a built table and not recorded from text", "the figure's scale cannot be read",
-                    'write the scale or "per share" with this figure',
-                    "write the unit with this figure; a unit in a table heading is not read"):
-        assert problem in check
-    assert "a number written with none of those marks is not checked" in check
     assert "confirms every figure" not in INSTRUCTIONS
-    assert "per-share wording" in INSTRUCTIONS
-    assert "the amount has no scale of its own but is joined to a later amount" in check
-    assert "left out of both files" in tools["update_index"].description
-    assert tools["update_index"].input_schema["properties"] == {}
     members = tools["propose_breakdown"].input_schema["properties"]["members"]
     assert members["type"] == "array" and set(members["items"]["properties"]) == {"name", "tags"}
 
@@ -433,11 +385,8 @@ STUB_TOOLS = [
      {**STUB_COMPANY, "name": "region", "members": NORTH_SOUTH, "fiscal_year_from": 2021, "fiscal_year_to": None}),
     ("read_table", {"subject": "MINI", "table": "quarter_results FY2026Q2"},
      {"subject": "MINI", "table": "quarter_results FY2026Q2"}),
-    ("place_tables", {"subject": "MINI", "report": REPORT}, {"subject": "MINI", "report": REPORT}),
-    ("check_report", {"subject": "MINI", "report": REPORT}, {"subject": "MINI", "report": REPORT}),
     ("save_web_document", {**STUB_COMPANY, "url": WEB_ADDRESS, "name": "call"},
      {**STUB_COMPANY, "url": WEB_ADDRESS, "name": "call"}),
-    ("update_index", {}, {}),
     ("compute_projections", {"subject": "MINI", "case": "base", "stage": "proposed", "assumptions": ASSUMPTIONS},
      {"subject": "MINI", "case": "base", "stage": "proposed", "assumptions": ASSUMPTIONS}),
 ]

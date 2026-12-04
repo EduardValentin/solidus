@@ -47,13 +47,9 @@ ROUTES = {
     ("get", "/subjects/{subject}/tables/{table}"),
     ("post", "/subjects/{subject}/companies/{ticker}/breakdowns"),
     ("get", "/subjects/{subject}/report-tables/{table}"),
-    ("post", "/subjects/{subject}/reports/place"),
-    ("post", "/subjects/{subject}/reports/check"),
     ("post", "/subjects/{subject}/companies/{ticker}/web-documents"),
-    ("post", "/index"),
     ("put", "/subjects/{subject}/projections/{case}"),
 }
-REPORT = "tickers/MINI/financials.md"
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
 ASSUMPTIONS = {name: 5 for name in ASSUMPTION_NAMES}
@@ -343,7 +339,7 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
     bodies = [operation["requestBody"]["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]
               for operations in document["paths"].values() for operation in operations.values()
               if "requestBody" in operation]
-    assert len(bodies) == 8
+    assert len(bodies) == 6
     for body in bodies:
         for field, schema in document["components"]["schemas"][body]["properties"].items():
             assert schema.get("description", "").strip(), f"{body}.{field}"
@@ -511,12 +507,6 @@ def test_a_text_figure_for_a_file_that_is_not_a_research_database_matches_the_mc
     assert mcp_call(sqlite_context_mini, "read_data", {"subject": "MINI", "table": "income_statement"}) == NOT_A_DATABASE
 
 
-def write_report(context, prose="Operating margin was 71.3%."):
-    path = context.workspace / REPORT
-    path.write_text(f"# Financials\n\n{prose}\n\n<!-- table: income_statement -->\n\n<!-- end table -->\n")
-    return path
-
-
 def test_a_breakdown_is_proposed_and_matches_the_mcp_tool(collected_mini, collected_client):
     proposal = {"name": "segments", "members": NORTH_SOUTH, "fiscal_year_from": 2025}
     response = collected_client.post(f"{COMPANY}/breakdowns", json=proposal)
@@ -565,28 +555,6 @@ def test_a_report_table_that_cannot_be_built_is_a_400(collected_client, path, er
     assert response.status_code == 400 and response.json()["error"].startswith(error)
 
 
-def test_a_report_is_placed_and_checked_like_the_mcp_tools(sqlite_collected_mini, sqlite_collected_client):
-    path = write_report(sqlite_collected_mini)
-    placed = sqlite_collected_client.post("/subjects/MINI/reports/place", json={"report": REPORT})
-    assert placed.status_code == 200
-    assert placed.json() == {"report": REPORT, "placed": ["income_statement"], "changed": ["income_statement"],
-                             "problems": []}
-    before = path.read_bytes()
-    checked = sqlite_collected_client.post("/subjects/MINI/reports/check", json={"report": REPORT})
-    assert checked.status_code == 200
-    assert checked.json() == {"report": REPORT, "status": "fail", "findings": [
-        {"line": 3, "text": "71.3%", "problem": "not in a built table and not recorded from text"}]}
-    assert checked.json() == mcp_call(sqlite_collected_mini, "check_report", {"subject": "MINI", "report": REPORT})
-    assert path.read_bytes() == before
-
-
-@pytest.mark.parametrize("operation", ["place", "check"])
-def test_a_report_outside_the_tickers_folder_is_a_400(collected_client, operation):
-    response = collected_client.post(f"/subjects/MINI/reports/{operation}", json={"report": "notes/x.md"})
-    assert response.status_code == 400
-    assert response.json() == {"error": "report must lie under tickers/MINI/, not notes/x.md"}
-
-
 def test_a_web_document_is_saved_and_matches_the_mcp_tool(collected_mini, collected_client):
     collected_mini.web.pages[WEB_ADDRESS] = WebPage(WEB_ADDRESS, "text/html", CALL.encode())
     page = {"url": WEB_ADDRESS, "name": "q4-2025-call"}
@@ -603,19 +571,6 @@ def test_a_web_document_that_cannot_be_fetched_is_a_200_refusal(collected_client
                                                               "name": "gone"})
     assert response.status_code == 200
     assert response.json() == {"saved": False, "reason": "the site answered 404", "path": None, "words": 0}
-
-
-def test_the_index_is_rebuilt_and_matches_the_mcp_tool(collected_mini, collected_client):
-    response = collected_client.post("/index")
-    assert response.status_code == 200
-    assert response.json() == {"tickers": ["MINI"], "written": ["tickers.json", "INDEX.md"], "skipped": []}
-    assert mcp_call(collected_mini, "update_index", {}) == {"tickers": ["MINI"], "written": [], "skipped": []}
-
-
-def test_an_index_request_from_another_website_is_a_403_and_writes_nothing(sqlite_collected_mini, sqlite_collected_client):
-    response = sqlite_collected_client.post("/index", headers={"Origin": "https://evil.example"})
-    assert response.status_code == 403
-    assert not (sqlite_collected_mini.workspace / "tickers.json").exists()
 
 
 BUSY = "another operation is writing to this database; try again shortly"
@@ -651,13 +606,8 @@ STUB_ROUTES = [
      {"subject": "MINI", "table": "quarter_results FY2026Q2"}),
     ("get", "/subjects/MINI/report-tables/income_statement", {}, "read_table",
      {"subject": "MINI", "table": "income_statement"}),
-    ("post", "/subjects/MINI/reports/place", {"json": {"report": REPORT}}, "place_tables",
-     {"subject": "MINI", "report": REPORT}),
-    ("post", "/subjects/MINI/reports/check", {"json": {"report": REPORT}}, "check_report",
-     {"subject": "MINI", "report": REPORT}),
     ("post", f"{COMPANY}/web-documents", {"json": {"url": WEB_ADDRESS, "name": "call"}}, "save_web_document",
      {**STUB_COMPANY, "url": WEB_ADDRESS, "name": "call"}),
-    ("post", "/index", {}, "update_index", {}),
     ("put", "/subjects/MINI/projections/base", {"json": {"stage": "proposed", "assumptions": ASSUMPTIONS}},
      "compute_projections",
      {"subject": "MINI", "case": "base", "stage": "proposed", "assumptions": ASSUMPTIONS}),
@@ -727,7 +677,7 @@ def test_calls_run_one_at_a_time(stub_client, operations):
 
     operations.while_running = slowly
     with ThreadPoolExecutor(max_workers=6) as pool:
-        responses = list(pool.map(lambda _: stub_client.post("/index"), range(6)))
+        responses = list(pool.map(lambda _: stub_client.post(f"{COMPANY}/collect"), range(6)))
     assert [response.status_code for response in responses] == [200] * 6
     assert max(overlaps) == 1
 

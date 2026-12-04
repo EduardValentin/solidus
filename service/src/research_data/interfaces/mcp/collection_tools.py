@@ -11,7 +11,6 @@ from research_data.usecases.operations import DEFAULT_ROWS, CollectionOperations
 Subject = Annotated[str, Field(description=descriptions.SUBJECT)]
 Company = Annotated[str, Field(description=descriptions.COMPANY)]
 FiscalYear = Annotated[int, Field(description=descriptions.FISCAL_YEAR)]
-Report = Annotated[str, Field(description=descriptions.REPORT)]
 
 
 def register(server: MCPServer, operations: CollectionOperations) -> None:
@@ -129,14 +128,6 @@ def register(server: MCPServer, operations: CollectionOperations) -> None:
     def read_table(subject: Subject, table: Annotated[str, Field(description=descriptions.REPORT_TABLE)]) -> Result:
         return answer("read_table", lambda: operations.read_table(subject=subject, table=table))
 
-    @described(descriptions.PLACE_TABLES)
-    def place_tables(subject: Subject, report: Report) -> Result:
-        return answer("place_tables", lambda: operations.place_tables(subject=subject, report=report))
-
-    @described(descriptions.CHECK_REPORT)
-    def check_report(subject: Subject, report: Report) -> Result:
-        return answer("check_report", lambda: operations.check_report(subject=subject, report=report))
-
     @described(descriptions.SAVE_WEB_DOCUMENT)
     def save_web_document(
         subject: Subject,
@@ -146,7 +137,3 @@ def register(server: MCPServer, operations: CollectionOperations) -> None:
     ) -> Result:
         return answer("save_web_document", lambda: operations.save_web_document(
             subject=subject, ticker=ticker, url=url, name=name))
-
-    @described(descriptions.UPDATE_INDEX)
-    def update_index() -> Result:
-        return answer("update_index", lambda: operations.update_index())

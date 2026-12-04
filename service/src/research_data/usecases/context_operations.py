@@ -1,10 +1,9 @@
 from research_data.usecases import collect_company as company
 from research_data.usecases import (
-    breakdowns, declarations, documents, index, mappings, prices, projections, read, report_tables, text_figures,
+    breakdowns, declarations, documents, mappings, prices, projections, read, report_tables, text_figures,
     web_documents,
 )
 from research_data.usecases.context import ServiceContext
-
 
 class ContextOperations:
     def __init__(self, context: ServiceContext) -> None:
@@ -69,14 +68,5 @@ class ContextOperations:
     def read_table(self, *, subject: str, table: str) -> dict:
         return report_tables.read_table(self._context, subject=subject, table=table)
 
-    def place_tables(self, *, subject: str, report: str) -> dict:
-        return report_tables.place_tables(self._context, subject=subject, report=report)
-
-    def check_report(self, *, subject: str, report: str) -> dict:
-        return report_tables.check_report(self._context, subject=subject, report=report)
-
     def save_web_document(self, *, subject: str, ticker: str, url: str, name: str) -> dict:
         return web_documents.save_web_document(self._context, subject=subject, ticker=ticker, url=url, name=name)
-
-    def update_index(self) -> dict:
-        return index.update_index(self._context)

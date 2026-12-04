@@ -42,7 +42,3 @@ class DiskWorkspaceFiles:
             return (self._root / path).resolve().relative_to(self._root.resolve()).as_posix()
         except (OSError, ValueError):
             return None
-
-    def files_under(self, folder: str, suffix: str) -> list[str]:
-        root = self._root / folder
-        return sorted(path.relative_to(self._root).as_posix() for path in root.rglob(f"*{suffix}") if path.is_file())

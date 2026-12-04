@@ -8,9 +8,8 @@ from mcp import Client
 from research_data.reports.tables.catalogue import TABLE_NAMES
 from research_data.interfaces.mcp.server import build_server
 from research_data.usecases.context_operations import ContextOperations
-from research_data.usecases.report_tables import (
-    AMBIGUOUS_SCALE, IN_A_STALE_TABLE, NOT_PLACED, OUT_OF_DATE, UNIT_IN_HEADING, UNREADABLE_SCALE, UNSUPPORTED)
 
+RETIRED_WITH_THE_GIT_FLOW = {"place_tables", "check_report", "update_index"}
 REPO = Path(__file__).parents[3]
 SKILLS = REPO / ".agents" / "skills"
 AGENTS = REPO / ".claude" / "agents"
@@ -43,8 +42,6 @@ AGENT_LIKE_NAME = re.compile(r"\b[a-z]+(?:-[a-z]+)*-(?:analyst|collector|reviewe
 TABLE_MARKER = re.compile(r"<!--\s*table:\s*([a-z_]+)")
 TABLE_LISTING = re.compile(r"\bT:\s*`?([a-z_]+)")
 MARKDOWN_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
-QUOTED_IN_INSTRUCTION = re.compile(r"`([^`]+)`|\"([^\"]+)\"")
-FINDINGS = (NOT_PLACED, OUT_OF_DATE, UNSUPPORTED, UNREADABLE_SCALE, AMBIGUOUS_SCALE, UNIT_IN_HEADING, IN_A_STALE_TABLE)
 REFERENCE_MENTION = re.compile(r"\breferences/[\w.-]+\.md\b")
 FULL_PATH_MENTION = re.compile(r"\.agents/skills/[\w./-]+\.md\b")
 RETURNED_LINE_NAME = re.compile(r"`([A-Z][\w ]*:)`")
@@ -209,8 +206,12 @@ def test_the_twelve_agents_exist_and_are_named_after_their_files():
 
 
 def test_every_service_tool_an_agent_lists_exists(context_mini):
-    problems = disallowed_tools(AGENTS, service_tool_names(context_mini))
+    problems = disallowed_tools(AGENTS, service_tool_names(context_mini) | RETIRED_WITH_THE_GIT_FLOW)
     assert not problems, f"tools an agent may not hold: {problems}"
+
+
+def test_the_retired_tools_are_no_longer_offered(context_mini):
+    assert not RETIRED_WITH_THE_GIT_FLOW & service_tool_names(context_mini)
 
 
 def test_no_agent_can_dispatch_another_agent():
@@ -336,15 +337,6 @@ def test_the_claude_skill_links_resolve():
         if not link.is_symlink() or link.resolve() != skill.resolve():
             broken.append(relative(link))
     assert not broken, f"links that are not symlinks to their skill: {broken}"
-
-
-def test_every_finding_of_check_report_has_an_instruction():
-    text = (RESEARCH_SKILL / "references" / "check-findings.md").read_text()
-    quoted = [part.strip() for match in QUOTED_IN_INSTRUCTION.findall(text) for group in match
-              for part in group.split("…") if len(part.strip()) >= 8]
-    singles = [part for part in quoted if " " in part and sum(part in finding for finding in FINDINGS) == 1]
-    uncovered = [finding for finding in FINDINGS if not any(part in finding for part in singles)]
-    assert not uncovered, f"findings without an instruction in check-findings.md: {uncovered}"
 
 
 def test_nothing_refers_to_what_was_removed():

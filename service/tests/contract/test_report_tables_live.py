@@ -2,7 +2,6 @@ import json
 import re
 from dataclasses import replace
 from datetime import date, timedelta
-from pathlib import Path
 
 import pytest
 
@@ -19,8 +18,6 @@ from research_data.usecases.report_tables import (
     PROJECTION_CASE_TABLE,
     QUARTER_TABLE,
     TABLE_NAMES,
-    check_report,
-    place_tables,
     read_table,
 )
 from research_data.usecases.web_documents import save_web_document
@@ -182,18 +179,6 @@ def test_nike_segments_add_up_and_every_table_builds(full_window_context):
     assert cell(income, GROSS_MARGIN, NIKE_FISCAL_2026) == "42.9%"
     cash_flow = read_table(context, subject="NKE", table="cash_flow")["markdown"]
     assert PERCENT.fullmatch(cell(cash_flow, SBC_SHARE, NIKE_FISCAL_2026)), cash_flow
-    segments = read_table(context, subject="NKE", table="revenue_by_segment")["markdown"]
-    brand = max(proposal.values[latest_year].items(), key=lambda member: member[1])[0]
-    prose = (f"Revenue was ${last_cell(income, 'Revenue')} million in fiscal {latest_year}, and "
-             f"{brand} made up {last_cell(segments, f'{brand}, share of total revenue')} of it.")
-    report = Path("tickers/NKE/financials.md")
-    (context.workspace / report).write_text(
-        f"# Financials\n\n{prose}\n\n<!-- table: income_statement -->\n<!-- end table -->\n\n"
-        "<!-- table: revenue_by_segment -->\n<!-- end table -->\n", encoding="utf-8")
-    placed = place_tables(context, subject="NKE", report=report.as_posix())
-    assert placed["placed"] == ["income_statement", "revenue_by_segment"] and placed["problems"] == []
-    assert check_report(context, subject="NKE", report=report.as_posix()) == {
-        "report": report.as_posix(), "status": "pass", "findings": []}
 
 
 @pytest.mark.parametrize("ticker", TEN_COMPANIES)

@@ -41,17 +41,6 @@ def _collected_without_own_tag_facts(context, mini_sec):
     return context
 
 
-def _report_writer(collected):
-    def write(markers: tuple[str, ...] = ("income_statement", "balance_sheet"),
-              name: str = "financials.md", before: str = "# Financials\n") -> str:
-        body = "".join(f"\n<!-- table: {spec} -->\n\n<!-- end table -->\n" for spec in markers)
-        path = f"tickers/MINI/{name}"
-        collected.files.save(path, f"{before}{body}\nClosing words.\n")
-        return path
-
-    return write
-
-
 @pytest.fixture
 def context_with_filings(context_mini) -> ServiceContext:
     return context_mini
@@ -77,10 +66,6 @@ def collected_mini_without_own_tag_facts(context_mini, mini_sec) -> ServiceConte
     return _collected_without_own_tag_facts(context_mini, mini_sec)
 
 
-@pytest.fixture
-def mini_report(collected_mini):
-    return _report_writer(collected_mini)
-
 
 @pytest.fixture
 def sqlite_context_with_filings(sqlite_context_mini) -> ServiceContext:
@@ -105,8 +90,3 @@ def sqlite_collected_mini_with_nonoperating(sqlite_collected_mini) -> ServiceCon
 @pytest.fixture
 def sqlite_collected_mini_without_own_tag_facts(sqlite_context_mini, mini_sec) -> ServiceContext:
     return _collected_without_own_tag_facts(sqlite_context_mini, mini_sec)
-
-
-@pytest.fixture
-def sqlite_mini_report(sqlite_collected_mini):
-    return _report_writer(sqlite_collected_mini)

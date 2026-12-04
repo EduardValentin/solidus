@@ -127,9 +127,6 @@ class InMemoryWorkspaceFiles:
         parts = PurePosixPath(path).parts
         return None if path.startswith("/") or ".." in parts else PurePosixPath(*parts).as_posix()
 
-    def files_under(self, folder: str, suffix: str) -> list[str]:
-        return sorted(path for path in self.files if path.startswith(f"{folder}/") and path.endswith(suffix))
-
 
 def _replaced[T](saved: Sequence[T], wanted: Sequence[T], in_scope: Callable[[T], bool]) -> list[T]:
     carried, fresh = list(wanted[:-1]), list(wanted[-1:])
@@ -487,14 +484,5 @@ class RecordingOperations:
     def read_table(self, *, subject, table):
         return self._call("read_table", subject=subject, table=table)
 
-    def place_tables(self, *, subject, report):
-        return self._call("place_tables", subject=subject, report=report)
-
-    def check_report(self, *, subject, report):
-        return self._call("check_report", subject=subject, report=report)
-
     def save_web_document(self, *, subject, ticker, url, name):
         return self._call("save_web_document", subject=subject, ticker=ticker, url=url, name=name)
-
-    def update_index(self):
-        return self._call("update_index")

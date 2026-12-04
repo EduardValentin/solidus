@@ -94,13 +94,3 @@ def test_a_path_that_leaves_the_workspace_is_not_resolved(tmp_path):
     assert files.resolved("link.md") is None
     assert files.resolved("../outside.md") is None
     assert files.resolved("bad\0name") is None
-
-
-def test_the_files_under_a_folder_are_the_sorted_regular_files_with_the_suffix(tmp_path, files):
-    (tmp_path / "tickers" / "MINI" / "notes").mkdir(parents=True)
-    for name in ("tickers/MINI/b.md", "tickers/MINI/notes/a.md", "tickers/MINI/c.txt", "tickers/other.md"):
-        (tmp_path / name).write_text("x", encoding="utf-8")
-    (tmp_path / "tickers" / "MINI" / "folder.md").mkdir()
-
-    assert files.files_under("tickers/MINI", ".md") == ["tickers/MINI/b.md", "tickers/MINI/notes/a.md"]
-    assert files.files_under("tickers/none", ".md") == []

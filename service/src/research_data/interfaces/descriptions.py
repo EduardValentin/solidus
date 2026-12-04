@@ -3,8 +3,6 @@ from research_data.usecases import breakdowns, declarations, mappings, projectio
 INSTRUCTIONS = (
     "Collects US-listed companies' SEC filings, prices and documents into one database per researched ticker. "
     "The collecting tools return a receipt, never the data; read the data back with read_data. "
-    "A report's tables of figures are written by place_tables, never typed, and check_report checks every "
-    "figure the report writes with a currency sign, a percent sign, a scale or per-share wording. "
     "Calls run one at a time within one running service."
 )
 
@@ -133,14 +131,13 @@ COMPUTE_PROJECTIONS = (
     "replaces the stored one.\n"
     "Returns whether it was accepted, the reasons, the case and stage, the base fiscal year, the price and its "
     "date, and the year-five revenue in US dollars, not millions, earnings per share, share price and yearly return. The stored years are read "
-    "with read_data from projection_years, and the three projection tables show them in a report.\n"
+    "with read_data from projection_years, and read_table builds the three projection tables from them.\n"
     "A refused call stores nothing and names every problem, such as an assumption that is missing, not a number "
     "or out of range, assumptions that give figures of 1e15 or more, a case or stage that does not exist, a subject that has not been collected, or a closing "
     "price, revenue or diluted share count that is missing."
 )
 READ_TABLE = (
-    "Builds one table of figures from the subject's database and returns it as Markdown, exactly as place_tables "
-    "would write it into a report. Use it to see a table before placing it. It changes nothing.\n"
+    "Builds one table of figures from the subject's database and returns it as Markdown. It changes nothing.\n"
     "Amounts are in millions of US dollars, share counts in millions to one decimal, per-share figures in dollars "
     "to the cent and "
     "percentages to one decimal. A line the company does not report reads not reported, and a line the service "
@@ -148,57 +145,6 @@ READ_TABLE = (
     "Returns the table's name and its Markdown.\n"
     "A table that does not exist or that the data cannot fill, such as a breakdown that was never saved or a "
     "quarter that is not stored, returns an error that says why."
-)
-PLACE_TABLES = (
-    "Writes the built tables into a report between its table markers. A marker is a pair of comment lines that a "
-    "reader of the rendered report does not see: <!-- table: income_statement --> on a line of its own where the "
-    "table belongs, and <!-- end table --> on a later line. Write the pair with nothing between them; the service "
-    "fills the space. A marker names its table as read_table does, such as <!-- table: quarter_results FY2026Q2 -->. "
-    "Never type a table of figures by hand.\n"
-    "Only the text between the markers changes; every other byte of the report stays as it was, and a table "
-    "edited by hand is built again.\n"
-    "Returns the tables placed, the tables whose text changed, and problems: a sentence for each marker whose "
-    "table cannot be built. That marker is left as it was and the other tables are still placed.\n"
-    "A report that is not a Markdown file in the subject's folder, or a subject that has not been collected, "
-    "returns an error that says why."
-)
-CHECK_REPORT = (
-    "Checks a report and changes nothing, neither the report nor the database.\n"
-    "Every table marker must hold the table as it would be built now. Every figure the report cites outside its "
-    "tables must equal a figure in a built table placed in one of the subject's reports, or a figure recorded with "
-    "record_text_figure, once rounded to the precision the report writes. A table placed in a report supports a "
-    "figure only while it matches the table as built now; a table that is out of date in any report supports "
-    "nothing until place_tables is run on that report. A cited figure is a number written with "
-    "a currency sign, a percent sign, a scale such as million or billion, or per share; a number written with "
-    "none of those marks is not checked, so every amount in a sentence or in a table of your own carries its own "
-    "unit.\n"
-    "How to write a figure so that it can be checked: write the scale with every amount, such as $46.4 billion. "
-    "A number never takes its scale from a neighbour, so write $1.5 billion to $2.0 billion, not $1.5 to $2.0 "
-    "billion. Write per-share amounts to the cent, such as $2.10 per share; a dollar amount with no scale is "
-    "compared with per-share figures only when it is written to the cent in a sentence about per-share amounts, "
-    "such as one that names EPS or a dividend. Figures are read across wrapped lines, so a number at the end of a "
-    "line takes its percent sign or scale from the start of the next.\n"
-    "Returns the status, pass or fail, and the findings, each with the line number, the text and the problem. A "
-    "marker's problem is that the table is not placed or is out of date (run place_tables), or why it cannot be "
-    "built. A cited figure's problem is one of these:\n"
-    f"- {report_tables.UNSUPPORTED}: the figure matches nothing; correct it, place the table that holds it, or "
-    "record it from its document with record_text_figure. A dollar amount with no scale is compared with "
-    "per-share figures only when it is written to the cent in a sentence about per-share amounts, so write a "
-    "per-share amount as $2.10 per share.\n"
-    f"- {report_tables.UNREADABLE_SCALE}: the word after the amount is not a scale the service reads; write "
-    "thousand, million, billion or trillion in full.\n"
-    f"- {report_tables.AMBIGUOUS_SCALE}: the amount has no scale of its own but is joined to a later amount "
-    "that has one, as $1.5 is in $1.5 to $2.0 billion; write its own scale, as in $1.5 billion to $2.0 billion, or "
-    "per share after it.\n"
-    f"- {report_tables.IN_A_STALE_TABLE.format(spec='<table>', report='<report>')}: the figure matches nothing "
-    "current, but the named table, placed in the named report, would hold it once that report's tables are placed "
-    "again.\n"
-    f"- {report_tables.UNIT_IN_HEADING}: a cell of a table you wrote holds only a number while the table's "
-    "header row, the row's label or a bracket in the line just above the table names a unit, such as ($ millions); "
-    "write the unit in the cell, as in $46,398 million. A pasted copy of a built table is reported this way: place "
-    "a built table with its marker, never copy it.\n"
-    "A report that is not a Markdown file in the subject's folder, or a subject that has not been collected, "
-    "returns an error that says why."
 )
 SAVE_WEB_DOCUMENT = (
     "Fetches one web page or PDF, such as a call transcript or a results presentation on a company's investor "
@@ -213,16 +159,6 @@ SAVE_WEB_DOCUMENT = (
     "and the reason, such as a subject that has not been collected, a page that cannot be reached, an address on "
     "this machine or a private network, a page that is neither text nor a PDF, or one that holds almost no text; "
     "nothing is saved."
-)
-UPDATE_INDEX = (
-    "Rebuilds tickers.json and INDEX.md at the top of the repository from the databases under tickers/. Each "
-    "entry has the company, its SEC identifier, the latest period collected, the date collected, the peers and "
-    "the reports present.\n"
-    "A ticker folder with no database is left out of both files, so an entry written by hand or by another tool "
-    "is removed.\n"
-    "A file is written only when its contents change.\n"
-    "Returns the tickers listed, the files written, and the tickers skipped because their database could not be "
-    "read."
 )
 READ_DATA = (
     "Reads stored rows from one table of the subject's database, optionally narrowed to one company and to column "
@@ -372,10 +308,6 @@ PROJECTION_ASSUMPTIONS_SCHEMA = {
     "required": list(projections.ASSUMPTION_NAMES),
     "additionalProperties": False,
 }
-REPORT = (
-    "The report's path from the top of the repository, such as tickers/NKE/financials.md: a Markdown file in the "
-    "subject's folder, outside its .raw folder."
-)
 WEB_ADDRESS = "The page's full web address, starting with https:// or http://."
 WEB_DOCUMENT_NAME = (
     "A short name for the saved file, of letters, digits, dots and dashes, such as q4-fy2026-call. "

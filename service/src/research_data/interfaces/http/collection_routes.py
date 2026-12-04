@@ -10,7 +10,6 @@ from research_data.interfaces.http.answers import Result, answer, read
 from research_data.usecases.operations import DEFAULT_ROWS, CollectionOperations
 
 COMPANY_PATH = "/subjects/{subject}/companies/{ticker}"
-REPORTS_PATH = "/subjects/{subject}/reports"
 PAGING_PARAMETERS = {"ticker", "limit", "offset"}
 
 Subject = Annotated[str, Path(description=descriptions.SUBJECT)]
@@ -53,10 +52,6 @@ class ProjectionProposal(BaseModel):
     stage: str = Field(description=descriptions.PROJECTION_STAGE)
     assumptions: Annotated[Any, WithJsonSchema(descriptions.PROJECTION_ASSUMPTIONS_SCHEMA)] = Field(
         description=descriptions.PROJECTION_ASSUMPTIONS)
-
-
-class ReportFile(BaseModel):
-    report: str = Field(description=descriptions.REPORT)
 
 
 class WebDocument(BaseModel):
@@ -150,21 +145,9 @@ def build_router(operations: CollectionOperations) -> APIRouter:
         spec = table if argument is None else f"{table} {argument}"
         return answer("read_table", lambda: operations.read_table(subject=subject, table=spec))
 
-    @router.post(f"{REPORTS_PATH}/place", **_described(descriptions.PLACE_TABLES))
-    def place_tables(subject: Subject, body: ReportFile) -> Result:
-        return answer("place_tables", lambda: operations.place_tables(subject=subject, report=body.report))
-
-    @router.post(f"{REPORTS_PATH}/check", **_described(descriptions.CHECK_REPORT))
-    def check_report(subject: Subject, body: ReportFile) -> Result:
-        return answer("check_report", lambda: operations.check_report(subject=subject, report=body.report))
-
     @router.post(f"{COMPANY_PATH}/web-documents", **_described(descriptions.SAVE_WEB_DOCUMENT))
     def save_web_document(subject: Subject, ticker: Company, page: WebDocument) -> Result:
         return answer("save_web_document", lambda: operations.save_web_document(
             subject=subject, ticker=ticker, **page.model_dump()))
-
-    @router.post("/index", **_described(descriptions.UPDATE_INDEX))
-    def update_index() -> Result:
-        return answer("update_index", lambda: operations.update_index())
 
     return router
