@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 
-from disk_context import DiskContext, disk_context
 from fakes import FakePriceSource, FakeSecSource, FakeWebSource, InMemoryStorage, InMemoryWorkspaceFiles
 from research_data.aggregate.annual import AnnualFacts
 from research_data.aggregate.annual_values import AnnualValues
@@ -187,9 +186,6 @@ def _context(sec_fixtures: Path, years: int) -> ServiceContext:
                           storage, storage, years, lambda: COLLECTED_AT)
 
 
-def _sqlite_context(tmp_path: Path, sec_fixtures: Path, years: int) -> DiskContext:
-    return disk_context(tmp_path / "workspace", _context(sec_fixtures, years))
-
 
 @pytest.fixture
 def mini_sec(tmp_path) -> Path:
@@ -236,24 +232,3 @@ def projectable_mini(priced_mini) -> ServiceContext:
             if (row.metric, row.period_type, row.fiscal_year) == ("eps", "FY", latest) else row
             for row in store.metrics("MINI")])
     return priced_mini
-
-
-@pytest.fixture
-def sqlite_context_mini(tmp_path, mini_sec) -> DiskContext:
-    return _sqlite_context(tmp_path, mini_sec, years=10)
-
-
-@pytest.fixture
-def sqlite_context_nike(tmp_path) -> DiskContext:
-    return _sqlite_context(tmp_path, FIXTURES / "sec" / "nke-fy2026", years=1)
-
-
-@pytest.fixture
-def sqlite_collected_mini(sqlite_context_mini) -> DiskContext:
-    collect_company(sqlite_context_mini, subject="MINI", ticker="MINI")
-    return sqlite_context_mini
-
-
-@pytest.fixture
-def short_lock_timeout(monkeypatch):
-    monkeypatch.setattr("research_data.store.sqlite_store.LOCK_TIMEOUT_SECONDS", 0.01)

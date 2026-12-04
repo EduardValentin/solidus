@@ -47,6 +47,11 @@ def store(tmp_path):
     return SqliteStore(tmp_path / "NKE.sqlite")
 
 
+@pytest.fixture
+def short_lock_timeout(monkeypatch):
+    monkeypatch.setattr("research_data.store.sqlite_store.LOCK_TIMEOUT_SECONDS", 0.01)
+
+
 def fy_value(line_item, fiscal_year, value, status="resolved"):
     return LineItemValue(line_item, "FY", fiscal_year, None, date(fiscal_year, 5, 31), value, status, None, "")
 

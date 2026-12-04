@@ -64,29 +64,3 @@ def collected_mini_with_nonoperating(collected_mini) -> ServiceContext:
 @pytest.fixture
 def collected_mini_without_own_tag_facts(context_mini, mini_sec) -> ServiceContext:
     return _collected_without_own_tag_facts(context_mini, mini_sec)
-
-
-
-@pytest.fixture
-def sqlite_context_with_filings(sqlite_context_mini) -> ServiceContext:
-    return sqlite_context_mini
-
-
-@pytest.fixture
-def sqlite_context_without_proxy(sqlite_context_mini, mini_sec) -> ServiceContext:
-    return _without_proxy(sqlite_context_mini, mini_sec)
-
-
-@pytest.fixture
-def sqlite_context_with_broken_form4(sqlite_context_mini, mini_sec) -> ServiceContext:
-    return _with_broken_form4(sqlite_context_mini, mini_sec)
-
-
-@pytest.fixture
-def sqlite_collected_mini_with_nonoperating(sqlite_collected_mini) -> ServiceContext:
-    return _collected_with_nonoperating(sqlite_collected_mini)
-
-
-@pytest.fixture
-def sqlite_collected_mini_without_own_tag_facts(sqlite_context_mini, mini_sec) -> ServiceContext:
-    return _collected_without_own_tag_facts(sqlite_context_mini, mini_sec)

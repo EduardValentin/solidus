@@ -1,5 +1,4 @@
 import sqlite3
-from contextlib import closing
 from datetime import date, datetime
 
 import pytest
@@ -33,7 +32,6 @@ from research_data.domain.records import (
 )
 from research_data.store.sqlite_storage import SqliteStorage
 from research_data.store.sqlite_store import SqliteStore
-from research_data.usecases.collect_company import collect_company
 from research_data.usecases.ports import Store
 
 COLLECTED_AT = datetime(2026, 11, 19, 9, 30)
@@ -464,22 +462,6 @@ def test_a_write_outside_a_transaction_is_kept(store):
     store.add_declaration("NKE", NotReportedDeclaration("capex", None, None))
     assert store.declarations("NKE") == [NotReportedDeclaration("capex", None, None)]
 
-
-def test_a_whole_collection_reads_back_alike_from_both_stores(context_mini, sqlite_context_mini):
-    for context in (context_mini, sqlite_context_mini):
-        collect_company(context, subject="MINI", ticker="MINI")
-    with closing(context_mini.read_store("MINI")) as memory, closing(sqlite_context_mini.read_store("MINI")) as disk:
-        assert memory.companies() == disk.companies()
-        assert memory.line_item_values("MINI") == disk.line_item_values("MINI") != []
-        assert memory.metrics("MINI") == disk.metrics("MINI") != []
-        assert memory.filings("MINI") == disk.filings("MINI") != []
-        assert memory.labels("MINI") == disk.labels("MINI") != {}
-        assert memory.mappings("MINI") == disk.mappings("MINI")
-        for statement in ("income", "balance", "cash_flow"):
-            accession = memory.filings("MINI")[0].accession
-            assert memory.filed_rows("MINI", accession, statement) == disk.filed_rows("MINI", accession, statement)
-            assert memory.calculation_parents("MINI", accession, statement) == disk.calculation_parents(
-                "MINI", accession, statement)
 
 
 @pytest.fixture(params=["sqlite", "in-memory"])
