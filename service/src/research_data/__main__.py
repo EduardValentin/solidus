@@ -2,10 +2,10 @@ import logging
 import sys
 
 from research_data.config import ConfigError, api_host
-from research_data.runtime import build_operations
+from research_data.runtime import build_operations, migrate_database
 from research_data.usecases.operations import CollectionOperations
 
-MODES = ("mcp", "api")
+MODES = ("mcp", "api", "migrate")
 API_PORT = 8321
 
 
@@ -15,7 +15,22 @@ def main(argv: list[str]) -> int:
         return 2
     if argv[0] == "mcp":
         return _serve_mcp()
+    if argv[0] == "migrate":
+        return _migrate()
     return _serve_api()
+
+
+def _migrate() -> int:
+    try:
+        names = migrate_database()
+    except ConfigError as error:
+        print(f"research-data cannot start: {error}", file=sys.stderr)
+        return 2
+    for name in names:
+        print(f"applied {name}")
+    if not names:
+        print("nothing to apply")
+    return 0
 
 
 def _serve_mcp() -> int:

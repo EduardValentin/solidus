@@ -7,6 +7,8 @@ from research_data.fetch.sec_http import SecHttp
 from research_data.fetch.sec_source import HttpSecSource
 from research_data.fetch.web_source import HttpWebSource
 from research_data.fetch.workspace_files import DiskWorkspaceFiles
+from research_data.store.postgres.connection import connect
+from research_data.store.postgres.migrate import migrate
 from research_data.store.sqlite_storage import SqliteStorage
 from research_data.usecases.context import ServiceContext
 from research_data.usecases.context_operations import ContextOperations
@@ -30,3 +32,8 @@ def build_context() -> ServiceContext:
 
 def build_operations() -> CollectionOperations:
     return ContextOperations(build_context())
+
+
+def migrate_database() -> list[str]:
+    with connect(config.database_url()) as connection:
+        return migrate(connection)

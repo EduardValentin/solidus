@@ -40,3 +40,14 @@ def test_the_api_binds_to_localhost_by_default(monkeypatch):
 def test_research_api_host_overrides_the_api_address(monkeypatch):
     monkeypatch.setenv("RESEARCH_API_HOST", "0.0.0.0")
     assert config.api_host() == "0.0.0.0"
+
+
+def test_an_unset_database_address_is_refused(monkeypatch):
+    monkeypatch.delenv("RESEARCH_DATABASE_URL", raising=False)
+    with pytest.raises(config.ConfigError, match="RESEARCH_DATABASE_URL"):
+        config.database_url()
+
+
+def test_the_database_address_is_read_from_the_environment(monkeypatch):
+    monkeypatch.setenv("RESEARCH_DATABASE_URL", "postgresql://a@b/c")
+    assert config.database_url() == "postgresql://a@b/c"

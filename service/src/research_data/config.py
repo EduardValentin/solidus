@@ -26,6 +26,13 @@ def api_host() -> str:
     return os.environ.get("RESEARCH_API_HOST") or "127.0.0.1"
 
 
+def database_url() -> str:
+    value = os.environ.get("RESEARCH_DATABASE_URL", "").strip()
+    if not value:
+        raise ConfigError("RESEARCH_DATABASE_URL must be set, such as postgresql://research:research@localhost:5432/research")
+    return value
+
+
 def workspace_root() -> Path:
     return Path(os.environ.get("RESEARCH_WORKSPACE") or Path.cwd())
 
