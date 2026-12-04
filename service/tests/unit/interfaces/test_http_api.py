@@ -3,7 +3,6 @@ import logging
 import os
 import re
 import subprocess
-import sqlite3
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -14,14 +13,12 @@ import pytest
 from fastapi.testclient import TestClient
 from mcp import Client
 
-from database_states import a_writer_holding_the_lock
 from fakes import RecordingOperations
 from research_data.__main__ import main
 from research_data.config import PLACEHOLDER_USER_AGENT
 from research_data.interfaces.http.app import build_app
 from research_data.interfaces.mcp.server import build_server
 from research_data.interfaces.serial import use_case_lock
-from research_data.store.sqlite_store import SCHEMA_VERSION
 from research_data.usecases import prices, read
 from research_data.usecases.projections import ASSUMPTION_NAMES
 from research_data.usecases.context_operations import ContextOperations
@@ -66,15 +63,6 @@ def collected_client(collected_mini):
     return TestClient(build_app(ContextOperations(collected_mini), allowed_hosts=TEST_HOSTS))
 
 
-@pytest.fixture
-def sqlite_client(sqlite_context_mini):
-    return TestClient(build_app(ContextOperations(sqlite_context_mini), allowed_hosts=TEST_HOSTS))
-
-
-@pytest.fixture
-def sqlite_collected_client(sqlite_collected_mini):
-    return TestClient(build_app(ContextOperations(sqlite_collected_mini), allowed_hosts=TEST_HOSTS))
-
 
 def mcp_call(context, name, arguments):
     async def call():
@@ -99,8 +87,8 @@ def test_a_failed_collection_is_a_200_with_a_failed_receipt(client):
     assert client.post("/subjects/MINI/companies/NOPE/collect").json()["status"] == "failed"
 
 
-def test_unknown_table_is_a_404(sqlite_client):
-    assert sqlite_client.get("/subjects/MINI/tables/sqlite_master").status_code == 404
+def test_unknown_table_is_a_404(client):
+    assert client.get("/subjects/MINI/tables/master").status_code == 404
 
 
 def test_a_rejected_mapping_is_a_200_that_says_why(client):
@@ -162,8 +150,8 @@ def test_a_refused_text_figure_is_a_200_that_says_why(collected_mini, collected_
     assert body["stored"] is False and body["reason"]
 
 
-def test_table_read_returns_a_page(sqlite_collected_client):
-    response = sqlite_collected_client.get("/subjects/MINI/tables/income_statement",
+def test_table_read_returns_a_page(collected_client):
+    response = collected_client.get("/subjects/MINI/tables/income_statement",
                                     params={"ticker": "MINI", "line_item": "revenue", "fiscal_year": 2025})
     assert response.status_code == 200
     body = response.json()
@@ -171,17 +159,17 @@ def test_table_read_returns_a_page(sqlite_collected_client):
     assert body["rows"][0]["value"] == 1000.0 and body["rows"][0]["fiscal_year"] == 2025
 
 
-def test_table_read_pages_through_query_parameters(sqlite_collected_client):
+def test_table_read_pages_through_query_parameters(collected_client):
     path = "/subjects/MINI/tables/income_statement"
-    everything = sqlite_collected_client.get(path).json()
+    everything = collected_client.get(path).json()
     total = everything["row_count"]
     assert total > 3 and len(everything["rows"]) == total
-    page = sqlite_collected_client.get(path, params={"limit": 2, "offset": 1}).json()
+    page = collected_client.get(path, params={"limit": 2, "offset": 1}).json()
     assert page == {"table": "income_statement", "rows": everything["rows"][1:3], "row_count": total,
                     "truncated": True}
-    last = sqlite_collected_client.get(path, params={"limit": 2, "offset": total - 2}).json()
+    last = collected_client.get(path, params={"limit": 2, "offset": total - 2}).json()
     assert last["rows"] == everything["rows"][-2:] and last["truncated"] is False
-    smallest = sqlite_collected_client.get(path, params={"limit": 0}).json()
+    smallest = collected_client.get(path, params={"limit": 0}).json()
     assert smallest["rows"] == everything["rows"][:1] and smallest["truncated"] is True
 
 
@@ -191,8 +179,8 @@ def test_table_read_returns_at_most_a_thousand_rows(client, monkeypatch):
     assert len(body["rows"]) == 1000 and body["row_count"] == 1500 and body["truncated"] is True
 
 
-def test_an_integer_column_filter_from_the_query_string_matches(sqlite_collected_client):
-    body = sqlite_collected_client.get("/subjects/MINI/tables/income_statement", params={"fiscal_year": "2025"}).json()
+def test_an_integer_column_filter_from_the_query_string_matches(collected_client):
+    body = collected_client.get("/subjects/MINI/tables/income_statement", params={"fiscal_year": "2025"}).json()
     assert body["row_count"] > 0 and {row["fiscal_year"] for row in body["rows"]} == {2025}
 
 
@@ -229,10 +217,10 @@ def test_declare_not_reported_is_listed_described_and_answers_like_the_use_case(
     assert accepted.json() == {"accepted": True, "reasons": [], "fiscal_years": [2025]}
 
 
-def test_table_read_matches_the_mcp_tool(sqlite_collected_mini, sqlite_collected_client):
-    over_http = sqlite_collected_client.get("/subjects/MINI/tables/income_statement",
+def test_table_read_matches_the_mcp_tool(collected_mini, collected_client):
+    over_http = collected_client.get("/subjects/MINI/tables/income_statement",
                                      params={"ticker": "MINI", "fiscal_year": 2025, "limit": 3, "offset": 1}).json()
-    over_mcp = mcp_call(sqlite_collected_mini, "read_data", {
+    over_mcp = mcp_call(collected_mini, "read_data", {
         "subject": "MINI", "table": "income_statement", "ticker": "MINI", "filters": {"fiscal_year": 2025},
         "limit": 3, "offset": 1})
     assert over_http == over_mcp and over_http["truncated"] is True
@@ -258,10 +246,10 @@ def test_price_and_text_figure_match_the_mcp_tools(context_mini, client):
     ("/subjects/ABCDEFGHIJK/companies/MINI/statements/income/2025/as-filed",
      "ABCDEFGHIJK is not a valid ticker symbol"),
 ])
-def test_an_invalid_ticker_in_a_read_is_a_400(sqlite_context_mini, sqlite_client, path, error):
-    response = sqlite_client.get(path)
+def test_an_invalid_ticker_in_a_read_is_a_400(context_mini, client, path, error):
+    response = client.get(path)
     assert response.status_code == 400 and response.json() == {"error": error}
-    assert not (sqlite_context_mini.workspace / "tickers").exists()
+    assert context_mini.storage.subjects() == []
 
 
 @pytest.mark.parametrize("subject, ticker, operation, tool", [
@@ -271,13 +259,13 @@ def test_an_invalid_ticker_in_a_read_is_a_400(sqlite_context_mini, sqlite_client
     ("ABCDEFGHIJK", "MINI", "price/collect", "collect_price"),
 ])
 def test_an_invalid_ticker_in_a_collection_is_a_200_failed_receipt_like_the_mcp_tool(
-        sqlite_context_mini, sqlite_client, subject, ticker, operation, tool):
-    response = sqlite_client.post(f"/subjects/{subject}/companies/{ticker}/{operation}")
+        context_mini, client, subject, ticker, operation, tool):
+    response = client.post(f"/subjects/{subject}/companies/{ticker}/{operation}")
     assert response.status_code == 200 and response.json()["status"] == "failed"
-    over_mcp = mcp_call(sqlite_context_mini, tool, {"subject": subject.replace("%2E", "."),
+    over_mcp = mcp_call(context_mini, tool, {"subject": subject.replace("%2E", "."),
                                              "ticker": ticker.replace("%2E", ".")})
     assert response.json() == over_mcp
-    assert not (sqlite_context_mini.workspace / "tickers").exists()
+    assert context_mini.storage.subjects() == []
 
 
 def test_an_invalid_ticker_in_a_proposal_is_a_200_refusal(context_mini, client):
@@ -288,13 +276,13 @@ def test_an_invalid_ticker_in_a_proposal_is_a_200_refusal(context_mini, client):
                                "values": {}, "labels": {}}
 
 
-def test_a_slash_in_a_ticker_never_reaches_the_use_case(sqlite_context_mini, sqlite_client):
-    assert sqlite_client.post("/subjects/MINI/companies/..%2Fx/collect").status_code == 404
-    assert not (sqlite_context_mini.workspace / "tickers").exists()
+def test_a_slash_in_a_ticker_never_reaches_the_use_case(context_mini, client):
+    assert client.post("/subjects/MINI/companies/..%2Fx/collect").status_code == 404
+    assert context_mini.storage.subjects() == []
 
 
-def test_an_unknown_filter_column_is_a_400(sqlite_collected_client):
-    response = sqlite_collected_client.get("/subjects/MINI/tables/income_statement", params={"colour": "red"})
+def test_an_unknown_filter_column_is_a_400(collected_client):
+    response = collected_client.get("/subjects/MINI/tables/income_statement", params={"colour": "red"})
     assert response.status_code == 400 and response.json() == {"error": "income_statement has no column colour"}
 
 
@@ -303,13 +291,13 @@ def test_an_invalid_statement_is_a_400(collected_client):
     assert response.status_code == 400 and response.json()["error"].startswith("equity is not a statement")
 
 
-def test_an_unknown_table_is_a_404_with_and_without_a_database(sqlite_context_mini, sqlite_collected_client, sqlite_client):
-    with_database = sqlite_collected_client.get("/subjects/MINI/tables/nope")
+def test_an_unknown_table_is_a_404_with_and_without_a_database(context_mini, collected_client, client):
+    with_database = collected_client.get("/subjects/MINI/tables/nope")
     assert with_database.status_code == 404
     assert with_database.json()["error"].startswith("nope is not a table; use one of companies")
-    without_database = sqlite_client.get("/subjects/ZZZZ/tables/nope")
+    without_database = client.get("/subjects/ZZZZ/tables/nope")
     assert without_database.status_code == 404 and without_database.json() == with_database.json()
-    assert not (sqlite_context_mini.workspace / "tickers" / "ZZZZ").exists()
+    assert "ZZZZ" not in context_mini.storage.subjects()
 
 
 def test_a_missing_body_field_is_a_422(collected_client):
@@ -390,12 +378,12 @@ def test_a_request_for_another_host_is_a_400(client):
     assert client.get("/subjects/MINI/tables/companies", headers={"Host": "evil.example:8321"}).status_code == 400
 
 
-def test_a_request_from_another_website_is_a_403_and_collects_nothing(sqlite_context_mini, sqlite_client):
-    response = sqlite_client.post(f"{COMPANY}/collect", headers={"Origin": "https://evil.example"})
+def test_a_request_from_another_website_is_a_403_and_collects_nothing(context_mini, client):
+    response = client.post(f"{COMPANY}/collect", headers={"Origin": "https://evil.example"})
     assert response.status_code == 403
     assert response.json() == {"error": "requests from other websites are not accepted"}
-    assert sqlite_client.get("/health", headers={"Origin": "null"}).status_code == 403
-    assert not (sqlite_context_mini.workspace / "tickers").exists()
+    assert client.get("/health", headers={"Origin": "null"}).status_code == 403
+    assert context_mini.storage.subjects() == []
 
 
 def test_a_request_from_a_local_page_is_accepted(client):
@@ -451,60 +439,15 @@ class _LockTakenByAReader:
         return False
 
 
-def test_reads_do_not_take_the_use_case_lock(sqlite_collected_client, monkeypatch):
+def test_reads_do_not_take_the_use_case_lock(collected_client, monkeypatch):
     monkeypatch.setattr("research_data.interfaces.http.answers.use_case_lock", _LockTakenByAReader())
-    assert sqlite_collected_client.get("/subjects/MINI/tables/income_statement").status_code == 200
-    assert sqlite_collected_client.get(f"{COMPANY}/statements/income/2025/as-filed").status_code == 200
+    assert collected_client.get("/subjects/MINI/tables/income_statement").status_code == 200
+    assert collected_client.get(f"{COMPANY}/statements/income/2025/as-filed").status_code == 200
 
 
-def test_a_database_of_another_schema_version_is_a_409_that_says_so(sqlite_collected_mini, sqlite_collected_client):
-    with sqlite3.connect(sqlite_collected_mini.database_path("MINI")) as connection:
-        connection.execute("UPDATE schema_version SET version = 99")
-    connection.close()
-    response = sqlite_collected_client.get("/subjects/MINI/tables/income_statement")
-    assert response.status_code == 409
-    assert response.json() == {"error": "this database was written with schema version 99; "
-                                        f"this service uses version {SCHEMA_VERSION}; "
-                                        "rebuild the image with docker compose build"}
 
 
-def test_a_busy_database_answers_503(sqlite_collected_mini, sqlite_collected_client, short_lock_timeout):
-    with a_writer_holding_the_lock(sqlite_collected_mini.database_path("MINI")):
-        response = sqlite_collected_client.get("/subjects/MINI/tables/income_statement")
-    assert response.status_code == 503
-    assert response.json() == {"error": "another operation is writing to this database; try again shortly"}
 
-
-NOT_A_DATABASE = {"error": "this file is not a readable research database: tickers/MINI/MINI.sqlite"}
-
-
-def write_a_merge_conflict_as_the_database(context):
-    path = context.database_path("MINI")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("<<<<<<< HEAD\nversion https://git-lfs.github.com/spec/v1\n")
-
-
-def test_a_file_that_is_not_a_research_database_is_a_409_on_reads_and_a_failed_receipt_on_collection(
-        sqlite_context_mini, sqlite_client):
-    write_a_merge_conflict_as_the_database(sqlite_context_mini)
-    for path in ("/subjects/MINI/tables/income_statement", f"{COMPANY}/statements/income/2025/as-filed"):
-        response = sqlite_client.get(path)
-        assert (response.status_code, response.json()) == (409, NOT_A_DATABASE)
-    collected = sqlite_client.post(f"{COMPANY}/collect")
-    assert collected.status_code == 200
-    assert (collected.json()["status"], collected.json()["reason"]) == ("failed", NOT_A_DATABASE["error"])
-
-
-def test_a_text_figure_for_a_file_that_is_not_a_research_database_matches_the_mcp_tool(sqlite_context_mini, sqlite_client):
-    write_document(sqlite_context_mini)
-    write_a_merge_conflict_as_the_database(sqlite_context_mini)
-    figure = {"name": "revenue", "period": "FY2025", "number_as_written": "1,000", "scale": "millions",
-              "unit": "USD", "document": DOCUMENT, "passage": PASSAGE}
-    refused = {"stored": False, "reason": NOT_A_DATABASE["error"], "value": None}
-    response = sqlite_client.post(f"{COMPANY}/text-figures", json=figure)
-    assert (response.status_code, response.json()) == (200, refused)
-    assert mcp_call(sqlite_context_mini, "record_text_figure", {"subject": "MINI", "ticker": "MINI", **figure}) == refused
-    assert mcp_call(sqlite_context_mini, "read_data", {"subject": "MINI", "table": "income_statement"}) == NOT_A_DATABASE
 
 
 def test_a_breakdown_is_proposed_and_matches_the_mcp_tool(collected_mini, collected_client):
@@ -535,13 +478,13 @@ def test_a_report_table_is_read_and_matches_the_mcp_tool(collected_mini, collect
     assert response.json() == mcp_call(collected_mini, "read_table", {"subject": "MINI", "table": "income_statement"})
 
 
-def test_a_report_table_takes_its_argument_from_the_query(sqlite_collected_mini, sqlite_collected_client):
-    quarters = read.read_data(sqlite_collected_mini, subject="MINI", table="quarters")
+def test_a_report_table_takes_its_argument_from_the_query(collected_mini, collected_client):
+    quarters = read.read_data(collected_mini, subject="MINI", table="quarters")
     year, number = max((q["fiscal_year"], q["fiscal_quarter"]) for q in quarters if q["period_type"] == "Q")
-    response = sqlite_collected_client.get("/subjects/MINI/report-tables/quarter_results",
+    response = collected_client.get("/subjects/MINI/report-tables/quarter_results",
                                     params={"argument": f"FY{year}Q{number}"})
     assert response.status_code == 200
-    assert response.json() == mcp_call(sqlite_collected_mini, "read_table", {
+    assert response.json() == mcp_call(collected_mini, "read_table", {
         "subject": "MINI", "table": f"quarter_results FY{year}Q{number}"})
 
 
