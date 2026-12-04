@@ -1,17 +1,14 @@
-# Layout: <fixtures>/{company_tickers,submissions,company_facts}.json and <fixtures>/<accession>/<file>; any file may be stored gzipped as <name>.gz.
 import copy
-import gzip
-import json
 import sqlite3
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import NamedTuple
-from pathlib import Path, PurePosixPath
 
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import (
+    PROJECTION_CASES,
     Breakdown,
     BreakdownFigure,
     CheckResult,
@@ -26,7 +23,6 @@ from research_data.domain.records import (
     MetricValue,
     NotReportedDeclaration,
     PriceQuote,
-    PROJECTION_CASES,
     ProjectionCase,
     SavedDocument,
     SegmentFigure,
@@ -34,98 +30,7 @@ from research_data.domain.records import (
     TextFigure,
 )
 from research_data.domain.tickers import ticker_symbol
-from research_data.usecases.ports import SecUnavailable, Store, WebPage, WebUnavailable
-
-
-class FakeSecSource:
-    def __init__(self, fixtures: Path) -> None:
-        self.fixtures = fixtures
-        self.fail_on: set[str] = set()
-
-    def company_tickers(self) -> dict:
-        return json.loads(self._read(self.fixtures, "company_tickers.json"))
-
-    def submissions(self, cik: str) -> dict:
-        return json.loads(self._read(self.fixtures, "submissions.json"))
-
-    def submissions_page(self, name: str) -> dict:
-        return json.loads(self._read(self.fixtures, name))
-
-    def company_facts(self, cik: str) -> dict:
-        return json.loads(self._read(self.fixtures, "company_facts.json"))
-
-    def filing_index(self, cik: str, accession: str) -> dict:
-        return json.loads(self._read(self.fixtures / accession, "index.json"))
-
-    def filing_file(self, cik: str, accession: str, name: str) -> bytes:
-        return self._read(self.fixtures / accession, name)
-
-    def _read(self, folder: Path, name: str) -> bytes:
-        if name in self.fail_on:
-            raise SecUnavailable(503, name)
-        if (folder / name).exists():
-            return (folder / name).read_bytes()
-        if (folder / f"{name}.gz").exists():
-            return gzip.decompress((folder / f"{name}.gz").read_bytes())
-        raise SecUnavailable(404, name)
-
-
-def edit_recent_filings(fixtures: Path, *, drop: tuple[str, ...] = (), add: tuple[dict, ...] = ()) -> None:
-    path = fixtures / "submissions.json"
-    submissions = json.loads(path.read_text())
-    recent = submissions["filings"]["recent"]
-    kept = [i for i, accession in enumerate(recent["accessionNumber"]) if accession not in drop]
-    for column, values in recent.items():
-        recent[column] = [values[i] for i in kept] + [filing[column] for filing in add]
-    path.write_text(json.dumps(submissions))
-
-
-class FakePriceSource:
-    def __init__(self, close: float = 100.0, as_of: date = date(2026, 11, 18),
-                 splits: tuple[Split, ...] = ()) -> None:
-        self._quote = PriceQuote(as_of, close, "fake")
-        self._splits = list(splits)
-
-    def latest_close(self, ticker: str) -> PriceQuote:
-        return self._quote
-
-    def splits(self, ticker: str) -> list[Split]:
-        return list(self._splits)
-
-
-class FakeWebSource:
-    def __init__(self) -> None:
-        self.pages: dict[str, WebPage] = {}
-
-    def fetch(self, url: str) -> WebPage:
-        if url not in self.pages:
-            raise WebUnavailable("the site answered 404")
-        return self.pages[url]
-
-
-class InMemoryWorkspaceFiles:
-    def __init__(self, fail_on_save: int | None = None) -> None:
-        self.files: dict[str, bytes] = {}
-        self.fail_on_save = fail_on_save
-        self.saves = 0
-
-    def save(self, path: str, text: str) -> None:
-        self.saves += 1
-        if self.saves == self.fail_on_save:
-            raise OSError(28, "No space left on device")
-        self.files[path] = text.encode("utf-8")
-
-    def read(self, path: str) -> bytes:
-        if path not in self.files:
-            raise FileNotFoundError(path)
-        return self.files[path]
-
-    def size(self, path: str) -> int | None:
-        return len(self.files[path]) if path in self.files else None
-
-    def resolved(self, path: str) -> str | None:
-        parts = PurePosixPath(path).parts
-        return None if path.startswith("/") or ".." in parts else PurePosixPath(*parts).as_posix()
+from research_data.usecases.ports import Store
 
 
 def _replaced[T](saved: Sequence[T], wanted: Sequence[T], in_scope: Callable[[T], bool]) -> list[T]:
@@ -428,61 +333,3 @@ class InMemoryStorage:
 
     def subjects(self) -> list[str]:
         return sorted(self._databases)
-
-
-class RecordingOperations:
-    def __init__(self) -> None:
-        self.calls: list[tuple[str, dict]] = []
-        self.failure: Exception | None = None
-        self.while_running: Callable[[str], None] = lambda operation: None
-
-    def _call(self, operation: str, **arguments):
-        self.calls.append((operation, arguments))
-        self.while_running(operation)
-        if self.failure is not None:
-            raise self.failure
-        return [{"row": operation}] if operation == "read_statement_as_filed" else {"operation": operation}
-
-    def collect_company(self, *, subject, ticker):
-        return self._call("collect_company", subject=subject, ticker=ticker)
-
-    def collect_documents(self, *, subject, ticker):
-        return self._call("collect_documents", subject=subject, ticker=ticker)
-
-    def collect_price(self, *, subject, ticker):
-        return self._call("collect_price", subject=subject, ticker=ticker)
-
-    def read_statement_as_filed(self, *, subject, ticker, statement, fiscal_year):
-        return self._call("read_statement_as_filed", subject=subject, ticker=ticker, statement=statement,
-                          fiscal_year=fiscal_year)
-
-    def propose_mapping(self, *, subject, ticker, line_item, expression, fiscal_year_from, fiscal_year_to):
-        return self._call("propose_mapping", subject=subject, ticker=ticker, line_item=line_item,
-                          expression=expression, fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to)
-
-    def declare_not_reported(self, *, subject, ticker, line_item, fiscal_year_from, fiscal_year_to):
-        return self._call("declare_not_reported", subject=subject, ticker=ticker, line_item=line_item,
-                          fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to)
-
-    def record_text_figure(self, *, subject, ticker, name, period, number_as_written, scale, unit, document,
-                           passage, scale_passage):
-        return self._call("record_text_figure", subject=subject, ticker=ticker, name=name, period=period,
-                          number_as_written=number_as_written, scale=scale, unit=unit, document=document,
-                          passage=passage, scale_passage=scale_passage)
-
-    def read_data(self, *, subject, table, ticker, filters, limit, offset):
-        return self._call("read_data", subject=subject, table=table, ticker=ticker, filters=filters,
-                          limit=limit, offset=offset)
-
-    def propose_breakdown(self, *, subject, ticker, name, members, fiscal_year_from, fiscal_year_to):
-        return self._call("propose_breakdown", subject=subject, ticker=ticker, name=name, members=members,
-                          fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to)
-
-    def compute_projections(self, *, subject, case, stage, assumptions):
-        return self._call("compute_projections", subject=subject, case=case, stage=stage, assumptions=assumptions)
-
-    def read_table(self, *, subject, table):
-        return self._call("read_table", subject=subject, table=table)
-
-    def save_web_document(self, *, subject, ticker, url, name):
-        return self._call("save_web_document", subject=subject, ticker=ticker, url=url, name=name)
