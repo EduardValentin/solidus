@@ -9,6 +9,7 @@ from research_data.interfaces.http.collection_routes import build_router
 from research_data.usecases.operations import CollectionOperations
 
 TITLE = "research-data"
+API_PREFIX = "/api"
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 FOREIGN_HOST = "this service only answers on localhost"
 FOREIGN_ORIGIN = "requests from other websites are not accepted"
@@ -28,11 +29,11 @@ def build_app(operations: CollectionOperations, allowed_hosts: Collection[str] =
             return JSONResponse({"error": FOREIGN_ORIGIN}, status_code=403)
         return await call_next(request)
 
-    @app.get("/health", summary="Says whether the service is running.")
+    @app.get(f"{API_PREFIX}/health", summary="Says whether the service is running.")
     async def health() -> Result:
         return {"status": "ok"}
 
-    app.include_router(build_router(operations))
+    app.include_router(build_router(operations), prefix=API_PREFIX)
     return app
 
 

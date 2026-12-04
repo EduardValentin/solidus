@@ -1,13 +1,13 @@
 from research_data.usecases import breakdowns, declarations, mappings, projections, read, report_tables, text_figures
 
 INSTRUCTIONS = (
-    "Collects US-listed companies' SEC filings, prices and documents into one database per researched ticker. "
+    "Collects US-listed companies' SEC filings, prices and documents into one database that holds every company. "
     "The collecting tools return a receipt, never the data; read the data back with read_data. "
     "Calls run one at a time within one running service."
 )
 
 TABLE_CONTENTS = (
-    "companies: the subject and its peers",
+    "companies: every company collected, with the time it was collected",
     "peer_links: which companies are linked as peers of which",
     "income_statement, balance_sheet, cash_flow: annual line items of that statement",
     "quarters: quarterly and trailing-twelve-month line items",
@@ -39,7 +39,7 @@ TABLE_CONTENTS = (
 
 COLLECT_COMPANY = (
     "Collects a company's reported financial statements from the SEC for its most recent fiscal years and stores "
-    "them in the subject's database.\n"
+    "them in the database.\n"
     "Only companies that file annual reports on form 10-K with the SEC can be collected.\n"
     "Returns a receipt with the company, the periods found, each line item's status, the failed checks and the "
     "sources used, or a status of failed with the reason."
@@ -47,12 +47,12 @@ COLLECT_COMPANY = (
 COLLECT_DOCUMENTS = (
     "Saves a company's recent annual report sections and notes to the financial statements, results press "
     "releases, executive-change filings, proxy statement and insider transactions as text files under the "
-    "subject's folder.\n"
+    "company's folder of saved documents.\n"
     "Returns the status, the documents written with their kind, path and period, and the documents that could not "
     "be found."
 )
 COLLECT_PRICE = (
-    "Stores a company's latest closing share price and its share split history in the subject's database.\n"
+    "Stores a company's latest closing share price and its share split history in the database.\n"
     "Returns the status, the date of the closing price and its source, or a status of failed with the reason."
 )
 READ_STATEMENT_AS_FILED = (
@@ -90,7 +90,7 @@ RECORD_TEXT_FIGURE = (
     "passage, the number and its scale appear in the document.\n"
     "For a document saved with save_web_document, only a fingerprint of the passage is stored, with the page's "
     "address and the time it was saved, never its words.\n"
-    "Recording the same name and period again replaces the earlier figure. A subject that has not been collected "
+    "Recording the same name and period again replaces the earlier figure. A company that has not been collected "
     "is refused.\n"
     "Returns whether it was stored, the reason it was refused, and the stored value with its scale applied."
 )
@@ -118,7 +118,7 @@ PROPOSE_BREAKDOWN = (
 )
 COMPUTE_PROJECTIONS = (
     "Projects a company's next five fiscal years from the assumptions you choose and stores the result as one "
-    "case, bull, base or bear, in the subject's database. The projected company is the subject itself.\n"
+    "case, bull, base or bear.\n"
     "Revenue compounds at a yearly growth that moves in equal steps from the year-one to the year-five "
     "assumption. Net income and free cash flow are revenue times a margin that moves the same way. The diluted "
     "share count compounds at its yearly change, and earnings per share is net income over the share count. The "
@@ -128,17 +128,17 @@ COMPUTE_PROJECTIONS = (
     "the stored closing price, to the power of one fifth, less one.\n"
     "You choose the assumptions and never a result: every figure that follows is computed from them. The base is "
     "the company's latest fiscal year in the database, and the price is its stored closing price, so the "
-    "subject must have been collected with collect_company and collect_price first. Computing a case again "
+    "company must have been collected with collect_company and collect_price first. Computing a case again "
     "replaces the stored one.\n"
     "Returns whether it was accepted, the reasons, the case and stage, the base fiscal year, the price and its "
     "date, and the year-five revenue in US dollars, not millions, earnings per share, share price and yearly return. The stored years are read "
     "with read_data from projection_years, and read_table builds the three projection tables from them.\n"
     "A refused call stores nothing and names every problem, such as an assumption that is missing, not a number "
-    "or out of range, assumptions that give figures of 1e15 or more, a case or stage that does not exist, a subject that has not been collected, or a closing "
+    "or out of range, assumptions that give figures of 1e15 or more, a case or stage that does not exist, a company that has not been collected, or a closing "
     "price, revenue or diluted share count that is missing."
 )
 READ_TABLE = (
-    "Builds one table of figures from the subject's database and returns it as Markdown. It changes nothing.\n"
+    "Builds one table of figures for a company and returns it as Markdown. It changes nothing.\n"
     "Amounts are in millions of US dollars, share counts in millions to one decimal, per-share figures in dollars "
     "to the cent and "
     "percentages to one decimal. A line the company does not report reads not reported, and a line the service "
@@ -149,7 +149,7 @@ READ_TABLE = (
 )
 SAVE_WEB_DOCUMENT = (
     "Fetches one web page or PDF, such as a call transcript or a results presentation on a company's investor "
-    "site, turns it into text and saves it in the subject's .raw folder, which is never committed, so that "
+    "site, turns it into text and saves it under the company's folder of saved documents, so that "
     "record_text_figure can quote it. Use it only for material the company itself published, or a transcript of "
     "its own call; SEC filings are saved by collect_documents instead.\n"
     "The answer never holds the text: read the saved file at the path returned. The documents table keeps the "
@@ -157,19 +157,18 @@ SAVE_WEB_DOCUMENT = (
     "never the words.\n"
     "Saving the same name again replaces the earlier file.\n"
     "Returns saved, the reason for a refusal, the path and the number of words. A refusal returns saved false "
-    "and the reason, such as a subject that has not been collected, a page that cannot be reached, an address on "
+    "and the reason, such as a company that has not been collected, a page that cannot be reached, an address on "
     "this machine or a private network, a page that is neither text nor a PDF, or one that holds almost no text; "
     "nothing is saved."
 )
 READ_DATA = (
-    "Reads stored rows from one table of the subject's database, optionally narrowed to one company and to column "
+    "Reads stored rows from one table of the database, optionally narrowed to one company and to column "
     "values.\n"
     "Returns the rows of the requested page, the total number of matching rows, and whether more rows follow the "
     "page."
 )
 
-SUBJECT = "The ticker being researched, such as NKE. Its database receives the data and is the one read."
-COMPANY = "The company to work on: the same ticker as subject, or one of its peers, such as LULU."
+COMPANY = "The company's ticker, such as NKE."
 FISCAL_YEAR = (
     "A fiscal year as a whole number, such as 2025: the company's own name for the year. "
     "Two companies can give the same twelve months different names, so compare companies on period_end."
@@ -202,8 +201,8 @@ SCALE = (
 )
 UNIT = f"The figure's unit: one of {', '.join(text_figures.UNITS)}."
 DOCUMENT = (
-    "The path of a saved document under the subject's folder, as collect_documents or save_web_document reports "
-    "it, such as tickers/NKE/.raw/documents/NKE/press-release-2026-06-30.md."
+    "The path of a saved document of this company, as collect_documents or save_web_document reports it, such as "
+    "NKE/press-release-2026-06-30.md."
 )
 PASSAGE = "The sentence or table row containing the number, copied word for word from the document."
 SCALE_PASSAGE = (
@@ -212,8 +211,7 @@ SCALE_PASSAGE = (
 )
 TABLE = f"The table to read; one of {'; '.join(TABLE_CONTENTS)}."
 TICKER_FILTER = (
-    "Only rows for this company, the subject or a peer; null for every company in the database. "
-    "This is the usual way to pick one company."
+    "Only rows for this company; null for every company. This is the usual way to pick one company."
 )
 USEFUL_FILTER_COLUMNS = (
     "The most useful: line_item (such as revenue), fiscal_year (the company's own name for the year, such as "
@@ -259,7 +257,7 @@ REPORT_TABLE_NAMES = (
     f"one of {', '.join(report_tables.TABLE_NAMES)}. quarterly_results shows the latest eight quarters side by "
     f"side, and {report_tables.QUARTER_TABLE} one quarter beside the same quarter a year earlier. The revenue_by_ "
     "tables need a breakdown saved with "
-    "propose_breakdown, and the peer_ tables set the subject beside the peers collected into its database. "
+    "propose_breakdown, and the peer_ tables set the company beside the companies linked to it as peers. "
     f"The three projection tables need the cases stored with compute_projections; {report_tables.PROJECTION_CASE_TABLE} "
     "shows one case"
 )

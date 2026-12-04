@@ -9,10 +9,9 @@ from research_data.interfaces import descriptions
 from research_data.interfaces.http.answers import Result, answer, read
 from research_data.usecases.operations import DEFAULT_ROWS, CollectionOperations
 
-COMPANY_PATH = "/subjects/{subject}/companies/{ticker}"
+COMPANY_PATH = "/companies/{ticker}"
 PAGING_PARAMETERS = {"ticker", "limit", "offset"}
 
-Subject = Annotated[str, Path(description=descriptions.SUBJECT)]
 Company = Annotated[str, Path(description=descriptions.COMPANY)]
 
 
@@ -67,48 +66,46 @@ def build_router(operations: CollectionOperations) -> APIRouter:
     router = APIRouter()
 
     @router.post(f"{COMPANY_PATH}/collect", **_described(descriptions.COLLECT_COMPANY))
-    def collect_company(subject: Subject, ticker: Company) -> Result:
-        return answer("collect_company", lambda: operations.collect_company(subject=subject, ticker=ticker))
+    def collect_company(ticker: Company) -> Result:
+        return answer("collect_company", lambda: operations.collect_company(ticker=ticker))
 
     @router.post(f"{COMPANY_PATH}/documents/collect", **_described(descriptions.COLLECT_DOCUMENTS))
-    def collect_documents(subject: Subject, ticker: Company) -> Result:
-        return answer("collect_documents", lambda: operations.collect_documents(subject=subject, ticker=ticker))
+    def collect_documents(ticker: Company) -> Result:
+        return answer("collect_documents", lambda: operations.collect_documents(ticker=ticker))
 
     @router.post(f"{COMPANY_PATH}/price/collect", **_described(descriptions.COLLECT_PRICE))
-    def collect_price(subject: Subject, ticker: Company) -> Result:
-        return answer("collect_price", lambda: operations.collect_price(subject=subject, ticker=ticker))
+    def collect_price(ticker: Company) -> Result:
+        return answer("collect_price", lambda: operations.collect_price(ticker=ticker))
 
     @router.get(f"{COMPANY_PATH}/statements/{{statement}}/{{fiscal_year}}/as-filed",
                 **_described(descriptions.READ_STATEMENT_AS_FILED))
     def read_statement_as_filed(
-        subject: Subject,
         ticker: Company,
         statement: Annotated[str, Path(description=descriptions.STATEMENT)],
         fiscal_year: Annotated[int, Path(description=descriptions.FISCAL_YEAR)],
     ) -> Result:
         return read("read_statement_as_filed", lambda: {"rows": operations.read_statement_as_filed(
-            subject=subject, ticker=ticker, statement=statement, fiscal_year=fiscal_year)})
+            ticker=ticker, statement=statement, fiscal_year=fiscal_year)})
 
     @router.post(f"{COMPANY_PATH}/mappings", **_described(descriptions.PROPOSE_MAPPING))
-    def propose_mapping(subject: Subject, ticker: Company, proposal: MappingProposal) -> Result:
+    def propose_mapping(ticker: Company, proposal: MappingProposal) -> Result:
         return answer("propose_mapping", lambda: operations.propose_mapping(
-            subject=subject, ticker=ticker, **proposal.model_dump()))
+            ticker=ticker, **proposal.model_dump()))
 
     @router.post(f"{COMPANY_PATH}/not-reported", **_described(descriptions.DECLARE_NOT_REPORTED))
-    def declare_not_reported(subject: Subject, ticker: Company, claim: NotReportedClaim) -> Result:
+    def declare_not_reported(ticker: Company, claim: NotReportedClaim) -> Result:
         return answer("declare_not_reported", lambda: operations.declare_not_reported(
-            subject=subject, ticker=ticker, **claim.model_dump()))
+            ticker=ticker, **claim.model_dump()))
 
     @router.post(f"{COMPANY_PATH}/text-figures", **_described(descriptions.RECORD_TEXT_FIGURE))
-    def record_text_figure(subject: Subject, ticker: Company, figure: QuotedFigure) -> Result:
+    def record_text_figure(ticker: Company, figure: QuotedFigure) -> Result:
         return answer("record_text_figure", lambda: operations.record_text_figure(
-            subject=subject, ticker=ticker, **figure.model_dump()))
+            ticker=ticker, **figure.model_dump()))
 
-    @router.get("/subjects/{subject}/tables/{table}", summary=descriptions.READ_DATA.split("\n", 1)[0],
+    @router.get("/tables/{table}", summary=descriptions.READ_DATA.split("\n", 1)[0],
                 description=f"{descriptions.READ_DATA}\n{descriptions.QUERY_FILTERS}")
     def read_data(
         request: Request,
-        subject: Subject,
         table: Annotated[str, Path(description=descriptions.TABLE)],
         ticker: Annotated[str | None, Query(description=descriptions.TICKER_FILTER)] = None,
         limit: Annotated[int, Query(description=descriptions.LIMIT)] = DEFAULT_ROWS,
@@ -120,34 +117,34 @@ def build_router(operations: CollectionOperations) -> APIRouter:
             return JSONResponse({"error": f"{repeated[0]} is given more than once"}, status_code=400)
         filters = {name: value for name, value in request.query_params.items() if name not in PAGING_PARAMETERS}
         return read("read_data", lambda: operations.read_data(
-            subject=subject, table=table, ticker=ticker, filters=filters, limit=limit, offset=offset))
+            table=table, ticker=ticker, filters=filters, limit=limit, offset=offset))
 
     @router.post(f"{COMPANY_PATH}/breakdowns", **_described(descriptions.PROPOSE_BREAKDOWN))
-    def propose_breakdown(subject: Subject, ticker: Company, proposal: BreakdownProposal) -> Result:
+    def propose_breakdown(ticker: Company, proposal: BreakdownProposal) -> Result:
         return answer("propose_breakdown", lambda: operations.propose_breakdown(
-            subject=subject, ticker=ticker, **proposal.model_dump()))
+            ticker=ticker, **proposal.model_dump()))
 
-    @router.put("/subjects/{subject}/projections/{case}", **_described(descriptions.COMPUTE_PROJECTIONS))
+    @router.put(f"{COMPANY_PATH}/projections/{{case}}", **_described(descriptions.COMPUTE_PROJECTIONS))
     def compute_projections(
-        subject: Subject,
+        ticker: Company,
         case: Annotated[str, Path(description=descriptions.PROJECTION_CASE)],
         proposal: ProjectionProposal,
     ) -> Result:
         return answer("compute_projections", lambda: operations.compute_projections(
-            subject=subject, case=case, **proposal.model_dump()))
+            company=ticker, case=case, **proposal.model_dump()))
 
-    @router.get("/subjects/{subject}/report-tables/{table}", **_described(descriptions.READ_TABLE))
+    @router.get(f"{COMPANY_PATH}/report-tables/{{table}}", **_described(descriptions.READ_TABLE))
     def read_table(
-        subject: Subject,
+        ticker: Company,
         table: Annotated[str, Path(description=descriptions.REPORT_TABLE_PATH)],
         argument: Annotated[str | None, Query(description=descriptions.REPORT_TABLE_ARGUMENT)] = None,
     ) -> Result:
         spec = table if argument is None else f"{table} {argument}"
-        return answer("read_table", lambda: operations.read_table(subject=subject, table=spec))
+        return answer("read_table", lambda: operations.read_table(company=ticker, table=spec))
 
     @router.post(f"{COMPANY_PATH}/web-documents", **_described(descriptions.SAVE_WEB_DOCUMENT))
-    def save_web_document(subject: Subject, ticker: Company, page: WebDocument) -> Result:
+    def save_web_document(ticker: Company, page: WebDocument) -> Result:
         return answer("save_web_document", lambda: operations.save_web_document(
-            subject=subject, ticker=ticker, **page.model_dump()))
+            ticker=ticker, **page.model_dump()))
 
     return router

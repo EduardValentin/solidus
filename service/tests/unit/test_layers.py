@@ -263,3 +263,10 @@ def test_a_module_whose_name_only_starts_like_the_ports_package_is_a_break():
 def test_an_entry_point_may_import_any_module_under_the_operations_package():
     source = "from research_data.usecases.operations.collection import CollectionOperations\n"
     assert [m for m, _ in _imports(source, "research_data.interfaces.http") if _breaks("interfaces", m)] == []
+
+
+def test_nothing_the_service_runs_names_a_subject():
+    folders = [PACKAGE / "usecases", PACKAGE / "interfaces", PACKAGE / "store" / "postgres"]
+    files = [path for folder in folders for path in folder.rglob("*.py")]
+    files += [PACKAGE / "runtime.py", PACKAGE / "config.py", PACKAGE / "__main__.py"]
+    assert [str(path.relative_to(PACKAGE)) for path in files if "subject" in path.read_text().lower()] == []

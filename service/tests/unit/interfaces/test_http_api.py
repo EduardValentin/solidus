@@ -28,24 +28,24 @@ from research_data.usecases.ports import WebPage
 
 DOCUMENT = "MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
-COMPANY = "/subjects/MINI/companies/MINI"
-COMPANY_PATH = "/subjects/{subject}/companies/{ticker}"
+COMPANY = "/api/companies/MINI"
+COMPANY_PATH = "/api/companies/{ticker}"
 TEST_HOSTS = ("testserver", "localhost", "127.0.0.1")
 COMPOSE = Path(__file__).parents[4] / "compose.yaml"
 ROUTES = {
-    ("get", "/health"),
-    ("post", "/subjects/{subject}/companies/{ticker}/collect"),
-    ("post", "/subjects/{subject}/companies/{ticker}/documents/collect"),
-    ("post", "/subjects/{subject}/companies/{ticker}/price/collect"),
-    ("get", "/subjects/{subject}/companies/{ticker}/statements/{statement}/{fiscal_year}/as-filed"),
-    ("post", "/subjects/{subject}/companies/{ticker}/mappings"),
-    ("post", "/subjects/{subject}/companies/{ticker}/not-reported"),
-    ("post", "/subjects/{subject}/companies/{ticker}/text-figures"),
-    ("get", "/subjects/{subject}/tables/{table}"),
-    ("post", "/subjects/{subject}/companies/{ticker}/breakdowns"),
-    ("get", "/subjects/{subject}/report-tables/{table}"),
-    ("post", "/subjects/{subject}/companies/{ticker}/web-documents"),
-    ("put", "/subjects/{subject}/projections/{case}"),
+    ("get", "/api/health"),
+    ("post", "/api/companies/{ticker}/collect"),
+    ("post", "/api/companies/{ticker}/documents/collect"),
+    ("post", "/api/companies/{ticker}/price/collect"),
+    ("get", "/api/companies/{ticker}/statements/{statement}/{fiscal_year}/as-filed"),
+    ("post", "/api/companies/{ticker}/mappings"),
+    ("post", "/api/companies/{ticker}/not-reported"),
+    ("post", "/api/companies/{ticker}/text-figures"),
+    ("get", "/api/tables/{table}"),
+    ("post", "/api/companies/{ticker}/breakdowns"),
+    ("get", "/api/companies/{ticker}/report-tables/{table}"),
+    ("post", "/api/companies/{ticker}/web-documents"),
+    ("put", "/api/companies/{ticker}/projections/{case}"),
 }
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
@@ -79,27 +79,27 @@ def write_document(context):
 
 
 def test_collect_returns_the_same_receipt_as_the_use_case(client):
-    body = client.post("/subjects/MINI/companies/MINI/collect").json()
+    body = client.post("/api/companies/MINI/collect").json()
     assert body["status"] == "complete_with_gaps" and {i["name"] for i in body["line_items"]} >= {"revenue"}
 
 
 def test_a_failed_collection_is_a_200_with_a_failed_receipt(client):
-    assert client.post("/subjects/MINI/companies/NOPE/collect").json()["status"] == "failed"
+    assert client.post("/api/companies/NOPE/collect").json()["status"] == "failed"
 
 
 def test_unknown_table_is_a_404(client):
-    assert client.get("/subjects/MINI/tables/master").status_code == 404
+    assert client.get("/api/tables/master?ticker=MINI").status_code == 404
 
 
 def test_a_rejected_mapping_is_a_200_that_says_why(client):
-    client.post("/subjects/MINI/companies/MINI/collect")
-    body = client.post("/subjects/MINI/companies/MINI/mappings",
+    client.post("/api/companies/MINI/collect")
+    body = client.post("/api/companies/MINI/mappings",
                        json={"line_item": "short_term_investments", "expression": "us-gaap:Revenues"}).json()
     assert body["accepted"] is False and body["reasons"]
 
 
 def test_health_says_ok(client):
-    response = client.get("/health")
+    response = client.get("/api/health")
     assert response.status_code == 200 and response.json() == {"status": "ok"}
 
 
@@ -151,7 +151,7 @@ def test_a_refused_text_figure_is_a_200_that_says_why(collected_mini, collected_
 
 
 def test_table_read_returns_a_page(collected_client):
-    response = collected_client.get("/subjects/MINI/tables/income_statement",
+    response = collected_client.get("/api/tables/income_statement?ticker=MINI",
                                     params={"ticker": "MINI", "line_item": "revenue", "fiscal_year": 2025})
     assert response.status_code == 200
     body = response.json()
@@ -160,7 +160,7 @@ def test_table_read_returns_a_page(collected_client):
 
 
 def test_table_read_pages_through_query_parameters(collected_client):
-    path = "/subjects/MINI/tables/income_statement"
+    path = "/api/tables/income_statement?ticker=MINI"
     everything = collected_client.get(path).json()
     total = everything["row_count"]
     assert total > 3 and len(everything["rows"]) == total
@@ -175,31 +175,31 @@ def test_table_read_pages_through_query_parameters(collected_client):
 
 def test_table_read_returns_at_most_a_thousand_rows(client, monkeypatch):
     monkeypatch.setattr(read, "read_data", lambda *_, **__: [{"n": n} for n in range(1500)])
-    body = client.get("/subjects/MINI/tables/facts", params={"limit": 5000}).json()
+    body = client.get("/api/tables/facts?ticker=MINI", params={"limit": 5000}).json()
     assert len(body["rows"]) == 1000 and body["row_count"] == 1500 and body["truncated"] is True
 
 
 def test_an_integer_column_filter_from_the_query_string_matches(collected_client):
-    body = collected_client.get("/subjects/MINI/tables/income_statement", params={"fiscal_year": "2025"}).json()
+    body = collected_client.get("/api/tables/income_statement?ticker=MINI", params={"fiscal_year": "2025"}).json()
     assert body["row_count"] > 0 and {row["fiscal_year"] for row in body["rows"]} == {2025}
 
 
 def test_collect_company_matches_the_mcp_tool(context_mini, client):
     over_http = client.post(f"{COMPANY}/collect").json()
-    assert over_http == mcp_call(context_mini, "collect_company", {"subject": "MINI", "ticker": "MINI"})
+    assert over_http == mcp_call(context_mini, "collect_company", {"ticker": "MINI"})
 
 
 def test_statement_as_filed_matches_the_mcp_tool(collected_mini, collected_client):
     over_http = collected_client.get(f"{COMPANY}/statements/balance/2025/as-filed").json()
     over_mcp = mcp_call(collected_mini, "read_statement_as_filed",
-                        {"subject": "MINI", "ticker": "MINI", "statement": "balance", "fiscal_year": 2025})
+                        {"ticker": "MINI", "statement": "balance", "fiscal_year": 2025})
     assert over_http == over_mcp and over_http["rows"]
 
 
 def test_propose_mapping_matches_the_mcp_tool(collected_mini, collected_client):
     proposal = {"line_item": "short_term_investments", "expression": "us-gaap:Revenues"}
     over_http = collected_client.post(f"{COMPANY}/mappings", json=proposal).json()
-    over_mcp = mcp_call(collected_mini, "propose_mapping", {"subject": "MINI", "ticker": "MINI", **proposal})
+    over_mcp = mcp_call(collected_mini, "propose_mapping", {"ticker": "MINI", **proposal})
     assert over_http == over_mcp and over_http["accepted"] is False
 
 
@@ -209,7 +209,7 @@ def test_declare_not_reported_is_listed_described_and_answers_like_the_use_case(
     assert "not reported" in operation["description"]
     refused = collected_client.post(f"{COMPANY}/not-reported", json={"line_item": "capex"})
     assert refused.status_code == 200
-    over_mcp = mcp_call(collected_mini, "declare_not_reported", {"subject": "MINI", "ticker": "MINI",
+    over_mcp = mcp_call(collected_mini, "declare_not_reported", {"ticker": "MINI",
                                                                  "line_item": "capex"})
     assert refused.json() == over_mcp and over_mcp["accepted"] is False
     accepted = collected_client.post(f"{COMPANY}/not-reported", json={
@@ -218,10 +218,10 @@ def test_declare_not_reported_is_listed_described_and_answers_like_the_use_case(
 
 
 def test_table_read_matches_the_mcp_tool(collected_mini, collected_client):
-    over_http = collected_client.get("/subjects/MINI/tables/income_statement",
+    over_http = collected_client.get("/api/tables/income_statement",
                                      params={"ticker": "MINI", "fiscal_year": 2025, "limit": 3, "offset": 1}).json()
     over_mcp = mcp_call(collected_mini, "read_data", {
-        "subject": "MINI", "table": "income_statement", "ticker": "MINI", "filters": {"fiscal_year": 2025},
+        "table": "income_statement", "ticker": "MINI", "filters": {"fiscal_year": 2025},
         "limit": 3, "offset": 1})
     assert over_http == over_mcp and over_http["truncated"] is True
 
@@ -230,16 +230,16 @@ def test_price_and_text_figure_match_the_mcp_tools(context_mini, client):
     write_document(context_mini)
     figure = {"name": "revenue", "period": "FY2025", "number_as_written": "1,000", "scale": "millions",
               "unit": "USD", "document": DOCUMENT, "passage": PASSAGE}
-    company = {"subject": "MINI", "ticker": "MINI"}
+    company = {"ticker": "MINI"}
     assert client.post(f"{COMPANY}/price/collect").json() == mcp_call(context_mini, "collect_price", company)
     assert client.post(f"{COMPANY}/text-figures", json=figure).json() == mcp_call(
         context_mini, "record_text_figure", {**company, **figure})
 
 
 @pytest.mark.parametrize("path, error", [
-    ("/subjects/MINI/tables/companies?ticker=../x", "../x is not a valid ticker symbol"),
-    ("/subjects/MINI/tables/companies?ticker=ABCDEFGHIJK", "ABCDEFGHIJK is not a valid ticker symbol"),
-    ("/subjects/MINI/companies/%2E%2E/statements/income/2025/as-filed", ".. is not a valid ticker symbol"),
+    ("/api/tables/companies?ticker=../x", "../x is not a valid ticker symbol"),
+    ("/api/tables/companies?ticker=ABCDEFGHIJK", "ABCDEFGHIJK is not a valid ticker symbol"),
+    ("/api/companies/%2E%2E/statements/income/2025/as-filed", ".. is not a valid ticker symbol"),
 ])
 def test_an_invalid_ticker_in_a_read_is_a_400(context_mini, client, path, error):
     response = client.get(path)
@@ -247,22 +247,21 @@ def test_an_invalid_ticker_in_a_read_is_a_400(context_mini, client, path, error)
     assert context_mini.read_store().companies() == []
 
 
-@pytest.mark.parametrize("subject, ticker, operation, tool", [
-    ("MINI", "ABCDEFGHIJK", "collect", "collect_company"),
-    ("MINI", "%2E%2E", "documents/collect", "collect_documents"),
+@pytest.mark.parametrize("ticker, operation, tool", [
+    ("ABCDEFGHIJK", "collect", "collect_company"),
+    ("%2E%2E", "documents/collect", "collect_documents"),
 ])
 def test_an_invalid_ticker_in_a_collection_is_a_200_failed_receipt_like_the_mcp_tool(
-        context_mini, client, subject, ticker, operation, tool):
-    response = client.post(f"/subjects/{subject}/companies/{ticker}/{operation}")
+        context_mini, client, ticker, operation, tool):
+    response = client.post(f"/api/companies/{ticker}/{operation}")
     assert response.status_code == 200 and response.json()["status"] == "failed"
-    over_mcp = mcp_call(context_mini, tool, {"subject": subject.replace("%2E", "."),
-                                             "ticker": ticker.replace("%2E", ".")})
+    over_mcp = mcp_call(context_mini, tool, {"ticker": ticker.replace("%2E", ".")})
     assert response.json() == over_mcp
     assert context_mini.read_store().companies() == []
 
 
 def test_an_invalid_ticker_in_a_proposal_is_a_200_refusal(context_mini, client):
-    response = client.post("/subjects/MINI/companies/ABCDEFGHIJK/mappings", json={
+    response = client.post("/api/companies/ABCDEFGHIJK/mappings", json={
         "line_item": "short_term_investments", "expression": "us-gaap:Revenues"})
     assert response.status_code == 200
     assert response.json() == {"accepted": False, "reasons": ["ABCDEFGHIJK is not a valid ticker symbol"],
@@ -270,12 +269,12 @@ def test_an_invalid_ticker_in_a_proposal_is_a_200_refusal(context_mini, client):
 
 
 def test_a_slash_in_a_ticker_never_reaches_the_use_case(context_mini, client):
-    assert client.post("/subjects/MINI/companies/..%2Fx/collect").status_code == 404
+    assert client.post("/api/companies/..%2Fx/collect").status_code == 404
     assert context_mini.read_store().companies() == []
 
 
 def test_an_unknown_filter_column_is_a_400(collected_client):
-    response = collected_client.get("/subjects/MINI/tables/income_statement", params={"colour": "red"})
+    response = collected_client.get("/api/tables/income_statement?ticker=MINI", params={"colour": "red"})
     assert response.status_code == 400 and response.json() == {"error": "income_statement has no column colour"}
 
 
@@ -285,10 +284,10 @@ def test_an_invalid_statement_is_a_400(collected_client):
 
 
 def test_an_unknown_table_is_a_404_before_and_after_a_collection(collected_client, client):
-    after = collected_client.get("/subjects/MINI/tables/nope")
+    after = collected_client.get("/api/tables/nope?ticker=MINI")
     assert after.status_code == 404
     assert after.json()["error"].startswith("nope is not a table; use one of companies")
-    before = client.get("/subjects/ZZZZ/tables/nope")
+    before = client.get("/api/tables/nope?ticker=ZZZZ")
     assert before.status_code == 404 and before.json() == after.json()
 
 
@@ -372,22 +371,22 @@ def test_api_mode_refuses_to_start_without_a_database_address(monkeypatch, capsy
 
 def test_the_default_hosts_are_localhost_only(context_mini):
     local = TestClient(build_app(ContextOperations(context_mini)), base_url="http://localhost:8321")
-    assert local.get("/health").json() == {"status": "ok"}
-    assert TestClient(build_app(ContextOperations(context_mini)), base_url="http://127.0.0.1:8321").get("/health").status_code == 200
-    assert TestClient(build_app(ContextOperations(context_mini))).get("/health").status_code == 400
+    assert local.get("/api/health").json() == {"status": "ok"}
+    assert TestClient(build_app(ContextOperations(context_mini)), base_url="http://127.0.0.1:8321").get("/api/health").status_code == 200
+    assert TestClient(build_app(ContextOperations(context_mini))).get("/api/health").status_code == 400
 
 
 def test_a_request_for_another_host_is_a_400(client):
-    response = client.get("/health", headers={"Host": "evil.example"})
+    response = client.get("/api/health", headers={"Host": "evil.example"})
     assert response.status_code == 400 and response.json() == {"error": "this service only answers on localhost"}
-    assert client.get("/subjects/MINI/tables/companies", headers={"Host": "evil.example:8321"}).status_code == 400
+    assert client.get("/api/tables/companies?ticker=MINI", headers={"Host": "evil.example:8321"}).status_code == 400
 
 
 def test_a_request_from_another_website_is_a_403_and_collects_nothing(context_mini, client):
     response = client.post(f"{COMPANY}/collect", headers={"Origin": "https://evil.example"})
     assert response.status_code == 403
     assert response.json() == {"error": "requests from other websites are not accepted"}
-    assert client.get("/health", headers={"Origin": "null"}).status_code == 403
+    assert client.get("/api/health", headers={"Origin": "null"}).status_code == 403
     assert context_mini.read_store().companies() == []
 
 
@@ -410,12 +409,12 @@ def test_compose_listens_on_every_container_interface():
 
 
 def test_an_unparseable_host_is_a_400(client):
-    response = client.get("/health", headers={"Host": "["})
+    response = client.get("/api/health", headers={"Host": "["})
     assert response.status_code == 400 and response.json() == {"error": "this service only answers on localhost"}
 
 
 def test_an_unparseable_origin_is_a_403(client):
-    response = client.get("/health", headers={"Origin": "http://["})
+    response = client.get("/api/health", headers={"Origin": "http://["})
     assert response.status_code == 403 and response.json() == {"error": "requests from other websites are not accepted"}
 
 
@@ -425,15 +424,15 @@ def test_an_unparseable_origin_is_a_403(client):
     ("ticker=MINI&ticker=PEER", "ticker"),
 ])
 def test_a_repeated_query_parameter_is_a_400(collected_client, query, name):
-    response = collected_client.get(f"/subjects/MINI/tables/income_statement?{query}")
+    response = collected_client.get(f"/api/tables/income_statement?{query}")
     assert response.status_code == 400 and response.json() == {"error": f"{name} is given more than once"}
 
 
 def test_health_answers_while_a_use_case_holds_the_lock(client):
-    health = next(route.endpoint for route in client.app.routes if getattr(route, "path", None) == "/health")
+    health = next(route.endpoint for route in client.app.routes if getattr(route, "path", None) == "/api/health")
     assert inspect.iscoroutinefunction(health)
     with use_case_lock:
-        assert client.get("/health").json() == {"status": "ok"}
+        assert client.get("/api/health").json() == {"status": "ok"}
 
 
 class _LockTakenByAReader:
@@ -446,7 +445,7 @@ class _LockTakenByAReader:
 
 def test_reads_do_not_take_the_use_case_lock(collected_client, monkeypatch):
     monkeypatch.setattr("research_data.interfaces.http.answers.use_case_lock", _LockTakenByAReader())
-    assert collected_client.get("/subjects/MINI/tables/income_statement").status_code == 200
+    assert collected_client.get("/api/tables/income_statement?ticker=MINI").status_code == 200
     assert collected_client.get(f"{COMPANY}/statements/income/2025/as-filed").status_code == 200
 
 
@@ -462,7 +461,7 @@ def test_a_breakdown_is_proposed_and_matches_the_mcp_tool(collected_mini, collec
     assert response.json() == {"accepted": True, "reasons": [], "values": {"2025": {"North": 700.0, "South": 300.0}},
                                "labels": {"North": "North", "South": "South"}}
     assert response.json() == mcp_call(collected_mini, "propose_breakdown",
-                                       {"subject": "MINI", "ticker": "MINI", **proposal})
+                                       {"ticker": "MINI", **proposal})
 
 
 @pytest.mark.parametrize("members, reason", [
@@ -477,26 +476,26 @@ def test_a_member_of_the_wrong_shape_is_a_200_refusal_with_a_sentence(collected_
 
 
 def test_a_report_table_is_read_and_matches_the_mcp_tool(collected_mini, collected_client):
-    response = collected_client.get("/subjects/MINI/report-tables/income_statement")
+    response = collected_client.get("/api/companies/MINI/report-tables/income_statement")
     assert response.status_code == 200
     assert response.json()["markdown"].startswith("**Income statement (")
-    assert response.json() == mcp_call(collected_mini, "read_table", {"subject": "MINI", "table": "income_statement"})
+    assert response.json() == mcp_call(collected_mini, "read_table", {"company": "MINI", "table": "income_statement"})
 
 
 def test_a_report_table_takes_its_argument_from_the_query(collected_mini, collected_client):
     quarters = read.read_data(collected_mini, table="quarters")
     year, number = max((q["fiscal_year"], q["fiscal_quarter"]) for q in quarters if q["period_type"] == "Q")
-    response = collected_client.get("/subjects/MINI/report-tables/quarter_results",
+    response = collected_client.get("/api/companies/MINI/report-tables/quarter_results",
                                     params={"argument": f"FY{year}Q{number}"})
     assert response.status_code == 200
     assert response.json() == mcp_call(collected_mini, "read_table", {
-        "subject": "MINI", "table": f"quarter_results FY{year}Q{number}"})
+        "company": "MINI", "table": f"quarter_results FY{year}Q{number}"})
 
 
 @pytest.mark.parametrize("path, error", [
-    ("/subjects/MINI/report-tables/nonsense", "nonsense is not a report table; use one of income_statement"),
-    ("/subjects/MINI/report-tables/quarter_results", "quarter_results needs a quarter"),
-    ("/subjects/MINI/report-tables/income_statement?argument=FY2025", "income_statement takes no argument"),
+    ("/api/companies/MINI/report-tables/nonsense", "nonsense is not a report table; use one of income_statement"),
+    ("/api/companies/MINI/report-tables/quarter_results", "quarter_results needs a quarter"),
+    ("/api/companies/MINI/report-tables/income_statement?argument=FY2025", "income_statement takes no argument"),
 ])
 def test_a_report_table_that_cannot_be_built_is_a_400(collected_client, path, error):
     response = collected_client.get(path)
@@ -510,7 +509,7 @@ def test_a_web_document_is_saved_and_matches_the_mcp_tool(collected_mini, collec
     assert response.status_code == 200
     assert response.json() == {"saved": True, "reason": None,
                                "path": "MINI/web/q4-2025-call.md", "words": 100}
-    assert response.json() == mcp_call(collected_mini, "save_web_document", {"subject": "MINI", "ticker": "MINI",
+    assert response.json() == mcp_call(collected_mini, "save_web_document", {"ticker": "MINI",
                                                                            **page})
 
 
@@ -522,7 +521,7 @@ def test_a_web_document_that_cannot_be_fetched_is_a_200_refusal(collected_client
 
 
 BUSY = "another operation is writing to this database; try again shortly"
-STUB_COMPANY = {"subject": "MINI", "ticker": "MINI"}
+STUB_COMPANY = {"ticker": "MINI"}
 STUB_FIGURE = {"name": "revenue", "period": "FY2025", "number_as_written": "1,000", "scale": "millions",
                "unit": "USD", "document": DOCUMENT, "passage": PASSAGE}
 STUB_ROUTES = [
@@ -540,25 +539,25 @@ STUB_ROUTES = [
                               "fiscal_year_to": 2022}),
     ("post", f"{COMPANY}/text-figures", {"json": STUB_FIGURE}, "record_text_figure",
      {**STUB_COMPANY, **STUB_FIGURE, "scale_passage": None}),
-    ("get", "/subjects/MINI/tables/income_statement",
+    ("get", "/api/tables/income_statement",
      {"params": {"ticker": "MINI", "fiscal_year": "2025", "limit": 3, "offset": 1}}, "read_data",
-     {"subject": "MINI", "table": "income_statement", "ticker": "MINI", "filters": {"fiscal_year": "2025"},
+     {"table": "income_statement", "ticker": "MINI", "filters": {"fiscal_year": "2025"},
       "limit": 3, "offset": 1}),
-    ("get", "/subjects/MINI/tables/income_statement", {}, "read_data",
-     {"subject": "MINI", "table": "income_statement", "ticker": None, "filters": {}, "limit": DEFAULT_ROWS,
+    ("get", "/api/tables/income_statement", {}, "read_data",
+     {"table": "income_statement", "ticker": None, "filters": {}, "limit": DEFAULT_ROWS,
       "offset": 0}),
     ("post", f"{COMPANY}/breakdowns",
      {"json": {"name": "region", "members": NORTH_SOUTH, "fiscal_year_from": 2021}}, "propose_breakdown",
      {**STUB_COMPANY, "name": "region", "members": NORTH_SOUTH, "fiscal_year_from": 2021, "fiscal_year_to": None}),
-    ("get", "/subjects/MINI/report-tables/quarter_results", {"params": {"argument": "FY2026Q2"}}, "read_table",
-     {"subject": "MINI", "table": "quarter_results FY2026Q2"}),
-    ("get", "/subjects/MINI/report-tables/income_statement", {}, "read_table",
-     {"subject": "MINI", "table": "income_statement"}),
+    ("get", "/api/companies/MINI/report-tables/quarter_results", {"params": {"argument": "FY2026Q2"}}, "read_table",
+     {"company": "MINI", "table": "quarter_results FY2026Q2"}),
+    ("get", "/api/companies/MINI/report-tables/income_statement", {}, "read_table",
+     {"company": "MINI", "table": "income_statement"}),
     ("post", f"{COMPANY}/web-documents", {"json": {"url": WEB_ADDRESS, "name": "call"}}, "save_web_document",
      {**STUB_COMPANY, "url": WEB_ADDRESS, "name": "call"}),
-    ("put", "/subjects/MINI/projections/base", {"json": {"stage": "proposed", "assumptions": ASSUMPTIONS}},
+    ("put", "/api/companies/MINI/projections/base", {"json": {"stage": "proposed", "assumptions": ASSUMPTIONS}},
      "compute_projections",
-     {"subject": "MINI", "case": "base", "stage": "proposed", "assumptions": ASSUMPTIONS}),
+     {"company": "MINI", "case": "base", "stage": "proposed", "assumptions": ASSUMPTIONS}),
 ]
 UNLOCKED_OPERATIONS = {"read_statement_as_filed", "read_data"}
 
@@ -632,7 +631,7 @@ def test_calls_run_one_at_a_time(stub_client, operations):
 
 def test_the_projection_route_describes_its_case_stage_and_assumptions(client):
     document = client.get("/openapi.json").json()
-    operation = document["paths"]["/subjects/{subject}/projections/{case}"]["put"]
+    operation = document["paths"]["/api/companies/{ticker}/projections/{case}"]["put"]
     case = next(entry for entry in operation["parameters"] if entry["name"] == "case")
     assert "bull" in case["description"] and "base" in case["description"] and "bear" in case["description"]
     body = document["components"]["schemas"]["ProjectionProposal"]
@@ -644,6 +643,6 @@ def test_the_projection_route_describes_its_case_stage_and_assumptions(client):
 
 
 def test_a_refused_projection_is_answered_200_with_its_reasons(client):
-    response = client.put("/subjects/MINI/projections/base", json={"stage": "proposed", "assumptions": {}})
+    response = client.put("/api/companies/MINI/projections/base", json={"stage": "proposed", "assumptions": {}})
     assert response.status_code == 200
     assert response.json()["accepted"] is False and "pe_year5 is missing" in response.json()["reasons"]

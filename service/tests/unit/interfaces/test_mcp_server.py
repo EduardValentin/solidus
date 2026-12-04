@@ -66,7 +66,7 @@ async def test_the_server_offers_twelve_tools(mini_context):
 
 @pytest.mark.anyio
 async def test_a_table_is_read_through_the_tool(collected_mini):
-    result = await call(build_server(ContextOperations(collected_mini)), "read_table", {"subject": "MINI", "table": "income_statement"})
+    result = await call(build_server(ContextOperations(collected_mini)), "read_table", {"company": "MINI", "table": "income_statement"})
     assert result == read_table(collected_mini, company="MINI", table="income_statement")
     assert result["markdown"].startswith("**Income statement (")
 
@@ -77,14 +77,14 @@ async def test_a_table_is_read_through_the_tool(collected_mini):
     ("quarter_results", "quarter_results needs a quarter, such as quarter_results FY2026Q2"),
 ])
 async def test_an_unknown_table_is_a_plain_refusal_not_an_internal_error(collected_mini, table, error):
-    result = await call(build_server(ContextOperations(collected_mini)), "read_table", {"subject": "MINI", "table": table})
+    result = await call(build_server(ContextOperations(collected_mini)), "read_table", {"company": "MINI", "table": table})
     assert set(result) == {"error"} and result["error"].startswith(error)
 
 
 @pytest.mark.anyio
 async def test_a_breakdown_is_proposed_through_the_tool(collected_mini):
     result = await call(build_server(ContextOperations(collected_mini)), "propose_breakdown", {
-        "subject": "MINI", "ticker": "MINI", "name": "segments", "members": NORTH_SOUTH, "fiscal_year_from": 2025})
+        "ticker": "MINI", "name": "segments", "members": NORTH_SOUTH, "fiscal_year_from": 2025})
     assert result == {"accepted": True, "reasons": [], "values": {"2025": {"North": 700.0, "South": 300.0}},
                       "labels": {"North": "North", "South": "South"}}
 
@@ -97,7 +97,7 @@ async def test_a_breakdown_is_proposed_through_the_tool(collected_mini):
 ])
 async def test_a_member_of_the_wrong_shape_is_a_plain_refusal(collected_mini, members, reason):
     result = await call(build_server(ContextOperations(collected_mini)), "propose_breakdown", {
-        "subject": "MINI", "ticker": "MINI", "name": "segments", "members": members})
+        "ticker": "MINI", "name": "segments", "members": members})
     assert result == {"accepted": False, "reasons": [reason], "values": {}, "labels": {}}
 
 
@@ -105,7 +105,7 @@ async def test_a_member_of_the_wrong_shape_is_a_plain_refusal(collected_mini, me
 async def test_a_web_document_is_saved_through_the_tool_and_the_answer_holds_no_text(collected_mini):
     collected_mini.web.pages[WEB_ADDRESS] = WebPage(WEB_ADDRESS, "text/html", CALL.encode())
     server = build_server(ContextOperations(collected_mini))
-    arguments = {"subject": "MINI", "ticker": "MINI", "url": WEB_ADDRESS, "name": "q4-2025-call"}
+    arguments = {"ticker": "MINI", "url": WEB_ADDRESS, "name": "q4-2025-call"}
     saved = await call(server, "save_web_document", arguments)
     assert saved == {"saved": True, "reason": None, "path": "MINI/web/q4-2025-call.md",
                      "words": 100}
@@ -127,27 +127,27 @@ async def test_the_new_tools_say_what_they_need_and_what_comes_back(context_mini
 
 @pytest.mark.anyio
 async def test_collect_company_tool_returns_the_receipt(mini_context):
-    result = await call(build_server(ContextOperations(mini_context)), "collect_company", {"subject": "MINI", "ticker": "MINI"})
+    result = await call(build_server(ContextOperations(mini_context)), "collect_company", {"ticker": "MINI"})
     assert result["status"] == "complete_with_gaps" and "line_items" in result
 
 
 @pytest.mark.anyio
 async def test_collect_documents_tool_returns_the_document_receipt(context_mini):
-    result = await call(build_server(ContextOperations(context_mini)), "collect_documents", {"subject": "MINI", "ticker": "MINI"})
+    result = await call(build_server(ContextOperations(context_mini)), "collect_documents", {"ticker": "MINI"})
     assert result["status"] in {"complete", "complete_with_gaps"}
     assert set(result) == {"status", "written", "missing", "reason"} and result["written"]
 
 
 @pytest.mark.anyio
 async def test_collect_price_tool_returns_the_quote_date(context_mini):
-    result = await call(build_server(ContextOperations(context_mini)), "collect_price", {"subject": "MINI", "ticker": "MINI"})
+    result = await call(build_server(ContextOperations(context_mini)), "collect_price", {"ticker": "MINI"})
     assert result == {"status": "complete", "as_of": "2026-11-18", "source": "fake"}
 
 
 @pytest.mark.anyio
 async def test_read_statement_as_filed_tool_returns_the_rows(collected_mini):
     result = await call(build_server(ContextOperations(collected_mini)), "read_statement_as_filed",
-                        {"subject": "MINI", "ticker": "MINI", "statement": "income", "fiscal_year": 2025})
+                        {"ticker": "MINI", "statement": "income", "fiscal_year": 2025})
     assert set(result) == {"rows"}
     assert result["rows"][0]["concept"] == "us-gaap:Revenues"
 
@@ -155,7 +155,7 @@ async def test_read_statement_as_filed_tool_returns_the_rows(collected_mini):
 @pytest.mark.anyio
 async def test_propose_mapping_tool_keys_values_by_fiscal_year_text(collected_mini):
     result = await call(build_server(ContextOperations(collected_mini)), "propose_mapping",
-                        {"subject": "MINI", "ticker": "MINI", "line_item": "short_term_investments",
+                        {"ticker": "MINI", "line_item": "short_term_investments",
                          "expression": "mini:TreasuryBillsCurrent"})
     assert result == {"accepted": True, "reasons": [], "values": {"2024": 100.0, "2025": 200.0},
                       "labels": {"mini:TreasuryBillsCurrent": "Treasury bills"}}
@@ -169,12 +169,12 @@ async def test_declare_not_reported_is_listed_described_and_answers_like_the_use
     tool = tools["declare_not_reported"]
     assert "not reported" in tool.description
     assert set(tool.input_schema["properties"]) == {
-        "subject", "ticker", "line_item", "fiscal_year_from", "fiscal_year_to"}
-    refused = await call(server, "declare_not_reported", {"subject": "MINI", "ticker": "MINI", "line_item": "capex"})
+        "ticker", "line_item", "fiscal_year_from", "fiscal_year_to"}
+    refused = await call(server, "declare_not_reported", {"ticker": "MINI", "line_item": "capex"})
     assert refused == declare_not_reported(collected_mini, ticker="MINI", line_item="capex").to_dict()
     assert refused["accepted"] is False
     accepted = await call(server, "declare_not_reported",
-                          {"subject": "MINI", "ticker": "MINI", "line_item": "research_development"})
+                          {"ticker": "MINI", "line_item": "research_development"})
     assert accepted == {"accepted": True, "reasons": [], "fiscal_years": [2024, 2025]}
 
 
@@ -182,7 +182,7 @@ async def test_declare_not_reported_is_listed_described_and_answers_like_the_use
 async def test_record_text_figure_tool_stores_a_quoted_figure(collected_mini):
     collected_mini.files.save(DOCUMENT, PASSAGE)
     result = await call(build_server(ContextOperations(collected_mini)), "record_text_figure", {
-        "subject": "MINI", "ticker": "MINI", "name": "revenue", "period": "FY2025", "number_as_written": "1,000",
+        "ticker": "MINI", "name": "revenue", "period": "FY2025", "number_as_written": "1,000",
         "scale": "millions", "unit": "USD", "document": DOCUMENT, "passage": PASSAGE})
     assert result == {"stored": True, "reason": None, "value": 1_000_000_000.0}
 
@@ -190,7 +190,7 @@ async def test_record_text_figure_tool_stores_a_quoted_figure(collected_mini):
 @pytest.mark.anyio
 async def test_read_data_tool_returns_filtered_rows(collected_mini):
     result = await call(build_server(ContextOperations(collected_mini)), "read_data", {
-        "subject": "MINI", "table": "income_statement", "ticker": "MINI",
+        "table": "income_statement", "ticker": "MINI",
         "filters": {"line_item": "revenue", "fiscal_year": 2025}})
     assert result["table"] == "income_statement" and result["row_count"] == 1 and result["truncated"] is False
     assert result["rows"][0]["value"] == 1000.0
@@ -198,10 +198,10 @@ async def test_read_data_tool_returns_filtered_rows(collected_mini):
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("name, arguments, error", [
-    ("read_data", {"subject": "MINI", "table": "nope"}, "nope is not a table"),
-    ("read_data", {"subject": "MINI", "table": "income_statement", "filters": {"colour": "red"}},
+    ("read_data", {"table": "nope"}, "nope is not a table"),
+    ("read_data", {"table": "income_statement", "filters": {"colour": "red"}},
      "income_statement has no column colour"),
-    ("read_statement_as_filed", {"subject": "MINI", "ticker": "MINI", "statement": "equity", "fiscal_year": 2025},
+    ("read_statement_as_filed", {"ticker": "MINI", "statement": "equity", "fiscal_year": 2025},
      "equity is not a statement"),
 ])
 async def test_a_rejected_request_returns_an_error(collected_mini, name, arguments, error):
@@ -212,13 +212,13 @@ async def test_a_rejected_request_returns_an_error(collected_mini, name, argumen
 @pytest.mark.anyio
 async def test_a_filter_on_ticker_reads_that_company(collected_mini):
     result = await call(build_server(ContextOperations(collected_mini)), "read_data", {
-        "subject": "MINI", "table": "companies", "filters": {"ticker": "MINI"}})
+        "table": "companies", "filters": {"ticker": "MINI"}})
     assert [row["ticker"] for row in result["rows"]] == ["MINI"]
 
 
 @pytest.mark.anyio
 async def test_an_unknown_table_is_an_error_before_anything_is_collected(context_mini):
-    result = await call(build_server(ContextOperations(context_mini)), "read_data", {"subject": "ZZZZ", "table": "nope"})
+    result = await call(build_server(ContextOperations(context_mini)), "read_data", {"ticker": "ZZZZ", "table": "nope"})
     assert result["error"].startswith("nope is not a table; use one of companies")
 
 
@@ -229,7 +229,7 @@ async def test_an_unexpected_failure_returns_an_internal_error_and_logs_it(conte
 
     monkeypatch.setattr(prices, "collect_price", broken)
     with caplog.at_level(logging.ERROR):
-        result = await call(build_server(ContextOperations(context_mini)), "collect_price", {"subject": "MINI", "ticker": "MINI"})
+        result = await call(build_server(ContextOperations(context_mini)), "collect_price", {"ticker": "MINI"})
     assert result == {"error": "internal error: RuntimeError: disk on fire"}
     assert any(record.exc_info for record in caplog.records)
 
@@ -237,23 +237,23 @@ async def test_an_unexpected_failure_returns_an_internal_error_and_logs_it(conte
 @pytest.mark.anyio
 async def test_read_data_pages_through_the_rows(collected_mini):
     server = build_server(ContextOperations(collected_mini))
-    everything = await call(server, "read_data", {"subject": "MINI", "table": "income_statement"})
+    everything = await call(server, "read_data", {"table": "income_statement"})
     total = everything["row_count"]
     assert total > 3 and len(everything["rows"]) == total and everything["truncated"] is False
-    page = await call(server, "read_data", {"subject": "MINI", "table": "income_statement", "limit": 2, "offset": 1})
+    page = await call(server, "read_data", {"table": "income_statement", "limit": 2, "offset": 1})
     assert page == {"table": "income_statement", "rows": everything["rows"][1:3], "row_count": total,
                     "truncated": True}
-    last = await call(server, "read_data", {"subject": "MINI", "table": "income_statement",
+    last = await call(server, "read_data", {"table": "income_statement",
                                             "limit": 2, "offset": total - 2})
     assert last["rows"] == everything["rows"][-2:] and last["truncated"] is False
-    smallest = await call(server, "read_data", {"subject": "MINI", "table": "income_statement", "limit": 0})
+    smallest = await call(server, "read_data", {"table": "income_statement", "limit": 0})
     assert smallest["rows"] == everything["rows"][:1] and smallest["truncated"] is True
 
 
 @pytest.mark.anyio
 async def test_read_data_returns_at_most_a_thousand_rows(context_mini, monkeypatch):
     monkeypatch.setattr(read, "read_data", lambda *_, **__: [{"n": n} for n in range(1500)])
-    result = await call(build_server(ContextOperations(context_mini)), "read_data", {"subject": "MINI", "table": "facts",
+    result = await call(build_server(ContextOperations(context_mini)), "read_data", {"table": "facts",
                                                                    "limit": 5000})
     assert len(result["rows"]) == 1000 and result["row_count"] == 1500 and result["truncated"] is True
 
@@ -265,7 +265,7 @@ async def test_printing_during_a_call_never_reaches_standard_output(context_mini
         return {"status": "complete", "as_of": "2026-11-18", "source": "noisy"}
 
     monkeypatch.setattr(prices, "collect_price", noisy)
-    await call(build_server(ContextOperations(context_mini)), "collect_price", {"subject": "MINI", "ticker": "MINI"})
+    await call(build_server(ContextOperations(context_mini)), "collect_price", {"ticker": "MINI"})
     captured = capsys.readouterr()
     assert captured.out == "" and "a library talking" in captured.err
 
@@ -350,7 +350,7 @@ async def test_the_text_figure_period_says_whose_name_for_the_fiscal_year_it_tak
 
 
 BUSY = "another operation is writing to this database; try again shortly"
-STUB_COMPANY = {"subject": "MINI", "ticker": "MINI"}
+STUB_COMPANY = {"ticker": "MINI"}
 STUB_FIGURE = {"name": "revenue", "period": "FY2025", "number_as_written": "1,000", "scale": "millions",
                "unit": "USD", "document": DOCUMENT, "passage": PASSAGE}
 STUB_TOOLS = [
@@ -366,21 +366,21 @@ STUB_TOOLS = [
     ("declare_not_reported", {**STUB_COMPANY, "line_item": "revenue", "fiscal_year_to": 2022},
      {**STUB_COMPANY, "line_item": "revenue", "fiscal_year_from": None, "fiscal_year_to": 2022}),
     ("record_text_figure", {**STUB_COMPANY, **STUB_FIGURE}, {**STUB_COMPANY, **STUB_FIGURE, "scale_passage": None}),
-    ("read_data", {"subject": "MINI", "table": "income_statement", "ticker": "MINI",
+    ("read_data", {"table": "income_statement", "ticker": "MINI",
                    "filters": {"fiscal_year": 2025}, "limit": 3, "offset": 1},
-     {"subject": "MINI", "table": "income_statement", "ticker": "MINI", "filters": {"fiscal_year": 2025},
+     {"table": "income_statement", "ticker": "MINI", "filters": {"fiscal_year": 2025},
       "limit": 3, "offset": 1}),
-    ("read_data", {"subject": "MINI", "table": "income_statement"},
-     {"subject": "MINI", "table": "income_statement", "ticker": None, "filters": None, "limit": DEFAULT_ROWS,
+    ("read_data", {"table": "income_statement"},
+     {"table": "income_statement", "ticker": None, "filters": None, "limit": DEFAULT_ROWS,
       "offset": 0}),
     ("propose_breakdown", {**STUB_COMPANY, "name": "region", "members": NORTH_SOUTH, "fiscal_year_from": 2021},
      {**STUB_COMPANY, "name": "region", "members": NORTH_SOUTH, "fiscal_year_from": 2021, "fiscal_year_to": None}),
-    ("read_table", {"subject": "MINI", "table": "quarter_results FY2026Q2"},
-     {"subject": "MINI", "table": "quarter_results FY2026Q2"}),
+    ("read_table", {"company": "MINI", "table": "quarter_results FY2026Q2"},
+     {"company": "MINI", "table": "quarter_results FY2026Q2"}),
     ("save_web_document", {**STUB_COMPANY, "url": WEB_ADDRESS, "name": "call"},
      {**STUB_COMPANY, "url": WEB_ADDRESS, "name": "call"}),
-    ("compute_projections", {"subject": "MINI", "case": "base", "stage": "proposed", "assumptions": ASSUMPTIONS},
-     {"subject": "MINI", "case": "base", "stage": "proposed", "assumptions": ASSUMPTIONS}),
+    ("compute_projections", {"company": "MINI", "case": "base", "stage": "proposed", "assumptions": ASSUMPTIONS},
+     {"company": "MINI", "case": "base", "stage": "proposed", "assumptions": ASSUMPTIONS}),
 ]
 
 
@@ -444,7 +444,7 @@ async def test_compute_projections_lists_its_ten_required_assumptions(context_mi
     assert set(assumptions["properties"]) == set(ASSUMPTION_NAMES) and len(ASSUMPTION_NAMES) == 10
     assert set(assumptions["required"]) == set(ASSUMPTION_NAMES) and assumptions["additionalProperties"] is False
     assert all(entry["type"] == "number" and entry["description"] for entry in assumptions["properties"].values())
-    assert set(tool.input_schema["required"]) == {"subject", "case", "stage", "assumptions"}
+    assert set(tool.input_schema["required"]) == {"company", "case", "stage", "assumptions"}
     assert "stores nothing" in tool.description and "latest fiscal year" in tool.description
 
 
