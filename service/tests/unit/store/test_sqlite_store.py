@@ -857,12 +857,12 @@ def test_documents_at_a_path_come_back_as_the_saved_documents(store):
     assert store.documents_at("tickers/NKE/.raw/missing.md") == []
 
 
-def test_companies_come_back_with_their_role_and_collection_time(store):
+def test_companies_come_back_with_their_collection_time(store):
     store.upsert_company(company("NKE"), "subject", COLLECTED_AT)
     store.upsert_company(company("LULU"), "peer", datetime(2026, 11, 20, 8, 0))
     assert store.companies() == [
-        CollectedCompany(company("LULU"), "peer", datetime(2026, 11, 20, 8, 0)),
-        CollectedCompany(company("NKE"), "subject", COLLECTED_AT)]
+        CollectedCompany(company("LULU"), datetime(2026, 11, 20, 8, 0)),
+        CollectedCompany(company("NKE"), COLLECTED_AT)]
 
 
 def make_it_a_version_2_database(path: Path) -> None:

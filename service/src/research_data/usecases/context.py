@@ -7,8 +7,6 @@ from pathlib import PurePosixPath
 from research_data.domain.tickers import ticker_symbol
 from research_data.usecases.ports import PriceSource, RawTables, SecSource, Storage, Store, StoreReader, WebSource, WorkspaceFiles
 
-SUBJECT_ROLE = "subject"
-
 
 @dataclass(frozen=True)
 class ServiceContext:
@@ -28,7 +26,7 @@ class ServiceContext:
         if not self.has_database(subject):
             return False
         with closing(self.read_store(subject)) as store:
-            return any(each.role == SUBJECT_ROLE for each in store.companies())
+            return any(each.company.ticker == subject for each in store.companies())
 
     def store(self, subject: str) -> Store:
         return self.storage.open(subject)

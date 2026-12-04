@@ -226,7 +226,7 @@ class InMemoryStore:
             self._depth = 0
 
     def upsert_company(self, company: Company, role: str, collected_at: datetime) -> None:
-        self._database.companies[company.ticker] = CollectedCompany(company, role, collected_at)
+        self._database.companies[company.ticker] = CollectedCompany(company, collected_at)
 
     def replace_filings(self, ticker: str, filings: Sequence[Filing]) -> None:
         self._database.filings[ticker] = sorted(filings, key=lambda f: _sqlite_order(f.filed, f.accession))

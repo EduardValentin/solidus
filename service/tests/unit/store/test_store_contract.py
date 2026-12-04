@@ -84,15 +84,15 @@ def test_companies_come_back_with_their_role_and_collection_time_by_ticker(store
     store.upsert_company(company("NKE"), "subject", COLLECTED_AT)
     store.upsert_company(company("LULU"), "peer", datetime(2026, 11, 20, 8, 0))
     assert store.companies() == [
-        CollectedCompany(company("LULU"), "peer", datetime(2026, 11, 20, 8, 0)),
-        CollectedCompany(company("NKE"), "subject", COLLECTED_AT)]
+        CollectedCompany(company("LULU"), datetime(2026, 11, 20, 8, 0)),
+        CollectedCompany(company("NKE"), COLLECTED_AT)]
 
 
 def test_upserting_a_company_again_updates_it(store):
     store.upsert_company(company("NKE"), "peer", COLLECTED_AT)
     renamed = Company("NKE", "0000320187", "Nike Renamed", "--05-31")
     store.upsert_company(renamed, "subject", datetime(2026, 12, 1, 8, 0))
-    assert store.companies() == [CollectedCompany(renamed, "subject", datetime(2026, 12, 1, 8, 0))]
+    assert store.companies() == [CollectedCompany(renamed, datetime(2026, 12, 1, 8, 0))]
 
 
 def test_filings_replace_only_their_ticker_and_come_back_by_filing_date_then_accession(store):

@@ -249,7 +249,7 @@ def _filing(row: dict) -> Filing:
 
 
 def _collected_company(row: dict) -> CollectedCompany:
-    return CollectedCompany(Company(row["ticker"], row["cik"], row["name"], row["fiscal_year_end"]), row["role"],
+    return CollectedCompany(Company(row["ticker"], row["cik"], row["name"], row["fiscal_year_end"]),
                             datetime.fromisoformat(row["collected_at"]))
 
 

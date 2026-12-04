@@ -1,6 +1,8 @@
+from dataclasses import fields
+
 import pytest
 
-from research_data.domain.records import LineItemMapping
+from research_data.domain.records import CollectedCompany, LineItemMapping
 
 
 def mapping(start, end):
@@ -19,3 +21,7 @@ def test_removing_another_mappings_years_leaves_what_is_outside_them(removed, re
 
 def test_a_mapping_outside_the_removed_years_is_kept_whole():
     assert mapping(2010, 2015).without_years_of(mapping(2020, None)) == [mapping(2010, 2015)]
+
+
+def test_a_collected_company_carries_no_role():
+    assert [field.name for field in fields(CollectedCompany)] == ["company", "collected_at"]

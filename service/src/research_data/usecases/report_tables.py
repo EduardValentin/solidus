@@ -8,7 +8,7 @@ from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import CollectedCompany, FiledRow
 from research_data.domain.tickers import ticker_symbol
 from research_data.usecases.ports import StoreReader
-from research_data.usecases.context import SUBJECT_ROLE, ServiceContext
+from research_data.usecases.context import ServiceContext
 from research_data.usecases.read import STATEMENT_TABLES, StatementOfYear, annual_report_of
 
 
@@ -23,10 +23,10 @@ def read_table(context: ServiceContext, *, subject: str, table: str) -> dict:
 
 def report_data(store: StoreReader, subject: str) -> ReportData:
     companies = store.companies()
-    subject_company = next((each for each in companies if each.role == SUBJECT_ROLE), None)
+    subject_company = next((each for each in companies if each.company.ticker == subject), None)
     if subject_company is None:
         raise ValueError(f"{subject} has not been collected")
-    peers = sorted((each for each in companies if each.role != SUBJECT_ROLE), key=lambda each: each.company.ticker)
+    peers = sorted((each for each in companies if each.company.ticker != subject), key=lambda each: each.company.ticker)
     return ReportData(
         subject=_company(store, subject_company, labelled=True),
         peers=[_company(store, each, labelled=False) for each in peers],

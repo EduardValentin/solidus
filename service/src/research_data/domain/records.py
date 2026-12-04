@@ -31,7 +31,6 @@ class Company:
 @dataclass(frozen=True)
 class CollectedCompany:
     company: Company
-    role: str
     collected_at: datetime
 
 
