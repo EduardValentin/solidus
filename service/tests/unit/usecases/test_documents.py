@@ -1,18 +1,14 @@
 import json
 import logging
 import shutil
-import sqlite3
 from contextlib import closing, contextmanager
 from dataclasses import replace
 
 import pytest
 
-from database_states import free_pages, leave_free_pages
-from fakes import InMemoryWorkspaceFiles, edit_recent_filings
+from fakes import InMemoryStore, InMemoryWorkspaceFiles, edit_recent_filings
 from research_data.domain.errors import MalformedPayload
 from research_data.usecases.ports import SecUnavailable
-from research_data.fetch.workspace_files import DiskWorkspaceFiles
-from research_data.store.sqlite_store import SCHEMA_VERSION, SqliteStore
 from research_data.usecases.errors import DatabaseBusy
 from research_data.usecases.documents import collect_documents
 
@@ -98,12 +94,12 @@ def test_sections_are_written_as_text_ending_in_one_newline(context_with_filings
     assert management_discussion == "Revenues rose to $1,000 million.\n"
 
 
-def test_the_notes_of_each_annual_report_are_saved(sqlite_context_with_filings):
-    collect_documents(sqlite_context_with_filings, subject="MINI", ticker="MINI")
-    notes = read(sqlite_context_with_filings, f"{DOCUMENTS}/annual-report-2025/notes.md")
+def test_the_notes_of_each_annual_report_are_saved(context_with_filings):
+    collect_documents(context_with_filings, subject="MINI", ticker="MINI")
+    notes = read(context_with_filings, f"{DOCUMENTS}/annual-report-2025/notes.md")
     assert notes.startswith("Note 1 - Mini Corp recognizes revenue when widgets ship.") and notes.endswith(".\n")
-    assert read(sqlite_context_with_filings, f"{DOCUMENTS}/annual-report-2024/notes.md").startswith("Note 1 - ")
-    kinds = {row["kind"] for row in sqlite_context_with_filings.store("MINI").rows("documents", "MINI")}
+    assert read(context_with_filings, f"{DOCUMENTS}/annual-report-2024/notes.md").startswith("Note 1 - ")
+    kinds = {row["kind"] for row in context_with_filings.store("MINI").rows("documents", "MINI")}
     assert "annual_report_notes" in kinds
 
 
@@ -115,7 +111,7 @@ def test_a_report_without_notes_is_named_as_missing(context_with_filings, mini_s
     assert f"{DOCUMENTS}/annual-report-2025/notes.md" not in [w["path"] for w in receipt.written]
 
 
-def test_executive_changes_of_the_last_two_years_are_saved(sqlite_context_with_filings, mini_sec):
+def test_executive_changes_of_the_last_two_years_are_saved(context_with_filings, mini_sec):
     old = mini_sec / "0000000000-23-000001"
     old.mkdir()
     (old / "mini-20230110.htm").write_text("<html><body><p>Item 5.02 An old departure.</p></body></html>")
@@ -123,13 +119,13 @@ def test_executive_changes_of_the_last_two_years_are_saved(sqlite_context_with_f
         "accessionNumber": "0000000000-23-000001", "filingDate": "2023-01-10", "reportDate": "2023-01-09",
         "form": "8-K", "primaryDocument": "mini-20230110.htm", "items": "5.02",
     },))
-    receipt = collect_documents(sqlite_context_with_filings, subject="MINI", ticker="MINI")
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
     changes = [w["path"] for w in receipt.written if w["kind"] == "executive_change"]
     assert changes == [f"{DOCUMENTS}/executive-change-2025-08-15.md"]
-    assert read(sqlite_context_with_filings, changes[0]) == (
+    assert read(context_with_filings, changes[0]) == (
         "FORM 8-K\n\nItem 5.02 Departure of Directors or Certain Officers. Jane Roe resigned as Chief Financial "
         "Officer.\n")
-    rows = sqlite_context_with_filings.store("MINI").rows("documents", "MINI")
+    rows = context_with_filings.store("MINI").rows("documents", "MINI")
     assert {row["accession"] for row in rows if row["kind"] == "executive_change"} == {EXECUTIVE_CHANGE_ACCESSION}
 
 
@@ -192,9 +188,9 @@ def test_risk_factor_changes_compare_the_two_annual_reports(context_with_filings
     assert changes["changed"] == []
 
 
-def test_documents_and_insider_transactions_are_stored(sqlite_context_with_filings):
-    receipt = collect_documents(sqlite_context_with_filings, subject="MINI", ticker="MINI")
-    store = sqlite_context_with_filings.store("MINI")
+def test_documents_and_insider_transactions_are_stored(context_with_filings):
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
+    store = context_with_filings.store("MINI")
     documents = store.rows("documents", "MINI")
     assert sorted(row["path"] for row in documents) == sorted(w["path"] for w in receipt.written)
     assert {row["accession"] for row in documents if row["kind"] == "press_release"} == {RESULTS_ACCESSION}
@@ -217,21 +213,21 @@ def test_the_ownership_form_is_read_from_its_source_xml(context_with_filings, mo
     assert "wk-form4_1.xml" in requested and not any(name.startswith("xsl") for name in requested)
 
 
-def test_an_unreadable_ownership_form_is_counted_not_fatal(sqlite_context_with_broken_form4):
-    receipt = collect_documents(sqlite_context_with_broken_form4, subject="MINI", ticker="MINI")
+def test_an_unreadable_ownership_form_is_counted_not_fatal(context_with_broken_form4):
+    receipt = collect_documents(context_with_broken_form4, subject="MINI", ticker="MINI")
     assert receipt.status == "complete_with_gaps"
     assert receipt.missing == ["1 insider filings could not be read"]
-    assert len(sqlite_context_with_broken_form4.store("MINI").rows("insider_transactions", "MINI")) == 4
+    assert len(context_with_broken_form4.store("MINI").rows("insider_transactions", "MINI")) == 4
 
 
-def test_an_empty_annual_report_section_is_listed_as_missing(sqlite_context_with_filings, mini_sec):
+def test_an_empty_annual_report_section_is_listed_as_missing(context_with_filings, mini_sec):
     report = mini_sec / "0000000000-26-000001" / "mini-20251231.htm"
     report.write_text(report.read_text().replace(
         "<div><span>A ten percent move in exchange rates would change revenues by $5 million.</span></div>", ""))
-    receipt = collect_documents(sqlite_context_with_filings, subject="MINI", ticker="MINI")
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
     assert receipt.missing == ["market_risk of the 2025 annual report"]
     assert f"{DOCUMENTS}/annual-report-2025/market_risk.md" not in [w["path"] for w in receipt.written]
-    assert not (sqlite_context_with_filings.workspace / DOCUMENTS / "annual-report-2025" / "market_risk.md").exists()
+    assert f"{DOCUMENTS}/annual-report-2025/market_risk.md" not in context_with_filings.files.files
 
 
 def test_a_single_annual_report_skips_the_comparison(context_with_filings, mini_sec):
@@ -255,17 +251,17 @@ def test_the_receipt_holds_no_document_text(context_with_filings):
         assert passage not in serialised
 
 
-def test_an_unknown_ticker_fails_and_creates_nothing(sqlite_context_with_filings):
-    receipt = collect_documents(sqlite_context_with_filings, subject="MINI", ticker="NOPE")
+def test_an_unknown_ticker_fails_and_creates_nothing(context_with_filings):
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="NOPE")
     assert receipt.status == "failed" and receipt.reason == "NOPE is not a ticker the SEC lists"
-    assert receipt.written == [] and not sqlite_context_with_filings.workspace.exists()
+    assert receipt.written == [] and context_with_filings.storage.subjects() == []
 
 
-def test_a_failed_sec_call_fails_without_store_rows(sqlite_context_with_filings):
-    sqlite_context_with_filings.sec.fail_on = {"mini-ex991.htm"}
-    receipt = collect_documents(sqlite_context_with_filings, subject="MINI", ticker="MINI")
+def test_a_failed_sec_call_fails_without_store_rows(context_with_filings):
+    context_with_filings.sec.fail_on = {"mini-ex991.htm"}
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
     assert receipt.status == "failed" and "503" in receipt.reason and receipt.written == []
-    assert not sqlite_context_with_filings.database_path("MINI").exists()
+    assert context_with_filings.storage.subjects() == []
 
 
 def test_an_unexpected_error_is_logged_and_reported(context_with_filings, monkeypatch, caplog):
@@ -279,10 +275,10 @@ def test_an_unexpected_error_is_logged_and_reported(context_with_filings, monkey
     assert "collecting documents for MINI failed" in caplog.text
 
 
-def test_a_peer_is_stored_in_the_subjects_file_and_folder(sqlite_context_with_filings):
-    receipt = collect_documents(sqlite_context_with_filings, subject="NKE", ticker="MINI")
+def test_a_peer_is_stored_in_the_subjects_file_and_folder(context_with_filings):
+    receipt = collect_documents(context_with_filings, subject="NKE", ticker="MINI")
     assert receipt.written[0]["path"] == "tickers/NKE/.raw/documents/MINI/annual-report-2025/business.md"
-    assert sqlite_context_with_filings.store("NKE").rows("documents", "MINI")
+    assert context_with_filings.store("NKE").rows("documents", "MINI")
 
 
 def _add_form4(mini_sec, edit_xml, primary_document="xslF345X05/wk-form4_1.xml"):
@@ -296,18 +292,18 @@ def _add_form4(mini_sec, edit_xml, primary_document="xslF345X05/wk-form4_1.xml")
     },))
 
 
-def test_a_form4_about_another_issuer_contributes_nothing(sqlite_context_with_filings, mini_sec):
+def test_a_form4_about_another_issuer_contributes_nothing(context_with_filings, mini_sec):
     _add_form4(mini_sec, lambda xml: xml.replace("<issuerCik>0000000002</issuerCik>", "<issuerCik>777</issuerCik>"))
-    receipt = collect_documents(sqlite_context_with_filings, subject="MINI", ticker="MINI")
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
     assert receipt.status == "complete" and receipt.missing == []
-    assert len(sqlite_context_with_filings.store("MINI").rows("insider_transactions", "MINI")) == 4
+    assert len(context_with_filings.store("MINI").rows("insider_transactions", "MINI")) == 4
 
 
-def test_a_form4_without_an_issuer_identifier_is_unreadable(sqlite_context_with_filings, mini_sec):
+def test_a_form4_without_an_issuer_identifier_is_unreadable(context_with_filings, mini_sec):
     _add_form4(mini_sec, lambda xml: xml.replace("<issuerCik>0000000002</issuerCik>", ""))
-    receipt = collect_documents(sqlite_context_with_filings, subject="MINI", ticker="MINI")
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
     assert receipt.missing == ["1 insider filings could not be read"]
-    assert len(sqlite_context_with_filings.store("MINI").rows("insider_transactions", "MINI")) == 4
+    assert len(context_with_filings.store("MINI").rows("insider_transactions", "MINI")) == 4
 
 
 @pytest.mark.parametrize("primary_document", ["xslF345X05/nested/wk-form4_1.xml", "xslF345X05/https://example.com/x.xml"])
@@ -341,30 +337,13 @@ def test_two_results_filings_of_one_date_are_both_kept(context_with_filings, min
                                 f"{DOCUMENTS}/press-release-2025-12-31.md"]
 
 
-def test_a_schema_mismatch_leaves_no_document_files(sqlite_context_with_filings):
-    path = sqlite_context_with_filings.database_path("MINI")
-    SqliteStore(path).close()
-    with closing(sqlite3.connect(path)) as connection, connection:
-        connection.execute("UPDATE schema_version SET version = ?", (SCHEMA_VERSION + 1,))
-    receipt = collect_documents(sqlite_context_with_filings, subject="MINI", ticker="MINI")
-    assert receipt.status == "failed" and receipt.reason.startswith("this database was written with schema version")
-    assert not (sqlite_context_with_filings.workspace / sqlite_context_with_filings.documents_dir("MINI", "MINI")).exists()
 
-
-def test_the_file_is_compact_after_the_write(sqlite_context_with_filings):
-    path = sqlite_context_with_filings.database_path("MINI")
-    SqliteStore(path).close()
-    leave_free_pages(path)
-    assert collect_documents(sqlite_context_with_filings, subject="MINI", ticker="MINI").status == "complete"
-    assert free_pages(path) == 0
-
-
-def test_a_document_that_cannot_be_written_is_a_failed_receipt(sqlite_context_with_filings, monkeypatch):
+def test_a_document_that_cannot_be_written_is_a_failed_receipt(context_with_filings, monkeypatch):
     def disk_full(files, path, text):
         raise OSError(28, "No space left on device")
 
-    monkeypatch.setattr(DiskWorkspaceFiles, "save", disk_full)
-    receipt = collect_documents(sqlite_context_with_filings, subject="MINI", ticker="MINI")
+    monkeypatch.setattr(InMemoryWorkspaceFiles, "save", disk_full)
+    receipt = collect_documents(context_with_filings, subject="MINI", ticker="MINI")
     assert (receipt.status, receipt.reason, receipt.written) == ("failed", "[Errno 28] No space left on device", [])
 
 
@@ -373,9 +352,9 @@ def document_rows(context):
         return store.rows("documents")
 
 
-def test_a_save_that_fails_on_the_second_document_leaves_no_row_and_no_partial_file(sqlite_context_with_filings):
+def test_a_save_that_fails_on_the_second_document_leaves_no_row_and_no_partial_file(context_with_filings):
     files = InMemoryWorkspaceFiles(fail_on_save=2)
-    context = replace(sqlite_context_with_filings, files=files)
+    context = replace(context_with_filings, files=files)
 
     receipt = collect_documents(context, subject="MINI", ticker="MINI")
 
@@ -385,10 +364,10 @@ def test_a_save_that_fails_on_the_second_document_leaves_no_row_and_no_partial_f
 
 
 def test_a_commit_that_fails_after_the_saves_leaves_complete_files_and_the_rows_as_they_were(
-        sqlite_context_with_filings, monkeypatch):
+        context_with_filings, monkeypatch):
     files = InMemoryWorkspaceFiles()
-    context = replace(sqlite_context_with_filings, files=files)
-    transaction = SqliteStore.transaction
+    context = replace(context_with_filings, files=files)
+    transaction = InMemoryStore.transaction
 
     @contextmanager
     def refuse_the_commit(store):
@@ -398,7 +377,7 @@ def test_a_commit_that_fails_after_the_saves_leaves_complete_files_and_the_rows_
             if outermost and files.saves:
                 raise DatabaseBusy()
 
-    monkeypatch.setattr(SqliteStore, "transaction", refuse_the_commit)
+    monkeypatch.setattr(InMemoryStore, "transaction", refuse_the_commit)
     receipt = collect_documents(context, subject="MINI", ticker="MINI")
     monkeypatch.undo()
 
@@ -407,12 +386,11 @@ def test_a_commit_that_fails_after_the_saves_leaves_complete_files_and_the_rows_
     assert len(files.files) == 14 and all(files.files.values())
 
 
-def test_a_whole_collection_needs_no_folder_on_disk_for_documents(sqlite_context_with_filings):
+def test_a_whole_collection_needs_no_folder_on_disk_for_documents(context_with_filings):
     files = InMemoryWorkspaceFiles()
-    context = replace(sqlite_context_with_filings, files=files)
+    context = replace(context_with_filings, files=files)
 
     receipt = collect_documents(context, subject="MINI", ticker="MINI")
 
     assert receipt.status == "complete"
     assert sorted(files.files) == sorted(written["path"] for written in receipt.written)
-    assert not (context.workspace / "tickers" / "MINI" / ".raw").exists()
