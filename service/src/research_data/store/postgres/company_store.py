@@ -1,0 +1,580 @@
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+from contextlib import closing, contextmanager
+from dataclasses import fields
+from datetime import date, datetime
+from types import MappingProxyType
+
+from psycopg import errors, sql
+from psycopg.pq import TransactionStatus
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+from research_data.domain.line_items import REGISTRY
+from research_data.domain.records import (
+    Breakdown,
+    BreakdownFigure,
+    BreakdownMember,
+    CheckResult,
+    CollectedCompany,
+    Company,
+    Fact,
+    FiledRow,
+    Filing,
+    InsiderTransaction,
+    LineItemMapping,
+    LineItemValue,
+    MetricValue,
+    NotReportedDeclaration,
+    Period,
+    PriceQuote,
+    PROJECTION_CASES,
+    ProjectionAssumptions,
+    ProjectionBase,
+    ProjectionCase,
+    ProjectionYear,
+    SavedDocument,
+    SegmentFigure,
+    Split,
+    TextFigure,
+)
+from research_data.store.postgres.connection import ConnectionSource
+from research_data.usecases.errors import DatabaseBusy
+from research_data.usecases.ports.company_store import check_columns, readable_table
+
+COMPANY_LOCK_TIMEOUT_SECONDS = 30.0
+RELATIONS: Mapping[str, str] = MappingProxyType({
+    "companies": "company",
+    "peer_links": "peer_link",
+    "income_statement": "income_statement",
+    "balance_sheet": "balance_sheet",
+    "cash_flow": "cash_flow",
+    "quarters": "quarters",
+    "metrics": "metric_value",
+    "segments": "segment_figure",
+    "filed_statement": "filed_row",
+    "mappings": "mapping",
+    "declarations": "not_reported_declaration",
+    "breakdowns": "breakdown",
+    "breakdown_figures": "breakdown_figure",
+    "checks": "check_result",
+    "insider_transactions": "insider_transaction",
+    "documents": "document",
+    "text_figures": "text_figure",
+    "price": "price",
+    "filings": "filing",
+    "facts": "fact",
+    "splits": "split",
+    "projections": "projection_case",
+    "projection_years": "projection_year",
+})
+UNNUMBERED = frozenset({"company", "peer_link", "price"})
+UNREADABLE_FILTER_VALUE = (
+    errors.InvalidTextRepresentation,
+    errors.InvalidDatetimeFormat,
+    errors.DatetimeFieldOverflow,
+    errors.NumericValueOutOfRange,
+)
+VALUE_VIEWS = ("income_statement", "balance_sheet", "cash_flow", "quarters")
+ASSUMPTION_COLUMNS = tuple(field.name for field in fields(ProjectionAssumptions))
+LABEL_SEPARATOR = " | "
+READ_ONLY_SNAPSHOT = "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+
+
+def _order(*parts):
+    return tuple((part is not None, part) for part in parts)
+
+
+def _insert(table: str, columns: Sequence[str]) -> str:
+    return f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({', '.join('%s' for _ in columns)})"
+
+
+def _rows_to_replace[T](saved: Sequence[tuple[int, T]], wanted: Sequence[T]) -> tuple[list[int], list[T]]:
+    carried, fresh = list(wanted[:-1]), list(wanted[-1:])
+    stale_ids = []
+    for row_id, record in saved:
+        if record in carried:
+            carried.remove(record)
+        else:
+            stale_ids.append(row_id)
+    return stale_ids, [*carried, *fresh]
+
+
+def _moment(value: datetime | None) -> datetime | None:
+    if value is not None and value.utcoffset() is None:
+        raise ValueError("a stored moment must carry a time zone")
+    return value
+
+
+def _filter_text(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, date):
+        return value.isoformat()
+    return str(value)
+
+
+def _plain(value: object) -> object:
+    return value.isoformat() if isinstance(value, date) else value
+
+
+def _select(table: str, ticker: str | None, filters: Mapping[str, object]) -> tuple[str, list[str]]:
+    readable = readable_table(table)
+    check_columns(table, filters)
+    relation = RELATIONS[table]
+    conditions = [*filters.items(), *([("ticker", ticker)] if ticker is not None else [])]
+    where = " AND ".join(f"{name} IS NULL" if value is None else f"{name} = %s" for name, value in conditions)
+    order = [f"{column} NULLS FIRST" for column in readable.order]
+    if relation not in UNNUMBERED:
+        order.append("id")
+    query = f"SELECT {', '.join(readable.columns)} FROM {relation}"
+    if where:
+        query += f" WHERE {where}"
+    query += f" ORDER BY {', '.join(order)}"
+    return query, [_filter_text(value) for _, value in conditions if value is not None]
+
+
+def _breakdown(row: dict) -> Breakdown:
+    members = tuple(BreakdownMember(member["name"], tuple(member["tags"])) for member in row["members"])
+    return Breakdown(row["name"], row["line_item"], members, row["fiscal_year_from"], row["fiscal_year_to"])
+
+
+def _members_json(members: Iterable[BreakdownMember]) -> Jsonb:
+    return Jsonb([{"name": member.name, "tags": list(member.tags)} for member in members])
+
+
+def _filed_row(row: dict) -> FiledRow:
+    return FiledRow(row["statement"], row["position"], row["depth"], row["concept"], row["label"], row["is_total"],
+                    Period(row["period_start"], row["period_end"]), row["value"], row["negated"], row["unit"])
+
+
+def _line_item_value(row: dict) -> LineItemValue:
+    return LineItemValue(row["line_item"], row["period_type"], row["fiscal_year"], row["fiscal_quarter"],
+                         row["period_end"], row["value"], row["status"], row["expression"], row["detail"])
+
+
+def _names(joined: str) -> tuple[str, ...]:
+    return tuple(filter(None, joined.split(",")))
+
+
+def _metric_value(row: dict) -> MetricValue:
+    return MetricValue(row["metric"], row["period_type"], row["fiscal_year"], row["fiscal_quarter"], row["value"],
+                       _names(row["inputs"]), _names(row["inputs_not_reported"]))
+
+
+def _breakdown_figure(row: dict) -> BreakdownFigure:
+    return BreakdownFigure(row["breakdown"], row["member"], row["position"], row["fiscal_year"], row["period_end"],
+                           row["value"], row["share_pct"], row["growth_pct"])
+
+
+def _insider_transaction(row: dict) -> InsiderTransaction:
+    return InsiderTransaction(row["insider"], row["role"], row["date"], row["code"], row["direction"], row["shares"],
+                              row["price"], row["open_market"], row["accession"], row["form"])
+
+
+def _filing(row: dict) -> Filing:
+    return Filing(row["accession"], row["form"], row["filed"], row["period_end"], row["primary_document"],
+                  row["items"])
+
+
+def _collected_company(row: dict) -> CollectedCompany:
+    return CollectedCompany(Company(row["ticker"], row["cik"], row["name"], row["fiscal_year_end"]),
+                            row["collected_at"])
+
+
+def _text_figure(row: dict) -> TextFigure:
+    saved_at = row["saved_at"]
+    return TextFigure(row["name"], row["period"], row["value"], row["unit"], row["document"], row["passage"],
+                      row["passage_sha256"], row["source_url"], None if saved_at is None else saved_at.isoformat())
+
+
+def _saved_document(row: dict) -> SavedDocument:
+    return SavedDocument(row["kind"], row["url"], row["saved_at"])
+
+
+def _projection_year(row: dict) -> ProjectionYear:
+    return ProjectionYear(row["fiscal_year"], row["revenue"], row["diluted_shares"], row["revenue_growth_pct"],
+                          row["net_margin_pct"], row["net_income"], row["fcf_margin_pct"], row["fcf"], row["eps"],
+                          row["dividend_per_share"])
+
+
+def _projection_case(row: dict, years: Sequence[dict]) -> ProjectionCase:
+    ordered = [_projection_year(year) for year in sorted(years, key=lambda year: year["year_offset"])]
+    assumptions = ProjectionAssumptions(*(row[name] for name in ASSUMPTION_COLUMNS))
+    base = ProjectionBase(ordered[0], row["price"], row["price_as_of"])
+    return ProjectionCase(row["scenario"], row["stage"], assumptions, base, tuple(ordered[1:]),
+                          row["dividends_per_share_total"], row["share_price_year5"], row["yearly_return_pct"],
+                          row["computed_at"])
+
+
+def _projection_year_row(ticker: str, case: str, *, year_offset: int, year: ProjectionYear) -> tuple:
+    return (ticker, case, year_offset, year.fiscal_year, year.revenue, year.diluted_shares, year.revenue_growth_pct,
+            year.net_margin_pct, year.net_income, year.fcf_margin_pct, year.fcf, year.eps, year.dividend_per_share)
+
+
+class PostgresReader:
+    def __init__(self, connections: ConnectionSource) -> None:
+        self._connections = connections
+        self._connection = connections.checkout()
+        self._depth = 0
+
+    def close(self) -> None:
+        self._connections.give_back(self._connection)
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        if self._depth > 0:
+            self._depth += 1
+            try:
+                yield
+            finally:
+                self._depth -= 1
+            return
+        was_idle = self._connection.info.transaction_status == TransactionStatus.IDLE
+        with self._connection.transaction():
+            if was_idle:
+                self._begin()
+            self._depth = 1
+            try:
+                yield
+            finally:
+                self._depth = 0
+
+    def _begin(self) -> None:
+        self._connection.execute(READ_ONLY_SNAPSHOT)
+
+    def _fetch(self, table: str, ticker: str | None, filters: Mapping[str, object]) -> list[dict]:
+        query, parameters = _select(table, ticker, filters)
+        try:
+            with self._connection.transaction(), self._connection.cursor(row_factory=dict_row) as cursor:
+                return cursor.execute(query, parameters).fetchall()
+        except UNREADABLE_FILTER_VALUE:
+            if any(value is not None for value in filters.values()):
+                return []
+            raise
+
+    def rows(self, table: str, ticker: str | None = None, /, **filters) -> list[dict]:
+        return [{column: _plain(value) for column, value in row.items()}
+                for row in self._fetch(table, ticker, filters)]
+
+    def calculation_parents(self, ticker: str, accession: str, statement: str) -> dict[str, str]:
+        cursor = self._connection.execute(
+            "SELECT concept, parent FROM calculation_parent WHERE ticker = %s AND accession = %s AND statement = %s "
+            "ORDER BY id", (ticker, accession, statement))
+        return dict(cursor.fetchall())
+
+    def mappings(self, ticker: str) -> list[LineItemMapping]:
+        cursor = self._connection.execute(
+            "SELECT line_item, expression, fiscal_year_from, fiscal_year_to, origin "
+            "FROM mapping WHERE ticker = %s ORDER BY id", (ticker,))
+        return [LineItemMapping(*row) for row in cursor]
+
+    def declarations(self, ticker: str) -> list[NotReportedDeclaration]:
+        cursor = self._connection.execute(
+            "SELECT line_item, fiscal_year_from, fiscal_year_to "
+            "FROM not_reported_declaration WHERE ticker = %s ORDER BY id", (ticker,))
+        return [NotReportedDeclaration(*row) for row in cursor]
+
+    def breakdowns(self, ticker: str) -> list[Breakdown]:
+        with self._connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute("SELECT name, line_item, members, fiscal_year_from, fiscal_year_to "
+                           "FROM breakdown WHERE ticker = %s ORDER BY id", (ticker,))
+            return [_breakdown(row) for row in cursor]
+
+    def peers(self, ticker: str) -> list[str]:
+        cursor = self._connection.execute("SELECT peer FROM peer_link WHERE ticker = %s ORDER BY peer", (ticker,))
+        return [peer for (peer,) in cursor]
+
+    def companies(self) -> list[CollectedCompany]:
+        return [_collected_company(row) for row in self._fetch("companies", None, {})]
+
+    def line_item_values(self, ticker: str, fiscal_year: int | None = None) -> list[LineItemValue]:
+        filters = {} if fiscal_year is None else {"fiscal_year": fiscal_year}
+        return [_line_item_value(row) for view in VALUE_VIEWS for row in self._fetch(view, ticker, filters)]
+
+    def metrics(self, ticker: str) -> list[MetricValue]:
+        return [_metric_value(row) for row in self._fetch("metrics", ticker, {})]
+
+    def filings(self, ticker: str) -> list[Filing]:
+        return [_filing(row) for row in self._fetch("filings", ticker, {})]
+
+    def filed_rows_by_accession(self, ticker: str, statement: str, fiscal_year: int,
+                                period_end: date) -> dict[str, list[FiledRow]]:
+        rows = self._fetch("filed_statement", ticker,
+                           {"fiscal_year": fiscal_year, "statement": statement, "period_end": period_end})
+        by_accession: dict[str, list[FiledRow]] = {}
+        for row in rows:
+            by_accession.setdefault(row["accession"], []).append(_filed_row(row))
+        return by_accession
+
+    def filed_rows(self, ticker: str, accession: str, statement: str) -> list[FiledRow]:
+        return [_filed_row(row)
+                for row in self._fetch("filed_statement", ticker, {"accession": accession, "statement": statement})]
+
+    def labels(self, ticker: str) -> dict[str, str]:
+        rows = sorted(self._fetch("filed_statement", ticker, {}), key=lambda row: row["fiscal_year"])
+        return {row["concept"]: row["label"] for row in rows}
+
+    def breakdown_figures(self, ticker: str) -> list[BreakdownFigure]:
+        return [_breakdown_figure(row) for row in self._fetch("breakdown_figures", ticker, {})]
+
+    def insider_transactions(self, ticker: str) -> list[InsiderTransaction]:
+        return [_insider_transaction(row) for row in self._fetch("insider_transactions", ticker, {})]
+
+    def text_figures(self) -> list[TextFigure]:
+        return [_text_figure(row) for row in self._fetch("text_figures", None, {})]
+
+    def documents_at(self, path: str) -> list[SavedDocument]:
+        return [_saved_document(row) for row in self._fetch("documents", None, {"path": path})]
+
+    def projection_cases(self, ticker: str) -> list[ProjectionCase]:
+        years = self._fetch("projection_years", ticker, {})
+        cases = [_projection_case(row, [year for year in years if year["scenario"] == row["scenario"]])
+                 for row in self._fetch("projections", ticker, {})]
+        return sorted(cases, key=lambda case: PROJECTION_CASES.index(case.case))
+
+    def price(self, ticker: str) -> PriceQuote | None:
+        return next((PriceQuote(row["as_of"], row["close"], row["source"])
+                     for row in self._fetch("price", ticker, {})), None)
+
+    def splits(self, ticker: str) -> list[Split]:
+        return [Split(row["date"], row["ratio"]) for row in self._fetch("splits", ticker, {})]
+
+
+class PostgresStore(PostgresReader):
+    def _begin(self) -> None:
+        pass
+
+    def _replace(self, table: str, ticker: str, columns: Sequence[str], rows: Iterable[tuple],
+                 extra: tuple[str, str] | None = None) -> None:
+        with self.transaction():
+            if extra is None:
+                self._connection.execute(f"DELETE FROM {table} WHERE ticker = %s", (ticker,))
+            else:
+                self._connection.execute(
+                    f"DELETE FROM {table} WHERE ticker = %s AND {extra[0]} = %s", (ticker, extra[1]))
+            with self._connection.cursor() as cursor:
+                cursor.executemany(_insert(table, ("ticker", *columns)), rows)
+
+    def lock_company(self, ticker: str) -> None:
+        if self._depth == 0:
+            raise RuntimeError("lock_company needs an open transaction")
+        timeout = f"{round(COMPANY_LOCK_TIMEOUT_SECONDS * 1000)}ms"
+        try:
+            self._connection.execute(sql.SQL("SET LOCAL lock_timeout = {}").format(sql.Literal(timeout)))
+            self._connection.execute("SELECT pg_advisory_xact_lock(1, hashtext(%s))", (ticker,))
+        except errors.LockNotAvailable as error:
+            raise DatabaseBusy() from error
+
+    def link_peer(self, ticker: str, peer: str) -> None:
+        with self.transaction():
+            self._connection.execute(
+                "INSERT INTO peer_link (ticker, peer) VALUES (%s, %s) ON CONFLICT DO NOTHING", (ticker, peer))
+
+    def unlink_peer(self, ticker: str, peer: str) -> None:
+        with self.transaction():
+            self._connection.execute("DELETE FROM peer_link WHERE ticker = %s AND peer = %s", (ticker, peer))
+
+    def upsert_company(self, company: Company, collected_at: datetime) -> None:
+        _moment(collected_at)
+        with self.transaction():
+            self._connection.execute(
+                f"{_insert('company', ('ticker', 'cik', 'name', 'fiscal_year_end', 'collected_at'))} "
+                "ON CONFLICT (ticker) DO UPDATE SET cik = excluded.cik, name = excluded.name, "
+                "fiscal_year_end = excluded.fiscal_year_end, collected_at = excluded.collected_at",
+                (company.ticker, company.cik, company.name, company.fiscal_year_end, collected_at))
+
+    def replace_filings(self, ticker: str, filings: Sequence[Filing]) -> None:
+        ordered = sorted(filings, key=lambda f: _order(f.filed, f.accession))
+        self._replace("filing", ticker, (
+            "accession", "form", "filed", "period_end", "primary_document", "items"), [
+            (ticker, f.accession, f.form, f.filed, f.period_end, f.primary_document, f.items) for f in ordered])
+
+    def replace_facts(self, ticker: str, facts: Sequence[Fact]) -> None:
+        ordered = sorted(facts, key=lambda f: _order(
+            f.concept, f.period.end, f.period.start, f.unit, f.filed, f.accession, f.value))
+        self._replace("fact", ticker, (
+            "concept", "unit", "period_start", "period_end", "value", "accession", "form", "filed"), [
+            (ticker, f.concept, f.unit, f.period.start, f.period.end, f.value, f.accession, f.form, f.filed)
+            for f in ordered])
+
+    def replace_filed_rows(self, ticker: str, fiscal_year: int, accession: str,
+                           rows: Sequence[FiledRow]) -> None:
+        ordered = sorted(rows, key=lambda r: _order(r.statement, r.position, r.period.end, r.period.start))
+        self._replace("filed_row", ticker, (
+            "fiscal_year", "accession", "statement", "position", "depth", "concept", "label", "is_total",
+            "period_start", "period_end", "value", "negated", "unit"), [
+            (ticker, fiscal_year, accession, r.statement, r.position, r.depth, r.concept, r.label, r.is_total,
+             r.period.start, r.period.end, r.value, r.negated, r.unit)
+            for r in ordered], extra=("accession", accession))
+
+    def replace_segments(self, ticker: str, accession: str, figures: Sequence[SegmentFigure]) -> None:
+        ordered = sorted(figures, key=lambda f: _order(f.concept, f.dimensions, f.period.end, f.period.start))
+        self._replace("segment_figure", ticker, (
+            "accession", "concept", "concept_label", "dimensions", "member_labels", "period_start", "period_end",
+            "value"), [
+            (ticker, accession, f.concept, f.concept_label, Jsonb([list(d) for d in f.dimensions]),
+             LABEL_SEPARATOR.join(f.member_labels), f.period.start, f.period.end, f.value)
+            for f in ordered], extra=("accession", accession))
+
+    def replace_calculation_parents(self, ticker: str, accession: str,
+                                    parents: Mapping[str, Mapping[str, str]]) -> None:
+        ordered = sorted((statement, child, parent)
+                         for statement, by_child in parents.items() for child, parent in by_child.items())
+        self._replace("calculation_parent", ticker, ("accession", "statement", "concept", "parent"), [
+            (ticker, accession, statement, child, parent) for statement, child, parent in ordered],
+            extra=("accession", accession))
+
+    def prune_filed(self, ticker: str, keep_accessions: Collection[str]) -> None:
+        keep = sorted(keep_accessions)
+        with self.transaction():
+            for table in ("filed_row", "segment_figure", "calculation_parent"):
+                self._connection.execute(
+                    f"DELETE FROM {table} WHERE ticker = %s AND NOT (accession = ANY(%s))", (ticker, keep))
+
+    def replace_values(self, ticker: str, values: Sequence[LineItemValue]) -> None:
+        ordered = sorted(values, key=lambda v: _order(v.period_type, v.fiscal_year, v.fiscal_quarter, v.line_item))
+        self._replace("line_item_value", ticker, (
+            "line_item", "statement", "period_type", "fiscal_year", "fiscal_quarter", "period_end", "value", "status",
+            "expression", "detail"), [
+            (ticker, v.line_item, REGISTRY[v.line_item].statement, v.period_type, v.fiscal_year, v.fiscal_quarter,
+             v.period_end, v.value, v.status, v.expression, v.detail)
+            for v in ordered])
+
+    def replace_metrics(self, ticker: str, metrics: Sequence[MetricValue]) -> None:
+        ordered = sorted(metrics, key=lambda m: _order(m.metric, m.period_type, m.fiscal_year, m.fiscal_quarter))
+        self._replace("metric_value", ticker, (
+            "metric", "period_type", "fiscal_year", "fiscal_quarter", "value", "inputs", "inputs_not_reported"), [
+            (ticker, m.metric, m.period_type, m.fiscal_year, m.fiscal_quarter, m.value, ",".join(m.inputs),
+             ",".join(m.inputs_not_reported))
+            for m in ordered])
+
+    def replace_checks(self, ticker: str, checks: Sequence[CheckResult]) -> None:
+        ordered = sorted(checks, key=lambda c: _order(c.name, c.fiscal_year, c.status, c.detail))
+        self._replace("check_result", ticker, ("name", "fiscal_year", "status", "detail"), [
+            (ticker, c.name, c.fiscal_year, c.status, c.detail) for c in ordered])
+
+    def replace_mappings(self, ticker: str, line_item: str, mappings: Sequence[LineItemMapping]) -> None:
+        with self.transaction():
+            cursor = self._connection.execute(
+                "SELECT id, line_item, expression, fiscal_year_from, fiscal_year_to, origin "
+                "FROM mapping WHERE ticker = %s AND line_item = %s ORDER BY id", (ticker, line_item))
+            saved = [(row[0], LineItemMapping(*row[1:])) for row in cursor]
+            stale_ids, to_insert = _rows_to_replace(saved, mappings)
+            self._connection.execute("DELETE FROM mapping WHERE id = ANY(%s)", (stale_ids,))
+            with self._connection.cursor() as inserting:
+                inserting.executemany(
+                    _insert("mapping", ("ticker", "line_item", "expression", "fiscal_year_from", "fiscal_year_to",
+                                        "origin")),
+                    [(ticker, m.line_item, m.expression, m.fiscal_year_from, m.fiscal_year_to, m.origin)
+                     for m in to_insert])
+
+    def add_declaration(self, ticker: str, declaration: NotReportedDeclaration) -> None:
+        with self.transaction():
+            self._connection.execute(
+                f"{_insert('not_reported_declaration', ('ticker', 'line_item', 'fiscal_year_from', 'fiscal_year_to'))}"
+                " ON CONFLICT DO NOTHING",
+                (ticker, declaration.line_item, declaration.fiscal_year_from, declaration.fiscal_year_to))
+
+    def replace_breakdowns(self, ticker: str, name: str, breakdowns: Sequence[Breakdown]) -> None:
+        with self.transaction():
+            with self._connection.cursor(row_factory=dict_row) as cursor:
+                cursor.execute("SELECT id, name, line_item, members, fiscal_year_from, fiscal_year_to "
+                               "FROM breakdown WHERE ticker = %s AND name = %s ORDER BY id", (ticker, name))
+                saved = [(row["id"], _breakdown(row)) for row in cursor]
+            stale_ids, to_insert = _rows_to_replace(saved, breakdowns)
+            self._connection.execute("DELETE FROM breakdown WHERE id = ANY(%s)", (stale_ids,))
+            with self._connection.cursor() as inserting:
+                inserting.executemany(
+                    _insert("breakdown", ("ticker", "name", "line_item", "members", "fiscal_year_from",
+                                          "fiscal_year_to")),
+                    [(ticker, b.name, b.line_item, _members_json(b.members), b.fiscal_year_from, b.fiscal_year_to)
+                     for b in to_insert])
+
+    def replace_breakdown_figures(self, ticker: str, figures: Sequence[BreakdownFigure]) -> None:
+        ordered = sorted(figures, key=lambda f: _order(f.breakdown, f.fiscal_year, f.position))
+        self._replace("breakdown_figure", ticker, (
+            "breakdown", "member", "position", "fiscal_year", "period_end", "value", "share_pct", "growth_pct"), [
+            (ticker, f.breakdown, f.member, f.position, f.fiscal_year, f.period_end, f.value, f.share_pct,
+             f.growth_pct)
+            for f in ordered])
+
+    def replace_insider_transactions(self, ticker: str, rows: Sequence[InsiderTransaction]) -> None:
+        ordered = sorted(rows, key=lambda r: _order(r.date, r.insider, r.code, r.shares, r.price, r.accession))
+        self._replace("insider_transaction", ticker, (
+            "accession", "form", "insider", "role", "date", "code", "direction", "shares", "price", "open_market"), [
+            (ticker, r.accession, r.form, r.insider, r.role, r.date, r.code, r.direction, r.shares, r.price,
+             r.open_market)
+            for r in ordered])
+
+    def add_document(self, ticker: str, kind: str, accession: str, period_end: date | None, path: str, *,
+                     url: str | None = None, saved_at: datetime | None = None) -> None:
+        _moment(saved_at)
+        with self.transaction():
+            self._connection.execute("DELETE FROM document WHERE ticker = %s AND path = %s", (ticker, path))
+            self._connection.execute(
+                _insert("document", ("ticker", "kind", "accession", "period_end", "path", "url", "saved_at")),
+                (ticker, kind, accession, period_end, path, url, saved_at))
+
+    def add_text_figure(self, ticker: str, figure: TextFigure) -> None:
+        saved_at = _moment(None if figure.saved_at is None else datetime.fromisoformat(figure.saved_at))
+        with self.transaction():
+            self._connection.execute(
+                "DELETE FROM text_figure WHERE ticker = %s AND name = %s AND period = %s",
+                (ticker, figure.name, figure.period))
+            self._connection.execute(
+                _insert("text_figure", ("ticker", "name", "period", "value", "unit", "document", "passage",
+                                        "passage_sha256", "source_url", "saved_at")),
+                (ticker, figure.name, figure.period, figure.value, figure.unit, figure.document, figure.passage,
+                 figure.passage_sha256, figure.source_url, saved_at))
+
+    def set_price(self, ticker: str, as_of: date, close: float, source: str) -> None:
+        with self.transaction():
+            self._connection.execute(
+                f"{_insert('price', ('ticker', 'as_of', 'close', 'source'))} ON CONFLICT (ticker) DO UPDATE SET "
+                "as_of = excluded.as_of, close = excluded.close, source = excluded.source",
+                (ticker, as_of, close, source))
+
+    def replace_splits(self, ticker: str, splits: Sequence[Split]) -> None:
+        ordered = sorted(splits, key=lambda s: _order(s.date, s.ratio))
+        self._replace("split", ticker, ("date", "ratio"), [(ticker, s.date, s.ratio) for s in ordered])
+
+    def replace_projection_case(self, ticker: str, case: ProjectionCase) -> None:
+        _moment(case.computed_at)
+        assumptions = case.assumptions
+        with self.transaction():
+            for table in ("projection_case", "projection_year"):
+                self._connection.execute(
+                    f"DELETE FROM {table} WHERE ticker = %s AND scenario = %s", (ticker, case.case))
+            self._connection.execute(
+                _insert("projection_case", ("ticker", "scenario", "stage", *ASSUMPTION_COLUMNS, "base_fiscal_year",
+                                           "price", "price_as_of", "dividends_per_share_total", "share_price_year5",
+                                           "yearly_return_pct", "computed_at")),
+                (ticker, case.case, case.stage, *(getattr(assumptions, name) for name in ASSUMPTION_COLUMNS),
+                 case.base.year.fiscal_year, case.base.price, case.base.price_as_of, case.dividends_per_share_total,
+                 case.share_price_year5, case.yearly_return_pct, case.computed_at))
+            with self._connection.cursor() as cursor:
+                cursor.executemany(
+                    _insert("projection_year", ("ticker", "scenario", "year_offset", "fiscal_year", "revenue",
+                                                  "diluted_shares", "revenue_growth_pct", "net_margin_pct",
+                                                  "net_income", "fcf_margin_pct", "fcf", "eps",
+                                                  "dividend_per_share")),
+                    [_projection_year_row(ticker, case.case, year_offset=offset, year=year)
+                     for offset, year in enumerate((case.base.year, *case.years))])
+
+
+class PostgresStorage:
+    def __init__(self, connections: ConnectionSource) -> None:
+        self._connections = connections
+
+    def open(self) -> PostgresStore:
+        return PostgresStore(self._connections)
+
+    def open_read_only(self) -> PostgresReader:
+        return PostgresReader(self._connections)
+
+    def check_table(self, table: str) -> None:
+        readable_table(table)
+
+    def rows(self, table: str, ticker: str | None, filters: Mapping[str, object]) -> list[dict]:
+        with closing(self.open_read_only()) as reader, reader.transaction():
+            return reader.rows(table, ticker, **filters)
