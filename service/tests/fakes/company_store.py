@@ -2,7 +2,7 @@ import copy
 import sqlite3
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
 from typing import NamedTuple
 
@@ -31,6 +31,7 @@ from research_data.domain.records import (
 )
 from research_data.domain.tickers import ticker_symbol
 from research_data.usecases.ports import Store
+from research_data.usecases.ports.company_store import check_columns, readable_table
 
 
 def _replaced[T](saved: Sequence[T], wanted: Sequence[T], in_scope: Callable[[T], bool]) -> list[T]:
@@ -47,6 +48,11 @@ def _replaced[T](saved: Sequence[T], wanted: Sequence[T], in_scope: Callable[[T]
 
 def _sqlite_order(*parts):
     return tuple((part is not None, part) for part in parts)
+
+
+LABEL_SEPARATOR = " | "
+TRUE_SPELLINGS = frozenset({"true", "t", "yes", "y", "on", "1"})
+FALSE_SPELLINGS = frozenset({"false", "f", "no", "n", "off", "0"})
 
 
 ANNUAL_STATEMENTS = ("income", "balance", "cash_flow")
@@ -146,7 +152,8 @@ class InMemoryStore:
 
     def replace_segments(self, ticker: str, accession: str, figures: Sequence[SegmentFigure]) -> None:
         kept = [entry for entry in self._database.segments.get(ticker, []) if entry.accession != accession]
-        self._database.segments[ticker] = [*kept, *(_SegmentEntry(accession, figure) for figure in figures)]
+        ordered = sorted(figures, key=lambda f: _sqlite_order(f.concept, f.dimensions, f.period.end, f.period.start))
+        self._database.segments[ticker] = [*kept, *(_SegmentEntry(accession, figure) for figure in ordered)]
 
     def replace_calculation_parents(self, ticker: str, accession: str,
                                     parents: Mapping[str, Mapping[str, str]]) -> None:
@@ -297,10 +304,171 @@ class InMemoryStore:
                  for entry in entries if entry.path == path]
         return [document for _, document in sorted(found, key=lambda pair: pair[0])]
 
+    def rows(self, table: str, ticker: str | None = None, /, **filters) -> list[dict]:
+        readable = readable_table(table)
+        check_columns(table, filters)
+        built = [{column: row[column] for column in readable.columns} for row in _ROW_BUILDERS[table](self._database)]
+        ordered = sorted(built, key=lambda row: _sqlite_order(*(row[column] for column in readable.order)))
+        wanted = [*filters.items(), *([("ticker", ticker)] if ticker is not None else [])]
+        return [row for row in ordered if all(_matches(row[name], value) for name, value in wanted)]
+
     def _ordered_filed_rows(self, ticker: str) -> list[_FiledRowEntry]:
         return sorted(self._database.filed_rows.get(ticker, []),
                       key=lambda entry: _sqlite_order(
                           entry.accession, entry.row.statement, entry.row.position, entry.row.period.end))
+
+
+def _plain(value):
+    return value.isoformat() if isinstance(value, date) else value
+
+
+def _filter_text(value) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(_plain(value))
+
+
+def _matches(cell, wanted) -> bool:
+    if wanted is None:
+        return cell is None
+    if cell is None:
+        return False
+    text = _filter_text(wanted)
+    if isinstance(cell, bool):
+        return text.lower() in (TRUE_SPELLINGS if cell else FALSE_SPELLINGS)
+    if isinstance(cell, (int, float)):
+        try:
+            return float(text) == float(cell)
+        except ValueError:
+            return False
+    return text == str(cell)
+
+
+def _each[T](by_ticker: Mapping[str, Sequence[T]]) -> Iterator[tuple[str, T]]:
+    for ticker, records in by_ticker.items():
+        for record in records:
+            yield ticker, record
+
+
+def _line_item_rows(database: _Database, wanted: Callable[[LineItemValue], bool]) -> list[dict]:
+    return [
+        {"ticker": ticker, "line_item": v.line_item, "statement": REGISTRY[v.line_item].statement,
+         "period_type": v.period_type, "fiscal_year": v.fiscal_year, "fiscal_quarter": v.fiscal_quarter,
+         "period_end": _plain(v.period_end), "value": v.value, "status": v.status, "expression": v.expression,
+         "detail": v.detail}
+        for ticker, v in _each(database.values) if wanted(v)]
+
+
+def _statement_rows(statement: str) -> Callable[[_Database], list[dict]]:
+    return lambda database: _line_item_rows(
+        database, lambda v: v.period_type == "FY" and REGISTRY[v.line_item].statement == statement)
+
+
+def _saved_at(moment: datetime | str | None) -> str | None:
+    if moment is None:
+        return None
+    return (moment if isinstance(moment, datetime) else datetime.fromisoformat(moment)).isoformat()
+
+
+def _projection_rows(database: _Database) -> list[dict]:
+    return [
+        {"ticker": ticker, "scenario": case.case, "stage": case.stage, **asdict(case.assumptions),
+         "base_fiscal_year": case.base.year.fiscal_year, "price": case.base.price,
+         "price_as_of": _plain(case.base.price_as_of), "dividends_per_share_total": case.dividends_per_share_total,
+         "share_price_year5": case.share_price_year5, "yearly_return_pct": case.yearly_return_pct,
+         "computed_at": _saved_at(case.computed_at)}
+        for ticker, case in _each(database.projection_cases)]
+
+
+def _projection_year_rows(database: _Database) -> list[dict]:
+    return [
+        {"ticker": ticker, "scenario": case.case, "year_offset": offset, **asdict(year)}
+        for ticker, case in _each(database.projection_cases)
+        for offset, year in enumerate((case.base.year, *case.years))]
+
+
+_ROW_BUILDERS: Mapping[str, Callable[[_Database], list[dict]]] = {
+    "companies": lambda d: [
+        {"ticker": ticker, "cik": each.company.cik, "name": each.company.name,
+         "fiscal_year_end": each.company.fiscal_year_end, "collected_at": _saved_at(each.collected_at),
+         "favourite": False, "loaded_at": None, "refreshed_at": None}
+        for ticker, each in d.companies.items()],
+    "peer_links": lambda d: [],
+    "income_statement": _statement_rows("income"),
+    "balance_sheet": _statement_rows("balance"),
+    "cash_flow": _statement_rows("cash_flow"),
+    "quarters": lambda d: _line_item_rows(d, lambda v: v.period_type in QUARTERLY_PERIODS),
+    "metrics": lambda d: [
+        {"ticker": ticker, "metric": m.metric, "period_type": m.period_type, "fiscal_year": m.fiscal_year,
+         "fiscal_quarter": m.fiscal_quarter, "value": m.value, "inputs": ",".join(m.inputs),
+         "inputs_not_reported": ",".join(m.inputs_not_reported)}
+        for ticker, m in _each(d.metrics)],
+    "segments": lambda d: [
+        {"ticker": ticker, "accession": entry.accession, "concept": entry.figure.concept,
+         "concept_label": entry.figure.concept_label, "dimensions": [list(each) for each in entry.figure.dimensions],
+         "member_labels": LABEL_SEPARATOR.join(entry.figure.member_labels),
+         "period_start": _plain(entry.figure.period.start), "period_end": _plain(entry.figure.period.end),
+         "value": entry.figure.value}
+        for ticker, entry in _each(d.segments)],
+    "filed_statement": lambda d: [
+        {"ticker": ticker, "fiscal_year": entry.fiscal_year, "accession": entry.accession,
+         "statement": entry.row.statement, "position": entry.row.position, "depth": entry.row.depth,
+         "concept": entry.row.concept, "label": entry.row.label, "is_total": entry.row.is_total,
+         "period_start": _plain(entry.row.period.start), "period_end": _plain(entry.row.period.end),
+         "value": entry.row.value, "negated": entry.row.negated, "unit": entry.row.unit}
+        for ticker, entry in _each(d.filed_rows)],
+    "mappings": lambda d: [
+        {"ticker": ticker, "line_item": m.line_item, "expression": m.expression,
+         "fiscal_year_from": m.fiscal_year_from, "fiscal_year_to": m.fiscal_year_to, "origin": m.origin}
+        for ticker, m in _each(d.mappings)],
+    "declarations": lambda d: [
+        {"ticker": ticker, "line_item": each.line_item, "fiscal_year_from": each.fiscal_year_from,
+         "fiscal_year_to": each.fiscal_year_to}
+        for ticker, each in _each(d.declarations)],
+    "breakdowns": lambda d: [
+        {"ticker": ticker, "name": b.name, "line_item": b.line_item,
+         "members": [{"name": member.name, "tags": list(member.tags)} for member in b.members],
+         "fiscal_year_from": b.fiscal_year_from, "fiscal_year_to": b.fiscal_year_to}
+        for ticker, b in _each(d.breakdowns)],
+    "breakdown_figures": lambda d: [
+        {"ticker": ticker, "breakdown": f.breakdown, "member": f.member, "position": f.position,
+         "fiscal_year": f.fiscal_year, "period_end": _plain(f.period_end), "value": f.value,
+         "share_pct": f.share_pct, "growth_pct": f.growth_pct}
+        for ticker, f in _each(d.breakdown_figures)],
+    "checks": lambda d: [
+        {"ticker": ticker, "name": c.name, "fiscal_year": c.fiscal_year, "status": c.status, "detail": c.detail}
+        for ticker, c in _each(d.checks)],
+    "insider_transactions": lambda d: [
+        {"ticker": ticker, "accession": t.accession, "form": t.form, "insider": t.insider, "role": t.role,
+         "date": _plain(t.date), "code": t.code, "direction": t.direction, "shares": t.shares, "price": t.price,
+         "open_market": t.open_market}
+        for ticker, t in _each(d.insider_transactions)],
+    "documents": lambda d: [
+        {"ticker": ticker, "kind": e.kind, "accession": e.accession, "period_end": _plain(e.period_end),
+         "path": e.path, "url": e.url, "saved_at": _saved_at(e.saved_at)}
+        for ticker, e in _each(d.documents)],
+    "text_figures": lambda d: [
+        {"ticker": ticker, "name": f.name, "period": f.period, "value": f.value, "unit": f.unit,
+         "document": f.document, "passage": f.passage, "passage_sha256": f.passage_sha256,
+         "source_url": f.source_url, "saved_at": _saved_at(f.saved_at)}
+        for ticker, f in _each(d.text_figures)],
+    "price": lambda d: [
+        {"ticker": ticker, "as_of": _plain(as_of), "close": close, "source": source}
+        for ticker, (as_of, close, source) in d.prices.items()],
+    "filings": lambda d: [
+        {"ticker": ticker, "accession": f.accession, "form": f.form, "filed": _plain(f.filed),
+         "period_end": _plain(f.period_end), "primary_document": f.primary_document, "items": f.items}
+        for ticker, f in _each(d.filings)],
+    "facts": lambda d: [
+        {"ticker": ticker, "concept": f.concept, "unit": f.unit, "period_start": _plain(f.period.start),
+         "period_end": _plain(f.period.end), "value": f.value, "accession": f.accession, "form": f.form,
+         "filed": _plain(f.filed)}
+        for ticker, f in _each(d.facts)],
+    "splits": lambda d: [
+        {"ticker": ticker, "date": _plain(s.date), "ratio": s.ratio} for ticker, s in _each(d.splits)],
+    "projections": _projection_rows,
+    "projection_years": _projection_year_rows,
+}
 
 
 def _refused_as_read_only(*arguments, **keywords):
@@ -333,3 +501,9 @@ class InMemoryStorage:
 
     def subjects(self) -> list[str]:
         return sorted(self._databases)
+
+    def check_table(self, table: str) -> None:
+        readable_table(table)
+
+    def rows(self, subject: str, table: str, ticker: str | None, filters: Mapping[str, object]) -> list[dict]:
+        return self.open_read_only(subject).rows(table, ticker, **filters)

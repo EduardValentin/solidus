@@ -181,17 +181,10 @@ FIXTURES = Path(__file__).parent.parent / "fixtures"
 COLLECTED_AT = datetime(2026, 11, 19, 12, 0, tzinfo=UTC)
 
 
-class _NoRawTables:
-    def check_table(self, table: str) -> None:
-        raise AssertionError("the in-memory context has no raw tables; read_data needs the sqlite context")
-
-    def rows(self, subject, table, ticker, filters) -> list[dict]:
-        raise AssertionError("the in-memory context has no raw tables; read_data needs the sqlite context")
-
-
 def _context(sec_fixtures: Path, years: int) -> ServiceContext:
+    storage = InMemoryStorage()
     return ServiceContext(FakeSecSource(sec_fixtures), FakePriceSource(), FakeWebSource(), InMemoryWorkspaceFiles(),
-                          InMemoryStorage(), _NoRawTables(), years, lambda: COLLECTED_AT)
+                          storage, storage, years, lambda: COLLECTED_AT)
 
 
 def _sqlite_context(tmp_path: Path, sec_fixtures: Path, years: int) -> DiskContext:
