@@ -12,7 +12,7 @@ from research_data.fetch.sec_source import HttpSecSource
 from research_data.interfaces.descriptions import INSTRUCTIONS
 from research_data.interfaces.mcp.server import build_server
 from research_data.interfaces.serial import use_case_lock
-from research_data.store.sqlite_store import TABLES
+from research_data.store.postgres.company_store import PostgresStorage
 from research_data.usecases import prices, read
 from research_data.usecases.context_operations import ContextOperations
 from research_data.usecases.declarations import declare_not_reported
@@ -20,10 +20,11 @@ from research_data.usecases.projections import ASSUMPTION_NAMES
 from research_data.usecases.operations import DEFAULT_ROWS
 from research_data.usecases.errors import DatabaseBusy, SchemaMismatch, UnknownTable
 from research_data.usecases.ports import WebPage
+from research_data.usecases.ports.company_store import READABLE_TABLES
 from research_data.usecases.report_tables import read_table
 from research_data.runtime import build_context
 
-DOCUMENT = "tickers/MINI/.raw/documents/MINI/press-release-2025-12-31.md"
+DOCUMENT = "MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
 TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statement_as_filed",
          "propose_mapping", "declare_not_reported", "record_text_figure", "read_data",
@@ -66,7 +67,7 @@ async def test_the_server_offers_twelve_tools(mini_context):
 @pytest.mark.anyio
 async def test_a_table_is_read_through_the_tool(collected_mini):
     result = await call(build_server(ContextOperations(collected_mini)), "read_table", {"subject": "MINI", "table": "income_statement"})
-    assert result == read_table(collected_mini, subject="MINI", table="income_statement")
+    assert result == read_table(collected_mini, company="MINI", table="income_statement")
     assert result["markdown"].startswith("**Income statement (")
 
 
@@ -106,7 +107,7 @@ async def test_a_web_document_is_saved_through_the_tool_and_the_answer_holds_no_
     server = build_server(ContextOperations(collected_mini))
     arguments = {"subject": "MINI", "ticker": "MINI", "url": WEB_ADDRESS, "name": "q4-2025-call"}
     saved = await call(server, "save_web_document", arguments)
-    assert saved == {"saved": True, "reason": None, "path": "tickers/MINI/.raw/documents/MINI/web/q4-2025-call.md",
+    assert saved == {"saved": True, "reason": None, "path": "MINI/web/q4-2025-call.md",
                      "words": 100}
     refused = await call(server, "save_web_document", {**arguments, "url": "https://investor.mini.example.com/gone"})
     assert refused == {"saved": False, "reason": "the site answered 404", "path": None, "words": 0}
@@ -170,7 +171,7 @@ async def test_declare_not_reported_is_listed_described_and_answers_like_the_use
     assert set(tool.input_schema["properties"]) == {
         "subject", "ticker", "line_item", "fiscal_year_from", "fiscal_year_to"}
     refused = await call(server, "declare_not_reported", {"subject": "MINI", "ticker": "MINI", "line_item": "capex"})
-    assert refused == declare_not_reported(collected_mini, subject="MINI", ticker="MINI", line_item="capex").to_dict()
+    assert refused == declare_not_reported(collected_mini, ticker="MINI", line_item="capex").to_dict()
     assert refused["accepted"] is False
     accepted = await call(server, "declare_not_reported",
                           {"subject": "MINI", "ticker": "MINI", "line_item": "research_development"})
@@ -197,7 +198,6 @@ async def test_read_data_tool_returns_filtered_rows(collected_mini):
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("name, arguments, error", [
-    ("read_data", {"subject": "NOT A TICKER", "table": "companies"}, "NOT A TICKER is not a valid ticker symbol"),
     ("read_data", {"subject": "MINI", "table": "nope"}, "nope is not a table"),
     ("read_data", {"subject": "MINI", "table": "income_statement", "filters": {"colour": "red"}},
      "income_statement has no column colour"),
@@ -217,10 +217,9 @@ async def test_a_filter_on_ticker_reads_that_company(collected_mini):
 
 
 @pytest.mark.anyio
-async def test_an_unknown_table_is_an_error_before_any_database_exists(context_mini):
+async def test_an_unknown_table_is_an_error_before_anything_is_collected(context_mini):
     result = await call(build_server(ContextOperations(context_mini)), "read_data", {"subject": "ZZZZ", "table": "nope"})
     assert result["error"].startswith("nope is not a table; use one of companies")
-    assert context_mini.storage.subjects() == []
 
 
 @pytest.mark.anyio
@@ -285,19 +284,20 @@ async def test_every_tool_and_argument_is_described(context_mini):
     assert not any("ADDYY" in text for text in described)
     assert "concept" in next(tool.description for tool in tools if tool.name == "read_statement_as_filed")
     table_description = next(tool for tool in tools if tool.name == "read_data").input_schema["properties"]["table"]
-    assert all(f"{table}" in table_description["description"] for table in TABLES)
+    assert all(f"{table}" in table_description["description"] for table in READABLE_TABLES)
 
 
 def test_build_context_wires_the_real_adapters_from_the_environment(monkeypatch, tmp_path):
-    monkeypatch.setenv("RESEARCH_WORKSPACE", str(tmp_path))
+    monkeypatch.setenv("RESEARCH_DATABASE_URL", "postgresql://nobody@127.0.0.1:1/nothing")
+    monkeypatch.setenv("RESEARCH_DOCUMENTS_DIR", str(tmp_path / "documents"))
+    monkeypatch.setenv("RESEARCH_SEC_CACHE_DIR", str(tmp_path / "sec"))
     monkeypatch.setenv("SR_SEC_USER_AGENT", "Research Bot research@example.org")
     monkeypatch.setenv("SR_YEARS_OF_HISTORY", "3")
     context = build_context()
     assert context.years == 3
-    context.files.save("probe.txt", "kept")
-    context.store("MINI").close()
-    assert (tmp_path / "probe.txt").read_text() == "kept" and (tmp_path / "tickers" / "MINI" / "MINI.sqlite").is_file()
-    assert context.raw_tables is context.storage
+    context.files.save("MINI/probe.md", "kept")
+    assert (tmp_path / "documents" / "MINI" / "probe.md").read_text() == "kept"
+    assert isinstance(context.storage, PostgresStorage) and context.raw_tables is context.storage
     assert isinstance(context.sec, HttpSecSource) and isinstance(context.prices, YahooPriceSource)
     assert context.now().tzinfo is UTC
 
@@ -307,6 +307,19 @@ def test_mcp_mode_refuses_to_start_without_a_real_user_agent(monkeypatch, capsys
     assert main(["mcp"]) == 2
     captured = capsys.readouterr()
     assert captured.out == "" and "SR_SEC_USER_AGENT" in captured.err
+    assert len(captured.err.strip().splitlines()) == 1
+
+
+def test_mcp_mode_refuses_to_start_without_a_database_address(monkeypatch, capsys):
+    def served(*arguments, **options):
+        raise AssertionError("served without RESEARCH_DATABASE_URL")
+
+    monkeypatch.setattr("mcp.server.MCPServer.run", served)
+    monkeypatch.setenv("SR_SEC_USER_AGENT", "Research Bot research@example.org")
+    monkeypatch.delenv("RESEARCH_DATABASE_URL", raising=False)
+    assert main(["mcp"]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == "" and "RESEARCH_DATABASE_URL" in captured.err
     assert len(captured.err.strip().splitlines()) == 1
 
 

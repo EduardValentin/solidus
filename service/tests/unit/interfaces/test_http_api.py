@@ -26,7 +26,7 @@ from research_data.usecases.operations import DEFAULT_ROWS
 from research_data.usecases.errors import DatabaseBusy, SchemaMismatch, UnknownTable
 from research_data.usecases.ports import WebPage
 
-DOCUMENT = "tickers/MINI/.raw/documents/MINI/press-release-2025-12-31.md"
+DOCUMENT = "MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
 COMPANY = "/subjects/MINI/companies/MINI"
 COMPANY_PATH = "/subjects/{subject}/companies/{ticker}"
@@ -237,26 +237,19 @@ def test_price_and_text_figure_match_the_mcp_tools(context_mini, client):
 
 
 @pytest.mark.parametrize("path, error", [
-    ("/subjects/%2E%2E/tables/companies", ".. is not a valid ticker symbol"),
-    ("/subjects/ABCDEFGHIJK/tables/companies", "ABCDEFGHIJK is not a valid ticker symbol"),
-    ("/subjects/NOT%20A%20TICKER/tables/companies", "NOT A TICKER is not a valid ticker symbol"),
     ("/subjects/MINI/tables/companies?ticker=../x", "../x is not a valid ticker symbol"),
     ("/subjects/MINI/tables/companies?ticker=ABCDEFGHIJK", "ABCDEFGHIJK is not a valid ticker symbol"),
     ("/subjects/MINI/companies/%2E%2E/statements/income/2025/as-filed", ".. is not a valid ticker symbol"),
-    ("/subjects/ABCDEFGHIJK/companies/MINI/statements/income/2025/as-filed",
-     "ABCDEFGHIJK is not a valid ticker symbol"),
 ])
 def test_an_invalid_ticker_in_a_read_is_a_400(context_mini, client, path, error):
     response = client.get(path)
     assert response.status_code == 400 and response.json() == {"error": error}
-    assert context_mini.storage.subjects() == []
+    assert context_mini.read_store().companies() == []
 
 
 @pytest.mark.parametrize("subject, ticker, operation, tool", [
     ("MINI", "ABCDEFGHIJK", "collect", "collect_company"),
-    ("%2E%2E", "MINI", "collect", "collect_company"),
     ("MINI", "%2E%2E", "documents/collect", "collect_documents"),
-    ("ABCDEFGHIJK", "MINI", "price/collect", "collect_price"),
 ])
 def test_an_invalid_ticker_in_a_collection_is_a_200_failed_receipt_like_the_mcp_tool(
         context_mini, client, subject, ticker, operation, tool):
@@ -265,7 +258,7 @@ def test_an_invalid_ticker_in_a_collection_is_a_200_failed_receipt_like_the_mcp_
     over_mcp = mcp_call(context_mini, tool, {"subject": subject.replace("%2E", "."),
                                              "ticker": ticker.replace("%2E", ".")})
     assert response.json() == over_mcp
-    assert context_mini.storage.subjects() == []
+    assert context_mini.read_store().companies() == []
 
 
 def test_an_invalid_ticker_in_a_proposal_is_a_200_refusal(context_mini, client):
@@ -278,7 +271,7 @@ def test_an_invalid_ticker_in_a_proposal_is_a_200_refusal(context_mini, client):
 
 def test_a_slash_in_a_ticker_never_reaches_the_use_case(context_mini, client):
     assert client.post("/subjects/MINI/companies/..%2Fx/collect").status_code == 404
-    assert context_mini.storage.subjects() == []
+    assert context_mini.read_store().companies() == []
 
 
 def test_an_unknown_filter_column_is_a_400(collected_client):
@@ -291,13 +284,12 @@ def test_an_invalid_statement_is_a_400(collected_client):
     assert response.status_code == 400 and response.json()["error"].startswith("equity is not a statement")
 
 
-def test_an_unknown_table_is_a_404_with_and_without_a_database(context_mini, collected_client, client):
-    with_database = collected_client.get("/subjects/MINI/tables/nope")
-    assert with_database.status_code == 404
-    assert with_database.json()["error"].startswith("nope is not a table; use one of companies")
-    without_database = client.get("/subjects/ZZZZ/tables/nope")
-    assert without_database.status_code == 404 and without_database.json() == with_database.json()
-    assert "ZZZZ" not in context_mini.storage.subjects()
+def test_an_unknown_table_is_a_404_before_and_after_a_collection(collected_client, client):
+    after = collected_client.get("/subjects/MINI/tables/nope")
+    assert after.status_code == 404
+    assert after.json()["error"].startswith("nope is not a table; use one of companies")
+    before = client.get("/subjects/ZZZZ/tables/nope")
+    assert before.status_code == 404 and before.json() == after.json()
 
 
 def test_a_missing_body_field_is_a_422(collected_client):
@@ -365,6 +357,19 @@ def test_api_mode_refuses_to_start_without_a_real_user_agent(monkeypatch, capsys
     assert len(captured.err.strip().splitlines()) == 1
 
 
+def test_api_mode_refuses_to_start_without_a_database_address(monkeypatch, capsys):
+    def served(*arguments, **options):
+        raise AssertionError("served without RESEARCH_DATABASE_URL")
+
+    monkeypatch.setattr("uvicorn.run", served)
+    monkeypatch.setenv("SR_SEC_USER_AGENT", "Research Bot research@example.org")
+    monkeypatch.delenv("RESEARCH_DATABASE_URL", raising=False)
+    assert main(["api"]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == "" and "RESEARCH_DATABASE_URL" in captured.err
+    assert len(captured.err.strip().splitlines()) == 1
+
+
 def test_the_default_hosts_are_localhost_only(context_mini):
     local = TestClient(build_app(ContextOperations(context_mini)), base_url="http://localhost:8321")
     assert local.get("/health").json() == {"status": "ok"}
@@ -383,7 +388,7 @@ def test_a_request_from_another_website_is_a_403_and_collects_nothing(context_mi
     assert response.status_code == 403
     assert response.json() == {"error": "requests from other websites are not accepted"}
     assert client.get("/health", headers={"Origin": "null"}).status_code == 403
-    assert context_mini.storage.subjects() == []
+    assert context_mini.read_store().companies() == []
 
 
 def test_a_request_from_a_local_page_is_accepted(client):
@@ -479,7 +484,7 @@ def test_a_report_table_is_read_and_matches_the_mcp_tool(collected_mini, collect
 
 
 def test_a_report_table_takes_its_argument_from_the_query(collected_mini, collected_client):
-    quarters = read.read_data(collected_mini, subject="MINI", table="quarters")
+    quarters = read.read_data(collected_mini, table="quarters")
     year, number = max((q["fiscal_year"], q["fiscal_quarter"]) for q in quarters if q["period_type"] == "Q")
     response = collected_client.get("/subjects/MINI/report-tables/quarter_results",
                                     params={"argument": f"FY{year}Q{number}"})
@@ -504,7 +509,7 @@ def test_a_web_document_is_saved_and_matches_the_mcp_tool(collected_mini, collec
     response = collected_client.post(f"{COMPANY}/web-documents", json=page)
     assert response.status_code == 200
     assert response.json() == {"saved": True, "reason": None,
-                               "path": "tickers/MINI/.raw/documents/MINI/web/q4-2025-call.md", "words": 100}
+                               "path": "MINI/web/q4-2025-call.md", "words": 100}
     assert response.json() == mcp_call(collected_mini, "save_web_document", {"subject": "MINI", "ticker": "MINI",
                                                                            **page})
 

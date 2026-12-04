@@ -1,6 +1,6 @@
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from functools import cached_property
+from functools import cached_property, partial
 
 from research_data.aggregate.checks import (
     ITEM_AGREEMENT_PREFIX,
@@ -20,7 +20,13 @@ from research_data.domain.line_items import IDENTITIES, REGISTRY, LineItem
 from research_data.domain.records import LineItemMapping, LineItemValue
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
 from research_data.usecases.errors import DatabaseBusy
-from research_data.usecases.derivation import CollectionFailed, DerivedCompany, derive_company, write_derived
+from research_data.usecases.derivation import (
+    CollectionFailed,
+    DerivedCompany,
+    WriteRefused,
+    derive_company,
+    write_derived,
+)
 from research_data.usecases.context import ServiceContext
 
 AGENT_ORIGIN = "agent"
@@ -99,7 +105,6 @@ class _Simulation:
 def propose_mapping(
     context: ServiceContext,
     *,
-    subject: str,
     ticker: str,
     line_item: str,
     expression: str,
@@ -107,7 +112,7 @@ def propose_mapping(
     fiscal_year_to: int | None = None,
 ) -> ProposalResult:
     try:
-        subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
+        ticker = ticker_symbol(ticker)
     except InvalidTicker as error:
         return _rejected([str(error)])
     mapping = LineItemMapping(line_item, expression, fiscal_year_from, fiscal_year_to, AGENT_ORIGIN)
@@ -115,21 +120,33 @@ def propose_mapping(
     if malformed:
         return _rejected(malformed)
     try:
-        derived = derive_company(context, subject=subject, ticker=ticker, extra=Corrections(mappings=[mapping]))
+        derived = derive_company(context, ticker=ticker, extra=Corrections(mappings=[mapping]))
     except CollectionFailed as failure:
         return _rejected([str(failure)])
+    labels = _Simulation(derived, mapping).labels
+    reasons = _reasons_to_refuse(mapping, derived)
+    if reasons:
+        return _rejected(reasons, labels)
+    try:
+        stored = write_derived(context, derived, save=Corrections(mappings=[mapping]),
+                               refusal=partial(_reasons_to_refuse, mapping))
+    except WriteRefused as refused:
+        return _rejected(refused.reasons, _Simulation(refused.derived, mapping).labels)
+    except DatabaseBusy as error:
+        return _rejected([str(error)], labels)
+    except Exception as error:
+        return _rejected([f"could not store the mapping: {type(error).__name__}: {error}"], labels)
+    simulation = _Simulation(stored, mapping)
+    return ProposalResult(True, [], simulation.proposed_values, simulation.labels)
+
+
+def _reasons_to_refuse(mapping: LineItemMapping, derived: DerivedCompany) -> list[str]:
     simulation = _Simulation(derived, mapping)
     for rule in _RULES:
         reasons = rule(simulation)
         if reasons:
-            return _rejected(reasons, simulation.labels)
-    try:
-        write_derived(context, subject, derived, save=Corrections(mappings=[mapping]))
-    except DatabaseBusy as error:
-        return _rejected([str(error)], simulation.labels)
-    except Exception as error:
-        return _rejected([f"could not store the mapping: {type(error).__name__}: {error}"], simulation.labels)
-    return ProposalResult(True, [], simulation.proposed_values, simulation.labels)
+            return reasons
+    return []
 
 
 def _rejected(reasons: list[str], labels: dict[str, str] | None = None) -> ProposalResult:

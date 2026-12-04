@@ -20,36 +20,31 @@ MAXIMUM_ROWS = 1000
 
 
 def read_page(
-    context: ServiceContext, *, subject: str, table: str, ticker: str | None = None,
+    context: ServiceContext, *, table: str, ticker: str | None = None,
     filters: Mapping[str, object] | None = None, limit: int = DEFAULT_ROWS, offset: int = 0,
 ) -> dict:
-    rows = read_data(context, subject=subject, table=table, ticker=ticker, filters=filters)
+    rows = read_data(context, table=table, ticker=ticker, filters=filters)
     start = max(offset, 0)
     shown = rows[start:start + min(max(limit, 1), MAXIMUM_ROWS)]
     return {"table": table, "rows": shown, "row_count": len(rows), "truncated": start + len(shown) < len(rows)}
 
 
 def read_data(
-    context: ServiceContext, *, subject: str, table: str, ticker: str | None = None,
+    context: ServiceContext, *, table: str, ticker: str | None = None,
     filters: Mapping[str, object] | None = None,
 ) -> list[dict]:
-    subject = ticker_symbol(subject)
     ticker = None if ticker is None else ticker_symbol(ticker)
     context.raw_tables.check_table(table)
-    if not context.has_database(subject):
-        return []
-    return context.raw_tables.rows(subject, table, ticker, filters or {})
+    return context.raw_tables.rows(table, ticker, filters or {})
 
 
 def read_statement_as_filed(
-    context: ServiceContext, *, subject: str, ticker: str, statement: str, fiscal_year: int
+    context: ServiceContext, *, ticker: str, statement: str, fiscal_year: int
 ) -> list[dict]:
     if statement not in STATEMENT_TABLES:
         raise ValueError(f"{statement} is not a statement; use one of {', '.join(STATEMENT_TABLES)}")
-    subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
-    if not context.has_database(subject):
-        return []
-    with closing(context.read_store(subject)) as store, store.transaction():
+    ticker = ticker_symbol(ticker)
+    with closing(context.read_store()) as store, store.transaction():
         values = [value for value in store.line_item_values(ticker, fiscal_year) if value.period_type == ANNUAL]
         annual_report = annual_report_of(store, StatementOfYear(ticker, statement, values))
         if annual_report is None:

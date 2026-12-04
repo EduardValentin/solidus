@@ -1,6 +1,6 @@
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from functools import cached_property
+from functools import cached_property, partial
 
 from research_data.aggregate.claims import COVER_STATEMENT, NOT_REPORTED
 from research_data.aggregate.corrections import Corrections
@@ -13,6 +13,7 @@ from research_data.usecases.derivation import (
     FOUND_STATUSES,
     CollectionFailed,
     DerivedCompany,
+    WriteRefused,
     derive_company,
     write_derived,
 )
@@ -56,14 +57,13 @@ class _Simulation:
 def declare_not_reported(
     context: ServiceContext,
     *,
-    subject: str,
     ticker: str,
     line_item: str,
     fiscal_year_from: int | None = None,
     fiscal_year_to: int | None = None,
 ) -> DeclarationResult:
     try:
-        subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
+        ticker = ticker_symbol(ticker)
     except InvalidTicker as error:
         return _rejected([str(error)])
     declaration = NotReportedDeclaration(line_item, fiscal_year_from, fiscal_year_to)
@@ -71,21 +71,31 @@ def declare_not_reported(
     if malformed:
         return _rejected(malformed)
     try:
-        derived = derive_company(context, subject=subject, ticker=ticker, extra=Corrections(declarations=[declaration]))
+        derived = derive_company(context, ticker=ticker, extra=Corrections(declarations=[declaration]))
     except CollectionFailed as failure:
         return _rejected([str(failure)])
-    simulation = _Simulation(derived, declaration)
-    for rule in _RULES:
-        reasons = rule(simulation)
-        if reasons:
-            return _rejected(reasons)
+    reasons = _reasons_to_refuse(declaration, derived)
+    if reasons:
+        return _rejected(reasons)
     try:
-        write_derived(context, subject, derived, save=Corrections(declarations=[declaration]))
+        stored = write_derived(context, derived, save=Corrections(declarations=[declaration]),
+                               refusal=partial(_reasons_to_refuse, declaration))
+    except WriteRefused as refused:
+        return _rejected(refused.reasons)
     except DatabaseBusy as error:
         return _rejected([str(error)])
     except Exception as error:
         return _rejected([f"could not store the declaration: {type(error).__name__}: {error}"])
-    return DeclarationResult(True, [], simulation.years_with_status([NOT_REPORTED]))
+    return DeclarationResult(True, [], _Simulation(stored, declaration).years_with_status([NOT_REPORTED]))
+
+
+def _reasons_to_refuse(declaration: NotReportedDeclaration, derived: DerivedCompany) -> list[str]:
+    simulation = _Simulation(derived, declaration)
+    for rule in _RULES:
+        reasons = rule(simulation)
+        if reasons:
+            return reasons
+    return []
 
 
 def _rejected(reasons: list[str]) -> DeclarationResult:

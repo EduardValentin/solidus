@@ -9,13 +9,13 @@ from research_data.usecases.derivation import save_mapping
 
 
 def test_statement_as_filed_shows_what_is_unassigned(collected_mini):
-    rows = read_statement_as_filed(collected_mini, subject="MINI", ticker="MINI", statement="balance", fiscal_year=2025)
+    rows = read_statement_as_filed(collected_mini, ticker="MINI", statement="balance", fiscal_year=2025)
     bills = next(r for r in rows if r["concept"] == "mini:TreasuryBillsCurrent")
     assert bills == {**bills, "label": "Treasury bills", "value": 200.0, "assigned_to": None}
 
 
 def test_statement_as_filed_lists_the_years_rows_in_presentation_order(collected_mini):
-    rows = read_statement_as_filed(collected_mini, subject="mini", ticker="mini", statement="income", fiscal_year=2025)
+    rows = read_statement_as_filed(collected_mini, ticker="mini", statement="income", fiscal_year=2025)
     assert [r["position"] for r in rows] == sorted(r["position"] for r in rows)
     revenue = rows[0]
     assert revenue == {"position": revenue["position"], "depth": revenue["depth"], "label": revenue["label"],
@@ -25,35 +25,34 @@ def test_statement_as_filed_lists_the_years_rows_in_presentation_order(collected
 
 
 def test_a_line_under_a_claimed_total_is_assigned_through_its_ancestor(collected_mini):
-    save_mapping(collected_mini.store("MINI"), "MINI", LineItemMapping(
+    save_mapping(collected_mini.store(), "MINI", LineItemMapping(
         "other_assets", "us-gaap:AssetsCurrent", None, None, "agent"))
-    collect_company(collected_mini, subject="MINI", ticker="MINI")
-    rows = read_statement_as_filed(collected_mini, subject="MINI", ticker="MINI", statement="balance", fiscal_year=2025)
+    collect_company(collected_mini, ticker="MINI")
+    rows = read_statement_as_filed(collected_mini, ticker="MINI", statement="balance", fiscal_year=2025)
     assigned = {r["concept"]: r["assigned_to"] for r in rows}
     assert assigned["mini:TreasuryBillsCurrent"] == "other_assets"
     assert assigned["us-gaap:CashAndCashEquivalentsAtCarryingValue"] == "cash"
 
 
-def test_statement_as_filed_of_an_uncollected_company_is_empty_and_creates_nothing(context_mini):
-    assert read_statement_as_filed(context_mini, subject="MINI", ticker="MINI", statement="income",
+def test_statement_as_filed_of_an_uncollected_company_is_empty_and_stores_nothing(context_mini):
+    assert read_statement_as_filed(context_mini, ticker="MINI", statement="income",
                                    fiscal_year=2025) == []
-    assert context_mini.storage.subjects() == []
+    assert context_mini.read_store().companies() == []
 
 
 def test_an_unknown_statement_is_rejected(collected_mini):
     with pytest.raises(ValueError):
-        read_statement_as_filed(collected_mini, subject="MINI", ticker="MINI", statement="equity", fiscal_year=2025)
+        read_statement_as_filed(collected_mini, ticker="MINI", statement="equity", fiscal_year=2025)
 
 
 def test_read_data_passes_filters_through_and_uppercases_names(collected_mini):
-    [row] = read_data(collected_mini, subject="mini", table="income_statement", ticker="mini",
+    [row] = read_data(collected_mini, table="income_statement", ticker="mini",
                       filters={"line_item": "revenue", "fiscal_year": 2025})
     assert row["value"] == 1000.0 and row["ticker"] == "MINI"
 
 
-def test_read_data_of_a_missing_database_is_empty_and_creates_nothing(context_mini):
-    assert read_data(context_mini, subject="MINI", table="income_statement") == []
-    assert context_mini.storage.subjects() == []
+def test_read_data_before_anything_is_collected_is_empty(context_mini):
+    assert read_data(context_mini, table="income_statement") == []
 
 
 @pytest.mark.parametrize("table, filters, error", [
@@ -62,31 +61,26 @@ def test_read_data_of_a_missing_database_is_empty_and_creates_nothing(context_mi
 ])
 def test_read_data_rejects_an_unknown_table_or_column(collected_mini, table, filters, error):
     with pytest.raises(error):
-        read_data(collected_mini, subject="MINI", table=table, filters=filters)
+        read_data(collected_mini, table=table, filters=filters)
 
 
 def test_a_ticker_filter_is_an_ordinary_column_filter(collected_mini):
-    rows = read_data(collected_mini, subject="MINI", table="companies", filters={"ticker": "MINI"})
+    rows = read_data(collected_mini, table="companies", filters={"ticker": "MINI"})
     assert [row["ticker"] for row in rows] == ["MINI"]
-    assert read_data(collected_mini, subject="MINI", table="companies", ticker="MINI",
+    assert read_data(collected_mini, table="companies", ticker="MINI",
                      filters={"ticker": "OTHER"}) == []
 
 
-def test_an_unknown_table_is_rejected_before_any_database_exists(context_mini):
+def test_an_unknown_table_is_named_with_the_tables_to_use(context_mini):
     with pytest.raises(UnknownTable, match="nope is not a table; use one of companies, "):
-        read_data(context_mini, subject="MINI", table="nope")
-    assert context_mini.storage.subjects() == []
-
-
-def test_any_filter_on_a_known_table_without_a_database_reads_nothing(context_mini):
-    assert read_data(context_mini, subject="MINI", table="income_statement", filters={"colour": "red"}) == []
+        read_data(context_mini, table="nope")
 
 
 def test_a_line_item_of_another_statement_does_not_assign_a_row(collected_mini):
-    save_mapping(collected_mini.store("MINI"), "MINI", LineItemMapping(
+    save_mapping(collected_mini.store(), "MINI", LineItemMapping(
         "interest_expense", "mini:TreasuryBillsCurrent", None, None, "agent"))
-    collect_company(collected_mini, subject="MINI", ticker="MINI")
-    rows = read_statement_as_filed(collected_mini, subject="MINI", ticker="MINI", statement="balance", fiscal_year=2025)
+    collect_company(collected_mini, ticker="MINI")
+    rows = read_statement_as_filed(collected_mini, ticker="MINI", statement="balance", fiscal_year=2025)
     assert next(r for r in rows if r["concept"] == "mini:TreasuryBillsCurrent")["assigned_to"] is None
 
 

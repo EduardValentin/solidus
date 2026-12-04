@@ -17,11 +17,11 @@ ASSUMPTIONS = {
 
 
 def _compute(context, *, case="base", stage="proposed", assumptions=ASSUMPTIONS):
-    return compute_projections(context, subject="MINI", case=case, stage=stage, assumptions=assumptions)
+    return compute_projections(context, company="MINI", case=case, stage=stage, assumptions=assumptions)
 
 
 def _stored(context):
-    with closing(context.read_store("MINI")) as store:
+    with closing(context.read_store()) as store:
         return store.projection_cases("MINI")
 
 
@@ -31,7 +31,7 @@ def _annual(rows, name):
 
 
 def _base_figure(context, name):
-    with closing(context.read_store("MINI")) as store:
+    with closing(context.read_store()) as store:
         rows = store.line_item_values("MINI") if name in ("revenue", "diluted_shares") else store.metrics("MINI")
     return _annual(rows, name)
 
@@ -112,7 +112,7 @@ def test_a_company_without_a_price_is_refused_with_the_fix(collected_mini):
 
 def test_an_unresolved_base_revenue_is_refused(projectable_mini):
     revenue = _base_figure(projectable_mini, "revenue")
-    with closing(projectable_mini.store("MINI")) as store:
+    with closing(projectable_mini.store()) as store:
         values = store.line_item_values("MINI")
         store.replace_values("MINI", [
             replace(row, value=None, status="unmapped") if row == revenue else row for row in values])
@@ -125,7 +125,7 @@ def test_an_unresolved_base_revenue_is_refused(projectable_mini):
 
 def test_both_unresolved_base_figures_are_named(priced_mini):
     unresolved = [_base_figure(priced_mini, name) for name in ("revenue", "diluted_shares")]
-    with closing(priced_mini.store("MINI")) as store:
+    with closing(priced_mini.store()) as store:
         values = store.line_item_values("MINI")
         store.replace_values("MINI", [
             replace(row, value=None, status="unmapped") if row in unresolved else row for row in values])
@@ -144,7 +144,7 @@ def test_a_company_never_collected_is_refused(context_mini):
 
 
 def test_an_invalid_ticker_is_refused_with_its_own_message(context_mini):
-    answer = compute_projections(context_mini, subject="not a ticker!", case="base", stage="proposed",
+    answer = compute_projections(context_mini, company="not a ticker!", case="base", stage="proposed",
                                  assumptions=ASSUMPTIONS)
 
     assert not answer.accepted and len(answer.reasons) == 1
@@ -152,7 +152,7 @@ def test_an_invalid_ticker_is_refused_with_its_own_message(context_mini):
 
 def test_a_later_price_does_not_move_a_stored_case(projectable_mini):
     _compute(projectable_mini)
-    with closing(projectable_mini.store("MINI")) as store:
+    with closing(projectable_mini.store()) as store:
         store.set_price("MINI", date(2026, 11, 19), 250.0, "fake")
 
     assert _stored(projectable_mini)[0].base.price == 100.0
@@ -160,14 +160,14 @@ def test_a_later_price_does_not_move_a_stored_case(projectable_mini):
 
 def _change_base_figure(context, name, **changes):
     row = _base_figure(context, name)
-    with closing(context.store("MINI")) as store:
+    with closing(context.store()) as store:
         values = store.line_item_values("MINI")
         store.replace_values("MINI", [replace(each, **changes) if each == row else each for each in values])
     return row
 
 
 def _split(context, day):
-    with closing(context.store("MINI")) as store:
+    with closing(context.store()) as store:
         store.replace_splits("MINI", [Split(day, 2.0)])
 
 
@@ -185,7 +185,7 @@ def test_a_base_that_is_not_above_zero_is_refused(projectable_mini, name, noun, 
 def _file_annual_report(context, *, days_after_year_end, form="10-K"):
     year_end = _base_figure(context, "diluted_shares").period_end
     filed = year_end + timedelta(days=days_after_year_end)
-    with closing(context.store("MINI")) as store:
+    with closing(context.store()) as store:
         store.replace_filings("MINI", [Filing("acc-base", form, filed, year_end, "report.htm", "")])
     return year_end, filed
 
@@ -220,7 +220,7 @@ def test_a_split_on_the_filing_date_is_accepted(projectable_mini):
 def test_an_amended_annual_report_does_not_move_the_cutoff_later(projectable_mini):
     year_end = _base_figure(projectable_mini, "diluted_shares").period_end
     original, amended = year_end + timedelta(days=40), year_end + timedelta(days=200)
-    with closing(projectable_mini.store("MINI")) as store:
+    with closing(projectable_mini.store()) as store:
         store.replace_filings("MINI", [Filing("acc-a", "10-K/A", amended, year_end, "a.htm", ""),
                                        Filing("acc-o", "10-K", original, year_end, "o.htm", "")])
     _split(projectable_mini, original + timedelta(days=1))
@@ -230,7 +230,7 @@ def test_an_amended_annual_report_does_not_move_the_cutoff_later(projectable_min
 
 def test_without_an_annual_report_the_period_end_is_the_cutoff(projectable_mini):
     year_end = _base_figure(projectable_mini, "diluted_shares").period_end
-    with closing(projectable_mini.store("MINI")) as store:
+    with closing(projectable_mini.store()) as store:
         store.replace_filings("MINI", [])
     _split(projectable_mini, year_end + timedelta(days=1))
 

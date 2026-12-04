@@ -16,7 +16,7 @@ from research_data.domain.records import BreakdownFigure, FiledRow, InsiderTrans
 
 @dataclass(frozen=True)
 class ReportData:
-    subject: CompanyData
+    company: CompanyData
     peers: Sequence[CompanyData]
     presented: Mapping[str, Sequence[FiledRow]]
     breakdown_figures: Sequence[BreakdownFigure]
@@ -34,7 +34,7 @@ PROJECTION_CASE_TABLE = "projection_case"
 
 
 def _presented(statement: str) -> Callable[[ReportData], BuiltTable]:
-    return lambda data: statement_as_presented(statement, data.presented.get(statement, ()), data.subject.name)
+    return lambda data: statement_as_presented(statement, data.presented.get(statement, ()), data.company.name)
 
 
 def _breakdown(name: str) -> Callable[[ReportData], BuiltTable]:
@@ -42,28 +42,28 @@ def _breakdown(name: str) -> Callable[[ReportData], BuiltTable]:
 
 
 _BUILDERS: dict[str, Callable[[ReportData], BuiltTable]] = {
-    "income_statement": lambda data: company.income_statement(data.subject),
-    "balance_sheet": lambda data: company.balance_sheet(data.subject),
-    "cash_flow": lambda data: company.cash_flow(data.subject),
-    "returns": lambda data: company.returns(data.subject),
-    "growth": lambda data: company.growth(data.subject),
-    "compound_growth": lambda data: company.compound_growth(data.subject),
+    "income_statement": lambda data: company.income_statement(data.company),
+    "balance_sheet": lambda data: company.balance_sheet(data.company),
+    "cash_flow": lambda data: company.cash_flow(data.company),
+    "returns": lambda data: company.returns(data.company),
+    "growth": lambda data: company.growth(data.company),
+    "compound_growth": lambda data: company.compound_growth(data.company),
     "income_statement_as_presented": _presented("income"),
     "balance_sheet_as_presented": _presented("balance"),
     "cash_flow_as_presented": _presented("cash_flow"),
-    "unresolved_line_items": lambda data: company.unresolved_line_items(data.subject),
+    "unresolved_line_items": lambda data: company.unresolved_line_items(data.company),
     "revenue_by_segment": _breakdown("segments"),
     "revenue_by_region": _breakdown("regions"),
     "revenue_by_product": _breakdown("products"),
     "revenue_by_channel": _breakdown("channels"),
-    "cash_spent": lambda data: company.cash_spent(data.subject),
+    "cash_spent": lambda data: company.cash_spent(data.company),
     "insider_transactions": lambda data: insider_transactions(data.insider_transactions),
-    "quarterly_results": lambda data: company.quarterly_results(data.subject),
-    "peer_growth": lambda data: peer_growth(data.subject, data.peers),
-    "peer_margins": lambda data: peer_margins(data.subject, data.peers),
-    "peer_returns": lambda data: peer_returns(data.subject, data.peers),
-    "projection_assumptions": lambda data: projection_assumptions(data.projections, data.subject.ticker),
-    "projection_summary": lambda data: projection_summary(data.projections, data.subject.ticker),
+    "quarterly_results": lambda data: company.quarterly_results(data.company),
+    "peer_growth": lambda data: peer_growth(data.company, data.peers),
+    "peer_margins": lambda data: peer_margins(data.company, data.peers),
+    "peer_returns": lambda data: peer_returns(data.company, data.peers),
+    "projection_assumptions": lambda data: projection_assumptions(data.projections, data.company.ticker),
+    "projection_summary": lambda data: projection_summary(data.projections, data.company.ticker),
 }
 
 
@@ -76,12 +76,12 @@ class ArgumentTable:
 
 _ARGUMENT_BUILDERS: dict[str, ArgumentTable] = {
     QUARTER_TABLE: ArgumentTable(
-        lambda data, quarter: company.quarter_results(data.subject, quarter),
+        lambda data, quarter: company.quarter_results(data.company, quarter),
         f"{QUARTER_TABLE} needs a quarter, such as {QUARTER_TABLE} FY2026Q2",
         f"{QUARTER_TABLE} takes one argument, a quarter such as FY2026Q2",
     ),
     PROJECTION_CASE_TABLE: ArgumentTable(
-        lambda data, case: projection_case(data.projections, case, data.subject.ticker), CASE_USAGE, CASE_USAGE),
+        lambda data, case: projection_case(data.projections, case, data.company.ticker), CASE_USAGE, CASE_USAGE),
 }
 
 TABLE_NAMES: tuple[str, ...] = (

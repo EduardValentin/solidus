@@ -12,29 +12,26 @@ from research_data.usecases.context import ServiceContext
 from research_data.usecases.read import STATEMENT_TABLES, StatementOfYear, annual_report_of
 
 
-def read_table(context: ServiceContext, *, subject: str, table: str) -> dict:
-    subject = ticker_symbol(subject)
-    if not context.has_collected(subject):
-        raise ValueError(f"{subject} has not been collected")
-    with closing(context.read_store(subject)) as store, store.transaction():
-        data = report_data(store, subject)
+def read_table(context: ServiceContext, *, company: str, table: str) -> dict:
+    company = ticker_symbol(company)
+    with closing(context.read_store()) as store, store.transaction():
+        data = report_data(store, company)
     return {"table": table, "markdown": render(build_table(table, data))}
 
 
-def report_data(store: StoreReader, subject: str) -> ReportData:
-    companies = store.companies()
-    subject_company = next((each for each in companies if each.company.ticker == subject), None)
-    if subject_company is None:
-        raise ValueError(f"{subject} has not been collected")
-    peers = sorted((each for each in companies if each.company.ticker != subject), key=lambda each: each.company.ticker)
+def report_data(store: StoreReader, company: str) -> ReportData:
+    collected = {each.company.ticker: each for each in store.companies()}
+    if company not in collected:
+        raise ValueError(f"{company} has not been collected")
+    peers = [collected[peer] for peer in store.peers(company) if peer in collected]
     return ReportData(
-        subject=_company(store, subject_company, labelled=True),
+        company=_company(store, collected[company], labelled=True),
         peers=[_company(store, each, labelled=False) for each in peers],
-        presented=_presented(store, subject_company.company.ticker),
-        breakdown_figures=store.breakdown_figures(subject),
-        stored_breakdowns=frozenset(breakdown.name for breakdown in store.breakdowns(subject)),
-        insider_transactions=store.insider_transactions(subject),
-        projections=store.projection_cases(subject_company.company.ticker),
+        presented=_presented(store, company),
+        breakdown_figures=store.breakdown_figures(company),
+        stored_breakdowns=frozenset(breakdown.name for breakdown in store.breakdowns(company)),
+        insider_transactions=store.insider_transactions(company),
+        projections=store.projection_cases(company),
     )
 
 

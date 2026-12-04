@@ -32,7 +32,7 @@ def projection(name):
 
 def report_data():
     return ReportData(
-        subject=company("NKE"),
+        company=company("NKE"),
         peers=[company("LULU")],
         presented={statement: [FiledRow(statement, 1, 1, "us-gaap:Line", "Line", False, period, MILLION, False, "USD")]
                    for statement, period in STATEMENTS.items()},

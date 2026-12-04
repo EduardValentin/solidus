@@ -6,15 +6,15 @@ from pathlib import PurePosixPath
 from research_data.domain.numbers import SCALES
 from research_data.domain.records import SavedDocument, TextFigure
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
-from research_data.usecases.errors import DatabaseBusy, SchemaMismatch
+from research_data.usecases.errors import DatabaseBusy
 from research_data.usecases.ports import StoreReader
-from research_data.usecases.context import ServiceContext
+from research_data.usecases.context import ServiceContext, documents_folder
 from research_data.usecases.quoted_figures import QuotedFigure, figure_value, normalise, quote_refusal
 from research_data.usecases.web_documents import WEB_KIND
 
 UNITS = ("USD", "USD per share", "percent", "count")
 MAXIMUM_DOCUMENT_BYTES = 50 * 1024 * 1024
-_TEXT_ARGUMENTS = ("subject", "ticker", "name", "period", "number_as_written", "scale", "unit", "document", "passage")
+_TEXT_ARGUMENTS = ("ticker", "name", "period", "number_as_written", "scale", "unit", "document", "passage")
 
 
 @dataclass(frozen=True)
@@ -23,14 +23,14 @@ class _RawDocument:
     text: str
 
 
-def record_text_figure(context: ServiceContext, *, subject: str, ticker: str, name: str, period: str,
+def record_text_figure(context: ServiceContext, *, ticker: str, name: str, period: str,
                        number_as_written: str, scale: str, unit: str, document: str, passage: str,
                        scale_passage: str | None = None) -> dict:
     refusal = _request_refusal(context, locals())
     if refusal is not None:
         return _refused(refusal)
-    subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
-    raw = _raw_document_or_refusal(context, subject, document)
+    ticker = ticker_symbol(ticker)
+    raw = _raw_document_or_refusal(context, ticker, document)
     if isinstance(raw, str):
         return _refused(raw)
     quote = QuotedFigure(number_as_written, scale, unit, passage, scale_passage)
@@ -39,7 +39,8 @@ def record_text_figure(context: ServiceContext, *, subject: str, ticker: str, na
         return _refused(refusal)
     value = figure_value(quote)
     try:
-        with closing(context.store(subject)) as store:
+        with closing(context.store()) as store, store.transaction():
+            store.lock_company(ticker)
             saved = _saved_document(store, raw.path)
             store.add_text_figure(ticker, TextFigure(
                 name, period, value, unit, raw.path,
@@ -47,7 +48,7 @@ def record_text_figure(context: ServiceContext, *, subject: str, ticker: str, na
                 passage_sha256=hashlib.sha256(normalise(passage).encode("utf-8")).hexdigest(),
                 source_url=None if saved is None else saved.url,
                 saved_at=None if saved is None or saved.saved_at is None else saved.saved_at.isoformat()))
-    except (SchemaMismatch, DatabaseBusy) as error:
+    except DatabaseBusy as error:
         return _refused(str(error))
     return {"stored": True, "reason": None, "value": value}
 
@@ -61,12 +62,11 @@ def _request_refusal(context: ServiceContext, arguments: dict) -> str | None:
     if reason is not None:
         return reason
     try:
-        subject = ticker_symbol(arguments["subject"])
-        ticker_symbol(arguments["ticker"])
+        ticker = ticker_symbol(arguments["ticker"])
         reason = _check_kind(arguments["scale"], arguments["unit"], arguments["name"], arguments["period"])
-        if reason is None and not context.has_collected(subject):
-            reason = f"{subject} has not been collected"
-    except (InvalidTicker, SchemaMismatch, DatabaseBusy) as refusal:
+        if reason is None and not context.has_collected(ticker):
+            reason = f"{ticker} has not been collected"
+    except (InvalidTicker, DatabaseBusy) as refusal:
         return str(refusal)
     return reason
 
@@ -95,13 +95,12 @@ def _check_kind(scale: str, unit: str, name: str, period: str) -> str | None:
     return None
 
 
-def _raw_document_or_refusal(context: ServiceContext, subject: str, document: str) -> _RawDocument | str:
-    raw_root = PurePosixPath("tickers", subject, ".raw")
-    raw_folder = context.files.resolved(raw_root.as_posix())
+def _raw_document_or_refusal(context: ServiceContext, ticker: str, document: str) -> _RawDocument | str:
+    folder = context.files.resolved(documents_folder(ticker))
     path = context.files.resolved(document)
-    if (PurePosixPath(document).is_absolute() or raw_folder is None or path is None
-            or not PurePosixPath(path).is_relative_to(raw_folder)):
-        return "the document is not under the raw folder"
+    if (PurePosixPath(document).is_absolute() or folder is None or path is None
+            or not PurePosixPath(path).is_relative_to(folder)):
+        return "the document is not under the company's documents folder"
     size = context.files.size(path)
     if size is None:
         return "the document does not exist"
@@ -111,4 +110,4 @@ def _raw_document_or_refusal(context: ServiceContext, subject: str, document: st
         text = context.files.read(path).decode("utf-8", errors="replace")
     except OSError:
         return "the document does not exist"
-    return _RawDocument((raw_root / PurePosixPath(path).relative_to(raw_folder)).as_posix(), text)
+    return _RawDocument(path, text)

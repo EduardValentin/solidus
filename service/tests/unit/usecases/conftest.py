@@ -26,9 +26,9 @@ def _with_broken_form4(context, mini_sec):
 
 
 def _collected_with_nonoperating(collected):
-    save_mapping(collected.store("MINI"), "MINI", LineItemMapping(
+    save_mapping(collected.store(), "MINI", LineItemMapping(
         "nonoperating_income", "us-gaap:InterestIncomeExpenseNonoperatingNet", None, None, "agent"))
-    collect_company(collected, subject="MINI", ticker="MINI")
+    collect_company(collected, ticker="MINI")
     return collected
 
 
@@ -37,7 +37,7 @@ def _collected_without_own_tag_facts(context, mini_sec):
     payload = json.loads(path.read_text())
     del payload["facts"]["mini"]
     path.write_text(json.dumps(payload))
-    collect_company(context, subject="MINI", ticker="MINI")
+    collect_company(context, ticker="MINI")
     return context
 
 

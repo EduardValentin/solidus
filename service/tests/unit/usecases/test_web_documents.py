@@ -1,20 +1,18 @@
 import stat
 from contextlib import closing
 from dataclasses import replace
-from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
 from pdf_pages import a_pdf
-from research_data.domain.records import Company
 from research_data.usecases.ports import WebPage
 from research_data.fetch.workspace_files import DiskWorkspaceFiles
 from research_data.usecases.web_documents import save_web_document
 
 URL = "https://investor.mini.example.com/q4-2025-call"
 SAVED_URL = "https://investor.mini.example.com/transcripts/q4-2025"
-PATH = "tickers/MINI/.raw/documents/MINI/web/q4-2025-call.md"
+PATH = "MINI/web/q4-2025-call.md"
 SAVED_AT = "2026-11-19T12:00:00+00:00"
 SENTENCE = "Operator: Welcome to the fourth quarter call, where revenue grew to $12.5 billion this year."
 CALL = f"<html><head><title>Q4 call</title></head><body>{''.join(f'<p>{SENTENCE}</p>' for _ in range(5))}</body></html>"
@@ -26,12 +24,12 @@ def publish(context, content, content_type="text/html; charset=utf-8", url=URL, 
 
 
 def save(context, **overrides):
-    arguments = {"subject": "MINI", "ticker": "MINI", "url": URL, "name": "q4-2025-call"} | overrides
+    arguments = {"ticker": "MINI", "url": URL, "name": "q4-2025-call"} | overrides
     return save_web_document(context, **arguments)
 
 
 def documents(context):
-    with closing(context.store("MINI")) as store:
+    with closing(context.store()) as store:
         return store.rows("documents", "MINI")
 
 
@@ -43,19 +41,10 @@ def refused(reason):
     return {"saved": False, "reason": reason, "path": None, "words": 0}
 
 
-def test_a_subject_that_was_never_collected_is_refused_and_nothing_is_written(collected_mini):
+def test_a_company_that_was_never_collected_is_refused_and_nothing_is_written(collected_mini):
     publish(collected_mini, CALL.encode())
 
-    assert save(collected_mini, subject="TYPO") == refused("TYPO has not been collected")
-    assert collected_mini.files.files == {}
-
-
-def test_a_database_without_its_subject_is_refused_as_not_collected(collected_mini):
-    with closing(collected_mini.store("PEER")) as store:
-        store.upsert_company(Company("ZED", "0000000002", "Zed", "--12-31"), "peer", datetime(2026, 11, 19, tzinfo=UTC))
-    publish(collected_mini, CALL.encode())
-
-    assert save(collected_mini, subject="PEER", ticker="PEER") == refused("PEER has not been collected")
+    assert save(collected_mini, ticker="TYPO") == refused("TYPO has not been collected")
     assert collected_mini.files.files == {}
 
 
@@ -147,7 +136,7 @@ def test_an_unreachable_page_is_refused_with_the_reason(collected_mini):
 
 
 @pytest.mark.parametrize("overrides, reason", [
-    ({"subject": "MINI!"}, "MINI! is not a valid ticker symbol"),
+    ({"ticker": "MINI!"}, "MINI! is not a valid ticker symbol"),
     ({"ticker": ""}, " is not a valid ticker symbol"),
     ({"url": None}, "url must be text"),
     ({"name": 4}, "name must be text"),

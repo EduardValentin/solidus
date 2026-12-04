@@ -16,20 +16,20 @@ NORTH_SOUTH_LABELS = {"North": "North", "South": "South"}
 
 
 def propose(context, members=NORTH_SOUTH, name="segments", **years):
-    return propose_breakdown(context, subject="MINI", ticker="MINI", name=name, members=members, **years)
+    return propose_breakdown(context, ticker="MINI", name=name, members=members, **years)
 
 
 def rows(context, table, **filters):
-    return read_data(context, subject="MINI", table=table, ticker="MINI", filters=filters)
+    return read_data(context, table=table, ticker="MINI", filters=filters)
 
 
 def stored_breakdowns(context):
-    with closing(context.read_store("MINI")) as store:
+    with closing(context.read_store()) as store:
         return store.breakdowns("MINI")
 
 
 def figures(context):
-    with closing(context.read_store("MINI")) as store:
+    with closing(context.read_store()) as store:
         return [(each.fiscal_year, each.member, each.value, each.share_pct, each.growth_pct)
                 for each in store.breakdown_figures("MINI")]
 
@@ -56,7 +56,7 @@ def _with_an_earlier_year(text):
 
 def _collected_with_two_segment_years(context, mini_sec):
     edit_instance(mini_sec, _with_an_earlier_year)
-    collect_company(context, subject="MINI", ticker="MINI")
+    collect_company(context, ticker="MINI")
     return context
 
 
@@ -164,8 +164,8 @@ def test_a_second_proposal_replaces_the_years_it_covers(collected_mini_with_two_
 
 def test_a_stored_breakdown_is_applied_again_on_the_next_collection(collected_mini):
     assert propose(collected_mini, fiscal_year_from=2025).accepted
-    collected_mini.store("MINI").replace_breakdown_figures("MINI", [])
-    receipt = collect_company(collected_mini, subject="MINI", ticker="MINI")
+    collected_mini.store().replace_breakdown_figures("MINI", [])
+    receipt = collect_company(collected_mini, ticker="MINI")
     assert figures(collected_mini) == [(2025, "North", 700.0, 70.0, None), (2025, "South", 300.0, 30.0, None)]
     assert CheckResult("breakdown:segments", 2025, "pass", "") in receipt.checks
 
@@ -177,7 +177,7 @@ def test_a_breakdown_that_stops_adding_up_keeps_earlier_years_and_fails_a_check(
     edit_instance(mini_sec, lambda text: text.replace(
         'contextRef="d-2025-north" unitRef="usd" decimals="0">700<',
         'contextRef="d-2025-north" unitRef="usd" decimals="0">650<'))
-    receipt = collect_company(context, subject="MINI", ticker="MINI")
+    receipt = collect_company(context, ticker="MINI")
     assert [(year, member) for year, member, *_ in figures(context)] == [(2024, "North"), (2024, "South")]
     assert breakdown_checks(context) == [
         (2024, "pass", ""), (2025, "fail", "members add up to 0 against revenue of 0 in 2025 (millions)")]

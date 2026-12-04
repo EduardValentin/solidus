@@ -5,9 +5,9 @@ from research_data.domain.errors import MalformedPayload
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
 from research_data.parse.html_text import html_to_text
 from research_data.parse.pdf_text import pdf_to_text
-from research_data.usecases.errors import DatabaseBusy, SchemaMismatch
+from research_data.usecases.errors import DatabaseBusy
 from research_data.usecases.ports import WebPage, WebUnavailable
-from research_data.usecases.context import ServiceContext
+from research_data.usecases.context import ServiceContext, documents_folder
 
 WEB_KIND = "web"
 MINIMUM_WORDS = 50
@@ -17,36 +17,36 @@ PDF_SIGNATURE = b"%PDF"
 HTML_TYPES = frozenset({"text/html", "application/xhtml+xml"})
 PLAIN_TEXT_TYPE = "text/plain"
 DEFAULT_CHARSET = "utf-8"
-_TEXT_ARGUMENTS = ("subject", "ticker", "url", "name")
+_TEXT_ARGUMENTS = ("ticker", "url", "name")
 
 
 class _Refused(Exception):
     pass
 
 
-def save_web_document(context: ServiceContext, *, subject: str, ticker: str, url: str, name: str) -> dict:
+def save_web_document(context: ServiceContext, *, ticker: str, url: str, name: str) -> dict:
     arguments = locals()
     try:
         _check_text(arguments)
-        subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
+        ticker = ticker_symbol(ticker)
         if PLAIN_FILE_NAME.fullmatch(name) is None:
             raise _Refused("name must be a plain file name of letters, digits, dots and dashes")
-        if not context.has_collected(subject):
-            raise _Refused(f"{subject} has not been collected")
+        if not context.has_collected(ticker):
+            raise _Refused(f"{ticker} has not been collected")
         page = context.web.fetch(url)
         text = _text_of(page)
-    except (InvalidTicker, WebUnavailable, _Refused, SchemaMismatch, DatabaseBusy) as refusal:
+    except (InvalidTicker, WebUnavailable, _Refused, DatabaseBusy) as refusal:
         return _refused(str(refusal))
     words = len(text.split())
     if words < MINIMUM_WORDS:
         return _refused("the page holds almost no text")
-    stored_path = f"{context.documents_dir(subject, ticker)}/{WEB_KIND}/{name}.md"
+    stored_path = f"{documents_folder(ticker)}/{WEB_KIND}/{name}.md"
     try:
-        with closing(context.store(subject)) as store:
-            with store.transaction():
-                store.add_document(ticker, WEB_KIND, "", None, stored_path, url=page.url, saved_at=context.now())
-                context.files.save(stored_path, text)
-    except (SchemaMismatch, DatabaseBusy, OSError) as error:
+        with closing(context.store()) as store, store.transaction():
+            store.lock_company(ticker)
+            store.add_document(ticker, WEB_KIND, "", None, stored_path, url=page.url, saved_at=context.now())
+            context.files.save(stored_path, text)
+    except (DatabaseBusy, OSError) as error:
         return _refused(str(error))
     return {"saved": True, "reason": None, "path": stored_path, "words": words}
 

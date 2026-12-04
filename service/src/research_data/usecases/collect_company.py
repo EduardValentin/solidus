@@ -8,7 +8,7 @@ from research_data.aggregate.claims import NOT_REPORTED
 from research_data.domain.line_items import REGISTRY
 from research_data.domain.records import CheckResult, LineItemValue
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
-from research_data.usecases.errors import DatabaseBusy, SchemaMismatch
+from research_data.usecases.errors import DatabaseBusy
 from research_data.usecases.context import ServiceContext
 from research_data.usecases.derivation import (
     QUARTERS_SHOWN,
@@ -51,16 +51,15 @@ def _check_entry(check: CheckResult) -> dict:
     return {"name": check.name, "fiscal_year": check.fiscal_year, "status": check.status, "detail": check.detail}
 
 
-def collect_company(context: ServiceContext, *, subject: str, ticker: str) -> Receipt:
+def collect_company(context: ServiceContext, *, ticker: str) -> Receipt:
     sources = Sources(context.now)
     try:
-        subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
+        ticker = ticker_symbol(ticker)
     except InvalidTicker as error:
         return _failed(sources, str(error))
     try:
-        collection = derive_or_fail(context, subject, ticker, sources, Corrections())
-        write_derived(context, subject, collection)
-    except (CollectionFailed, SchemaMismatch, DatabaseBusy) as failure:
+        collection = write_derived(context, derive_or_fail(context, ticker, sources, Corrections()))
+    except (CollectionFailed, DatabaseBusy) as failure:
         return _failed(sources, str(failure))
     except Exception as error:
         logger.exception("storing %s failed", ticker)

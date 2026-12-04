@@ -1,11 +1,23 @@
+from pathlib import Path
+
 import pytest
 
 from research_data import config
 
 
-def test_the_sec_cache_lives_under_the_workspace(monkeypatch, tmp_path):
-    monkeypatch.setenv("RESEARCH_WORKSPACE", str(tmp_path))
-    assert config.sec_cache_dir() == tmp_path / ".raw" / "sec"
+def test_the_documents_and_the_sec_cache_default_to_the_raw_folder_of_the_working_directory(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("RESEARCH_DOCUMENTS_DIR", raising=False)
+    monkeypatch.delenv("RESEARCH_SEC_CACHE_DIR", raising=False)
+    assert config.documents_dir() == Path.cwd() / ".raw" / "documents"
+    assert config.sec_cache_dir() == Path.cwd() / ".raw" / "sec"
+
+
+def test_the_documents_and_the_sec_cache_are_read_from_the_environment(monkeypatch, tmp_path):
+    monkeypatch.setenv("RESEARCH_DOCUMENTS_DIR", str(tmp_path / "documents"))
+    monkeypatch.setenv("RESEARCH_SEC_CACHE_DIR", str(tmp_path / "sec"))
+    assert config.documents_dir() == tmp_path / "documents"
+    assert config.sec_cache_dir() == tmp_path / "sec"
 
 
 def test_placeholder_user_agent_is_rejected(monkeypatch):

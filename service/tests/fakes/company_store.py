@@ -1,5 +1,4 @@
 import copy
-import sqlite3
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
@@ -29,8 +28,7 @@ from research_data.domain.records import (
     Split,
     TextFigure,
 )
-from research_data.domain.tickers import ticker_symbol
-from research_data.usecases.ports import Store
+from research_data.usecases.errors import DatabaseBusy
 from research_data.usecases.ports.company_store import check_columns, readable_table
 
 
@@ -107,133 +105,46 @@ class _Database:
     prices: dict[str, tuple[date, float, str]] = field(default_factory=dict)
     splits: dict[str, list[Split]] = field(default_factory=dict)
     projection_cases: dict[str, list[ProjectionCase]] = field(default_factory=dict)
+    peer_links: set[tuple[str, str]] = field(default_factory=set)
 
 
-class InMemoryStore:
+def _moment(value: datetime | None) -> datetime | None:
+    if value is not None and value.utcoffset() is None:
+        raise ValueError("a stored moment must carry a time zone")
+    return value
+
+
+class InMemoryReader:
     def __init__(self, database: _Database) -> None:
         self._database = database
         self._depth = 0
 
-    def close(self) -> None:
-        pass
-
     @contextmanager
     def transaction(self) -> Iterator[None]:
-        if self._depth > 0:
-            self._depth += 1
-            try:
-                yield
-            finally:
-                self._depth -= 1
-            return
-        before = copy.deepcopy(self._database)
-        self._depth = 1
+        self._depth += 1
         try:
             yield
-        except BaseException:
-            self._database.__dict__.update(before.__dict__)
-            raise
         finally:
-            self._depth = 0
+            self._depth -= 1
 
-    def upsert_company(self, company: Company, role: str, collected_at: datetime) -> None:
-        self._database.companies[company.ticker] = CollectedCompany(company, collected_at)
+    def peers(self, ticker: str) -> list[str]:
+        return sorted(peer for owner, peer in self._database.peer_links if owner == ticker)
 
-    def replace_filings(self, ticker: str, filings: Sequence[Filing]) -> None:
-        self._database.filings[ticker] = sorted(filings, key=lambda f: _sqlite_order(f.filed, f.accession))
-
-    def replace_facts(self, ticker: str, facts: Sequence[Fact]) -> None:
-        self._database.facts[ticker] = list(facts)
-
-    def replace_filed_rows(self, ticker: str, fiscal_year: int, accession: str, rows: Sequence[FiledRow]) -> None:
-        kept = [entry for entry in self._database.filed_rows.get(ticker, []) if entry.accession != accession]
-        ordered = sorted(rows, key=lambda r: _sqlite_order(r.statement, r.position, r.period.end, r.period.start))
-        self._database.filed_rows[ticker] = [*kept, *(_FiledRowEntry(fiscal_year, accession, row) for row in ordered)]
-
-    def replace_segments(self, ticker: str, accession: str, figures: Sequence[SegmentFigure]) -> None:
-        kept = [entry for entry in self._database.segments.get(ticker, []) if entry.accession != accession]
-        ordered = sorted(figures, key=lambda f: _sqlite_order(f.concept, f.dimensions, f.period.end, f.period.start))
-        self._database.segments[ticker] = [*kept, *(_SegmentEntry(accession, figure) for figure in ordered)]
-
-    def replace_calculation_parents(self, ticker: str, accession: str,
-                                    parents: Mapping[str, Mapping[str, str]]) -> None:
-        kept = [entry for entry in self._database.calculation_parents.get(ticker, []) if entry.accession != accession]
-        added = [_ParentEntry(accession, statement, child, parent)
-                 for statement, by_child in parents.items() for child, parent in by_child.items()]
-        self._database.calculation_parents[ticker] = [*kept, *added]
+    def close(self) -> None:
+        pass
 
     def calculation_parents(self, ticker: str, accession: str, statement: str) -> dict[str, str]:
         return {entry.child: entry.parent for entry in self._database.calculation_parents.get(ticker, [])
                 if (entry.accession, entry.statement) == (accession, statement)}
 
-    def prune_filed(self, ticker: str, keep_accessions: Collection[str]) -> None:
-        database = self._database
-        database.filed_rows[ticker] = [entry for entry in database.filed_rows.get(ticker, [])
-                                       if entry.accession in keep_accessions]
-        database.segments[ticker] = [entry for entry in database.segments.get(ticker, [])
-                                     if entry.accession in keep_accessions]
-        database.calculation_parents[ticker] = [entry for entry in database.calculation_parents.get(ticker, [])
-                                                if entry.accession in keep_accessions]
-
-    def replace_values(self, ticker: str, values: Sequence[LineItemValue]) -> None:
-        self._database.values[ticker] = list(values)
-
-    def replace_metrics(self, ticker: str, metrics: Sequence[MetricValue]) -> None:
-        self._database.metrics[ticker] = list(metrics)
-
-    def replace_checks(self, ticker: str, checks: Sequence[CheckResult]) -> None:
-        self._database.checks[ticker] = list(checks)
-
     def mappings(self, ticker: str) -> list[LineItemMapping]:
         return list(self._database.mappings.get(ticker, []))
-
-    def replace_mappings(self, ticker: str, line_item: str, mappings: Sequence[LineItemMapping]) -> None:
-        saved = self._database.mappings.get(ticker, [])
-        self._database.mappings[ticker] = _replaced(saved, mappings, lambda each: each.line_item == line_item)
 
     def declarations(self, ticker: str) -> list[NotReportedDeclaration]:
         return list(self._database.declarations.get(ticker, []))
 
-    def add_declaration(self, ticker: str, declaration: NotReportedDeclaration) -> None:
-        def key(each: NotReportedDeclaration) -> tuple:
-            return each.line_item, each.fiscal_year_from or 0, each.fiscal_year_to or 0
-
-        saved = self._database.declarations.setdefault(ticker, [])
-        if all(key(each) != key(declaration) for each in saved):
-            saved.append(declaration)
-
     def breakdowns(self, ticker: str) -> list[Breakdown]:
         return list(self._database.breakdowns.get(ticker, []))
-
-    def replace_breakdowns(self, ticker: str, name: str, breakdowns: Sequence[Breakdown]) -> None:
-        saved = self._database.breakdowns.get(ticker, [])
-        self._database.breakdowns[ticker] = _replaced(saved, breakdowns, lambda each: each.name == name)
-
-    def replace_breakdown_figures(self, ticker: str, figures: Sequence[BreakdownFigure]) -> None:
-        self._database.breakdown_figures[ticker] = list(figures)
-
-    def replace_insider_transactions(self, ticker: str, rows: Sequence[InsiderTransaction]) -> None:
-        self._database.insider_transactions[ticker] = list(rows)
-
-    def add_document(self, ticker: str, kind: str, accession: str, period_end: date | None, path: str, *,
-                     url: str | None = None, saved_at: datetime | None = None) -> None:
-        kept = [entry for entry in self._database.documents.get(ticker, []) if entry.path != path]
-        self._database.documents[ticker] = [*kept, _DocumentEntry(kind, accession, period_end, path, url, saved_at)]
-
-    def add_text_figure(self, ticker: str, figure: TextFigure) -> None:
-        kept = [each for each in self._database.text_figures.get(ticker, [])
-                if (each.name, each.period) != (figure.name, figure.period)]
-        self._database.text_figures[ticker] = [*kept, figure]
-
-    def set_price(self, ticker: str, as_of: date, close: float, source: str) -> None:
-        self._database.prices[ticker] = (as_of, close, source)
-
-    def replace_splits(self, ticker: str, splits: Sequence[Split]) -> None:
-        self._database.splits[ticker] = list(splits)
-
-    def replace_projection_case(self, ticker: str, case: ProjectionCase) -> None:
-        kept = [each for each in self._database.projection_cases.get(ticker, []) if each.case != case.case]
-        self._database.projection_cases[ticker] = [*kept, case]
 
     def projection_cases(self, ticker: str) -> list[ProjectionCase]:
         return sorted(self._database.projection_cases.get(ticker, []),
@@ -318,6 +229,132 @@ class InMemoryStore:
                           entry.accession, entry.row.statement, entry.row.position, entry.row.period.end))
 
 
+class InMemoryStore(InMemoryReader):
+    def __init__(self, database: _Database, storage: "InMemoryStorage") -> None:
+        super().__init__(database)
+        self._storage = storage
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        if self._depth > 0:
+            self._depth += 1
+            try:
+                yield
+            finally:
+                self._depth -= 1
+            return
+        before = copy.deepcopy(self._database)
+        self._depth = 1
+        try:
+            yield
+        except BaseException:
+            self._database.__dict__.update(before.__dict__)
+            raise
+        finally:
+            self._depth = 0
+
+    def lock_company(self, ticker: str) -> None:
+        if self._depth == 0:
+            raise RuntimeError("lock_company needs an open transaction")
+        if self._storage.busy:
+            raise DatabaseBusy()
+
+    def link_peer(self, ticker: str, peer: str) -> None:
+        self._database.peer_links.add((ticker, peer))
+
+    def unlink_peer(self, ticker: str, peer: str) -> None:
+        self._database.peer_links.discard((ticker, peer))
+
+    def upsert_company(self, company: Company, collected_at: datetime) -> None:
+        self._database.companies[company.ticker] = CollectedCompany(company, _moment(collected_at))
+
+    def replace_filings(self, ticker: str, filings: Sequence[Filing]) -> None:
+        self._database.filings[ticker] = sorted(filings, key=lambda f: _sqlite_order(f.filed, f.accession))
+
+    def replace_facts(self, ticker: str, facts: Sequence[Fact]) -> None:
+        self._database.facts[ticker] = list(facts)
+
+    def replace_filed_rows(self, ticker: str, fiscal_year: int, accession: str, rows: Sequence[FiledRow]) -> None:
+        kept = [entry for entry in self._database.filed_rows.get(ticker, []) if entry.accession != accession]
+        ordered = sorted(rows, key=lambda r: _sqlite_order(r.statement, r.position, r.period.end, r.period.start))
+        self._database.filed_rows[ticker] = [*kept, *(_FiledRowEntry(fiscal_year, accession, row) for row in ordered)]
+
+    def replace_segments(self, ticker: str, accession: str, figures: Sequence[SegmentFigure]) -> None:
+        kept = [entry for entry in self._database.segments.get(ticker, []) if entry.accession != accession]
+        ordered = sorted(figures, key=lambda f: _sqlite_order(f.concept, f.dimensions, f.period.end, f.period.start))
+        self._database.segments[ticker] = [*kept, *(_SegmentEntry(accession, figure) for figure in ordered)]
+
+    def replace_calculation_parents(self, ticker: str, accession: str,
+                                    parents: Mapping[str, Mapping[str, str]]) -> None:
+        kept = [entry for entry in self._database.calculation_parents.get(ticker, []) if entry.accession != accession]
+        added = [_ParentEntry(accession, statement, child, parent)
+                 for statement, by_child in parents.items() for child, parent in by_child.items()]
+        self._database.calculation_parents[ticker] = [*kept, *added]
+
+    def prune_filed(self, ticker: str, keep_accessions: Collection[str]) -> None:
+        database = self._database
+        database.filed_rows[ticker] = [entry for entry in database.filed_rows.get(ticker, [])
+                                       if entry.accession in keep_accessions]
+        database.segments[ticker] = [entry for entry in database.segments.get(ticker, [])
+                                     if entry.accession in keep_accessions]
+        database.calculation_parents[ticker] = [entry for entry in database.calculation_parents.get(ticker, [])
+                                                if entry.accession in keep_accessions]
+
+    def replace_values(self, ticker: str, values: Sequence[LineItemValue]) -> None:
+        self._database.values[ticker] = list(values)
+
+    def replace_metrics(self, ticker: str, metrics: Sequence[MetricValue]) -> None:
+        self._database.metrics[ticker] = list(metrics)
+
+    def replace_checks(self, ticker: str, checks: Sequence[CheckResult]) -> None:
+        self._database.checks[ticker] = list(checks)
+
+    def replace_mappings(self, ticker: str, line_item: str, mappings: Sequence[LineItemMapping]) -> None:
+        saved = self._database.mappings.get(ticker, [])
+        self._database.mappings[ticker] = _replaced(saved, mappings, lambda each: each.line_item == line_item)
+
+    def add_declaration(self, ticker: str, declaration: NotReportedDeclaration) -> None:
+        def key(each: NotReportedDeclaration) -> tuple:
+            return each.line_item, each.fiscal_year_from or 0, each.fiscal_year_to or 0
+
+        saved = self._database.declarations.setdefault(ticker, [])
+        if all(key(each) != key(declaration) for each in saved):
+            saved.append(declaration)
+
+    def replace_breakdowns(self, ticker: str, name: str, breakdowns: Sequence[Breakdown]) -> None:
+        saved = self._database.breakdowns.get(ticker, [])
+        self._database.breakdowns[ticker] = _replaced(saved, breakdowns, lambda each: each.name == name)
+
+    def replace_breakdown_figures(self, ticker: str, figures: Sequence[BreakdownFigure]) -> None:
+        self._database.breakdown_figures[ticker] = list(figures)
+
+    def replace_insider_transactions(self, ticker: str, rows: Sequence[InsiderTransaction]) -> None:
+        self._database.insider_transactions[ticker] = list(rows)
+
+    def add_document(self, ticker: str, kind: str, accession: str, period_end: date | None, path: str, *,
+                     url: str | None = None, saved_at: datetime | None = None) -> None:
+        entry = _DocumentEntry(kind, accession, period_end, path, url, _moment(saved_at))
+        kept = [each for each in self._database.documents.get(ticker, []) if each.path != path]
+        self._database.documents[ticker] = [*kept, entry]
+
+    def add_text_figure(self, ticker: str, figure: TextFigure) -> None:
+        _moment(None if figure.saved_at is None else datetime.fromisoformat(figure.saved_at))
+        kept = [each for each in self._database.text_figures.get(ticker, [])
+                if (each.name, each.period) != (figure.name, figure.period)]
+        self._database.text_figures[ticker] = [*kept, figure]
+
+    def set_price(self, ticker: str, as_of: date, close: float, source: str) -> None:
+        self._database.prices[ticker] = (as_of, close, source)
+
+    def replace_splits(self, ticker: str, splits: Sequence[Split]) -> None:
+        self._database.splits[ticker] = list(splits)
+
+    def replace_projection_case(self, ticker: str, case: ProjectionCase) -> None:
+        _moment(case.computed_at)
+        kept = [each for each in self._database.projection_cases.get(ticker, []) if each.case != case.case]
+        self._database.projection_cases[ticker] = [*kept, case]
+
+
 def _plain(value):
     return value.isoformat() if isinstance(value, date) else value
 
@@ -393,7 +430,7 @@ _ROW_BUILDERS: Mapping[str, Callable[[_Database], list[dict]]] = {
          "fiscal_year_end": each.company.fiscal_year_end, "collected_at": _saved_at(each.collected_at),
          "favourite": False, "loaded_at": None, "refreshed_at": None}
         for ticker, each in d.companies.items()],
-    "peer_links": lambda d: [],
+    "peer_links": lambda d: [{"ticker": ticker, "peer": peer} for ticker, peer in d.peer_links],
     "income_statement": _statement_rows("income"),
     "balance_sheet": _statement_rows("balance"),
     "cash_flow": _statement_rows("cash_flow"),
@@ -471,39 +508,19 @@ _ROW_BUILDERS: Mapping[str, Callable[[_Database], list[dict]]] = {
 }
 
 
-def _refused_as_read_only(*arguments, **keywords):
-    raise sqlite3.OperationalError("attempt to write a readonly database")
-
-
-class _ReadOnlyInMemoryStore(InMemoryStore):
-    pass
-
-
-for _writer in (name for name in vars(Store) if not name.startswith("_")):
-    setattr(_ReadOnlyInMemoryStore, _writer, _refused_as_read_only)
-
-
 class InMemoryStorage:
     def __init__(self) -> None:
-        self._databases: dict[str, _Database] = {}
+        self._database = _Database()
+        self.busy = False
 
-    def open(self, subject: str) -> InMemoryStore:
-        return InMemoryStore(self._databases.setdefault(ticker_symbol(subject), _Database()))
+    def open(self) -> InMemoryStore:
+        return InMemoryStore(self._database, self)
 
-    def open_read_only(self, subject: str) -> InMemoryStore:
-        symbol = ticker_symbol(subject)
-        if symbol not in self._databases:
-            raise FileNotFoundError(symbol)
-        return _ReadOnlyInMemoryStore(self._databases[symbol])
-
-    def holds(self, subject: str) -> bool:
-        return ticker_symbol(subject) in self._databases
-
-    def subjects(self) -> list[str]:
-        return sorted(self._databases)
+    def open_read_only(self) -> InMemoryReader:
+        return InMemoryReader(self._database)
 
     def check_table(self, table: str) -> None:
         readable_table(table)
 
-    def rows(self, subject: str, table: str, ticker: str | None, filters: Mapping[str, object]) -> list[dict]:
-        return self.open_read_only(subject).rows(table, ticker, **filters)
+    def rows(self, table: str, ticker: str | None, filters: Mapping[str, object]) -> list[dict]:
+        return self.open_read_only().rows(table, ticker, **filters)

@@ -32,17 +32,17 @@ def context_with_fake_prices(context_mini):
 
 
 def stored(context, table):
-    with closing(context.store("NKE")) as store:
+    with closing(context.read_store()) as store:
         return store.rows(table, "NKE")
 
 
 def test_price_receipt_has_a_date_and_no_price(context_with_fake_prices):
-    assert collect_price(context_with_fake_prices, subject="NKE", ticker="NKE") == {
+    assert collect_price(context_with_fake_prices, ticker="NKE") == {
         "status": "complete", "as_of": "2026-11-18", "source": "fake"}
 
 
 def test_the_price_and_splits_are_stored(context_with_fake_prices):
-    collect_price(context_with_fake_prices, subject="nke", ticker="nke")
+    collect_price(context_with_fake_prices, ticker="nke")
     assert stored(context_with_fake_prices, "price") == [
         {"ticker": "NKE", "as_of": "2026-11-18", "close": 142.25, "source": "fake"}]
     assert stored(context_with_fake_prices, "splits") == [
@@ -50,36 +50,36 @@ def test_the_price_and_splits_are_stored(context_with_fake_prices):
 
 
 def test_an_invalid_symbol_fails_without_writing(context_with_fake_prices):
-    assert collect_price(context_with_fake_prices, subject="NKE", ticker="N K E") == {
+    assert collect_price(context_with_fake_prices, ticker="N K E") == {
         "status": "failed", "reason": "N K E is not a valid ticker symbol"}
-    assert context_with_fake_prices.storage.subjects() == []
+    assert stored(context_with_fake_prices, "price") == []
 
 
 def test_an_unavailable_price_fails_without_writing(context_mini):
     context = replace(context_mini, prices=UnavailablePriceSource())
-    assert collect_price(context, subject="NKE", ticker="NKE") == {
+    assert collect_price(context, ticker="NKE") == {
         "status": "failed", "reason": "price data for NKE is unavailable: throttled"}
-    assert context.storage.subjects() == []
+    assert stored(context, "price") == []
 
 
 def test_any_other_price_source_error_fails_without_writing(context_mini):
     context = replace(context_mini, prices=BrokenSplitsSource())
-    assert collect_price(context, subject="NKE", ticker="NKE") == {
+    assert collect_price(context, ticker="NKE") == {
         "status": "failed", "reason": "internal error: ValueError: bad payload"}
-    assert context.storage.subjects() == []
+    assert stored(context, "price") == []
 
 
 @pytest.mark.parametrize("close", [0.0, -1.0, float("nan"), float("inf")])
 def test_a_close_that_is_not_a_positive_number_fails_without_writing(context_mini, close):
     context = replace(context_mini, prices=FakePriceSource(close=close))
-    assert collect_price(context, subject="NKE", ticker="NKE") == {
+    assert collect_price(context, ticker="NKE") == {
         "status": "failed", "reason": f"price data for NKE is unavailable: the close {close} is not a positive number"}
-    assert context.storage.subjects() == []
+    assert stored(context, "price") == []
 
 
 def test_an_empty_split_history_keeps_the_stored_splits(context_with_fake_prices):
-    collect_price(context_with_fake_prices, subject="NKE", ticker="NKE")
+    collect_price(context_with_fake_prices, ticker="NKE")
     context = replace(context_with_fake_prices, prices=FakePriceSource(close=150.0))
-    assert collect_price(context, subject="NKE", ticker="NKE")["status"] == "complete"
+    assert collect_price(context, ticker="NKE")["status"] == "complete"
     assert len(stored(context, "splits")) == 2
     assert stored(context, "price")[0]["close"] == 150.0

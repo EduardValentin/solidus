@@ -2,7 +2,6 @@ from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import PurePosixPath
 
 from research_data.domain.tickers import ticker_symbol
 from research_data.usecases.ports import PriceSource, RawTables, SecSource, Storage, Store, StoreReader, WebSource, WorkspaceFiles
@@ -19,20 +18,16 @@ class ServiceContext:
     years: int
     now: Callable[[], datetime]
 
-    def has_database(self, subject: str) -> bool:
-        return self.storage.holds(subject)
+    def has_collected(self, ticker: str) -> bool:
+        with closing(self.read_store()) as store:
+            return any(each.company.ticker == ticker for each in store.companies())
 
-    def has_collected(self, subject: str) -> bool:
-        if not self.has_database(subject):
-            return False
-        with closing(self.read_store(subject)) as store:
-            return any(each.company.ticker == subject for each in store.companies())
+    def store(self) -> Store:
+        return self.storage.open()
 
-    def store(self, subject: str) -> Store:
-        return self.storage.open(subject)
+    def read_store(self) -> StoreReader:
+        return self.storage.open_read_only()
 
-    def read_store(self, subject: str) -> StoreReader:
-        return self.storage.open_read_only(subject)
 
-    def documents_dir(self, subject: str, ticker: str) -> str:
-        return PurePosixPath("tickers", ticker_symbol(subject), ".raw", "documents", ticker_symbol(ticker)).as_posix()
+def documents_folder(ticker: str) -> str:
+    return ticker_symbol(ticker)

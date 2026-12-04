@@ -3,16 +3,16 @@ import math
 from contextlib import closing
 
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
-from research_data.usecases.errors import DatabaseBusy, SchemaMismatch
+from research_data.usecases.errors import DatabaseBusy
 from research_data.usecases.ports import PriceUnavailable
 from research_data.usecases.context import ServiceContext
 
 logger = logging.getLogger(__name__)
 
 
-def collect_price(context: ServiceContext, *, subject: str, ticker: str) -> dict:
+def collect_price(context: ServiceContext, *, ticker: str) -> dict:
     try:
-        subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
+        ticker = ticker_symbol(ticker)
     except InvalidTicker as error:
         return _failed(str(error))
     try:
@@ -26,12 +26,12 @@ def collect_price(context: ServiceContext, *, subject: str, ticker: str) -> dict
         logger.exception("collecting the price of %s failed", ticker)
         return _failed(f"internal error: {type(error).__name__}: {error}")
     try:
-        with closing(context.store(subject)) as store:
-            with store.transaction():
-                store.set_price(ticker, quote.as_of, quote.close, quote.source)
-                if splits:
-                    store.replace_splits(ticker, splits)
-    except (SchemaMismatch, DatabaseBusy) as error:
+        with closing(context.store()) as store, store.transaction():
+            store.lock_company(ticker)
+            store.set_price(ticker, quote.as_of, quote.close, quote.source)
+            if splits:
+                store.replace_splits(ticker, splits)
+    except DatabaseBusy as error:
         return _failed(str(error))
     return {"status": "complete", "as_of": quote.as_of.isoformat(), "source": quote.source}
 

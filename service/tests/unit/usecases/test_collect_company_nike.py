@@ -26,8 +26,8 @@ def metric(store, name, year):
 
 
 def test_nike_fy2026_figures(context_nike):
-    receipt = collect_company(context_nike, subject="NKE", ticker="NKE")
-    rows = context_nike.store("NKE")
+    receipt = collect_company(context_nike, ticker="NKE")
+    rows = context_nike.store()
     assert fy(rows, "revenue", 2026) == 46_398e6
     assert fy(rows, "short_term_investments", 2026) == 1_464e6
     assert fy(rows, "total_liabilities", 2026) is None
@@ -37,8 +37,8 @@ def test_nike_fy2026_figures(context_nike):
 
 
 def test_nike_quarters_trailing_year_and_their_metrics_reach_the_store(context_nike):
-    receipt = collect_company(context_nike, subject="NKE", ticker="NKE")
-    store = context_nike.store("NKE")
+    receipt = collect_company(context_nike, ticker="NKE")
+    store = context_nike.store()
     fiscal_2026 = store.rows("quarters", "NKE", line_item="revenue", period_type="Q", fiscal_year=2026)
     assert [row["fiscal_quarter"] for row in fiscal_2026] == [1, 2, 3, 4]
     assert sum(row["value"] for row in fiscal_2026) == pytest.approx(46_398e6)
@@ -53,7 +53,7 @@ def test_nike_quarters_trailing_year_and_their_metrics_reach_the_store(context_n
 
 
 def test_nike_shares_outstanding_is_unmapped_and_the_collection_has_gaps(context_nike):
-    receipt = collect_company(context_nike, subject="NKE", ticker="NKE")
+    receipt = collect_company(context_nike, ticker="NKE")
     assert receipt.status == "complete_with_gaps"
     assert status(receipt, "shares_outstanding") == "unmapped"
     assert status(receipt, "total_liabilities") == "unmapped"
@@ -61,15 +61,15 @@ def test_nike_shares_outstanding_is_unmapped_and_the_collection_has_gaps(context
 
 
 def test_a_catch_all_line_item_gets_no_value_in_a_year_whose_coverage_fails(context_nike):
-    receipt = collect_company(context_nike, subject="NKE", ticker="NKE")
-    rows = context_nike.store("NKE")
+    receipt = collect_company(context_nike, ticker="NKE")
+    rows = context_nike.store()
     assert check(receipt, "balance_sheet_coverage", 2026).status == "fail"
     assert rows.rows("balance_sheet", "NKE", line_item="other_equity") == []
     assert "other_equity" not in [line.name for line in receipt.line_items]
 
 
 def test_the_receipt_names_only_the_latest_eight_quarters(context_nike):
-    receipt = collect_company(context_nike, subject="NKE", ticker="NKE")
+    receipt = collect_company(context_nike, ticker="NKE")
     quarterly, latest = receipt.periods["quarterly"], receipt.periods["latest_quarters"]
     assert len(quarterly) > 8
     assert len(latest) == 8

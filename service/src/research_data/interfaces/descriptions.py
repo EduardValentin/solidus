@@ -8,6 +8,7 @@ INSTRUCTIONS = (
 
 TABLE_CONTENTS = (
     "companies: the subject and its peers",
+    "peer_links: which companies are linked as peers of which",
     "income_statement, balance_sheet, cash_flow: annual line items of that statement",
     "quarters: quarterly and trailing-twelve-month line items",
     "metrics: ratios and growth figures computed from the line items; inputs_not_reported names the inputs counted as zero because "

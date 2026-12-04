@@ -33,10 +33,15 @@ def database_url() -> str:
     return value
 
 
-def workspace_root() -> Path:
-    return Path(os.environ.get("RESEARCH_WORKSPACE") or Path.cwd())
+def documents_dir() -> Path:
+    return _directory("RESEARCH_DOCUMENTS_DIR", "documents")
 
 
 def sec_cache_dir() -> Path:
-    return workspace_root() / ".raw" / "sec"
+    return _directory("RESEARCH_SEC_CACHE_DIR", "sec")
+
+
+def _directory(variable: str, default_name: str) -> Path:
+    value = os.environ.get(variable, "").strip()
+    return Path(value) if value else Path.cwd() / ".raw" / default_name
 

@@ -1,18 +1,26 @@
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 
 from research_data.aggregate.breakdowns import (
     BREAKDOWN_LINE_ITEMS,
     BREAKDOWN_NAMES,
+    AnnualReportSegments,
     breakdown_figures,
     member_labels,
 )
 from research_data.aggregate.corrections import Corrections
-from research_data.domain.records import Breakdown, BreakdownMember
+from research_data.domain.records import Breakdown, BreakdownFigure, BreakdownMember
 from research_data.domain.tickers import InvalidTicker, ticker_symbol
 from research_data.usecases.errors import DatabaseBusy
-from research_data.usecases.derivation import CollectionFailed, derive_company, write_derived
+from research_data.usecases.derivation import (
+    CollectionFailed,
+    DerivedCompany,
+    WriteRefused,
+    derive_company,
+    write_derived,
+)
 from research_data.usecases.context import ServiceContext
 
 REVENUE = "revenue"
@@ -35,7 +43,6 @@ class BreakdownResult:
 def propose_breakdown(
     context: ServiceContext,
     *,
-    subject: str,
     ticker: str,
     name: str,
     members: object,
@@ -43,7 +50,7 @@ def propose_breakdown(
     fiscal_year_to: int | None = None,
 ) -> BreakdownResult:
     try:
-        subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
+        ticker = ticker_symbol(ticker)
     except InvalidTicker as error:
         return _rejected([str(error)])
     shaped, misshapen = _members(members)
@@ -54,15 +61,50 @@ def propose_breakdown(
     if malformed:
         return _rejected(malformed)
     try:
-        derived = derive_company(context, subject=subject, ticker=ticker, extra=Corrections(breakdowns=[breakdown]))
+        derived = derive_company(context, ticker=ticker, extra=Corrections(breakdowns=[breakdown]))
     except CollectionFailed as failure:
         return _rejected([str(failure)])
-    years = [year for year in derived.annual.fiscal_years if breakdown.years.covers(year)]
-    if not years:
+    if not _years_covered(breakdown, derived):
         return _rejected(["the year range covers no collected fiscal year"])
-    reports = [r for r in derived.segment_reports(breakdown.line_item) if breakdown.years.covers(r.fiscal_year)]
-    figures = breakdown_figures(breakdown, reports)
-    labels = {member: label for member, label in member_labels(breakdown, reports).items() if label}
+    labels = _labels(breakdown, derived)
+    reasons = _reasons_to_refuse(breakdown, derived)
+    if reasons:
+        return _rejected(reasons, labels)
+    try:
+        stored = write_derived(context, derived, save=Corrections(breakdowns=[breakdown]),
+                               refusal=partial(_reasons_to_refuse, breakdown))
+    except WriteRefused as refused:
+        return _rejected(refused.reasons, _labels(breakdown, refused.derived))
+    except DatabaseBusy as error:
+        return _rejected([str(error)], labels)
+    except Exception as error:
+        return _rejected([f"could not store the breakdown: {type(error).__name__}: {error}"], labels)
+    values: dict[int, dict[str, float]] = {}
+    for figure in _figures(breakdown, stored):
+        if figure.value is not None:
+            values.setdefault(figure.fiscal_year, {})[figure.member] = figure.value
+    return BreakdownResult(True, [], values, _labels(breakdown, stored))
+
+
+def _years_covered(breakdown: Breakdown, derived: DerivedCompany) -> list[int]:
+    return [year for year in derived.annual.fiscal_years if breakdown.years.covers(year)]
+
+
+def _reports(breakdown: Breakdown, derived: DerivedCompany) -> list[AnnualReportSegments]:
+    return [r for r in derived.segment_reports(breakdown.line_item) if breakdown.years.covers(r.fiscal_year)]
+
+
+def _figures(breakdown: Breakdown, derived: DerivedCompany) -> list[BreakdownFigure]:
+    return breakdown_figures(breakdown, _reports(breakdown, derived))
+
+
+def _labels(breakdown: Breakdown, derived: DerivedCompany) -> dict[str, str]:
+    return {member: label for member, label in member_labels(breakdown, _reports(breakdown, derived)).items() if label}
+
+
+def _reasons_to_refuse(breakdown: Breakdown, derived: DerivedCompany) -> list[str]:
+    years = _years_covered(breakdown, derived)
+    figures = _figures(breakdown, derived)
     unmatched = [
         f"{member.name} has no figure in {_years(years)}"
         for member in breakdown.members
@@ -70,20 +112,7 @@ def propose_breakdown(
     ]
     failures = {year: sentence for year, sentence in derived.breakdown_failures.get(breakdown.name, {}).items()
                 if breakdown.years.covers(year)}
-    reasons = [*unmatched, *(failures[year] for year in sorted(failures))]
-    if reasons:
-        return _rejected(reasons, labels)
-    try:
-        write_derived(context, subject, derived, save=Corrections(breakdowns=[breakdown]))
-    except DatabaseBusy as error:
-        return _rejected([str(error)], labels)
-    except Exception as error:
-        return _rejected([f"could not store the breakdown: {type(error).__name__}: {error}"], labels)
-    values: dict[int, dict[str, float]] = {}
-    for figure in figures:
-        if figure.value is not None:
-            values.setdefault(figure.fiscal_year, {})[figure.member] = figure.value
-    return BreakdownResult(True, [], values, labels)
+    return [*unmatched, *(failures[year] for year in sorted(failures))]
 
 
 def _rejected(reasons: list[str], labels: dict[str, str] | None = None) -> BreakdownResult:

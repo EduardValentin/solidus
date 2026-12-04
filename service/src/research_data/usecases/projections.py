@@ -49,10 +49,10 @@ class ProjectionResult:
 
 
 def compute_projections(
-    context: ServiceContext, *, subject: str, case: str, stage: str, assumptions: object,
+    context: ServiceContext, *, company: str, case: str, stage: str, assumptions: object,
 ) -> ProjectionResult:
     try:
-        subject = ticker_symbol(subject)
+        company = ticker_symbol(company)
     except InvalidTicker as error:
         return _rejected(case, stage, [str(error)])
     read, assumption_problems = read_assumptions(assumptions)
@@ -61,24 +61,24 @@ def compute_projections(
     if problems:
         return _rejected(case, stage, problems)
     try:
-        if not context.has_collected(subject):
-            return _rejected(case, stage, [f"{subject} has not been collected"])
-        with closing(context.read_store(subject)) as reader, reader.transaction():
-            quote = reader.price(subject)
-            values = reader.line_item_values(subject)
-            metrics = reader.metrics(subject)
-            splits = reader.splits(subject)
-            filings = reader.filings(subject)
+        if not context.has_collected(company):
+            return _rejected(case, stage, [f"{company} has not been collected"])
+        with closing(context.read_store()) as reader, reader.transaction():
+            quote = reader.price(company)
+            values = reader.line_item_values(company)
+            metrics = reader.metrics(company)
+            splits = reader.splits(company)
+            filings = reader.filings(company)
         if quote is None:
-            return _rejected(case, stage, [f"{subject} has no closing price; collect it with collect_price"])
+            return _rejected(case, stage, [f"{company} has no closing price; collect it with collect_price"])
         latest = _latest_annual(values)
         if not latest:
-            return _rejected(case, stage, [f"{subject} has no annual figures"])
-        problems = _base_problems(subject, latest)
+            return _rejected(case, stage, [f"{company} has no annual figures"])
+        problems = _base_problems(company, latest)
         if problems:
             return _rejected(case, stage, problems)
         shares = latest[DILUTED_SHARES]
-        split_problem = _split_problem(subject, shares, _splits_after_the_report(shares, splits, filings))
+        split_problem = _split_problem(company, shares, _splits_after_the_report(shares, splits, filings))
         if split_problem:
             return _rejected(case, stage, [split_problem])
         year = _base_year(latest, metrics)
@@ -90,9 +90,9 @@ def compute_projections(
         stored = ProjectionCase(
             case, stage, read, base, projected.years, projected.dividends_per_share_total,
             projected.share_price_year5, projected.yearly_return_pct, context.now())
-        with closing(context.store(subject)) as store:
-            with store.transaction():
-                store.replace_projection_case(subject, stored)
+        with closing(context.store()) as store, store.transaction():
+            store.lock_company(company)
+            store.replace_projection_case(company, stored)
     except DatabaseBusy as error:
         return _rejected(case, stage, [str(error)])
     return ProjectionResult(True, [], case, stage, stored)
@@ -114,17 +114,17 @@ def _latest_annual(values: list[LineItemValue]) -> dict[str, LineItemValue]:
     return {row.line_item: row for row in annual if row.fiscal_year == fiscal_year}
 
 
-def _base_problems(subject: str, latest: dict[str, LineItemValue]) -> list[str]:
+def _base_problems(company: str, latest: dict[str, LineItemValue]) -> list[str]:
     problems = []
     for line_item, noun in ((REVENUE, "revenue"), (DILUTED_SHARES, "diluted share count")):
         row = latest.get(line_item)
         if row is None or row.value is None:
-            problems.append(f"{subject}'s {noun} for FY{_fiscal_year(latest)} is not resolved")
+            problems.append(f"{company}'s {noun} for FY{_fiscal_year(latest)} is not resolved")
     if problems:
         return problems
     for line_item, noun in ((REVENUE, "revenue"), (DILUTED_SHARES, "diluted share count")):
         if latest[line_item].value <= 0:
-            problems.append(f"{subject}'s {noun} for FY{_fiscal_year(latest)} is not above zero")
+            problems.append(f"{company}'s {noun} for FY{_fiscal_year(latest)} is not above zero")
     return problems
 
 
@@ -141,10 +141,10 @@ def _splits_after_the_report(shares: LineItemValue, splits: list[Split], filings
     return [split.date for split in splits if split.date > cutoff]
 
 
-def _split_problem(subject: str, shares: LineItemValue, later: list[date]) -> str | None:
+def _split_problem(company: str, shares: LineItemValue, later: list[date]) -> str | None:
     if not later:
         return None
-    return (f"{subject}'s share count for FY{shares.fiscal_year} is from before the share split of "
+    return (f"{company}'s share count for FY{shares.fiscal_year} is from before the share split of "
             f"{min(later).isoformat()}; collect again after the next quarterly filing")
 
 

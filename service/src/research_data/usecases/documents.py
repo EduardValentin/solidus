@@ -23,9 +23,9 @@ from research_data.parse.sec_json import (
     parse_filings,
     parse_reported_fiscal_years,
 )
-from research_data.usecases.errors import DatabaseBusy, SchemaMismatch
+from research_data.usecases.errors import DatabaseBusy
 from research_data.usecases.ports import SecUnavailable
-from research_data.usecases.context import ServiceContext
+from research_data.usecases.context import ServiceContext, documents_folder
 
 ANNUAL_REPORT_FORM = "10-K"
 ANNUAL_REPORTS_KEPT = 2
@@ -73,13 +73,13 @@ class _Collected:
     transactions: list[InsiderTransaction] = field(default_factory=list)
 
 
-def collect_documents(context: ServiceContext, *, subject: str, ticker: str) -> DocumentReceipt:
+def collect_documents(context: ServiceContext, *, ticker: str) -> DocumentReceipt:
     try:
-        subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
+        ticker = ticker_symbol(ticker)
     except InvalidTicker as error:
         return _failed(str(error))
     try:
-        collected = _Collector(context, subject, ticker).collect()
+        collected = _Collector(context, ticker).collect()
     except UnknownTicker:
         return _failed(f"{ticker} is not a ticker the SEC lists")
     except (SecUnavailable, MalformedPayload) as error:
@@ -88,8 +88,8 @@ def collect_documents(context: ServiceContext, *, subject: str, ticker: str) -> 
         logger.exception("collecting documents for %s failed", ticker)
         return _failed(f"internal error: {type(error).__name__}: {error}")
     try:
-        _store(context, subject, ticker, collected)
-    except (SchemaMismatch, DatabaseBusy, OSError) as error:
+        _store(context, ticker, collected)
+    except (DatabaseBusy, OSError) as error:
         return _failed(str(error))
     return DocumentReceipt(
         status="complete_with_gaps" if collected.missing else "complete",
@@ -106,14 +106,14 @@ def _failed(reason: str) -> DocumentReceipt:
     return DocumentReceipt("failed", [], [], reason)
 
 
-def _store(context: ServiceContext, subject: str, ticker: str, collected: _Collected) -> None:
-    with closing(context.store(subject)) as store:
-        with store.transaction():
-            for document in collected.documents:
-                store.add_document(ticker, document.kind, document.accession, document.period_end, document.path)
-            store.replace_insider_transactions(ticker, collected.transactions)
-            for document in collected.documents:
-                context.files.save(document.path, document.content)
+def _store(context: ServiceContext, ticker: str, collected: _Collected) -> None:
+    with closing(context.store()) as store, store.transaction():
+        store.lock_company(ticker)
+        for document in collected.documents:
+            store.add_document(ticker, document.kind, document.accession, document.period_end, document.path)
+        store.replace_insider_transactions(ticker, collected.transactions)
+        for document in collected.documents:
+            context.files.save(document.path, document.content)
 
 
 def _years_before(day: date, years: int) -> date:
@@ -158,11 +158,11 @@ def _period_end(filing: Filing) -> date:
 
 
 class _Collector:
-    def __init__(self, context: ServiceContext, subject: str, ticker: str) -> None:
+    def __init__(self, context: ServiceContext, ticker: str) -> None:
         self._context = context
         self._sec = context.sec
         self._ticker = ticker
-        self._folder = context.documents_dir(subject, ticker)
+        self._folder = documents_folder(ticker)
         self._cik = ""
         self._collected = _Collected()
 

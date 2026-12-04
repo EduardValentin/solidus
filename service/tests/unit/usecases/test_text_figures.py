@@ -10,7 +10,8 @@ from research_data.fetch.workspace_files import DiskWorkspaceFiles
 from research_data.usecases import text_figures
 from research_data.usecases.text_figures import record_text_figure
 
-DOCUMENT = "tickers/NKE/.raw/documents/NKE/press-release-2026-06-30.md"
+DOCUMENT = "NKE/press-release-2026-06-30.md"
+FOLDER = "the document is not under the company's documents folder"
 GUIDANCE = "We expect full-year revenue of approximately $12.5 billion."
 FINGERPRINT = hashlib.sha256(GUIDANCE.encode("utf-8")).hexdigest()
 TEXT = f"""NIKE, Inc. Reports Fiscal 2026 Fourth Quarter Results
@@ -21,7 +22,7 @@ Revenues rose 3 percent to $11,697 million.
 
 
 def record(context, **overrides):
-    arguments = {"subject": "NKE", "ticker": "NKE", "name": "revenue_guidance", "period": "FY2027",
+    arguments = {"ticker": "NKE", "name": "revenue_guidance", "period": "FY2027",
                  "number_as_written": "12.5", "scale": "billions", "unit": "USD", "document": DOCUMENT,
                  "passage": GUIDANCE} | overrides
     return record_text_figure(context, **arguments)
@@ -32,7 +33,7 @@ def write_document(context, text, path=DOCUMENT):
 
 
 def stored_figures(context):
-    with closing(context.store("NKE")) as store:
+    with closing(context.store()) as store:
         return store.rows("text_figures", "NKE")
 
 
@@ -44,17 +45,17 @@ def refused(reason):
     return {"stored": False, "reason": reason, "value": None}
 
 
-def test_a_subject_that_was_never_collected_is_refused_and_nothing_is_written(context_mini):
+def test_a_company_that_was_never_collected_is_refused_and_nothing_is_written(context_mini):
     write_document(context_mini, TEXT)
 
     assert record(context_mini) == refused("NKE has not been collected")
-    assert context_mini.storage.subjects() == []
+    assert stored_figures(context_mini) == []
 
 
-def test_a_database_without_its_subject_is_refused_as_not_collected(context_mini):
+def test_a_company_that_was_never_collected_is_refused_while_others_are_stored(context_mini):
     write_document(context_mini, TEXT)
-    with closing(context_mini.store("NKE")) as store:
-        store.upsert_company(Company("ADDYY", "0000000003", "adidas", "--12-31"), "peer",
+    with closing(context_mini.store()) as store:
+        store.upsert_company(Company("ADDYY", "0000000003", "adidas", "--12-31"),
                              datetime(2026, 11, 19, tzinfo=UTC))
 
     assert record(context_mini) == refused("NKE has not been collected")
@@ -62,8 +63,8 @@ def test_a_database_without_its_subject_is_refused_as_not_collected(context_mini
 
 
 def _collected_nke(context):
-    with closing(context.store("NKE")) as store:
-        store.upsert_company(Company("NKE", "0000320187", "NIKE, Inc.", "--05-31"), "subject",
+    with closing(context.store()) as store:
+        store.upsert_company(Company("NKE", "0000320187", "NIKE, Inc.", "--05-31"),
                              datetime(2026, 11, 19, tzinfo=UTC))
     return context
 
@@ -98,13 +99,19 @@ def test_a_number_that_is_not_in_the_passage_is_refused(context_with_document):
     assert result["reason"] == "13.5 does not appear in the passage"
 
 
-def test_a_document_outside_the_raw_folder_is_refused(context_with_document):
+def test_a_document_outside_the_companys_documents_folder_is_refused(context_with_document):
     assert record(context_with_document, document="../../../etc/passwd", number_as_written="1",
-                  scale="units", unit="count", passage="1")["reason"] == "the document is not under the raw folder"
+                  scale="units", unit="count", passage="1")["reason"] == FOLDER
+
+
+def test_a_document_of_another_company_is_refused_even_when_it_exists(context_with_document):
+    write_document(context_with_document, TEXT, "AAPL/press-release.md")
+    assert record(context_with_document, document="AAPL/press-release.md") == refused(FOLDER)
+    assert stored_figures(context_with_document) == []
 
 
 def add_document_row(context, kind, url=None, saved_at=None):
-    with closing(context.store("NKE")) as store:
+    with closing(context.store()) as store:
         store.add_document("NKE", kind, "" if kind == "web" else "0000320187-26-000042", None, DOCUMENT,
                            url=url, saved_at=saved_at)
 
@@ -139,17 +146,16 @@ def test_a_figure_from_a_file_with_no_document_row_keeps_no_words(context_with_d
 
 
 @pytest.mark.parametrize("overrides, reason", [
-    ({"subject": "NKE!"}, "NKE! is not a valid ticker symbol"),
     ({"ticker": ""}, " is not a valid ticker symbol"),
     ({"scale": "hundreds"}, "scale must be one of units, thousands, millions, billions"),
     ({"unit": "EUR"}, "unit must be one of USD, USD per share, percent, count"),
     ({"name": "  "}, "name and period are required"),
     ({"period": ""}, "name and period are required"),
-    ({"document": "tickers/NKE/notes.md"}, "the document is not under the raw folder"),
-    ({"document": "tickers/AAPL/.raw/documents/AAPL/press-release.md"}, "the document is not under the raw folder"),
-    ({"document": "tickers/NKE/.raw/../THESIS.md"}, "the document is not under the raw folder"),
-    ({"document": "tickers/NKE/.raw/documents/NKE/missing.md"}, "the document does not exist"),
-    ({"document": "tickers/NKE/.raw/documents/NKE"}, "the document does not exist"),
+    ({"document": "notes.md"}, FOLDER),
+    ({"document": "AAPL/press-release.md"}, FOLDER),
+    ({"document": "NKE/../THESIS.md"}, FOLDER),
+    ({"document": "NKE/missing.md"}, "the document does not exist"),
+    ({"document": "NKE"}, "the document does not exist"),
 ])
 def test_each_refusal_gives_its_reason_and_stores_nothing(context_with_document, overrides, reason):
     assert record(context_with_document, **overrides) == refused(reason)
@@ -157,18 +163,17 @@ def test_each_refusal_gives_its_reason_and_stores_nothing(context_with_document,
 
 
 def test_an_absolute_path_is_refused(context_with_document):
-    assert record(context_with_document, document="/" + DOCUMENT) == refused("the document is not under the raw folder")
+    assert record(context_with_document, document="/" + DOCUMENT) == refused(FOLDER)
 
 
-def test_a_symlink_that_leaves_the_raw_folder_is_refused(collected_nke, tmp_path):
+def test_a_symlink_that_leaves_the_companys_documents_folder_is_refused(collected_nke, tmp_path):
     context = on_disk(collected_nke, tmp_path)
     outside = tmp_path / "outside.md"
     outside.write_text(TEXT, encoding="utf-8")
-    link = tmp_path / "workspace" / "tickers/NKE/.raw/documents/NKE/link.md"
+    link = tmp_path / "workspace" / "NKE/link.md"
     link.parent.mkdir(parents=True)
     link.symlink_to(outside)
-    assert record(context, document="tickers/NKE/.raw/documents/NKE/link.md") == refused(
-        "the document is not under the raw folder")
+    assert record(context, document="NKE/link.md") == refused(FOLDER)
 
 
 def test_a_percent_figure_is_stored_in_percent(context_with_document):
@@ -187,9 +192,9 @@ def test_recording_the_same_figure_again_replaces_it(context_with_document):
         ("revenue_guidance", "FY2027", 11_697_000_000.0)]
 
 
-def test_a_transcript_saved_directly_under_the_raw_folder_is_accepted(collected_nke):
-    write_document(collected_nke, f"Operator: Welcome. CFO: {GUIDANCE}\n", "tickers/NKE/.raw/q4-fy2026-call.txt")
-    assert record(collected_nke, document="tickers/NKE/.raw/q4-fy2026-call.txt")["stored"] is True
+def test_a_transcript_saved_directly_under_the_companys_documents_folder_is_accepted(collected_nke):
+    write_document(collected_nke, f"Operator: Welcome. CFO: {GUIDANCE}\n", "NKE/q4-fy2026-call.txt")
+    assert record(collected_nke, document="NKE/q4-fy2026-call.txt")["stored"] is True
 
 
 def test_a_document_too_large_to_verify_is_refused(context_with_document, monkeypatch):
@@ -200,12 +205,12 @@ def test_a_document_too_large_to_verify_is_refused(context_with_document, monkey
 def test_the_document_is_stored_as_its_resolved_path(collected_nke, tmp_path):
     context = on_disk(collected_nke, tmp_path)
     write_document(context, TEXT)
-    record(context, document="tickers/NKE/.raw/documents/../documents/NKE/press-release-2026-06-30.md")
+    record(context, document="NKE/../NKE/press-release-2026-06-30.md")
     assert stored_figures(context)[0]["document"] == DOCUMENT
 
 
 @pytest.mark.parametrize("argument, value", [
-    ("passage", None), ("subject", None), ("number_as_written", 12.5), ("document", None), ("scale_passage", 5)])
+    ("passage", None), ("number_as_written", 12.5), ("document", None), ("scale_passage", 5)])
 def test_an_argument_that_is_not_text_is_refused(context_with_document, argument, value):
     assert record(context_with_document, **{argument: value}) == refused(f"{argument} must be text")
     assert stored_figures(context_with_document) == []

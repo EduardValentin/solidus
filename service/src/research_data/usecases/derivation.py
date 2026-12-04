@@ -57,7 +57,7 @@ from research_data.parse.sec_json import (
 )
 from research_data.parse.xbrl_instance import parse_instance
 from research_data.parse.xbrl_linkbases import parse_calculation, parse_label_roles, parse_labels, parse_presentation
-from research_data.usecases.errors import DatabaseBusy, SchemaMismatch
+from research_data.usecases.errors import DatabaseBusy
 from research_data.usecases.ports import SecSource, SecUnavailable, Store
 from research_data.usecases.context import ServiceContext
 
@@ -103,6 +103,8 @@ class DerivedCompany:
     checks: list[CheckResult]
     breakdown_figures: list[BreakdownFigure]
     breakdown_failures: dict[str, dict[int, str]]
+    saved: Corrections
+    extra: Corrections
 
     @property
     def filed_by_year(self) -> dict[int, FiledStatements]:
@@ -121,27 +123,51 @@ class DerivedCompany:
         return [fact for fact in self.facts if fact.concept in used]
 
 
-def derive_company(
-    context: ServiceContext, *, subject: str, ticker: str, extra: Corrections = Corrections(),
-) -> DerivedCompany:
-    subject, ticker = ticker_symbol(subject), ticker_symbol(ticker)
-    return derive_or_fail(context, subject, ticker, Sources(context.now), extra)
+Refusal = Callable[[DerivedCompany], list[str]]
+
+
+class WriteRefused(Exception):
+    def __init__(self, reasons: list[str], derived: DerivedCompany) -> None:
+        super().__init__("; ".join(reasons))
+        self.reasons = reasons
+        self.derived = derived
+
+
+def derive_company(context: ServiceContext, *, ticker: str, extra: Corrections = Corrections()) -> DerivedCompany:
+    return derive_or_fail(context, ticker_symbol(ticker), Sources(context.now), extra)
 
 
 def write_derived(
-    context: ServiceContext, subject: str, derived: DerivedCompany, *, save: Corrections = Corrections(),
-) -> None:
-    subject = ticker_symbol(subject)
+    context: ServiceContext, derived: DerivedCompany, *, save: Corrections = Corrections(),
+    refusal: Refusal | None = None,
+) -> DerivedCompany:
     ticker = derived.company.ticker
-    with closing(context.store(subject)) as store:
-        with store.transaction():
-            for mapping in save.mappings:
-                save_mapping(store, ticker, mapping)
-            for declaration in save.declarations:
-                store.add_declaration(ticker, declaration)
-            for breakdown in save.breakdowns:
-                save_breakdown(store, ticker, breakdown)
-            _write(store, derived, "subject" if ticker == subject else "peer", context.now())
+    with closing(context.store()) as store, store.transaction():
+        store.lock_company(ticker)
+        saved = Corrections(store.mappings(ticker), store.declarations(ticker), store.breakdowns(ticker))
+        stored = derived if _same_corrections(saved, derived.saved) else _derived_again(derived, saved, context.years)
+        if stored is not derived and refusal is not None:
+            reasons = refusal(stored)
+            if reasons:
+                raise WriteRefused(reasons, stored)
+        for mapping in save.mappings:
+            save_mapping(store, ticker, mapping)
+        for declaration in save.declarations:
+            store.add_declaration(ticker, declaration)
+        for breakdown in save.breakdowns:
+            save_breakdown(store, ticker, breakdown)
+        _write(store, stored, context.now())
+    return stored
+
+
+def _same_corrections(saved: Corrections, other: Corrections) -> bool:
+    return (list(saved.mappings), list(saved.declarations), list(saved.breakdowns)) == (
+        list(other.mappings), list(other.declarations), list(other.breakdowns))
+
+
+def _derived_again(derived: DerivedCompany, saved: Corrections, years: int) -> DerivedCompany:
+    return _derive(derived.company, derived.filings, derived.parsed, derived.skipped, derived.facts, derived.annual,
+                   saved, derived.extra, years)
 
 
 def save_mapping(store: Store, ticker: str, mapping: LineItemMapping) -> None:
@@ -154,14 +180,12 @@ def save_breakdown(store: Store, ticker: str, breakdown: Breakdown) -> None:
     store.replace_breakdowns(ticker, breakdown.name, [each for each in merged if each.name == breakdown.name])
 
 
-def derive_or_fail(
-    context: ServiceContext, subject: str, ticker: str, sources: Sources, extra: Corrections,
-) -> DerivedCompany:
+def derive_or_fail(context: ServiceContext, ticker: str, sources: Sources, extra: Corrections) -> DerivedCompany:
     try:
-        collection = _collect(context, subject, ticker, sources, extra)
+        collection = _collect(context, ticker, sources, extra)
     except UnknownTicker as error:
         raise CollectionFailed(f"{ticker} is not a ticker the SEC lists") from error
-    except (SecUnavailable, MalformedPayload, SchemaMismatch, DatabaseBusy) as error:
+    except (SecUnavailable, MalformedPayload, DatabaseBusy) as error:
         raise CollectionFailed(str(error)) from error
     except Exception as error:
         logger.exception("collecting %s failed", ticker)
@@ -171,9 +195,7 @@ def derive_or_fail(
     return collection
 
 
-def _collect(
-    context: ServiceContext, subject: str, ticker: str, sources: Sources, extra: Corrections,
-) -> DerivedCompany | None:
+def _collect(context: ServiceContext, ticker: str, sources: Sources, extra: Corrections) -> DerivedCompany | None:
     sec = context.sec
     cik, _ = find_company(sec.company_tickers(), ticker)
     sources.add("ticker list")
@@ -192,20 +214,21 @@ def _collect(
         filings.extend(parse_filings(sec.submissions_page(page)))
         sources.add(f"submissions page {page}")
     parsed, skipped = _parse_filings(sec, cik, filings_to_read(annual, facts, filings), sources)
-    saved = _saved_corrections(context, subject, ticker)
-    corrections = Corrections(
+    saved = _saved_corrections(context, ticker)
+    return _derive(company, filings, parsed, skipped, facts, annual, saved, extra, context.years)
+
+
+def _saved_corrections(context: ServiceContext, ticker: str) -> Corrections:
+    with closing(context.read_store()) as store:
+        return Corrections(store.mappings(ticker), store.declarations(ticker), store.breakdowns(ticker))
+
+
+def _combined(saved: Corrections, extra: Corrections) -> Corrections:
+    return Corrections(
         with_extra(saved.mappings, extra.mappings, attrgetter("line_item")),
         [*saved.declarations, *extra.declarations],
         with_extra(saved.breakdowns, extra.breakdowns, attrgetter("name")),
     )
-    return _derive(company, filings, parsed, skipped, facts, annual, corrections, context.years)
-
-
-def _saved_corrections(context: ServiceContext, subject: str, ticker: str) -> Corrections:
-    if not context.has_database(subject):
-        return Corrections()
-    with closing(context.read_store(subject)) as store:
-        return Corrections(store.mappings(ticker), store.declarations(ticker), store.breakdowns(ticker))
 
 
 def _parse_filings(
@@ -286,9 +309,11 @@ def _derive(
     skipped: list[str],
     facts: Sequence[Fact],
     annual: AnnualFacts,
-    corrections: Corrections,
+    saved: Corrections,
+    extra: Corrections,
     years: int,
 ) -> DerivedCompany:
+    corrections = _combined(saved, extra)
     stored_mappings = corrections.mappings
     filed = _annual_statements(annual, parsed)
     annual_values = AnnualValues(annual, filed)
@@ -331,13 +356,15 @@ def _derive(
         checks=[*checks, *breakdowns.checks],
         breakdown_figures=breakdowns.figures,
         breakdown_failures=breakdowns.failures,
+        saved=saved,
+        extra=extra,
     )
 
 
-def _write(store: Store, collection: DerivedCompany, role: str, collected_at: datetime) -> None:
+def _write(store: Store, collection: DerivedCompany, collected_at: datetime) -> None:
     ticker = collection.company.ticker
     with store.transaction():
-        store.upsert_company(collection.company, role, collected_at)
+        store.upsert_company(collection.company, collected_at)
         store.replace_filings(ticker, collection.filings)
         store.replace_facts(ticker, collection.stored_facts)
         store.prune_filed(ticker, collection.parsed.keys())

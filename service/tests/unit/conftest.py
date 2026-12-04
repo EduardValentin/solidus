@@ -1,4 +1,3 @@
-import shutil
 from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, date, datetime
@@ -7,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from fakes import FakePriceSource, FakeSecSource, FakeWebSource, InMemoryStorage, InMemoryWorkspaceFiles
+from mini_company import MINI_ACCESSION, mini_sec_folder
 from research_data.aggregate.annual import AnnualFacts
 from research_data.aggregate.annual_values import AnnualValues
 from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
@@ -75,7 +75,6 @@ def mini(mini_inputs) -> FiledStatements:
     return build_filed_statements(**mini_inputs)
 
 
-MINI_ACCESSION = "0000000000-26-000001"
 MINI_FILED = date(2026, 2, 15)
 
 
@@ -189,10 +188,7 @@ def _context(sec_fixtures: Path, years: int) -> ServiceContext:
 
 @pytest.fixture
 def mini_sec(tmp_path) -> Path:
-    folder = tmp_path / "sec"
-    shutil.copytree(FIXTURES / "sec" / "mini", folder)
-    shutil.copytree(FIXTURES / "xbrl" / "mini", folder / MINI_ACCESSION, dirs_exist_ok=True)
-    return folder
+    return mini_sec_folder(tmp_path)
 
 
 @pytest.fixture
@@ -207,20 +203,20 @@ def context_nike() -> ServiceContext:
 
 @pytest.fixture
 def collected_mini(context_mini) -> ServiceContext:
-    collect_company(context_mini, subject="MINI", ticker="MINI")
+    collect_company(context_mini, ticker="MINI")
     return context_mini
 
 
 @pytest.fixture
 def priced_mini(collected_mini) -> ServiceContext:
-    collect_price(collected_mini, subject="MINI", ticker="MINI")
+    collect_price(collected_mini, ticker="MINI")
     return collected_mini
 
 
 @pytest.fixture
 def projectable_mini(priced_mini) -> ServiceContext:
     """MINI reports no share count, so give its latest year 40 million diluted shares and the earnings per share."""
-    with closing(priced_mini.store("MINI")) as store:
+    with closing(priced_mini.store()) as store:
         values = store.line_item_values("MINI")
         latest = max(row.fiscal_year for row in values if row.period_type == "FY")
         store.replace_values("MINI", [
