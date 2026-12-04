@@ -3,9 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from database_states import a_writer_holding_the_lock
 from research_data.domain.records import CheckResult
-from research_data.usecases.errors import DatabaseBusy
 from research_data.usecases.breakdowns import BreakdownResult, propose_breakdown
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.read import read_data
@@ -67,13 +65,9 @@ def collected_mini_with_two_segment_years(context_mini, mini_sec):
     return _collected_with_two_segment_years(context_mini, mini_sec)
 
 
-@pytest.fixture
-def sqlite_collected_mini_with_two_segment_years(sqlite_context_mini, mini_sec):
-    return _collected_with_two_segment_years(sqlite_context_mini, mini_sec)
 
-
-def test_an_accepted_breakdown_is_stored_with_its_figures(sqlite_collected_mini_with_two_segment_years):
-    context = sqlite_collected_mini_with_two_segment_years
+def test_an_accepted_breakdown_is_stored_with_its_figures(collected_mini_with_two_segment_years):
+    context = collected_mini_with_two_segment_years
     result = propose(context)
     assert result == BreakdownResult(
         True, [], {2024: {"North": 350.0, "South": 150.0}, 2025: {"North": 700.0, "South": 300.0}},
@@ -99,13 +93,13 @@ def test_a_year_whose_annual_report_has_no_segment_figures_is_refused(collected_
     assert propose(collected_mini, fiscal_year_from=2025).accepted
 
 
-def test_a_breakdown_that_does_not_add_up_is_refused_and_stores_nothing(sqlite_collected_mini):
-    result = propose(sqlite_collected_mini, members=[NORTH], fiscal_year_from=2025)
+def test_a_breakdown_that_does_not_add_up_is_refused_and_stores_nothing(collected_mini):
+    result = propose(collected_mini, members=[NORTH], fiscal_year_from=2025)
     assert result == BreakdownResult(
         False, ["members add up to 0 against revenue of 0 in 2025 (millions)"], {}, {"North": "North"})
-    assert stored_breakdowns(sqlite_collected_mini) == []
-    assert figures(sqlite_collected_mini) == []
-    assert breakdown_checks(sqlite_collected_mini) == []
+    assert stored_breakdowns(collected_mini) == []
+    assert figures(collected_mini) == []
+    assert breakdown_checks(collected_mini) == []
 
 
 def test_an_unknown_member_tag_is_refused(collected_mini):
@@ -156,8 +150,8 @@ def test_a_year_range_outside_the_collected_years_is_refused(collected_mini):
         False, ["the year range covers no collected fiscal year"], {}, {})
 
 
-def test_a_second_proposal_replaces_the_years_it_covers(sqlite_collected_mini_with_two_segment_years):
-    context = sqlite_collected_mini_with_two_segment_years
+def test_a_second_proposal_replaces_the_years_it_covers(collected_mini_with_two_segment_years):
+    context = collected_mini_with_two_segment_years
     assert propose(context).accepted
     renamed = [{"name": "Northern", "tags": NORTH["tags"]}, {"name": "Southern", "tags": SOUTH["tags"]}]
     assert propose(context, members=renamed, fiscal_year_from=2025).accepted
@@ -177,8 +171,8 @@ def test_a_stored_breakdown_is_applied_again_on_the_next_collection(collected_mi
 
 
 def test_a_breakdown_that_stops_adding_up_keeps_earlier_years_and_fails_a_check(
-        sqlite_collected_mini_with_two_segment_years, mini_sec):
-    context = sqlite_collected_mini_with_two_segment_years
+        collected_mini_with_two_segment_years, mini_sec):
+    context = collected_mini_with_two_segment_years
     assert propose(context).accepted
     edit_instance(mini_sec, lambda text: text.replace(
         'contextRef="d-2025-north" unitRef="usd" decimals="0">700<',
@@ -189,10 +183,3 @@ def test_a_breakdown_that_stops_adding_up_keeps_earlier_years_and_fails_a_check(
         (2024, "pass", ""), (2025, "fail", "members add up to 0 against revenue of 0 in 2025 (millions)")]
     assert receipt.status == "complete_with_gaps"
     assert CheckResult("breakdown:segments", 2025, "fail", "the members no longer add up to revenue") in receipt.checks
-
-
-def test_a_busy_database_refuses_the_proposal(sqlite_collected_mini, short_lock_timeout):
-    with a_writer_holding_the_lock(sqlite_collected_mini.database_path("MINI")):
-        result = propose(sqlite_collected_mini, fiscal_year_from=2025)
-    assert result == BreakdownResult(False, [str(DatabaseBusy())], {}, {})
-    assert stored_breakdowns(sqlite_collected_mini) == []

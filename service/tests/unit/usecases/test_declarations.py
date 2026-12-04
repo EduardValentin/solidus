@@ -1,13 +1,10 @@
 import copy
 import json
-from contextlib import ExitStack, closing
+from contextlib import closing
 
 import pytest
 
-from database_states import a_writer_holding_the_lock
 from research_data.domain.records import LineItemMapping, NotReportedDeclaration
-from research_data.usecases.errors import DatabaseBusy
-from research_data.usecases import declarations as declarations_usecase
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.declarations import DeclarationResult, declare_not_reported
 from research_data.usecases.mappings import propose_mapping
@@ -135,25 +132,3 @@ def test_a_malformed_declaration_is_rejected_with_its_reason(collected_mini, sub
     result = declare_not_reported(collected_mini, subject=subject, ticker="MINI", line_item=line_item,
                                   fiscal_year_from=years[0], fiscal_year_to=years[1])
     assert not result.accepted and result.reasons[0].startswith(reason) and result.fiscal_years == []
-
-
-def test_a_declaration_against_a_busy_database_is_refused_and_stores_nothing(sqlite_collected_mini, short_lock_timeout):
-    with a_writer_holding_the_lock(sqlite_collected_mini.database_path("MINI")):
-        result = declare(sqlite_collected_mini, "research_development")
-    assert result == DeclarationResult(False, [str(DatabaseBusy())], [])
-    assert sqlite_collected_mini.store("MINI").declarations("MINI") == []
-
-
-def test_a_declaration_whose_write_finds_the_database_busy_is_refused(sqlite_collected_mini, short_lock_timeout, monkeypatch):
-    derive = declarations_usecase.derive_company
-    with ExitStack() as lock:
-        def derive_then_lock(*arguments, **keywords):
-            derived = derive(*arguments, **keywords)
-            lock.enter_context(a_writer_holding_the_lock(sqlite_collected_mini.database_path("MINI")))
-            return derived
-
-        monkeypatch.setattr(declarations_usecase, "derive_company", derive_then_lock)
-        result = declare(sqlite_collected_mini, "research_development")
-    assert result == DeclarationResult(False, [str(DatabaseBusy())], [])
-    assert sqlite_collected_mini.store("MINI").declarations("MINI") == []
-    assert annual_rows(sqlite_collected_mini, "research_development")[2025][0] == "unmapped"

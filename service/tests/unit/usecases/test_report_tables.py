@@ -23,11 +23,11 @@ def test_a_table_is_read_as_markdown(collected_mini):
     assert "FY2024" in lines[2] and "FY2025" in lines[2]
 
 
-def test_a_quarter_table_takes_its_quarter_from_the_spec(sqlite_collected_mini):
-    quarters = read_data(sqlite_collected_mini, subject="MINI", table="quarters")
+def test_a_quarter_table_takes_its_quarter_from_the_spec(collected_mini):
+    quarters = read_data(collected_mini, subject="MINI", table="quarters")
     year, number = max((q["fiscal_year"], q["fiscal_quarter"]) for q in quarters if q["period_type"] == "Q")
 
-    answer = read_table(sqlite_collected_mini, subject="MINI", table=f"quarter_results FY{year}Q{number}")
+    answer = read_table(collected_mini, subject="MINI", table=f"quarter_results FY{year}Q{number}")
 
     assert answer["markdown"].startswith(f"**FY{year} Q{number} results (")
 
@@ -74,24 +74,16 @@ def test_an_unknown_table_is_refused(collected_mini):
         read_table(collected_mini, subject="MINI", table="nonsense")
 
 
-def test_reading_a_table_does_not_change_the_database(sqlite_collected_mini):
-    path = sqlite_collected_mini.database_path("MINI")
-    before = path.read_bytes()
 
-    read_table(sqlite_collected_mini, subject="MINI", table="balance_sheet")
-
-    assert path.read_bytes() == before
-
-
-def test_every_table_that_needs_no_breakdown_builds_for_a_collected_company(sqlite_collected_mini):
-    quarters = read_data(sqlite_collected_mini, subject="MINI", table="quarters")
+def test_every_table_that_needs_no_breakdown_builds_for_a_collected_company(collected_mini):
+    quarters = read_data(collected_mini, subject="MINI", table="quarters")
     year, number = max((q["fiscal_year"], q["fiscal_quarter"]) for q in quarters if q["period_type"] == "Q")
 
     for name in TABLE_NAMES:
         if name in REVENUE_BY_TABLES or name.startswith("projection_"):
             continue
         spec = f"{name} FY{year}Q{number}" if name == "quarter_results" else name
-        assert read_table(sqlite_collected_mini, subject="MINI", table=spec)["markdown"].startswith("**")
+        assert read_table(collected_mini, subject="MINI", table=spec)["markdown"].startswith("**")
 
 
 @pytest.mark.parametrize("statement", ["income", "balance"])

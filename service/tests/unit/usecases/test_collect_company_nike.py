@@ -25,9 +25,9 @@ def metric(store, name, year):
     return row["value"]
 
 
-def test_nike_fy2026_figures(sqlite_context_nike):
-    receipt = collect_company(sqlite_context_nike, subject="NKE", ticker="NKE")
-    rows = sqlite_context_nike.store("NKE")
+def test_nike_fy2026_figures(context_nike):
+    receipt = collect_company(context_nike, subject="NKE", ticker="NKE")
+    rows = context_nike.store("NKE")
     assert fy(rows, "revenue", 2026) == 46_398e6
     assert fy(rows, "short_term_investments", 2026) == 1_464e6
     assert fy(rows, "total_liabilities", 2026) is None
@@ -36,9 +36,9 @@ def test_nike_fy2026_figures(sqlite_context_nike):
     assert check(receipt, "balance_sheet_coverage", 2026).status == "fail"
 
 
-def test_nike_quarters_trailing_year_and_their_metrics_reach_the_store(sqlite_context_nike):
-    receipt = collect_company(sqlite_context_nike, subject="NKE", ticker="NKE")
-    store = sqlite_context_nike.store("NKE")
+def test_nike_quarters_trailing_year_and_their_metrics_reach_the_store(context_nike):
+    receipt = collect_company(context_nike, subject="NKE", ticker="NKE")
+    store = context_nike.store("NKE")
     fiscal_2026 = store.rows("quarters", "NKE", line_item="revenue", period_type="Q", fiscal_year=2026)
     assert [row["fiscal_quarter"] for row in fiscal_2026] == [1, 2, 3, 4]
     assert sum(row["value"] for row in fiscal_2026) == pytest.approx(46_398e6)
@@ -60,9 +60,9 @@ def test_nike_shares_outstanding_is_unmapped_and_the_collection_has_gaps(context
     assert receipt.periods["annual"] == [2026] and receipt.periods["latest_period_end"] == "2026-08-31"
 
 
-def test_a_catch_all_line_item_gets_no_value_in_a_year_whose_coverage_fails(sqlite_context_nike):
-    receipt = collect_company(sqlite_context_nike, subject="NKE", ticker="NKE")
-    rows = sqlite_context_nike.store("NKE")
+def test_a_catch_all_line_item_gets_no_value_in_a_year_whose_coverage_fails(context_nike):
+    receipt = collect_company(context_nike, subject="NKE", ticker="NKE")
+    rows = context_nike.store("NKE")
     assert check(receipt, "balance_sheet_coverage", 2026).status == "fail"
     assert rows.rows("balance_sheet", "NKE", line_item="other_equity") == []
     assert "other_equity" not in [line.name for line in receipt.line_items]
