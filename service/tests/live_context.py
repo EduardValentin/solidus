@@ -2,10 +2,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from postgres_database import fresh_database
-from research_data.fetch.workspace_files import DiskWorkspaceFiles
-from research_data.store.postgres.company_store import PostgresStorage
-from research_data.store.postgres.connection import PooledConnections
-from research_data.usecases.context import ServiceContext
+from solidus.storage.files.workspace import DiskWorkspaceFiles
+from solidus.storage.postgres.company_store import PostgresStorage
+from solidus.storage.postgres.connection import PooledConnections
+from solidus.collection.usecases.context import ServiceContext
 
 
 @dataclass(frozen=True)

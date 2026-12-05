@@ -3,10 +3,10 @@ from pathlib import Path
 
 import pytest
 
-from research_data.domain.records import CheckResult
-from research_data.usecases.breakdowns import BreakdownResult, propose_breakdown
-from research_data.usecases.collect_company import collect_company
-from research_data.usecases.read import read_data
+from solidus.kernel.records import CheckResult
+from solidus.collection.usecases.breakdowns import BreakdownResult, propose_breakdown
+from solidus.collection.usecases.collect_company import collect_company
+from solidus.collection.usecases.read import read_data
 
 INSTANCE = Path("0000000000-26-000001") / "mini-20251231_htm.xml"
 NORTH = {"name": "North", "tags": ["mini:NorthMember"]}

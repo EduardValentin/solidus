@@ -5,9 +5,9 @@ from fastapi.testclient import TestClient
 from mcp import Client
 
 from fakes import RecordingOperations
-from research_data.interfaces import descriptions
-from research_data.interfaces.http.app import build_app
-from research_data.interfaces.mcp.server import build_server
+from solidus.interfaces.wire import descriptions
+from solidus.interfaces.http.app import build_app
+from solidus.interfaces.mcp.server import build_server
 
 GONE = ("subject", "place_tables", "check_report", "update_index", ".raw", "tickers/")
 

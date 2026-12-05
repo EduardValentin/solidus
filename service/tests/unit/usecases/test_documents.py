@@ -7,10 +7,10 @@ from dataclasses import replace
 import pytest
 
 from fakes import InMemoryStore, InMemoryWorkspaceFiles, edit_recent_filings
-from research_data.domain.errors import MalformedPayload
-from research_data.usecases.ports import SecUnavailable
-from research_data.usecases.errors import DatabaseBusy
-from research_data.usecases.documents import collect_documents
+from solidus.kernel.errors import MalformedPayload
+from solidus.collection.ports.sources import SecUnavailable
+from solidus.collection.ports.errors import DatabaseBusy
+from solidus.collection.usecases.documents import collect_documents
 
 DOCUMENTS = "MINI"
 PRIOR_ANNUAL_REPORT = "0000000000-25-000001"

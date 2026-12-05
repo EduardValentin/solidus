@@ -1,4 +1,4 @@
-from research_data.parse.html_text import html_to_text
+from solidus.sources.text.html_text import html_to_text
 
 
 def test_table_rows_stay_on_one_line():

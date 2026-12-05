@@ -1,7 +1,7 @@
 import pytest
 
-from research_data.domain.line_items import REGISTRY
-from research_data.usecases.collect_company import collect_company
+from solidus.kernel.line_items import REGISTRY
+from solidus.collection.usecases.collect_company import collect_company
 
 STATEMENT_VIEWS = {"income": "income_statement", "balance": "balance_sheet", "cash_flow": "cash_flow"}
 

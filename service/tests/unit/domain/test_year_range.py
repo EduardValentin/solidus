@@ -1,4 +1,4 @@
-from research_data.domain.year_range import YearRange
+from solidus.kernel.year_range import YearRange
 
 
 def test_a_year_range_without_another_leaves_the_years_on_both_sides():

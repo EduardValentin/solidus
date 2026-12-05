@@ -2,9 +2,9 @@ import pytest
 
 from contracts.company_store import *  # noqa: F401,F403
 from contracts.company_store import COLLECTED_AT, LATER, company
-from research_data.store.postgres.company_store import RELATIONS
-from research_data.store.postgres.connection import PooledConnections
-from research_data.usecases.ports.company_store import READABLE_TABLES
+from solidus.storage.postgres.company_store import RELATIONS
+from solidus.storage.postgres.connection import PooledConnections
+from solidus.collection.ports.company_store import READABLE_TABLES
 
 pytestmark = pytest.mark.postgres
 

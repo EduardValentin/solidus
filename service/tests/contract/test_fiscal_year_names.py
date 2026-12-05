@@ -4,7 +4,7 @@ from dataclasses import replace
 import pytest
 
 from live_context import postgres_live_context
-from research_data.usecases.collect_company import collect_company
+from solidus.collection.usecases.collect_company import collect_company
 
 FULL_WINDOW_YEARS = 10
 

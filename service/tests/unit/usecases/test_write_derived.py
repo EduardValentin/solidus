@@ -2,8 +2,8 @@ from contextlib import closing
 
 import pytest
 
-from research_data.domain.records import LineItemMapping
-from research_data.usecases.derivation import WriteRefused, derive_company, save_mapping, write_derived
+from solidus.kernel.records import LineItemMapping
+from solidus.collection.usecases.derivation import derive_company, save_mapping, write_derived, WriteRefused
 
 BILLS = LineItemMapping("short_term_investments", "mini:TreasuryBillsCurrent", None, None, "agent")
 

@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 
 from pdf_pages import a_pdf
-from research_data.usecases.ports import WebPage
-from research_data.fetch.workspace_files import DiskWorkspaceFiles
-from research_data.usecases.web_documents import save_web_document
+from solidus.collection.ports.sources import WebPage
+from solidus.storage.files.workspace import DiskWorkspaceFiles
+from solidus.collection.usecases.web_documents import save_web_document
 
 URL = "https://investor.mini.example.com/q4-2025-call"
 SAVED_URL = "https://investor.mini.example.com/transcripts/q4-2025"

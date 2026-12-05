@@ -4,11 +4,11 @@ from contextlib import closing
 
 import pytest
 
-from research_data.domain.records import LineItemMapping, NotReportedDeclaration
-from research_data.usecases.collect_company import collect_company
-from research_data.usecases.declarations import DeclarationResult, declare_not_reported
-from research_data.usecases.mappings import propose_mapping
-from research_data.usecases.derivation import save_mapping
+from solidus.kernel.records import LineItemMapping, NotReportedDeclaration
+from solidus.collection.usecases.collect_company import collect_company
+from solidus.collection.usecases.declarations import DeclarationResult, declare_not_reported
+from solidus.collection.usecases.mappings import propose_mapping
+from solidus.collection.usecases.derivation import save_mapping
 
 OPERATING_INCOME_FORMULA = "us-gaap:GrossProfit - us-gaap:SellingGeneralAndAdministrativeExpense"
 NOT_REPORTED_DETAIL = "declared not reported; no row of the fiscal {} income statement carries one of its known tags"

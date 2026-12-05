@@ -8,12 +8,12 @@ from datetime import UTC, datetime
 
 import pytest
 from fakes import InMemoryStore
-from research_data.aggregate.corrections import Corrections
-from research_data.domain.records import Breakdown, BreakdownMember, CheckResult, Company, LineItemMapping
-from research_data.usecases import derivation
-from research_data.usecases.collect_company import _receipt, collect_company
-from research_data.usecases.derivation import Sources, derive_company, save_breakdown, save_mapping
-from research_data.usecases.report_tables import report_data
+from solidus.figures.corrections import Corrections
+from solidus.kernel.records import Breakdown, BreakdownMember, CheckResult, Company, LineItemMapping
+from solidus.collection.usecases import derivation
+from solidus.collection.usecases.collect_company import _receipt, collect_company
+from solidus.collection.usecases.derivation import derive_company, save_breakdown, save_mapping, Sources
+from solidus.collection.usecases.report_tables import report_data
 
 MINI_ACCESSION = "0000000000-26-000001"
 COLLECTED_AT = datetime(2026, 11, 19, 12, 0, tzinfo=UTC)
@@ -268,7 +268,7 @@ def test_an_unexpected_error_fails_the_collection_and_writes_nothing(context_min
     def broken(values):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr("research_data.usecases.derivation.compute_metrics", broken)
+    monkeypatch.setattr("solidus.collection.usecases.derivation.compute_metrics", broken)
     with caplog.at_level(logging.ERROR):
         receipt = collect_company(context_mini, ticker="MINI")
     assert receipt.status == "failed" and receipt.reason == "internal error: RuntimeError: boom"
@@ -277,7 +277,7 @@ def test_an_unexpected_error_fails_the_collection_and_writes_nothing(context_min
 
 
 def test_a_failure_on_a_first_collection_stores_no_company(context_mini, monkeypatch):
-    monkeypatch.setattr("research_data.usecases.derivation.compute_metrics", lambda values: 1 / 0)
+    monkeypatch.setattr("solidus.collection.usecases.derivation.compute_metrics", lambda values: 1 / 0)
     assert collect_company(context_mini, ticker="MINI").status == "failed"
     assert context_mini.read_store().companies() == []
 

@@ -2,8 +2,8 @@ import psycopg
 import pytest
 
 from postgres_database import database_url_for_tests, fresh_database
-from research_data.store.postgres.company_store import PostgresStorage
-from research_data.store.postgres.connection import PooledConnections, connect
+from solidus.storage.postgres.company_store import PostgresStorage
+from solidus.storage.postgres.connection import connect, PooledConnections
 
 
 @pytest.fixture(scope="session")

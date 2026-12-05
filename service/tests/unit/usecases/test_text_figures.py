@@ -5,10 +5,10 @@ from datetime import UTC, datetime
 
 import pytest
 
-from research_data.domain.records import Company
-from research_data.fetch.workspace_files import DiskWorkspaceFiles
-from research_data.usecases import text_figures
-from research_data.usecases.text_figures import record_text_figure
+from solidus.kernel.records import Company
+from solidus.storage.files.workspace import DiskWorkspaceFiles
+from solidus.collection.usecases import text_figures
+from solidus.collection.usecases.text_figures import record_text_figure
 
 DOCUMENT = "NKE/press-release-2026-06-30.md"
 FOLDER = "the document is not under the company's documents folder"

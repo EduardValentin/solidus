@@ -2,7 +2,7 @@ from dataclasses import fields
 
 import pytest
 
-from research_data.domain.records import CollectedCompany, LineItemMapping
+from solidus.kernel.records import CollectedCompany, LineItemMapping
 
 
 def mapping(start, end):

@@ -2,8 +2,8 @@ from datetime import date
 
 import pytest
 
-from research_data.reports.tables.breakdown import revenue_breakdown
-from research_data.domain.records import BreakdownFigure
+from solidus.reports.tables.breakdown import revenue_breakdown
+from solidus.kernel.records import BreakdownFigure
 
 MILLION = 1_000_000.0
 YEAR_END = {2025: date(2025, 5, 31), 2026: date(2026, 5, 31)}

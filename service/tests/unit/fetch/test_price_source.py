@@ -6,10 +6,10 @@ import pytest
 import responses
 from responses import matchers
 
-from research_data.domain.records import PriceQuote, Split
-from research_data.fetch import price_source
-from research_data.fetch.price_source import YahooPriceSource
-from research_data.usecases.ports import PriceUnavailable
+from solidus.kernel.records import PriceQuote, Split
+from solidus.sources.price import source as price_source
+from solidus.sources.price.source import YahooPriceSource
+from solidus.collection.ports.sources import PriceUnavailable
 
 CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/AAPL"
 

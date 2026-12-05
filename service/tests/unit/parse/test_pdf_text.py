@@ -1,8 +1,8 @@
 import pytest
 
 from pdf_pages import a_pdf
-from research_data.domain.errors import MalformedPayload
-from research_data.parse.pdf_text import _one_sentence_per_line, pdf_to_text
+from solidus.kernel.errors import MalformedPayload
+from solidus.sources.text.pdf_text import _one_sentence_per_line, pdf_to_text
 
 
 def test_text_is_read_from_a_pdf():

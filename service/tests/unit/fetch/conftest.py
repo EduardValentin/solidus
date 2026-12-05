@@ -1,9 +1,9 @@
 import pytest
 import responses
 
-from research_data.fetch.raw_cache import RawCache
-from research_data.fetch.sec_http import SecHttp
-from research_data.fetch.sec_source import HttpSecSource
+from solidus.sources.sec.fetch.cache import RawCache
+from solidus.sources.sec.fetch.http import SecHttp
+from solidus.sources.sec.fetch.source import HttpSecSource
 
 
 @pytest.fixture(autouse=True)

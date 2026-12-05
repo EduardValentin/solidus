@@ -1,4 +1,4 @@
-from research_data.aggregate.risk_changes import risk_changes
+from solidus.figures.risk_changes import risk_changes
 
 
 def test_added_removed_and_changed_paragraphs_are_found():

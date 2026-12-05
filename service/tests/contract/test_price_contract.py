@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from research_data.fetch.price_source import YahooPriceSource
+from solidus.sources.price.source import YahooPriceSource
 
 
 @pytest.mark.live

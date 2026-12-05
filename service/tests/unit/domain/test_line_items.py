@@ -1,5 +1,5 @@
-from research_data.domain import expressions
-from research_data.domain.line_items import IDENTITIES, REGISTRY
+from solidus.kernel import expressions
+from solidus.kernel.line_items import IDENTITIES, REGISTRY
 
 
 def test_operating_income_never_falls_back_to_pretax_income():

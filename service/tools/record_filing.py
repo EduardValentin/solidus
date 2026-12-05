@@ -11,14 +11,19 @@ import sys
 import tempfile
 from pathlib import Path
 
-from research_data.aggregate.filed_statements import build_filed_statements
-from research_data.config import sec_user_agent
-from research_data.fetch.raw_cache import RawCache
-from research_data.fetch.sec_http import SecHttp
-from research_data.fetch.sec_source import HttpSecSource
-from research_data.parse.filing_index import FilingFiles, locate_files, parse_summary
-from research_data.parse.xbrl_instance import parse_instance
-from research_data.parse.xbrl_linkbases import parse_calculation, parse_label_roles, parse_labels, parse_presentation
+from solidus.figures.filed_statements import build_filed_statements
+from solidus.app.config import sec_user_agent
+from solidus.sources.sec.fetch.cache import RawCache
+from solidus.sources.sec.fetch.http import SecHttp
+from solidus.sources.sec.fetch.source import HttpSecSource
+from solidus.sources.sec.parse.filing_index import FilingFiles, locate_files, parse_summary
+from solidus.sources.sec.parse.xbrl_instance import parse_instance
+from solidus.sources.sec.parse.xbrl_linkbases import (
+    parse_calculation,
+    parse_label_roles,
+    parse_labels,
+    parse_presentation,
+)
 
 
 def _write_json(path: Path, payload: dict) -> None:

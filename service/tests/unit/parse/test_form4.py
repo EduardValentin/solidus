@@ -2,9 +2,9 @@ from datetime import date
 
 import pytest
 
-from research_data.domain.records import InsiderTransaction
-from research_data.parse.form4 import parse_form4, parse_form4_issuer
-from research_data.domain.errors import MalformedPayload
+from solidus.kernel.records import InsiderTransaction
+from solidus.sources.sec.parse.form4 import parse_form4, parse_form4_issuer
+from solidus.kernel.errors import MalformedPayload
 
 
 def _form4(owners: str, transactions: str) -> bytes:

@@ -2,8 +2,8 @@ from datetime import date
 
 import pytest
 
-from research_data.domain.errors import MalformedPayload
-from research_data.parse.xbrl_instance import parse_instance
+from solidus.kernel.errors import MalformedPayload
+from solidus.sources.sec.parse.xbrl_instance import parse_instance
 
 HEAD = ('<xbrl xmlns="http://www.xbrl.org/2003/instance" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" '
         'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:us-gaap="http://fasb.org/us-gaap/2025" '

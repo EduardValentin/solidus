@@ -1,7 +1,7 @@
 from datetime import date
 
-from research_data.aggregate.segments import segment_figures
-from research_data.domain.records import InstanceFact, Period
+from solidus.figures.segments import segment_figures
+from solidus.kernel.records import InstanceFact, Period
 
 YEAR = Period(date(2025, 1, 1), date(2025, 12, 31))
 

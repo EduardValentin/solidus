@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from research_data.usecases.context import ServiceContext
+from solidus.collection.usecases.context import ServiceContext
 
 Journal = list[tuple[str, tuple]]
 

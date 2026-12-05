@@ -6,11 +6,11 @@ from datetime import date
 import pytest
 
 from live_context import postgres_live_context
-from research_data.domain.expressions import concepts
-from research_data.domain.periods import is_annual
-from research_data.domain.records import Period
-from research_data.usecases.collect_company import collect_company
-from research_data.usecases.context import ServiceContext
+from solidus.kernel.expressions import concepts
+from solidus.kernel.periods import is_annual
+from solidus.kernel.records import Period
+from solidus.collection.usecases.collect_company import collect_company
+from solidus.collection.usecases.context import ServiceContext
 
 FULL_WINDOW_YEARS = 10
 STATEMENT_TABLES = ("income_statement", "balance_sheet", "cash_flow")

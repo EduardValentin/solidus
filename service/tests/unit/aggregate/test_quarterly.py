@@ -2,9 +2,9 @@ from datetime import date, timedelta
 
 import pytest
 
-from research_data.aggregate.annual import FiscalYearReference
-from research_data.aggregate.quarterly import quarterly_values, trailing_twelve_months
-from research_data.domain.records import Fact, LineItemValue, Period
+from solidus.figures.annual import FiscalYearReference
+from solidus.figures.quarterly import quarterly_values, trailing_twelve_months
+from solidus.kernel.records import Fact, LineItemValue, Period
 
 REFERENCE = FiscalYearReference(date(2025, 12, 31), 2025)
 REVENUE = "us-gaap:Revenues"

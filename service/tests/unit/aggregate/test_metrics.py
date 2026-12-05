@@ -2,8 +2,8 @@ from datetime import date
 
 import pytest
 
-from research_data.aggregate.metrics import compute_metrics, trend
-from research_data.domain.records import LineItemValue, MetricValue
+from solidus.figures.metrics import compute_metrics, trend
+from solidus.kernel.records import LineItemValue, MetricValue
 
 FISCAL_YEAR = 2024
 YEAR_END = date(2024, 12, 31)

@@ -2,8 +2,8 @@ from datetime import date
 
 import pytest
 
-from research_data.aggregate.growth import growth_metrics
-from research_data.domain.records import LineItemValue, MetricValue
+from solidus.figures.growth import growth_metrics
+from solidus.kernel.records import LineItemValue, MetricValue
 
 
 def _value(line_item, period_type, year, quarter, amount):

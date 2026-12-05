@@ -5,24 +5,24 @@ import pytest
 from mcp import Client
 
 from fakes import RecordingOperations
-from research_data.__main__ import main
-from research_data.config import PLACEHOLDER_USER_AGENT
-from research_data.fetch.price_source import YahooPriceSource
-from research_data.fetch.sec_source import HttpSecSource
-from research_data.interfaces.descriptions import INSTRUCTIONS
-from research_data.interfaces.mcp.server import build_server
-from research_data.interfaces.serial import use_case_lock
-from research_data.store.postgres.company_store import PostgresStorage
-from research_data.usecases import prices, read
-from research_data.usecases.context_operations import ContextOperations
-from research_data.usecases.declarations import declare_not_reported
-from research_data.usecases.projections import ASSUMPTION_NAMES
-from research_data.usecases.operations import DEFAULT_ROWS
-from research_data.usecases.errors import DatabaseBusy, SchemaMismatch, UnknownTable
-from research_data.usecases.ports import WebPage
-from research_data.usecases.ports.company_store import READABLE_TABLES
-from research_data.usecases.report_tables import read_table
-from research_data.runtime import build_context
+from solidus.app.__main__ import main
+from solidus.app.config import PLACEHOLDER_USER_AGENT
+from solidus.sources.price.source import YahooPriceSource
+from solidus.sources.sec.fetch.source import HttpSecSource
+from solidus.interfaces.wire.descriptions import INSTRUCTIONS
+from solidus.interfaces.mcp.server import build_server
+from solidus.interfaces.wire.serial import use_case_lock
+from solidus.storage.postgres.company_store import PostgresStorage
+from solidus.collection.usecases import prices, read
+from solidus.collection.usecases.service import ContextOperations
+from solidus.collection.usecases.declarations import declare_not_reported
+from solidus.collection.usecases.projections import ASSUMPTION_NAMES
+from solidus.collection.ports.operations import DEFAULT_ROWS
+from solidus.collection.ports.errors import DatabaseBusy, SchemaMismatch, UnknownTable
+from solidus.collection.ports.sources import WebPage
+from solidus.collection.ports.company_store import READABLE_TABLES
+from solidus.collection.usecases.report_tables import read_table
+from solidus.app.runtime import build_context
 
 DOCUMENT = "MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."

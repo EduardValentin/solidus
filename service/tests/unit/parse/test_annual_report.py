@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from research_data.parse.annual_report import split_annual_report
+from solidus.sources.sec.parse.annual_report import split_annual_report
 
 FIXTURES = Path(__file__).parent.parent.parent / "fixtures"
 TENK_SAMPLE = (FIXTURES / "documents" / "tenk_sample.html").read_bytes()

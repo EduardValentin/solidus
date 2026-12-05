@@ -1,8 +1,13 @@
 import pytest
 
-from research_data.domain.records import CalculationArc
-from research_data.domain.errors import MalformedPayload
-from research_data.parse.xbrl_linkbases import parse_calculation, parse_labels, parse_presentation, parse_label_roles
+from solidus.kernel.records import CalculationArc
+from solidus.kernel.errors import MalformedPayload
+from solidus.sources.sec.parse.xbrl_linkbases import (
+    parse_calculation,
+    parse_label_roles,
+    parse_labels,
+    parse_presentation,
+)
 
 ANY_ROLE = "any-role"
 

@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from research_data.domain.records import (
+from solidus.kernel.records import (
     Breakdown,
     BreakdownFigure,
     BreakdownMember,
@@ -28,9 +28,8 @@ from research_data.domain.records import (
     Split,
     TextFigure,
 )
-from research_data.usecases.errors import UnknownColumn, UnknownTable
-from research_data.usecases.ports import Store
-from research_data.usecases.ports.company_store import READABLE_TABLES
+from solidus.collection.ports.errors import UnknownColumn, UnknownTable
+from solidus.collection.ports.company_store import READABLE_TABLES, Store
 
 COLLECTED_AT = datetime(2026, 11, 19, 9, 30, tzinfo=UTC)
 LATER = datetime(2026, 11, 20, 8, 0, tzinfo=UTC)

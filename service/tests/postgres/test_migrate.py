@@ -2,9 +2,9 @@ from concurrent.futures import ThreadPoolExecutor, wait
 
 import pytest
 
-from research_data.__main__ import main
-from research_data.store.postgres.connection import connect
-from research_data.store.postgres.migrate import applied, migrate, migration_names, pending
+from solidus.app.__main__ import main
+from solidus.storage.postgres.connection import connect
+from solidus.storage.postgres.migrate import applied, migrate, migration_names, pending
 
 pytestmark = pytest.mark.postgres
 

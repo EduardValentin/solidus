@@ -4,8 +4,8 @@ from datetime import date
 
 import pytest
 
-from research_data.aggregate.projections import ASSUMPTION_NAMES, TOO_LARGE, project, read_assumptions, unshowable_figures
-from research_data.domain.records import ProjectionAssumptions, ProjectionBase, ProjectionYear
+from solidus.figures.projections import ASSUMPTION_NAMES, project, read_assumptions, TOO_LARGE, unshowable_figures
+from solidus.kernel.records import ProjectionAssumptions, ProjectionBase, ProjectionYear
 
 STEADY = dict(revenue_growth_pct_year1=10, revenue_growth_pct_year5=10, net_margin_pct_year1=10, net_margin_pct_year5=10,
               fcf_margin_pct_year1=8, fcf_margin_pct_year5=8, share_count_change_pct=0, dividend_per_share_year1=0,

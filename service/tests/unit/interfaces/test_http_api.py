@@ -14,17 +14,17 @@ from fastapi.testclient import TestClient
 from mcp import Client
 
 from fakes import RecordingOperations
-from research_data.__main__ import main
-from research_data.config import PLACEHOLDER_USER_AGENT
-from research_data.interfaces.http.app import build_app
-from research_data.interfaces.mcp.server import build_server
-from research_data.interfaces.serial import use_case_lock
-from research_data.usecases import prices, read
-from research_data.usecases.projections import ASSUMPTION_NAMES
-from research_data.usecases.context_operations import ContextOperations
-from research_data.usecases.operations import DEFAULT_ROWS
-from research_data.usecases.errors import DatabaseBusy, SchemaMismatch, UnknownTable
-from research_data.usecases.ports import WebPage
+from solidus.app.__main__ import main
+from solidus.app.config import PLACEHOLDER_USER_AGENT
+from solidus.interfaces.http.app import build_app
+from solidus.interfaces.mcp.server import build_server
+from solidus.interfaces.wire.serial import use_case_lock
+from solidus.collection.usecases import prices, read
+from solidus.collection.usecases.projections import ASSUMPTION_NAMES
+from solidus.collection.usecases.service import ContextOperations
+from solidus.collection.ports.operations import DEFAULT_ROWS
+from solidus.collection.ports.errors import DatabaseBusy, SchemaMismatch, UnknownTable
+from solidus.collection.ports.sources import WebPage
 
 DOCUMENT = "MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
@@ -328,7 +328,7 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
 
 
 def run_mode_and_report_loaded(mode, module):
-    script = (f"import sys; from research_data.__main__ import main; code = main([{mode!r}]); "
+    script = (f"import sys; from solidus.app.__main__ import main; code = main([{mode!r}]); "
               f"print(code, {module!r} in sys.modules)")
     environment = {**os.environ, "SR_SEC_USER_AGENT": PLACEHOLDER_USER_AGENT}
     finished = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=True,
@@ -444,7 +444,7 @@ class _LockTakenByAReader:
 
 
 def test_reads_do_not_take_the_use_case_lock(collected_client, monkeypatch):
-    monkeypatch.setattr("research_data.interfaces.http.answers.use_case_lock", _LockTakenByAReader())
+    monkeypatch.setattr("solidus.interfaces.http.answers.use_case_lock", _LockTakenByAReader())
     assert collected_client.get("/api/tables/income_statement?ticker=MINI").status_code == 200
     assert collected_client.get(f"{COMPANY}/statements/income/2025/as-filed").status_code == 200
 

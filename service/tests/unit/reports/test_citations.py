@@ -2,8 +2,8 @@ from decimal import Decimal
 
 import pytest
 
-from research_data.reports.citations import CitedFigure, cited_figures, supports
-from research_data.reports.tables.model import Figure
+from solidus.reports.citations.citations import cited_figures, CitedFigure, supports
+from solidus.reports.tables.model import Figure
 
 
 def read(text: str) -> list[tuple[str, Decimal, int, int, str]]:

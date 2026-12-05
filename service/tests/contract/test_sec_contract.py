@@ -2,8 +2,8 @@ import re
 
 import pytest
 
-from research_data.parse.filing_index import locate_files
-from research_data.parse.sec_json import (
+from solidus.sources.sec.parse.filing_index import locate_files
+from solidus.sources.sec.parse.sec_json import (
     find_company,
     older_pages,
     parse_company,

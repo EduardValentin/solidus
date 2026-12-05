@@ -1,16 +1,17 @@
 import pytest
 
 from fakes.journal import journaled
-from research_data.usecases.breakdowns import propose_breakdown
-from research_data.usecases.collect_company import collect_company
-from research_data.usecases.declarations import declare_not_reported
-from research_data.usecases.documents import collect_documents
-from research_data.usecases.mappings import propose_mapping
-from research_data.usecases.ports import Store, WebPage
-from research_data.usecases.prices import collect_price
-from research_data.usecases.projections import ASSUMPTION_NAMES, compute_projections
-from research_data.usecases.text_figures import record_text_figure
-from research_data.usecases.web_documents import save_web_document
+from solidus.collection.usecases.breakdowns import propose_breakdown
+from solidus.collection.usecases.collect_company import collect_company
+from solidus.collection.usecases.declarations import declare_not_reported
+from solidus.collection.usecases.documents import collect_documents
+from solidus.collection.usecases.mappings import propose_mapping
+from solidus.collection.ports.company_store import Store
+from solidus.collection.ports.sources import WebPage
+from solidus.collection.usecases.prices import collect_price
+from solidus.collection.usecases.projections import ASSUMPTION_NAMES, compute_projections
+from solidus.collection.usecases.text_figures import record_text_figure
+from solidus.collection.usecases.web_documents import save_web_document
 
 BUSY = "another operation is writing to this database; try again shortly"
 DOCUMENT = "MINI/press-release-2025-12-31.md"

@@ -2,10 +2,10 @@ from datetime import date
 
 import pytest
 
-from research_data.aggregate.annual import AnnualFacts
-from research_data.aggregate.annual_values import AnnualValues
-from research_data.aggregate.filed_statements import FiledStatements
-from research_data.domain.records import Fact, FiledRow, Period
+from solidus.figures.annual import AnnualFacts
+from solidus.figures.annual_values import AnnualValues
+from solidus.figures.filed_statements import FiledStatements
+from solidus.kernel.records import Fact, FiledRow, Period
 
 CARRIED = "us-gaap:OtherLiabilitiesCurrent"
 OWN = "acme:UnredeemedGiftCardLiability"

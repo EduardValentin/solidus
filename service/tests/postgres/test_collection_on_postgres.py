@@ -6,10 +6,10 @@ import pytest
 
 from fakes import FakePriceSource, FakeSecSource, FakeWebSource, InMemoryStorage, InMemoryWorkspaceFiles
 from mini_company import mini_sec_folder
-from research_data.domain.records import Company
-from research_data.usecases.collect_company import collect_company
-from research_data.usecases.context import ServiceContext
-from research_data.usecases.report_tables import read_table, report_data
+from solidus.kernel.records import Company
+from solidus.collection.usecases.collect_company import collect_company
+from solidus.collection.usecases.context import ServiceContext
+from solidus.collection.usecases.report_tables import read_table, report_data
 
 pytestmark = pytest.mark.postgres
 COLLECTED_AT = datetime(2026, 11, 19, 12, 0, tzinfo=UTC)

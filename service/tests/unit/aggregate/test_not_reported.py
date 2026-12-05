@@ -3,16 +3,16 @@ from datetime import date
 
 import pytest
 
-from research_data.aggregate.filed_statements import FiledStatements
-from research_data.aggregate.metrics import compute_metrics
-from research_data.aggregate.not_reported import (
+from solidus.figures.filed_statements import FiledStatements
+from solidus.figures.metrics import compute_metrics
+from solidus.figures.not_reported import (
     apply_declarations,
     mark_balance_sheet_absences,
     quarterly_absences,
     with_absences,
     with_unsourced_balance_sheet_lines,
 )
-from research_data.domain.records import (
+from solidus.kernel.records import (
     CheckResult,
     Fact,
     FiledRow,

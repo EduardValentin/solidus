@@ -7,16 +7,21 @@ import pytest
 
 from fakes import FakePriceSource, FakeSecSource, FakeWebSource, InMemoryStorage, InMemoryWorkspaceFiles
 from mini_company import MINI_ACCESSION, mini_sec_folder
-from research_data.aggregate.annual import AnnualFacts
-from research_data.aggregate.annual_values import AnnualValues
-from research_data.aggregate.filed_statements import FiledStatements, build_filed_statements
-from research_data.domain.records import Fact, FiledRow, InstanceFact, LineItemValue, Period
-from research_data.parse.filing_index import parse_summary
-from research_data.parse.xbrl_instance import parse_instance
-from research_data.parse.xbrl_linkbases import parse_calculation, parse_label_roles, parse_labels, parse_presentation
-from research_data.usecases.collect_company import collect_company
-from research_data.usecases.context import ServiceContext
-from research_data.usecases.prices import collect_price
+from solidus.figures.annual import AnnualFacts
+from solidus.figures.annual_values import AnnualValues
+from solidus.figures.filed_statements import build_filed_statements, FiledStatements
+from solidus.kernel.records import Fact, FiledRow, InstanceFact, LineItemValue, Period
+from solidus.sources.sec.parse.filing_index import parse_summary
+from solidus.sources.sec.parse.xbrl_instance import parse_instance
+from solidus.sources.sec.parse.xbrl_linkbases import (
+    parse_calculation,
+    parse_label_roles,
+    parse_labels,
+    parse_presentation,
+)
+from solidus.collection.usecases.collect_company import collect_company
+from solidus.collection.usecases.context import ServiceContext
+from solidus.collection.usecases.prices import collect_price
 
 MINI = Path(__file__).parent.parent / "fixtures" / "xbrl" / "mini"
 
@@ -99,7 +104,7 @@ def mini_filed(mini) -> dict[int, FiledStatements]:
 
 @pytest.fixture
 def mini_resolved(mini_annual, mini_filed) -> list[LineItemValue]:
-    from research_data.aggregate.mapping import resolve
+    from solidus.figures.mapping import resolve
 
     return resolve(annual_values=AnnualValues(mini_annual, mini_filed), stored=[])
 
@@ -136,8 +141,8 @@ def filed_with_label(mini) -> dict[int, FiledStatements]:
 
 
 def _mini_resolve(annual: AnnualFacts, filed: dict[int, FiledStatements], *mappings: tuple[str, str]):
-    from research_data.aggregate.mapping import resolve
-    from research_data.domain.records import LineItemMapping
+    from solidus.figures.mapping import resolve
+    from solidus.kernel.records import LineItemMapping
 
     stored = [LineItemMapping(line_item, expression, None, None, "agent") for line_item, expression in mappings]
     return resolve(annual_values=AnnualValues(annual, filed), stored=stored)

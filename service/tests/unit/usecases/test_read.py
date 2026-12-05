@@ -1,11 +1,11 @@
 import pytest
 
-from research_data.domain.records import LineItemMapping
-from research_data.usecases.errors import UnknownColumn, UnknownTable
-from research_data.usecases.ports.company_store import READABLE_TABLES
-from research_data.usecases.collect_company import collect_company
-from research_data.usecases.read import read_data, read_statement_as_filed
-from research_data.usecases.derivation import save_mapping
+from solidus.kernel.records import LineItemMapping
+from solidus.collection.ports.errors import UnknownColumn, UnknownTable
+from solidus.collection.ports.company_store import READABLE_TABLES
+from solidus.collection.usecases.collect_company import collect_company
+from solidus.collection.usecases.read import read_data, read_statement_as_filed
+from solidus.collection.usecases.derivation import save_mapping
 
 
 def test_statement_as_filed_shows_what_is_unassigned(collected_mini):

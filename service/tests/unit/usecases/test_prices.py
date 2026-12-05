@@ -5,9 +5,9 @@ from datetime import date
 import pytest
 
 from fakes import FakePriceSource
-from research_data.domain.records import Split
-from research_data.usecases.ports import PriceUnavailable
-from research_data.usecases.prices import collect_price
+from solidus.kernel.records import Split
+from solidus.collection.ports.sources import PriceUnavailable
+from solidus.collection.usecases.prices import collect_price
 
 
 class UnavailablePriceSource(FakePriceSource):

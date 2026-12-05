@@ -1,7 +1,7 @@
 import pytest
 
-from research_data.domain import expressions
-from research_data.domain.expressions import ExpressionError, Term
+from solidus.kernel import expressions
+from solidus.kernel.expressions import ExpressionError, Term
 
 
 def test_formula_is_a_signed_sum_of_concepts():

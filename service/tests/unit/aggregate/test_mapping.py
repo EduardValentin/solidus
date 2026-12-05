@@ -1,10 +1,10 @@
 from dataclasses import replace
 from datetime import date
 
-from research_data.aggregate.annual import AnnualFacts
-from research_data.aggregate.annual_values import AnnualValues
-from research_data.aggregate.mapping import resolve
-from research_data.domain.records import Fact, FiledRow, LineItemMapping, LineItemValue, Period
+from solidus.figures.annual import AnnualFacts
+from solidus.figures.annual_values import AnnualValues
+from solidus.figures.mapping import resolve
+from solidus.kernel.records import Fact, FiledRow, LineItemMapping, LineItemValue, Period
 
 
 def one(result: list[LineItemValue], line_item: str, fiscal_year: int) -> LineItemValue:

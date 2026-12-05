@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 
-from research_data.domain import periods
-from research_data.domain.records import Period
+from solidus.kernel import periods
+from solidus.kernel.records import Period
 
 
 def test_annual_spans():

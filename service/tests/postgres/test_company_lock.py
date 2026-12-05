@@ -6,9 +6,9 @@ from contextlib import closing
 import psycopg
 import pytest
 
-from research_data.domain.records import LineItemMapping
-from research_data.store.postgres.connection import connect
-from research_data.usecases.errors import DatabaseBusy
+from solidus.kernel.records import LineItemMapping
+from solidus.storage.postgres.connection import connect
+from solidus.collection.ports.errors import DatabaseBusy
 
 pytestmark = pytest.mark.postgres
 TICKER = "LOCKTEST"
@@ -64,7 +64,7 @@ def test_a_second_writer_waits_for_the_first_and_both_writes_remain(committing_s
 
 
 def test_a_company_locked_for_longer_than_the_wait_is_reported_as_busy(committing_storage, monkeypatch):
-    monkeypatch.setattr("research_data.store.postgres.company_store.COMPANY_LOCK_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr("solidus.storage.postgres.company_store.COMPANY_LOCK_TIMEOUT_SECONDS", 0.2)
     with closing(committing_storage.open()) as holder, holder.transaction():
         holder.lock_company(TICKER)
         with closing(committing_storage.open()) as waiter:

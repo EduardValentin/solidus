@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 from mcp import Client
 
-from research_data.reports.tables.catalogue import TABLE_NAMES
-from research_data.interfaces.mcp.server import build_server
-from research_data.usecases.context_operations import ContextOperations
+from solidus.reports.tables.catalogue import TABLE_NAMES
+from solidus.interfaces.mcp.server import build_server
+from solidus.collection.usecases.service import ContextOperations
 
 RETIRED_WITH_THE_GIT_FLOW = {"place_tables", "check_report", "update_index"}
 REPO = Path(__file__).parents[3]

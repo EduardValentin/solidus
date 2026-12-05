@@ -4,10 +4,10 @@ from dataclasses import replace
 import pytest
 
 from live_context import postgres_live_context
-from research_data.usecases.collect_company import collect_company
-from research_data.usecases.context import ServiceContext
-from research_data.usecases.mappings import propose_mapping
-from research_data.usecases.read import read_data, read_statement_as_filed
+from solidus.collection.usecases.collect_company import collect_company
+from solidus.collection.usecases.context import ServiceContext
+from solidus.collection.usecases.mappings import propose_mapping
+from solidus.collection.usecases.read import read_data, read_statement_as_filed
 
 TICKER = "LULU"
 FISCAL_YEAR = 2025

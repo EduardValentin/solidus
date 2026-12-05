@@ -5,9 +5,8 @@ from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
 from typing import NamedTuple
 
-from research_data.domain.line_items import REGISTRY
-from research_data.domain.records import (
-    PROJECTION_CASES,
+from solidus.kernel.line_items import REGISTRY
+from solidus.kernel.records import (
     Breakdown,
     BreakdownFigure,
     CheckResult,
@@ -22,14 +21,15 @@ from research_data.domain.records import (
     MetricValue,
     NotReportedDeclaration,
     PriceQuote,
+    PROJECTION_CASES,
     ProjectionCase,
     SavedDocument,
     SegmentFigure,
     Split,
     TextFigure,
 )
-from research_data.usecases.errors import DatabaseBusy
-from research_data.usecases.ports.company_store import check_columns, readable_table
+from solidus.collection.ports.errors import DatabaseBusy
+from solidus.collection.ports.company_store import check_columns, readable_table
 
 
 def _replaced[T](saved: Sequence[T], wanted: Sequence[T], in_scope: Callable[[T], bool]) -> list[T]:

@@ -6,7 +6,7 @@ from datetime import timedelta
 
 import pytest
 
-from research_data.fetch.raw_cache import RawCache
+from solidus.sources.sec.fetch.cache import RawCache
 
 
 def test_a_missing_key_returns_none(cache):
@@ -39,7 +39,7 @@ def test_an_interrupted_write_leaves_the_previous_entry_and_no_partial_file(cach
     def interrupted(source, target):
         raise OSError("disk full")
 
-    monkeypatch.setattr("research_data.fetch.raw_cache.os.replace", interrupted)
+    monkeypatch.setattr("solidus.sources.sec.fetch.cache.os.replace", interrupted)
     with pytest.raises(OSError):
         cache.put("k", b"new")
     assert cache.get("k", None) == b"old"

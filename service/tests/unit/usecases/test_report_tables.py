@@ -2,13 +2,13 @@ from contextlib import closing
 
 import pytest
 
-from research_data.reports.tables.catalogue import TABLE_NAMES, UnknownReportTable
-from research_data.reports.tables.presented import statement_as_presented
-from research_data.domain.records import Breakdown, BreakdownMember
-from research_data.usecases.collect_company import collect_company
-from research_data.usecases.read import read_data
-from research_data.usecases.report_tables import read_table, report_data
-from research_data.usecases.derivation import save_breakdown
+from solidus.reports.tables.catalogue import TABLE_NAMES, UnknownReportTable
+from solidus.reports.tables.presented import statement_as_presented
+from solidus.kernel.records import Breakdown, BreakdownMember
+from solidus.collection.usecases.collect_company import collect_company
+from solidus.collection.usecases.read import read_data
+from solidus.collection.usecases.report_tables import read_table, report_data
+from solidus.collection.usecases.derivation import save_breakdown
 
 REVENUE_BY_TABLES = {name for name in TABLE_NAMES if name.startswith("revenue_by_")}
 

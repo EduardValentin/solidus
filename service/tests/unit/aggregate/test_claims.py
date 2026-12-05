@@ -1,7 +1,7 @@
 from datetime import date
 
-from research_data.aggregate.claims import assigned_line_item
-from research_data.domain.records import LineItemValue
+from solidus.figures.claims import assigned_line_item
+from solidus.kernel.records import LineItemValue
 
 
 def claim(line_item, expression, status="resolved", year=2025):

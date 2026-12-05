@@ -3,8 +3,8 @@ from urllib.parse import unquote, urlsplit, urlunsplit
 
 from psycopg import sql
 
-from research_data.store.postgres.connection import connect
-from research_data.store.postgres.migrate import migrate
+from solidus.storage.postgres.connection import connect
+from solidus.storage.postgres.migrate import migrate
 
 DEFAULT_URL = "postgresql://research:research@localhost:5432/research_test"
 

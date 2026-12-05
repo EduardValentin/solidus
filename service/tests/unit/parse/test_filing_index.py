@@ -2,14 +2,14 @@ from pathlib import Path
 
 import pytest
 
-from research_data.parse.filing_index import (
+from solidus.sources.sec.parse.filing_index import (
     FilingDocument,
-    NoStructuredData,
     locate_files,
+    NoStructuredData,
     parse_document_list,
     parse_summary,
 )
-from research_data.domain.errors import MalformedPayload
+from solidus.kernel.errors import MalformedPayload
 
 
 INDEX_HTML = (Path(__file__).parent.parent.parent / "fixtures" / "documents"

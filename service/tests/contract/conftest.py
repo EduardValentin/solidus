@@ -3,13 +3,13 @@ from datetime import UTC, datetime
 import pytest
 
 from live_context import postgres_live_context
-from research_data.config import ConfigError, sec_user_agent
-from research_data.fetch.price_source import YahooPriceSource
-from research_data.fetch.raw_cache import RawCache
-from research_data.fetch.sec_http import SecHttp
-from research_data.fetch.sec_source import HttpSecSource
-from research_data.fetch.web_source import HttpWebSource
-from research_data.usecases.context import ServiceContext
+from solidus.app.config import ConfigError, sec_user_agent
+from solidus.sources.price.source import YahooPriceSource
+from solidus.sources.sec.fetch.cache import RawCache
+from solidus.sources.sec.fetch.http import SecHttp
+from solidus.sources.sec.fetch.source import HttpSecSource
+from solidus.sources.web.source import HttpWebSource
+from solidus.collection.usecases.context import ServiceContext
 
 
 @pytest.fixture(scope="session")

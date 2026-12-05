@@ -4,13 +4,13 @@ from contextlib import closing
 import pytest
 
 from fakes import InMemoryStore
-from research_data.usecases.ports import SecUnavailable
-from research_data.usecases import mappings as mappings_usecase
+from solidus.collection.ports.sources import SecUnavailable
+from solidus.collection.usecases import mappings as mappings_usecase
 
-from research_data.domain.records import LineItemMapping
-from research_data.usecases.collect_company import collect_company
-from research_data.usecases.mappings import MAPPABLE_LINE_ITEMS, ProposalResult, propose_mapping
-from research_data.usecases.read import read_data
+from solidus.kernel.records import LineItemMapping
+from solidus.collection.usecases.collect_company import collect_company
+from solidus.collection.usecases.mappings import MAPPABLE_LINE_ITEMS, ProposalResult, propose_mapping
+from solidus.collection.usecases.read import read_data
 
 OPERATING_INCOME_FORMULA = "us-gaap:GrossProfit - us-gaap:SellingGeneralAndAdministrativeExpense"
 OPERATING_INCOME_LABELS = {"us-gaap:GrossProfit": "Gross profit",

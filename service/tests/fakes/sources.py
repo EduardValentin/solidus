@@ -3,8 +3,8 @@ import json
 from datetime import date
 from pathlib import Path
 
-from research_data.domain.records import PriceQuote, Split
-from research_data.usecases.ports import SecUnavailable, WebPage, WebUnavailable
+from solidus.kernel.records import PriceQuote, Split
+from solidus.collection.ports.sources import SecUnavailable, WebPage, WebUnavailable
 
 
 class FakeSecSource:

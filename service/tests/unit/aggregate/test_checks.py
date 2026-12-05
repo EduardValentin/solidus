@@ -1,16 +1,23 @@
 from dataclasses import replace
 from datetime import date
 
-from research_data.aggregate.annual import AnnualFacts
-from research_data.aggregate.annual_values import AnnualValues
-from research_data.aggregate.checks import (
-    BalanceYear, IdentityArithmetic, IdentityTerm, ProposedSource, apply_check_failures, conflicting_claims, first_disagreement,
-    identity_arithmetic, run_checks,
+from solidus.figures.annual import AnnualFacts
+from solidus.figures.annual_values import AnnualValues
+from solidus.figures.checks import (
+    apply_check_failures,
+    BalanceYear,
+    conflicting_claims,
+    first_disagreement,
+    identity_arithmetic,
+    IdentityArithmetic,
+    IdentityTerm,
+    ProposedSource,
+    run_checks,
 )
-from research_data.aggregate.filed_statements import FiledStatements
-from research_data.aggregate.mapping import resolve
-from research_data.domain.line_items import IDENTITIES
-from research_data.domain.records import CheckResult, FiledRow, LineItemMapping, LineItemValue, Period
+from solidus.figures.filed_statements import FiledStatements
+from solidus.figures.mapping import resolve
+from solidus.kernel.line_items import IDENTITIES
+from solidus.kernel.records import CheckResult, FiledRow, LineItemMapping, LineItemValue, Period
 
 
 def check(checks: list[CheckResult], name: str, fiscal_year: int) -> CheckResult:
@@ -293,8 +300,8 @@ def test_a_value_taken_from_the_notes_is_not_compared_with_the_statement(mini_va
 
 def test_a_stray_equity_instant_after_the_year_end_changes_nothing(mini_annual_facts, mini_filed, mini_values,
                                                                    mini_annual):
-    from research_data.aggregate.mapping import resolve
-    from research_data.domain.records import Fact
+    from solidus.figures.mapping import resolve
+    from solidus.kernel.records import Fact
 
     stray = Fact("us-gaap:StockholdersEquity", "USD", Period(None, date(2026, 1, 1)), 999.0,
                  "0000000000-26-000001", "10-K", date(2026, 2, 15))

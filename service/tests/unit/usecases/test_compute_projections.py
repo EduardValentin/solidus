@@ -4,8 +4,8 @@ from datetime import date, timedelta
 
 import pytest
 
-from research_data.domain.records import PROJECTED_YEARS, Filing, Split
-from research_data.usecases.projections import compute_projections
+from solidus.kernel.records import Filing, PROJECTED_YEARS, Split
+from solidus.collection.usecases.projections import compute_projections
 
 ASSUMPTIONS = {
     "revenue_growth_pct_year1": 10.0, "revenue_growth_pct_year5": 6.0,

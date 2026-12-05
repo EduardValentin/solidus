@@ -2,15 +2,9 @@ from datetime import date
 
 import pytest
 
-from research_data.aggregate.annual import AnnualFacts, fiscal_year_reference
-from research_data.aggregate.shares import (
-    SplitEvent,
-    _cover_page_counts,
-    cover_page_shares,
-    split_adjusted,
-    split_events,
-)
-from research_data.domain.records import Fact, LineItemValue, Period
+from solidus.figures.annual import AnnualFacts, fiscal_year_reference
+from solidus.figures.shares import _cover_page_counts, cover_page_shares, split_adjusted, split_events, SplitEvent
+from solidus.kernel.records import Fact, LineItemValue, Period
 
 REVENUE = "us-gaap:Revenues"
 DILUTED = "us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding"

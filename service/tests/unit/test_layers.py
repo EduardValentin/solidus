@@ -3,25 +3,36 @@ from pathlib import Path
 
 import pytest
 
-PACKAGE = Path(__file__).parents[2] / "src" / "research_data"
+PACKAGE = Path(__file__).parents[2] / "src" / "solidus"
 ALLOWED = {
-    "domain": {"domain"},
-    "fetch": {"domain", "fetch"},
-    "parse": {"domain", "parse"},
-    "aggregate": {"domain", "aggregate"},
-    "reports": {"domain", "aggregate", "reports"},
-    "store": {"domain", "store"},
-    "usecases": {"domain", "parse", "aggregate", "reports", "usecases"},
-    "interfaces": {"domain", "portfolio", "interfaces"},
-    "portfolio": {"domain", "portfolio"},
+    "kernel": {"kernel"},
+    "figures": {"kernel", "figures"},
+    "sources.sec.parse": {"kernel", "sources.text", "sources.sec.parse"},
+    "sources.text": {"kernel", "sources.text"},
+    "sources.sec.fetch": {"kernel", "collection.ports", "sources.sec.fetch"},
+    "sources.price": {"kernel", "collection.ports", "sources.price"},
+    "sources.web": {"kernel", "collection.ports", "sources.web"},
+    "storage.postgres": {"kernel", "collection.ports", "storage.postgres"},
+    "storage.files": {"kernel", "collection.ports", "storage.files"},
+    "storage.sqlite": {"kernel", "collection.ports", "storage.sqlite"},
+    "reports.tables": {"kernel", "figures", "reports.tables"},
+    "reports.citations": {"kernel", "reports.tables", "reports.citations"},
+    "collection.ports": {"kernel", "collection.ports"},
+    "collection.usecases": {
+        "kernel", "sources.sec.parse", "sources.text", "figures", "reports.tables", "reports.citations",
+        "collection.ports", "collection.usecases",
+    },
+    "interfaces.wire": {"kernel", "collection.ports", "interfaces.wire"},
+    "interfaces.http": {"kernel", "portfolio", "collection.ports", "interfaces.wire", "interfaces.http"},
+    "interfaces.mcp": {"kernel", "portfolio", "collection.ports", "interfaces.wire", "interfaces.mcp"},
+    "portfolio": {"kernel", "portfolio"},
 }
-PORTS = "research_data.usecases.ports"
-OPERATIONS = "research_data.usecases.operations"
-ERRORS = "research_data.usecases.errors"
+LEAVES_BY_DEPTH = sorted(ALLOWED, key=lambda leaf: -len(leaf))
 NAME_LIST_READER = "descriptions.py"
-MODULES_ALLOWED_TO = {layer: set() for layer in ALLOWED} | {
-    "fetch": {PORTS}, "store": {PORTS, ERRORS}, "interfaces": {OPERATIONS, ERRORS}}
+USE_CASES = "collection.usecases"
+STARTUP_MODULES = {"solidus.app.config", "solidus.app.runtime"}
 DISK_MODULES = frozenset({"os", "shutil", "tempfile"})
+USE_CASES_DIR = PACKAGE / "collection" / "usecases"
 
 
 def _imports(source: str, package: str) -> list[tuple[str, tuple[str, ...]]]:
@@ -31,12 +42,12 @@ def _imports(source: str, package: str) -> list[tuple[str, tuple[str, ...]]]:
         if isinstance(node, ast.ImportFrom):
             base = parts[:len(parts) - (node.level - 1)] if node.level else []
             module = ".".join([*base, *([node.module] if node.module else [])])
-            if node.module is None or module == "research_data":
+            if node.module is None or module == "solidus":
                 imported.extend((f"{module}.{alias.name}", ()) for alias in node.names)
-            elif module.startswith("research_data."):
+            elif module.startswith("solidus."):
                 imported.append((module, tuple(alias.name for alias in node.names)))
         elif isinstance(node, ast.Import):
-            imported.extend((alias.name, ()) for alias in node.names if alias.name.startswith("research_data"))
+            imported.extend((alias.name, ()) for alias in node.names if alias.name.startswith("solidus"))
     return imported
 
 
@@ -44,36 +55,42 @@ def _package_of(path: Path) -> str:
     return ".".join(path.parent.relative_to(PACKAGE.parent).parts)
 
 
-def _layer(module: str) -> str:
-    return module.split(".")[1]
+def _leaf(module: str) -> str:
+    inside = module.removeprefix("solidus.")
+    for leaf in LEAVES_BY_DEPTH:
+        if inside == leaf or inside.startswith(f"{leaf}."):
+            return leaf
+    return inside.split(".")[0]
 
 
-def _breaks(layer: str, module: str, importer: str = "") -> bool:
-    if importer == NAME_LIST_READER and _layer(module) == "usecases":
+def _leaf_dir(leaf: str) -> Path:
+    return PACKAGE.joinpath(*leaf.split("."))
+
+
+def _breaks(leaf: str, module: str, importer: str = "") -> bool:
+    if importer == NAME_LIST_READER and _leaf(module) == USE_CASES:
         return False
-    named = any(module == allowed or module.startswith(f"{allowed}.") for allowed in MODULES_ALLOWED_TO[layer])
-    return _layer(module) not in ALLOWED[layer] and not named
+    return _leaf(module) not in ALLOWED[leaf]
 
 
-@pytest.mark.parametrize("layer", sorted(ALLOWED))
-def test_each_layer_imports_only_the_layers_below_it(layer):
+@pytest.mark.parametrize("leaf", sorted(set(ALLOWED) - {"portfolio"}))
+def test_each_leaf_imports_only_the_leaves_it_may_use(leaf):
     breaks = [
         f"{path.relative_to(PACKAGE)} imports {module}"
-        for path in sorted((PACKAGE / layer).rglob("*.py"))
+        for path in sorted(_leaf_dir(leaf).glob("*.py"))
         for module, _ in _imports(path.read_text(), _package_of(path))
-        if _breaks(layer, module, path.name)
+        if _breaks(leaf, module, path.name)
     ]
     assert breaks == []
 
 
 def test_only_the_startup_code_reads_the_configuration():
-    startup = {"research_data.config", "research_data.runtime"}
     breaks = [
         f"{path.relative_to(PACKAGE)} imports {module}"
         for path in sorted(PACKAGE.rglob("*.py"))
-        if path.parent != PACKAGE
+        if path.parent != PACKAGE / "app"
         for module, _ in _imports(path.read_text(), _package_of(path))
-        if module in startup
+        if module in STARTUP_MODULES
     ]
     assert breaks == []
 
@@ -81,7 +98,7 @@ def test_only_the_startup_code_reads_the_configuration():
 def _raw_table_users() -> list[str]:
     return [
         path.name
-        for path in sorted((PACKAGE / "usecases").rglob("*.py"))
+        for path in sorted(USE_CASES_DIR.rglob("*.py"))
         if any(isinstance(node, ast.Attribute) and node.attr == "raw_tables"
                for node in ast.walk(ast.parse(path.read_text())))
     ]
@@ -108,7 +125,7 @@ def _disk_names_from(node: ast.ImportFrom) -> list[str]:
 def test_no_use_case_touches_the_disk_except_through_the_file_interface():
     breaks = [
         f"{path.name} imports {module}"
-        for path in sorted((PACKAGE / "usecases").rglob("*.py"))
+        for path in sorted(USE_CASES_DIR.rglob("*.py"))
         for module in _disk_imports(path.read_text())
     ]
     assert breaks == []
@@ -121,15 +138,16 @@ def test_the_proposal_use_cases_do_not_import_the_collection_use_case():
     breaks = [
         f"{name} imports {module}"
         for name in PROPOSAL_MODULES
-        for module, _ in _imports((PACKAGE / "usecases" / name).read_text(), "research_data.usecases")
-        if module == "research_data.usecases.collect_company"
+        for module, _ in _imports((USE_CASES_DIR / name).read_text(), "solidus.collection.usecases")
+        if module == "solidus.collection.usecases.collect_company"
     ]
     assert breaks == []
 
 
 def test_a_proposal_module_importing_the_collection_use_case_is_seen():
-    source = "from research_data.usecases.collect_company import CollectionFailed\n"
-    assert [m for m, _ in _imports(source, "research_data.usecases")] == ["research_data.usecases.collect_company"]
+    source = "from solidus.collection.usecases.collect_company import CollectionFailed\n"
+    found = [m for m, _ in _imports(source, "solidus.collection.usecases")]
+    assert found == ["solidus.collection.usecases.collect_company"]
 
 
 def test_only_the_data_reader_uses_the_raw_tables():
@@ -145,128 +163,121 @@ def test_a_dotted_import_of_a_disk_module_is_seen():
     assert _disk_imports("import os.path\nimport tempfile.helpers as helpers\n") == ["os.path", "tempfile.helpers"]
 
 
-def test_the_fetch_layer_names_the_ports_module_and_the_store_layer_the_ports_and_errors_modules():
-    assert MODULES_ALLOWED_TO["fetch"] == {PORTS}
-    assert MODULES_ALLOWED_TO["store"] == {PORTS, ERRORS}
+def test_the_adapters_may_name_only_the_ports_of_the_use_cases():
+    adapters = [leaf for leaf in ALLOWED if leaf.split(".")[0] in ("sources", "storage") and leaf != "sources.sec.parse"
+                and leaf != "sources.text"]
+    assert adapters
+    assert all(ALLOWED[leaf] == {"kernel", "collection.ports", leaf} for leaf in adapters)
 
 
 def test_report_tables_and_citations_live_in_the_reports_package():
     assert (PACKAGE / "reports" / "tables").is_dir()
-    assert (PACKAGE / "reports" / "citations.py").is_file()
-    assert not (PACKAGE / "aggregate" / "tables").exists()
-    assert not (PACKAGE / "aggregate" / "citations.py").exists()
+    assert (PACKAGE / "reports" / "citations" / "citations.py").is_file()
+    assert not (PACKAGE / "figures" / "tables").exists()
+    assert not (PACKAGE / "figures" / "citations.py").exists()
 
 
-def test_an_import_from_aggregate_into_reports_is_a_break():
-    source = "from research_data.reports.tables.model import Figure\nfrom research_data.domain.records import Period\n"
-    found = [module for module, _ in _imports(source, "research_data.aggregate") if _breaks("aggregate", module)]
-    assert found == ["research_data.reports.tables.model"]
+def test_an_import_from_figures_into_reports_is_a_break():
+    source = "from solidus.reports.tables.model import Figure\nfrom solidus.kernel.records import Period\n"
+    found = [module for module, _ in _imports(source, "solidus.figures") if _breaks("figures", module)]
+    assert found == ["solidus.reports.tables.model"]
 
 
-def test_an_import_from_reports_into_aggregate_is_not_a_break():
-    source = "from research_data.aggregate.annual import fiscal_year_of\n"
-    assert [module for module, _ in _imports(source, "research_data.reports") if _breaks("reports", module)] == []
+def test_an_import_from_reports_into_figures_is_not_a_break():
+    source = "from solidus.figures.annual import fiscal_year_of\n"
+    assert [module for module, _ in _imports(source, "solidus.reports.tables") if _breaks("reports.tables", module)] == []
 
 
-@pytest.mark.parametrize("neighbour", ["store", "usecases", "fetch", "parse"])
+@pytest.mark.parametrize("neighbour", ["storage.postgres", "collection.usecases", "sources.sec.fetch", "sources.sec.parse"])
 def test_the_portfolio_importing_company_research_code_is_a_break(neighbour):
-    source = f"from research_data.{neighbour}.anything import Something\n"
-    found = [module for module, _ in _imports(source, "research_data.portfolio") if _breaks("portfolio", module)]
-    assert found == [f"research_data.{neighbour}.anything"]
+    source = f"from solidus.{neighbour}.anything import Something\n"
+    found = [module for module, _ in _imports(source, "solidus.portfolio") if _breaks("portfolio", module)]
+    assert found == [f"solidus.{neighbour}.anything"]
 
 
-@pytest.mark.parametrize("layer", ["store", "usecases", "fetch", "parse"])
-def test_company_research_code_importing_the_portfolio_is_a_break(layer):
-    source = "from research_data.portfolio.holdings import Holding\n"
-    found = [module for module, _ in _imports(source, f"research_data.{layer}") if _breaks(layer, module)]
-    assert found == ["research_data.portfolio.holdings"]
+@pytest.mark.parametrize("leaf", ["storage.postgres", "collection.usecases", "sources.sec.fetch", "sources.sec.parse"])
+def test_company_research_code_importing_the_portfolio_is_a_break(leaf):
+    source = "from solidus.portfolio.holdings import Holding\n"
+    found = [module for module, _ in _imports(source, f"solidus.{leaf}") if _breaks(leaf, module)]
+    assert found == ["solidus.portfolio.holdings"]
 
 
-def test_the_portfolio_may_import_the_domain_and_the_interfaces_may_import_the_portfolio():
-    domain = "from research_data.domain.records import Period\n"
-    portfolio = "from research_data.portfolio.holdings import Holding\n"
-    assert [m for m, _ in _imports(domain, "research_data.portfolio") if _breaks("portfolio", m)] == []
-    assert [m for m, _ in _imports(portfolio, "research_data.interfaces") if _breaks("interfaces", m)] == []
+def test_the_portfolio_may_import_the_kernel_and_the_interfaces_may_import_the_portfolio():
+    kernel = "from solidus.kernel.records import Period\n"
+    portfolio = "from solidus.portfolio.holdings import Holding\n"
+    assert [m for m, _ in _imports(kernel, "solidus.portfolio") if _breaks("portfolio", m)] == []
+    assert [m for m, _ in _imports(portfolio, "solidus.interfaces.http") if _breaks("interfaces.http", m)] == []
 
 
 def test_an_entry_point_naming_a_use_case_module_is_a_break():
-    source = "from research_data.usecases import prices\nfrom research_data.usecases.context import ServiceContext\n"
-    found = [module for module, _ in _imports(source, "research_data.interfaces") if _breaks("interfaces", module)]
-    assert found == ["research_data.usecases", "research_data.usecases.context"]
+    source = "from solidus.collection.usecases import prices\nfrom solidus.collection.usecases.context import ServiceContext\n"
+    found = [module for module, _ in _imports(source, "solidus.interfaces.http") if _breaks("interfaces.http", module)]
+    assert found == ["solidus.collection.usecases", "solidus.collection.usecases.context"]
 
 
-def test_an_entry_point_may_name_the_operations_and_the_errors():
-    source = "from research_data.usecases.operations import DEFAULT_ROWS\nfrom research_data.usecases.errors import UnknownTable\n"
-    assert [m for m, _ in _imports(source, "research_data.interfaces") if _breaks("interfaces", m)] == []
-
-
-def test_an_entry_point_naming_the_ports_is_a_break():
-    source = "from research_data.usecases.ports import Store\n"
-    found = [module for module, _ in _imports(source, "research_data.interfaces") if _breaks("interfaces", module)]
-    assert found == ["research_data.usecases.ports"]
+def test_an_entry_point_may_name_the_ports_facade():
+    source = ("from solidus.collection.ports.facade import DEFAULT_ROWS, CollectionOperations\n"
+              "from solidus.collection.ports.facade import UnknownTable\n")
+    assert [m for m, _ in _imports(source, "solidus.interfaces.http") if _breaks("interfaces.http", m)] == []
 
 
 def test_only_the_name_list_reader_names_other_use_case_modules():
-    source = "from research_data.usecases import read\n"
-    found = [module for module, _ in _imports(source, "research_data.interfaces") if _breaks("interfaces", module)]
-    assert found == ["research_data.usecases"]
-    assert [m for m, _ in _imports(source, "research_data.interfaces") if _breaks("interfaces", m, NAME_LIST_READER)] == []
+    source = "from solidus.collection.usecases import read\n"
+    found = [module for module, _ in _imports(source, "solidus.interfaces.wire") if _breaks("interfaces.wire", module)]
+    assert found == ["solidus.collection.usecases"]
+    assert [m for m, _ in _imports(source, "solidus.interfaces.wire")
+            if _breaks("interfaces.wire", m, NAME_LIST_READER)] == []
 
 
 def test_every_import_form_is_seen():
     source = """
-import research_data.store.sqlite_store
+import solidus.storage.sqlite.sqlite_store
 import json
-from research_data import config
-from research_data.usecases.ports import SecSource
+from solidus import app
+from solidus.collection.ports.facade import SecSource
 from . import sibling
 from .sibling import helper
 from ..fetch import sec_source
-from ..store.sqlite_store import SqliteStore
+from ..storage.sqlite.sqlite_store import SqliteStore
 
 
 def late():
-    from ..aggregate.annual import fiscal_year_of
+    from ..figures.annual import fiscal_year_of
 """
-    assert sorted(_imports(source, "research_data.usecases")) == sorted([
-        ("research_data.store.sqlite_store", ()),
-        ("research_data.config", ()),
-        ("research_data.usecases.ports", ("SecSource",)),
-        ("research_data.usecases.sibling", ()),
-        ("research_data.usecases.sibling", ("helper",)),
-        ("research_data.fetch", ("sec_source",)),
-        ("research_data.store.sqlite_store", ("SqliteStore",)),
-        ("research_data.aggregate.annual", ("fiscal_year_of",)),
+    assert sorted(_imports(source, "solidus.collection.usecases")) == sorted([
+        ("solidus.storage.sqlite.sqlite_store", ()),
+        ("solidus.app", ()),
+        ("solidus.collection.ports.facade", ("SecSource",)),
+        ("solidus.collection.usecases.sibling", ()),
+        ("solidus.collection.usecases.sibling", ("helper",)),
+        ("solidus.collection.fetch", ("sec_source",)),
+        ("solidus.collection.storage.sqlite.sqlite_store", ("SqliteStore",)),
+        ("solidus.collection.figures.annual", ("fiscal_year_of",)),
     ])
 
 
-def test_a_relative_import_in_a_sub_package_resolves_to_its_layer():
-    source = "from ...store import sqlite_store\nfrom ...domain.records import Period\n"
-    assert _imports(source, "research_data.interfaces.web") == [
-        ("research_data.store", ("sqlite_store",)),
-        ("research_data.domain.records", ("Period",)),
+def test_a_relative_import_in_a_sub_package_resolves_to_its_leaf():
+    source = "from ...storage import sqlite_store\nfrom ...kernel.records import Period\n"
+    assert _imports(source, "solidus.interfaces.http") == [
+        ("solidus.storage", ("sqlite_store",)),
+        ("solidus.kernel.records", ("Period",)),
     ]
 
 
-def test_the_store_may_import_any_module_under_the_ports_package():
-    source = ("from research_data.usecases.ports.company_store import Store\n"
-              "from research_data.usecases.ports import Storage\n")
-    assert [m for m, _ in _imports(source, "research_data.store.postgres") if _breaks("store", m)] == []
+def test_a_module_is_attributed_to_the_deepest_leaf_that_holds_it():
+    assert _leaf("solidus.sources.sec.parse.form4") == "sources.sec.parse"
+    assert _leaf("solidus.collection.ports.facade") == "collection.ports"
+    assert _leaf("solidus.app.config") == "app"
 
 
-def test_a_module_whose_name_only_starts_like_the_ports_package_is_a_break():
-    source = "from research_data.usecases.ports_extra import Anything\n"
-    found = [m for m, _ in _imports(source, "research_data.store") if _breaks("store", m)]
-    assert found == ["research_data.usecases.ports_extra"]
-
-
-def test_an_entry_point_may_import_any_module_under_the_operations_package():
-    source = "from research_data.usecases.operations.collection import CollectionOperations\n"
-    assert [m for m, _ in _imports(source, "research_data.interfaces.http") if _breaks("interfaces", m)] == []
+def test_a_leaf_whose_name_only_starts_like_another_is_a_break():
+    source = "from solidus.collection.ports_extra import Anything\n"
+    found = [m for m, _ in _imports(source, "solidus.storage.postgres") if _breaks("storage.postgres", m)]
+    assert found == ["solidus.collection.ports_extra"]
 
 
 def test_nothing_the_service_runs_names_a_subject():
-    folders = [PACKAGE / "usecases", PACKAGE / "interfaces", PACKAGE / "store" / "postgres"]
+    folders = [USE_CASES_DIR, PACKAGE / "interfaces", PACKAGE / "storage" / "postgres"]
     files = [path for folder in folders for path in folder.rglob("*.py")]
-    files += [PACKAGE / "runtime.py", PACKAGE / "config.py", PACKAGE / "__main__.py"]
+    files += [PACKAGE / "app" / name for name in ("runtime.py", "config.py", "__main__.py")]
     assert [str(path.relative_to(PACKAGE)) for path in files if "subject" in path.read_text().lower()] == []

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from database_states import a_writer_holding_the_lock, kill_a_writer_mid_write
-from research_data.domain.records import (
+from solidus.kernel.records import (
     Breakdown,
     BreakdownFigure,
     BreakdownMember,
@@ -16,10 +16,8 @@ from research_data.domain.records import (
     CollectedCompany,
     Company,
     Fact,
-    Filing,
-    Split,
-    TextFigure,
     FiledRow,
+    Filing,
     InsiderTransaction,
     LineItemMapping,
     LineItemValue,
@@ -28,10 +26,12 @@ from research_data.domain.records import (
     Period,
     SavedDocument,
     SegmentFigure,
+    Split,
+    TextFigure,
 )
-from research_data.store import sqlite_store
-from research_data.store.sqlite_store import SCHEMA_VERSION, SqliteStore
-from research_data.usecases.errors import (
+from solidus.storage.sqlite import sqlite_store
+from solidus.storage.sqlite.sqlite_store import SCHEMA_VERSION, SqliteStore
+from solidus.collection.ports.errors import (
     DatabaseBusy,
     NotAResearchDatabase,
     SchemaMismatch,
@@ -49,7 +49,7 @@ def store(tmp_path):
 
 @pytest.fixture
 def short_lock_timeout(monkeypatch):
-    monkeypatch.setattr("research_data.store.sqlite_store.LOCK_TIMEOUT_SECONDS", 0.01)
+    monkeypatch.setattr("solidus.storage.sqlite.sqlite_store.LOCK_TIMEOUT_SECONDS", 0.01)
 
 
 def fy_value(line_item, fiscal_year, value, status="resolved"):

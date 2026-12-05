@@ -1,6 +1,6 @@
 import pytest
 
-from research_data.domain.tickers import InvalidTicker, ticker_symbol
+from solidus.kernel.tickers import InvalidTicker, ticker_symbol
 
 
 @pytest.mark.parametrize("text, symbol", [("nke", "NKE"), ("BRK.B", "BRK.B"), ("bf-b", "BF-B")])

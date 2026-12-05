@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from research_data import config
+from solidus.app import config
 
 
 def test_the_documents_and_the_sec_cache_default_to_the_raw_folder_of_the_working_directory(monkeypatch, tmp_path):

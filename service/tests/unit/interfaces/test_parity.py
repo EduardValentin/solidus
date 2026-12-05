@@ -1,25 +1,22 @@
 import asyncio
-import importlib
 import inspect
-import pkgutil
 
 from fastapi.routing import APIRoute
 from mcp import Client
 
 from fakes import RecordingOperations
-from research_data.interfaces.http.app import build_app
-from research_data.interfaces.mcp.server import build_server
-from research_data.usecases import operations
+from solidus.interfaces.http.app import build_app
+from solidus.interfaces.mcp.server import build_server
+from solidus.collection.ports import operations
 
 NOT_CALLED_BY_A_PERSON = {"JobOperations", "RunScopeOperations"}
 ROUTES_THAT_SERVE_NO_OPERATION = {"health"}
 
 
 def protocols():
-    for found in pkgutil.iter_modules(operations.__path__, f"{operations.__name__}."):
-        for _, member in inspect.getmembers(importlib.import_module(found.name), inspect.isclass):
-            if member.__module__ == found.name and getattr(member, "_is_protocol", False):
-                yield member
+    for _, member in inspect.getmembers(operations, inspect.isclass):
+        if member.__module__ == operations.__name__ and getattr(member, "_is_protocol", False):
+            yield member
 
 
 def operation_signatures() -> dict[str, inspect.Signature]:

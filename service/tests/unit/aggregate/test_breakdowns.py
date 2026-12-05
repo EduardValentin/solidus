@@ -2,10 +2,14 @@ from datetime import date
 
 import pytest
 
-from research_data.aggregate.breakdowns import (
-    AnnualReportSegments, apply_breakdowns, breakdown_figures, member_labels, reconciliation_failures,
+from solidus.figures.breakdowns import (
+    AnnualReportSegments,
+    apply_breakdowns,
+    breakdown_figures,
+    member_labels,
+    reconciliation_failures,
 )
-from research_data.domain.records import Breakdown, BreakdownMember, Period, SegmentFigure
+from solidus.kernel.records import Breakdown, BreakdownMember, Period, SegmentFigure
 
 AXIS = "us-gaap:StatementBusinessSegmentsAxis"
 REVENUE = "us-gaap:Revenues"

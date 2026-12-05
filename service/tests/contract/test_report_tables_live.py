@@ -5,21 +5,16 @@ from datetime import date, timedelta
 import pytest
 
 from live_context import postgres_live_context
-from research_data.parse.sec_json import find_company, parse_filings
-from research_data.usecases.breakdowns import propose_breakdown
-from research_data.usecases.collect_company import collect_company
-from research_data.usecases.context import ServiceContext
-from research_data.usecases.documents import ANNUAL_REPORTS_KEPT, collect_documents
-from research_data.usecases.prices import collect_price
-from research_data.usecases.projections import compute_projections
-from research_data.usecases.read import read_data
-from research_data.usecases.report_tables import (
-    PROJECTION_CASE_TABLE,
-    QUARTER_TABLE,
-    TABLE_NAMES,
-    read_table,
-)
-from research_data.usecases.web_documents import save_web_document
+from solidus.sources.sec.parse.sec_json import find_company, parse_filings
+from solidus.collection.usecases.breakdowns import propose_breakdown
+from solidus.collection.usecases.collect_company import collect_company
+from solidus.collection.usecases.context import ServiceContext
+from solidus.collection.usecases.documents import ANNUAL_REPORTS_KEPT, collect_documents
+from solidus.collection.usecases.prices import collect_price
+from solidus.collection.usecases.projections import compute_projections
+from solidus.collection.usecases.read import read_data
+from solidus.collection.usecases.report_tables import PROJECTION_CASE_TABLE, QUARTER_TABLE, read_table, TABLE_NAMES
+from solidus.collection.usecases.web_documents import save_web_document
 from test_ten_companies import TEN_COMPANIES
 
 pytestmark = pytest.mark.live

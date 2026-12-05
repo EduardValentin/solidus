@@ -1,9 +1,12 @@
 from datetime import date
 
-from research_data.aggregate.filed_statements import (
-    AnnualReportStatement, FiledStatements, annual_report_statement, build_filed_statements,
+from solidus.figures.filed_statements import (
+    annual_report_statement,
+    AnnualReportStatement,
+    build_filed_statements,
+    FiledStatements,
 )
-from research_data.domain.records import Filing, FiledRow, InstanceFact, Period, PresentationRow, StatementRef
+from solidus.kernel.records import FiledRow, Filing, InstanceFact, Period, PresentationRow, StatementRef
 
 
 def test_statements_are_classified_by_their_root(mini):

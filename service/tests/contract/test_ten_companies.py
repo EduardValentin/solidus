@@ -1,6 +1,6 @@
 import pytest
 
-from research_data.usecases.collect_company import collect_company
+from solidus.collection.usecases.collect_company import collect_company
 
 TEN_COMPANIES = ("AAPL", "MSFT", "NKE", "NFLX", "AMZN", "AMD", "NOW", "CELH", "COST", "JNJ")
 

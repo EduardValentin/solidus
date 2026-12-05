@@ -3,7 +3,7 @@ from contextlib import closing
 
 import pytest
 
-from research_data.domain.records import LineItemMapping
+from solidus.kernel.records import LineItemMapping
 
 pytestmark = pytest.mark.postgres
 TICKER = "SNAPTEST"

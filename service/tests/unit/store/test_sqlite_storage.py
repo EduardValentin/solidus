@@ -2,10 +2,10 @@ from datetime import date, datetime
 
 import pytest
 
-from research_data.domain.records import Company, LineItemValue
-from research_data.domain.tickers import InvalidTicker
-from research_data.store.sqlite_storage import SqliteStorage
-from research_data.usecases.errors import NotAResearchDatabase, UnknownColumn, UnknownTable
+from solidus.kernel.records import Company, LineItemValue
+from solidus.kernel.tickers import InvalidTicker
+from solidus.storage.sqlite.sqlite_storage import SqliteStorage
+from solidus.collection.ports.errors import NotAResearchDatabase, UnknownColumn, UnknownTable
 
 COLLECTED_AT = datetime(2026, 11, 19, 9, 30)
 REFUSAL = "this file is not a readable research database: tickers/NKE/NKE.sqlite"

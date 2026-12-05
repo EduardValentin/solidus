@@ -1,7 +1,7 @@
 from operator import attrgetter
 
-from research_data.aggregate.corrections import with_extra
-from research_data.domain.records import Breakdown, BreakdownMember, LineItemMapping
+from solidus.figures.corrections import with_extra
+from solidus.kernel.records import Breakdown, BreakdownMember, LineItemMapping
 
 
 def mapping(line_item, expression, year_from, year_to):

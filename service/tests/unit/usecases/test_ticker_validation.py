@@ -2,12 +2,12 @@ from pathlib import Path
 
 import pytest
 
-from research_data.domain.tickers import InvalidTicker
-from research_data.usecases.collect_company import collect_company
-from research_data.usecases.context import documents_folder
-from research_data.usecases.documents import collect_documents
-from research_data.usecases.mappings import ProposalResult, propose_mapping
-from research_data.usecases.read import read_data, read_statement_as_filed
+from solidus.kernel.tickers import InvalidTicker
+from solidus.collection.usecases.collect_company import collect_company
+from solidus.collection.usecases.context import documents_folder
+from solidus.collection.usecases.documents import collect_documents
+from solidus.collection.usecases.mappings import ProposalResult, propose_mapping
+from solidus.collection.usecases.read import read_data, read_statement_as_filed
 
 INVALID = ["../X", "/tmp/evil", "", "NK E", "ABCDEFGHIJK"]
 OPERATING_INCOME_FORMULA = "us-gaap:GrossProfit - us-gaap:SellingGeneralAndAdministrativeExpense"

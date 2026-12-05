@@ -2,7 +2,7 @@ import stat
 
 import pytest
 
-from research_data.fetch.workspace_files import DiskWorkspaceFiles
+from solidus.storage.files.workspace import DiskWorkspaceFiles
 
 
 @pytest.fixture
