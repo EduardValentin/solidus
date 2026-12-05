@@ -17,7 +17,6 @@ from solidus.collection.usecases.facade import ContextOperations, load_company, 
 from solidus.collection.ports.facade import CollectionOperations, Store
 from solidus.companies.ports.facade import CompanyOperations
 from solidus.companies.usecases.facade import CompanyPorts, CompanyService
-from solidus.jobs.ports.facade import JobOperations
 from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import COLLECTION_KINDS
 
@@ -59,7 +58,7 @@ def build_job_queue() -> PostgresJobQueue:
     return PostgresJobQueue(PooledConnections(config.database_url()))
 
 
-def build_worker_lanes() -> list[JobOperations]:
+def build_worker_lanes() -> list[JobRunner]:
     context = build_context()
     queue = build_job_queue()
     load = partial(load_company, context)
