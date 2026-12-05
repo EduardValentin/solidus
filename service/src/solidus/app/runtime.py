@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 
 from solidus.app import config
@@ -10,7 +12,7 @@ from solidus.sources.web.facade import HttpWebSource
 from solidus.storage.files.facade import DiskWorkspaceFiles
 from solidus.storage.postgres.facade import connect, migrate, PooledConnections, PostgresStorage
 from solidus.collection.usecases.facade import ContextOperations, ServiceContext
-from solidus.collection.ports.facade import CollectionOperations
+from solidus.collection.ports.facade import CollectionOperations, Store
 
 
 def build_context() -> ServiceContext:
@@ -33,6 +35,16 @@ def build_context() -> ServiceContext:
 
 def build_operations() -> CollectionOperations:
     return ContextOperations(build_context())
+
+
+@contextmanager
+def open_store() -> Iterator[Store]:
+    connections = PooledConnections(config.database_url())
+    try:
+        with closing(PostgresStorage(connections).open()) as store:
+            yield store
+    finally:
+        connections.close()
 
 
 def migrate_database() -> list[str]:

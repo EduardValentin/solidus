@@ -5,7 +5,7 @@ from typing import Any
 from fastapi.responses import JSONResponse
 
 from solidus.interfaces.wire.facade import use_case_lock
-from solidus.collection.ports.facade import DatabaseBusy, SchemaMismatch, UnknownTable
+from solidus.collection.ports.facade import DatabaseBusy, UnknownTable
 
 logger = logging.getLogger(__name__)
 
@@ -22,8 +22,6 @@ def read(operation: str, call: Callable[[], Result]) -> Result | JSONResponse:
         return call()
     except UnknownTable as error:
         return JSONResponse({"error": str(error)}, status_code=404)
-    except SchemaMismatch as error:
-        return JSONResponse({"error": str(error)}, status_code=409)
     except DatabaseBusy as error:
         return JSONResponse({"error": str(error)}, status_code=503)
     except ValueError as error:

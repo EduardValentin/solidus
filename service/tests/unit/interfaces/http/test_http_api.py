@@ -23,7 +23,7 @@ from solidus.collection.usecases import prices, read
 from solidus.kernel.facade import ASSUMPTION_NAMES
 from solidus.collection.usecases.service import ContextOperations
 from solidus.collection.ports.operations import DEFAULT_ROWS
-from solidus.collection.ports.errors import DatabaseBusy, SchemaMismatch, UnknownTable
+from solidus.collection.ports.errors import DatabaseBusy, UnknownTable
 from solidus.collection.ports.sources import WebPage
 
 DOCUMENT = "MINI/press-release-2025-12-31.md"
@@ -591,7 +591,6 @@ def test_the_answer_of_an_operation_is_the_response_body(stub_client):
 
 @pytest.mark.parametrize("error, status, body", [
     (UnknownTable("nope is not a table"), 404, {"error": "nope is not a table"}),
-    (SchemaMismatch("the schema differs"), 409, {"error": "the schema differs"}),
     (DatabaseBusy(), 503, {"error": BUSY}),
     (ValueError("that is not valid"), 400, {"error": "that is not valid"}),
     (RuntimeError("disk on fire"), 500, {"error": "internal error: RuntimeError: disk on fire"}),

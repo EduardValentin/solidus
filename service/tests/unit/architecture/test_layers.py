@@ -14,7 +14,6 @@ ALLOWED = {
     "sources.web": {"kernel", "collection.ports", "sources.web"},
     "storage.postgres": {"kernel", "collection.ports", "storage.postgres"},
     "storage.files": {"kernel", "collection.ports", "storage.files"},
-    "storage.sqlite": {"kernel", "collection.ports", "storage.sqlite"},
     "reports.tables": {"kernel", "figures", "reports.tables"},
     "reports.citations": {"kernel", "reports.tables", "reports.citations"},
     "collection.ports": {"kernel", "collection.ports"},
@@ -224,35 +223,35 @@ def test_the_name_list_reader_may_not_name_use_case_modules_either():
 
 def test_every_import_form_is_seen():
     source = """
-import solidus.storage.sqlite.sqlite_store
+import solidus.storage.postgres.company_store
 import json
 from solidus import app
 from solidus.collection.ports.facade import SecSource
 from . import sibling
 from .sibling import helper
 from ..fetch import sec_source
-from ..storage.sqlite.sqlite_store import SqliteStore
+from ..storage.postgres.company_store import PostgresStore
 
 
 def late():
     from ..figures.annual import fiscal_year_of
 """
     assert sorted(_imports(source, "solidus.collection.usecases")) == sorted([
-        ("solidus.storage.sqlite.sqlite_store", ()),
+        ("solidus.storage.postgres.company_store", ()),
         ("solidus.app", ()),
         ("solidus.collection.ports.facade", ("SecSource",)),
         ("solidus.collection.usecases.sibling", ()),
         ("solidus.collection.usecases.sibling", ("helper",)),
         ("solidus.collection.fetch", ("sec_source",)),
-        ("solidus.collection.storage.sqlite.sqlite_store", ("SqliteStore",)),
+        ("solidus.collection.storage.postgres.company_store", ("PostgresStore",)),
         ("solidus.collection.figures.annual", ("fiscal_year_of",)),
     ])
 
 
 def test_a_relative_import_in_a_sub_package_resolves_to_its_leaf():
-    source = "from ...storage import sqlite_store\nfrom ...kernel.records import Period\n"
+    source = "from ...storage import company_store\nfrom ...kernel.records import Period\n"
     assert _imports(source, "solidus.interfaces.http") == [
-        ("solidus.storage", ("sqlite_store",)),
+        ("solidus.storage", ("company_store",)),
         ("solidus.kernel.records", ("Period",)),
     ]
 
@@ -276,7 +275,6 @@ def test_nothing_the_service_runs_names_a_subject():
     assert [str(path.relative_to(PACKAGE)) for path in files if "subject" in path.read_text().lower()] == []
 
 
-FACADELESS_LEAVES = {"storage.sqlite"}
 EXEMPT_IMPORTERS = {"app"}
 LEAF_RULE_ROOTS = (PACKAGE, Path(__file__).parents[2])
 CODE_SUFFIXES = {".py", ".sql"}
@@ -314,7 +312,6 @@ def _facade_breaks(source: str, importer_package: str) -> list[str]:
         module
         for module, _ in _imports(source, importer_package)
         if _leaf(module) != importer
-        and _leaf(module) not in FACADELESS_LEAVES
         and module != f"solidus.{_leaf(module)}.facade"
     ]
 
