@@ -3,11 +3,20 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from research_data.reports.tables.catalogue import TABLE_NAMES, ReportData, UnknownReportTable, build_table
-from research_data.reports.tables.company import CompanyData
-from research_data.domain.records import (
-    BreakdownFigure, FiledRow, InsiderTransaction, LineItemValue, MetricValue, Period, ProjectionAssumptions,
-    ProjectionBase, ProjectionCase, ProjectionYear,
+from solidus.kernel.facade import TABLE_NAMES
+from solidus.kernel.facade import CompanyData, ReportData
+from solidus.reports.tables.catalogue import build_table, UnknownReportTable
+from solidus.kernel.records import (
+    BreakdownFigure,
+    FiledRow,
+    InsiderTransaction,
+    LineItemValue,
+    MetricValue,
+    Period,
+    ProjectionAssumptions,
+    ProjectionBase,
+    ProjectionCase,
+    ProjectionYear,
 )
 
 MILLION = 1_000_000.0
@@ -32,7 +41,7 @@ def projection(name):
 
 def report_data():
     return ReportData(
-        subject=company("NKE"),
+        company=company("NKE"),
         peers=[company("LULU")],
         presented={statement: [FiledRow(statement, 1, 1, "us-gaap:Line", "Line", False, period, MILLION, False, "USD")]
                    for statement, period in STATEMENTS.items()},

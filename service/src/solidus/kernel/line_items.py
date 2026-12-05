@@ -1,0 +1,187 @@
+from dataclasses import dataclass
+
+COVER_STATEMENT = "cover"
+DECLARABLE_STATEMENTS = ("income", "cash_flow")
+
+
+@dataclass(frozen=True)
+class LineItem:
+    name: str
+    statement: str
+    unit: str
+    defaults: tuple[str, ...]
+    label_patterns: tuple[str, ...] = ()
+    balance_side: str | None = None
+    notes_allowed: bool = False
+
+
+@dataclass(frozen=True)
+class Identity:
+    name: str
+    total: str
+    parts: tuple[tuple[int, str], ...]
+
+
+def _gaap(*names: str) -> tuple[str, ...]:
+    return tuple(f"us-gaap:{name}" for name in names)
+
+
+_LONG_TERM_DEBT = _gaap(
+    "LongTermDebtNoncurrent",
+    "LongTermDebtAndFinanceLeaseObligationsNoncurrent",
+    "ConvertibleDebtNoncurrent",
+    "DebtInstrumentFaceAmount",
+    # Last: some filers tag the fair-value column of the debt note with it, and a
+    # series mixing fair value and carrying value is not a debt series.
+    "LongTermDebt",
+)
+
+_RECEIVABLES = _gaap(
+    "AccountsReceivableNetCurrent",
+    "ReceivablesNetCurrent",
+    # Last: Netflix tags trade receivables here, but receivables held for sale must
+    # not be read as trade receivables when a better tag exists.
+    "TradeReceivablesHeldForSaleAmount",
+)
+
+_ITEMS = (
+    LineItem("revenue", "income", "USD", _gaap(
+        "Revenues",
+        "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "RevenueFromContractWithCustomerIncludingAssessedTax",
+        "SalesRevenueNet",
+        "Revenue",
+    )),
+    LineItem("net_income", "income", "USD", _gaap(
+        "NetIncomeLoss",
+        "ProfitLoss",
+        "NetIncomeLossAvailableToCommonStockholdersBasic",
+    )),
+    LineItem("gross_profit", "income", "USD", _gaap("GrossProfit")),
+    LineItem("cost_of_revenue", "income", "USD", _gaap(
+        "CostOfRevenue",
+        "CostOfGoodsAndServicesSold",
+        "CostOfServices",
+        "CostOfGoodsSold",
+    )),
+    LineItem(
+        "operating_income",
+        "income",
+        "USD",
+        _gaap("OperatingIncomeLoss"),
+        label_patterns=(
+            r"^(total )?operating (income|loss|income \(loss\))$",
+            r"^(income|loss|income \(loss\)) from operations$",
+        ),
+    ),
+    LineItem("cfo", "cash_flow", "USD", _gaap(
+        "NetCashProvidedByUsedInOperatingActivities",
+        "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+    )),
+    LineItem("capex", "cash_flow", "USD", _gaap(
+        "PaymentsToAcquirePropertyPlantAndEquipment",
+        "PaymentsToAcquireProductiveAssets",
+        "PaymentsForPropertyPlantAndEquipment",
+    )),
+    LineItem("cash", "balance", "USD", _gaap(
+        "CashAndCashEquivalentsAtCarryingValue",
+        "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+        "Cash",
+    ), balance_side="asset"),
+    LineItem("long_term_debt", "balance", "USD", _LONG_TERM_DEBT, balance_side="liability"),
+    LineItem("current_debt", "balance", "USD", _gaap(
+        "LongTermDebtCurrent",
+        "LongTermDebtAndFinanceLeaseObligationsCurrent",
+        "ConvertibleDebtCurrent",
+        "DebtCurrent",
+        "ShortTermBorrowings",
+        "NotesPayableCurrent",
+    ), balance_side="liability"),
+    LineItem("diluted_shares", "income", "shares", _gaap(
+        "WeightedAverageNumberOfDilutedSharesOutstanding",
+    ), notes_allowed=True),
+    LineItem("sbc", "cash_flow", "USD", _gaap(
+        "ShareBasedCompensation",
+        "AllocatedShareBasedCompensationExpense",
+    ), notes_allowed=True),
+    LineItem("buybacks", "cash_flow", "USD", _gaap(
+        "PaymentsForRepurchaseOfCommonStock",
+        "PaymentsForRepurchaseOfEquity",
+    )),
+    LineItem("dividends_paid", "cash_flow", "USD", _gaap(
+        "PaymentsOfDividends",
+        "PaymentsOfDividendsCommonStock",
+    )),
+    LineItem("depreciation_amortization", "cash_flow", "USD", _gaap(
+        "DepreciationDepletionAndAmortization",
+        "DepreciationAndAmortization",
+        "DepreciationAmortizationAndAccretionNet",
+        "Depreciation",
+    ), notes_allowed=True),
+    LineItem("interest_expense", "income", "USD", _gaap(
+        "InterestExpense",
+        "InterestExpenseNonoperating",
+        "InterestExpenseDebt",
+    ), notes_allowed=True),
+    LineItem("pretax_income", "income", "USD", _gaap(
+        "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+        "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+    )),
+    LineItem("income_tax_expense", "income", "USD", _gaap("IncomeTaxExpenseBenefit")),
+    LineItem("nonoperating_income", "income", "USD", _gaap(
+        "NonoperatingIncomeExpense",
+        "OtherNonoperatingIncomeExpense",
+    )),
+    LineItem("sales_marketing", "income", "USD", _gaap("SellingAndMarketingExpense"), notes_allowed=True),
+    LineItem("research_development", "income", "USD", _gaap("ResearchAndDevelopmentExpense"), notes_allowed=True),
+    LineItem("general_admin", "income", "USD", _gaap("GeneralAndAdministrativeExpense"), notes_allowed=True),
+    LineItem("selling_general_admin", "income", "USD", _gaap("SellingGeneralAndAdministrativeExpense")),
+    LineItem("total_assets", "balance", "USD", _gaap("Assets")),
+    LineItem("total_liabilities", "balance", "USD", _gaap("Liabilities")),
+    LineItem("book_equity", "balance", "USD", _gaap(
+        "StockholdersEquity",
+        "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+    ), balance_side="equity"),
+    LineItem("short_term_investments", "balance", "USD", _gaap(
+        "ShortTermInvestments",
+        "MarketableSecuritiesCurrent",
+        "AvailableForSaleSecuritiesDebtSecuritiesCurrent",
+        "DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent",
+        "AvailableForSaleSecuritiesCurrent",
+    ), balance_side="asset"),
+    LineItem("receivables", "balance", "USD", _RECEIVABLES, balance_side="asset"),
+    LineItem("accounts_payable", "balance", "USD", _gaap("AccountsPayableCurrent"), balance_side="liability"),
+    LineItem("deferred_revenue", "balance", "USD", _gaap(
+        "ContractWithCustomerLiabilityCurrent",
+        "DeferredRevenueCurrent",
+    ), balance_side="liability"),
+    LineItem("goodwill", "balance", "USD", _gaap("Goodwill"), balance_side="asset"),
+    LineItem("intangibles", "balance", "USD", _gaap("IntangibleAssetsNetExcludingGoodwill"), balance_side="asset"),
+    LineItem("acquisitions", "cash_flow", "USD", _gaap("PaymentsToAcquireBusinessesNetOfCashAcquired")),
+    LineItem("debt_issued", "cash_flow", "USD", _gaap(
+        "ProceedsFromIssuanceOfLongTermDebt",
+        "ProceedsFromIssuanceOfDebt",
+    )),
+    LineItem("debt_repaid", "cash_flow", "USD", _gaap(
+        "RepaymentsOfLongTermDebt",
+        "RepaymentsOfDebt",
+    )),
+    LineItem("shares_outstanding", "cover", "shares", ("dei:EntityCommonStockSharesOutstanding",)),
+    LineItem("inventory", "balance", "USD", _gaap("InventoryNet"), balance_side="asset"),
+    LineItem("ppe_net", "balance", "USD", _gaap("PropertyPlantAndEquipmentNet"), balance_side="asset"),
+    LineItem("operating_lease_assets", "balance", "USD", _gaap("OperatingLeaseRightOfUseAsset"), balance_side="asset"),
+    LineItem("total_current_assets", "balance", "USD", _gaap("AssetsCurrent")),
+    LineItem("total_current_liabilities", "balance", "USD", _gaap("LiabilitiesCurrent")),
+    LineItem("total_liabilities_and_equity", "balance", "USD", _gaap("LiabilitiesAndStockholdersEquity")),
+    LineItem("other_assets", "balance", "USD", (), balance_side="asset"),
+    LineItem("other_liabilities", "balance", "USD", (), balance_side="liability"),
+    LineItem("other_equity", "balance", "USD", (), balance_side="equity"),
+)
+
+REGISTRY: dict[str, LineItem] = {item.name: item for item in _ITEMS}
+
+IDENTITIES: tuple[Identity, ...] = (
+    Identity("income_bridge", "pretax_income", ((1, "operating_income"), (1, "nonoperating_income"))),
+    Identity("gross_profit_bridge", "gross_profit", ((1, "revenue"), (-1, "cost_of_revenue"))),
+    Identity("balance_sheet_foots", "total_assets", ((1, "total_liabilities_and_equity"),)),
+)

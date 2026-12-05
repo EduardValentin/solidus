@@ -1,0 +1,396 @@
+import asyncio
+import re
+from pathlib import Path
+
+import pytest
+from mcp import Client
+
+from solidus.kernel.facade import TABLE_NAMES
+from solidus.interfaces.mcp.server import build_server
+from solidus.collection.usecases.service import ContextOperations
+
+RETIRED_WITH_THE_GIT_FLOW = {"place_tables", "check_report", "update_index"}
+REPO = Path(__file__).parents[4]
+SKILLS = REPO / ".agents" / "skills"
+AGENTS = REPO / ".claude" / "agents"
+RESEARCH_SKILL = SKILLS / "stock-research"
+VERDICT_SKILL = SKILLS / "stock-verdict"
+SKILL_FOLDERS = (RESEARCH_SKILL, VERDICT_SKILL)
+WORD_LIMIT = 600
+TOOL_PREFIX = "mcp__research-data__"
+RESEARCH_AGENTS = {"data-collector", "business-analyst", "management-analyst", "financial-analyst", "competitor-analyst",
+                   "call-analyst", "call-trend-analyst", "prose-reviewer", "fact-checker", "question-consolidator"}
+VERDICT_AGENTS = {"projection-analyst", "verdict-analyst", "prose-reviewer", "fact-checker"}
+AGENT_NAMES = RESEARCH_AGENTS | VERDICT_AGENTS
+NEW_AGENTS = VERDICT_AGENTS - RESEARCH_AGENTS
+VERDICT_PRINCIPLES = (
+    "We focus on fundamentals, not on short-term events.",
+    "We do not gamble. We invest based on company fundamentals.",
+    "Company fundamentals are the only thing that matters in the investing decision.",
+    "The management team is as important as the fundamentals. A good company with a bad management team is uninvestable.",
+    "We make no assumptions from technicals or price. Assumptions and judgments rest on long-term fundamentals, "
+    "management competence and business facts.")
+EXCLUDED_BY_THE_ANTI_GOALS = ("position size", "sell trigger", "watch list", "buy zone", "margin of safety",
+                              "conviction", "consensus", "reverse DCF", "probability", "price target",
+                              "analyst estimate")
+ALLOWED_BUILT_IN_TOOLS = {"Read", "Write", "Edit", "Grep", "Glob", "WebSearch"}
+WEB_SEARCHERS = {"business-analyst", "management-analyst", "competitor-analyst", "call-analyst"}
+REMOVED = ("scripts/stock-research", "THESIS.md", "swor.md", "valuation.md", "market-expectations", "run_phase",
+           "skill-python", "financials.json", "verdict.json", "projections.json", "cross-call-themes",
+           "business-and-moat", "upsert_ticker", "update_index.py", "worker-return-contract")
+AGENT_LIKE_NAME = re.compile(r"\b[a-z]+(?:-[a-z]+)*-(?:analyst|collector|reviewer|checker|consolidator)\b")
+TABLE_MARKER = re.compile(r"<!--\s*table:\s*([a-z_]+)")
+TABLE_LISTING = re.compile(r"\bT:\s*`?([a-z_]+)")
+MARKDOWN_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
+REFERENCE_MENTION = re.compile(r"\breferences/[\w.-]+\.md\b")
+FULL_PATH_MENTION = re.compile(r"\.agents/skills/[\w./-]+\.md\b")
+RETURNED_LINE_NAME = re.compile(r"`([A-Z][\w ]*:)`")
+VERDICT_READERS = (VERDICT_SKILL / "SKILL.md", VERDICT_SKILL / "references" / "settling-assumptions.md")
+VERDICT_WRITERS = ("projection-analyst", "verdict-analyst")
+
+
+def front_matter(path) -> dict:
+    lines = Path(path).read_text().splitlines()
+    if not lines or lines[0].strip() != "---":
+        return {}
+    block = []
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        block.append(line)
+    else:
+        return {}
+    fields, current = {}, None
+    for line in block:
+        item = re.match(r"\s*-\s+(.*)", line)
+        if item and current is not None:
+            fields.setdefault(current, []).append(unquoted(item.group(1)))
+            continue
+        field = re.match(r"([\w-]+):\s*(.*)", line)
+        if field:
+            current = field.group(1)
+            if field.group(2):
+                fields[current] = unquoted(field.group(2))
+    return fields
+
+
+def unquoted(value: str) -> str:
+    value = value.strip()
+    return value[1:-1] if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'" else value
+
+
+def words(path) -> int:
+    return len(Path(path).read_text().split())
+
+
+def tools_of(path) -> list[str]:
+    tools = front_matter(path).get("tools", [])
+    if isinstance(tools, str):
+        tools = tools.strip().removeprefix("[").removesuffix("]").split(",")
+    return [tool.strip() for tool in tools if tool.strip()]
+
+
+def markdown_files(*roots) -> list[Path]:
+    return sorted(path for root in roots if root.exists() for path in root.rglob("*.md"))
+
+
+def agent_files(directory=AGENTS) -> list[Path]:
+    return sorted(directory.glob("*.md")) if directory.exists() else []
+
+
+def disallowed_tools(directory, offered) -> list[str]:
+    allowed = ALLOWED_BUILT_IN_TOOLS | {TOOL_PREFIX + name for name in offered}
+    return [f"{path.name} lists {tool}" for path in agent_files(directory)
+            for tool in tools_of(path) if tool not in allowed]
+
+
+def dispatching_agents(directory) -> list[str]:
+    return [path.name for path in agent_files(directory) if "Agent" in tools_of(path)]
+
+
+def web_searchers_outside_the_list(directory) -> list[str]:
+    return [path.name for path in agent_files(directory)
+            if "WebSearch" in tools_of(path) and path.stem not in WEB_SEARCHERS]
+
+
+def web_fetchers(directory) -> list[str]:
+    return [path.name for path in agent_files(directory) if "WebFetch" in tools_of(path)]
+
+
+def reference_files() -> list[Path]:
+    return markdown_files(*(skill / "references" for skill in SKILL_FOLDERS))
+
+
+def folders_a_pointer_may_resolve_in(path: Path) -> list[Path]:
+    own = [skill for skill in SKILL_FOLDERS if skill in path.parents]
+    return [path.parent, *(own or SKILL_FOLDERS), REPO]
+
+
+def pointers_of(text: str) -> set[str]:
+    return (set(MARKDOWN_LINK.findall(text)) | set(FULL_PATH_MENTION.findall(text))
+            | set(REFERENCE_MENTION.findall(FULL_PATH_MENTION.sub("", text))))
+
+
+def collapsed(text: str) -> str:
+    return " ".join(text.split())
+
+
+def anti_goal_words_in(path: Path) -> list[str]:
+    text = path.read_text().lower()
+    return [word for word in EXCLUDED_BY_THE_ANTI_GOALS if word.lower() in text]
+
+
+def verdict_files(agents_directory=AGENTS) -> list[Path]:
+    new_agents = [agents_directory / f"{name}.md" for name in sorted(NEW_AGENTS)]
+    return [*markdown_files(VERDICT_SKILL), *(path for path in new_agents if path.exists())]
+
+
+def section_of(path: Path, heading: str) -> str:
+    match = re.search(rf"^## {re.escape(heading)}\n(.*?)(?=^## |\Z)", path.read_text(), re.M | re.S)
+    return match.group(1) if match else ""
+
+
+def names_in(text: str, name: str) -> bool:
+    return re.search(rf"(?<!\w){re.escape(name)}", text) is not None
+
+
+def lines_read_but_not_returned(readers, agent_paths) -> list[str]:
+    returned = "\n".join(section_of(path, "Return") for path in agent_paths)
+    read = {name for path in readers for name in RETURNED_LINE_NAME.findall(path.read_text())}
+    return sorted(name for name in read if not names_in(returned, name))
+
+
+def relative(path: Path) -> str:
+    return str(path.relative_to(REPO))
+
+
+def service_tool_names(context) -> set[str]:
+    async def listing():
+        async with Client(build_server(ContextOperations(context))) as client:
+            return {tool.name for tool in (await client.list_tools()).tools}
+    return asyncio.run(listing())
+
+
+def test_front_matter_reads_scalars_and_flat_lists(tmp_path):
+    sample = tmp_path / "sample.md"
+    sample.write_text(
+        '---\nname: data-collector\ndescription: "Collects: filings"\ntools:\n  - Read\n  - Write\n---\nbody\n---\n')
+    assert front_matter(sample) == {"name": "data-collector", "description": "Collects: filings",
+                                    "tools": ["Read", "Write"]}
+    assert tools_of(sample) == ["Read", "Write"]
+    sample.write_text("---\nname: x\ntools: Read, Write, mcp__research-data__read_data\n---\n")
+    assert tools_of(sample) == ["Read", "Write", "mcp__research-data__read_data"]
+    sample.write_text("no front matter\n")
+    assert front_matter(sample) == {}
+
+
+def test_every_skill_agent_and_reference_file_is_at_most_600_words():
+    too_long = {relative(path): words(path) for path in markdown_files(SKILLS, AGENTS) if words(path) > WORD_LIMIT}
+    assert not too_long, f"files over {WORD_LIMIT} words: {too_long}"
+
+
+def test_the_twelve_agents_exist_and_are_named_after_their_files():
+    present = {path.stem for path in agent_files()}
+    problems = [f".claude/agents/{name}.md is missing" for name in sorted(AGENT_NAMES - present)]
+    problems += [f"{relative(path)} is not one of the twelve agents" for path in agent_files()
+                 if path.stem not in AGENT_NAMES]
+    for path in agent_files():
+        fields = front_matter(path)
+        if fields.get("name") != path.stem:
+            problems.append(f"{relative(path)} has name {fields.get('name')!r}, not {path.stem!r}")
+        if not fields.get("description"):
+            problems.append(f"{relative(path)} has no description")
+        if not tools_of(path):
+            problems.append(f"{relative(path)} lists no tools")
+    assert not problems, "; ".join(problems)
+
+
+def test_every_service_tool_an_agent_lists_exists(context_mini):
+    problems = disallowed_tools(AGENTS, service_tool_names(context_mini) | RETIRED_WITH_THE_GIT_FLOW)
+    assert not problems, f"tools an agent may not hold: {problems}"
+
+
+def test_the_retired_tools_are_no_longer_offered(context_mini):
+    assert not RETIRED_WITH_THE_GIT_FLOW & service_tool_names(context_mini)
+
+
+def test_no_agent_can_dispatch_another_agent():
+    dispatchers = dispatching_agents(AGENTS)
+    assert not dispatchers, f"agents that list the Agent tool: {dispatchers}"
+
+
+def test_only_the_named_agents_may_search_the_web():
+    searchers, fetchers = web_searchers_outside_the_list(AGENTS), web_fetchers(AGENTS)
+    assert not searchers, f"agents that may not list WebSearch: {searchers}"
+    assert not fetchers, f"agents that may not list WebFetch: {fetchers}"
+
+
+def test_every_table_a_reference_file_names_can_be_built():
+    unknown = {}
+    for path in reference_files():
+        text = path.read_text()
+        names = set(TABLE_MARKER.findall(text)) | set(TABLE_LISTING.findall(text))
+        missing = sorted(names - set(TABLE_NAMES))
+        if missing:
+            unknown[relative(path)] = missing
+    assert not unknown, f"tables the service does not build: {unknown}"
+
+
+def test_every_file_the_skill_or_an_agent_points_to_exists():
+    broken = {}
+    for path in markdown_files(SKILLS, AGENTS):
+        text = path.read_text()
+        folders = folders_a_pointer_may_resolve_in(path)
+        missing = sorted(target for target in pointers_of(text)
+                         if not any((folder / target).exists() for folder in folders))
+        if missing:
+            broken[relative(path)] = missing
+    assert not broken, f"files that do not exist: {broken}"
+
+
+def test_every_agent_a_reference_file_names_belongs_to_its_skill():
+    unknown = {}
+    for skill, agents in ((RESEARCH_SKILL, RESEARCH_AGENTS), (VERDICT_SKILL, VERDICT_AGENTS)):
+        for path in markdown_files(skill / "references"):
+            named = set(AGENT_LIKE_NAME.findall(path.read_text())) - agents
+            if named:
+                unknown[relative(path)] = sorted(named)
+    assert not unknown, f"agents that do not exist: {unknown}"
+
+
+def test_every_agent_a_skill_dispatches_exists():
+    research, verdict = RESEARCH_SKILL / "SKILL.md", VERDICT_SKILL / "SKILL.md"
+    problems = []
+    for skill, allowed, required in ((research, RESEARCH_AGENTS, RESEARCH_AGENTS), (verdict, VERDICT_AGENTS, NEW_AGENTS)):
+        if not skill.exists():
+            problems.append(f"{relative(skill)} is missing")
+            continue
+        named = set(AGENT_LIKE_NAME.findall(skill.read_text()))
+        if required - named:
+            problems.append(f"{relative(skill)} does not name {sorted(required - named)}")
+        if named - allowed:
+            problems.append(f"{relative(skill)} names unknown {sorted(named - allowed)}")
+    assert not problems, "; ".join(problems)
+
+
+def test_the_verdict_skill_opens_with_the_owners_principles():
+    skill = VERDICT_SKILL / "SKILL.md"
+    assert skill.exists(), f"{relative(skill)} is missing"
+    text = collapsed(skill.read_text())
+    absent = [sentence for sentence in VERDICT_PRINCIPLES if sentence not in text]
+    assert not absent, f"{relative(skill)} lacks the principles: {absent}"
+
+
+def test_no_verdict_file_names_what_the_anti_goals_exclude():
+    found = {relative(path): anti_goal_words_in(path) for path in verdict_files() if anti_goal_words_in(path)}
+    assert not found, f"words the anti-goals exclude: {found}"
+
+
+def test_the_anti_goal_check_catches_a_word_whatever_its_case(tmp_path):
+    sample = tmp_path / "sample.md"
+    sample.write_text("A Margin of Safety and a clean line.\n")
+    assert anti_goal_words_in(sample) == ["margin of safety"]
+    sample.write_text("A clean line.\n")
+    assert anti_goal_words_in(sample) == []
+
+
+def test_the_anti_goal_check_reads_an_existing_new_agent_file(tmp_path):
+    write_agent(tmp_path, "verdict-analyst", "Read")
+    (tmp_path / "verdict-analyst.md").write_text("---\nname: verdict-analyst\n---\nHigh conviction.\n")
+    files = verdict_files(tmp_path)
+    assert tmp_path / "verdict-analyst.md" in files
+    assert tmp_path / "projection-analyst.md" not in files
+    assert [anti_goal_words_in(path) for path in files if path.parent == tmp_path] == [["conviction"]]
+
+
+def test_every_line_the_verdict_skill_reads_from_an_agent_is_one_it_returns():
+    writers = [AGENTS / f"{name}.md" for name in VERDICT_WRITERS]
+    missing = lines_read_but_not_returned(VERDICT_READERS, writers)
+    assert not missing, f"lines the verdict skill reads that no analyst returns: {missing}"
+    handed = section_of(AGENTS / "projection-analyst.md", "What you are handed")
+    assert names_in(handed, "`Settled:`") and names_in(handed, "`Settled: as stored`"), \
+        "projection-analyst.md does not say what it does with the Settled: lines it is handed"
+
+
+def test_a_line_read_but_not_returned_is_reported(tmp_path):
+    reader, agent = tmp_path / "SKILL.md", tmp_path / "agent.md"
+    reader.write_text("Print the `Lens:` and `Verdict:` lines, and `lowercase:` is no line.\n")
+    agent.write_text("## Return\n\n    Lens: <lens>\n\n## Never\n\n- Never return `Verdict:`.\n")
+    assert lines_read_but_not_returned([reader], [agent]) == ["Verdict:"]
+    agent.write_text("## Return\n\n    Lens: <lens>\n    Verdict: <verdict>\n")
+    assert lines_read_but_not_returned([reader], [agent]) == []
+
+
+def test_a_pointer_may_cross_to_the_other_skill_only_by_its_full_path(tmp_path):
+    text = "See references/review.md and .agents/skills/stock-research/references/review.md and [x](a/b.md)."
+    assert pointers_of(text) == {"references/review.md", ".agents/skills/stock-research/references/review.md", "a/b.md"}
+    verdict_file = VERDICT_SKILL / "SKILL.md"
+    assert folders_a_pointer_may_resolve_in(verdict_file) == [VERDICT_SKILL, VERDICT_SKILL, REPO]
+    assert RESEARCH_SKILL not in folders_a_pointer_may_resolve_in(verdict_file)
+    assert RESEARCH_SKILL in folders_a_pointer_may_resolve_in(AGENTS / "x.md")
+
+
+def test_the_claude_skill_links_resolve():
+    broken = []
+    for skill in sorted(path for path in SKILLS.iterdir() if path.is_dir()):
+        link = REPO / ".claude" / "skills" / skill.name
+        if not link.is_symlink() or link.resolve() != skill.resolve():
+            broken.append(relative(link))
+    assert not broken, f"links that are not symlinks to their skill: {broken}"
+
+
+def test_nothing_refers_to_what_was_removed():
+    found = {}
+    for path in markdown_files(SKILLS, AGENTS):
+        text = path.read_text()
+        present = [name for name in REMOVED if name in text]
+        if present:
+            found[relative(path)] = present
+    assert not found, f"references to removed names: {found}"
+
+
+OFFERED = {"read_data", "collect_company"}
+
+
+def write_agent(directory, name, tools):
+    directory.mkdir(exist_ok=True)
+    (directory / f"{name}.md").write_text(f"---\nname: {name}\ndescription: test\ntools: {tools}\n---\nbody\n")
+
+
+def test_front_matter_reads_a_flow_style_list(tmp_path):
+    write_agent(tmp_path, "x", "[Read, Agent]")
+    assert tools_of(tmp_path / "x.md") == ["Read", "Agent"]
+
+
+@pytest.mark.parametrize("entry", [
+    "mcp__research-data__nope", "mcp__research_data__read_data", "mcp__research-data", "mcp__research-data__*",
+    "Agent", "Agent(x)", "Task", "WebFetch", "Bash"])
+def test_the_allow_list_reports_every_entry_that_is_not_allowed(tmp_path, entry):
+    write_agent(tmp_path, "data-collector", f"Read, {entry}")
+    problems = disallowed_tools(tmp_path, OFFERED)
+    assert len(problems) == 1 and "data-collector.md" in problems[0] and entry in problems[0]
+
+
+def test_a_flow_style_list_cannot_hide_an_entry(tmp_path):
+    write_agent(tmp_path, "data-collector", "[Read, Agent]")
+    assert dispatching_agents(tmp_path) == ["data-collector.md"]
+    assert len(disallowed_tools(tmp_path, OFFERED)) == 1
+
+
+def test_a_fifth_agent_with_web_search_is_reported(tmp_path):
+    write_agent(tmp_path, "fact-checker", "Read, WebSearch")
+    write_agent(tmp_path, "call-analyst", "Read, WebSearch")
+    assert web_searchers_outside_the_list(tmp_path) == ["fact-checker.md"]
+
+
+def test_web_fetch_is_reported_for_every_agent(tmp_path):
+    write_agent(tmp_path, "call-analyst", "[Read, WebFetch]")
+    assert web_fetchers(tmp_path) == ["call-analyst.md"]
+
+
+def test_a_correct_agent_file_passes_all_three_guards(tmp_path):
+    write_agent(tmp_path, "call-analyst", "Read, Write, Edit, Grep, Glob, WebSearch, mcp__research-data__read_data")
+    assert disallowed_tools(tmp_path, OFFERED) == []
+    assert dispatching_agents(tmp_path) == []
+    assert web_searchers_outside_the_list(tmp_path) == []
+    assert web_fetchers(tmp_path) == []

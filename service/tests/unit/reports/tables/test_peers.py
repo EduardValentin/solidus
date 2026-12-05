@@ -1,8 +1,8 @@
 from datetime import date
 
-from research_data.reports.tables.company import CompanyData
-from research_data.reports.tables.peers import paired_fiscal_year, peer_growth, peer_margins, peer_returns
-from research_data.domain.records import LineItemValue, MetricValue
+from solidus.kernel.facade import CompanyData
+from solidus.reports.tables.peers import paired_fiscal_year, peer_growth, peer_margins, peer_returns
+from solidus.kernel.records import LineItemValue, MetricValue
 
 MILLION = 1_000_000.0
 

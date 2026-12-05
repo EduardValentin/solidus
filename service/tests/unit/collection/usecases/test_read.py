@@ -1,0 +1,144 @@
+import pytest
+
+from solidus.kernel.records import LineItemMapping
+from solidus.collection.ports.errors import UnknownColumn, UnknownTable
+from solidus.collection.ports.company_store import READABLE_TABLES
+from solidus.collection.usecases.collect_company import collect_company
+from solidus.collection.usecases.read import read_data, read_statement_as_filed
+from solidus.collection.usecases.derivation import save_mapping
+
+
+def test_statement_as_filed_shows_what_is_unassigned(collected_mini):
+    rows = read_statement_as_filed(collected_mini, ticker="MINI", statement="balance", fiscal_year=2025)
+    bills = next(r for r in rows if r["concept"] == "mini:TreasuryBillsCurrent")
+    assert bills == {**bills, "label": "Treasury bills", "value": 200.0, "assigned_to": None}
+
+
+def test_statement_as_filed_lists_the_years_rows_in_presentation_order(collected_mini):
+    rows = read_statement_as_filed(collected_mini, ticker="mini", statement="income", fiscal_year=2025)
+    assert [r["position"] for r in rows] == sorted(r["position"] for r in rows)
+    revenue = rows[0]
+    assert revenue == {"position": revenue["position"], "depth": revenue["depth"], "label": revenue["label"],
+                       "concept": "us-gaap:Revenues", "is_total": False, "negated": False, "value": 1000.0,
+                       "unit": "USD", "assigned_to": "revenue"}
+    assert {r["concept"]: r["assigned_to"] for r in rows}["us-gaap:InterestIncomeExpenseNonoperatingNet"] is None
+
+
+def test_a_line_under_a_claimed_total_is_assigned_through_its_ancestor(collected_mini):
+    save_mapping(collected_mini.store(), "MINI", LineItemMapping(
+        "other_assets", "us-gaap:AssetsCurrent", None, None, "agent"))
+    collect_company(collected_mini, ticker="MINI")
+    rows = read_statement_as_filed(collected_mini, ticker="MINI", statement="balance", fiscal_year=2025)
+    assigned = {r["concept"]: r["assigned_to"] for r in rows}
+    assert assigned["mini:TreasuryBillsCurrent"] == "other_assets"
+    assert assigned["us-gaap:CashAndCashEquivalentsAtCarryingValue"] == "cash"
+
+
+def test_statement_as_filed_of_an_uncollected_company_is_empty_and_stores_nothing(context_mini):
+    assert read_statement_as_filed(context_mini, ticker="MINI", statement="income",
+                                   fiscal_year=2025) == []
+    assert context_mini.read_store().companies() == []
+
+
+def test_an_unknown_statement_is_rejected(collected_mini):
+    with pytest.raises(ValueError):
+        read_statement_as_filed(collected_mini, ticker="MINI", statement="equity", fiscal_year=2025)
+
+
+def test_read_data_passes_filters_through_and_uppercases_names(collected_mini):
+    [row] = read_data(collected_mini, table="income_statement", ticker="mini",
+                      filters={"line_item": "revenue", "fiscal_year": 2025})
+    assert row["value"] == 1000.0 and row["ticker"] == "MINI"
+
+
+def test_read_data_before_anything_is_collected_is_empty(context_mini):
+    assert read_data(context_mini, table="income_statement") == []
+
+
+@pytest.mark.parametrize("table, filters, error", [
+    ("nope", {}, UnknownTable),
+    ("income_statement", {"colour": "red"}, UnknownColumn),
+])
+def test_read_data_rejects_an_unknown_table_or_column(collected_mini, table, filters, error):
+    with pytest.raises(error):
+        read_data(collected_mini, table=table, filters=filters)
+
+
+def test_a_ticker_filter_is_an_ordinary_column_filter(collected_mini):
+    rows = read_data(collected_mini, table="companies", filters={"ticker": "MINI"})
+    assert [row["ticker"] for row in rows] == ["MINI"]
+    assert read_data(collected_mini, table="companies", ticker="MINI",
+                     filters={"ticker": "OTHER"}) == []
+
+
+def test_an_unknown_table_is_named_with_the_tables_to_use(context_mini):
+    with pytest.raises(UnknownTable, match="nope is not a table; use one of companies, "):
+        read_data(context_mini, table="nope")
+
+
+def test_a_line_item_of_another_statement_does_not_assign_a_row(collected_mini):
+    save_mapping(collected_mini.store(), "MINI", LineItemMapping(
+        "interest_expense", "mini:TreasuryBillsCurrent", None, None, "agent"))
+    collect_company(collected_mini, ticker="MINI")
+    rows = read_statement_as_filed(collected_mini, ticker="MINI", statement="balance", fiscal_year=2025)
+    assert next(r for r in rows if r["concept"] == "mini:TreasuryBillsCurrent")["assigned_to"] is None
+
+
+
+LINE_ITEM_VALUE_COLUMNS = ("ticker", "line_item", "statement", "period_type", "fiscal_year", "fiscal_quarter",
+                           "period_end", "value", "status", "expression", "detail")
+STATEMENT_ORDER = ("ticker", "fiscal_year", "line_item")
+
+
+def test_the_readable_tables_and_their_columns_are_pinned():
+    assert list(READABLE_TABLES) == [
+        "companies", "peer_links", "income_statement", "balance_sheet", "cash_flow", "quarters", "metrics",
+        "segments", "filed_statement", "mappings", "declarations", "breakdowns", "breakdown_figures", "checks",
+        "insider_transactions", "documents", "text_figures", "price", "filings", "facts", "splits", "projections",
+        "projection_years"]
+    assert {name: (table.columns, table.order) for name, table in READABLE_TABLES.items()} == {
+        "companies": (("ticker", "cik", "name", "fiscal_year_end", "collected_at", "favourite", "loaded_at",
+                       "refreshed_at"), ("ticker",)),
+        "peer_links": (("ticker", "peer"), ("ticker", "peer")),
+        "income_statement": (LINE_ITEM_VALUE_COLUMNS, STATEMENT_ORDER),
+        "balance_sheet": (LINE_ITEM_VALUE_COLUMNS, STATEMENT_ORDER),
+        "cash_flow": (LINE_ITEM_VALUE_COLUMNS, STATEMENT_ORDER),
+        "quarters": (LINE_ITEM_VALUE_COLUMNS, ("ticker", "fiscal_year", "fiscal_quarter", "period_type", "line_item")),
+        "metrics": (("ticker", "metric", "period_type", "fiscal_year", "fiscal_quarter", "value", "inputs",
+                     "inputs_not_reported"), ("ticker", "fiscal_year", "fiscal_quarter", "period_type", "metric")),
+        "segments": (("ticker", "accession", "concept", "concept_label", "dimensions", "member_labels",
+                      "period_start", "period_end", "value"), ("ticker", "accession", "concept")),
+        "filed_statement": (("ticker", "fiscal_year", "accession", "statement", "position", "depth", "concept",
+                             "label", "is_total", "period_start", "period_end", "value", "negated", "unit"),
+                            ("ticker", "accession", "statement", "position", "period_end")),
+        "mappings": (("ticker", "line_item", "expression", "fiscal_year_from", "fiscal_year_to", "origin"),
+                     ("ticker",)),
+        "declarations": (("ticker", "line_item", "fiscal_year_from", "fiscal_year_to"),
+                         ("ticker", "line_item", "fiscal_year_from", "fiscal_year_to")),
+        "breakdowns": (("ticker", "name", "line_item", "members", "fiscal_year_from", "fiscal_year_to"),
+                       ("ticker",)),
+        "breakdown_figures": (("ticker", "breakdown", "member", "position", "fiscal_year", "period_end", "value",
+                               "share_pct", "growth_pct"), ("ticker", "breakdown", "fiscal_year", "position")),
+        "checks": (("ticker", "name", "fiscal_year", "status", "detail"), ("ticker", "name", "fiscal_year")),
+        "insider_transactions": (("ticker", "accession", "form", "insider", "role", "date", "code", "direction",
+                                  "shares", "price", "open_market"),
+                                 ("ticker", "date", "insider", "code", "shares", "accession", "price")),
+        "documents": (("ticker", "kind", "accession", "period_end", "path", "url", "saved_at"), ("ticker", "path")),
+        "text_figures": (("ticker", "name", "period", "value", "unit", "document", "passage", "passage_sha256",
+                          "source_url", "saved_at"), ("ticker", "name", "period")),
+        "price": (("ticker", "as_of", "close", "source"), ("ticker",)),
+        "filings": (("ticker", "accession", "form", "filed", "period_end", "primary_document", "items"),
+                    ("ticker", "filed", "accession")),
+        "facts": (("ticker", "concept", "unit", "period_start", "period_end", "value", "accession", "form", "filed"),
+                  ("ticker", "concept", "period_end", "filed", "period_start", "unit", "accession", "value")),
+        "splits": (("ticker", "date", "ratio"), ("ticker", "date")),
+        "projections": (("ticker", "scenario", "stage", "revenue_growth_pct_year1", "revenue_growth_pct_year5",
+                         "net_margin_pct_year1", "net_margin_pct_year5", "fcf_margin_pct_year1",
+                         "fcf_margin_pct_year5", "share_count_change_pct", "dividend_per_share_year1",
+                         "dividend_growth_pct", "pe_year5", "base_fiscal_year", "price", "price_as_of",
+                         "dividends_per_share_total", "share_price_year5", "yearly_return_pct", "computed_at"),
+                        ("ticker", "scenario")),
+        "projection_years": (("ticker", "scenario", "year_offset", "fiscal_year", "revenue", "diluted_shares",
+                              "revenue_growth_pct", "net_margin_pct", "net_income", "fcf_margin_pct", "fcf", "eps",
+                              "dividend_per_share"), ("ticker", "scenario", "year_offset")),
+    }

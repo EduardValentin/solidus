@@ -1,0 +1,1 @@
+TEN_COMPANIES = ("AAPL", "MSFT", "NKE", "NFLX", "AMZN", "AMD", "NOW", "CELH", "COST", "JNJ")

@@ -1,7 +1,7 @@
 from datetime import date
 
-from research_data.reports.tables.presented import statement_as_presented
-from research_data.domain.records import FiledRow, Period
+from solidus.reports.tables.presented import statement_as_presented
+from solidus.kernel.records import FiledRow, Period
 
 FISCAL_2026 = Period(date(2025, 6, 1), date(2026, 5, 31))
 FISCAL_2025 = Period(date(2024, 6, 1), date(2025, 5, 31))

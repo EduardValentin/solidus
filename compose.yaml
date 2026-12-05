@@ -1,11 +1,43 @@
 services:
-  research-data:
-    image: investing-research-data:local
+  migrate:
+    image: investing-research-platform:local
     build: ./service
-    volumes: [".:/workspace"]
+    command: ["migrate"]
     environment:
-      RESEARCH_WORKSPACE: /workspace
+      RESEARCH_DATABASE_URL: postgresql://research:research@postgres:5432/research
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  research-data:
+    image: investing-research-platform:local
+    build: ./service
+    volumes: ["./.raw:/data"]
+    environment:
+      RESEARCH_DATABASE_URL: postgresql://research:research@postgres:5432/research
+      RESEARCH_DOCUMENTS_DIR: /data/documents
+      RESEARCH_SEC_CACHE_DIR: /data/sec
       RESEARCH_API_HOST: 0.0.0.0
       SR_SEC_USER_AGENT: ${SR_SEC_USER_AGENT:?set SR_SEC_USER_AGENT in .env}
       SR_YEARS_OF_HISTORY: ${SR_YEARS_OF_HISTORY:-10}
     ports: ["127.0.0.1:8321:8321"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: research
+      POSTGRES_PASSWORD: research
+      POSTGRES_DB: research
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U research -d research"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+volumes:
+  postgres-data:

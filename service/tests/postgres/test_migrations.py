@@ -1,0 +1,76 @@
+from concurrent.futures import ThreadPoolExecutor, wait
+
+import pytest
+
+from solidus.app.__main__ import main
+from solidus.storage.postgres.connection import connect
+from solidus.storage.postgres.migrate import applied, migrate, migration_names, pending
+
+pytestmark = pytest.mark.postgres
+
+TABLES = {"company", "peer_link", "filing", "fact", "filed_row", "calculation_parent", "segment_figure", "mapping",
+          "not_reported_declaration", "breakdown", "breakdown_figure", "line_item_value", "metric_value",
+          "check_result", "insider_transaction", "document", "text_figure", "price", "split", "projection_case",
+          "projection_year", "schema_migrations"}
+VIEWS = {"income_statement", "balance_sheet", "cash_flow", "quarters"}
+
+
+@pytest.fixture
+def empty_database(database_url):
+    with connect(database_url) as opened:
+        opened.execute("DROP SCHEMA public CASCADE")
+        opened.execute("CREATE SCHEMA public")
+        yield opened
+        migrate(opened)
+
+
+def relations(connection, kind):
+    found = connection.execute(
+        "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = %s", (kind,))
+    return {name for (name,) in found}
+
+
+def test_an_empty_database_gets_every_table(empty_database):
+    assert migrate(empty_database) == migration_names() == ["0001_initial.sql"]
+    assert relations(empty_database, "BASE TABLE") == TABLES
+    assert relations(empty_database, "VIEW") == VIEWS
+    assert applied(empty_database) == migration_names()
+
+
+def test_applying_twice_changes_nothing(empty_database):
+    migrate(empty_database)
+    assert migrate(empty_database) == [] and pending(empty_database) == []
+    assert empty_database.execute("SELECT count(*) FROM schema_migrations").fetchall() == [(1,)]
+
+
+def test_two_migrations_started_together_apply_each_file_once(empty_database, database_url):
+    def run():
+        with connect(database_url) as opened:
+            return migrate(opened)
+
+    empty_database.execute("SELECT pg_advisory_lock(2, 0)")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        runs = [pool.submit(run), pool.submit(run)]
+        try:
+            finished, _ = wait(runs, timeout=0.5)
+            assert not finished
+        finally:
+            empty_database.execute("SELECT pg_advisory_unlock(2, 0)")
+        applied_by_each = sorted((each.result(timeout=30) for each in runs), key=len)
+    assert applied_by_each == [[], migration_names()]
+    assert empty_database.execute("SELECT name FROM schema_migrations").fetchall() == [(name,) for name in migration_names()]
+
+
+def test_a_company_has_the_platform_columns_and_no_role(connection):
+    found = connection.execute("SELECT column_name FROM information_schema.columns "
+                               "WHERE table_schema = 'public' AND table_name = 'company' ORDER BY ordinal_position")
+    assert [name for (name,) in found] == ["ticker", "cik", "name", "fiscal_year_end", "collected_at", "favourite",
+                                           "loaded_at", "refreshed_at"]
+
+
+def test_the_migrate_mode_applies_what_is_pending_and_says_so(empty_database, database_url, monkeypatch, capsys):
+    monkeypatch.setenv("RESEARCH_DATABASE_URL", database_url)
+    assert main(["migrate"]) == 0
+    assert capsys.readouterr().out.splitlines() == ["applied 0001_initial.sql"]
+    assert main(["migrate"]) == 0
+    assert capsys.readouterr().out.splitlines() == ["nothing to apply"]

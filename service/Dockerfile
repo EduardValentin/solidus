@@ -6,5 +6,5 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY src ./src
 RUN uv sync --frozen --no-dev
-ENTRYPOINT ["python", "-m", "research_data"]
+ENTRYPOINT ["python", "-m", "solidus.app"]
 CMD ["api"]

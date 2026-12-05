@@ -1,0 +1,88 @@
+import re
+from contextlib import closing
+
+from solidus.kernel.facade import InvalidTicker, MalformedPayload, ticker_symbol
+from solidus.sources.text.facade import html_to_text, pdf_to_text
+from solidus.collection.ports.facade import DatabaseBusy, WebPage, WebUnavailable
+from solidus.collection.usecases.context import documents_folder, ServiceContext
+
+WEB_KIND = "web"
+MINIMUM_WORDS = 50
+PLAIN_FILE_NAME = re.compile(r"[A-Za-z0-9.\-]+")
+PDF_TYPE = "application/pdf"
+PDF_SIGNATURE = b"%PDF"
+HTML_TYPES = frozenset({"text/html", "application/xhtml+xml"})
+PLAIN_TEXT_TYPE = "text/plain"
+DEFAULT_CHARSET = "utf-8"
+_TEXT_ARGUMENTS = ("ticker", "url", "name")
+
+
+class _Refused(Exception):
+    pass
+
+
+def save_web_document(context: ServiceContext, *, ticker: str, url: str, name: str) -> dict:
+    arguments = locals()
+    try:
+        _check_text(arguments)
+        ticker = ticker_symbol(ticker)
+        if PLAIN_FILE_NAME.fullmatch(name) is None:
+            raise _Refused("name must be a plain file name of letters, digits, dots and dashes")
+        if not context.has_collected(ticker):
+            raise _Refused(f"{ticker} has not been collected")
+        page = context.web.fetch(url)
+        text = _text_of(page)
+    except (InvalidTicker, WebUnavailable, _Refused, DatabaseBusy) as refusal:
+        return _refused(str(refusal))
+    words = len(text.split())
+    if words < MINIMUM_WORDS:
+        return _refused("the page holds almost no text")
+    stored_path = f"{documents_folder(ticker)}/{WEB_KIND}/{name}.md"
+    try:
+        with closing(context.store()) as store, store.transaction():
+            store.lock_company(ticker)
+            store.add_document(ticker, WEB_KIND, "", None, stored_path, url=page.url, saved_at=context.now())
+            context.files.save(stored_path, text)
+    except (DatabaseBusy, OSError) as error:
+        return _refused(str(error))
+    return {"saved": True, "reason": None, "path": stored_path, "words": words}
+
+
+def _refused(reason: str) -> dict:
+    return {"saved": False, "reason": reason, "path": None, "words": 0}
+
+
+def _check_text(arguments: dict) -> None:
+    for name in _TEXT_ARGUMENTS:
+        if not isinstance(arguments[name], str):
+            raise _Refused(f"{name} must be text")
+
+
+def _text_of(page: WebPage) -> str:
+    media_type, *parameters = (part.strip() for part in page.content_type.split(";"))
+    media_type = media_type.lower()
+    if media_type == PDF_TYPE or page.content.startswith(PDF_SIGNATURE):
+        try:
+            return pdf_to_text(page.content)
+        except MalformedPayload as error:
+            raise _Refused(str(error)) from None
+    if media_type in HTML_TYPES:
+        return html_to_text(page.content)
+    if media_type == PLAIN_TEXT_TYPE:
+        return "\n".join(_decoded(page.content, _charset(parameters)).splitlines())
+    raise _Refused("the page is not text or a PDF")
+
+
+def _charset(parameters: list[str]) -> str:
+    for parameter in parameters:
+        name, _, value = parameter.partition("=")
+        if name.strip().lower() == "charset" and value.strip(' "'):
+            return value.strip(' "')
+    return DEFAULT_CHARSET
+
+
+def _decoded(content: bytes, charset: str) -> str:
+    try:
+        return content.decode(charset, errors="replace")
+    except LookupError:
+        return content.decode(DEFAULT_CHARSET, errors="replace")

@@ -1,7 +1,7 @@
 from datetime import date
 
-from research_data.reports.tables.people import insider_transactions
-from research_data.domain.records import InsiderTransaction
+from solidus.reports.tables.people import insider_transactions
+from solidus.kernel.records import InsiderTransaction
 
 
 def trade(insider, day, direction, shares, price, open_market=True, role="Director"):

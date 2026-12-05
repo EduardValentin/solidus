@@ -1,10 +1,10 @@
 from datetime import date
 
-from research_data.aggregate.growth import growth_metrics
-from research_data.aggregate.metrics import ROUTES_BY_PERIOD_TYPE, compute_metrics
-from research_data.reports.tables.names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS
-from research_data.domain.line_items import REGISTRY
-from research_data.domain.records import LineItemValue
+from solidus.figures.growth import growth_metrics
+from solidus.figures.metrics import compute_metrics, ROUTES_BY_PERIOD_TYPE
+from solidus.reports.tables.names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS
+from solidus.kernel.line_items import REGISTRY
+from solidus.kernel.records import LineItemValue
 
 
 def test_every_line_item_and_metric_has_a_plain_name():

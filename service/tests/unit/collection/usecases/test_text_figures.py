@@ -1,0 +1,216 @@
+import hashlib
+from contextlib import closing
+from dataclasses import replace
+from datetime import UTC, datetime
+
+import pytest
+
+from solidus.kernel.records import Company
+from solidus.storage.files.workspace import DiskWorkspaceFiles
+from solidus.collection.usecases import text_figures
+from solidus.collection.usecases.text_figures import record_text_figure
+
+DOCUMENT = "NKE/press-release-2026-06-30.md"
+FOLDER = "the document is not under the company's documents folder"
+GUIDANCE = "We expect full-year revenue of approximately $12.5 billion."
+FINGERPRINT = hashlib.sha256(GUIDANCE.encode("utf-8")).hexdigest()
+TEXT = f"""NIKE, Inc. Reports Fiscal 2026 Fourth Quarter Results
+
+Revenues rose 3 percent to $11,697 million.
+{GUIDANCE} Gross margin is expected to reach 42.5 percent.
+"""
+
+
+def record(context, **overrides):
+    arguments = {"ticker": "NKE", "name": "revenue_guidance", "period": "FY2027",
+                 "number_as_written": "12.5", "scale": "billions", "unit": "USD", "document": DOCUMENT,
+                 "passage": GUIDANCE} | overrides
+    return record_text_figure(context, **arguments)
+
+
+def write_document(context, text, path=DOCUMENT):
+    context.files.save(path, text)
+
+
+def stored_figures(context):
+    with closing(context.store()) as store:
+        return store.rows("text_figures", "NKE")
+
+
+def on_disk(context, tmp_path):
+    return replace(context, files=DiskWorkspaceFiles(tmp_path / "workspace"))
+
+
+def refused(reason):
+    return {"stored": False, "reason": reason, "value": None}
+
+
+def test_a_company_that_was_never_collected_is_refused_and_nothing_is_written(context_mini):
+    write_document(context_mini, TEXT)
+
+    assert record(context_mini) == refused("NKE has not been collected")
+    assert stored_figures(context_mini) == []
+
+
+def test_a_company_that_was_never_collected_is_refused_while_others_are_stored(context_mini):
+    write_document(context_mini, TEXT)
+    with closing(context_mini.store()) as store:
+        store.upsert_company(Company("ADDYY", "0000000003", "adidas", "--12-31"),
+                             datetime(2026, 11, 19, tzinfo=UTC))
+
+    assert record(context_mini) == refused("NKE has not been collected")
+    assert stored_figures(context_mini) == []
+
+
+def _collected_nke(context):
+    with closing(context.store()) as store:
+        store.upsert_company(Company("NKE", "0000320187", "NIKE, Inc.", "--05-31"),
+                             datetime(2026, 11, 19, tzinfo=UTC))
+    return context
+
+
+@pytest.fixture
+def collected_nke(context_mini):
+    return _collected_nke(context_mini)
+
+
+@pytest.fixture
+def context_with_document(collected_nke):
+    write_document(collected_nke, TEXT)
+    return collected_nke
+
+
+
+def test_a_quoted_figure_is_stored_with_the_value_computed_from_the_text(context_with_document):
+    result = record(context_with_document, number_as_written="12.5", scale="billions", unit="USD",
+                    passage="We expect full-year revenue of approximately $12.5 billion.")
+    assert result == {"stored": True, "reason": None, "value": 12_500_000_000.0}
+
+
+def test_a_passage_that_is_not_in_the_document_is_refused(context_with_document):
+    result = record(context_with_document, number_as_written="12.5", scale="billions", unit="USD",
+                    passage="We expect full-year revenue of approximately $12.5 billion next year.")
+    assert result["stored"] is False and result["reason"] == "the passage is not in the document"
+
+
+def test_a_number_that_is_not_in_the_passage_is_refused(context_with_document):
+    result = record(context_with_document, number_as_written="13.5", scale="billions", unit="USD",
+                    passage="We expect full-year revenue of approximately $12.5 billion.")
+    assert result["reason"] == "13.5 does not appear in the passage"
+
+
+def test_a_document_outside_the_companys_documents_folder_is_refused(context_with_document):
+    assert record(context_with_document, document="../../../etc/passwd", number_as_written="1",
+                  scale="units", unit="count", passage="1")["reason"] == FOLDER
+
+
+def test_a_document_of_another_company_is_refused_even_when_it_exists(context_with_document):
+    write_document(context_with_document, TEXT, "AAPL/press-release.md")
+    assert record(context_with_document, document="AAPL/press-release.md") == refused(FOLDER)
+    assert stored_figures(context_with_document) == []
+
+
+def add_document_row(context, kind, url=None, saved_at=None):
+    with closing(context.store()) as store:
+        store.add_document("NKE", kind, "" if kind == "web" else "0000320187-26-000042", None, DOCUMENT,
+                           url=url, saved_at=saved_at)
+
+
+def stored_figure(document_source, passage):
+    return [{"ticker": "NKE", "name": "revenue_guidance", "period": "FY2027", "value": 12_500_000_000.0,
+             "unit": "USD", "document": DOCUMENT, "passage": passage, "passage_sha256": FINGERPRINT,
+             **document_source}]
+
+
+NO_SOURCE = {"source_url": None, "saved_at": None}
+SPACED_GUIDANCE = "We expect full-year  revenue\nof approximately $12.5 billion."
+
+
+def test_a_figure_from_an_sec_document_keeps_its_passage_and_a_fingerprint(context_with_document):
+    add_document_row(context_with_document, "press_release")
+    record(context_with_document, ticker="nke", passage=SPACED_GUIDANCE)
+    assert stored_figures(context_with_document) == stored_figure(NO_SOURCE, SPACED_GUIDANCE)
+
+
+def test_a_figure_from_a_web_document_keeps_a_pointer_and_never_the_words(context_with_document):
+    add_document_row(context_with_document, "web", url="https://investor.nike.example.com/q4",
+                     saved_at=datetime(2026, 11, 19, 12, 0, tzinfo=UTC))
+    assert record(context_with_document, passage=SPACED_GUIDANCE)["stored"] is True
+    assert stored_figures(context_with_document) == stored_figure(
+        {"source_url": "https://investor.nike.example.com/q4", "saved_at": "2026-11-19T12:00:00+00:00"}, None)
+
+
+def test_a_figure_from_a_file_with_no_document_row_keeps_no_words(context_with_document):
+    assert record(context_with_document)["stored"] is True
+    assert stored_figures(context_with_document) == stored_figure(NO_SOURCE, None)
+
+
+@pytest.mark.parametrize("overrides, reason", [
+    ({"ticker": ""}, " is not a valid ticker symbol"),
+    ({"scale": "hundreds"}, "scale must be one of units, thousands, millions, billions"),
+    ({"unit": "EUR"}, "unit must be one of USD, USD per share, percent, count"),
+    ({"name": "  "}, "name and period are required"),
+    ({"period": ""}, "name and period are required"),
+    ({"document": "notes.md"}, FOLDER),
+    ({"document": "AAPL/press-release.md"}, FOLDER),
+    ({"document": "NKE/../THESIS.md"}, FOLDER),
+    ({"document": "NKE/missing.md"}, "the document does not exist"),
+    ({"document": "NKE"}, "the document does not exist"),
+])
+def test_each_refusal_gives_its_reason_and_stores_nothing(context_with_document, overrides, reason):
+    assert record(context_with_document, **overrides) == refused(reason)
+    assert stored_figures(context_with_document) == []
+
+
+def test_an_absolute_path_is_refused(context_with_document):
+    assert record(context_with_document, document="/" + DOCUMENT) == refused(FOLDER)
+
+
+def test_a_symlink_that_leaves_the_companys_documents_folder_is_refused(collected_nke, tmp_path):
+    context = on_disk(collected_nke, tmp_path)
+    outside = tmp_path / "outside.md"
+    outside.write_text(TEXT, encoding="utf-8")
+    link = tmp_path / "workspace" / "NKE/link.md"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(outside)
+    assert record(context, document="NKE/link.md") == refused(FOLDER)
+
+
+def test_a_percent_figure_is_stored_in_percent(context_with_document):
+    result = record(context_with_document, name="gross_margin_guidance", number_as_written="42.5", scale="units",
+                    unit="percent", passage="Gross margin is expected to reach 42.5 percent.")
+    assert result == {"stored": True, "reason": None, "value": 42.5}
+    assert stored_figures(context_with_document)[0]["unit"] == "percent"
+
+
+def test_recording_the_same_figure_again_replaces_it(context_with_document):
+    record(context_with_document)
+    record(context_with_document, number_as_written="11,697", scale="millions",
+           passage="Revenues rose 3 percent to $11,697 million.")
+    figures = stored_figures(context_with_document)
+    assert [(f["name"], f["period"], f["value"]) for f in figures] == [
+        ("revenue_guidance", "FY2027", 11_697_000_000.0)]
+
+
+def test_a_transcript_saved_directly_under_the_companys_documents_folder_is_accepted(collected_nke):
+    write_document(collected_nke, f"Operator: Welcome. CFO: {GUIDANCE}\n", "NKE/q4-fy2026-call.txt")
+    assert record(collected_nke, document="NKE/q4-fy2026-call.txt")["stored"] is True
+
+
+def test_a_document_too_large_to_verify_is_refused(context_with_document, monkeypatch):
+    monkeypatch.setattr(text_figures, "MAXIMUM_DOCUMENT_BYTES", 100)
+    assert record(context_with_document) == refused("the document is too large to verify")
+
+
+def test_the_document_is_stored_as_its_resolved_path(collected_nke, tmp_path):
+    context = on_disk(collected_nke, tmp_path)
+    write_document(context, TEXT)
+    record(context, document="NKE/../NKE/press-release-2026-06-30.md")
+    assert stored_figures(context)[0]["document"] == DOCUMENT
+
+
+@pytest.mark.parametrize("argument, value", [
+    ("passage", None), ("number_as_written", 12.5), ("document", None), ("scale_passage", 5)])
+def test_an_argument_that_is_not_text_is_refused(context_with_document, argument, value):
+    assert record(context_with_document, **{argument: value}) == refused(f"{argument} must be text")
+    assert stored_figures(context_with_document) == []

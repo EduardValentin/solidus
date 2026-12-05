@@ -3,10 +3,10 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from research_data.aggregate.projections import project, unshowable_figures
-from research_data.domain.records import ProjectionAssumptions, ProjectionBase, ProjectionCase, ProjectionYear
-from research_data.reports.tables.model import render
-from research_data.reports.tables.projections import projection_assumptions, projection_case, projection_summary
+from solidus.figures.projections import project, unshowable_figures
+from solidus.kernel.records import ProjectionAssumptions, ProjectionBase, ProjectionCase, ProjectionYear
+from solidus.reports.tables.model import render
+from solidus.reports.tables.projections import projection_assumptions, projection_case, projection_summary
 
 MILLION = 1_000_000.0
 STEADY = dict(revenue_growth_pct_year1=10, revenue_growth_pct_year5=10, net_margin_pct_year1=10, net_margin_pct_year5=10,

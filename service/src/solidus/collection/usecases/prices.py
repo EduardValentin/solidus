@@ -1,0 +1,36 @@
+import math
+from contextlib import closing
+
+from solidus.kernel.facade import InvalidTicker, ticker_symbol
+from solidus.collection.ports.facade import DatabaseBusy, PriceUnavailable
+from solidus.collection.usecases.context import ServiceContext
+
+
+def collect_price(context: ServiceContext, *, ticker: str) -> dict:
+    try:
+        ticker = ticker_symbol(ticker)
+    except InvalidTicker as error:
+        return _failed(str(error))
+    try:
+        quote = context.prices.latest_close(ticker)
+        if not math.isfinite(quote.close) or quote.close <= 0:
+            raise PriceUnavailable(ticker, f"the close {quote.close} is not a positive number")
+        splits = context.prices.splits(ticker)
+    except PriceUnavailable as error:
+        return _failed(str(error))
+    except Exception as error:
+        context.diagnostics.exception("collecting the price of %s failed", ticker)
+        return _failed(f"internal error: {type(error).__name__}: {error}")
+    try:
+        with closing(context.store()) as store, store.transaction():
+            store.lock_company(ticker)
+            store.set_price(ticker, quote.as_of, quote.close, quote.source)
+            if splits:
+                store.replace_splits(ticker, splits)
+    except DatabaseBusy as error:
+        return _failed(str(error))
+    return {"status": "complete", "as_of": quote.as_of.isoformat(), "source": quote.source}
+
+
+def _failed(reason: str) -> dict:
+    return {"status": "failed", "reason": reason}
