@@ -18,12 +18,14 @@ ALLOWED = {
     "reports.citations": {"kernel", "reports.tables", "reports.citations"},
     "collection.ports": {"kernel", "collection.ports"},
     "jobs.ports": {"kernel", "jobs.ports"},
+    "jobs.usecases": {"kernel", "jobs.ports", "jobs.usecases"},
     "collection.usecases": {
         "kernel", "sources.text", "figures", "reports.citations", "collection.ports", "collection.usecases",
     },
     "interfaces.wire": {"kernel", "collection.ports", "interfaces.wire"},
     "interfaces.http": {"kernel", "portfolio", "collection.ports", "interfaces.wire", "interfaces.http"},
     "interfaces.mcp": {"kernel", "portfolio", "collection.ports", "interfaces.wire", "interfaces.mcp"},
+    "interfaces.worker": {"kernel", "jobs.ports", "interfaces.worker"},
     "portfolio": {"kernel", "portfolio"},
 }
 PORT_LEAVES = {"collection.ports", "jobs.ports"}
@@ -165,6 +167,15 @@ def test_the_adapters_may_name_only_the_ports_of_the_use_cases():
     assert adapters
     assert all(ALLOWED[leaf] - {"kernel", leaf} <= PORT_LEAVES for leaf in adapters)
     assert all("collection.ports" in ALLOWED[leaf] for leaf in adapters)
+
+
+@pytest.mark.parametrize("source", [
+    "from solidus.collection.usecases.facade import load_company\n",
+    "from solidus.companies.usecases.facade import CompanyService\n",
+])
+def test_the_job_use_case_imports_no_handler(source):
+    assert ALLOWED["jobs.usecases"] == {"kernel", "jobs.ports", "jobs.usecases"}
+    assert [m for m, _ in _imports(source, "solidus.jobs.usecases") if _breaks("jobs.usecases", m)] != []
 
 
 def test_report_tables_and_citations_live_in_the_reports_package():

@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
+from functools import partial
 
 from solidus.app import config
 from solidus.app.diagnostics import LoggingDiagnostics
@@ -10,9 +11,12 @@ from solidus.sources.sec.fetch.facade import HttpSecSource, RawCache, SecHttp
 from solidus.sources.sec.parse.facade import SecParser
 from solidus.sources.web.facade import HttpWebSource
 from solidus.storage.files.facade import DiskWorkspaceFiles
-from solidus.storage.postgres.facade import connect, migrate, PooledConnections, PostgresStorage
-from solidus.collection.usecases.facade import ContextOperations, ServiceContext
+from solidus.storage.postgres.facade import connect, migrate, PooledConnections, PostgresJobQueue, PostgresStorage
+from solidus.collection.usecases.facade import ContextOperations, load_company, ServiceContext
 from solidus.collection.ports.facade import CollectionOperations, Store
+from solidus.jobs.ports.facade import JobOperations
+from solidus.jobs.usecases.facade import JobRunner
+from solidus.kernel.facade import COLLECTION_KINDS
 
 
 def build_context() -> ServiceContext:
@@ -35,6 +39,20 @@ def build_context() -> ServiceContext:
 
 def build_operations() -> CollectionOperations:
     return ContextOperations(build_context())
+
+
+def build_job_queue() -> PostgresJobQueue:
+    return PostgresJobQueue(PooledConnections(config.database_url()))
+
+
+def build_worker_lanes() -> list[JobOperations]:
+    context = build_context()
+    queue = build_job_queue()
+    load = partial(load_company, context)
+    return [
+        JobRunner(queue, COLLECTION_KINDS, {kind: load for kind in COLLECTION_KINDS}),
+        JobRunner(queue, ("agent_run",), {}),
+    ]
 
 
 @contextmanager

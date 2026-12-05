@@ -25,6 +25,21 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  worker:
+    image: investing-research-platform:local
+    build: ./service
+    command: ["worker"]
+    volumes: ["./.raw:/data"]
+    environment:
+      RESEARCH_DATABASE_URL: postgresql://research:research@postgres:5432/research
+      RESEARCH_DOCUMENTS_DIR: /data/documents
+      RESEARCH_SEC_CACHE_DIR: /data/sec
+      SR_SEC_USER_AGENT: ${SR_SEC_USER_AGENT:?set SR_SEC_USER_AGENT in .env}
+      SR_YEARS_OF_HISTORY: ${SR_YEARS_OF_HISTORY:-10}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   postgres:
     image: postgres:17
     environment:
