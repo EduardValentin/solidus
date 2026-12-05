@@ -90,13 +90,19 @@ class CollectionFailed(Exception):
 
 
 @dataclass(frozen=True)
-class DerivedCompany:
+class _FetchedCompany:
     company: Company
     filings: list[Filing]
     parsed: dict[str, _ParsedFiling]
     skipped: list[str]
     facts: list[Fact]
     annual: AnnualFacts
+    years: int
+
+
+@dataclass(frozen=True)
+class DerivedCompany:
+    fetched: _FetchedCompany
     annual_values: AnnualValues
     values: list[LineItemValue]
     metrics: list[MetricValue]
@@ -105,6 +111,33 @@ class DerivedCompany:
     breakdown_failures: dict[str, dict[int, str]]
     saved: Corrections
     extra: Corrections
+
+    @property
+    def company(self) -> Company:
+        return self.fetched.company
+
+    @property
+    def filings(self) -> list[Filing]:
+        return [
+            filing for filing in self.fetched.filings
+            if filing.accession in self.parsed or filing.accession in self.skipped
+        ]
+
+    @property
+    def parsed(self) -> dict[str, _ParsedFiling]:
+        return self.fetched.parsed
+
+    @property
+    def skipped(self) -> list[str]:
+        return self.fetched.skipped
+
+    @property
+    def facts(self) -> list[Fact]:
+        return self.fetched.facts
+
+    @property
+    def annual(self) -> AnnualFacts:
+        return self.fetched.annual
 
     @property
     def filed_by_year(self) -> dict[int, FiledStatements]:
@@ -145,7 +178,7 @@ def write_derived(
     with closing(context.store()) as store, store.transaction():
         store.lock_company(ticker)
         saved = Corrections(store.mappings(ticker), store.declarations(ticker), store.breakdowns(ticker))
-        stored = derived if _same_corrections(saved, derived.saved) else _derived_again(derived, saved, context.years)
+        stored = derived if _same_corrections(saved, derived.saved) else _derived_again(derived, saved)
         if stored is not derived and refusal is not None:
             reasons = refusal(stored)
             if reasons:
@@ -165,9 +198,8 @@ def _same_corrections(saved: Corrections, other: Corrections) -> bool:
         list(other.mappings), list(other.declarations), list(other.breakdowns))
 
 
-def _derived_again(derived: DerivedCompany, saved: Corrections, years: int) -> DerivedCompany:
-    return _derive(derived.company, derived.filings, derived.parsed, derived.skipped, derived.facts, derived.annual,
-                   saved, derived.extra, years)
+def _derived_again(derived: DerivedCompany, saved: Corrections) -> DerivedCompany:
+    return _derive(derived.fetched, saved, derived.extra)
 
 
 def save_mapping(store: Store, ticker: str, mapping: LineItemMapping) -> None:
@@ -214,8 +246,8 @@ def _collect(context: ServiceContext, ticker: str, sources: Sources, extra: Corr
         filings.extend(parse_filings(sec.submissions_page(page)))
         sources.add(f"submissions page {page}")
     parsed, skipped = _parse_filings(sec, cik, filings_to_read(annual, facts, filings), sources)
-    saved = _saved_corrections(context, ticker)
-    return _derive(company, filings, parsed, skipped, facts, annual, saved, extra, context.years)
+    fetched = _FetchedCompany(company, filings, parsed, skipped, list(facts), annual, context.years)
+    return _derive(fetched, _saved_corrections(context, ticker), extra)
 
 
 def _saved_corrections(context: ServiceContext, ticker: str) -> Corrections:
@@ -302,17 +334,8 @@ def _segment_reports(
     return reports
 
 
-def _derive(
-    company: Company,
-    filings: Sequence[Filing],
-    parsed: dict[str, _ParsedFiling],
-    skipped: list[str],
-    facts: Sequence[Fact],
-    annual: AnnualFacts,
-    saved: Corrections,
-    extra: Corrections,
-    years: int,
-) -> DerivedCompany:
+def _derive(fetched: _FetchedCompany, saved: Corrections, extra: Corrections) -> DerivedCompany:
+    annual, parsed, facts = fetched.annual, fetched.parsed, fetched.facts
     corrections = _combined(saved, extra)
     stored_mappings = corrections.mappings
     filed = _annual_statements(annual, parsed)
@@ -334,7 +357,7 @@ def _derive(
     }
     quarters = quarterly_values(
         facts=facts, expressions_by_item=expressions_by_item, reference=annual.reference,
-        quarters=max(QUARTERS_PER_YEAR * years, MINIMUM_QUARTERS_STORED))
+        quarters=max(QUARTERS_PER_YEAR * fetched.years, MINIMUM_QUARTERS_STORED))
     trailing = trailing_twelve_months(quarters, values)
     absences = quarterly_absences(
         values, quarters, facts=facts, mappings=stored_mappings,
@@ -344,12 +367,7 @@ def _derive(
     breakdowns = apply_breakdowns(corrections.breakdowns, {
         line_item: _segment_reports(annual, parsed, values, line_item) for line_item in BREAKDOWN_LINE_ITEMS})
     return DerivedCompany(
-        company=company,
-        filings=[filing for filing in filings if filing.accession in parsed or filing.accession in skipped],
-        parsed=parsed,
-        skipped=skipped,
-        facts=list(facts),
-        annual=annual,
+        fetched=fetched,
         annual_values=annual_values,
         values=all_values,
         metrics=[*base_metrics, *growth_metrics(all_values, base_metrics)],
