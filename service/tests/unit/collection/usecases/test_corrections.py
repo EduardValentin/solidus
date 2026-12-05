@@ -1,6 +1,6 @@
 from operator import attrgetter
 
-from solidus.figures.corrections import with_extra
+from solidus.collection.usecases.corrections import with_extra
 from solidus.kernel.records import Breakdown, BreakdownMember, LineItemMapping
 
 

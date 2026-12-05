@@ -2,11 +2,11 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import cached_property, partial
 
+from solidus.collection.usecases.corrections import Corrections
 from solidus.figures.facade import (
     BalanceYear,
     concept_off_statement,
     conflicting_claims,
-    Corrections,
     Disagreement,
     first_disagreement,
     identity_arithmetic,

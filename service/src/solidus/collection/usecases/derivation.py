@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from operator import attrgetter
 
+from solidus.collection.usecases.corrections import Corrections, with_extra
 from solidus.figures.facade import (
     AnnualFacts,
     AnnualReportSegments,
@@ -14,7 +15,6 @@ from solidus.figures.facade import (
     BREAKDOWN_LINE_ITEMS,
     build_filed_statements,
     compute_metrics,
-    Corrections,
     cover_page_shares,
     FiledStatements,
     filings_to_read,
@@ -29,7 +29,6 @@ from solidus.figures.facade import (
     trailing_twelve_months,
     UnknownFiscalYear,
     with_absences,
-    with_extra,
     with_unsourced_balance_sheet_lines,
 )
 from solidus.kernel.facade import (

@@ -2,7 +2,8 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import cached_property, partial
 
-from solidus.figures.facade import Corrections, NOT_REPORTED, UNMAPPED
+from solidus.collection.usecases.corrections import Corrections
+from solidus.figures.facade import NOT_REPORTED, UNMAPPED
 from solidus.kernel.facade import (
     COVER_STATEMENT,
     InvalidTicker,

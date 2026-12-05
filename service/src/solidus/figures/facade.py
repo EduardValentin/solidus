@@ -28,7 +28,6 @@ from solidus.figures.checks import (
     run_checks,
 )
 from solidus.figures.claims import ANNUAL, assigned_line_item, concept_off_statement, NOT_REPORTED
-from solidus.figures.corrections import Corrections, with_extra
 from solidus.figures.filed_statements import (
     annual_report_statement,
     AnnualReportStatement,
@@ -74,7 +73,6 @@ __all__ = [
     "compute_metrics",
     "concept_off_statement",
     "conflicting_claims",
-    "Corrections",
     "cover_page_shares",
     "Disagreement",
     "FiledStatements",
@@ -108,6 +106,5 @@ __all__ = [
     "UNMAPPED",
     "unshowable_figures",
     "with_absences",
-    "with_extra",
     "with_unsourced_balance_sheet_lines",
 ]

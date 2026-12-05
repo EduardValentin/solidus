@@ -3,11 +3,11 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 
+from solidus.collection.usecases.corrections import Corrections
 from solidus.figures.facade import (
     AnnualReportSegments,
     breakdown_figures,
     BREAKDOWN_LINE_ITEMS,
-    Corrections,
     member_labels,
 )
 from solidus.kernel.facade import (

@@ -2,7 +2,8 @@ from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 
-from solidus.figures.facade import Corrections, NOT_REPORTED
+from solidus.collection.usecases.corrections import Corrections
+from solidus.figures.facade import NOT_REPORTED
 from solidus.kernel.facade import CheckResult, InvalidTicker, LineItemValue, REGISTRY, ticker_symbol
 from solidus.collection.ports.facade import DatabaseBusy
 from solidus.collection.usecases.context import ServiceContext

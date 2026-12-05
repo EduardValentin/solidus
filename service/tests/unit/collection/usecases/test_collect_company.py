@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 
 import pytest
 from fakes import InMemoryStore
-from solidus.figures.corrections import Corrections
+from solidus.collection.usecases.corrections import Corrections
 from solidus.kernel.records import Breakdown, BreakdownMember, CheckResult, Company, LineItemMapping
 from solidus.collection.usecases import derivation
 from solidus.collection.usecases.collect_company import _receipt, collect_company
