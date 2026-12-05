@@ -213,9 +213,11 @@ def _projection_case(row: dict, years: Sequence[dict]) -> ProjectionCase:
                           row["computed_at"])
 
 
-def _projection_year_row(ticker: str, case: str, *, year_offset: int, year: ProjectionYear) -> tuple:
-    return (ticker, case, year_offset, year.fiscal_year, year.revenue, year.diluted_shares, year.revenue_growth_pct,
-            year.net_margin_pct, year.net_income, year.fcf_margin_pct, year.fcf, year.eps, year.dividend_per_share)
+def _projection_year_rows(ticker: str, case: ProjectionCase) -> list[tuple]:
+    return [(ticker, case.case, year_offset, year.fiscal_year, year.revenue, year.diluted_shares,
+             year.revenue_growth_pct, year.net_margin_pct, year.net_income, year.fcf_margin_pct, year.fcf, year.eps,
+             year.dividend_per_share)
+            for year_offset, year in enumerate((case.base.year, *case.years))]
 
 
 class PostgresReader:
@@ -565,8 +567,7 @@ class PostgresStore(PostgresReader):
                                                   "diluted_shares", "revenue_growth_pct", "net_margin_pct",
                                                   "net_income", "fcf_margin_pct", "fcf", "eps",
                                                   "dividend_per_share")),
-                    [_projection_year_row(ticker, case.case, year_offset=offset, year=year)
-                     for offset, year in enumerate((case.base.year, *case.years))])
+                    _projection_year_rows(ticker, case))
 
 
 class PostgresStorage:
