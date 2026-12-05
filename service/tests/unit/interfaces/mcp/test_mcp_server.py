@@ -18,7 +18,7 @@ from solidus.collection.usecases.service import ContextOperations
 from solidus.collection.usecases.declarations import declare_not_reported
 from solidus.kernel.facade import ASSUMPTION_NAMES
 from solidus.collection.ports.operations import DEFAULT_ROWS
-from solidus.collection.ports.errors import DatabaseBusy, SchemaMismatch, UnknownTable
+from solidus.collection.ports.errors import DatabaseBusy, UnknownTable
 from solidus.collection.ports.sources import WebPage
 from solidus.collection.ports.company_store import READABLE_TABLES
 from solidus.collection.usecases.report_tables import read_table
@@ -415,7 +415,6 @@ async def test_the_answer_of_an_operation_is_the_tool_result(operations):
 @pytest.mark.anyio
 @pytest.mark.parametrize("error, answer", [
     (UnknownTable("nope is not a table"), {"error": "nope is not a table"}),
-    (SchemaMismatch("the schema differs"), {"error": "the schema differs"}),
     (DatabaseBusy(), {"error": BUSY}),
     (ValueError("that is not valid"), {"error": "that is not valid"}),
     (RuntimeError("disk on fire"), {"error": "internal error: RuntimeError: disk on fire"}),

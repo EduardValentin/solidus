@@ -1,8 +1,6 @@
 from solidus.collection.ports.company_store import check_columns, RawTables, readable_table, Storage, Store, StoreReader
 from solidus.collection.ports.errors import (
     DatabaseBusy,
-    NotAResearchDatabase,
-    SchemaMismatch,
     UnknownColumn,
     UnknownTable,
 )
@@ -49,7 +47,6 @@ __all__ = [
     "MAPPABLE_LINE_ITEMS",
     "MAXIMUM_ROWS",
     "NoStructuredData",
-    "NotAResearchDatabase",
     "PriceSource",
     "PriceUnavailable",
     "PROJECTION_CASES",
@@ -58,7 +55,6 @@ __all__ = [
     "readable_table",
     "ReportRenderer",
     "SCALES",
-    "SchemaMismatch",
     "SecParsing",
     "SecSource",
     "SecUnavailable",
