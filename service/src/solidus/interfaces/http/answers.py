@@ -4,7 +4,6 @@ from typing import Any
 
 from fastapi.responses import JSONResponse
 
-from solidus.interfaces.wire.facade import use_case_lock
 from solidus.collection.ports.facade import DatabaseBusy, UnknownTable
 
 logger = logging.getLogger(__name__)
@@ -13,11 +12,6 @@ Result = dict[str, Any]
 
 
 def answer(operation: str, call: Callable[[], Result]) -> Result | JSONResponse:
-    with use_case_lock:
-        return read(operation, call)
-
-
-def read(operation: str, call: Callable[[], Result]) -> Result | JSONResponse:
     try:
         return call()
     except UnknownTable as error:

@@ -4,7 +4,7 @@ import os
 import re
 import subprocess
 import sys
-import time
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -18,7 +18,6 @@ from solidus.app.__main__ import main
 from solidus.app.config import PLACEHOLDER_USER_AGENT
 from solidus.interfaces.http.app import build_app
 from solidus.interfaces.mcp.server import build_server
-from solidus.interfaces.wire.serial import use_case_lock
 from solidus.collection.usecases import prices, read
 from solidus.kernel.facade import ASSUMPTION_NAMES
 from solidus.collection.usecases.service import ContextOperations
@@ -428,25 +427,10 @@ def test_a_repeated_query_parameter_is_a_400(collected_client, query, name):
     assert response.status_code == 400 and response.json() == {"error": f"{name} is given more than once"}
 
 
-def test_health_answers_while_a_use_case_holds_the_lock(client):
+def test_health_is_answered_without_a_thread(client):
     health = next(route.endpoint for route in client.app.routes if getattr(route, "path", None) == "/api/health")
     assert inspect.iscoroutinefunction(health)
-    with use_case_lock:
-        assert client.get("/api/health").json() == {"status": "ok"}
-
-
-class _LockTakenByAReader:
-    def __enter__(self):
-        raise AssertionError("a read took the use-case lock")
-
-    def __exit__(self, *exc_info):
-        return False
-
-
-def test_reads_do_not_take_the_use_case_lock(collected_client, monkeypatch):
-    monkeypatch.setattr("solidus.interfaces.http.answers.use_case_lock", _LockTakenByAReader())
-    assert collected_client.get("/api/tables/income_statement?ticker=MINI").status_code == 200
-    assert collected_client.get(f"{COMPANY}/statements/income/2025/as-filed").status_code == 200
+    assert client.get("/api/health").json() == {"status": "ok"}
 
 
 
@@ -559,9 +543,6 @@ STUB_ROUTES = [
      "compute_projections",
      {"company": "MINI", "case": "base", "stage": "proposed", "assumptions": ASSUMPTIONS}),
 ]
-UNLOCKED_OPERATIONS = {"read_statement_as_filed", "read_data"}
-
-
 @pytest.fixture
 def operations():
     return RecordingOperations()
@@ -603,29 +584,12 @@ def test_every_error_class_has_its_response(
     assert (response.status_code, response.json()) == (status, body)
 
 
-@pytest.mark.parametrize("method, path, options, operation, arguments", STUB_ROUTES)
-def test_the_lock_is_held_during_every_operation_except_the_two_reads(
-        stub_client, operations, method, path, options, operation, arguments):
-    held = []
-    operations.while_running = lambda name: held.append((name, use_case_lock.locked()))
-    getattr(stub_client, method)(path, **options)
-    assert held == [(operation, operation not in UNLOCKED_OPERATIONS)]
-
-
-def test_calls_run_one_at_a_time(stub_client, operations):
-    running, overlaps = [], []
-
-    def slowly(operation):
-        running.append(operation)
-        overlaps.append(len(running))
-        time.sleep(0.02)
-        running.pop()
-
-    operations.while_running = slowly
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        responses = list(pool.map(lambda _: stub_client.post(f"{COMPANY}/collect"), range(6)))
-    assert [response.status_code for response in responses] == [200] * 6
-    assert max(overlaps) == 1
+def test_two_calls_run_side_by_side(stub_client, operations):
+    both_inside = threading.Barrier(2, timeout=5)
+    operations.while_running = lambda operation: both_inside.wait()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(lambda _: stub_client.post(f"{COMPANY}/collect"), range(2)))
+    assert [response.status_code for response in responses] == [200, 200]
 
 
 def test_the_projection_route_describes_its_case_stage_and_assumptions(client):

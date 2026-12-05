@@ -11,7 +11,7 @@ from solidus.sources.price.source import YahooPriceSource
 from solidus.sources.sec.fetch.source import HttpSecSource
 from solidus.interfaces.wire.descriptions import INSTRUCTIONS
 from solidus.interfaces.mcp.server import build_server
-from solidus.interfaces.wire.serial import use_case_lock
+from solidus.interfaces.mcp.answers import output_lock
 from solidus.storage.postgres.company_store import PostgresStorage
 from solidus.collection.usecases import prices, read
 from solidus.collection.usecases.service import ContextOperations
@@ -429,7 +429,7 @@ async def test_every_error_class_has_its_answer(operations, tool, arguments, pas
 @pytest.mark.parametrize("tool, arguments, passed", STUB_TOOLS)
 async def test_the_lock_is_held_during_every_operation(operations, tool, arguments, passed):
     held = []
-    operations.while_running = lambda name: held.append((name, use_case_lock.locked()))
+    operations.while_running = lambda name: held.append((name, output_lock.locked()))
     await call_raw(operations, tool, arguments)
     assert held == [(tool, True)]
 

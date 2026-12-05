@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, WithJsonSchema
 
 from solidus.interfaces.wire.facade import descriptions
-from solidus.interfaces.http.answers import answer, read, Result
+from solidus.interfaces.http.answers import answer, Result
 from solidus.collection.ports.facade import CollectionOperations, DEFAULT_ROWS
 
 COMPANY_PATH = "/companies/{ticker}"
@@ -84,7 +84,7 @@ def build_router(operations: CollectionOperations) -> APIRouter:
         statement: Annotated[str, Path(description=descriptions.STATEMENT)],
         fiscal_year: Annotated[int, Path(description=descriptions.FISCAL_YEAR)],
     ) -> Result:
-        return read("read_statement_as_filed", lambda: {"rows": operations.read_statement_as_filed(
+        return answer("read_statement_as_filed", lambda: {"rows": operations.read_statement_as_filed(
             ticker=ticker, statement=statement, fiscal_year=fiscal_year)})
 
     @router.post(f"{COMPANY_PATH}/mappings", **_described(descriptions.PROPOSE_MAPPING))
@@ -116,7 +116,7 @@ def build_router(operations: CollectionOperations) -> APIRouter:
         if repeated:
             return JSONResponse({"error": f"{repeated[0]} is given more than once"}, status_code=400)
         filters = {name: value for name, value in request.query_params.items() if name not in PAGING_PARAMETERS}
-        return read("read_data", lambda: operations.read_data(
+        return answer("read_data", lambda: operations.read_data(
             table=table, ticker=ticker, filters=filters, limit=limit, offset=offset))
 
     @router.post(f"{COMPANY_PATH}/breakdowns", **_described(descriptions.PROPOSE_BREAKDOWN))

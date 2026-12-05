@@ -1,5 +1,7 @@
 import os
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
@@ -103,6 +105,48 @@ def test_a_5xx_is_retried(http):
     responses.get(URL, body=b"ok")
     assert http.get(URL, max_age=None) == b"ok"
     assert len(responses.calls) == 2
+
+
+class SharedClock:
+    """A clock that threads share; each thread remembers the time its last call saw."""
+
+    def __init__(self):
+        self.now = 0.0
+        self._lock = threading.Lock()
+        self._seen = threading.local()
+
+    def __call__(self):
+        with self._lock:
+            self._seen.value = self.now
+            return self.now
+
+    def sleep(self, seconds):
+        with self._lock:
+            self.now += seconds
+
+    def admitted_at(self):
+        return self._seen.value
+
+
+def test_the_rate_limiter_holds_its_limit_when_threads_fetch_at_once():
+    clock = SharedClock()
+    limiter = RateLimiter(max_per_second=5, clock=clock, sleep=clock.sleep)
+    stamps = []
+    stamps_lock = threading.Lock()
+
+    def fetch_ten_times():
+        for _ in range(10):
+            limiter.acquire()
+            with stamps_lock:
+                stamps.append(clock.admitted_at())
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [pool.submit(fetch_ten_times) for _ in range(4)]
+        for future in futures:
+            future.result()
+    assert len(stamps) == 40
+    for start in stamps:
+        assert sum(1 for t in stamps if start <= t < start + 1.0) <= 5
 
 
 def test_the_rate_limiter_never_allows_more_than_the_limit_in_one_second():

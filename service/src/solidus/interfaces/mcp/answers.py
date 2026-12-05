@@ -1,20 +1,23 @@
 import logging
 import sys
+import threading
 from collections.abc import Callable
 from contextlib import redirect_stdout
 from typing import Any
 
-from solidus.interfaces.wire.facade import use_case_lock
 from solidus.collection.ports.facade import DatabaseBusy
 
 logger = logging.getLogger(__name__)
+
+# stdio calls share one output stream, so they are answered one at a time
+output_lock = threading.Lock()
 
 Result = dict[str, Any]
 
 
 def answer(tool: str, call: Callable[[], Result]) -> Result:
     try:
-        with use_case_lock, redirect_stdout(sys.stderr):
+        with output_lock, redirect_stdout(sys.stderr):
             return call()
     except (ValueError, DatabaseBusy) as error:
         return {"error": str(error)}
