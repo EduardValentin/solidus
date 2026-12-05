@@ -1,5 +1,6 @@
 from solidus.kernel.errors import MalformedPayload
 from solidus.kernel.expressions import concepts, evaluate, ExpressionError, parse
+from solidus.kernel.jobs import COLLECTION_KINDS, Job, JobFailed, JobKind, JobStatus, WAITING_STATUSES
 from solidus.kernel.line_items import COVER_STATEMENT, DECLARABLE_STATEMENTS, IDENTITIES, Identity, LineItem, REGISTRY
 from solidus.kernel.numbers import (
     alternatives,
@@ -65,6 +66,7 @@ __all__ = [
     "CalculationArc",
     "CheckResult",
     "CollectedCompany",
+    "COLLECTION_KINDS",
     "Company",
     "CompanyData",
     "concepts",
@@ -84,6 +86,10 @@ __all__ = [
     "KnownCompany",
     "InvalidTicker",
     "is_annual",
+    "Job",
+    "JobFailed",
+    "JobKind",
+    "JobStatus",
     "LineItem",
     "LineItemMapping",
     "LineItemValue",
@@ -118,6 +124,7 @@ __all__ = [
     "StatementRef",
     "TABLE_NAMES",
     "TextFigure",
+    "WAITING_STATUSES",
     "ticker_symbol",
     "YearRange",
 ]

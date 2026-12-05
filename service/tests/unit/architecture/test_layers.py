@@ -12,11 +12,12 @@ ALLOWED = {
     "sources.sec.fetch": {"kernel", "collection.ports", "sources.sec.fetch"},
     "sources.price": {"kernel", "collection.ports", "sources.price"},
     "sources.web": {"kernel", "collection.ports", "sources.web"},
-    "storage.postgres": {"kernel", "collection.ports", "storage.postgres"},
+    "storage.postgres": {"kernel", "collection.ports", "jobs.ports", "storage.postgres"},
     "storage.files": {"kernel", "collection.ports", "storage.files"},
     "reports.tables": {"kernel", "figures", "reports.tables"},
     "reports.citations": {"kernel", "reports.tables", "reports.citations"},
     "collection.ports": {"kernel", "collection.ports"},
+    "jobs.ports": {"kernel", "jobs.ports"},
     "collection.usecases": {
         "kernel", "sources.text", "figures", "reports.citations", "collection.ports", "collection.usecases",
     },
@@ -25,6 +26,7 @@ ALLOWED = {
     "interfaces.mcp": {"kernel", "portfolio", "collection.ports", "interfaces.wire", "interfaces.mcp"},
     "portfolio": {"kernel", "portfolio"},
 }
+PORT_LEAVES = {"collection.ports", "jobs.ports"}
 LEAVES_BY_DEPTH = sorted(ALLOWED, key=lambda leaf: -len(leaf))
 STARTUP_MODULES = {"solidus.app.config", "solidus.app.runtime"}
 DISK_MODULES = frozenset({"os", "shutil", "tempfile"})
@@ -161,7 +163,8 @@ def test_the_adapters_may_name_only_the_ports_of_the_use_cases():
     adapters = [leaf for leaf in ALLOWED if leaf.split(".")[0] in ("sources", "storage") and leaf != "sources.sec.parse"
                 and leaf != "sources.text"]
     assert adapters
-    assert all(ALLOWED[leaf] == {"kernel", "collection.ports", leaf} for leaf in adapters)
+    assert all(ALLOWED[leaf] - {"kernel", leaf} <= PORT_LEAVES for leaf in adapters)
+    assert all("collection.ports" in ALLOWED[leaf] for leaf in adapters)
 
 
 def test_report_tables_and_citations_live_in_the_reports_package():
