@@ -1,7 +1,7 @@
 from fakes.company_store import InMemoryStorage, InMemoryStore
 from fakes.files import InMemoryWorkspaceFiles
 from fakes.job_queue import InMemoryJobQueue
-from fakes.operations import RecordingOperations
+from fakes.operations import RecordingOperations, operations_with
 from fakes.sources import (
     FakePriceSource,
     FakeSecSource,
@@ -19,4 +19,5 @@ __all__ = [
     "InMemoryWorkspaceFiles",
     "RecordingOperations",
     "edit_recent_filings",
+    "operations_with",
 ]

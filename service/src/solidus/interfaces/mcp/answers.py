@@ -5,7 +5,8 @@ from collections.abc import Callable
 from contextlib import redirect_stdout
 from typing import Any
 
-from solidus.collection.ports.facade import DatabaseBusy
+from solidus.collection.ports.facade import DatabaseBusy, SecUnavailable
+from solidus.companies.ports.facade import LoadRefused, NotFound
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +20,7 @@ def answer(tool: str, call: Callable[[], Result]) -> Result:
     try:
         with output_lock, redirect_stdout(sys.stderr):
             return call()
-    except (ValueError, DatabaseBusy) as error:
+    except (ValueError, DatabaseBusy, SecUnavailable, NotFound, LoadRefused) as error:
         return {"error": str(error)}
     except Exception as error:
         logger.exception("the %s tool failed", tool)

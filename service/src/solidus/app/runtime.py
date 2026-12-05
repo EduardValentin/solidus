@@ -1,5 +1,6 @@
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
 
@@ -14,6 +15,8 @@ from solidus.storage.files.facade import DiskWorkspaceFiles
 from solidus.storage.postgres.facade import connect, migrate, PooledConnections, PostgresJobQueue, PostgresStorage
 from solidus.collection.usecases.facade import ContextOperations, load_company, ServiceContext
 from solidus.collection.ports.facade import CollectionOperations, Store
+from solidus.companies.ports.facade import CompanyOperations
+from solidus.companies.usecases.facade import CompanyPorts, CompanyService
 from solidus.jobs.ports.facade import JobOperations
 from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import COLLECTION_KINDS
@@ -37,8 +40,19 @@ def build_context() -> ServiceContext:
     )
 
 
-def build_operations() -> CollectionOperations:
-    return ContextOperations(build_context())
+@dataclass(frozen=True)
+class ServiceOperations:
+    collection: CollectionOperations
+    companies: CompanyOperations
+
+
+def build_operations() -> ServiceOperations:
+    context = build_context()
+    return ServiceOperations(
+        ContextOperations(context),
+        CompanyService(CompanyPorts(sec=context.sec, parser=context.parser, storage=context.storage,
+                                    jobs=build_job_queue(), signs=(), now=context.now)),
+    )
 
 
 def build_job_queue() -> PostgresJobQueue:

@@ -1,4 +1,3 @@
-from collections.abc import Callable
 from typing import Annotated, Any
 
 from mcp.server import MCPServer
@@ -6,6 +5,7 @@ from pydantic import Field, WithJsonSchema
 
 from solidus.interfaces.wire.facade import descriptions
 from solidus.interfaces.mcp.answers import answer, Result
+from solidus.interfaces.mcp.registration import tool_registration
 from solidus.collection.ports.facade import CollectionOperations, DEFAULT_ROWS
 
 Company = Annotated[str, Field(description=descriptions.COMPANY)]
@@ -13,12 +13,7 @@ FiscalYear = Annotated[int, Field(description=descriptions.FISCAL_YEAR)]
 
 
 def register(server: MCPServer, operations: CollectionOperations) -> None:
-    def described(description: str) -> Callable[[Callable[..., Result]], Callable[..., Result]]:
-        def add(tool: Callable[..., Result]) -> Callable[..., Result]:
-            server.add_tool(tool, description=description)
-            return tool
-
-        return add
+    described = tool_registration(server)
 
     @described(descriptions.COLLECT_COMPANY)
     def collect_company(ticker: Company) -> Result:

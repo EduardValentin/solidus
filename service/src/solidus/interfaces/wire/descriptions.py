@@ -322,3 +322,31 @@ WEB_DOCUMENT_NAME = (
     "A short name for the saved file, of letters, digits, dots and dashes, such as q4-fy2026-call. "
     "The text is saved as that name with .md added."
 )
+LIST_COMPANIES = (
+    "Lists every company the service knows, with its depth, its data age and the jobs waiting for it.\n"
+    "Returns one entry per company: ticker, name, favourite, depth, loaded_at, refreshed_at, warning and jobs.")
+SEARCH_COMPANIES = (
+    "Searches the SEC's list of companies by ticker and by name.\n"
+    "Returns up to twenty matches, the exact ticker first, each with its ticker, name and whether it is loaded.")
+REQUEST_LOAD = (
+    "Asks for a company to be loaded and answers at once with the job that loads it.\n"
+    "Follow the job with the job operation. A ticker the SEC does not list, or a company with no form 10-K, is refused.")
+REQUEST_REFRESH = (
+    "Asks for a known company's data to be collected again and answers at once with the job.\n"
+    "Follow the job with the job operation. A company that is not known is refused as not found.")
+OPEN_COMPANY = (
+    "Shows a company's status, and queues a refresh when its data is more than seven days old.\n"
+    "Returns the company's list entry, then its gaps and the jobs waiting for it.")
+SET_FAVOURITE = (
+    "Marks or unmarks a company as a favourite.\nReturns the ticker and whether it is now a favourite.")
+ADD_PEER = (
+    "Links a company as a peer of another, and queues the peer's load when it is not loaded.\n"
+    "Returns both tickers, linked true, and the job that loads the peer, or null when none was needed.")
+REMOVE_PEER = "Removes a peer link and leaves the peer loaded.\nReturns both tickers and linked false."
+JOB = (
+    "Shows one job: its kind, company, status, progress and error.\n"
+    "Returns its id, kind, company, status, progress, error and the moments it was created, started and finished.")
+SEARCH_QUERY = "Part of a ticker or of a company's name; an empty query finds nothing."
+PEER = "The ticker of the company to link as a peer, or to unlink."
+FAVOURITE_MARK = "true to mark the company as a favourite, false to unmark it."
+JOB_ID = "The job's number, as an earlier answer gave it."

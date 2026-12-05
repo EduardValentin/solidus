@@ -4,8 +4,7 @@ import sys
 import threading
 
 from solidus.app.config import api_host, ConfigError
-from solidus.app.runtime import build_operations, build_worker_lanes, migrate_database
-from solidus.collection.ports.facade import CollectionOperations
+from solidus.app.runtime import build_operations, build_worker_lanes, migrate_database, ServiceOperations
 
 MODES = ("mcp", "api", "worker", "migrate")
 API_PORT = 8321
@@ -78,7 +77,7 @@ def _serve_worker() -> int:
     return 0
 
 
-def _operations() -> CollectionOperations | None:
+def _operations() -> ServiceOperations | None:
     try:
         return build_operations()
     except (ConfigError, ValueError) as error:
