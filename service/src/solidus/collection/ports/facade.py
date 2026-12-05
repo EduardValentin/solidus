@@ -6,8 +6,17 @@ from solidus.collection.ports.errors import (
     UnknownColumn,
     UnknownTable,
 )
+from solidus.collection.ports.diagnostics import Diagnostics
 from solidus.collection.ports.files import WorkspaceFiles
 from solidus.collection.ports.operations import CollectionOperations, DEFAULT_ROWS
+from solidus.collection.ports.report_rendering import ReportRenderer
+from solidus.collection.ports.sec_parsing import (
+    FilingDocument,
+    FilingFiles,
+    NoStructuredData,
+    SecParsing,
+    UnknownTicker,
+)
 from solidus.collection.ports.sources import (
     PriceSource,
     PriceUnavailable,
@@ -32,10 +41,14 @@ __all__ = [
     "check_columns",
     "CollectionOperations",
     "DatabaseBusy",
+    "Diagnostics",
     "DECLARABLE_LINE_ITEMS",
     "DEFAULT_ROWS",
+    "FilingDocument",
+    "FilingFiles",
     "MAPPABLE_LINE_ITEMS",
     "MAXIMUM_ROWS",
+    "NoStructuredData",
     "NotAResearchDatabase",
     "PriceSource",
     "PriceUnavailable",
@@ -43,8 +56,10 @@ __all__ = [
     "PROJECTION_STAGES",
     "RawTables",
     "readable_table",
+    "ReportRenderer",
     "SCALES",
     "SchemaMismatch",
+    "SecParsing",
     "SecSource",
     "SecUnavailable",
     "STATEMENT_TABLES",
@@ -54,6 +69,7 @@ __all__ = [
     "UNITS",
     "UnknownColumn",
     "UnknownTable",
+    "UnknownTicker",
     "WebPage",
     "WebSource",
     "WebUnavailable",

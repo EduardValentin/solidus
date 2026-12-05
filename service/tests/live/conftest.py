@@ -4,6 +4,9 @@ import pytest
 
 from support.live_context import postgres_live_context
 from solidus.app.config import ConfigError, sec_user_agent
+from solidus.app.diagnostics import LoggingDiagnostics
+from solidus.reports.tables.facade import TableRenderer
+from solidus.sources.sec.parse.facade import SecParser
 from solidus.sources.price.source import YahooPriceSource
 from solidus.sources.sec.fetch.cache import RawCache
 from solidus.sources.sec.fetch.http import SecHttp
@@ -27,6 +30,9 @@ def live_context(tmp_path_factory) -> ServiceContext:
         raw_tables=None,
         years=1,
         now=lambda: datetime.now(UTC),
+        parser=SecParser(),
+        renderer=TableRenderer(),
+        diagnostics=LoggingDiagnostics(),
     )
     return postgres_live_context(sources, tmp_path_factory.mktemp("documents"), "_live")
 

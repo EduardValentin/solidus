@@ -20,6 +20,9 @@ from solidus.sources.sec.parse.xbrl_linkbases import (
     parse_labels,
     parse_presentation,
 )
+from solidus.app.diagnostics import LoggingDiagnostics
+from solidus.reports.tables.facade import TableRenderer
+from solidus.sources.sec.parse.facade import SecParser
 from solidus.collection.usecases.collect_company import collect_company
 from solidus.collection.usecases.context import ServiceContext
 from solidus.collection.usecases.prices import collect_price
@@ -190,7 +193,8 @@ COLLECTED_AT = datetime(2026, 11, 19, 12, 0, tzinfo=UTC)
 def _context(sec_fixtures: Path, years: int) -> ServiceContext:
     storage = InMemoryStorage()
     return ServiceContext(FakeSecSource(sec_fixtures), FakePriceSource(), FakeWebSource(), InMemoryWorkspaceFiles(),
-                          storage, storage, years, lambda: COLLECTED_AT)
+                          storage, storage, years, lambda: COLLECTED_AT,
+                          SecParser(), TableRenderer(), LoggingDiagnostics())
 
 
 

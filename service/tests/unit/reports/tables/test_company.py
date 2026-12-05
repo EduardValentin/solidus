@@ -6,7 +6,6 @@ from solidus.reports.tables.company import (
     balance_sheet,
     cash_flow,
     cash_spent,
-    CompanyData,
     compound_growth,
     growth,
     income_statement,
@@ -16,6 +15,7 @@ from solidus.reports.tables.company import (
     unresolved_line_items,
 )
 from solidus.reports.tables.model import render
+from solidus.kernel.facade import CompanyData
 from solidus.kernel.records import LineItemValue, MetricValue
 
 YEAR_END = {2023: date(2023, 8, 31), 2024: date(2024, 8, 31), 2025: date(2025, 8, 31), 2026: date(2026, 8, 31)}

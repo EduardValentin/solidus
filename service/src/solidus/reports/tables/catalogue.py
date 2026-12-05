@@ -1,34 +1,19 @@
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from solidus.reports.tables import company
 from solidus.reports.tables.breakdown import revenue_breakdown
-from solidus.reports.tables.company import CompanyData
 from solidus.reports.tables.model import BuiltTable
 from solidus.reports.tables.peers import peer_growth, peer_margins, peer_returns
 from solidus.reports.tables.people import insider_transactions
 from solidus.reports.tables.presented import statement_as_presented
 from solidus.reports.tables.projections import CASE_USAGE, projection_assumptions, projection_case, projection_summary
 from solidus.kernel.facade import (
-    BreakdownFigure,
-    FiledRow,
-    InsiderTransaction,
     PROJECTION_CASE_TABLE,
-    ProjectionCase,
     QUARTER_TABLE,
+    ReportData,
     TABLE_NAMES,
 )
-
-
-@dataclass(frozen=True)
-class ReportData:
-    company: CompanyData
-    peers: Sequence[CompanyData]
-    presented: Mapping[str, Sequence[FiledRow]]
-    breakdown_figures: Sequence[BreakdownFigure]
-    stored_breakdowns: Collection[str]
-    insider_transactions: Sequence[InsiderTransaction]
-    projections: Sequence[ProjectionCase] = ()
 
 
 class UnknownReportTable(ValueError):

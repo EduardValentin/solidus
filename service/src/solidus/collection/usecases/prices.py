@@ -1,12 +1,9 @@
-import logging
 import math
 from contextlib import closing
 
 from solidus.kernel.facade import InvalidTicker, ticker_symbol
 from solidus.collection.ports.facade import DatabaseBusy, PriceUnavailable
 from solidus.collection.usecases.context import ServiceContext
-
-logger = logging.getLogger(__name__)
 
 
 def collect_price(context: ServiceContext, *, ticker: str) -> dict:
@@ -22,7 +19,7 @@ def collect_price(context: ServiceContext, *, ticker: str) -> dict:
     except PriceUnavailable as error:
         return _failed(str(error))
     except Exception as error:
-        logger.exception("collecting the price of %s failed", ticker)
+        context.diagnostics.exception("collecting the price of %s failed", ticker)
         return _failed(f"internal error: {type(error).__name__}: {error}")
     try:
         with closing(context.store()) as store, store.transaction():

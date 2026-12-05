@@ -1,5 +1,4 @@
 import json
-import logging
 import re
 from collections.abc import Sequence
 from contextlib import closing
@@ -8,20 +7,8 @@ from datetime import date
 
 from solidus.figures.facade import fiscal_year_of, fiscal_year_reference, FiscalYearReference, risk_changes
 from solidus.kernel.facade import Filing, InsiderTransaction, InvalidTicker, MalformedPayload, ticker_symbol
-from solidus.sources.sec.parse.facade import (
-    find_company,
-    older_pages,
-    parse_company_facts,
-    parse_document_list,
-    parse_filings,
-    parse_form4,
-    parse_form4_issuer,
-    parse_reported_fiscal_years,
-    split_annual_report,
-    UnknownTicker,
-)
 from solidus.sources.text.facade import html_to_text
-from solidus.collection.ports.facade import DatabaseBusy, SecUnavailable
+from solidus.collection.ports.facade import DatabaseBusy, SecUnavailable, UnknownTicker
 from solidus.collection.usecases.context import documents_folder, ServiceContext
 
 ANNUAL_REPORT_FORM = "10-K"
@@ -39,8 +26,6 @@ INSIDER_YEARS = 1
 XSL_RENDERING = re.compile(r"^xsl[^/]*/")
 FILE_NAME = re.compile(r"[\w.\-]+")
 CALENDAR_YEAR_FOLDERS = "fiscal-year names: company facts unavailable, folders use the calendar year"
-
-logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -82,7 +67,7 @@ def collect_documents(context: ServiceContext, *, ticker: str) -> DocumentReceip
     except (SecUnavailable, MalformedPayload) as error:
         return _failed(str(error))
     except Exception as error:
-        logger.exception("collecting documents for %s failed", ticker)
+        context.diagnostics.exception("collecting documents for %s failed", ticker)
         return _failed(f"internal error: {type(error).__name__}: {error}")
     try:
         _store(context, ticker, collected)
@@ -158,18 +143,19 @@ class _Collector:
     def __init__(self, context: ServiceContext, ticker: str) -> None:
         self._context = context
         self._sec = context.sec
+        self._parser = context.parser
         self._ticker = ticker
         self._folder = documents_folder(ticker)
         self._cik = ""
         self._collected = _Collected()
 
     def collect(self) -> _Collected:
-        self._cik, _ = find_company(self._sec.company_tickers(), self._ticker)
+        self._cik, _ = self._parser.find_company(self._sec.company_tickers(), self._ticker)
         submissions = self._sec.submissions(self._cik)
-        filings = parse_filings(submissions)
+        filings = self._parser.parse_filings(submissions)
         latest_filed = max((filing.filed for filing in filings), default=self._context.now().date())
-        for page in older_pages(submissions, _years_before(latest_filed, PRESS_RELEASE_YEARS)):
-            filings.extend(parse_filings(self._sec.submissions_page(page)))
+        for page in self._parser.older_pages(submissions, _years_before(latest_filed, PRESS_RELEASE_YEARS)):
+            filings.extend(self._parser.parse_filings(self._sec.submissions_page(page)))
         self._annual_reports(filings)
         self._press_releases(filings, _years_before(latest_filed, PRESS_RELEASE_YEARS))
         self._executive_changes(filings, _years_before(latest_filed, EXECUTIVE_CHANGE_YEARS))
@@ -186,7 +172,7 @@ class _Collector:
         for report in reports:
             period_end = _period_end(report)
             year = _fiscal_year_name(period_end, reference)
-            sections = split_annual_report(self._fetch(report, report.primary_document))
+            sections = self._parser.split_annual_report(self._fetch(report, report.primary_document))
             for section in SECTIONS:
                 if section not in sections:
                     self._collected.missing.append(f"{section} of the {year} annual report")
@@ -205,9 +191,9 @@ class _Collector:
         try:
             company_facts = self._sec.company_facts(self._cik)
             return fiscal_year_reference(
-                parse_company_facts(company_facts), parse_reported_fiscal_years(company_facts))
+                self._parser.parse_company_facts(company_facts), self._parser.parse_reported_fiscal_years(company_facts))
         except (SecUnavailable, MalformedPayload):
-            logger.warning("company facts are unavailable for %s, so reports are named by calendar year", self._ticker)
+            self._context.diagnostics.warning("company facts are unavailable for %s, so reports are named by calendar year", self._ticker)
             self._collected.missing.append(CALENDAR_YEAR_FOLDERS)
             return None
 
@@ -218,7 +204,7 @@ class _Collector:
         ]
         names = _dated_names("press-release", results)
         for filing in _newest_first(results):
-            documents = parse_document_list(self._fetch(filing, f"{filing.accession}-index.html"))
+            documents = self._parser.parse_document_list(self._fetch(filing, f"{filing.accession}-index.html"))
             exhibit = next((d for d in documents if d.type == PRESS_RELEASE_TYPE), None)
             if exhibit is None or not _is_file_name(exhibit.name):
                 self._collected.missing.append(f"press release for {_release_date(filing)}")
@@ -268,9 +254,9 @@ class _Collector:
                 continue
             source = self._fetch(filing, name)
             try:
-                if parse_form4_issuer(source) == self._cik:
+                if self._parser.parse_form4_issuer(source) == self._cik:
                     self._collected.transactions.extend(
-                        replace(trade, accession=filing.accession, form=filing.form) for trade in parse_form4(source))
+                        replace(trade, accession=filing.accession, form=filing.form) for trade in self._parser.parse_form4(source))
             except MalformedPayload:
                 unreadable += 1
         if unreadable:

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from solidus.collection.ports.facade import UnknownTicker
 from solidus.kernel.errors import MalformedPayload
 from solidus.sources.sec.parse.sec_json import (
     find_company,
@@ -12,7 +13,6 @@ from solidus.sources.sec.parse.sec_json import (
     parse_company_facts,
     parse_filings,
     parse_reported_fiscal_years,
-    UnknownTicker,
 )
 
 FIXTURES = Path(__file__).parents[4] / "fixtures" / "sec"

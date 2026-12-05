@@ -2,10 +2,9 @@ from pathlib import Path
 
 import pytest
 
+from solidus.collection.ports.facade import FilingDocument, NoStructuredData
 from solidus.sources.sec.parse.filing_index import (
-    FilingDocument,
     locate_files,
-    NoStructuredData,
     parse_document_list,
     parse_summary,
 )

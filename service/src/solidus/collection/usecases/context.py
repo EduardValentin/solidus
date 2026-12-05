@@ -5,8 +5,11 @@ from datetime import datetime
 
 from solidus.kernel.facade import ticker_symbol
 from solidus.collection.ports.facade import (
+    Diagnostics,
     PriceSource,
     RawTables,
+    ReportRenderer,
+    SecParsing,
     SecSource,
     Storage,
     Store,
@@ -26,6 +29,9 @@ class ServiceContext:
     raw_tables: RawTables
     years: int
     now: Callable[[], datetime]
+    parser: SecParsing
+    renderer: ReportRenderer
+    diagnostics: Diagnostics
 
     def has_collected(self, ticker: str) -> bool:
         with closing(self.read_store()) as store:

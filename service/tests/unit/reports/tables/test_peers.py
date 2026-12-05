@@ -1,6 +1,6 @@
 from datetime import date
 
-from solidus.reports.tables.company import CompanyData
+from solidus.kernel.facade import CompanyData
 from solidus.reports.tables.peers import paired_fiscal_year, peer_growth, peer_margins, peer_returns
 from solidus.kernel.records import LineItemValue, MetricValue
 

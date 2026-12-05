@@ -1,4 +1,3 @@
-import logging
 from collections.abc import Callable, Sequence
 from contextlib import closing
 from dataclasses import dataclass
@@ -50,24 +49,15 @@ from solidus.kernel.facade import (
     SegmentFigure,
     ticker_symbol,
 )
-from solidus.sources.sec.parse.facade import (
-    find_company,
-    locate_files,
+from solidus.collection.ports.facade import (
+    DatabaseBusy,
     NoStructuredData,
-    older_pages,
-    parse_calculation,
-    parse_company,
-    parse_company_facts,
-    parse_filings,
-    parse_instance,
-    parse_label_roles,
-    parse_labels,
-    parse_presentation,
-    parse_reported_fiscal_years,
-    parse_summary,
+    SecParsing,
+    SecSource,
+    SecUnavailable,
+    Store,
     UnknownTicker,
 )
-from solidus.collection.ports.facade import DatabaseBusy, SecSource, SecUnavailable, Store
 from solidus.collection.usecases.context import ServiceContext
 
 QUARTERS_PER_YEAR = 4
@@ -75,8 +65,6 @@ QUARTERS_SHOWN = 8
 MINIMUM_QUARTERS_STORED = QUARTERS_SHOWN + QUARTERS_PER_YEAR
 SHARES_OUTSTANDING = "shares_outstanding"
 FOUND_STATUSES = ("resolved", "computed")
-logger = logging.getLogger(__name__)
-
 
 class Sources:
     def __init__(self, now: Callable[[], datetime]) -> None:
@@ -229,7 +217,7 @@ def derive_or_fail(context: ServiceContext, ticker: str, sources: Sources, extra
     except (SecUnavailable, MalformedPayload, DatabaseBusy) as error:
         raise CollectionFailed(str(error)) from error
     except Exception as error:
-        logger.exception("collecting %s failed", ticker)
+        context.diagnostics.exception("collecting %s failed", ticker)
         raise CollectionFailed(f"internal error: {type(error).__name__}: {error}") from error
     if collection is None:
         raise CollectionFailed(f"{ticker} files no annual report on form 10-K")
@@ -238,23 +226,24 @@ def derive_or_fail(context: ServiceContext, ticker: str, sources: Sources, extra
 
 def _collect(context: ServiceContext, ticker: str, sources: Sources, extra: Corrections) -> DerivedCompany | None:
     sec = context.sec
-    cik, _ = find_company(sec.company_tickers(), ticker)
+    parser = context.parser
+    cik, _ = parser.find_company(sec.company_tickers(), ticker)
     sources.add("ticker list")
     submissions = sec.submissions(cik)
     sources.add("submissions")
-    company = parse_company(submissions, ticker)
-    filings = parse_filings(submissions)
+    company = parser.parse_company(submissions, ticker)
+    filings = parser.parse_filings(submissions)
     company_facts = sec.company_facts(cik)
-    facts = parse_company_facts(company_facts)
+    facts = parser.parse_company_facts(company_facts)
     sources.add("company facts")
-    annual = AnnualFacts(facts, context.years, parse_reported_fiscal_years(company_facts))
+    annual = AnnualFacts(facts, context.years, parser.parse_reported_fiscal_years(company_facts))
     if not annual.fiscal_years:
         return None
 
-    for page in older_pages(submissions, annual.period_end(annual.fiscal_years[0])):
-        filings.extend(parse_filings(sec.submissions_page(page)))
+    for page in parser.older_pages(submissions, annual.period_end(annual.fiscal_years[0])):
+        filings.extend(parser.parse_filings(sec.submissions_page(page)))
         sources.add(f"submissions page {page}")
-    parsed, skipped = _parse_filings(sec, cik, filings_to_read(annual, facts, filings), sources)
+    parsed, skipped = _parse_filings(sec, parser, cik, filings_to_read(annual, facts, filings), sources)
     fetched = _FetchedCompany(company, filings, parsed, skipped, list(facts), annual, context.years)
     return _derive(fetched, _saved_corrections(context, ticker), extra)
 
@@ -273,7 +262,7 @@ def _combined(saved: Corrections, extra: Corrections) -> Corrections:
 
 
 def _parse_filings(
-    sec: SecSource, cik: str, fiscal_years: dict[str, int], sources: Sources
+    sec: SecSource, parser: SecParsing, cik: str, fiscal_years: dict[str, int], sources: Sources
 ) -> tuple[dict[str, _ParsedFiling], list[str]]:
     parsed: dict[str, _ParsedFiling] = {}
     skipped: list[str] = []
@@ -281,28 +270,30 @@ def _parse_filings(
         index = sec.filing_index(cik, accession)
         sources.add(f"filing {accession}")
         try:
-            parsed[accession] = _parse_filing(sec, cik, accession, index, fiscal_year)
+            parsed[accession] = _parse_filing(sec, parser, cik, accession, index, fiscal_year)
         except NoStructuredData:
             skipped.append(accession)
     return parsed, skipped
 
 
-def _parse_filing(sec: SecSource, cik: str, accession: str, index: dict, fiscal_year: int) -> _ParsedFiling:
-    names = locate_files(index)
+def _parse_filing(
+    sec: SecSource, parser: SecParsing, cik: str, accession: str, index: dict, fiscal_year: int
+) -> _ParsedFiling:
+    names = parser.locate_files(index)
 
     def read(name: str) -> bytes:
         return sec.filing_file(cik, accession, name)
 
     label_xml = read(names.labels)
-    labels = parse_labels(label_xml)
-    presentation = parse_presentation(read(names.presentation), labels, parse_label_roles(label_xml))
+    labels = parser.parse_labels(label_xml)
+    presentation = parser.parse_presentation(read(names.presentation), labels, parser.parse_label_roles(label_xml))
     if not labels or not presentation:
         raise NoStructuredData("the filing's linkbases hold no labels or no presentation")
-    instance = parse_instance(read(names.instance))
+    instance = parser.parse_instance(read(names.instance))
     statements = build_filed_statements(
-        statements=parse_summary(read(names.summary)),
+        statements=parser.parse_summary(read(names.summary)),
         presentation=presentation,
-        calculation=parse_calculation(read(names.calculation)) if names.calculation else [],
+        calculation=parser.parse_calculation(read(names.calculation)) if names.calculation else [],
         facts=instance,
     )
     return _ParsedFiling(fiscal_year, statements, segment_figures(instance, labels))

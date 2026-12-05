@@ -1,8 +1,7 @@
-from dataclasses import dataclass
-
 from lxml import etree
 from lxml import html as lxml_html
 
+from solidus.collection.ports.facade import FilingDocument, FilingFiles, NoStructuredData
 from solidus.kernel.facade import MalformedPayload, StatementRef
 from solidus.sources.sec.parse.xml import parse_xml
 
@@ -11,26 +10,6 @@ LINK_SUFFIXES = ("_cal.xml", "_def.xml", "_lab.xml", "_pre.xml")
 NOT_INSTANCES = {"FilingSummary.xml", "defnref.xml"}
 DOCUMENT_TABLE_CLASS = "tableFile"
 DOCUMENT_COLUMNS = ("Document", "Type", "Description")
-
-
-class NoStructuredData(LookupError):
-    pass
-
-
-@dataclass(frozen=True)
-class FilingFiles:
-    instance: str
-    presentation: str
-    calculation: str | None
-    labels: str
-    summary: str
-
-
-@dataclass(frozen=True)
-class FilingDocument:
-    name: str
-    type: str
-    description: str
 
 
 def _is_instance(name: str) -> bool:

@@ -1,13 +1,7 @@
 from contextlib import closing
 
 from solidus.figures.facade import ANNUAL
-from solidus.reports.tables.facade import (
-    build_table,
-    CompanyData,
-    render,
-    ReportData,
-)
-from solidus.kernel.facade import CollectedCompany, FiledRow, REGISTRY, ticker_symbol
+from solidus.kernel.facade import CollectedCompany, CompanyData, FiledRow, REGISTRY, ReportData, ticker_symbol
 from solidus.collection.ports.facade import STATEMENT_TABLES, StoreReader
 from solidus.collection.usecases.context import ServiceContext
 from solidus.collection.usecases.read import annual_report_of, StatementOfYear
@@ -17,7 +11,7 @@ def read_table(context: ServiceContext, *, company: str, table: str) -> dict:
     company = ticker_symbol(company)
     with closing(context.read_store()) as store, store.transaction():
         data = report_data(store, company)
-    return {"table": table, "markdown": render(build_table(table, data))}
+    return {"table": table, "markdown": context.renderer.render(table, data)}
 
 
 def report_data(store: StoreReader, company: str) -> ReportData:

@@ -2,10 +2,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from solidus.reports.tables.company import CompanyData, date_text, line_cell, METRIC_PREFIX, zero_counted_notes
+from solidus.reports.tables.company import date_text, line_cell, METRIC_PREFIX, zero_counted_notes
 from solidus.reports.tables.model import BuiltTable, Cell, figure_cell
 from solidus.reports.tables.names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS
-from solidus.kernel.facade import REGISTRY
+from solidus.kernel.facade import CompanyData, REGISTRY
 
 FURTHEST_PAIRING_DAYS = 200
 PEER_GROWTH_ROWS = (

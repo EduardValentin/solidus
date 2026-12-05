@@ -7,7 +7,7 @@ PACKAGE = Path(__file__).parents[3] / "src" / "solidus"
 ALLOWED = {
     "kernel": {"kernel"},
     "figures": {"kernel", "figures"},
-    "sources.sec.parse": {"kernel", "sources.text", "sources.sec.parse"},
+    "sources.sec.parse": {"kernel", "collection.ports", "sources.text", "sources.sec.parse"},
     "sources.text": {"kernel", "sources.text"},
     "sources.sec.fetch": {"kernel", "collection.ports", "sources.sec.fetch"},
     "sources.price": {"kernel", "collection.ports", "sources.price"},
@@ -19,8 +19,7 @@ ALLOWED = {
     "reports.citations": {"kernel", "reports.tables", "reports.citations"},
     "collection.ports": {"kernel", "collection.ports"},
     "collection.usecases": {
-        "kernel", "sources.sec.parse", "sources.text", "figures", "reports.tables", "reports.citations",
-        "collection.ports", "collection.usecases",
+        "kernel", "sources.text", "figures", "reports.citations", "collection.ports", "collection.usecases",
     },
     "interfaces.wire": {"kernel", "collection.ports", "interfaces.wire"},
     "interfaces.http": {"kernel", "portfolio", "collection.ports", "interfaces.wire", "interfaces.http"},

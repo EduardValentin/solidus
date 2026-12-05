@@ -1,12 +1,12 @@
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date
 
 from solidus.figures.facade import GROWTH_FIGURES, is_split_restatement
 from solidus.reports.tables.model import BuiltTable, Cell, figure_cell
 from solidus.reports.tables.names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS
-from solidus.kernel.facade import concepts, LineItemValue, MetricValue, parse, REGISTRY
+from solidus.kernel.facade import CompanyData, concepts, LineItemValue, MetricValue, parse, REGISTRY
 
 Period = tuple[str, int, int | None]
 
@@ -51,15 +51,6 @@ QUARTER_ROWS = (
     "m:operating_margin_pct", "net_income", "m:net_margin_pct", "diluted_shares", "m:eps", "cfo", "capex", "m:fcf",
 )
 COMPOUND_COLUMNS = ("growth_3y_pct", "growth_5y_pct", "growth_window_pct")
-
-
-@dataclass(frozen=True)
-class CompanyData:
-    ticker: str
-    name: str
-    values: Sequence[LineItemValue]
-    metrics: Sequence[MetricValue]
-    labels: Mapping[str, str] = field(default_factory=dict)
 
 
 def _fiscal_years(data: CompanyData) -> list[int]:

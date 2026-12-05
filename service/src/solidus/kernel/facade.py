@@ -14,6 +14,7 @@ from solidus.kernel.numbers import (
     SCALES,
 )
 from solidus.kernel.periods import is_annual
+from solidus.kernel.report_data import CompanyData, ReportData
 from solidus.kernel.records import (
     ASSUMPTION_NAMES,
     BREAKDOWN_NAMES,
@@ -64,6 +65,7 @@ __all__ = [
     "CheckResult",
     "CollectedCompany",
     "Company",
+    "CompanyData",
     "concepts",
     "COVER_STATEMENT",
     "CURRENCY_SYMBOLS",
@@ -102,6 +104,7 @@ __all__ = [
     "ProjectionYear",
     "QUARTER_TABLE",
     "REGISTRY",
+    "ReportData",
     "SavedDocument",
     "SCALE_ABBREVIATIONS",
     "scale_of",

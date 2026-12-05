@@ -6,7 +6,10 @@ import pytest
 
 from fakes import FakePriceSource, FakeSecSource, FakeWebSource, InMemoryStorage, InMemoryWorkspaceFiles
 from support.mini_company import mini_sec_folder
+from solidus.app.diagnostics import LoggingDiagnostics
 from solidus.kernel.records import Company
+from solidus.reports.tables.facade import TableRenderer
+from solidus.sources.sec.parse.facade import SecParser
 from solidus.collection.usecases.collect_company import collect_company
 from solidus.collection.usecases.context import ServiceContext
 from solidus.collection.usecases.report_tables import read_table, report_data
@@ -19,7 +22,8 @@ COLLECTED_AT = datetime(2026, 11, 19, 12, 0, tzinfo=UTC)
 def both(storage, tmp_path):
     memory = InMemoryStorage()
     in_memory = ServiceContext(FakeSecSource(mini_sec_folder(tmp_path)), FakePriceSource(), FakeWebSource(),
-                               InMemoryWorkspaceFiles(), memory, memory, 10, lambda: COLLECTED_AT)
+                               InMemoryWorkspaceFiles(), memory, memory, 10, lambda: COLLECTED_AT,
+                               SecParser(), TableRenderer(), LoggingDiagnostics())
     on_postgres = replace(in_memory, storage=storage, raw_tables=storage)
     for context in (in_memory, on_postgres):
         assert collect_company(context, ticker="MINI").status == "complete_with_gaps"

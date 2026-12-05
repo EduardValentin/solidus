@@ -4,8 +4,8 @@ from datetime import UTC, date, datetime
 import pytest
 
 from solidus.kernel.facade import TABLE_NAMES
-from solidus.reports.tables.catalogue import build_table, ReportData, UnknownReportTable
-from solidus.reports.tables.company import CompanyData
+from solidus.kernel.facade import CompanyData, ReportData
+from solidus.reports.tables.catalogue import build_table, UnknownReportTable
 from solidus.kernel.records import (
     BreakdownFigure,
     FiledRow,

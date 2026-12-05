@@ -2,13 +2,10 @@ from collections import Counter, defaultdict
 from collections.abc import Collection
 from datetime import date
 
+from solidus.collection.ports.facade import UnknownTicker
 from solidus.kernel.facade import Company, Fact, Filing, MalformedPayload, Period
 
 ANNUAL_REPORT_FORM = "10-K"
-
-
-class UnknownTicker(LookupError):
-    pass
 
 
 def _require(mapping: dict, field: str, endpoint: str):

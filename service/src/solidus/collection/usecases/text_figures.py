@@ -1,7 +1,6 @@
 import hashlib
 from contextlib import closing
 from dataclasses import dataclass
-from pathlib import PurePosixPath
 
 from solidus.kernel.facade import InvalidTicker, SavedDocument, TextFigure, ticker_symbol
 from solidus.collection.ports.facade import DatabaseBusy, SCALES, StoreReader, UNITS
@@ -91,11 +90,14 @@ def _check_kind(scale: str, unit: str, name: str, period: str) -> str | None:
     return None
 
 
+def _is_inside(folder: str, path: str) -> bool:
+    return path == folder or path.startswith(f"{folder}/")
+
+
 def _raw_document_or_refusal(context: ServiceContext, ticker: str, document: str) -> _RawDocument | str:
     folder = context.files.resolved(documents_folder(ticker))
     path = context.files.resolved(document)
-    if (PurePosixPath(document).is_absolute() or folder is None or path is None
-            or not PurePosixPath(path).is_relative_to(folder)):
+    if document.startswith("/") or folder is None or path is None or not _is_inside(folder, path):
         return "the document is not under the company's documents folder"
     size = context.files.size(path)
     if size is None:

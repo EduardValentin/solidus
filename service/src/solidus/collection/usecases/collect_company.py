@@ -1,4 +1,3 @@
-import logging
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
@@ -16,7 +15,6 @@ from solidus.collection.usecases.derivation import (
     write_derived,
 )
 
-logger = logging.getLogger(__name__)
 GAP_STATUSES = ("mismatch", "unmapped")
 STATUS_SEVERITY = ("mismatch", "unmapped", NOT_REPORTED, "computed", "resolved")
 
@@ -59,7 +57,7 @@ def collect_company(context: ServiceContext, *, ticker: str) -> Receipt:
     except (CollectionFailed, DatabaseBusy) as failure:
         return _failed(sources, str(failure))
     except Exception as error:
-        logger.exception("storing %s failed", ticker)
+        context.diagnostics.exception("storing %s failed", ticker)
         return _failed(sources, f"could not store the figures: {type(error).__name__}: {error}")
     return _receipt(collection, sources)
 
