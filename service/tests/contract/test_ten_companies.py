@@ -12,7 +12,7 @@ def status(receipt, item):
 @pytest.mark.live
 @pytest.mark.parametrize("ticker", TEN_COMPANIES)
 def test_latest_annual_report_parses_and_its_balance_sheet_foots(live_context, ticker):
-    receipt = collect_company(live_context, subject=ticker, ticker=ticker)
+    receipt = collect_company(live_context, ticker=ticker)
     assert receipt.status != "failed", receipt.reason
     assert receipt.skipped_filings == []
     assert status(receipt, "revenue") == "resolved"

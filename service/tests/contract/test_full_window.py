@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from disk_context import disk_context
+from live_context import postgres_live_context
 from research_data.domain.expressions import concepts
 from research_data.domain.periods import is_annual
 from research_data.domain.records import Period
@@ -20,15 +20,15 @@ pytestmark = pytest.mark.live
 
 @pytest.fixture(scope="module")
 def full_window_context(live_context, tmp_path_factory) -> ServiceContext:
-    return disk_context(tmp_path_factory.mktemp("full-window"), replace(live_context, years=FULL_WINDOW_YEARS))
+    return postgres_live_context(replace(live_context, years=FULL_WINDOW_YEARS), tmp_path_factory.mktemp("documents"), "_window")
 
 
 @pytest.fixture(scope="module", params=["AAPL", "COST", "NKE", "NFLX"])
 def collected(request, full_window_context):
     ticker = request.param
-    receipt = collect_company(full_window_context, subject=ticker, ticker=ticker)
+    receipt = collect_company(full_window_context, ticker=ticker)
     assert receipt.status != "failed", receipt.reason
-    with closing(full_window_context.read_store(ticker)) as store:
+    with closing(full_window_context.read_store()) as store:
         tables = {name: store.rows(name, ticker) for name in (*STATEMENT_TABLES, "quarters", "checks", "facts",
                                                               "filed_statement")}
     return receipt, tables

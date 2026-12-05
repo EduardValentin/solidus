@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import pytest
 
-from disk_context import disk_context
+from live_context import postgres_live_context
 from research_data.usecases.collect_company import collect_company
 from research_data.usecases.context import ServiceContext
 from research_data.usecases.mappings import propose_mapping
@@ -18,7 +18,7 @@ pytestmark = pytest.mark.live
 
 
 def _unassigned_balance_lines(context: ServiceContext, fiscal_year: int) -> tuple[list[str], list[str]]:
-    rows = read_statement_as_filed(context, subject=TICKER, ticker=TICKER, statement="balance",
+    rows = read_statement_as_filed(context, ticker=TICKER, statement="balance",
                                    fiscal_year=fiscal_year)
     total_assets = next(row["position"] for row in rows if row["concept"] == "us-gaap:Assets")
     unassigned = [row for row in rows if row["assigned_to"] is None and not row["is_total"] and row["value"]]
@@ -28,21 +28,21 @@ def _unassigned_balance_lines(context: ServiceContext, fiscal_year: int) -> tupl
 
 
 def _propose(context: ServiceContext, line_item: str, tags: list[str], fiscal_year: int = FISCAL_YEAR) -> None:
-    result = propose_mapping(context, subject=TICKER, ticker=TICKER, line_item=line_item,
+    result = propose_mapping(context, ticker=TICKER, line_item=line_item,
                              expression=" + ".join(tags), fiscal_year_from=fiscal_year, fiscal_year_to=fiscal_year)
     assert result.accepted, (line_item, fiscal_year, result.reasons)
 
 
 def _coverage(context: ServiceContext, fiscal_year: int) -> dict:
-    [coverage] = read_data(context, subject=TICKER, table="checks", ticker=TICKER,
+    [coverage] = read_data(context, table="checks", ticker=TICKER,
                            filters={"name": "balance_sheet_coverage", "fiscal_year": fiscal_year})
     return coverage
 
 
 @pytest.fixture(scope="module")
 def fully_assigned(live_context, tmp_path_factory) -> ServiceContext:
-    context = disk_context(tmp_path_factory.mktemp("not-reported"), replace(live_context, years=TEN_YEARS))
-    receipt = collect_company(context, subject=TICKER, ticker=TICKER)
+    context = postgres_live_context(replace(live_context, years=TEN_YEARS), tmp_path_factory.mktemp("documents"), "_notreported")
+    receipt = collect_company(context, ticker=TICKER)
     assert receipt.status != "failed", receipt.reason
     assets, liabilities = _unassigned_balance_lines(context, FISCAL_YEAR)
     assert INTANGIBLES_TAG in assets and "lulu:UnredeemedGiftCardLiability" in liabilities
@@ -66,9 +66,9 @@ def test_assigning_the_year_before_too_is_accepted_and_the_company_still_collect
     coverage = _coverage(fully_assigned, year_before)
     assert coverage["status"] == "pass", coverage["detail"]
 
-    receipt = collect_company(fully_assigned, subject=TICKER, ticker=TICKER)
+    receipt = collect_company(fully_assigned, ticker=TICKER)
     assert receipt.status != "failed", receipt.reason
-    quarters = read_data(fully_assigned, subject=TICKER, table="quarters", ticker=TICKER)
+    quarters = read_data(fully_assigned, table="quarters", ticker=TICKER)
     labels = Counter((row["line_item"], row["period_type"], row["fiscal_year"], row["fiscal_quarter"])
                      for row in quarters)
     assert max(labels.values()) == 1
