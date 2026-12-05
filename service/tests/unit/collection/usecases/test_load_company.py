@@ -1,4 +1,5 @@
-from dataclasses import replace
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from contextlib import closing
 
@@ -60,7 +61,7 @@ def test_each_step_is_noted_as_progress(context_mini):
     assert price_of(context_mini) is not None
 
 
-def failing_sec(context):
+def with_failing_sec(context):
     context.sec.fail_on = {"company_facts.json"}
     return context
 
@@ -69,42 +70,57 @@ def tables_with_rows(context):
     return {table for table in READABLE_TABLES if rows_of(context, table)}
 
 
+def load_moments(context) -> tuple[datetime | None, datetime | None]:
+    company = known(context)
+    return (company.loaded_at, company.refreshed_at) if company else (None, None)
+
+
+@dataclass(frozen=True)
+class SourceFailure:
+    failing: Callable
+    reason: str
+    notes_before_failure: list[str]
+    empty_tables: tuple[str, ...]
+    filled_tables: tuple[str, ...]
+
+
 @pytest.mark.parametrize(
-    ("failing", "reason", "notes_before_failure", "empty_tables", "filled_tables"),
+    "failure",
     [
         pytest.param(
-            failing_sec,
-            "SEC returned 503 for company_facts.json",
-            STEPS[:1],
-            READABLE_TABLES,
-            (),
+            SourceFailure(
+                failing=with_failing_sec,
+                reason="SEC returned 503 for company_facts.json",
+                notes_before_failure=STEPS[:1],
+                empty_tables=tuple(READABLE_TABLES),
+                filled_tables=(),
+            ),
             id="sec_fails_in_the_first_step",
         ),
         pytest.param(
-            without_price,
-            "price data for MINI is unavailable: no quote",
-            STEPS,
-            (),
-            ("income_statement", "documents"),
+            SourceFailure(
+                failing=without_price,
+                reason="price data for MINI is unavailable: no quote",
+                notes_before_failure=STEPS,
+                empty_tables=(),
+                filled_tables=("income_statement", "documents"),
+            ),
             id="price_fails_in_the_third_step",
         ),
     ],
 )
-def test_a_source_failure_fails_the_job_leaves_no_partial_rows_and_a_retry_completes_it(
-    context_mini, failing, reason, notes_before_failure, empty_tables, filled_tables
-):
+def test_a_source_failure_fails_the_job_leaves_no_partial_rows_and_a_retry_completes_it(context_mini, failure):
     notes: list[str] = []
-    with pytest.raises(JobFailed, match=f"^{reason}$"):
-        load_company(failing(context_mini), JOB, notes.append)
-    assert notes == notes_before_failure
-    assert tables_with_rows(context_mini).isdisjoint(empty_tables)
-    assert tables_with_rows(context_mini) >= set(filled_tables)
+    with pytest.raises(JobFailed, match=f"^{failure.reason}$"):
+        load_company(failure.failing(context_mini), JOB, notes.append)
+    assert notes == failure.notes_before_failure
+    assert tables_with_rows(context_mini).isdisjoint(failure.empty_tables)
+    assert tables_with_rows(context_mini) >= set(failure.filled_tables)
     assert price_of(context_mini) is None
-    company = known(context_mini)
-    assert company is None or (company.loaded_at, company.refreshed_at) == (None, None)
+    assert load_moments(context_mini) == (None, None)
     context_mini.sec.fail_on = set()
     run(context_mini)
-    assert known(context_mini).loaded_at == COLLECTED_AT
+    assert load_moments(context_mini) == (COLLECTED_AT, COLLECTED_AT)
     assert rows_of(context_mini, "income_statement")
     assert rows_of(context_mini, "documents")
     assert price_of(context_mini) is not None
