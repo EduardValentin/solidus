@@ -28,6 +28,7 @@ from solidus.collection.usecases.context import ServiceContext
 from solidus.collection.usecases.prices import collect_price
 
 pytest.register_assert_rewrite("port_contracts.company_store")
+pytest.register_assert_rewrite("port_contracts.job_queue")
 
 MINI = Path(__file__).parent.parent / "fixtures" / "xbrl" / "mini"
 

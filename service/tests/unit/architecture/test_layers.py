@@ -12,19 +12,25 @@ ALLOWED = {
     "sources.sec.fetch": {"kernel", "collection.ports", "sources.sec.fetch"},
     "sources.price": {"kernel", "collection.ports", "sources.price"},
     "sources.web": {"kernel", "collection.ports", "sources.web"},
-    "storage.postgres": {"kernel", "collection.ports", "storage.postgres"},
+    "storage.postgres": {"kernel", "collection.ports", "jobs.ports", "storage.postgres"},
     "storage.files": {"kernel", "collection.ports", "storage.files"},
     "reports.tables": {"kernel", "figures", "reports.tables"},
     "reports.citations": {"kernel", "reports.tables", "reports.citations"},
     "collection.ports": {"kernel", "collection.ports"},
+    "jobs.ports": {"kernel", "jobs.ports"},
+    "jobs.usecases": {"kernel", "jobs.ports", "jobs.usecases"},
+    "companies.ports": {"kernel", "companies.ports"},
+    "companies.usecases": {"kernel", "companies.ports", "collection.ports", "jobs.ports", "companies.usecases"},
     "collection.usecases": {
         "kernel", "sources.text", "figures", "reports.citations", "collection.ports", "collection.usecases",
     },
-    "interfaces.wire": {"kernel", "collection.ports", "interfaces.wire"},
-    "interfaces.http": {"kernel", "portfolio", "collection.ports", "interfaces.wire", "interfaces.http"},
-    "interfaces.mcp": {"kernel", "portfolio", "collection.ports", "interfaces.wire", "interfaces.mcp"},
+    "interfaces.wire": {"kernel", "collection.ports", "companies.ports", "interfaces.wire"},
+    "interfaces.http": {"kernel", "portfolio", "collection.ports", "companies.ports", "interfaces.wire", "interfaces.http"},
+    "interfaces.mcp": {"kernel", "portfolio", "collection.ports", "companies.ports", "interfaces.wire", "interfaces.mcp"},
+    "interfaces.worker": {"kernel", "jobs.ports", "interfaces.worker"},
     "portfolio": {"kernel", "portfolio"},
 }
+PORT_LEAVES = {"collection.ports", "jobs.ports"}
 LEAVES_BY_DEPTH = sorted(ALLOWED, key=lambda leaf: -len(leaf))
 STARTUP_MODULES = {"solidus.app.config", "solidus.app.runtime"}
 DISK_MODULES = frozenset({"os", "shutil", "tempfile"})
@@ -161,7 +167,31 @@ def test_the_adapters_may_name_only_the_ports_of_the_use_cases():
     adapters = [leaf for leaf in ALLOWED if leaf.split(".")[0] in ("sources", "storage") and leaf != "sources.sec.parse"
                 and leaf != "sources.text"]
     assert adapters
-    assert all(ALLOWED[leaf] == {"kernel", "collection.ports", leaf} for leaf in adapters)
+    assert all(ALLOWED[leaf] - {"kernel", leaf} <= PORT_LEAVES for leaf in adapters)
+    assert all("collection.ports" in ALLOWED[leaf] for leaf in adapters)
+
+
+@pytest.mark.parametrize("source", [
+    "from solidus.collection.usecases.facade import load_company\n",
+    "from solidus.companies.usecases.facade import CompanyService\n",
+])
+def test_the_job_use_case_imports_no_handler(source):
+    assert ALLOWED["jobs.usecases"] == {"kernel", "jobs.ports", "jobs.usecases"}
+    assert [m for m, _ in _imports(source, "solidus.jobs.usecases") if _breaks("jobs.usecases", m)] != []
+
+
+@pytest.mark.parametrize("source", [
+    "from solidus.collection.usecases.facade import load_company\n",
+    "from solidus.jobs.usecases.facade import JobRunner\n",
+    "from solidus.figures.facade import NOT_REPORTED\n",
+    "from solidus.reports.tables.facade import build_table\n",
+])
+def test_the_company_use_case_imports_no_other_areas_port_or_module(source):
+    assert ALLOWED["companies.usecases"] == {
+        "kernel", "companies.ports", "collection.ports", "jobs.ports", "companies.usecases",
+    }
+    found = [m for m, _ in _imports(source, "solidus.companies.usecases") if _breaks("companies.usecases", m)]
+    assert found != []
 
 
 def test_report_tables_and_citations_live_in_the_reports_package():

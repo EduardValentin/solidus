@@ -5,6 +5,7 @@ import pytest
 from solidus.sources.sec.parse.filing_index import locate_files
 from solidus.sources.sec.parse.sec_json import (
     find_company,
+    listed_companies,
     older_pages,
     parse_company,
     parse_company_facts,
@@ -33,6 +34,7 @@ def submissions(live_source) -> dict:
 def test_each_endpoint_still_has_the_fields_we_read(live_source, submissions):
     nike = next(entry for entry in live_source.company_tickers().values() if entry["ticker"] == "NKE")
     assert fields_read_by(find_company) <= nike.keys()
+    assert fields_read_by(listed_companies) <= nike.keys()
     assert fields_read_by(parse_company) <= submissions.keys()
     assert fields_read_by(parse_filings) <= submissions["filings"]["recent"].keys()
     for page in submissions["filings"]["files"]:

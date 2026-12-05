@@ -1,11 +1,13 @@
 import inspect
+import json
 import logging
 import os
 import re
 import subprocess
 import sys
-import time
+import threading
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from pathlib import Path
 
 import anyio
@@ -13,18 +15,20 @@ import pytest
 from fastapi.testclient import TestClient
 from mcp import Client
 
-from fakes import RecordingOperations
+from fakes import FakeSecSource, InMemoryJobQueue, InMemoryStorage, RecordingOperations, operations_with
 from solidus.app.__main__ import main
 from solidus.app.config import PLACEHOLDER_USER_AGENT
 from solidus.interfaces.http.app import build_app
 from solidus.interfaces.mcp.server import build_server
-from solidus.interfaces.wire.serial import use_case_lock
 from solidus.collection.usecases import prices, read
 from solidus.kernel.facade import ASSUMPTION_NAMES
 from solidus.collection.usecases.service import ContextOperations
+from solidus.companies.usecases.facade import CompanyPorts, CompanyService
+from solidus.sources.sec.parse.facade import SecParser
 from solidus.collection.ports.operations import DEFAULT_ROWS
 from solidus.collection.ports.errors import DatabaseBusy, UnknownTable
-from solidus.collection.ports.sources import WebPage
+from solidus.collection.ports.sources import SecUnavailable, WebPage
+from solidus.companies.ports.facade import LoadRefused, NotFound
 
 DOCUMENT = "MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
@@ -46,6 +50,15 @@ ROUTES = {
     ("get", "/api/companies/{ticker}/report-tables/{table}"),
     ("post", "/api/companies/{ticker}/web-documents"),
     ("put", "/api/companies/{ticker}/projections/{case}"),
+    ("get", "/api/companies"),
+    ("get", "/api/companies/search"),
+    ("post", "/api/companies/{ticker}/load"),
+    ("post", "/api/companies/{ticker}/refresh"),
+    ("get", "/api/companies/{ticker}"),
+    ("put", "/api/companies/{ticker}/favourite"),
+    ("put", "/api/companies/{ticker}/peers/{peer}"),
+    ("delete", "/api/companies/{ticker}/peers/{peer}"),
+    ("get", "/api/jobs/{id}"),
 }
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
@@ -55,18 +68,18 @@ NORTH_SOUTH = [{"name": "North", "tags": ["mini:NorthMember"]}, {"name": "South"
 
 @pytest.fixture
 def client(context_mini):
-    return TestClient(build_app(ContextOperations(context_mini), allowed_hosts=TEST_HOSTS))
+    return TestClient(build_app(operations_with(collection=ContextOperations(context_mini)), allowed_hosts=TEST_HOSTS))
 
 
 @pytest.fixture
 def collected_client(collected_mini):
-    return TestClient(build_app(ContextOperations(collected_mini), allowed_hosts=TEST_HOSTS))
+    return TestClient(build_app(operations_with(collection=ContextOperations(collected_mini)), allowed_hosts=TEST_HOSTS))
 
 
 
 def mcp_call(context, name, arguments):
     async def call():
-        async with Client(build_server(ContextOperations(context))) as mcp_client:
+        async with Client(build_server(operations_with(collection=ContextOperations(context)))) as mcp_client:
             result = await mcp_client.call_tool(name, arguments)
         assert not result.is_error
         return result.structured_content
@@ -318,7 +331,7 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
     bodies = [operation["requestBody"]["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]
               for operations in document["paths"].values() for operation in operations.values()
               if "requestBody" in operation]
-    assert len(bodies) == 6
+    assert len(bodies) == 7
     for body in bodies:
         for field, schema in document["components"]["schemas"][body]["properties"].items():
             assert schema.get("description", "").strip(), f"{body}.{field}"
@@ -370,10 +383,10 @@ def test_api_mode_refuses_to_start_without_a_database_address(monkeypatch, capsy
 
 
 def test_the_default_hosts_are_localhost_only(context_mini):
-    local = TestClient(build_app(ContextOperations(context_mini)), base_url="http://localhost:8321")
+    local = TestClient(build_app(operations_with(collection=ContextOperations(context_mini))), base_url="http://localhost:8321")
     assert local.get("/api/health").json() == {"status": "ok"}
-    assert TestClient(build_app(ContextOperations(context_mini)), base_url="http://127.0.0.1:8321").get("/api/health").status_code == 200
-    assert TestClient(build_app(ContextOperations(context_mini))).get("/api/health").status_code == 400
+    assert TestClient(build_app(operations_with(collection=ContextOperations(context_mini))), base_url="http://127.0.0.1:8321").get("/api/health").status_code == 200
+    assert TestClient(build_app(operations_with(collection=ContextOperations(context_mini)))).get("/api/health").status_code == 400
 
 
 def test_a_request_for_another_host_is_a_400(client):
@@ -428,25 +441,10 @@ def test_a_repeated_query_parameter_is_a_400(collected_client, query, name):
     assert response.status_code == 400 and response.json() == {"error": f"{name} is given more than once"}
 
 
-def test_health_answers_while_a_use_case_holds_the_lock(client):
+def test_health_is_answered_without_a_thread(client):
     health = next(route.endpoint for route in client.app.routes if getattr(route, "path", None) == "/api/health")
     assert inspect.iscoroutinefunction(health)
-    with use_case_lock:
-        assert client.get("/api/health").json() == {"status": "ok"}
-
-
-class _LockTakenByAReader:
-    def __enter__(self):
-        raise AssertionError("a read took the use-case lock")
-
-    def __exit__(self, *exc_info):
-        return False
-
-
-def test_reads_do_not_take_the_use_case_lock(collected_client, monkeypatch):
-    monkeypatch.setattr("solidus.interfaces.http.answers.use_case_lock", _LockTakenByAReader())
-    assert collected_client.get("/api/tables/income_statement?ticker=MINI").status_code == 200
-    assert collected_client.get(f"{COMPANY}/statements/income/2025/as-filed").status_code == 200
+    assert client.get("/api/health").json() == {"status": "ok"}
 
 
 
@@ -558,10 +556,18 @@ STUB_ROUTES = [
     ("put", "/api/companies/MINI/projections/base", {"json": {"stage": "proposed", "assumptions": ASSUMPTIONS}},
      "compute_projections",
      {"company": "MINI", "case": "base", "stage": "proposed", "assumptions": ASSUMPTIONS}),
+    ("get", "/api/companies", {}, "list_companies", {}),
+    ("get", "/api/companies/search", {"params": {"query": "mini"}}, "search_companies", {"query": "mini"}),
+    ("get", "/api/companies/search", {}, "search_companies", {"query": ""}),
+    ("post", f"{COMPANY}/load", {}, "request_load", STUB_COMPANY),
+    ("post", f"{COMPANY}/refresh", {}, "request_refresh", STUB_COMPANY),
+    ("get", COMPANY, {}, "open_company", STUB_COMPANY),
+    ("put", f"{COMPANY}/favourite", {"json": {"favourite": True}}, "set_favourite",
+     {**STUB_COMPANY, "favourite": True}),
+    ("put", f"{COMPANY}/peers/PEER", {}, "add_peer", {**STUB_COMPANY, "peer": "PEER"}),
+    ("delete", f"{COMPANY}/peers/PEER", {}, "remove_peer", {**STUB_COMPANY, "peer": "PEER"}),
+    ("get", "/api/jobs/7", {}, "job", {"job_id": 7}),
 ]
-UNLOCKED_OPERATIONS = {"read_statement_as_filed", "read_data"}
-
-
 @pytest.fixture
 def operations():
     return RecordingOperations()
@@ -569,7 +575,8 @@ def operations():
 
 @pytest.fixture
 def stub_client(operations):
-    return TestClient(build_app(operations, allowed_hosts=TEST_HOSTS))
+    return TestClient(build_app(operations_with(collection=operations, companies=operations),
+                                allowed_hosts=TEST_HOSTS))
 
 
 @pytest.mark.parametrize("method, path, options, operation, arguments", STUB_ROUTES)
@@ -593,6 +600,9 @@ def test_the_answer_of_an_operation_is_the_response_body(stub_client):
     (UnknownTable("nope is not a table"), 404, {"error": "nope is not a table"}),
     (DatabaseBusy(), 503, {"error": BUSY}),
     (ValueError("that is not valid"), 400, {"error": "that is not valid"}),
+    (NotFound("COST is not loaded"), 404, {"error": "COST is not loaded"}),
+    (LoadRefused("TSM files no US GAAP annual report"), 422, {"error": "TSM files no US GAAP annual report"}),
+    (SecUnavailable(503, "https://data.sec.gov/x"), 503, {"error": str(SecUnavailable(503, "https://data.sec.gov/x"))}),
     (RuntimeError("disk on fire"), 500, {"error": "internal error: RuntimeError: disk on fire"}),
 ])
 @pytest.mark.parametrize("method, path, options, operation, arguments", STUB_ROUTES)
@@ -603,29 +613,12 @@ def test_every_error_class_has_its_response(
     assert (response.status_code, response.json()) == (status, body)
 
 
-@pytest.mark.parametrize("method, path, options, operation, arguments", STUB_ROUTES)
-def test_the_lock_is_held_during_every_operation_except_the_two_reads(
-        stub_client, operations, method, path, options, operation, arguments):
-    held = []
-    operations.while_running = lambda name: held.append((name, use_case_lock.locked()))
-    getattr(stub_client, method)(path, **options)
-    assert held == [(operation, operation not in UNLOCKED_OPERATIONS)]
-
-
-def test_calls_run_one_at_a_time(stub_client, operations):
-    running, overlaps = [], []
-
-    def slowly(operation):
-        running.append(operation)
-        overlaps.append(len(running))
-        time.sleep(0.02)
-        running.pop()
-
-    operations.while_running = slowly
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        responses = list(pool.map(lambda _: stub_client.post(f"{COMPANY}/collect"), range(6)))
-    assert [response.status_code for response in responses] == [200] * 6
-    assert max(overlaps) == 1
+def test_two_calls_run_side_by_side(stub_client, operations):
+    both_inside = threading.Barrier(2, timeout=5)
+    operations.while_running = lambda operation: both_inside.wait()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(lambda _: stub_client.post(f"{COMPANY}/collect"), range(2)))
+    assert [response.status_code for response in responses] == [200, 200]
 
 
 def test_the_projection_route_describes_its_case_stage_and_assumptions(client):
@@ -645,3 +638,100 @@ def test_a_refused_projection_is_answered_200_with_its_reasons(client):
     response = client.put("/api/companies/MINI/projections/base", json={"stage": "proposed", "assumptions": {}})
     assert response.status_code == 200
     assert response.json()["accepted"] is False and "pe_year5 is missing" in response.json()["reasons"]
+
+
+@pytest.fixture
+def company_world(mini_sec):
+    storage = InMemoryStorage()
+    ports = CompanyPorts(FakeSecSource(mini_sec), SecParser(), storage, InMemoryJobQueue(), (),
+                         lambda: datetime(2026, 12, 5, 12, 0, tzinfo=UTC))
+    return TestClient(build_app(operations_with(companies=CompanyService(ports)), allowed_hosts=TEST_HOSTS)), mini_sec
+
+
+JOB_FIELDS = ["id", "kind", "company", "status", "progress", "error", "created_at", "started_at", "finished_at"]
+
+
+def test_a_load_request_answers_with_a_job(company_world):
+    client, _ = company_world
+    response = client.post(f"{COMPANY}/load")
+    assert response.status_code == 200
+    body = response.json()
+    assert list(body) == JOB_FIELDS
+    assert (body["kind"], body["status"], body["company"]) == ("load_company", "queued", "MINI")
+
+
+def test_the_job_is_read_back_by_its_id(company_world):
+    client, _ = company_world
+    job = client.post(f"{COMPANY}/load").json()
+    assert client.get(f"/api/jobs/{job['id']}").json() == job
+
+
+def test_an_unknown_job_is_a_404(company_world):
+    client, _ = company_world
+    response = client.get("/api/jobs/99")
+    assert (response.status_code, response.json()) == (404, {"error": "no job 99"})
+
+
+def test_a_job_id_that_is_not_a_number_is_a_422(company_world):
+    client, _ = company_world
+    assert client.get("/api/jobs/abc").status_code == 422
+
+
+def test_a_company_with_no_annual_report_is_a_422(company_world):
+    client, folder = company_world
+    submissions = json.loads((folder / "submissions.json").read_text())
+    submissions["filings"]["recent"]["form"] = ["8-K" for _ in submissions["filings"]["recent"]["form"]]
+    (folder / "submissions.json").write_text(json.dumps(submissions))
+    response = client.post(f"{COMPANY}/load")
+    assert (response.status_code, response.json()) == (422, {"error": "MINI files no US GAAP annual report"})
+
+
+def test_an_unlisted_ticker_is_a_404(company_world):
+    client, _ = company_world
+    response = client.post("/api/companies/ZZZZ/load")
+    assert (response.status_code, response.json()) == (404, {"error": "ZZZZ is not a ticker the SEC lists"})
+
+
+def test_the_sec_being_unreachable_is_a_503(company_world):
+    client, folder = company_world
+    (folder / "company_tickers.json").unlink()
+    response = client.post(f"{COMPANY}/load")
+    assert response.status_code == 503 and response.json()["error"]
+
+
+def test_a_favourite_that_is_not_a_boolean_is_a_422(company_world):
+    client, _ = company_world
+    client.post(f"{COMPANY}/load")
+    response = client.put(f"{COMPANY}/favourite", json={"favourite": "yes"})
+    assert response.status_code == 422
+    assert client.get(COMPANY).json()["favourite"] is False
+
+
+def test_the_list_and_the_search_answer_bare_lists(company_world):
+    client, _ = company_world
+    client.post(f"{COMPANY}/load")
+    listed = client.get("/api/companies").json()
+    assert isinstance(listed, list) and [entry["ticker"] for entry in listed] == ["MINI"]
+    found = client.get("/api/companies/search", params={"query": "mini"}).json()
+    assert isinstance(found, list) and [match["ticker"] for match in found] == ["MINI"]
+
+
+def test_search_is_not_read_as_a_ticker(company_world):
+    client, _ = company_world
+    client.post(f"{COMPANY}/load")
+    found = client.get("/api/companies/search?query=mini").json()
+    assert [match["ticker"] for match in found] == ["MINI"]
+    assert client.get("/api/companies/MINI").json()["ticker"] == "MINI"
+
+
+def test_a_peer_is_added_and_removed(company_world):
+    client, folder = company_world
+    client.post(f"{COMPANY}/load")
+    tickers = json.loads((folder / "company_tickers.json").read_text())
+    tickers["9"] = {"cik_str": 9, "ticker": "PEER", "title": "Peer Inc"}
+    (folder / "company_tickers.json").write_text(json.dumps(tickers))
+    added = client.put(f"{COMPANY}/peers/PEER").json()
+    assert list(added) == ["ticker", "peer", "linked", "job"]
+    assert (added["ticker"], added["peer"], added["linked"]) == ("MINI", "PEER", True)
+    removed = client.delete(f"{COMPANY}/peers/PEER").json()
+    assert removed == {"ticker": "MINI", "peer": "PEER", "linked": False}

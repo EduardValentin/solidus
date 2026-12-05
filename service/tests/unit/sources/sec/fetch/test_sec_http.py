@@ -1,5 +1,7 @@
 import os
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
@@ -103,6 +105,69 @@ def test_a_5xx_is_retried(http):
     responses.get(URL, body=b"ok")
     assert http.get(URL, max_age=None) == b"ok"
     assert len(responses.calls) == 2
+
+
+class LaggardClock:
+    """A clock that threads share. Its first reader is held with the time it read until
+    another thread is admitted a second later; then the others wait until it is admitted."""
+
+    HOLD_SECONDS = 0.5
+
+    def __init__(self):
+        self.now = 0.0
+        self._state = threading.Condition()
+        self._seen = threading.local()
+        self._laggard = None
+        self._laggard_admitted = False
+        self._admitted_a_second_later = False
+
+    def __call__(self):
+        with self._state:
+            self._seen.value = self.now
+            if self._laggard is None:
+                self._laggard = threading.get_ident()
+                self._state.wait_for(lambda: self._admitted_a_second_later, self.HOLD_SECONDS)
+                return self._seen.value
+            if self._admitted_a_second_later and not self._laggard_admitted:
+                self._state.wait_for(lambda: self._laggard_admitted, self.HOLD_SECONDS)
+                self._seen.value = self.now
+            return self._seen.value
+
+    def sleep(self, seconds):
+        with self._state:
+            self.now += seconds
+
+    def record_admission(self):
+        with self._state:
+            admitted_at = self._seen.value
+            if threading.get_ident() == self._laggard:
+                self._laggard_admitted = True
+            elif admitted_at >= 1.0:
+                self._admitted_a_second_later = True
+            self._state.notify_all()
+            return admitted_at
+
+
+def test_the_rate_limiter_holds_its_limit_when_threads_fetch_at_once():
+    clock = LaggardClock()
+    limiter = RateLimiter(max_per_second=5, clock=clock, sleep=clock.sleep)
+    stamps = []
+    stamps_lock = threading.Lock()
+
+    def fetch_ten_times():
+        for _ in range(10):
+            limiter.acquire()
+            admitted_at = clock.record_admission()
+            with stamps_lock:
+                stamps.append(admitted_at)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [pool.submit(fetch_ten_times) for _ in range(4)]
+        for future in futures:
+            future.result()
+    assert len(stamps) == 40
+    for start in stamps:
+        assert sum(1 for t in stamps if start <= t < start + 1.0) <= 5
 
 
 def test_the_rate_limiter_never_allows_more_than_the_limit_in_one_second():

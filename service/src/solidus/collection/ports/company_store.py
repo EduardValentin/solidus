@@ -15,6 +15,7 @@ from solidus.kernel.facade import (
     FiledRow,
     Filing,
     InsiderTransaction,
+    KnownCompany,
     LineItemMapping,
     LineItemValue,
     MetricValue,
@@ -41,7 +42,8 @@ _STATEMENT = ReadableTable(_LINE_ITEM_VALUE_COLUMNS, ("ticker", "fiscal_year", "
 
 READABLE_TABLES: Mapping[str, ReadableTable] = MappingProxyType({
     "companies": ReadableTable(
-        ("ticker", "cik", "name", "fiscal_year_end", "collected_at", "favourite", "loaded_at", "refreshed_at"),
+        ("ticker", "cik", "name", "fiscal_year_end", "collected_at", "favourite", "loaded_at", "refreshed_at",
+         "sic"),
         ("ticker",)),
     "peer_links": ReadableTable(("ticker", "peer"), ("ticker", "peer")),
     "income_statement": _STATEMENT,
@@ -134,6 +136,10 @@ class StoreReader(Protocol):
 
     def companies(self) -> list[CollectedCompany]: ...
 
+    def known_companies(self) -> list[KnownCompany]: ...
+
+    def known_company(self, ticker: str) -> KnownCompany | None: ...
+
     def line_item_values(self, ticker: str, fiscal_year: int | None = None) -> list[LineItemValue]: ...
 
     def metrics(self, ticker: str) -> list[MetricValue]: ...
@@ -164,6 +170,14 @@ class StoreReader(Protocol):
 
 class Store(StoreReader, Protocol):
     def upsert_company(self, company: Company, collected_at: datetime) -> None: ...
+
+    def register_company(self, company: Company) -> None: ...
+
+    def mark_favourite(self, ticker: str) -> None: ...
+
+    def unmark_favourite(self, ticker: str) -> None: ...
+
+    def mark_loaded(self, ticker: str, at: datetime) -> None: ...
 
     def lock_company(self, ticker: str) -> None: ...
 

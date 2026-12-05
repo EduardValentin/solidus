@@ -3,6 +3,7 @@ from solidus.sources.sec.parse.filing_index import locate_files, parse_document_
 from solidus.sources.sec.parse.form4 import parse_form4, parse_form4_issuer
 from solidus.sources.sec.parse.sec_json import (
     find_company,
+    listed_companies,
     older_pages,
     parse_company,
     parse_company_facts,
@@ -20,6 +21,7 @@ from solidus.sources.sec.parse.xbrl_linkbases import (
 
 __all__ = [
     "find_company",
+    "listed_companies",
     "locate_files",
     "older_pages",
     "parse_calculation",

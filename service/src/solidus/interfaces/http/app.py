@@ -5,8 +5,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 
 from solidus.interfaces.http.answers import Result
-from solidus.interfaces.http.collection_routes import build_router
-from solidus.collection.ports.facade import CollectionOperations
+from solidus.interfaces.http import collection_routes, company_routes
+from solidus.interfaces.wire.facade import Operations
 
 TITLE = "research-data"
 API_PREFIX = "/api"
@@ -15,7 +15,7 @@ FOREIGN_HOST = "this service only answers on localhost"
 FOREIGN_ORIGIN = "requests from other websites are not accepted"
 
 
-def build_app(operations: CollectionOperations, allowed_hosts: Collection[str] = LOCAL_HOSTS) -> FastAPI:
+def build_app(operations: Operations, allowed_hosts: Collection[str] = LOCAL_HOSTS) -> FastAPI:
     app = FastAPI(title=TITLE)
 
     @app.middleware("http")
@@ -33,7 +33,8 @@ def build_app(operations: CollectionOperations, allowed_hosts: Collection[str] =
     async def health() -> Result:
         return {"status": "ok"}
 
-    app.include_router(build_router(operations), prefix=API_PREFIX)
+    app.include_router(collection_routes.build_router(operations.collection), prefix=API_PREFIX)
+    app.include_router(company_routes.build_router(operations.companies), prefix=API_PREFIX)
     return app
 
 

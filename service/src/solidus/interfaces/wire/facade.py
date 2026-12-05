@@ -1,7 +1,7 @@
 from solidus.interfaces.wire import descriptions
-from solidus.interfaces.wire.serial import use_case_lock
+from solidus.interfaces.wire.operations import Operations
 
 __all__ = [
     "descriptions",
-    "use_case_lock",
+    "Operations",
 ]

@@ -6,8 +6,10 @@ import pytest
 
 from solidus.collection.ports.facade import UnknownTicker
 from solidus.kernel.errors import MalformedPayload
+from solidus.kernel.facade import ListedCompany
 from solidus.sources.sec.parse.sec_json import (
     find_company,
+    listed_companies,
     older_pages,
     parse_company,
     parse_company_facts,
@@ -61,6 +63,27 @@ def test_company_reads_name_cik_and_fiscal_year_end(submissions):
     assert company.cik == "0000320193"
     assert company.name == "Apple Inc."
     assert company.fiscal_year_end == "0928"
+
+
+def test_the_listed_companies_are_read_in_order():
+    payload = {
+        "0": {"cik_str": 320187, "ticker": "NKE", "title": "NIKE, Inc."},
+        "1": {"cik_str": 320193, "ticker": "AAPL", "title": "Apple Inc."},
+    }
+    assert listed_companies(payload) == [ListedCompany("NKE", "NIKE, Inc."), ListedCompany("AAPL", "Apple Inc.")]
+
+
+def test_a_listed_company_without_a_title_is_malformed():
+    with pytest.raises(MalformedPayload, match="ticker list.*title"):
+        listed_companies({"0": {"cik_str": 320187, "ticker": "NKE"}})
+
+
+@pytest.mark.parametrize("sic, expected", [("3021", "3021"), ("", None), (None, None)])
+def test_the_sic_code_is_read_and_may_be_missing(submissions, sic, expected):
+    payload = {key: value for key, value in submissions.items() if key != "sic"}
+    if sic is not None:
+        payload["sic"] = sic
+    assert parse_company(payload | {"fiscalYearEnd": "0928"}, "aapl").sic == expected
 
 
 def test_filings_keep_form_dates_and_items(submissions):

@@ -1,3 +1,4 @@
+import threading
 import time
 from collections import deque
 from collections.abc import Callable
@@ -26,18 +27,20 @@ class RateLimiter:
         self._clock = clock
         self._sleep = sleep
         self._calls: deque[float] = deque()
+        self._lock = threading.Lock()
 
     def acquire(self) -> None:
-        while True:
-            now = self._clock()
-            while self._calls and now - self._calls[0] >= 1.0:
-                self._calls.popleft()
-            if len(self._calls) < self.max_per_second:
-                self._calls.append(now)
-                return
-            wait = 1.0 - (now - self._calls[0])
-            if wait > 0:
-                self._sleep(wait)
+        with self._lock:
+            while True:
+                now = self._clock()
+                while self._calls and now - self._calls[0] >= 1.0:
+                    self._calls.popleft()
+                if len(self._calls) < self.max_per_second:
+                    self._calls.append(now)
+                    return
+                wait = 1.0 - (now - self._calls[0])
+                if wait > 0:
+                    self._sleep(wait)
 
 
 class SecHttp:

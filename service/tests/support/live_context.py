@@ -17,4 +17,5 @@ def postgres_live_context(sources: ServiceContext, documents: Path, database_suf
     storage = PostgresStorage(PooledConnections(fresh_database(database_suffix)))
     return LiveContext(
         sec=sources.sec, prices=sources.prices, web=sources.web, files=DiskWorkspaceFiles(documents),
-        storage=storage, raw_tables=storage, years=sources.years, now=sources.now, documents=documents)
+        storage=storage, raw_tables=storage, years=sources.years, now=sources.now,
+        parser=sources.parser, renderer=sources.renderer, diagnostics=sources.diagnostics, documents=documents)

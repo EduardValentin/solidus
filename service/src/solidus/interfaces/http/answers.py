@@ -4,25 +4,26 @@ from typing import Any
 
 from fastapi.responses import JSONResponse
 
-from solidus.interfaces.wire.facade import use_case_lock
-from solidus.collection.ports.facade import DatabaseBusy, UnknownTable
+from solidus.collection.ports.facade import DatabaseBusy, SecUnavailable, UnknownTable
+from solidus.companies.ports.facade import LoadRefused, NotFound
 
 logger = logging.getLogger(__name__)
 
 Result = dict[str, Any]
 
 
-def answer(operation: str, call: Callable[[], Result]) -> Result | JSONResponse:
-    with use_case_lock:
-        return read(operation, call)
+def described(description: str) -> dict[str, str]:
+    return {"summary": description.split("\n", 1)[0], "description": description}
 
 
-def read(operation: str, call: Callable[[], Result]) -> Result | JSONResponse:
+def answer(operation: str, call: Callable[[], Result | list[Result]]) -> Result | list[Result] | JSONResponse:
     try:
         return call()
-    except UnknownTable as error:
+    except (UnknownTable, NotFound) as error:
         return JSONResponse({"error": str(error)}, status_code=404)
-    except DatabaseBusy as error:
+    except LoadRefused as error:
+        return JSONResponse({"error": str(error)}, status_code=422)
+    except (DatabaseBusy, SecUnavailable) as error:
         return JSONResponse({"error": str(error)}, status_code=503)
     except ValueError as error:
         return JSONResponse({"error": str(error)}, status_code=400)

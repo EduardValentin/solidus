@@ -1,6 +1,15 @@
 from solidus.kernel.errors import MalformedPayload
 from solidus.kernel.expressions import concepts, evaluate, ExpressionError, parse
-from solidus.kernel.line_items import COVER_STATEMENT, DECLARABLE_STATEMENTS, IDENTITIES, Identity, LineItem, REGISTRY
+from solidus.kernel.jobs import COLLECTION_KINDS, Job, JobFailed, JobKind, JobStatus, WAITING_STATUSES
+from solidus.kernel.line_items import (
+    COVER_STATEMENT,
+    DECLARABLE_STATEMENTS,
+    IDENTITIES,
+    Identity,
+    LineItem,
+    REGISTRY,
+    UNRESOLVED_PROBLEMS,
+)
 from solidus.kernel.numbers import (
     alternatives,
     CURRENCY_SYMBOLS,
@@ -30,8 +39,10 @@ from solidus.kernel.records import (
     Filing,
     InsiderTransaction,
     InstanceFact,
+    KnownCompany,
     LineItemMapping,
     LineItemValue,
+    ListedCompany,
     MetricValue,
     NotReportedDeclaration,
     Period,
@@ -64,6 +75,7 @@ __all__ = [
     "CalculationArc",
     "CheckResult",
     "CollectedCompany",
+    "COLLECTION_KINDS",
     "Company",
     "CompanyData",
     "concepts",
@@ -80,11 +92,17 @@ __all__ = [
     "Identity",
     "InsiderTransaction",
     "InstanceFact",
+    "KnownCompany",
     "InvalidTicker",
     "is_annual",
+    "Job",
+    "JobFailed",
+    "JobKind",
+    "JobStatus",
     "LineItem",
     "LineItemMapping",
     "LineItemValue",
+    "ListedCompany",
     "magnitude",
     "MAGNITUDE",
     "MalformedPayload",
@@ -116,6 +134,8 @@ __all__ = [
     "StatementRef",
     "TABLE_NAMES",
     "TextFigure",
+    "UNRESOLVED_PROBLEMS",
+    "WAITING_STATUSES",
     "ticker_symbol",
     "YearRange",
 ]

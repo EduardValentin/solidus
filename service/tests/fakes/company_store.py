@@ -1,7 +1,7 @@
 import copy
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime
 from typing import NamedTuple
 
@@ -16,6 +16,7 @@ from solidus.kernel.records import (
     FiledRow,
     Filing,
     InsiderTransaction,
+    KnownCompany,
     LineItemMapping,
     LineItemValue,
     MetricValue,
@@ -86,7 +87,7 @@ class _DocumentEntry(NamedTuple):
 
 @dataclass
 class _Database:
-    companies: dict[str, CollectedCompany] = field(default_factory=dict)
+    companies: dict[str, KnownCompany] = field(default_factory=dict)
     filings: dict[str, list[Filing]] = field(default_factory=dict)
     facts: dict[str, list[Fact]] = field(default_factory=dict)
     filed_rows: dict[str, list[_FiledRowEntry]] = field(default_factory=dict)
@@ -158,7 +159,14 @@ class InMemoryReader:
         return sorted(self._database.splits.get(ticker, []), key=lambda split: split.date)
 
     def companies(self) -> list[CollectedCompany]:
+        return [CollectedCompany(each.company, each.collected_at) for each in self.known_companies()
+                if each.collected_at is not None]
+
+    def known_companies(self) -> list[KnownCompany]:
         return [self._database.companies[ticker] for ticker in sorted(self._database.companies)]
+
+    def known_company(self, ticker: str) -> KnownCompany | None:
+        return self._database.companies.get(ticker)
 
     def line_item_values(self, ticker: str, fiscal_year: int | None = None) -> list[LineItemValue]:
         values = [each for each in self._database.values.get(ticker, [])
@@ -265,8 +273,31 @@ class InMemoryStore(InMemoryReader):
     def unlink_peer(self, ticker: str, peer: str) -> None:
         self._database.peer_links.discard((ticker, peer))
 
+    def register_company(self, company: Company) -> None:
+        self._database.companies.setdefault(company.ticker, KnownCompany(company, False, None, None, None))
+
     def upsert_company(self, company: Company, collected_at: datetime) -> None:
-        self._database.companies[company.ticker] = CollectedCompany(company, _moment(collected_at))
+        known = self._database.companies.get(company.ticker)
+        collected_at = _moment(collected_at)
+        if known is None:
+            known = KnownCompany(company, False, None, None, None)
+        self._database.companies[company.ticker] = replace(known, company=company, collected_at=collected_at)
+
+    def mark_favourite(self, ticker: str) -> None:
+        self._change(ticker, favourite=True)
+
+    def unmark_favourite(self, ticker: str) -> None:
+        self._change(ticker, favourite=False)
+
+    def mark_loaded(self, ticker: str, at: datetime) -> None:
+        known = self._database.companies.get(ticker)
+        _moment(at)
+        if known is not None:
+            self._change(ticker, refreshed_at=at, loaded_at=known.loaded_at or at)
+
+    def _change(self, ticker: str, **changes: object) -> None:
+        if ticker in self._database.companies:
+            self._database.companies[ticker] = replace(self._database.companies[ticker], **changes)
 
     def replace_filings(self, ticker: str, filings: Sequence[Filing]) -> None:
         self._database.filings[ticker] = sorted(filings, key=lambda f: _sqlite_order(f.filed, f.accession))
@@ -428,7 +459,8 @@ _ROW_BUILDERS: Mapping[str, Callable[[_Database], list[dict]]] = {
     "companies": lambda d: [
         {"ticker": ticker, "cik": each.company.cik, "name": each.company.name,
          "fiscal_year_end": each.company.fiscal_year_end, "collected_at": _saved_at(each.collected_at),
-         "favourite": False, "loaded_at": None, "refreshed_at": None}
+         "favourite": each.favourite, "loaded_at": _saved_at(each.loaded_at),
+         "refreshed_at": _saved_at(each.refreshed_at), "sic": each.company.sic}
         for ticker, each in d.companies.items()],
     "peer_links": lambda d: [{"ticker": ticker, "peer": peer} for ticker, peer in d.peer_links],
     "income_statement": _statement_rows("income"),

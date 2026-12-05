@@ -1,4 +1,7 @@
 from collections.abc import Callable
+from dataclasses import dataclass
+
+LISTS = {"read_statement_as_filed", "list_companies", "search_companies"}
 
 
 class RecordingOperations:
@@ -12,7 +15,7 @@ class RecordingOperations:
         self.while_running(operation)
         if self.failure is not None:
             raise self.failure
-        return [{"row": operation}] if operation == "read_statement_as_filed" else {"operation": operation}
+        return [{"row": operation}] if operation in LISTS else {"operation": operation}
 
     def collect_company(self, *, ticker):
         return self._call("collect_company", ticker=ticker)
@@ -57,3 +60,40 @@ class RecordingOperations:
 
     def save_web_document(self, *, ticker, url, name):
         return self._call("save_web_document", ticker=ticker, url=url, name=name)
+
+    def list_companies(self):
+        return self._call("list_companies")
+
+    def search_companies(self, *, query):
+        return self._call("search_companies", query=query)
+
+    def request_load(self, *, ticker):
+        return self._call("request_load", ticker=ticker)
+
+    def request_refresh(self, *, ticker):
+        return self._call("request_refresh", ticker=ticker)
+
+    def open_company(self, *, ticker):
+        return self._call("open_company", ticker=ticker)
+
+    def set_favourite(self, *, ticker, favourite):
+        return self._call("set_favourite", ticker=ticker, favourite=favourite)
+
+    def add_peer(self, *, ticker, peer):
+        return self._call("add_peer", ticker=ticker, peer=peer)
+
+    def remove_peer(self, *, ticker, peer):
+        return self._call("remove_peer", ticker=ticker, peer=peer)
+
+    def job(self, *, job_id):
+        return self._call("job", job_id=job_id)
+
+
+@dataclass(frozen=True)
+class FakeOperations:
+    collection: RecordingOperations
+    companies: RecordingOperations
+
+
+def operations_with(**areas) -> FakeOperations:
+    return FakeOperations(**{"collection": RecordingOperations(), "companies": RecordingOperations(), **areas})

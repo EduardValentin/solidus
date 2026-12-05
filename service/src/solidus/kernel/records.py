@@ -26,12 +26,28 @@ class Company:
     cik: str
     name: str
     fiscal_year_end: str
+    sic: str | None = None
 
 
 @dataclass(frozen=True)
 class CollectedCompany:
     company: Company
     collected_at: datetime
+
+
+@dataclass(frozen=True)
+class KnownCompany:
+    company: Company
+    favourite: bool
+    collected_at: datetime | None
+    loaded_at: datetime | None
+    refreshed_at: datetime | None
+
+
+@dataclass(frozen=True)
+class ListedCompany:
+    ticker: str
+    name: str
 
 
 @dataclass(frozen=True)

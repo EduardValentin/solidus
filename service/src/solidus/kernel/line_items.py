@@ -180,6 +180,8 @@ _ITEMS = (
 
 REGISTRY: dict[str, LineItem] = {item.name: item for item in _ITEMS}
 
+UNRESOLVED_PROBLEMS = {"unmapped": "no source found", "mismatch": "differs from the filed statement"}
+
 IDENTITIES: tuple[Identity, ...] = (
     Identity("income_bridge", "pretax_income", ((1, "operating_income"), (1, "nonoperating_income"))),
     Identity("gross_profit_bridge", "gross_profit", ((1, "revenue"), (-1, "cost_of_revenue"))),
