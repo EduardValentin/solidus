@@ -415,14 +415,12 @@ class PostgresStore(PostgresReader):
                 (company.ticker, company.cik, company.name, company.fiscal_year_end, company.sic, collected_at))
 
     def mark_favourite(self, ticker: str) -> None:
-        self._set_favourite(ticker, True)
+        with self.transaction():
+            self._connection.execute("UPDATE company SET favourite = TRUE WHERE ticker = %s", (ticker,))
 
     def unmark_favourite(self, ticker: str) -> None:
-        self._set_favourite(ticker, False)
-
-    def _set_favourite(self, ticker: str, favourite: bool) -> None:
         with self.transaction():
-            self._connection.execute("UPDATE company SET favourite = %s WHERE ticker = %s", (favourite, ticker))
+            self._connection.execute("UPDATE company SET favourite = FALSE WHERE ticker = %s", (ticker,))
 
     def mark_loaded(self, ticker: str, at: datetime) -> None:
         _moment(at)
