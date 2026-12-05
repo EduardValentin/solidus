@@ -18,13 +18,11 @@ def mapping(expression):
     return LineItemMapping("revenue", expression, None, None, "agent")
 
 
-def add_a_mapping(storage, expression, holding=None, release=None):
+def add_a_mapping(storage, expression, while_locked=lambda: None):
     with closing(storage.open()) as store, store.transaction():
         store.lock_company(TICKER)
         saved = store.mappings(TICKER)
-        if holding is not None:
-            holding.set()
-            release.wait(timeout=5)
+        while_locked()
         store.replace_mappings(TICKER, "revenue", [*saved, mapping(expression)])
 
 
@@ -43,9 +41,14 @@ def end_the_connection_that_holds_a_company_lock(database_url):
 
 def test_a_second_writer_waits_for_the_first_and_both_writes_remain(committing_storage):
     holding, release = threading.Event(), threading.Event()
+
+    def hold_until_released():
+        holding.set()
+        release.wait(timeout=5)
+
     try:
         with ThreadPoolExecutor(max_workers=2) as pool:
-            first = pool.submit(add_a_mapping, committing_storage, "first", holding, release)
+            first = pool.submit(add_a_mapping, committing_storage, "first", hold_until_released)
             assert holding.wait(timeout=5)
             second = pool.submit(add_a_mapping, committing_storage, "second")
             finished, _ = wait([second], timeout=0.5)
