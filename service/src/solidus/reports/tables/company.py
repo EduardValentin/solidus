@@ -6,14 +6,21 @@ from datetime import date
 from solidus.figures.facade import GROWTH_FIGURES, is_split_restatement
 from solidus.reports.tables.model import BuiltTable, Cell, figure_cell
 from solidus.reports.tables.names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS
-from solidus.kernel.facade import CompanyData, concepts, LineItemValue, MetricValue, parse, REGISTRY
+from solidus.kernel.facade import (
+    CompanyData,
+    concepts,
+    LineItemValue,
+    MetricValue,
+    parse,
+    REGISTRY,
+    UNRESOLVED_PROBLEMS,
+)
 
 Period = tuple[str, int, int | None]
 
 METRIC_PREFIX = "m:"
 LATEST_QUARTERS = 8
 QUARTER_NAME = re.compile(r"^FY(\d+)Q([1-4])$")
-UNRESOLVED_STATUSES = {"unmapped": "no source found", "mismatch": "differs from the filed statement"}
 SHARE_SPLIT_NOTE = "Share counts from before a share split are restated on today's share basis."
 OTHER_UNIT_TITLES = {"percent": "percentages", "shares": "share counts", "USD per share": "per-share amounts"}
 
@@ -103,7 +110,7 @@ class _Column:
 
 
 def line_cell(value: LineItemValue | None, unit: str) -> Cell:
-    if value is None or value.status in UNRESOLVED_STATUSES:
+    if value is None or value.status in UNRESOLVED_PROBLEMS:
         return figure_cell(None, unit, "unmapped")
     return figure_cell(value.value, unit, value.status)
 
@@ -271,8 +278,8 @@ def quarter_results(data: CompanyData, quarter: str) -> BuiltTable:
 def unresolved_line_items(data: CompanyData) -> BuiltTable:
     problems: dict[str, dict[str, list[int]]] = {}
     for value in data.values:
-        if value.period_type == "FY" and value.status in UNRESOLVED_STATUSES:
-            problems.setdefault(value.line_item, {}).setdefault(UNRESOLVED_STATUSES[value.status], []).append(
+        if value.period_type == "FY" and value.status in UNRESOLVED_PROBLEMS:
+            problems.setdefault(value.line_item, {}).setdefault(UNRESOLVED_PROBLEMS[value.status], []).append(
                 value.fiscal_year)
     rows = tuple(
         (Cell(LINE_ITEM_NAMES[item]),

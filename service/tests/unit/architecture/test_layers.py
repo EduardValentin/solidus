@@ -19,6 +19,8 @@ ALLOWED = {
     "collection.ports": {"kernel", "collection.ports"},
     "jobs.ports": {"kernel", "jobs.ports"},
     "jobs.usecases": {"kernel", "jobs.ports", "jobs.usecases"},
+    "companies.ports": {"kernel", "companies.ports"},
+    "companies.usecases": {"kernel", "companies.ports", "collection.ports", "jobs.ports", "companies.usecases"},
     "collection.usecases": {
         "kernel", "sources.text", "figures", "reports.citations", "collection.ports", "collection.usecases",
     },
@@ -176,6 +178,20 @@ def test_the_adapters_may_name_only_the_ports_of_the_use_cases():
 def test_the_job_use_case_imports_no_handler(source):
     assert ALLOWED["jobs.usecases"] == {"kernel", "jobs.ports", "jobs.usecases"}
     assert [m for m, _ in _imports(source, "solidus.jobs.usecases") if _breaks("jobs.usecases", m)] != []
+
+
+@pytest.mark.parametrize("source", [
+    "from solidus.collection.usecases.facade import load_company\n",
+    "from solidus.jobs.usecases.facade import JobRunner\n",
+    "from solidus.figures.facade import NOT_REPORTED\n",
+    "from solidus.reports.tables.facade import build_table\n",
+])
+def test_the_company_use_case_imports_no_other_areas_port_or_module(source):
+    assert ALLOWED["companies.usecases"] == {
+        "kernel", "companies.ports", "collection.ports", "jobs.ports", "companies.usecases",
+    }
+    found = [m for m, _ in _imports(source, "solidus.companies.usecases") if _breaks("companies.usecases", m)]
+    assert found != []
 
 
 def test_report_tables_and_citations_live_in_the_reports_package():

@@ -191,6 +191,16 @@ def test_unresolved_line_items_list_the_problem_and_the_years_without_figures():
     assert table.figures == ()
 
 
+def test_the_problems_of_a_line_item_are_joined_in_the_order_its_statuses_first_occur():
+    table = unresolved_line_items(data([
+        fy("operating_income", 2024, MILLION, status="mismatch"),
+        fy("operating_income", 2025, MILLION, status="unmapped"),
+    ]))
+
+    [row] = table.rows
+    assert row[1].text == "differs from the filed statement; no source found"
+
+
 def test_unresolved_line_items_with_nothing_unresolved_say_so():
     table = unresolved_line_items(data([fy("revenue", 2026, MILLION)]))
 

@@ -45,6 +45,12 @@ class KnownCompany:
 
 
 @dataclass(frozen=True)
+class ListedCompany:
+    ticker: str
+    name: str
+
+
+@dataclass(frozen=True)
 class SavedDocument:
     kind: str
     url: str | None

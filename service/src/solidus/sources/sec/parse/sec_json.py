@@ -3,7 +3,7 @@ from collections.abc import Collection
 from datetime import date
 
 from solidus.collection.ports.facade import UnknownTicker
-from solidus.kernel.facade import Company, Fact, Filing, MalformedPayload, Period
+from solidus.kernel.facade import Company, Fact, Filing, ListedCompany, MalformedPayload, Period
 
 ANNUAL_REPORT_FORM = "10-K"
 
@@ -36,6 +36,17 @@ def find_company(tickers_payload: dict, ticker: str) -> tuple[str, str]:
         if _require(entry, "ticker", "ticker list").upper() == wanted:
             return _cik(_require(entry, "cik_str", "ticker list")), _require(entry, "title", "ticker list")
     raise UnknownTicker(ticker)
+
+
+def listed_companies(tickers_payload: dict) -> list[ListedCompany]:
+    """company_tickers.json: a dict of entries.
+    ticker: the exchange symbol
+    title: the company name
+    """
+    return [
+        ListedCompany(_require(entry, "ticker", "ticker list"), _require(entry, "title", "ticker list"))
+        for entry in tickers_payload.values()
+    ]
 
 
 def parse_company(submissions: dict, ticker: str) -> Company:
