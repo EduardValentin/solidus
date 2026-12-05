@@ -1,6 +1,6 @@
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
-from dataclasses import fields
+from dataclasses import dataclass, fields
 from datetime import date, datetime
 from types import MappingProxyType
 
@@ -78,6 +78,13 @@ VALUE_VIEWS = ("income_statement", "balance_sheet", "cash_flow", "quarters")
 ASSUMPTION_COLUMNS = tuple(field.name for field in fields(ProjectionAssumptions))
 LABEL_SEPARATOR = " | "
 READ_ONLY_SNAPSHOT = "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+
+
+@dataclass(frozen=True)
+class _ReplacedRows:
+    table: str
+    ticker: str
+    accession: str | None = None
 
 
 def _order(*parts):
@@ -344,16 +351,16 @@ class PostgresStore(PostgresReader):
     def _begin(self) -> None:
         pass
 
-    def _replace(self, table: str, ticker: str, columns: Sequence[str], rows: Iterable[tuple],
-                 extra: tuple[str, str] | None = None) -> None:
+    def _replace(self, replaced: _ReplacedRows, columns: Sequence[str], rows: Iterable[tuple]) -> None:
         with self.transaction():
-            if extra is None:
-                self._connection.execute(f"DELETE FROM {table} WHERE ticker = %s", (ticker,))
+            if replaced.accession is None:
+                self._connection.execute(f"DELETE FROM {replaced.table} WHERE ticker = %s", (replaced.ticker,))
             else:
                 self._connection.execute(
-                    f"DELETE FROM {table} WHERE ticker = %s AND {extra[0]} = %s", (ticker, extra[1]))
+                    f"DELETE FROM {replaced.table} WHERE ticker = %s AND accession = %s",
+                    (replaced.ticker, replaced.accession))
             with self._connection.cursor() as cursor:
-                cursor.executemany(_insert(table, ("ticker", *columns)), rows)
+                cursor.executemany(_insert(replaced.table, ("ticker", *columns)), rows)
 
     def lock_company(self, ticker: str) -> None:
         if self._depth == 0:
@@ -385,14 +392,14 @@ class PostgresStore(PostgresReader):
 
     def replace_filings(self, ticker: str, filings: Sequence[Filing]) -> None:
         ordered = sorted(filings, key=lambda f: _order(f.filed, f.accession))
-        self._replace("filing", ticker, (
+        self._replace(_ReplacedRows("filing", ticker), (
             "accession", "form", "filed", "period_end", "primary_document", "items"), [
             (ticker, f.accession, f.form, f.filed, f.period_end, f.primary_document, f.items) for f in ordered])
 
     def replace_facts(self, ticker: str, facts: Sequence[Fact]) -> None:
         ordered = sorted(facts, key=lambda f: _order(
             f.concept, f.period.end, f.period.start, f.unit, f.filed, f.accession, f.value))
-        self._replace("fact", ticker, (
+        self._replace(_ReplacedRows("fact", ticker), (
             "concept", "unit", "period_start", "period_end", "value", "accession", "form", "filed"), [
             (ticker, f.concept, f.unit, f.period.start, f.period.end, f.value, f.accession, f.form, f.filed)
             for f in ordered])
@@ -400,29 +407,29 @@ class PostgresStore(PostgresReader):
     def replace_filed_rows(self, ticker: str, fiscal_year: int, accession: str,
                            rows: Sequence[FiledRow]) -> None:
         ordered = sorted(rows, key=lambda r: _order(r.statement, r.position, r.period.end, r.period.start))
-        self._replace("filed_row", ticker, (
+        self._replace(_ReplacedRows("filed_row", ticker, accession), (
             "fiscal_year", "accession", "statement", "position", "depth", "concept", "label", "is_total",
             "period_start", "period_end", "value", "negated", "unit"), [
             (ticker, fiscal_year, accession, r.statement, r.position, r.depth, r.concept, r.label, r.is_total,
              r.period.start, r.period.end, r.value, r.negated, r.unit)
-            for r in ordered], extra=("accession", accession))
+            for r in ordered])
 
     def replace_segments(self, ticker: str, accession: str, figures: Sequence[SegmentFigure]) -> None:
         ordered = sorted(figures, key=lambda f: _order(f.concept, f.dimensions, f.period.end, f.period.start))
-        self._replace("segment_figure", ticker, (
+        self._replace(_ReplacedRows("segment_figure", ticker, accession), (
             "accession", "concept", "concept_label", "dimensions", "member_labels", "period_start", "period_end",
             "value"), [
             (ticker, accession, f.concept, f.concept_label, Jsonb([list(d) for d in f.dimensions]),
              LABEL_SEPARATOR.join(f.member_labels), f.period.start, f.period.end, f.value)
-            for f in ordered], extra=("accession", accession))
+            for f in ordered])
 
     def replace_calculation_parents(self, ticker: str, accession: str,
                                     parents: Mapping[str, Mapping[str, str]]) -> None:
         ordered = sorted((statement, child, parent)
                          for statement, by_child in parents.items() for child, parent in by_child.items())
-        self._replace("calculation_parent", ticker, ("accession", "statement", "concept", "parent"), [
-            (ticker, accession, statement, child, parent) for statement, child, parent in ordered],
-            extra=("accession", accession))
+        self._replace(_ReplacedRows("calculation_parent", ticker, accession),
+                      ("accession", "statement", "concept", "parent"), [
+            (ticker, accession, statement, child, parent) for statement, child, parent in ordered])
 
     def prune_filed(self, ticker: str, keep_accessions: Collection[str]) -> None:
         keep = sorted(keep_accessions)
@@ -433,7 +440,7 @@ class PostgresStore(PostgresReader):
 
     def replace_values(self, ticker: str, values: Sequence[LineItemValue]) -> None:
         ordered = sorted(values, key=lambda v: _order(v.period_type, v.fiscal_year, v.fiscal_quarter, v.line_item))
-        self._replace("line_item_value", ticker, (
+        self._replace(_ReplacedRows("line_item_value", ticker), (
             "line_item", "statement", "period_type", "fiscal_year", "fiscal_quarter", "period_end", "value", "status",
             "expression", "detail"), [
             (ticker, v.line_item, REGISTRY[v.line_item].statement, v.period_type, v.fiscal_year, v.fiscal_quarter,
@@ -442,7 +449,7 @@ class PostgresStore(PostgresReader):
 
     def replace_metrics(self, ticker: str, metrics: Sequence[MetricValue]) -> None:
         ordered = sorted(metrics, key=lambda m: _order(m.metric, m.period_type, m.fiscal_year, m.fiscal_quarter))
-        self._replace("metric_value", ticker, (
+        self._replace(_ReplacedRows("metric_value", ticker), (
             "metric", "period_type", "fiscal_year", "fiscal_quarter", "value", "inputs", "inputs_not_reported"), [
             (ticker, m.metric, m.period_type, m.fiscal_year, m.fiscal_quarter, m.value, ",".join(m.inputs),
              ",".join(m.inputs_not_reported))
@@ -450,7 +457,7 @@ class PostgresStore(PostgresReader):
 
     def replace_checks(self, ticker: str, checks: Sequence[CheckResult]) -> None:
         ordered = sorted(checks, key=lambda c: _order(c.name, c.fiscal_year, c.status, c.detail))
-        self._replace("check_result", ticker, ("name", "fiscal_year", "status", "detail"), [
+        self._replace(_ReplacedRows("check_result", ticker), ("name", "fiscal_year", "status", "detail"), [
             (ticker, c.name, c.fiscal_year, c.status, c.detail) for c in ordered])
 
     def replace_mappings(self, ticker: str, line_item: str, mappings: Sequence[LineItemMapping]) -> None:
@@ -492,7 +499,7 @@ class PostgresStore(PostgresReader):
 
     def replace_breakdown_figures(self, ticker: str, figures: Sequence[BreakdownFigure]) -> None:
         ordered = sorted(figures, key=lambda f: _order(f.breakdown, f.fiscal_year, f.position))
-        self._replace("breakdown_figure", ticker, (
+        self._replace(_ReplacedRows("breakdown_figure", ticker), (
             "breakdown", "member", "position", "fiscal_year", "period_end", "value", "share_pct", "growth_pct"), [
             (ticker, f.breakdown, f.member, f.position, f.fiscal_year, f.period_end, f.value, f.share_pct,
              f.growth_pct)
@@ -500,7 +507,7 @@ class PostgresStore(PostgresReader):
 
     def replace_insider_transactions(self, ticker: str, rows: Sequence[InsiderTransaction]) -> None:
         ordered = sorted(rows, key=lambda r: _order(r.date, r.insider, r.code, r.shares, r.price, r.accession))
-        self._replace("insider_transaction", ticker, (
+        self._replace(_ReplacedRows("insider_transaction", ticker), (
             "accession", "form", "insider", "role", "date", "code", "direction", "shares", "price", "open_market"), [
             (ticker, r.accession, r.form, r.insider, r.role, r.date, r.code, r.direction, r.shares, r.price,
              r.open_market)
@@ -536,7 +543,7 @@ class PostgresStore(PostgresReader):
 
     def replace_splits(self, ticker: str, splits: Sequence[Split]) -> None:
         ordered = sorted(splits, key=lambda s: _order(s.date, s.ratio))
-        self._replace("split", ticker, ("date", "ratio"), [(ticker, s.date, s.ratio) for s in ordered])
+        self._replace(_ReplacedRows("split", ticker), ("date", "ratio"), [(ticker, s.date, s.ratio) for s in ordered])
 
     def replace_projection_case(self, ticker: str, case: ProjectionCase) -> None:
         _moment(case.computed_at)
