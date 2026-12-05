@@ -43,6 +43,7 @@ def parse_company(submissions: dict, ticker: str) -> Company:
     name: the company name
     cik: the company identifier, padded to ten digits
     fiscalYearEnd: month and day the fiscal year ends, MMDD
+    sic: the SEC's industry code, four digits; empty for some filers
     """
     fiscal_year_end = _require(submissions, "fiscalYearEnd", "submissions")
     if not fiscal_year_end:
@@ -52,6 +53,7 @@ def parse_company(submissions: dict, ticker: str) -> Company:
         cik=_cik(_require(submissions, "cik", "submissions")),
         name=_require(submissions, "name", "submissions"),
         fiscal_year_end=fiscal_year_end,
+        sic=submissions.get("sic") or None,
     )
 
 

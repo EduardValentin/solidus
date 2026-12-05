@@ -63,6 +63,14 @@ def test_company_reads_name_cik_and_fiscal_year_end(submissions):
     assert company.fiscal_year_end == "0928"
 
 
+@pytest.mark.parametrize("sic, expected", [("3021", "3021"), ("", None), (None, None)])
+def test_the_sic_code_is_read_and_may_be_missing(submissions, sic, expected):
+    payload = {key: value for key, value in submissions.items() if key != "sic"}
+    if sic is not None:
+        payload["sic"] = sic
+    assert parse_company(payload | {"fiscalYearEnd": "0928"}, "aapl").sic == expected
+
+
 def test_filings_keep_form_dates_and_items(submissions):
     filings = parse_filings(submissions)
     annual = next(f for f in filings if f.form == "10-K")

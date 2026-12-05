@@ -20,6 +20,7 @@ from solidus.kernel.facade import (
     FiledRow,
     Filing,
     InsiderTransaction,
+    KnownCompany,
     LineItemMapping,
     LineItemValue,
     MetricValue,
@@ -182,9 +183,16 @@ def _filing(row: dict) -> Filing:
                   row["items"])
 
 
+def _company(row: dict) -> Company:
+    return Company(row["ticker"], row["cik"], row["name"], row["fiscal_year_end"], row["sic"])
+
+
 def _collected_company(row: dict) -> CollectedCompany:
-    return CollectedCompany(Company(row["ticker"], row["cik"], row["name"], row["fiscal_year_end"]),
-                            row["collected_at"])
+    return CollectedCompany(_company(row), row["collected_at"])
+
+
+def _known_company(row: dict) -> KnownCompany:
+    return KnownCompany(_company(row), row["favourite"], row["collected_at"], row["loaded_at"], row["refreshed_at"])
 
 
 def _text_figure(row: dict) -> TextFigure:
@@ -293,7 +301,14 @@ class PostgresReader:
         return [peer for (peer,) in cursor]
 
     def companies(self) -> list[CollectedCompany]:
-        return [_collected_company(row) for row in self._fetch("companies", None, {})]
+        return [_collected_company(row) for row in self._fetch("companies", None, {})
+                if row["collected_at"] is not None]
+
+    def known_companies(self) -> list[KnownCompany]:
+        return [_known_company(row) for row in self._fetch("companies", None, {})]
+
+    def known_company(self, ticker: str) -> KnownCompany | None:
+        return next((_known_company(row) for row in self._fetch("companies", ticker, {})), None)
 
     def line_item_values(self, ticker: str, fiscal_year: int | None = None) -> list[LineItemValue]:
         filters = {} if fiscal_year is None else {"fiscal_year": fiscal_year}
@@ -382,14 +397,39 @@ class PostgresStore(PostgresReader):
         with self.transaction():
             self._connection.execute("DELETE FROM peer_link WHERE ticker = %s AND peer = %s", (ticker, peer))
 
+    def register_company(self, company: Company) -> None:
+        with self.transaction():
+            self._connection.execute(
+                f"{_insert('company', ('ticker', 'cik', 'name', 'fiscal_year_end', 'sic'))} "
+                "ON CONFLICT (ticker) DO NOTHING",
+                (company.ticker, company.cik, company.name, company.fiscal_year_end, company.sic))
+
     def upsert_company(self, company: Company, collected_at: datetime) -> None:
         _moment(collected_at)
         with self.transaction():
             self._connection.execute(
-                f"{_insert('company', ('ticker', 'cik', 'name', 'fiscal_year_end', 'collected_at'))} "
+                f"{_insert('company', ('ticker', 'cik', 'name', 'fiscal_year_end', 'sic', 'collected_at'))} "
                 "ON CONFLICT (ticker) DO UPDATE SET cik = excluded.cik, name = excluded.name, "
-                "fiscal_year_end = excluded.fiscal_year_end, collected_at = excluded.collected_at",
-                (company.ticker, company.cik, company.name, company.fiscal_year_end, collected_at))
+                "fiscal_year_end = excluded.fiscal_year_end, sic = excluded.sic, "
+                "collected_at = excluded.collected_at",
+                (company.ticker, company.cik, company.name, company.fiscal_year_end, company.sic, collected_at))
+
+    def mark_favourite(self, ticker: str) -> None:
+        self._set_favourite(ticker, True)
+
+    def unmark_favourite(self, ticker: str) -> None:
+        self._set_favourite(ticker, False)
+
+    def _set_favourite(self, ticker: str, favourite: bool) -> None:
+        with self.transaction():
+            self._connection.execute("UPDATE company SET favourite = %s WHERE ticker = %s", (favourite, ticker))
+
+    def mark_loaded(self, ticker: str, at: datetime) -> None:
+        _moment(at)
+        with self.transaction():
+            self._connection.execute(
+                "UPDATE company SET refreshed_at = %s, loaded_at = COALESCE(loaded_at, %s) WHERE ticker = %s",
+                (at, at, ticker))
 
     def replace_filings(self, ticker: str, filings: Sequence[Filing]) -> None:
         ordered = sorted(filings, key=lambda f: _order(f.filed, f.accession))

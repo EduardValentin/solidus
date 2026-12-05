@@ -17,7 +17,7 @@ INSTRUCTIONS = (
 )
 
 TABLE_CONTENTS = (
-    "companies: every company collected, with the time it was collected",
+    "companies: every company the service knows, with its SIC code, whether it is a favourite, and when it was collected, first loaded and last refreshed",
     "peer_links: which companies are linked as peers of which",
     "income_statement, balance_sheet, cash_flow: annual line items of that statement",
     "quarters: quarterly and trailing-twelve-month line items",

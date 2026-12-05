@@ -13,6 +13,7 @@ from solidus.kernel.records import (
     FiledRow,
     Filing,
     InsiderTransaction,
+    KnownCompany,
     LineItemMapping,
     LineItemValue,
     MetricValue,
@@ -535,6 +536,8 @@ def test_a_peer_is_linked_once_and_read_by_ticker(store):
 
 
 def test_unlinking_removes_one_link_and_unlinking_again_changes_nothing(store):
+    for ticker in ("NKE", "LULU", "DECK"):
+        store.register_company(company(ticker))
     store.link_peer("NKE", "LULU")
     store.link_peer("NKE", "DECK")
     store.unlink_peer("NKE", "LULU")
@@ -557,6 +560,10 @@ def test_a_moment_without_a_time_zone_is_refused(store):
         store.upsert_company(company("NKE"), datetime(2026, 11, 19, 9, 30))
     with pytest.raises(ValueError, match="time zone"):
         store.add_document("NKE", "web", "", None, "NKE/web/call.md", saved_at=datetime(2026, 11, 19, 9, 30))
+    store.register_company(company("MINI"))
+    with pytest.raises(ValueError, match="time zone"):
+        store.mark_loaded("MINI", datetime(2026, 11, 19, 9, 30))
+    assert store.known_company("MINI").refreshed_at is None
     assert store.companies() == [] and store.documents_at("NKE/web/call.md") == []
 
 
@@ -609,7 +616,8 @@ def test_rows_hold_plain_values(store, storage):
     a_row_in_every_table(store)
     assert storage.rows("companies", "NKE", {}) == [{
         "ticker": "NKE", "cik": "0000320187", "name": "NKE Inc", "fiscal_year_end": "--05-31",
-        "collected_at": "2026-11-19T09:30:00+00:00", "favourite": False, "loaded_at": None, "refreshed_at": None}]
+        "collected_at": "2026-11-19T09:30:00+00:00", "favourite": False, "loaded_at": None, "refreshed_at": None,
+        "sic": None}]
     assert storage.rows("peer_links", None, {}) == [{"ticker": "NKE", "peer": "LULU"}]
     [segment] = storage.rows("segments", "NKE", {})
     assert (segment["dimensions"], segment["member_labels"], segment["period_start"]) == (
@@ -647,3 +655,68 @@ def test_an_unknown_table_and_an_unknown_column_are_named(storage):
     storage.check_table("companies")
     with pytest.raises(UnknownTable):
         storage.check_table("nope")
+
+
+def test_a_registered_company_is_known_and_not_collected(store, storage):
+    store.register_company(company("MINI"))
+    assert store.known_company("MINI") == KnownCompany(company("MINI"), False, None, None, None)
+    assert store.companies() == []
+    [row] = storage.rows("companies", None, {})
+    assert (row["ticker"], row["collected_at"]) == ("MINI", None)
+    assert store.known_company("NKE") is None
+
+
+def test_registering_a_known_company_changes_nothing(store):
+    store.upsert_company(company("NKE"), COLLECTED_AT)
+    store.register_company(Company("NKE", "0000320187", "Nike Renamed", "--05-31"))
+    assert store.known_company("NKE") == KnownCompany(company("NKE"), False, COLLECTED_AT, None, None)
+
+
+def test_collecting_a_registered_company_keeps_its_marks(store):
+    store.register_company(company("NKE"))
+    store.mark_favourite("NKE")
+    store.mark_loaded("NKE", LATER)
+    store.upsert_company(company("NKE"), COLLECTED_AT)
+    assert store.known_company("NKE") == KnownCompany(company("NKE"), True, COLLECTED_AT, LATER, LATER)
+
+
+def test_a_company_keeps_its_sic(store):
+    registered = Company("REG", "0000000001", "Reg Inc", "--12-31", "6021")
+    upserted = Company("UPS", "0000000002", "Ups Inc", "--12-31", "3021")
+    store.register_company(registered)
+    store.upsert_company(upserted, COLLECTED_AT)
+    store.register_company(company("NONE"))
+    assert [store.known_company(ticker).company for ticker in ("REG", "UPS", "NONE")] == [
+        registered, upserted, company("NONE")]
+    assert store.known_company("NONE").company.sic is None
+
+
+def test_collecting_again_replaces_the_sic(store):
+    store.upsert_company(Company("NKE", "0000320187", "NKE Inc", "--05-31", "3021"), COLLECTED_AT)
+    store.upsert_company(Company("NKE", "0000320187", "NKE Inc", "--05-31", "3022"), LATER)
+    assert store.known_company("NKE").company.sic == "3022"
+
+
+def test_a_favourite_is_marked_and_unmarked(store):
+    store.register_company(company("NKE"))
+    store.mark_favourite("NKE")
+    assert store.known_company("NKE").favourite is True
+    store.unmark_favourite("NKE")
+    assert store.known_company("NKE").favourite is False
+
+
+def test_the_first_load_sets_both_moments_and_a_later_one_moves_only_the_refresh(store):
+    store.register_company(company("NKE"))
+    store.mark_loaded("NKE", COLLECTED_AT)
+    store.mark_loaded("NKE", LATER)
+    known = store.known_company("NKE")
+    assert (known.loaded_at, known.refreshed_at) == (COLLECTED_AT, LATER)
+
+
+def test_known_companies_come_back_by_ticker(store):
+    store.upsert_company(company("NKE"), COLLECTED_AT)
+    store.register_company(company("LULU"))
+    assert store.known_companies() == [
+        KnownCompany(company("LULU"), False, None, None, None),
+        KnownCompany(company("NKE"), False, COLLECTED_AT, None, None)]
+

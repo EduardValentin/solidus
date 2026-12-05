@@ -98,7 +98,7 @@ def test_the_readable_tables_and_their_columns_are_pinned():
         "projection_years"]
     assert {name: (table.columns, table.order) for name, table in READABLE_TABLES.items()} == {
         "companies": (("ticker", "cik", "name", "fiscal_year_end", "collected_at", "favourite", "loaded_at",
-                       "refreshed_at"), ("ticker",)),
+                       "refreshed_at", "sic"), ("ticker",)),
         "peer_links": (("ticker", "peer"), ("ticker", "peer")),
         "income_statement": (LINE_ITEM_VALUE_COLUMNS, STATEMENT_ORDER),
         "balance_sheet": (LINE_ITEM_VALUE_COLUMNS, STATEMENT_ORDER),
