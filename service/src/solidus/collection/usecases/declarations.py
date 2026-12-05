@@ -2,7 +2,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import cached_property, partial
 
-from solidus.figures.facade import Corrections, COVER_STATEMENT, DECLARABLE_STATEMENTS, NOT_REPORTED, UNMAPPED
+from solidus.figures.facade import Corrections, COVER_STATEMENT, NOT_REPORTED, UNMAPPED
 from solidus.kernel.facade import InvalidTicker, LineItemValue, NotReportedDeclaration, REGISTRY, ticker_symbol
 from solidus.collection.ports.facade import DatabaseBusy
 from solidus.collection.usecases.derivation import (
@@ -17,7 +17,6 @@ from solidus.collection.usecases.context import ServiceContext
 
 BALANCE_STATEMENT = "balance"
 SOURCED_STATUSES = (*FOUND_STATUSES, "mismatch")
-DECLARABLE_LINE_ITEMS = tuple(name for name, item in REGISTRY.items() if item.statement in DECLARABLE_STATEMENTS)
 
 
 @dataclass(frozen=True)

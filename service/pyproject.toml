@@ -35,7 +35,7 @@ packages = ["src/solidus"]
 [tool.pytest.ini_options]
 pythonpath = ["src", "tests"]
 testpaths = ["tests"]
-addopts = "-m 'not live and not postgres'"
+addopts = "-p support.fixtures --import-mode=importlib -m 'not live and not postgres'"
 markers = [
     "live: calls the live SEC; deselected by default",
     "postgres: needs a Postgres server; run with -m postgres",

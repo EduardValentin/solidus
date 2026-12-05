@@ -4,16 +4,13 @@ from solidus.figures.facade import ANNUAL
 from solidus.reports.tables.facade import (
     build_table,
     CompanyData,
-    PROJECTION_CASE_TABLE,
-    QUARTER_TABLE,
     render,
     ReportData,
-    TABLE_NAMES,
 )
 from solidus.kernel.facade import CollectedCompany, FiledRow, REGISTRY, ticker_symbol
-from solidus.collection.ports.facade import StoreReader
+from solidus.collection.ports.facade import STATEMENT_TABLES, StoreReader
 from solidus.collection.usecases.context import ServiceContext
-from solidus.collection.usecases.read import annual_report_of, STATEMENT_TABLES, StatementOfYear
+from solidus.collection.usecases.read import annual_report_of, StatementOfYear
 
 
 def read_table(context: ServiceContext, *, company: str, table: str) -> dict:

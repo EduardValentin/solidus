@@ -1,4 +1,4 @@
-from solidus.collection.usecases.facade import (
+from solidus.collection.ports.facade import (
     ASSUMPTION_NAMES,
     BREAKDOWN_NAMES,
     DECLARABLE_LINE_ITEMS,

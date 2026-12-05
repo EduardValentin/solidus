@@ -7,7 +7,6 @@ from solidus.figures.facade import (
     concept_off_statement,
     conflicting_claims,
     Corrections,
-    COVER_STATEMENT,
     Disagreement,
     first_disagreement,
     identity_arithmetic,
@@ -35,11 +34,11 @@ from solidus.collection.usecases.derivation import (
     write_derived,
     WriteRefused,
 )
+from solidus.collection.ports.facade import MAPPABLE_LINE_ITEMS
 from solidus.collection.usecases.context import ServiceContext
 
 AGENT_ORIGIN = "agent"
 FAILED = "fail"
-MAPPABLE_LINE_ITEMS = tuple(name for name, item in REGISTRY.items() if item.statement != COVER_STATEMENT)
 
 
 @dataclass(frozen=True)

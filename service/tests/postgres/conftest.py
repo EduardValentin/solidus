@@ -1,7 +1,7 @@
 import psycopg
 import pytest
 
-from postgres_database import database_url_for_tests, fresh_database
+from support.postgres_database import database_url_for_tests, fresh_database
 from solidus.storage.postgres.company_store import PostgresStorage
 from solidus.storage.postgres.connection import connect, PooledConnections
 

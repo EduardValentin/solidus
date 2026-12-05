@@ -11,11 +11,9 @@ from solidus.figures.facade import (
 )
 from solidus.kernel.facade import LineItemValue, ticker_symbol
 from solidus.collection.usecases.context import ServiceContext
-from solidus.collection.ports.facade import DEFAULT_ROWS, StoreReader
+from solidus.collection.ports.facade import DEFAULT_ROWS, MAXIMUM_ROWS, STATEMENT_TABLES, StoreReader
 
-STATEMENT_TABLES = {"income": "income_statement", "balance": "balance_sheet", "cash_flow": "cash_flow"}
 BALANCE = "balance"
-MAXIMUM_ROWS = 1000
 
 
 def read_page(

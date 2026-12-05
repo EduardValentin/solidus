@@ -3,13 +3,12 @@ from contextlib import closing
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
-from solidus.kernel.facade import InvalidTicker, SavedDocument, SCALES, TextFigure, ticker_symbol
-from solidus.collection.ports.facade import DatabaseBusy, StoreReader
+from solidus.kernel.facade import InvalidTicker, SavedDocument, TextFigure, ticker_symbol
+from solidus.collection.ports.facade import DatabaseBusy, SCALES, StoreReader, UNITS
 from solidus.collection.usecases.context import documents_folder, ServiceContext
 from solidus.collection.usecases.quoted_figures import figure_value, normalise, quote_refusal, QuotedFigure
 from solidus.collection.usecases.web_documents import WEB_KIND
 
-UNITS = ("USD", "USD per share", "percent", "count")
 MAXIMUM_DOCUMENT_BYTES = 50 * 1024 * 1024
 _TEXT_ARGUMENTS = ("ticker", "name", "period", "number_as_written", "scale", "unit", "document", "passage")
 

@@ -4,7 +4,6 @@ from datetime import date
 
 from solidus.figures.facade import (
     ANNUAL_REPORT_FORM,
-    ASSUMPTION_NAMES,
     is_split_restatement,
     project,
     read_assumptions,
@@ -15,8 +14,6 @@ from solidus.kernel.facade import (
     InvalidTicker,
     LineItemValue,
     MetricValue,
-    PROJECTION_CASES,
-    PROJECTION_STAGES,
     ProjectionBase,
     ProjectionCase,
     ProjectionYear,
@@ -24,7 +21,7 @@ from solidus.kernel.facade import (
     ticker_symbol,
 )
 from solidus.collection.usecases.context import ServiceContext
-from solidus.collection.ports.facade import DatabaseBusy
+from solidus.collection.ports.facade import ASSUMPTION_NAMES, DatabaseBusy, PROJECTION_CASES, PROJECTION_STAGES
 
 ANNUAL = "FY"
 ANNUAL_REPORT_FORMS = (ANNUAL_REPORT_FORM, f"{ANNUAL_REPORT_FORM}/A")

@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 import pytest
 
 from fakes import FakePriceSource, FakeSecSource, FakeWebSource, InMemoryStorage, InMemoryWorkspaceFiles
-from mini_company import mini_sec_folder
+from support.mini_company import mini_sec_folder
 from solidus.kernel.records import Company
 from solidus.collection.usecases.collect_company import collect_company
 from solidus.collection.usecases.context import ServiceContext
