@@ -14,7 +14,7 @@ from solidus.collection.usecases.prices import collect_price
 from solidus.collection.usecases.projections import compute_projections
 from solidus.collection.usecases.read import read_data
 from solidus.collection.usecases.report_tables import read_table
-from solidus.reports.tables.facade import PROJECTION_CASE_TABLE, QUARTER_TABLE, TABLE_NAMES
+from solidus.kernel.facade import PROJECTION_CASE_TABLE, QUARTER_TABLE, TABLE_NAMES
 from solidus.collection.usecases.web_documents import save_web_document
 from support.ten_companies import TEN_COMPANIES
 

@@ -2,7 +2,8 @@ from contextlib import closing
 
 import pytest
 
-from solidus.reports.tables.catalogue import TABLE_NAMES, UnknownReportTable
+from solidus.kernel.facade import TABLE_NAMES
+from solidus.reports.tables.catalogue import UnknownReportTable
 from solidus.reports.tables.presented import statement_as_presented
 from solidus.kernel.records import Breakdown, BreakdownMember
 from solidus.collection.usecases.collect_company import collect_company

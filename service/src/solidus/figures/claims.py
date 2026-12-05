@@ -2,9 +2,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from solidus.figures.filed_statements import FiledStatements
-from solidus.kernel.facade import concepts, LineItem, LineItemValue, REGISTRY
+from solidus.kernel.facade import concepts, COVER_STATEMENT, LineItem, LineItemValue, REGISTRY
 
-COVER_STATEMENT = "cover"
 FOUND_STATUSES = ("resolved", "computed")
 NOT_REPORTED = "not_reported"
 ANNUAL = "FY"

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from mcp import Client
 
-from solidus.reports.tables.catalogue import TABLE_NAMES
+from solidus.kernel.facade import TABLE_NAMES
 from solidus.interfaces.mcp.server import build_server
 from solidus.collection.usecases.service import ContextOperations
 

@@ -13,7 +13,6 @@ from solidus.figures.breakdowns import (
     apply_breakdowns,
     breakdown_figures,
     BREAKDOWN_LINE_ITEMS,
-    BREAKDOWN_NAMES,
     member_labels,
 )
 from solidus.figures.checks import (
@@ -28,7 +27,7 @@ from solidus.figures.checks import (
     ProposedSource,
     run_checks,
 )
-from solidus.figures.claims import ANNUAL, assigned_line_item, concept_off_statement, COVER_STATEMENT, NOT_REPORTED
+from solidus.figures.claims import ANNUAL, assigned_line_item, concept_off_statement, NOT_REPORTED
 from solidus.figures.corrections import Corrections, with_extra
 from solidus.figures.filed_statements import (
     annual_report_statement,
@@ -43,14 +42,13 @@ from solidus.figures.mapping import resolve
 from solidus.figures.metrics import compute_metrics
 from solidus.figures.not_reported import (
     apply_declarations,
-    DECLARABLE_STATEMENTS,
     mark_balance_sheet_absences,
     quarterly_absences,
     UNMAPPED,
     with_absences,
     with_unsourced_balance_sheet_lines,
 )
-from solidus.figures.projections import ASSUMPTION_NAMES, project, read_assumptions, unshowable_figures
+from solidus.figures.projections import project, read_assumptions, unshowable_figures
 from solidus.figures.quarterly import quarterly_values, trailing_twelve_months
 from solidus.figures.risk_changes import risk_changes
 from solidus.figures.segments import segment_figures
@@ -68,11 +66,9 @@ __all__ = [
     "apply_check_failures",
     "apply_declarations",
     "assigned_line_item",
-    "ASSUMPTION_NAMES",
     "BalanceYear",
     "breakdown_figures",
     "BREAKDOWN_LINE_ITEMS",
-    "BREAKDOWN_NAMES",
     "build_filed_statements",
     "calculation_ancestors",
     "compute_metrics",
@@ -80,8 +76,6 @@ __all__ = [
     "conflicting_claims",
     "Corrections",
     "cover_page_shares",
-    "COVER_STATEMENT",
-    "DECLARABLE_STATEMENTS",
     "Disagreement",
     "FiledStatements",
     "filings_to_read",

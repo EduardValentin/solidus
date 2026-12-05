@@ -1,6 +1,6 @@
 from solidus.kernel.errors import MalformedPayload
 from solidus.kernel.expressions import concepts, evaluate, ExpressionError, parse
-from solidus.kernel.line_items import IDENTITIES, Identity, LineItem, REGISTRY
+from solidus.kernel.line_items import COVER_STATEMENT, DECLARABLE_STATEMENTS, IDENTITIES, Identity, LineItem, REGISTRY
 from solidus.kernel.numbers import (
     alternatives,
     CURRENCY_SYMBOLS,
@@ -15,6 +15,8 @@ from solidus.kernel.numbers import (
 )
 from solidus.kernel.periods import is_annual
 from solidus.kernel.records import (
+    ASSUMPTION_NAMES,
+    BREAKDOWN_NAMES,
     Breakdown,
     BreakdownFigure,
     BreakdownMember,
@@ -47,20 +49,25 @@ from solidus.kernel.records import (
     StatementRef,
     TextFigure,
 )
+from solidus.kernel.table_names import PROJECTION_CASE_TABLE, QUARTER_TABLE, TABLE_NAMES
 from solidus.kernel.tickers import InvalidTicker, ticker_symbol
 from solidus.kernel.year_range import YearRange
 
 __all__ = [
     "alternatives",
+    "ASSUMPTION_NAMES",
     "Breakdown",
     "BreakdownFigure",
     "BreakdownMember",
+    "BREAKDOWN_NAMES",
     "CalculationArc",
     "CheckResult",
     "CollectedCompany",
     "Company",
     "concepts",
+    "COVER_STATEMENT",
     "CURRENCY_SYMBOLS",
+    "DECLARABLE_STATEMENTS",
     "END_OF_TOKEN",
     "evaluate",
     "ExpressionError",
@@ -86,12 +93,14 @@ __all__ = [
     "PresentationRow",
     "PriceQuote",
     "PROJECTED_YEARS",
+    "PROJECTION_CASE_TABLE",
     "PROJECTION_CASES",
     "PROJECTION_STAGES",
     "ProjectionAssumptions",
     "ProjectionBase",
     "ProjectionCase",
     "ProjectionYear",
+    "QUARTER_TABLE",
     "REGISTRY",
     "SavedDocument",
     "SCALE_ABBREVIATIONS",
@@ -102,6 +111,7 @@ __all__ = [
     "SegmentFigure",
     "Split",
     "StatementRef",
+    "TABLE_NAMES",
     "TextFigure",
     "ticker_symbol",
     "YearRange",

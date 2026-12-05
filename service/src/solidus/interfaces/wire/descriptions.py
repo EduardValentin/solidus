@@ -1,18 +1,14 @@
 from solidus.collection.ports.facade import (
-    ASSUMPTION_NAMES,
-    BREAKDOWN_NAMES,
     DECLARABLE_LINE_ITEMS,
     MAPPABLE_LINE_ITEMS,
     MAXIMUM_ROWS,
     PROJECTION_CASES,
-    PROJECTION_CASE_TABLE,
     PROJECTION_STAGES,
-    QUARTER_TABLE,
     SCALES,
     STATEMENT_TABLES,
-    TABLE_NAMES,
     UNITS,
 )
+from solidus.kernel.facade import ASSUMPTION_NAMES, BREAKDOWN_NAMES, PROJECTION_CASE_TABLE, QUARTER_TABLE, TABLE_NAMES
 
 INSTRUCTIONS = (
     "Collects US-listed companies' SEC filings, prices and documents into one database that holds every company. "

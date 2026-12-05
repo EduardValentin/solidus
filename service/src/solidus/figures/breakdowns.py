@@ -7,13 +7,13 @@ from solidus.kernel.facade import (
     Breakdown,
     BreakdownFigure,
     BreakdownMember,
+    BREAKDOWN_NAMES,
     CheckResult,
     is_annual,
     SegmentFigure,
     YearRange,
 )
 
-BREAKDOWN_NAMES = ("segments", "regions", "products", "channels")
 BREAKDOWN_LINE_ITEMS = ("revenue",)
 BREAKDOWN_TOLERANCE = 0.001
 MEMBER_LABEL_SEPARATOR = " | "

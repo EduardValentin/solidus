@@ -9,7 +9,15 @@ from solidus.reports.tables.peers import peer_growth, peer_margins, peer_returns
 from solidus.reports.tables.people import insider_transactions
 from solidus.reports.tables.presented import statement_as_presented
 from solidus.reports.tables.projections import CASE_USAGE, projection_assumptions, projection_case, projection_summary
-from solidus.kernel.facade import BreakdownFigure, FiledRow, InsiderTransaction, ProjectionCase
+from solidus.kernel.facade import (
+    BreakdownFigure,
+    FiledRow,
+    InsiderTransaction,
+    PROJECTION_CASE_TABLE,
+    ProjectionCase,
+    QUARTER_TABLE,
+    TABLE_NAMES,
+)
 
 
 @dataclass(frozen=True)
@@ -25,10 +33,6 @@ class ReportData:
 
 class UnknownReportTable(ValueError):
     pass
-
-
-QUARTER_TABLE = "quarter_results"
-PROJECTION_CASE_TABLE = "projection_case"
 
 
 def _presented(statement: str) -> Callable[[ReportData], BuiltTable]:
@@ -81,15 +85,6 @@ _ARGUMENT_BUILDERS: dict[str, ArgumentTable] = {
     PROJECTION_CASE_TABLE: ArgumentTable(
         lambda data, case: projection_case(data.projections, case, data.company.ticker), CASE_USAGE, CASE_USAGE),
 }
-
-TABLE_NAMES: tuple[str, ...] = (
-    "income_statement", "balance_sheet", "cash_flow", "returns", "growth", "compound_growth",
-    "income_statement_as_presented", "balance_sheet_as_presented", "cash_flow_as_presented",
-    "unresolved_line_items", "revenue_by_segment", "revenue_by_region", "revenue_by_product",
-    "revenue_by_channel", "cash_spent", "insider_transactions", "quarterly_results", QUARTER_TABLE,
-    "peer_growth", "peer_margins", "peer_returns",
-    "projection_assumptions", PROJECTION_CASE_TABLE, "projection_summary",
-)
 
 
 def build_table(spec: str, data: ReportData) -> BuiltTable:

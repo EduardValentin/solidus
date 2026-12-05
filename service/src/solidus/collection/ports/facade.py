@@ -18,24 +18,17 @@ from solidus.collection.ports.sources import (
     WebUnavailable,
 )
 from solidus.collection.ports.vocabulary import (
-    ASSUMPTION_NAMES,
-    BREAKDOWN_NAMES,
     DECLARABLE_LINE_ITEMS,
     MAPPABLE_LINE_ITEMS,
     MAXIMUM_ROWS,
-    PROJECTION_CASE_TABLE,
     PROJECTION_CASES,
     PROJECTION_STAGES,
-    QUARTER_TABLE,
     SCALES,
     STATEMENT_TABLES,
-    TABLE_NAMES,
     UNITS,
 )
 
 __all__ = [
-    "ASSUMPTION_NAMES",
-    "BREAKDOWN_NAMES",
     "check_columns",
     "CollectionOperations",
     "DatabaseBusy",
@@ -46,10 +39,8 @@ __all__ = [
     "NotAResearchDatabase",
     "PriceSource",
     "PriceUnavailable",
-    "PROJECTION_CASE_TABLE",
     "PROJECTION_CASES",
     "PROJECTION_STAGES",
-    "QUARTER_TABLE",
     "RawTables",
     "readable_table",
     "SCALES",
@@ -60,7 +51,6 @@ __all__ = [
     "Storage",
     "Store",
     "StoreReader",
-    "TABLE_NAMES",
     "UNITS",
     "UnknownColumn",
     "UnknownTable",

@@ -16,7 +16,7 @@ from solidus.storage.postgres.company_store import PostgresStorage
 from solidus.collection.usecases import prices, read
 from solidus.collection.usecases.service import ContextOperations
 from solidus.collection.usecases.declarations import declare_not_reported
-from solidus.collection.usecases.projections import ASSUMPTION_NAMES
+from solidus.kernel.facade import ASSUMPTION_NAMES
 from solidus.collection.ports.operations import DEFAULT_ROWS
 from solidus.collection.ports.errors import DatabaseBusy, SchemaMismatch, UnknownTable
 from solidus.collection.ports.sources import WebPage

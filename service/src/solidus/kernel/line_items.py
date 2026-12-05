@@ -1,5 +1,8 @@
 from dataclasses import dataclass
 
+COVER_STATEMENT = "cover"
+DECLARABLE_STATEMENTS = ("income", "cash_flow")
+
 
 @dataclass(frozen=True)
 class LineItem:

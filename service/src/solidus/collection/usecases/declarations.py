@@ -2,8 +2,15 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import cached_property, partial
 
-from solidus.figures.facade import Corrections, COVER_STATEMENT, NOT_REPORTED, UNMAPPED
-from solidus.kernel.facade import InvalidTicker, LineItemValue, NotReportedDeclaration, REGISTRY, ticker_symbol
+from solidus.figures.facade import Corrections, NOT_REPORTED, UNMAPPED
+from solidus.kernel.facade import (
+    COVER_STATEMENT,
+    InvalidTicker,
+    LineItemValue,
+    NotReportedDeclaration,
+    REGISTRY,
+    ticker_symbol,
+)
 from solidus.collection.ports.facade import DatabaseBusy
 from solidus.collection.usecases.derivation import (
     CollectionFailed,

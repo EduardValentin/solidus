@@ -20,7 +20,7 @@ from solidus.interfaces.http.app import build_app
 from solidus.interfaces.mcp.server import build_server
 from solidus.interfaces.wire.serial import use_case_lock
 from solidus.collection.usecases import prices, read
-from solidus.collection.usecases.projections import ASSUMPTION_NAMES
+from solidus.kernel.facade import ASSUMPTION_NAMES
 from solidus.collection.usecases.service import ContextOperations
 from solidus.collection.ports.operations import DEFAULT_ROWS
 from solidus.collection.ports.errors import DatabaseBusy, SchemaMismatch, UnknownTable

@@ -10,8 +10,15 @@ from solidus.figures.facade import (
     Corrections,
     member_labels,
 )
-from solidus.kernel.facade import Breakdown, BreakdownFigure, BreakdownMember, InvalidTicker, ticker_symbol
-from solidus.collection.ports.facade import BREAKDOWN_NAMES, DatabaseBusy
+from solidus.kernel.facade import (
+    Breakdown,
+    BreakdownFigure,
+    BreakdownMember,
+    BREAKDOWN_NAMES,
+    InvalidTicker,
+    ticker_symbol,
+)
+from solidus.collection.ports.facade import DatabaseBusy
 from solidus.collection.usecases.derivation import (
     CollectionFailed,
     derive_company,

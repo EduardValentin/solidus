@@ -21,7 +21,7 @@ from solidus.kernel.facade import (
     ticker_symbol,
 )
 from solidus.collection.usecases.context import ServiceContext
-from solidus.collection.ports.facade import ASSUMPTION_NAMES, DatabaseBusy, PROJECTION_CASES, PROJECTION_STAGES
+from solidus.collection.ports.facade import DatabaseBusy, PROJECTION_CASES, PROJECTION_STAGES
 
 ANNUAL = "FY"
 ANNUAL_REPORT_FORMS = (ANNUAL_REPORT_FORM, f"{ANNUAL_REPORT_FORM}/A")

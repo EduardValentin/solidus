@@ -3,9 +3,18 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from solidus.figures.annual_values import AnnualValues
-from solidus.figures.claims import concept_off_statement, COVER_STATEMENT, FOUND_STATUSES
+from solidus.figures.claims import concept_off_statement, FOUND_STATUSES
 from solidus.figures.filed_statements import FiledStatements
-from solidus.kernel.facade import concepts, evaluate, FiledRow, LineItem, LineItemMapping, LineItemValue, REGISTRY
+from solidus.kernel.facade import (
+    concepts,
+    COVER_STATEMENT,
+    evaluate,
+    FiledRow,
+    LineItem,
+    LineItemMapping,
+    LineItemValue,
+    REGISTRY,
+)
 
 
 @dataclass(frozen=True)

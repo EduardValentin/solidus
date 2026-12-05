@@ -1,9 +1,14 @@
 import math
 from dataclasses import dataclass, fields
 
-from solidus.kernel.facade import PROJECTED_YEARS, ProjectionAssumptions, ProjectionBase, ProjectionYear
+from solidus.kernel.facade import (
+    ASSUMPTION_NAMES,
+    PROJECTED_YEARS,
+    ProjectionAssumptions,
+    ProjectionBase,
+    ProjectionYear,
+)
 
-ASSUMPTION_NAMES = tuple(field.name for field in fields(ProjectionAssumptions))
 RATES_ABOVE_MINUS_100 = (
     "revenue_growth_pct_year1", "revenue_growth_pct_year5", "share_count_change_pct", "dividend_growth_pct")
 MAXIMUM_RATE = 1000

@@ -11,6 +11,7 @@ from solidus.figures.quarterly import QUARTERLY_FORMS
 from solidus.kernel.facade import (
     CheckResult,
     concepts,
+    DECLARABLE_STATEMENTS,
     Fact,
     FiledRow,
     LineItemMapping,
@@ -23,7 +24,6 @@ UNMAPPED = "unmapped"
 PASS = "pass"
 QUARTER = "Q"
 TRAILING = "TTM"
-DECLARABLE_STATEMENTS = ("income", "cash_flow")
 LIABILITY_BUCKET = "other_liabilities"
 ASSET_BUCKET = "other_assets"
 DEBT_LINE_ITEMS = ("long_term_debt", "current_debt")

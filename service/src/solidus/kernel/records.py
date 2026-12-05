@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from datetime import date, datetime
 
 from solidus.kernel.year_range import YearRange
@@ -208,6 +208,9 @@ class ProjectionAssumptions:
     pe_year5: float
 
 
+ASSUMPTION_NAMES = tuple(assumption.name for assumption in fields(ProjectionAssumptions))
+
+
 @dataclass(frozen=True)
 class ProjectionYear:
     fiscal_year: int
@@ -282,6 +285,9 @@ class SegmentFigure:
 class BreakdownMember:
     name: str
     tags: tuple[str, ...]
+
+
+BREAKDOWN_NAMES = ("segments", "regions", "products", "channels")
 
 
 @dataclass(frozen=True)
