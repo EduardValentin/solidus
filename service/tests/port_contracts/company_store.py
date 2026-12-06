@@ -362,13 +362,17 @@ def test_insider_transactions_that_differ_only_in_price_come_back_cheapest_first
     assert [t.price for t in store.insider_transactions("NKE")] == [None, 5.0, 7.0]
 
 
-def test_text_figures_of_every_ticker_come_back_by_ticker_name_and_period(store):
+def test_the_text_figures_of_one_company_come_back_by_name_and_period(store):
     web = TextFigure("guidance", "FY2027", 1.5e9, "USD", "tickers/NKE/.raw/web/call.md", None, "ab" * 32,
                      "https://investor.example.com/call", "2026-11-19T09:30:00+00:00")
     quoted = TextFigure("buyback", "FY2026", 2e9, "USD", "tickers/NKE/.raw/q4.md", "a passage of the text", "cd" * 32)
+    lulu = TextFigure("guidance", "FY2026", 3e9, "USD", "tickers/LULU/.raw/q4.md", None, "ef" * 32)
     store.add_text_figure("NKE", web)
-    store.add_text_figure("LULU", quoted)
-    assert store.text_figures() == [quoted, web]
+    store.add_text_figure("NKE", quoted)
+    store.add_text_figure("LULU", lulu)
+    assert store.text_figures("NKE") == [quoted, web]
+    assert store.text_figures("LULU") == [lulu]
+    assert store.text_figures("COST") == []
 
 
 def test_a_text_figure_of_the_same_name_and_period_replaces_the_earlier_one(store):
@@ -377,7 +381,7 @@ def test_a_text_figure_of_the_same_name_and_period_replaces_the_earlier_one(stor
     older_year = TextFigure("store_count", "FY2025", 90.0, "count", "doc.htm", "90", "sha-90")
     store.add_text_figure("NKE", newer)
     store.add_text_figure("NKE", older_year)
-    assert store.text_figures() == [older_year, newer]
+    assert store.text_figures("NKE") == [older_year, newer]
 
 
 def test_documents_at_a_path_come_back_as_the_saved_documents_by_ticker(store):

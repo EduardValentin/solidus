@@ -212,10 +212,9 @@ class InMemoryReader:
         return sorted(self._database.insider_transactions.get(ticker, []),
                       key=lambda t: _sqlite_order(t.date, t.insider, t.code, t.shares, t.accession, t.price))
 
-    def text_figures(self) -> list[TextFigure]:
-        every = [(ticker, figure) for ticker, figures in self._database.text_figures.items() for figure in figures]
-        by_ticker_name_period = sorted(every, key=lambda pair: _sqlite_order(pair[0], pair[1].name, pair[1].period))
-        return [figure for _, figure in by_ticker_name_period]
+    def text_figures(self, ticker: str) -> list[TextFigure]:
+        figures = self._database.text_figures.get(ticker, [])
+        return sorted(figures, key=lambda figure: _sqlite_order(figure.name, figure.period))
 
     def documents_at(self, path: str) -> list[SavedDocument]:
         found = [(ticker, SavedDocument(entry.kind, entry.url, entry.saved_at))
