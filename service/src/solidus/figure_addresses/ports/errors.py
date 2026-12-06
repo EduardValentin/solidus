@@ -1,0 +1,2 @@
+class UnknownFigure(LookupError):
+    pass

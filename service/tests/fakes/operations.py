@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-LISTS = {"read_statement_as_filed", "list_companies", "search_companies"}
+LISTS = {"read_statement_as_filed", "list_companies", "search_companies", "list_figures"}
 
 
 class RecordingOperations:
@@ -88,12 +88,20 @@ class RecordingOperations:
     def job(self, *, job_id):
         return self._call("job", job_id=job_id)
 
+    def list_figures(self, *, ticker):
+        return self._call("list_figures", ticker=ticker)
+
+    def resolve_figure(self, *, company, source, name, period_type):
+        return self._call("resolve_figure", company=company, source=source, name=name, period_type=period_type)
+
 
 @dataclass(frozen=True)
 class FakeOperations:
     collection: RecordingOperations
     companies: RecordingOperations
+    figures: RecordingOperations
 
 
 def operations_with(**areas) -> FakeOperations:
-    return FakeOperations(**{"collection": RecordingOperations(), "companies": RecordingOperations(), **areas})
+    return FakeOperations(**{"collection": RecordingOperations(), "companies": RecordingOperations(),
+                             "figures": RecordingOperations(), **areas})

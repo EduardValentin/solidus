@@ -19,14 +19,16 @@ ALLOWED = {
     "collection.ports": {"kernel", "collection.ports"},
     "jobs.ports": {"kernel", "jobs.ports"},
     "jobs.usecases": {"kernel", "jobs.ports", "jobs.usecases"},
+    "figure_addresses.ports": {"kernel", "figure_addresses.ports"},
+    "figure_addresses.usecases": {"kernel", "collection.ports", "figure_addresses.ports", "figure_addresses.usecases"},
     "companies.ports": {"kernel", "companies.ports"},
     "companies.usecases": {"kernel", "companies.ports", "collection.ports", "jobs.ports", "companies.usecases"},
     "collection.usecases": {
         "kernel", "sources.text", "figures", "reports.citations", "collection.ports", "collection.usecases",
     },
-    "interfaces.wire": {"kernel", "collection.ports", "companies.ports", "interfaces.wire"},
-    "interfaces.http": {"kernel", "portfolio", "collection.ports", "companies.ports", "interfaces.wire", "interfaces.http"},
-    "interfaces.mcp": {"kernel", "portfolio", "collection.ports", "companies.ports", "interfaces.wire", "interfaces.mcp"},
+    "interfaces.wire": {"kernel", "collection.ports", "companies.ports", "figure_addresses.ports", "interfaces.wire"},
+    "interfaces.http": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "interfaces.wire", "interfaces.http"},
+    "interfaces.mcp": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "interfaces.wire", "interfaces.mcp"},
     "interfaces.worker": {"kernel", "jobs.ports", "interfaces.worker"},
     "portfolio": {"kernel", "portfolio"},
 }
@@ -192,6 +194,39 @@ def test_the_company_use_case_imports_no_other_areas_port_or_module(source):
     }
     found = [m for m, _ in _imports(source, "solidus.companies.usecases") if _breaks("companies.usecases", m)]
     assert found != []
+
+
+RESOLVER = PACKAGE / "figure_addresses" / "usecases" / "resolver.py"
+RESOLVER_MAY_IMPORT = {"solidus.kernel.facade", "solidus.figure_addresses.ports.facade"}
+
+
+def test_the_resolver_imports_no_figure_source():
+    imported = {module for module, _ in _imports(RESOLVER.read_text(), "solidus.figure_addresses.usecases")}
+    assert imported <= RESOLVER_MAY_IMPORT
+
+
+@pytest.mark.parametrize("source", [
+    "from solidus.figure_addresses.usecases.store_sources import LineItemFigureSource\n",
+    "from solidus.figure_addresses.usecases import text_figure_source\n",
+    "from solidus.collection.ports.facade import Storage\n",
+])
+def test_an_import_the_resolver_may_not_make_is_seen(source):
+    imported = {module for module, _ in _imports(source, "solidus.figure_addresses.usecases")}
+    assert not imported <= RESOLVER_MAY_IMPORT
+
+
+@pytest.mark.parametrize("module", [
+    "solidus.storage.postgres.facade",
+    "solidus.sources.sec.fetch.facade",
+    "solidus.collection.usecases.facade",
+    "solidus.companies.ports.facade",
+    "solidus.reports.tables.facade",
+])
+def test_the_figure_use_cases_import_no_adapter_and_no_other_use_case(module):
+    assert ALLOWED["figure_addresses.usecases"] == {
+        "kernel", "collection.ports", "figure_addresses.ports", "figure_addresses.usecases",
+    }
+    assert _breaks("figure_addresses.usecases", module)
 
 
 def test_report_tables_and_citations_live_in_the_reports_package():

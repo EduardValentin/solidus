@@ -350,3 +350,19 @@ SEARCH_QUERY = "Part of a ticker or of a company's name; an empty query finds no
 PEER = "The ticker of the company to link as a peer, or to unlink."
 FAVOURITE_MARK = "true to mark the company as a favourite, false to unmark it."
 JOB_ID = "The job's number, as an earlier answer gave it."
+LIST_FIGURES = (
+    "Lists every figure a company has, each with its address, its label and its unit, and no values.\n"
+    "Returns one entry per address: the address (company, source, name, period_type), the label and the unit. "
+    "Give an address to resolve_figure to read its values. A company that is not loaded lists nothing.")
+RESOLVE_FIGURE = (
+    "Shows one figure of a company by its address: its label, its unit and its value for each period, each with a status.\n"
+    "Returns the address, the label, the unit and the points, each with its fiscal year, fiscal quarter, period end, "
+    "value and status. Values are the stored numbers, not scaled. A company, source or name that does not exist is "
+    "refused with a sentence that says which.")
+FIGURE_SOURCE = (
+    "Where the figure comes from: line_item, metric, breakdown or text_figure.")
+FIGURE_NAME = (
+    "The figure's name, as list_figures shows it. A breakdown member is written <breakdown>/<member>, such as "
+    "segments/North America.")
+FIGURE_PERIOD_TYPE = (
+    "The kind of period the figure covers: FY for a fiscal year, Q for a quarter, TTM for the trailing twelve months.")

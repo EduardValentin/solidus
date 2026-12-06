@@ -1,5 +1,7 @@
 from solidus.kernel.errors import MalformedPayload
 from solidus.kernel.expressions import concepts, evaluate, ExpressionError, parse
+from solidus.kernel.figure_names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS, short_label
+from solidus.kernel.figures import FigureAddress, FigurePoint, FigureSeries, FigureSourceName, PERIOD_TYPES, PeriodType
 from solidus.kernel.jobs import COLLECTION_KINDS, Job, JobFailed, JobKind, JobStatus, WAITING_STATUSES
 from solidus.kernel.line_items import (
     COVER_STATEMENT,
@@ -84,6 +86,10 @@ __all__ = [
     "DECLARABLE_STATEMENTS",
     "END_OF_TOKEN",
     "evaluate",
+    "FigureAddress",
+    "FigurePoint",
+    "FigureSeries",
+    "FigureSourceName",
     "ExpressionError",
     "Fact",
     "FiledRow",
@@ -99,6 +105,7 @@ __all__ = [
     "JobFailed",
     "JobKind",
     "JobStatus",
+    "LINE_ITEM_NAMES",
     "LineItem",
     "LineItemMapping",
     "LineItemValue",
@@ -106,9 +113,13 @@ __all__ = [
     "magnitude",
     "MAGNITUDE",
     "MalformedPayload",
+    "METRIC_NAMES",
+    "METRIC_UNITS",
     "MetricValue",
     "NotReportedDeclaration",
     "parse",
+    "PERIOD_TYPES",
+    "PeriodType",
     "Period",
     "PresentationRow",
     "PriceQuote",
@@ -123,6 +134,7 @@ __all__ = [
     "QUARTER_TABLE",
     "REGISTRY",
     "ReportData",
+    "short_label",
     "SavedDocument",
     "SCALE_ABBREVIATIONS",
     "scale_of",

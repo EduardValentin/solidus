@@ -36,6 +36,7 @@ from solidus.figures.filed_statements import (
     FiledStatements,
     latest_filed_value,
 )
+from solidus.figures.formulas import evaluate, Formula, FormulaError, names, parse
 from solidus.figures.growth import GROWTH_FIGURES, growth_metrics
 from solidus.figures.mapping import resolve
 from solidus.figures.metrics import compute_metrics
@@ -75,12 +76,15 @@ __all__ = [
     "conflicting_claims",
     "cover_page_shares",
     "Disagreement",
+    "evaluate",
     "FiledStatements",
     "filings_to_read",
     "first_disagreement",
     "fiscal_year_of",
     "fiscal_year_reference",
     "FiscalYearReference",
+    "Formula",
+    "FormulaError",
     "GROWTH_FIGURES",
     "growth_metrics",
     "identity_arithmetic",
@@ -90,7 +94,9 @@ __all__ = [
     "latest_filed_value",
     "mark_balance_sheet_absences",
     "member_labels",
+    "names",
     "NOT_REPORTED",
+    "parse",
     "project",
     "ProposedSource",
     "quarterly_absences",

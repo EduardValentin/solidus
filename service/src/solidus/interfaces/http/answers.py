@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 
 from solidus.collection.ports.facade import DatabaseBusy, SecUnavailable, UnknownTable
 from solidus.companies.ports.facade import LoadRefused, NotFound
+from solidus.figure_addresses.ports.facade import UnknownFigure
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +20,7 @@ def described(description: str) -> dict[str, str]:
 def answer(operation: str, call: Callable[[], Result | list[Result]]) -> Result | list[Result] | JSONResponse:
     try:
         return call()
-    except (UnknownTable, NotFound) as error:
+    except (UnknownTable, NotFound, UnknownFigure) as error:
         return JSONResponse({"error": str(error)}, status_code=404)
     except LoadRefused as error:
         return JSONResponse({"error": str(error)}, status_code=422)

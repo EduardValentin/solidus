@@ -2,7 +2,7 @@ from datetime import date
 
 from solidus.figures.growth import growth_metrics
 from solidus.figures.metrics import compute_metrics, ROUTES_BY_PERIOD_TYPE
-from solidus.reports.tables.names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS
+from solidus.kernel.figure_names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS, short_label
 from solidus.kernel.line_items import REGISTRY
 from solidus.kernel.records import LineItemValue
 
@@ -76,3 +76,9 @@ def test_every_metric_that_can_be_produced_states_its_unit():
 
 def test_each_metric_has_the_unit_of_what_it_measures():
     assert METRIC_UNITS == EXPECTED_UNITS
+
+
+def test_a_short_label_drops_the_explanation_in_brackets():
+    assert short_label("Diluted shares (millions)") == "Diluted shares"
+    assert short_label(METRIC_NAMES["gross_margin_pct"]) == "Gross margin"
+    assert short_label("Revenue") == "Revenue"

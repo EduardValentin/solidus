@@ -5,14 +5,17 @@ from datetime import date
 
 from solidus.figures.facade import GROWTH_FIGURES, is_split_restatement
 from solidus.reports.tables.model import BuiltTable, Cell, figure_cell
-from solidus.reports.tables.names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS
 from solidus.kernel.facade import (
     CompanyData,
     concepts,
+    LINE_ITEM_NAMES,
     LineItemValue,
+    METRIC_NAMES,
+    METRIC_UNITS,
     MetricValue,
     parse,
     REGISTRY,
+    short_label,
     UNRESOLVED_PROBLEMS,
 )
 
@@ -78,10 +81,6 @@ def joined(items: Sequence[str]) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
-def _short_name(name: str) -> str:
-    return name.split(" (")[0]
-
-
 def date_text(day: date) -> str:
     return f"{day.day} {day:%b} {day.year}"
 
@@ -125,7 +124,7 @@ def _is_split_restatement(value: LineItemValue) -> bool:
 
 def _metric_note(metric: str, inputs: tuple[str, ...], headings: Sequence[str]) -> str:
     lines = joined([_lower_first(LINE_ITEM_NAMES[name]) for name in inputs])
-    return (f"{_short_name(METRIC_NAMES[metric])} counts {lines} as zero in {joined(headings)}, "
+    return (f"{short_label(METRIC_NAMES[metric])} counts {lines} as zero in {joined(headings)}, "
             f"because the company does not report {'that line' if len(inputs) == 1 else 'those lines'}.")
 
 

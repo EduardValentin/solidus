@@ -343,8 +343,8 @@ class PostgresReader:
     def insider_transactions(self, ticker: str) -> list[InsiderTransaction]:
         return [_insider_transaction(row) for row in self._fetch("insider_transactions", ticker, {})]
 
-    def text_figures(self) -> list[TextFigure]:
-        return [_text_figure(row) for row in self._fetch("text_figures", None, {})]
+    def text_figures(self, ticker: str) -> list[TextFigure]:
+        return [_text_figure(row) for row in self._fetch("text_figures", ticker, {})]
 
     def documents_at(self, path: str) -> list[SavedDocument]:
         return [_saved_document(row) for row in self._fetch("documents", None, {"path": path})]

@@ -132,3 +132,7 @@ METRIC_UNITS = {
     **_OWN_METRIC_UNITS,
     **{f"{figure}_{suffix}": "percent" for figure in _GROWTH_SUBJECTS for suffix in _GROWTH_PHRASES},
 }
+
+
+def short_label(name: str) -> str:
+    return name.split(" (")[0]
