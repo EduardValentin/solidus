@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from datetime import UTC, date, datetime
+from typing import NamedTuple
 
 import pytest
 
@@ -39,13 +40,17 @@ class ListedFigureSource:
         return list(self.held)
 
 
-def figure(source: str, name: str, period_type: str = "FY", label: str = "") -> FigureSeries:
-    return FigureSeries(FigureAddress("MINI", source, name, period_type), label or name, "USD", ())
+def mini_address(source: str, name: str, period_type: str = "FY") -> FigureAddress:
+    return FigureAddress("MINI", source, name, period_type)
+
+
+def figure(address: FigureAddress, label: str = "") -> FigureSeries:
+    return FigureSeries(address, label or address.name, "USD", ())
 
 
 def test_a_new_source_needs_no_change_to_resolve():
-    line_item = ListedFigureSource("line_item", [figure("line_item", "revenue")])
-    mood = ListedFigureSource("mood", [figure("mood", "cheer")])
+    line_item = ListedFigureSource("line_item", [figure(mini_address("line_item", "revenue"))])
+    mood = ListedFigureSource("mood", [figure(mini_address("mood", "cheer"))])
     sources = [line_item, mood]
 
     assert resolve(sources, FigureAddress("MINI", "mood", "cheer", "FY")) == mood.held[0]
@@ -55,7 +60,7 @@ def test_a_new_source_needs_no_change_to_resolve():
 
 
 def resolve_among_listed(address: FigureAddress) -> FigureSeries:
-    return resolve([ListedFigureSource("line_item", [figure("line_item", "revenue")])], address)
+    return resolve([ListedFigureSource("line_item", [figure(mini_address("line_item", "revenue"))])], address)
 
 
 UNKNOWN_FIGURES = {
@@ -81,19 +86,19 @@ def test_an_unknown_figure_names_what_is_missing(storage, case):
 
 
 def test_a_name_with_another_period_type_only_is_refused_as_a_name():
-    sources = [ListedFigureSource("metric", [figure("metric", "roic_pct", "FY")])]
+    sources = [ListedFigureSource("metric", [figure(mini_address("metric", "roic_pct", "FY"))])]
     with pytest.raises(UnknownFigure, match="^MINI has no metric figure named roic_pct with period type TTM$"):
         resolve(sources, FigureAddress("MINI", "metric", "roic_pct", "TTM"))
 
 
 def test_addresses_come_by_source_then_name_then_period_type():
     first = ListedFigureSource("line_item", [
-        figure("line_item", "revenue", "TTM"),
-        figure("line_item", "revenue", "Q"),
-        figure("line_item", "revenue", "FY"),
-        figure("line_item", "capex", "FY"),
+        figure(mini_address("line_item", "revenue", "TTM")),
+        figure(mini_address("line_item", "revenue", "Q")),
+        figure(mini_address("line_item", "revenue", "FY")),
+        figure(mini_address("line_item", "capex", "FY")),
     ])
-    second = ListedFigureSource("metric", [figure("metric", "alpha", "FY")])
+    second = ListedFigureSource("metric", [figure(mini_address("metric", "alpha", "FY"))])
 
     found = [(each.address.source, each.address.name, each.address.period_type)
              for each in addresses([first, second], "MINI")]
@@ -108,7 +113,7 @@ def test_addresses_come_by_source_then_name_then_period_type():
 
 
 def test_the_source_is_refused_before_the_period_type():
-    source = ListedFigureSource("line_item", [figure("line_item", "revenue")])
+    source = ListedFigureSource("line_item", [figure(mini_address("line_item", "revenue"))])
 
     with pytest.raises(UnknownFigure, match="^nonsense is not a figure source; use one of line_item$"):
         resolve([source], FigureAddress("MINI", "nonsense", "revenue", "M"))
@@ -118,9 +123,9 @@ def test_the_source_is_refused_before_the_period_type():
 
 
 def test_the_first_source_of_a_name_answers():
-    metric = ListedFigureSource("metric", [figure("metric", "revenue", label="metric")])
-    first = ListedFigureSource("line_item", [figure("line_item", "revenue", label="first")])
-    second = ListedFigureSource("line_item", [figure("line_item", "revenue", label="second")])
+    metric = ListedFigureSource("metric", [figure(mini_address("metric", "revenue"), label="metric")])
+    first = ListedFigureSource("line_item", [figure(mini_address("line_item", "revenue"), label="first")])
+    second = ListedFigureSource("line_item", [figure(mini_address("line_item", "revenue"), label="second")])
     address = FigureAddress("MINI", "line_item", "revenue", "FY")
 
     answer = resolve([metric, first, second], address)
@@ -139,24 +144,46 @@ def quarter_end(year: int, quarter: int) -> date:
     return date(year, 3 * quarter, 30)
 
 
-def line_item(name: str, year: int, value: float | None = 100.0, *, status: str = "resolved") -> LineItemValue:
-    return LineItemValue(name, "FY", year, None, year_end(year), value, status, None, "")
+class Reported(NamedTuple):
+    value: float | None = 100.0
+    status: str = "resolved"
 
 
-def quarterly(name: str, period_type: str, year: int, quarter: int, value: float = 25.0) -> LineItemValue:
-    return LineItemValue(name, period_type, year, quarter, quarter_end(year, quarter), value, "resolved", None, "")
+class Period(NamedTuple):
+    period_type: str
+    fiscal_year: int
+    fiscal_quarter: int
+
+
+class BreakdownMember(NamedTuple):
+    breakdown: str
+    name: str
+
+
+class Quantity(NamedTuple):
+    value: float = 7.5
+    unit: str = "USD"
+
+
+def line_item(name: str, year: int, reported: Reported = Reported()) -> LineItemValue:
+    return LineItemValue(name, "FY", year, None, year_end(year), reported.value, reported.status, None, "")
+
+
+def quarterly(name: str, period: Period, value: float = 25.0) -> LineItemValue:
+    return LineItemValue(name, period.period_type, period.fiscal_year, period.fiscal_quarter,
+                         quarter_end(period.fiscal_year, period.fiscal_quarter), value, "resolved", None, "")
 
 
 def metric(name: str, year: int, value: float | None = 40.0) -> MetricValue:
     return MetricValue(name, "FY", year, None, value, ())
 
 
-def member(breakdown: str, name: str, year: int, value: float | None = 60.0) -> BreakdownFigure:
-    return BreakdownFigure(breakdown, name, 0, year, year_end(year), value, None, None)
+def member(of: BreakdownMember, year: int, value: float | None = 60.0) -> BreakdownFigure:
+    return BreakdownFigure(of.breakdown, of.name, 0, year, year_end(year), value, None, None)
 
 
-def text_figure(name: str, period: str, value: float = 7.5, unit: str = "USD") -> TextFigure:
-    return TextFigure(name, period, value, unit, "MINI/press-release.md", None, "0" * 64)
+def text_figure(name: str, period: str, quantity: Quantity = Quantity()) -> TextFigure:
+    return TextFigure(name, period, quantity.value, quantity.unit, "MINI/press-release.md", None, "0" * 64)
 
 
 def store_values(storage: InMemoryStorage, *values: LineItemValue) -> None:
@@ -181,11 +208,11 @@ def record_text_figures(storage: InMemoryStorage, *figures: TextFigure, ticker: 
 
 
 def store_one_of_each_source(storage: InMemoryStorage) -> None:
-    store_values(storage, line_item("revenue", 2025, 900.0), line_item("revenue", 2026, 1000.0),
-                 line_item("gross_profit", 2026, 400.0))
+    store_values(storage, line_item("revenue", 2025, Reported(900.0)), line_item("revenue", 2026, Reported(1000.0)),
+                 line_item("gross_profit", 2026, Reported(400.0)))
     store_metrics(storage, metric("gross_margin_pct", 2026, 40.0))
-    store_members(storage, member("segments", "North America", 2026, 600.0))
-    record_text_figures(storage, text_figure("severance_charges", "FY2026", 12.0))
+    store_members(storage, member(BreakdownMember("segments", "North America"), 2026, 600.0))
+    record_text_figures(storage, text_figure("severance_charges", "FY2026", Quantity(12.0)))
 
 
 @pytest.fixture
@@ -202,9 +229,9 @@ def sources_over(storage) -> Iterator[tuple]:
         yield store_figure_sources(reader)
 
 
-def resolved(storage: InMemoryStorage, source: str, name: str, period_type: str = "FY") -> FigureSeries:
+def resolved(storage: InMemoryStorage, address: FigureAddress) -> FigureSeries:
     with sources_over(storage) as sources:
-        return resolve(sources, FigureAddress("MINI", source, name, period_type))
+        return resolve(sources, address)
 
 
 def listed(storage: InMemoryStorage) -> list[FigureSeries]:
@@ -222,8 +249,8 @@ def service_over(storage) -> FigureService:
 
 STORED_SERIES = {
     "line_item": (
-        lambda storage: store_values(storage, line_item("revenue", 2025, 900.0),
-                                     line_item("revenue", 2026, 1000.0, status="computed")),
+        lambda storage: store_values(storage, line_item("revenue", 2025, Reported(900.0)),
+                                     line_item("revenue", 2026, Reported(1000.0, "computed"))),
         FigureSeries(FigureAddress("MINI", "line_item", "revenue", "FY"), "Revenue", "USD", (
             FigurePoint(2025, None, date(2025, 12, 31), 900.0, "resolved"),
             FigurePoint(2026, None, date(2026, 12, 31), 1000.0, "computed"),
@@ -238,15 +265,15 @@ STORED_SERIES = {
             FigurePoint(2026, None, date(2026, 12, 31), 41.0, "computed"),
         ))),
     "breakdown": (
-        lambda storage: store_members(storage, member("segments", "North America", 2025, 550.0),
-                                      member("segments", "North America", 2026, 600.0),
-                                      member("segments", "Europe", 2026, 400.0)),
+        lambda storage: store_members(storage, member(BreakdownMember("segments", "North America"), 2025, 550.0),
+                                      member(BreakdownMember("segments", "North America"), 2026, 600.0),
+                                      member(BreakdownMember("segments", "Europe"), 2026, 400.0)),
         FigureSeries(FigureAddress("MINI", "breakdown", "segments/North America", "FY"), "North America", "USD", (
             FigurePoint(2025, None, date(2025, 12, 31), 550.0, "resolved"),
             FigurePoint(2026, None, date(2026, 12, 31), 600.0, "resolved"),
         ))),
     "text_figure": (
-        lambda storage: record_text_figures(storage, text_figure("severance_charges", "FY2026", 12.0)),
+        lambda storage: record_text_figures(storage, text_figure("severance_charges", "FY2026", Quantity(12.0))),
         FigureSeries(FigureAddress("MINI", "text_figure", "severance_charges", "FY"), "severance_charges", "USD", (
             FigurePoint(2026, None, None, 12.0, "resolved"),
         ))),
@@ -258,24 +285,24 @@ def test_each_source_resolves_to_its_stored_values(storage, source):
     store, expected = STORED_SERIES[source]
     store(storage)
 
-    found = resolved(storage, source, expected.address.name)
+    found = resolved(storage, expected.address)
 
     assert found == expected
 
 
 def test_a_line_not_reported_keeps_its_status(storage):
-    store_values(storage, line_item("research_development", 2026, None, status="not_reported"))
+    store_values(storage, line_item("research_development", 2026, Reported(None, "not_reported")))
 
-    found = resolved(storage, "line_item", "research_development")
+    found = resolved(storage, mini_address("line_item", "research_development"))
 
     assert [(point.value, point.status) for point in found.points] == [(None, "not_reported")]
 
 
 @pytest.mark.parametrize("period_type", ["Q", "TTM"])
 def test_a_quarter_and_a_trailing_point_carry_their_quarter(storage, period_type):
-    store_values(storage, line_item("revenue", 2026), quarterly("revenue", period_type, 2026, 2, 260.0))
+    store_values(storage, line_item("revenue", 2026), quarterly("revenue", Period(period_type, 2026, 2), 260.0))
 
-    found = resolved(storage, "line_item", "revenue", period_type)
+    found = resolved(storage, mini_address("line_item", "revenue", period_type))
 
     assert found.points == (FigurePoint(2026, 2, date(2026, 6, 30), 260.0, "resolved"),)
 
@@ -293,8 +320,8 @@ class ReaderInStoredOrder:
 
 
 def test_points_come_by_year_then_quarter(storage):
-    out_of_order = [quarterly("revenue", "Q", 2026, 2), quarterly("revenue", "Q", 2025, 4),
-                    quarterly("revenue", "Q", 2026, 1)]
+    out_of_order = [quarterly("revenue", Period("Q", 2026, 2)), quarterly("revenue", Period("Q", 2025, 4)),
+                    quarterly("revenue", Period("Q", 2026, 1))]
     with closing(storage.open_read_only()) as reader, reader.transaction():
         sources = store_figure_sources(ReaderInStoredOrder(reader, out_of_order))
 
@@ -304,9 +331,9 @@ def test_points_come_by_year_then_quarter(storage):
 
 
 def test_a_label_drops_its_brackets(storage):
-    store_values(storage, line_item("diluted_shares", 2026, 412.5))
+    store_values(storage, line_item("diluted_shares", 2026, Reported(412.5)))
 
-    found = resolved(storage, "line_item", "diluted_shares")
+    found = resolved(storage, mini_address("line_item", "diluted_shares"))
 
     assert (found.label, found.unit, found.points[0].value) == ("Diluted shares", "shares", 412.5)
 
@@ -314,15 +341,15 @@ def test_a_label_drops_its_brackets(storage):
 def test_a_metric_with_no_value_is_unmapped_and_empty(storage):
     store_metrics(storage, metric("gross_margin_pct", 2026, None))
 
-    found = resolved(storage, "metric", "gross_margin_pct")
+    found = resolved(storage, mini_address("metric", "gross_margin_pct"))
 
     assert [(point.value, point.status) for point in found.points] == [(None, "unmapped")]
 
 
 def test_a_breakdown_member_with_no_value_is_unmapped_and_empty(storage):
-    store_members(storage, member("regions", "Asia", 2026, None))
+    store_members(storage, member(BreakdownMember("regions", "Asia"), 2026, None))
 
-    found = resolved(storage, "breakdown", "regions/Asia")
+    found = resolved(storage, mini_address("breakdown", "regions/Asia"))
 
     assert [(point.value, point.status) for point in found.points] == [(None, "unmapped")]
 
@@ -330,7 +357,7 @@ def test_a_breakdown_member_with_no_value_is_unmapped_and_empty(storage):
 def test_a_metric_name_without_a_label_is_labelled_by_itself(storage):
     store_metrics(storage, metric("made_up", 2026))
 
-    found = resolved(storage, "metric", "made_up")
+    found = resolved(storage, mini_address("metric", "made_up"))
 
     assert (found.label, found.unit) == ("made_up", "")
 
@@ -338,36 +365,36 @@ def test_a_metric_name_without_a_label_is_labelled_by_itself(storage):
 def test_a_metric_with_no_line_items_of_its_period_has_no_period_end(storage):
     store_metrics(storage, metric("gross_margin_pct", 2026))
 
-    found = resolved(storage, "metric", "gross_margin_pct")
+    found = resolved(storage, mini_address("metric", "gross_margin_pct"))
 
     assert found.points[0].period_end is None
 
 
 def test_a_breakdown_name_is_split_at_the_first_slash(storage):
-    store_members(storage, member("channels", "Wholesale/Other, net", 2026, 75.0))
+    store_members(storage, member(BreakdownMember("channels", "Wholesale/Other, net"), 2026, 75.0))
 
-    found = resolved(storage, "breakdown", "channels/Wholesale/Other, net")
+    found = resolved(storage, mini_address("breakdown", "channels/Wholesale/Other, net"))
 
     assert (found.label, found.points[0].value) == ("Wholesale/Other, net", 75.0)
     with pytest.raises(UnknownFigure, match="^MINI has no breakdown figure named channels with period type FY$"):
-        resolved(storage, "breakdown", "channels")
+        resolved(storage, mini_address("breakdown", "channels"))
 
 
 def test_a_breakdown_has_annual_values_only(storage):
-    store_members(storage, member("segments", "Europe", 2026))
+    store_members(storage, member(BreakdownMember("segments", "Europe"), 2026))
 
     with pytest.raises(UnknownFigure, match="^MINI has no breakdown figure named segments/Europe with period type Q$"):
-        resolved(storage, "breakdown", "segments/Europe", "Q")
+        resolved(storage, mini_address("breakdown", "segments/Europe", "Q"))
 
 
 def test_a_text_figure_recorded_for_a_quarter_resolves_with_its_quarter(storage):
-    record_text_figures(storage, text_figure("guided_revenue", "FY2026 Q2", 3.2))
+    record_text_figures(storage, text_figure("guided_revenue", "FY2026 Q2", Quantity(3.2)))
 
-    found = resolved(storage, "text_figure", "guided_revenue", "Q")
+    found = resolved(storage, mini_address("text_figure", "guided_revenue", "Q"))
 
     assert found.points == (FigurePoint(2026, 2, None, 3.2, "resolved"),)
     with pytest.raises(UnknownFigure, match="with period type FY$"):
-        resolved(storage, "text_figure", "guided_revenue", "FY")
+        resolved(storage, mini_address("text_figure", "guided_revenue", "FY"))
 
 
 @pytest.mark.parametrize("period", ["FY2026Q4", "Q4 FY2026", "fiscal 2026", "FY26", "FY2026 Q5", "FY2026  Q1"])
@@ -376,9 +403,9 @@ def test_a_text_figure_with_a_period_written_another_way_has_no_address(storage,
 
     assert listed_names(storage) == [("text_figure", "severance_charges", "FY")]
     with pytest.raises(UnknownFigure, match="^MINI has no text_figure figure named odd_charge with period type FY$"):
-        resolved(storage, "text_figure", "odd_charge", "FY")
+        resolved(storage, mini_address("text_figure", "odd_charge", "FY"))
     with pytest.raises(UnknownFigure, match="^MINI has no text_figure figure named odd_charge with period type Q$"):
-        resolved(storage, "text_figure", "odd_charge", "Q")
+        resolved(storage, mini_address("text_figure", "odd_charge", "Q"))
 
 
 def test_a_text_figure_of_another_company_is_not_returned(storage):
@@ -386,14 +413,14 @@ def test_a_text_figure_of_another_company_is_not_returned(storage):
 
     assert listed(storage) == []
     with pytest.raises(UnknownFigure):
-        resolved(storage, "text_figure", "severance_charges")
+        resolved(storage, mini_address("text_figure", "severance_charges"))
 
 
 def test_a_text_figure_series_takes_the_unit_of_its_latest_period(storage):
-    record_text_figures(storage, text_figure("store_count_change", "FY2025", 12.0, "percent"),
-                        text_figure("store_count_change", "FY2026", 5.0, "USD"))
+    record_text_figures(storage, text_figure("store_count_change", "FY2025", Quantity(12.0, "percent")),
+                        text_figure("store_count_change", "FY2026", Quantity(5.0, "USD")))
 
-    found = resolved(storage, "text_figure", "store_count_change")
+    found = resolved(storage, mini_address("text_figure", "store_count_change"))
 
     assert (found.unit, found.points) == ("USD", (FigurePoint(2026, None, None, 5.0, "resolved"),))
 
@@ -433,7 +460,7 @@ def test_the_list_holds_addresses_labels_and_units_and_no_points(storage):
 
 
 def test_a_series_is_answered_with_its_points(storage):
-    store_values(storage, line_item("revenue", 2025, None, status="unmapped"), line_item("revenue", 2026, 1000.0))
+    store_values(storage, line_item("revenue", 2025, Reported(None, "unmapped")), line_item("revenue", 2026, Reported(1000.0)))
 
     answer = service_over(storage).resolve_figure(company="MINI", source="line_item", name="revenue",
                                                   period_type="FY")
@@ -454,10 +481,10 @@ def test_a_series_is_answered_with_its_points(storage):
 
 
 def test_the_list_comes_by_source_then_name_then_period_type(storage):
-    store_values(storage, quarterly("revenue", "TTM", 2026, 2), quarterly("revenue", "Q", 2026, 2),
+    store_values(storage, quarterly("revenue", Period("TTM", 2026, 2)), quarterly("revenue", Period("Q", 2026, 2)),
                  line_item("revenue", 2026), line_item("capex", 2026))
     store_metrics(storage, metric("net_margin_pct", 2026), metric("gross_margin_pct", 2026))
-    store_members(storage, member("segments", "North America", 2026), member("regions", "Asia", 2026))
+    store_members(storage, member(BreakdownMember("segments", "North America"), 2026), member(BreakdownMember("regions", "Asia"), 2026))
     record_text_figures(storage, text_figure("store_openings", "FY2026"), text_figure("guided_revenue", "FY2026 Q2"),
                         text_figure("guided_revenue", "FY2026"))
 
