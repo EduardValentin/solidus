@@ -1,5 +1,5 @@
 from solidus.collection.ports.facade import StoreReader
-from solidus.figure_addresses.usecases.figure_series import Description, series_by_address, without_points
+from solidus.figure_addresses.usecases.figure_series import LabelAndUnit, series_by_address, without_points
 from solidus.kernel.facade import (
     FigureAddress,
     FigurePoint,
@@ -29,10 +29,10 @@ class LineItemFigureSource:
              FigurePoint(row.fiscal_year, row.fiscal_quarter, row.period_end, row.value, row.status))
             for row in self._reader.line_item_values(company)
         )
-        return series_by_address(points, _described)
+        return series_by_address(points, _label_and_unit)
 
 
-def _described(address: FigureAddress) -> Description:
+def _label_and_unit(address: FigureAddress) -> LabelAndUnit:
     name = address.name
     label = short_label(LINE_ITEM_NAMES[name]) if name in LINE_ITEM_NAMES else name
     unit = REGISTRY[name].unit if name in REGISTRY else ""

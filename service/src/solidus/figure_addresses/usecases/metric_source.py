@@ -3,7 +3,7 @@ from datetime import date
 from solidus.collection.ports.facade import StoreReader
 from solidus.figure_addresses.usecases.figure_series import (
     COMPUTED,
-    Description,
+    LabelAndUnit,
     series_by_address,
     status_of,
     without_points,
@@ -42,14 +42,14 @@ class MetricFigureSource:
                          row.value, status_of(row.value, COMPUTED)))
             for row in self._reader.metrics(company)
         )
-        return series_by_address(points, _described)
+        return series_by_address(points, _label_and_unit)
 
     def _period_ends(self, company: str) -> dict[PeriodKey, date]:
         return {(row.period_type, row.fiscal_year, row.fiscal_quarter): row.period_end
                 for row in self._reader.line_item_values(company)}
 
 
-def _described(address: FigureAddress) -> Description:
+def _label_and_unit(address: FigureAddress) -> LabelAndUnit:
     name = address.name
     label = short_label(METRIC_NAMES[name]) if name in METRIC_NAMES else name
     return label, METRIC_UNITS.get(name, "")

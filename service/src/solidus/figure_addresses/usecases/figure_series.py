@@ -8,7 +8,7 @@ RESOLVED = "resolved"
 COMPUTED = "computed"
 UNMAPPED = "unmapped"
 
-Description = tuple[str, str]
+LabelAndUnit = tuple[str, str]
 
 
 def status_of(value: float | None, valued_status: str) -> str:
@@ -16,7 +16,7 @@ def status_of(value: float | None, valued_status: str) -> str:
 
 
 def series_by_address(points: Iterable[tuple[FigureAddress, FigurePoint]],
-                      describe: Callable[[FigureAddress], Description]) -> dict[FigureAddress, FigureSeries]:
+                      describe: Callable[[FigureAddress], LabelAndUnit]) -> dict[FigureAddress, FigureSeries]:
     grouped: dict[FigureAddress, list[FigurePoint]] = defaultdict(list)
     for address, point in points:
         grouped[address].append(point)

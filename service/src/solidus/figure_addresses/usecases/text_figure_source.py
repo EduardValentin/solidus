@@ -5,7 +5,7 @@ from solidus.figure_addresses.usecases.figure_series import RESOLVED, series_by_
 from solidus.figure_addresses.usecases.text_figure_periods import text_figure_period, TextFigurePeriod
 from solidus.kernel.facade import FigureAddress, FigurePoint, FigureSeries, FigureSourceName, TextFigure
 
-Reading = tuple[FigureAddress, TextFigurePeriod, TextFigure]
+AddressedTextFigure = tuple[FigureAddress, TextFigurePeriod, TextFigure]
 
 
 class TextFigureSource:
@@ -21,16 +21,16 @@ class TextFigureSource:
         return without_points(self._every_series(company))
 
     def _every_series(self, company: str) -> dict[FigureAddress, FigureSeries]:
-        readings = sorted(self._readings(company), key=_latest_last)
-        units = {address: figure.unit for address, _, figure in readings}
+        addressed_figures = sorted(self._addressed_figures(company), key=_latest_last)
+        latest_unit_by_address = {address: figure.unit for address, _, figure in addressed_figures}
         points = (
             (address, FigurePoint(period.fiscal_year, period.fiscal_quarter, None, figure.value, RESOLVED))
-            for address, period, figure in readings
-            if figure.unit == units[address]
+            for address, period, figure in addressed_figures
+            if figure.unit == latest_unit_by_address[address]
         )
-        return series_by_address(points, lambda address: (address.name, units[address]))
+        return series_by_address(points, lambda address: (address.name, latest_unit_by_address[address]))
 
-    def _readings(self, company: str) -> Iterator[Reading]:
+    def _addressed_figures(self, company: str) -> Iterator[AddressedTextFigure]:
         for figure in self._reader.text_figures(company):
             period = text_figure_period(figure.period)
             if period is None:
@@ -38,6 +38,6 @@ class TextFigureSource:
             yield FigureAddress(company, self.name, figure.name, period.period_type), period, figure
 
 
-def _latest_last(reading: Reading) -> tuple[int, int]:
-    _, period, _ = reading
+def _latest_last(addressed_figure: AddressedTextFigure) -> tuple[int, int]:
+    _, period, _ = addressed_figure
     return period.fiscal_year, period.fiscal_quarter or 0

@@ -13,17 +13,17 @@ class FigureService:
         self._sources_of = sources_of
 
     def list_figures(self, *, ticker: str) -> list[dict]:
-        company = ticker_symbol(ticker)
-        with self._reading(company) as sources:
-            return [_list_entry(series) for series in addresses(sources, company)]
+        ticker = ticker_symbol(ticker)
+        with self._sources_of_known_company(ticker) as sources:
+            return [_list_entry(series) for series in addresses(sources, ticker)]
 
     def resolve_figure(self, *, company: str, source: str, name: str, period_type: str) -> dict:
         ticker = ticker_symbol(company)
-        with self._reading(ticker) as sources:
+        with self._sources_of_known_company(ticker) as sources:
             return _series_answer(resolve(sources, FigureAddress(ticker, source, name, period_type)))
 
     @contextmanager
-    def _reading(self, ticker: str) -> Iterator[Sequence[FigureSource]]:
+    def _sources_of_known_company(self, ticker: str) -> Iterator[Sequence[FigureSource]]:
         with closing(self._storage.open_read_only()) as reader, reader.transaction():
             if reader.known_company(ticker) is None:
                 raise UnknownFigure(f"{ticker} is not loaded")

@@ -144,18 +144,18 @@ def quarter_end(year: int, quarter: int) -> date:
     return date(year, 3 * quarter, 30)
 
 
-class Reported(NamedTuple):
+class ValueWithStatus(NamedTuple):
     value: float | None = 100.0
     status: str = "resolved"
 
 
-class Period(NamedTuple):
+class FiscalPeriod(NamedTuple):
     period_type: str
     fiscal_year: int
     fiscal_quarter: int
 
 
-class BreakdownMember(NamedTuple):
+class MemberOf(NamedTuple):
     breakdown: str
     name: str
 
@@ -165,11 +165,11 @@ class Quantity(NamedTuple):
     unit: str = "USD"
 
 
-def line_item(name: str, year: int, reported: Reported = Reported()) -> LineItemValue:
+def line_item(name: str, year: int, reported: ValueWithStatus = ValueWithStatus()) -> LineItemValue:
     return LineItemValue(name, "FY", year, None, year_end(year), reported.value, reported.status, None, "")
 
 
-def quarterly(name: str, period: Period, value: float = 25.0) -> LineItemValue:
+def quarterly(name: str, period: FiscalPeriod, value: float = 25.0) -> LineItemValue:
     return LineItemValue(name, period.period_type, period.fiscal_year, period.fiscal_quarter,
                          quarter_end(period.fiscal_year, period.fiscal_quarter), value, "resolved", None, "")
 
@@ -178,8 +178,8 @@ def metric(name: str, year: int, value: float | None = 40.0) -> MetricValue:
     return MetricValue(name, "FY", year, None, value, ())
 
 
-def member(of: BreakdownMember, year: int, value: float | None = 60.0) -> BreakdownFigure:
-    return BreakdownFigure(of.breakdown, of.name, 0, year, year_end(year), value, None, None)
+def member(member_of: MemberOf, year: int, value: float | None = 60.0) -> BreakdownFigure:
+    return BreakdownFigure(member_of.breakdown, member_of.name, 0, year, year_end(year), value, None, None)
 
 
 def text_figure(name: str, period: str, quantity: Quantity = Quantity()) -> TextFigure:
@@ -208,10 +208,10 @@ def record_text_figures(storage: InMemoryStorage, *figures: TextFigure, ticker: 
 
 
 def store_one_of_each_source(storage: InMemoryStorage) -> None:
-    store_values(storage, line_item("revenue", 2025, Reported(900.0)), line_item("revenue", 2026, Reported(1000.0)),
-                 line_item("gross_profit", 2026, Reported(400.0)))
+    store_values(storage, line_item("revenue", 2025, ValueWithStatus(900.0)), line_item("revenue", 2026, ValueWithStatus(1000.0)),
+                 line_item("gross_profit", 2026, ValueWithStatus(400.0)))
     store_metrics(storage, metric("gross_margin_pct", 2026, 40.0))
-    store_members(storage, member(BreakdownMember("segments", "North America"), 2026, 600.0))
+    store_members(storage, member(MemberOf("segments", "North America"), 2026, 600.0))
     record_text_figures(storage, text_figure("severance_charges", "FY2026", Quantity(12.0)))
 
 
@@ -249,8 +249,8 @@ def service_over(storage) -> FigureService:
 
 STORED_SERIES = {
     "line_item": (
-        lambda storage: store_values(storage, line_item("revenue", 2025, Reported(900.0)),
-                                     line_item("revenue", 2026, Reported(1000.0, "computed"))),
+        lambda storage: store_values(storage, line_item("revenue", 2025, ValueWithStatus(900.0)),
+                                     line_item("revenue", 2026, ValueWithStatus(1000.0, "computed"))),
         FigureSeries(FigureAddress("MINI", "line_item", "revenue", "FY"), "Revenue", "USD", (
             FigurePoint(2025, None, date(2025, 12, 31), 900.0, "resolved"),
             FigurePoint(2026, None, date(2026, 12, 31), 1000.0, "computed"),
@@ -265,9 +265,9 @@ STORED_SERIES = {
             FigurePoint(2026, None, date(2026, 12, 31), 41.0, "computed"),
         ))),
     "breakdown": (
-        lambda storage: store_members(storage, member(BreakdownMember("segments", "North America"), 2025, 550.0),
-                                      member(BreakdownMember("segments", "North America"), 2026, 600.0),
-                                      member(BreakdownMember("segments", "Europe"), 2026, 400.0)),
+        lambda storage: store_members(storage, member(MemberOf("segments", "North America"), 2025, 550.0),
+                                      member(MemberOf("segments", "North America"), 2026, 600.0),
+                                      member(MemberOf("segments", "Europe"), 2026, 400.0)),
         FigureSeries(FigureAddress("MINI", "breakdown", "segments/North America", "FY"), "North America", "USD", (
             FigurePoint(2025, None, date(2025, 12, 31), 550.0, "resolved"),
             FigurePoint(2026, None, date(2026, 12, 31), 600.0, "resolved"),
@@ -291,7 +291,7 @@ def test_each_source_resolves_to_its_stored_values(storage, source):
 
 
 def test_a_line_not_reported_keeps_its_status(storage):
-    store_values(storage, line_item("research_development", 2026, Reported(None, "not_reported")))
+    store_values(storage, line_item("research_development", 2026, ValueWithStatus(None, "not_reported")))
 
     found = resolved(storage, mini_address("line_item", "research_development"))
 
@@ -300,7 +300,7 @@ def test_a_line_not_reported_keeps_its_status(storage):
 
 @pytest.mark.parametrize("period_type", ["Q", "TTM"])
 def test_a_quarter_and_a_trailing_point_carry_their_quarter(storage, period_type):
-    store_values(storage, line_item("revenue", 2026), quarterly("revenue", Period(period_type, 2026, 2), 260.0))
+    store_values(storage, line_item("revenue", 2026), quarterly("revenue", FiscalPeriod(period_type, 2026, 2), 260.0))
 
     found = resolved(storage, mini_address("line_item", "revenue", period_type))
 
@@ -320,8 +320,8 @@ class ReaderInStoredOrder:
 
 
 def test_points_come_by_year_then_quarter(storage):
-    out_of_order = [quarterly("revenue", Period("Q", 2026, 2)), quarterly("revenue", Period("Q", 2025, 4)),
-                    quarterly("revenue", Period("Q", 2026, 1))]
+    out_of_order = [quarterly("revenue", FiscalPeriod("Q", 2026, 2)), quarterly("revenue", FiscalPeriod("Q", 2025, 4)),
+                    quarterly("revenue", FiscalPeriod("Q", 2026, 1))]
     with closing(storage.open_read_only()) as reader, reader.transaction():
         sources = store_figure_sources(ReaderInStoredOrder(reader, out_of_order))
 
@@ -331,7 +331,7 @@ def test_points_come_by_year_then_quarter(storage):
 
 
 def test_a_label_drops_its_brackets(storage):
-    store_values(storage, line_item("diluted_shares", 2026, Reported(412.5)))
+    store_values(storage, line_item("diluted_shares", 2026, ValueWithStatus(412.5)))
 
     found = resolved(storage, mini_address("line_item", "diluted_shares"))
 
@@ -347,7 +347,7 @@ def test_a_metric_with_no_value_is_unmapped_and_empty(storage):
 
 
 def test_a_breakdown_member_with_no_value_is_unmapped_and_empty(storage):
-    store_members(storage, member(BreakdownMember("regions", "Asia"), 2026, None))
+    store_members(storage, member(MemberOf("regions", "Asia"), 2026, None))
 
     found = resolved(storage, mini_address("breakdown", "regions/Asia"))
 
@@ -371,7 +371,7 @@ def test_a_metric_with_no_line_items_of_its_period_has_no_period_end(storage):
 
 
 def test_a_breakdown_name_is_split_at_the_first_slash(storage):
-    store_members(storage, member(BreakdownMember("channels", "Wholesale/Other, net"), 2026, 75.0))
+    store_members(storage, member(MemberOf("channels", "Wholesale/Other, net"), 2026, 75.0))
 
     found = resolved(storage, mini_address("breakdown", "channels/Wholesale/Other, net"))
 
@@ -381,7 +381,7 @@ def test_a_breakdown_name_is_split_at_the_first_slash(storage):
 
 
 def test_a_breakdown_has_annual_values_only(storage):
-    store_members(storage, member(BreakdownMember("segments", "Europe"), 2026))
+    store_members(storage, member(MemberOf("segments", "Europe"), 2026))
 
     with pytest.raises(UnknownFigure, match="^MINI has no breakdown figure named segments/Europe with period type Q$"):
         resolved(storage, mini_address("breakdown", "segments/Europe", "Q"))
@@ -460,7 +460,7 @@ def test_the_list_holds_addresses_labels_and_units_and_no_points(storage):
 
 
 def test_a_series_is_answered_with_its_points(storage):
-    store_values(storage, line_item("revenue", 2025, Reported(None, "unmapped")), line_item("revenue", 2026, Reported(1000.0)))
+    store_values(storage, line_item("revenue", 2025, ValueWithStatus(None, "unmapped")), line_item("revenue", 2026, ValueWithStatus(1000.0)))
 
     answer = service_over(storage).resolve_figure(company="MINI", source="line_item", name="revenue",
                                                   period_type="FY")
@@ -481,10 +481,10 @@ def test_a_series_is_answered_with_its_points(storage):
 
 
 def test_the_list_comes_by_source_then_name_then_period_type(storage):
-    store_values(storage, quarterly("revenue", Period("TTM", 2026, 2)), quarterly("revenue", Period("Q", 2026, 2)),
+    store_values(storage, quarterly("revenue", FiscalPeriod("TTM", 2026, 2)), quarterly("revenue", FiscalPeriod("Q", 2026, 2)),
                  line_item("revenue", 2026), line_item("capex", 2026))
     store_metrics(storage, metric("net_margin_pct", 2026), metric("gross_margin_pct", 2026))
-    store_members(storage, member(BreakdownMember("segments", "North America"), 2026), member(BreakdownMember("regions", "Asia"), 2026))
+    store_members(storage, member(MemberOf("segments", "North America"), 2026), member(MemberOf("regions", "Asia"), 2026))
     record_text_figures(storage, text_figure("store_openings", "FY2026"), text_figure("guided_revenue", "FY2026 Q2"),
                         text_figure("guided_revenue", "FY2026"))
 

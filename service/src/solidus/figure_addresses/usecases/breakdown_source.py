@@ -1,6 +1,6 @@
 from solidus.collection.ports.facade import StoreReader
 from solidus.figure_addresses.usecases.figure_series import (
-    Description,
+    LabelAndUnit,
     RESOLVED,
     series_by_address,
     status_of,
@@ -29,9 +29,9 @@ class BreakdownFigureSource:
              FigurePoint(row.fiscal_year, None, row.period_end, row.value, status_of(row.value, RESOLVED)))
             for row in self._reader.breakdown_figures(company)
         )
-        return series_by_address(points, _described)
+        return series_by_address(points, _label_and_unit)
 
 
-def _described(address: FigureAddress) -> Description:
+def _label_and_unit(address: FigureAddress) -> LabelAndUnit:
     _, _, member = address.name.partition(_MEMBER_SEPARATOR)
     return member, "USD"
