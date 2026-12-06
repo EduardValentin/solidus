@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 
 from solidus.interfaces.http.answers import Result
-from solidus.interfaces.http import collection_routes, company_routes
+from solidus.interfaces.http import collection_routes, company_routes, figure_routes
 from solidus.interfaces.wire.facade import Operations
 
 TITLE = "research-data"
@@ -35,6 +35,7 @@ def build_app(operations: Operations, allowed_hosts: Collection[str] = LOCAL_HOS
 
     app.include_router(collection_routes.build_router(operations.collection), prefix=API_PREFIX)
     app.include_router(company_routes.build_router(operations.companies), prefix=API_PREFIX)
+    app.include_router(figure_routes.build_router(operations.figures), prefix=API_PREFIX)
     return app
 
 

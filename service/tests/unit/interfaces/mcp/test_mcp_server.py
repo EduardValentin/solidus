@@ -1,5 +1,6 @@
 import logging
-from datetime import UTC, datetime
+from contextlib import closing
+from datetime import UTC, date, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -25,6 +26,9 @@ from solidus.collection.ports.operations import DEFAULT_ROWS
 from solidus.collection.ports.errors import DatabaseBusy, UnknownTable
 from solidus.collection.ports.sources import SecUnavailable, WebPage
 from solidus.companies.ports.facade import LoadRefused, NotFound
+from solidus.figure_addresses.ports.facade import UnknownFigure
+from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
+from solidus.kernel.facade import BreakdownFigure, Company, LineItemValue
 from solidus.collection.ports.company_store import READABLE_TABLES
 from solidus.collection.usecases.report_tables import read_table
 from solidus.app.runtime import build_context, build_operations
@@ -35,7 +39,7 @@ TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statemen
          "propose_mapping", "declare_not_reported", "record_text_figure", "read_data",
          "propose_breakdown", "read_table", "save_web_document", "compute_projections",
          "list_companies", "search_companies", "request_load", "request_refresh", "open_company",
-         "set_favourite", "add_peer", "remove_peer", "job"}
+         "set_favourite", "add_peer", "remove_peer", "job", "list_figures", "resolve_figure"}
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
 ASSUMPTIONS = {name: 5 for name in ASSUMPTION_NAMES}
@@ -66,9 +70,9 @@ async def call(server, name, arguments):
 
 
 @pytest.mark.anyio
-async def test_the_server_offers_twenty_one_tools(mini_context):
+async def test_the_server_offers_twenty_three_tools(mini_context):
     names = await tool_names(build_server(operations_with(collection=ContextOperations(mini_context))))
-    assert names == TOOLS and len(names) == 21
+    assert names == TOOLS and len(names) == 23
 
 
 @pytest.mark.anyio
@@ -294,7 +298,7 @@ async def test_every_tool_and_argument_is_described(context_mini):
     assert all(f"{table}" in table_description["description"] for table in READABLE_TABLES)
 
 
-def test_build_operations_wires_both_areas(monkeypatch, tmp_path):
+def test_build_operations_wires_every_area(monkeypatch, tmp_path):
     monkeypatch.setenv("RESEARCH_DATABASE_URL", "postgresql://nobody@127.0.0.1:1/nothing")
     monkeypatch.setenv("SR_SEC_USER_AGENT", "Research Bot research@example.org")
     monkeypatch.setenv("RESEARCH_DOCUMENTS_DIR", str(tmp_path / "documents"))
@@ -302,6 +306,7 @@ def test_build_operations_wires_both_areas(monkeypatch, tmp_path):
     operations = build_operations()
     assert isinstance(operations.collection, ContextOperations)
     assert isinstance(operations.companies, CompanyService)
+    assert isinstance(operations.figures, FigureService)
 
 
 def test_build_context_wires_the_real_adapters_from_the_environment(monkeypatch, tmp_path):
@@ -370,6 +375,8 @@ BUSY = "another operation is writing to this database; try again shortly"
 STUB_COMPANY = {"ticker": "MINI"}
 STUB_FIGURE = {"name": "revenue", "period": "FY2025", "number_as_written": "1,000", "scale": "millions",
                "unit": "USD", "document": DOCUMENT, "passage": PASSAGE}
+STUB_RESOLVE = {"company": "MINI", "source": "breakdown", "name": "segments/Europe, Middle East and Africa",
+                "period_type": "FY"}
 STUB_TOOLS = [
     ("collect_company", STUB_COMPANY, STUB_COMPANY),
     ("collect_documents", STUB_COMPANY, STUB_COMPANY),
@@ -407,6 +414,8 @@ STUB_TOOLS = [
     ("add_peer", {**STUB_COMPANY, "peer": "PEER"}, {**STUB_COMPANY, "peer": "PEER"}),
     ("remove_peer", {**STUB_COMPANY, "peer": "PEER"}, {**STUB_COMPANY, "peer": "PEER"}),
     ("job", {"job_id": 7}, {"job_id": 7}),
+    ("list_figures", STUB_COMPANY, STUB_COMPANY),
+    ("resolve_figure", STUB_RESOLVE, STUB_RESOLVE),
 ]
 
 
@@ -416,7 +425,7 @@ def operations():
 
 
 async def call_raw(operations, name, arguments):
-    async with Client(build_server(operations_with(collection=operations, companies=operations))) as client:
+    async with Client(build_server(operations_with(collection=operations, companies=operations, figures=operations))) as client:
         return (await client.call_tool(name, arguments)).structured_content
 
 
@@ -464,6 +473,7 @@ async def test_the_answer_of_an_operation_is_the_tool_result(operations):
     (DatabaseBusy(), {"error": BUSY}),
     (ValueError("that is not valid"), {"error": "that is not valid"}),
     (NotFound("COST is not loaded"), {"error": "COST is not loaded"}),
+    (UnknownFigure("ZZZZ is not loaded"), {"error": "ZZZZ is not loaded"}),
     (LoadRefused("TSM files no US GAAP annual report"), {"error": "TSM files no US GAAP annual report"}),
     (SecUnavailable(503, "https://data.sec.gov/x"), {"error": str(SecUnavailable(503, "https://data.sec.gov/x"))}),
     (RuntimeError("disk on fire"), {"error": "internal error: RuntimeError: disk on fire"}),
@@ -506,3 +516,37 @@ async def test_the_table_descriptions_name_the_projection_tables(context_mini):
     for name in ("projection_assumptions", "projection_case", "projection_summary"):
         assert name in table
     assert "projection_case also takes a case" in table and "compute_projections" in table
+
+
+def mini_figure_operations() -> FigureService:
+    storage = InMemoryStorage()
+    with closing(storage.open()) as store:
+        store.upsert_company(Company("MINI", "0000000002", "Mini Corp", "1231"), datetime(2026, 12, 6, tzinfo=UTC))
+        store.replace_values("MINI", [LineItemValue("revenue", "FY", 2025, None, date(2025, 12, 31),
+                                                    1000.0, "resolved", None, "")])
+    return FigureService(storage, store_figure_sources)
+
+
+@pytest.mark.anyio
+async def test_the_figures_are_wrapped_for_a_tool(operations):
+    assert await call_raw(operations, "list_figures", STUB_COMPANY) == {"figures": [{"row": "list_figures"}]}
+
+
+@pytest.mark.anyio
+async def test_a_figure_resolved_through_the_tool_is_the_series_the_route_answers():
+    figures = mini_figure_operations()
+    request = {"company": "MINI", "source": "line_item", "name": "revenue", "period_type": "FY"}
+    from_tool = await call(build_server(operations_with(figures=figures)), "resolve_figure", request)
+    from_route = TestClient(build_app(operations_with(figures=figures), allowed_hosts=("testserver",))
+                            ).post("/api/figures/resolve", json=request).json()
+    assert from_tool == from_route
+    assert from_tool["label"] == "Revenue" and len(from_tool["points"]) == 1
+
+
+@pytest.mark.anyio
+async def test_an_unknown_figure_is_a_plain_error_through_the_tool():
+    server = build_server(operations_with(figures=mini_figure_operations()))
+    async with Client(server) as client:
+        result = await client.call_tool("resolve_figure", {
+            "company": "MINI", "source": "line_item", "name": "revenu", "period_type": "FY"})
+    assert result.structured_content == {"error": "MINI has no line_item figure named revenu with period type FY"}

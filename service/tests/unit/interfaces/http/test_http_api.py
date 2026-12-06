@@ -7,7 +7,8 @@ import subprocess
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from contextlib import closing
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import anyio
@@ -29,6 +30,9 @@ from solidus.collection.ports.operations import DEFAULT_ROWS
 from solidus.collection.ports.errors import DatabaseBusy, UnknownTable
 from solidus.collection.ports.sources import SecUnavailable, WebPage
 from solidus.companies.ports.facade import LoadRefused, NotFound
+from solidus.figure_addresses.ports.facade import UnknownFigure
+from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
+from solidus.kernel.facade import BreakdownFigure, Company, LineItemValue
 
 DOCUMENT = "MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
@@ -59,6 +63,8 @@ ROUTES = {
     ("put", "/api/companies/{ticker}/peers/{peer}"),
     ("delete", "/api/companies/{ticker}/peers/{peer}"),
     ("get", "/api/jobs/{id}"),
+    ("get", "/api/companies/{ticker}/figures"),
+    ("post", "/api/figures/resolve"),
 }
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
@@ -331,7 +337,7 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
     bodies = [operation["requestBody"]["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]
               for operations in document["paths"].values() for operation in operations.values()
               if "requestBody" in operation]
-    assert len(bodies) == 7
+    assert len(bodies) == 8
     for body in bodies:
         for field, schema in document["components"]["schemas"][body]["properties"].items():
             assert schema.get("description", "").strip(), f"{body}.{field}"
@@ -522,6 +528,8 @@ BUSY = "another operation is writing to this database; try again shortly"
 STUB_COMPANY = {"ticker": "MINI"}
 STUB_FIGURE = {"name": "revenue", "period": "FY2025", "number_as_written": "1,000", "scale": "millions",
                "unit": "USD", "document": DOCUMENT, "passage": PASSAGE}
+STUB_RESOLVE = {"company": "MINI", "source": "breakdown", "name": "segments/Europe, Middle East and Africa",
+                "period_type": "FY"}
 STUB_ROUTES = [
     ("post", f"{COMPANY}/collect", {}, "collect_company", STUB_COMPANY),
     ("post", f"{COMPANY}/documents/collect", {}, "collect_documents", STUB_COMPANY),
@@ -567,6 +575,8 @@ STUB_ROUTES = [
     ("put", f"{COMPANY}/peers/PEER", {}, "add_peer", {**STUB_COMPANY, "peer": "PEER"}),
     ("delete", f"{COMPANY}/peers/PEER", {}, "remove_peer", {**STUB_COMPANY, "peer": "PEER"}),
     ("get", "/api/jobs/7", {}, "job", {"job_id": 7}),
+    ("get", f"{COMPANY}/figures", {}, "list_figures", STUB_COMPANY),
+    ("post", "/api/figures/resolve", {"json": STUB_RESOLVE}, "resolve_figure", STUB_RESOLVE),
 ]
 @pytest.fixture
 def operations():
@@ -575,7 +585,7 @@ def operations():
 
 @pytest.fixture
 def stub_client(operations):
-    return TestClient(build_app(operations_with(collection=operations, companies=operations),
+    return TestClient(build_app(operations_with(collection=operations, companies=operations, figures=operations),
                                 allowed_hosts=TEST_HOSTS))
 
 
@@ -601,6 +611,7 @@ def test_the_answer_of_an_operation_is_the_response_body(stub_client):
     (DatabaseBusy(), 503, {"error": BUSY}),
     (ValueError("that is not valid"), 400, {"error": "that is not valid"}),
     (NotFound("COST is not loaded"), 404, {"error": "COST is not loaded"}),
+    (UnknownFigure("ZZZZ is not loaded"), 404, {"error": "ZZZZ is not loaded"}),
     (LoadRefused("TSM files no US GAAP annual report"), 422, {"error": "TSM files no US GAAP annual report"}),
     (SecUnavailable(503, "https://data.sec.gov/x"), 503, {"error": str(SecUnavailable(503, "https://data.sec.gov/x"))}),
     (RuntimeError("disk on fire"), 500, {"error": "internal error: RuntimeError: disk on fire"}),
@@ -735,3 +746,85 @@ def test_a_peer_is_added_and_removed(company_world):
     assert (added["ticker"], added["peer"], added["linked"]) == ("MINI", "PEER", True)
     removed = client.delete(f"{COMPANY}/peers/PEER").json()
     assert removed == {"ticker": "MINI", "peer": "PEER", "linked": False}
+
+
+FIGURES_AT = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
+MEMBER = "Europe, Middle East and Africa"
+
+
+@pytest.fixture
+def figure_client():
+    storage = InMemoryStorage()
+    with closing(storage.open()) as store:
+        store.upsert_company(Company("MINI", "0000000002", "Mini Corp", "1231"), FIGURES_AT)
+        store.upsert_company(Company("IDLE", "0000000003", "Idle Inc", "1231"), FIGURES_AT)
+        store.replace_values("MINI", [LineItemValue("revenue", "FY", 2025, None, date(2025, 12, 31),
+                                                    1000.0, "resolved", None, "")])
+        store.replace_breakdown_figures("MINI", [BreakdownFigure("segments", MEMBER, 0, 2025,
+                                                                date(2025, 12, 31), 600.0, None, None)])
+    operations = operations_with(figures=FigureService(storage, store_figure_sources))
+    return TestClient(build_app(operations, allowed_hosts=TEST_HOSTS))
+
+
+def resolve_request(**changes):
+    return {"company": "MINI", "source": "line_item", "name": "revenue", "period_type": "FY", **changes}
+
+
+def test_the_figures_of_a_company_are_a_bare_list(figure_client):
+    response = figure_client.get(f"{COMPANY}/figures")
+    assert response.status_code == 200
+    assert isinstance(response.json(), list) and response.json()
+    assert all(set(entry) == {"address", "label", "unit"} for entry in response.json())
+
+
+def test_a_figure_is_resolved_with_its_points(figure_client):
+    response = figure_client.post("/api/figures/resolve", json=resolve_request())
+    assert response.status_code == 200
+    assert response.json() == {
+        "address": resolve_request(), "label": "Revenue", "unit": "USD",
+        "points": [{"fiscal_year": 2025, "fiscal_quarter": None, "period_end": "2025-12-31",
+                    "value": 1000.0, "status": "resolved"}]}
+
+
+def test_a_breakdown_member_with_slashes_and_commas_is_resolved(figure_client):
+    response = figure_client.post("/api/figures/resolve",
+                                  json=resolve_request(source="breakdown", name=f"segments/{MEMBER}"))
+    assert response.status_code == 200
+    assert response.json()["label"] == MEMBER
+    assert [point["value"] for point in response.json()["points"]] == [600.0]
+
+
+@pytest.mark.parametrize("changes, error", [
+    ({"company": "ZZZZ"}, "ZZZZ is not loaded"),
+    ({"source": "nonsense"},
+     "nonsense is not a figure source; use one of line_item, metric, breakdown, text_figure"),
+    ({"name": "revenu"}, "MINI has no line_item figure named revenu with period type FY"),
+])
+def test_an_unknown_company_source_and_name_are_each_a_404(figure_client, changes, error):
+    response = figure_client.post("/api/figures/resolve", json=resolve_request(**changes))
+    assert (response.status_code, response.json()) == (404, {"error": error})
+
+
+@pytest.mark.parametrize("period_type", ["M", "fy"])
+def test_a_period_type_that_is_not_one_is_a_400(figure_client, period_type):
+    response = figure_client.post("/api/figures/resolve", json=resolve_request(period_type=period_type))
+    assert (response.status_code, response.json()) == (400, {"error": "period_type must be one of FY, Q, TTM"})
+
+
+def test_a_resolve_without_a_name_is_a_422(figure_client):
+    body = resolve_request()
+    del body["name"]
+    assert figure_client.post("/api/figures/resolve", json=body).status_code == 422
+
+
+def test_a_name_that_is_not_text_is_a_422(figure_client):
+    assert figure_client.post("/api/figures/resolve", json=resolve_request(name=5)).status_code == 422
+
+
+def test_a_text_that_is_not_a_ticker_is_a_400(figure_client):
+    assert figure_client.get("/api/companies/not%20a%20ticker/figures").status_code == 400
+
+
+def test_a_company_known_and_not_loaded_lists_nothing(figure_client):
+    response = figure_client.get("/api/companies/IDLE/figures")
+    assert (response.status_code, response.json()) == (200, [])

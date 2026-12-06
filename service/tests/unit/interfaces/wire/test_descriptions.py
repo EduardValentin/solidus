@@ -39,6 +39,8 @@ OPENING_SENTENCES = {
     "add_peer": "Links a company as a peer of another, and queues the peer's load when it is not loaded.",
     "remove_peer": "Removes a peer link and leaves the peer loaded.",
     "job": "Shows one job: its kind, company, status, progress and error.",
+    "list_figures": "Lists every figure a company has, each with its address, its label and its unit, and no values.",
+    "resolve_figure": "Shows one figure of a company by its address: its label, its unit and its value for each period, each with a status.",
 }
 
 
