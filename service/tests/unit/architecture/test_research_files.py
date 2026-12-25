@@ -8,7 +8,7 @@ from mcp import Client
 
 from solidus.kernel.facade import TABLE_NAMES
 from fakes import operations_with, tool_server
-from fakes.tool_scopes import OWNERS_OWN, WRITES
+from fakes.tool_scopes import AN_AGENTS_OWN, OWNERS_OWN, WRITES
 from solidus.collection.usecases.service import ContextOperations
 from solidus.agent_runtimes.definition_files.facade import DefinitionFiles
 from solidus.interfaces.wire.facade import tool_names
@@ -22,7 +22,9 @@ AGENTS = REPO / ".claude" / "agents"
 SERVICE_AGENTS = REPO / "service" / "agents"
 SERVICE_AGENT_NAMES = {"data-collector", "kpi-reader", "company-assistant",
                        "business-analyst", "competitor-analyst", "management-analyst", "call-analyst",
-                       "call-trend-analyst", "judgment-analyst"}
+                       "call-trend-analyst", "judgment-analyst",
+                       "prose-reviewer", "fact-checker"}
+REVIEWERS = ("prose-reviewer", "fact-checker")
 ASSISTANT_WRITING_TOOLS = frozenset({"start_run"})
 TOOL_LIMIT = 12
 MAY_LIST_MORE_THAN_TWELVE_TOOLS = frozenset({"company-assistant"})
@@ -40,7 +42,7 @@ RESEARCH_AGENTS = {"data-collector", "business-analyst", "management-analyst", "
                    "call-analyst", "call-trend-analyst", "prose-reviewer", "fact-checker"}
 VERDICT_AGENTS = {"projection-analyst", "verdict-analyst", "prose-reviewer", "fact-checker"}
 AGENT_NAMES = RESEARCH_AGENTS | VERDICT_AGENTS
-CLAUDE_CODE_AGENTS = {"projection-analyst", "verdict-analyst", "prose-reviewer", "fact-checker"}
+CLAUDE_CODE_AGENTS = {"projection-analyst", "verdict-analyst"}
 NEW_AGENTS = VERDICT_AGENTS - RESEARCH_AGENTS
 VERDICT_PRINCIPLES = (
     "We focus on fundamentals, not on short-term events.",
@@ -211,10 +213,10 @@ def test_every_skill_agent_and_reference_file_is_at_most_600_words():
     assert not too_long, f"files over {WORD_LIMIT} words: {too_long}"
 
 
-def test_the_four_claude_code_agents_exist_and_are_named_after_their_files():
+def test_the_two_claude_code_agents_exist_and_are_named_after_their_files():
     present = {path.stem for path in agent_files()}
     problems = [f".claude/agents/{name}.md is missing" for name in sorted(CLAUDE_CODE_AGENTS - present)]
-    problems += [f"{relative(path)} is not one of the four agents" for path in agent_files()
+    problems += [f"{relative(path)} is not one of the two agents" for path in agent_files()
                  if path.stem not in CLAUDE_CODE_AGENTS]
     for path in agent_files():
         fields = front_matter(path)
@@ -246,6 +248,12 @@ def test_the_assistant_writes_only_its_allowed_tools():
     tools = set(DefinitionFiles(SERVICE_AGENTS, tool_names()).get("company-assistant").tools)
     writing = tools & (set(WRITES) | OWNERS_OWN)
     assert writing <= ASSISTANT_WRITING_TOOLS, f"writing tools the assistant may not hold: {writing}"
+
+
+def test_a_reviewer_writes_nothing_but_its_findings():
+    files = DefinitionFiles(SERVICE_AGENTS, tool_names())
+    writing = {name: set(files.get(name).tools) & (set(WRITES) | OWNERS_OWN | AN_AGENTS_OWN) for name in REVIEWERS}
+    assert writing == dict.fromkeys(REVIEWERS, {"report_findings"})
 
 
 def test_every_file_under_service_agents_is_at_most_600_words():
