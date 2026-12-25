@@ -17,7 +17,7 @@ export function BuiltTable({ data, level }: PanelProps) {
   return (
     <>
       <p className="mt-12 mb-0 text-size-caption text-muted">{table.title}</p>
-      <CellTable table={shown} corner={table.columns[0] || 'Figure'} newest={newest} />
+      <CellTable ticker={data.company} table={shown} corner={table.columns[0] || 'Figure'} newest={newest} />
       <TableNotes notes={table.notes} />
       <MissingSeries series={data.series} />
     </>

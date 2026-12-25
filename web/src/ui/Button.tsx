@@ -1,11 +1,11 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ComponentProps } from 'react'
 
 const VARIANTS = {
   plain: '',
   outline: 'border border-edge bg-control px-14 py-9 text-size-control max-tablet:px-8 max-tablet:text-size-note',
 }
 
-type Props = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof VARIANTS }
+type Props = ComponentProps<'button'> & { variant?: keyof typeof VARIANTS }
 
 export function Button({ variant = 'outline', className = '', type = 'button', ...rest }: Props) {
   return (
