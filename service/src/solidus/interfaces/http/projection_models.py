@@ -72,3 +72,79 @@ class ProjectionAnswer(BaseModel):
     base_year: dict[str, float]
     cases: list[CaseAnswer]
     warnings: list[str]
+
+
+class Tolerance(BaseModel):
+    relative_pct: float
+    points_for_percent: float
+
+
+Status = Literal["ahead", "on_track", "behind", "no_data"]
+
+
+class CompletedYear(BaseModel):
+    fiscal_year: int
+    assumed: float | None
+    reported: float
+    status: Status
+
+
+class YearInProgress(CompletedYear):
+    fiscal_quarter: int
+    in_progress: Literal[True]
+
+
+class StatusCounts(BaseModel):
+    ahead: int
+    on_track: int
+    behind: int
+    no_data: int
+
+
+class TrackedAssumption(BaseModel):
+    node: str
+    label: str
+    unit: str
+    better: str
+    reported: ReportedAddress
+    status: Status
+    reason: str
+    completed: CompletedYear | None
+    in_progress: YearInProgress | None
+
+
+class CaseTracking(BaseModel):
+    case: Literal["bull", "base", "bear"]
+    counts: StatusCounts
+    assumptions: list[TrackedAssumption]
+
+
+class ProjectionTrackingAnswer(BaseModel):
+    company: str
+    base_fiscal_year: int
+    rule: str
+    tolerance: Tolerance
+    cases: list[CaseTracking]
+
+
+class ListedCase(BaseModel):
+    case: Literal["bull", "base", "bear"]
+    yearly_return_pct: float | None
+    share_price: float | None
+    counts: StatusCounts
+
+
+class ListedProjection(BaseModel):
+    company: str
+    name: str
+    base_fiscal_year: int
+    state: Literal["proposed", "settled", "changed_since_settled"]
+    settled_at: str | None
+    cases: list[ListedCase]
+
+
+class ProjectionListAnswer(BaseModel):
+    rule: str
+    projections: list[ListedProjection]
+    total: int
+    more: int

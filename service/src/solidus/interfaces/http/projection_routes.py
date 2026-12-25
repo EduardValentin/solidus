@@ -1,11 +1,17 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, Path, Query
 
 from solidus.interfaces.http.answers import answer, described, Result
-from solidus.interfaces.http.projection_models import ProjectionAnswer, TreeProposal, ValueChanges
+from solidus.interfaces.http.projection_models import (
+    ProjectionAnswer,
+    ProjectionListAnswer,
+    ProjectionTrackingAnswer,
+    TreeProposal,
+    ValueChanges,
+)
 from solidus.interfaces.wire.facade import descriptions
-from solidus.projections.ports.facade import ProjectionOperations
+from solidus.projections.ports.facade import DEFAULT_PROJECTIONS, ProjectionOperations
 
 PROJECTION_PATH = "/companies/{ticker}/projection"
 
@@ -38,5 +44,22 @@ def build_router(operations: ProjectionOperations) -> APIRouter:
     @router.get(PROJECTION_PATH, response_model=ProjectionAnswer, **described(descriptions.READ_PROJECTION))
     def read_projection(ticker: Company) -> Result:
         return answer("read_projection", lambda: operations.read_projection(company=ticker))
+
+    @router.get(f"{PROJECTION_PATH}/tracking", response_model=ProjectionTrackingAnswer,
+                **described(descriptions.READ_PROJECTION_TRACKING))
+    def read_projection_tracking(ticker: Company) -> Result:
+        return answer("read_projection_tracking", lambda: operations.read_projection_tracking(company=ticker))
+
+    @router.get("/projections", response_model=ProjectionListAnswer, **described(descriptions.LIST_PROJECTIONS))
+    def list_projections(
+        query: Annotated[str | None, Query(description=descriptions.PROJECTION_QUERY)] = None,
+        case: Annotated[str | None, Query(description=descriptions.FILTER_CASE)] = None,
+        status: Annotated[str | None, Query(description=descriptions.FILTER_STATUS)] = None,
+        min_return_pct: Annotated[float | None, Query(description=descriptions.MINIMUM_RETURN)] = None,
+        limit: Annotated[int, Query(description=descriptions.PROJECTION_LIMIT)] = DEFAULT_PROJECTIONS,
+        offset: Annotated[int, Query(description=descriptions.PROJECTION_OFFSET)] = 0,
+    ) -> Result:
+        return answer("list_projections", lambda: operations.list_projections(
+            query=query, case=case, status=status, min_return_pct=min_return_pct, limit=limit, offset=offset))
 
     return router

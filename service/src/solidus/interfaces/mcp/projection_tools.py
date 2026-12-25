@@ -6,7 +6,7 @@ from pydantic import Field, WithJsonSchema
 from solidus.interfaces.mcp.answers import answer, Result
 from solidus.interfaces.mcp.registration import tool_registration
 from solidus.interfaces.wire.facade import descriptions
-from solidus.projections.ports.facade import ProjectionOperations
+from solidus.projections.ports.facade import DEFAULT_PROJECTIONS, ProjectionOperations
 
 Company = Annotated[str, Field(description=descriptions.COMPANY)]
 Entries = Annotated[Any, WithJsonSchema(descriptions.PROJECTION_ENTRIES_SCHEMA),
@@ -45,3 +45,19 @@ def register(server: MCPServer, operations: ProjectionOperations) -> None:
     @described(descriptions.READ_PROJECTION)
     def read_projection(company: Company) -> Result:
         return answer("read_projection", lambda: operations.read_projection(company=company))
+
+    @described(descriptions.READ_PROJECTION_TRACKING)
+    def read_projection_tracking(company: Company) -> Result:
+        return answer("read_projection_tracking", lambda: operations.read_projection_tracking(company=company))
+
+    @described(descriptions.LIST_PROJECTIONS)
+    def list_projections(
+        query: Annotated[str | None, Field(description=descriptions.PROJECTION_QUERY)] = None,
+        case: Annotated[str | None, Field(description=descriptions.FILTER_CASE)] = None,
+        status: Annotated[str | None, Field(description=descriptions.FILTER_STATUS)] = None,
+        min_return_pct: Annotated[float | None, Field(description=descriptions.MINIMUM_RETURN)] = None,
+        limit: Annotated[int, Field(description=descriptions.PROJECTION_LIMIT)] = DEFAULT_PROJECTIONS,
+        offset: Annotated[int, Field(description=descriptions.PROJECTION_OFFSET)] = 0,
+    ) -> Result:
+        return answer("list_projections", lambda: operations.list_projections(
+            query=query, case=case, status=status, min_return_pct=min_return_pct, limit=limit, offset=offset))

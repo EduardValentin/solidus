@@ -88,6 +88,8 @@ ROUTES = {
     ("put", "/api/companies/{ticker}/projection/cases/{case}/values"),
     ("post", "/api/companies/{ticker}/projection/settle"),
     ("get", "/api/companies/{ticker}/projection"),
+    ("get", "/api/companies/{ticker}/projection/tracking"),
+    ("get", "/api/projections"),
 }
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
@@ -656,6 +658,13 @@ STUB_ROUTES = [
      {"company": "MINI", "case": "base", "values": STUB_ENTRIES}),
     ("post", f"{COMPANY}/projection/settle", {}, "settle_projection", {"company": "MINI"}),
     ("get", f"{COMPANY}/projection", {}, "read_projection", {"company": "MINI"}),
+    ("get", f"{COMPANY}/projection/tracking", {}, "read_projection_tracking", {"company": "MINI"}),
+    ("get", "/api/projections", {}, "list_projections",
+     {"query": None, "case": None, "status": None, "min_return_pct": None, "limit": 50, "offset": 0}),
+    ("get", "/api/projections",
+     {"params": {"query": "mini", "case": "bull", "status": "behind", "min_return_pct": 8, "limit": 1, "offset": 2}},
+     "list_projections",
+     {"query": "mini", "case": "bull", "status": "behind", "min_return_pct": 8.0, "limit": 1, "offset": 2}),
 ]
 @pytest.fixture
 def operations():

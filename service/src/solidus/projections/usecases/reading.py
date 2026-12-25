@@ -1,7 +1,13 @@
 from datetime import UTC, datetime
 
 from solidus.figures.facade import case_order_warnings, names, parse
-from solidus.kernel.facade import DERIVED_FIGURES, PROJECTION_CASES, ProjectionNode, StoredProjection
+from solidus.kernel.facade import (
+    DERIVED_FIGURES,
+    FigureAddress,
+    PROJECTION_CASES,
+    ProjectionNode,
+    StoredProjection,
+)
 from solidus.projections.usecases.base_year import projected_years
 from solidus.projections.usecases.derived_figures import DERIVED_LABELS
 
@@ -12,9 +18,9 @@ def projection_answer(projection: StoredProjection) -> dict:
         "company": tree.company,
         "base_fiscal_year": tree.base_fiscal_year,
         "fiscal_years": list(projected_years(tree.base_fiscal_year)),
-        "state": _state(projection),
-        "settled_at": _moment(projection.settled_at),
-        "changed_at": _moment(projection.changed_at),
+        "state": state(projection),
+        "settled_at": moment(projection.settled_at),
+        "changed_at": moment(projection.changed_at),
         "price": projection.price,
         "price_as_of": None if projection.price_as_of is None else projection.price_as_of.isoformat(),
         "nodes": [_node_answer(node) for node in tree.nodes],
@@ -26,13 +32,17 @@ def projection_answer(projection: StoredProjection) -> dict:
     }
 
 
-def _state(projection: StoredProjection) -> str:
+def address_answer(address: FigureAddress) -> dict:
+    return {"source": address.source, "name": address.name, "period_type": address.period_type}
+
+
+def state(projection: StoredProjection) -> str:
     if projection.settled_at is None:
         return "proposed"
     return "changed_since_settled" if projection.changed_at > projection.settled_at else "settled"
 
 
-def _moment(at: datetime | None) -> str | None:
+def moment(at: datetime | None) -> str | None:
     return None if at is None else at.astimezone(UTC).isoformat()
 
 
@@ -45,8 +55,7 @@ def _node_answer(node: ProjectionNode) -> dict:
         "formula": node.formula,
         "inputs": [] if node.formula is None else list(names(parse(node.formula))),
         "better": node.better,
-        "reported": None if node.reported is None else {
-            "source": node.reported.source, "name": node.reported.name, "period_type": node.reported.period_type},
+        "reported": None if node.reported is None else address_answer(node.reported),
         "base_value": node.base_value,
     }
 

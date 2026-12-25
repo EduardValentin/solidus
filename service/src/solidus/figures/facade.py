@@ -58,6 +58,14 @@ from solidus.figures.quarterly import quarterly_values, trailing_twelve_months
 from solidus.figures.risk_changes import risk_changes
 from solidus.figures.segments import segment_figures
 from solidus.figures.shares import cover_page_shares, is_split_restatement, split_adjusted
+from solidus.figures.tracking import (
+    TOLERANCE_PCT,
+    TOLERANCE_POINTS,
+    tolerance_of,
+    tracking_status,
+    TRACKING_STATUSES,
+    TrackingStatus,
+)
 
 __all__ = [
     "ANNUAL",
@@ -120,6 +128,12 @@ __all__ = [
     "segment_figures",
     "share_of_total",
     "split_adjusted",
+    "TOLERANCE_PCT",
+    "tolerance_of",
+    "TOLERANCE_POINTS",
+    "TRACKING_STATUSES",
+    "tracking_status",
+    "TrackingStatus",
     "trailing_twelve_months",
     "tree_problems",
     "UnknownFiscalYear",

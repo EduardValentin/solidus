@@ -2,7 +2,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from contextlib import closing
 from dataclasses import dataclass
 
-from solidus.collection.ports.facade import Storage
+from solidus.collection.ports.facade import Storage, StoreReader
 from solidus.companies.ports.facade import NotFound
 from solidus.figures.facade import ANNUAL_REPORT_FORM, is_split_restatement
 from solidus.kernel.facade import (
@@ -34,11 +34,25 @@ class ReportedCompany:
 
 def read_company(storage: Storage, ticker: str) -> ReportedCompany:
     with closing(storage.open_read_only()) as reader, reader.transaction():
-        known = reader.known_company(ticker)
-        if known is None or known.loaded_at is None:
-            raise NotFound(f"{ticker} is not loaded")
+        _refuse_unloaded(reader, ticker)
         annual = [row for row in reader.line_item_values(ticker) if row.period_type == ANNUAL]
         return ReportedCompany(ticker, reader.price(ticker), annual, reader.splits(ticker), reader.filings(ticker))
+
+
+def company_names(storage: Storage) -> dict[str, str]:
+    with closing(storage.open_read_only()) as reader, reader.transaction():
+        return {known.company.ticker: known.company.name for known in reader.known_companies()}
+
+
+def require_loaded(storage: Storage, ticker: str) -> None:
+    with closing(storage.open_read_only()) as reader, reader.transaction():
+        _refuse_unloaded(reader, ticker)
+
+
+def _refuse_unloaded(reader: StoreReader, ticker: str) -> None:
+    known = reader.known_company(ticker)
+    if known is None or known.loaded_at is None:
+        raise NotFound(f"{ticker} is not loaded")
 
 
 def projected_years(base_fiscal_year: int) -> range:
@@ -81,7 +95,7 @@ def split_problems(company: ReportedCompany, base_fiscal_year: int) -> list[str]
 
 
 def tracked_series(figures: ReportedFigures, nodes: Iterable[ProjectionNode]) -> SeriesByAddress:
-    addresses = dict.fromkeys(node.reported for node in nodes if _is_tracked(node))
+    addresses = dict.fromkeys(node.reported for node in nodes if names_reported_figure(node))
     return {address: figures.series(address) for address in addresses}
 
 
@@ -90,7 +104,7 @@ def missing_figure_problems(company: ReportedCompany, nodes: Iterable[Projection
     return [
         f"{node.name} is tracked against {node.reported.source}/{node.reported.name} {node.reported.period_type}, "
         f"which {company.ticker} does not have"
-        for node in nodes if _is_tracked(node) and series[node.reported] is None
+        for node in nodes if names_reported_figure(node) and series[node.reported] is None
     ]
 
 
@@ -99,12 +113,12 @@ def base_values(nodes: Iterable[ProjectionNode], series: SeriesByAddress, base_f
     return {name: value for name, value in values.items() if value is not None}
 
 
-def _is_tracked(node: ProjectionNode) -> bool:
+def names_reported_figure(node: ProjectionNode) -> bool:
     return node.reported is not None and node.reported.source != "projection"
 
 
 def _base_value(node: ProjectionNode, series: SeriesByAddress, base_fiscal_year: int) -> float | None:
-    found = series.get(node.reported) if _is_tracked(node) else None
+    found = series.get(node.reported) if names_reported_figure(node) else None
     if found is None or found.address.period_type != ANNUAL:
         return node.base_value
     reported = (point.value for point in found.points if point.fiscal_year == base_fiscal_year)

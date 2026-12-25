@@ -55,7 +55,8 @@ TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statemen
          "company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel",
          "save_section", "save_judgment", "confirm_judgment", "read_research", "read_research_item",
          "list_documents", "search_documents", "read_document",
-         "save_projection_tree", "set_projection_values", "settle_projection", "read_projection"}
+         "save_projection_tree", "set_projection_values", "settle_projection", "read_projection",
+         "read_projection_tracking", "list_projections"}
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
 ASSUMPTIONS = {name: 5 for name in ASSUMPTION_NAMES}
@@ -86,9 +87,9 @@ async def call(server, name, arguments):
 
 
 @pytest.mark.anyio
-async def test_the_server_offers_forty_three_tools(mini_context):
+async def test_the_server_offers_forty_five_tools(mini_context):
     names = await tool_names(build_server(operations_with(collection=ContextOperations(mini_context))))
-    assert names == TOOLS and len(names) == 43
+    assert names == TOOLS and len(names) == 45
 
 
 @pytest.mark.anyio
@@ -509,6 +510,9 @@ STUB_TOOLS = [
      {"company": "MINI", "case": "base", "values": STUB_ENTRIES}),
     ("settle_projection", {"company": "MINI"}, {"company": "MINI"}),
     ("read_projection", {"company": "MINI"}, {"company": "MINI"}),
+    ("read_projection_tracking", {"company": "MINI"}, {"company": "MINI"}),
+    ("list_projections", {},
+     {"query": None, "case": None, "status": None, "min_return_pct": None, "limit": 50, "offset": 0}),
 ]
 
 

@@ -5,6 +5,12 @@ from fakes.explanation_service import explained_figure, explanation_list
 
 LISTS = {"read_statement_as_filed", "list_companies", "search_companies", "list_figures"}
 PROJECTIONS = {"save_projection_tree", "set_projection_values", "settle_projection", "read_projection"}
+TRACKING_ANSWERS = {
+    "read_projection_tracking": {
+        "company": "MINI", "base_fiscal_year": 2026, "rule": "rule",
+        "tolerance": {"relative_pct": 5.0, "points_for_percent": 1.0}, "cases": []},
+    "list_projections": {"rule": "rule", "projections": [], "total": 0, "more": 0},
+}
 PROJECTION_ANSWER = {
     "company": "MINI", "base_fiscal_year": 2026, "fiscal_years": [2027, 2028, 2029, 2030, 2031], "state": "proposed",
     "settled_at": None, "changed_at": "2026-12-21T08:00:00+00:00", "price": None, "price_as_of": None, "nodes": [],
@@ -45,6 +51,8 @@ class RecordingOperations:
             raise self.failure
         if operation in RESEARCH_ANSWERS:
             return RESEARCH_ANSWERS[operation]
+        if operation in TRACKING_ANSWERS:
+            return TRACKING_ANSWERS[operation]
         if operation in DOCUMENT_ANSWERS:
             return DOCUMENT_ANSWERS[operation]
         if operation in PROJECTIONS:
@@ -191,6 +199,13 @@ class RecordingOperations:
 
     def read_projection(self, *, company):
         return self._call("read_projection", company=company)
+
+    def read_projection_tracking(self, *, company):
+        return self._call("read_projection_tracking", company=company)
+
+    def list_projections(self, *, query, case, status, min_return_pct, limit, offset):
+        return self._call("list_projections", query=query, case=case, status=status,
+                          min_return_pct=min_return_pct, limit=limit, offset=offset)
 
 
 @dataclass(frozen=True)
