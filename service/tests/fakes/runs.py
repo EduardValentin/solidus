@@ -20,6 +20,7 @@ from solidus.runs.ports.facade import (
     Run,
     RunEvent,
     RunStatus,
+    RunStep,
     UnknownAgent,
     UnknownRun,
 )
@@ -33,6 +34,7 @@ class InMemoryRunStore:
         self._ids = count(1)
         self._runs: dict[int, Run] = {}
         self._events: dict[int, list[RunEvent]] = {}
+        self._steps: dict[int, dict[str, RunStep]] = {}
         self._lock = threading.Lock()
 
     def create(self, kind: str, company: str, request: Mapping[str, object], budget_usd: float) -> Run:
@@ -84,6 +86,46 @@ class InMemoryRunStore:
     def events(self, run_id: int, after: int, limit: int) -> tuple[list[RunEvent], int]:
         later = [event for event in self._events.get(run_id, []) if event.seq > after]
         return later[:limit], max(len(later) - limit, 0)
+
+    def add_steps(self, run_id: int, steps: Sequence[RunStep]) -> None:
+        with self._lock:
+            stored = self._steps.setdefault(run_id, {})
+            for step in steps:
+                stored.setdefault(step.key, replace(step, run_id=run_id))
+
+    def start_step(self, run_id: int, key: str) -> None:
+        self._change_step(run_id, key, lambda step: replace(
+            step, status="running", attempts=step.attempts + 1, outcome=None, error=None, text=None, findings=(),
+            reported=False, started_at=datetime.now(UTC), finished_at=None))
+
+    def finish_step(self, run_id: int, key: str, finished: RunStep) -> None:
+        self._change_step(run_id, key, lambda step: replace(
+            step, status=finished.status, outcome=finished.outcome, error=finished.error, text=finished.text,
+            conversation=finished.conversation, usage=finished.usage, estimated_usd=finished.estimated_usd,
+            finished_at=datetime.now(UTC)))
+
+    def set_findings(self, run_id: int, key: str, findings: Sequence[str]) -> None:
+        self._change_step(run_id, key, lambda step: replace(step, findings=tuple(findings), reported=True))
+
+    def steps(self, run_id: int) -> list[RunStep]:
+        with self._lock:
+            return sorted(self._steps.get(run_id, {}).values(), key=lambda step: (step.position, step.key))
+
+    def fail_running_steps(self, run_id: int, error: str) -> None:
+        for step in self.steps(run_id):
+            if step.status == "running":
+                self._change_step(run_id, step.key, lambda each: replace(
+                    each, status="failed", error=error, finished_at=datetime.now(UTC)))
+
+    def reopen(self, run_id: int, budget_usd: float) -> None:
+        self._change(run_id, ("failed", "cancelled", "budget_reached"), status="queued", budget_usd=budget_usd,
+                     error=None, result=None, conversation=None, cancel_requested=False, finished_at=None)
+
+    def _change_step(self, run_id: int, key: str, change: Callable[[RunStep], RunStep]) -> None:
+        with self._lock:
+            stored = self._steps.get(run_id, {})
+            if key in stored:
+                stored[key] = change(stored[key])
 
     def _change(self, run_id: int, statuses: Sequence[str], **changes) -> None:
         with self._lock:

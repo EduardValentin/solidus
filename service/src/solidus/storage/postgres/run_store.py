@@ -2,13 +2,21 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import asdict
+from dataclasses import asdict, fields
 
 from psycopg import Cursor
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from solidus.runs.ports.facade import ACTIVE_STATUSES, ModelUsage, Run, RunEvent, RunStatus, UnknownRun
+from solidus.runs.ports.facade import (
+    ACTIVE_STATUSES,
+    ModelUsage,
+    Run,
+    RunEvent,
+    RunStatus,
+    RunStep,
+    UnknownRun,
+)
 from solidus.storage.postgres.connection import ConnectionSource
 
 ACTIVE = ", ".join(f"'{status}'" for status in ACTIVE_STATUSES)
@@ -31,11 +39,42 @@ INSERT_EVENT = ("INSERT INTO run_event (run_id, seq, step, kind, payload) "
                 "FROM run_event WHERE run_id = %(run_id)s RETURNING *")
 EVENTS_AFTER = ("SELECT *, count(*) OVER () AS matching FROM run_event WHERE run_id = %s AND seq > %s "
                 "ORDER BY seq LIMIT %s")
+STEP_COLUMNS = tuple(field.name for field in fields(RunStep))
+INSERT_STEP = (f"INSERT INTO run_step ({', '.join(STEP_COLUMNS)}) "
+               f"VALUES ({', '.join(f'%({column})s' for column in STEP_COLUMNS)}) ON CONFLICT (run_id, key) DO NOTHING")
+START_STEP = ("UPDATE run_step SET status = 'running', attempts = attempts + 1, outcome = NULL, error = NULL, "
+              "text = NULL, findings = '[]', reported = false, started_at = now(), finished_at = NULL "
+              "WHERE run_id = %s AND key = %s")
+FINISH_STEP = ("UPDATE run_step SET status = %s, outcome = %s, error = %s, text = %s, conversation = %s, "
+               "usage = %s, estimated_usd = %s, finished_at = now() WHERE run_id = %s AND key = %s")
+SET_FINDINGS = "UPDATE run_step SET findings = %s, reported = true WHERE run_id = %s AND key = %s"
+STEPS_OF_RUN = "SELECT * FROM run_step WHERE run_id = %s ORDER BY position, key"
+FAIL_RUNNING_STEPS = ("UPDATE run_step SET status = 'failed', error = %s, finished_at = now() "
+                      "WHERE run_id = %s AND status = 'running'")
+REOPEN_RUN = ("UPDATE run SET status = 'queued', budget_usd = %s, error = NULL, result = NULL, conversation = NULL, "
+              "cancel_requested = false, finished_at = NULL "
+              "WHERE id = %s AND status IN ('failed', 'cancelled', 'budget_reached')")
+
+
+def _usage(stored: list[dict]) -> tuple[ModelUsage, ...]:
+    return tuple(ModelUsage(**each) for each in stored)
+
+
+def _usage_json(usage: Sequence[ModelUsage]) -> Jsonb:
+    return Jsonb([asdict(each) for each in usage])
 
 
 def _run(row: dict) -> Run:
     row.pop("matching", None)
-    return Run(**{**row, "usage": tuple(ModelUsage(**each) for each in row["usage"])})
+    return Run(**{**row, "usage": _usage(row["usage"])})
+
+
+def _step(row: dict) -> RunStep:
+    return RunStep(**{**row, "findings": tuple(row["findings"]), "usage": _usage(row["usage"])})
+
+
+def _step_row(run_id: int, step: RunStep) -> dict:
+    return {**asdict(step), "run_id": run_id, "findings": Jsonb(list(step.findings)), "usage": _usage_json(step.usage)}
 
 
 def _event(row: dict) -> RunEvent:
@@ -88,7 +127,7 @@ class PostgresRunStore:
         self._execute(FINISH_RUN, (status, error, result, conversation, run_id))
 
     def set_usage(self, run_id: int, usage: Sequence[ModelUsage], estimated_usd: float) -> None:
-        self._execute(SET_USAGE, (Jsonb([asdict(each) for each in usage]), estimated_usd, run_id))
+        self._execute(SET_USAGE, (_usage_json(usage), estimated_usd, run_id))
 
     def request_cancel(self, run_id: int) -> None:
         self._execute(REQUEST_CANCEL, (run_id,))
@@ -105,3 +144,28 @@ class PostgresRunStore:
             rows = cursor.execute(EVENTS_AFTER, (run_id, after, limit)).fetchall()
         more = rows[0]["matching"] - len(rows) if rows else 0
         return [_event(row) for row in rows], more
+
+    def add_steps(self, run_id: int, steps: Sequence[RunStep]) -> None:
+        with self._cursor() as cursor, cursor.connection.transaction():
+            cursor.executemany(INSERT_STEP, [_step_row(run_id, step) for step in steps])
+
+    def start_step(self, run_id: int, key: str) -> None:
+        self._execute(START_STEP, (run_id, key))
+
+    def finish_step(self, run_id: int, key: str, finished: RunStep) -> None:
+        self._execute(FINISH_STEP, (finished.status, finished.outcome, finished.error, finished.text,
+                                    finished.conversation, _usage_json(finished.usage), finished.estimated_usd,
+                                    run_id, key))
+
+    def set_findings(self, run_id: int, key: str, findings: Sequence[str]) -> None:
+        self._execute(SET_FINDINGS, (Jsonb(list(findings)), run_id, key))
+
+    def steps(self, run_id: int) -> list[RunStep]:
+        with self._cursor() as cursor:
+            return [_step(row) for row in cursor.execute(STEPS_OF_RUN, (run_id,)).fetchall()]
+
+    def fail_running_steps(self, run_id: int, error: str) -> None:
+        self._execute(FAIL_RUNNING_STEPS, (error, run_id))
+
+    def reopen(self, run_id: int, budget_usd: float) -> None:
+        self._execute(REOPEN_RUN, (budget_usd, run_id))
