@@ -36,8 +36,13 @@ from solidus.panels.ports.facade import PanelOperations
 from solidus.panels.usecases.facade import PanelService, seed_standard_panels
 from solidus.projections.ports.facade import ProjectionOperations, ProjectionStore
 from solidus.projections.usecases.facade import ProjectionFigureSource, ProjectionService, ProjectionSigns
-from solidus.research_items.ports.facade import ResearchOperations
-from solidus.research_items.usecases.facade import ResearchPorts, ResearchService, ResearchSignSource
+from solidus.research_items.ports.facade import DocumentOperations, ResearchOperations
+from solidus.research_items.usecases.facade import (
+    ResearchPorts,
+    ResearchService,
+    ResearchSignSource,
+    SavedDocumentService,
+)
 
 
 def build_context() -> ServiceContext:
@@ -67,6 +72,7 @@ class ServiceOperations:
     panels: PanelOperations
     research: ResearchOperations
     projections: ProjectionOperations
+    documents: DocumentOperations
 
 
 def build_operations() -> ServiceOperations:
@@ -86,6 +92,7 @@ def build_operations() -> ServiceOperations:
         build_panel_service(context, sources_of),
         ResearchService(research),
         build_projection_service(projections, context.now),
+        SavedDocumentService(context.storage, context.files),
     )
 
 

@@ -1,6 +1,15 @@
 from typing import Protocol
 
 
+class DocumentOperations(Protocol):
+    def list_documents(self, *, company: str, kind: str | None, limit: int, offset: int) -> dict: ...
+
+    def search_documents(self, *, company: str, query: str, kind: str | None, path: str | None,
+                         limit: int, offset: int) -> dict: ...
+
+    def read_document(self, *, company: str, path: str, from_line: int, to_line: int | None) -> dict: ...
+
+
 class ResearchOperations(Protocol):
     def save_section(self, *, company: str, key: str, body: str) -> dict: ...
 

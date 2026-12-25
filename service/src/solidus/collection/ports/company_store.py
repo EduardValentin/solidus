@@ -25,6 +25,7 @@ from solidus.kernel.facade import (
     SavedDocument,
     SegmentFigure,
     Split,
+    StoredDocument,
     TextFigure,
 )
 from solidus.collection.ports.errors import UnknownColumn, UnknownTable
@@ -163,6 +164,8 @@ class StoreReader(Protocol):
     def text_figures(self, ticker: str) -> list[TextFigure]: ...
 
     def documents_at(self, path: str) -> list[SavedDocument]: ...
+
+    def documents(self, ticker: str) -> list[StoredDocument]: ...
 
     def projection_cases(self, ticker: str) -> list[ProjectionCase]: ...
 

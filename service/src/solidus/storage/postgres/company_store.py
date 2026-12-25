@@ -36,6 +36,7 @@ from solidus.kernel.facade import (
     SavedDocument,
     SegmentFigure,
     Split,
+    StoredDocument,
     TextFigure,
 )
 from solidus.storage.postgres.company_lock import lock_company
@@ -354,6 +355,12 @@ class PostgresReader:
 
     def documents_at(self, path: str) -> list[SavedDocument]:
         return [_saved_document(row) for row in self._fetch("documents", None, {"path": path})]
+
+    def documents(self, ticker: str) -> list[StoredDocument]:
+        cursor = self._connection.execute(
+            "SELECT kind, period_end, path, url, saved_at FROM document WHERE ticker = %s "
+            "ORDER BY period_end DESC NULLS LAST, path", (ticker,))
+        return [StoredDocument(*row) for row in cursor]
 
     def projection_cases(self, ticker: str) -> list[ProjectionCase]:
         years = self._fetch("projection_years", ticker, {})
