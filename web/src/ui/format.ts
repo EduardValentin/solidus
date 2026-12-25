@@ -123,7 +123,7 @@ export function changeWords(headline: {
   if (previous === null) return ''
   const before = shortFigure(previous, unit)
   if (shortFigure(value, unit) === before) return `No change vs ${period}`
-  return `${value > previous ? 'Up' : 'Down'} from ${before} in ${period}`
+  return `${value > previous ? 'Up' : 'Down'} from ${before} vs ${period}`
 }
 
 export function growthWords(pct: number): string {
@@ -150,6 +150,11 @@ function oneDecimal(value: number): string {
   const rounded = Math.abs(value).toFixed(1)
   const size = rounded === '0.0' && value !== 0 ? String(Number(Math.abs(value).toPrecision(1))) : rounded
   return signed(value, size)
+}
+
+/** A date without a time, such as a period's end, whatever the reader's time zone. */
+export function calendarDay(date: string): string {
+  return new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
 export function day(moment: string): string {
