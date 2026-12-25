@@ -42,8 +42,17 @@ def build_app(
     allowed_hosts: Collection[str] = LOCAL_HOSTS,
     *,
     tool_endpoint: MountedEndpoint | None = None,
+    base_path: str = "",
 ) -> FastAPI:
-    app = FastAPI(title=TITLE, lifespan=None if tool_endpoint is None else _running(tool_endpoint))
+    app = FastAPI(
+        title=TITLE,
+        lifespan=None if tool_endpoint is None else _running(tool_endpoint),
+        docs_url=f"{base_path}/docs",
+        redoc_url=f"{base_path}/redoc",
+        openapi_url=f"{base_path}/openapi.json",
+        swagger_ui_oauth2_redirect_url=f"{base_path}/docs/oauth2-redirect",
+    )
+    api_prefix = f"{base_path}{API_PREFIX}"
 
     @app.middleware("http")
     async def answer_local_requests_only(
@@ -56,21 +65,21 @@ def build_app(
             return JSONResponse({"error": FOREIGN_ORIGIN}, status_code=403)
         return await call_next(request)
 
-    @app.get(f"{API_PREFIX}/health", summary="Says whether the service is running.")
+    @app.get(f"{api_prefix}/health", summary="Says whether the service is running.")
     async def health() -> Result:
         return {"status": "ok"}
 
-    app.include_router(collection_routes.build_router(operations.collection), prefix=API_PREFIX)
-    app.include_router(company_routes.build_router(operations.companies), prefix=API_PREFIX)
-    app.include_router(figure_routes.build_router(operations.figures), prefix=API_PREFIX)
-    app.include_router(explanation_routes.build_router(operations.explanations), prefix=API_PREFIX)
-    app.include_router(panel_routes.build_router(operations.panels), prefix=API_PREFIX)
-    app.include_router(research_routes.build_router(operations.research), prefix=API_PREFIX)
-    app.include_router(projection_routes.build_router(operations.projections), prefix=API_PREFIX)
-    app.include_router(document_routes.build_router(operations.documents), prefix=API_PREFIX)
+    app.include_router(collection_routes.build_router(operations.collection), prefix=api_prefix)
+    app.include_router(company_routes.build_router(operations.companies), prefix=api_prefix)
+    app.include_router(figure_routes.build_router(operations.figures), prefix=api_prefix)
+    app.include_router(explanation_routes.build_router(operations.explanations), prefix=api_prefix)
+    app.include_router(panel_routes.build_router(operations.panels), prefix=api_prefix)
+    app.include_router(research_routes.build_router(operations.research), prefix=api_prefix)
+    app.include_router(projection_routes.build_router(operations.projections), prefix=api_prefix)
+    app.include_router(document_routes.build_router(operations.documents), prefix=api_prefix)
     if tool_endpoint is not None:
         # A mount would answer the bare path with a redirect to it with a slash
-        app.router.routes.append(Route(TOOL_PATH, endpoint=tool_endpoint.handler))
+        app.router.routes.append(Route(f"{base_path}{TOOL_PATH}", endpoint=tool_endpoint.handler))
     return app
 
 

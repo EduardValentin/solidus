@@ -20,6 +20,7 @@ from fakes import FakeSecSource, InMemoryJobQueue, InMemoryStorage, RecordingOpe
 from solidus.app.__main__ import main
 from solidus.app.config import PLACEHOLDER_USER_AGENT
 from solidus.interfaces.http.app import build_app
+from solidus.interfaces.mcp.facade import build_tool_endpoint
 from solidus.interfaces.mcp.server import build_server
 from solidus.collection.usecases import prices, read
 from solidus.kernel.facade import ASSUMPTION_NAMES
@@ -361,6 +362,42 @@ def test_an_unexpected_failure_is_a_500_and_is_logged(client, monkeypatch, caplo
     assert response.status_code == 500
     assert response.json() == {"error": "internal error: RuntimeError: disk on fire"}
     assert any(record.exc_info for record in caplog.records)
+
+
+def served_under(base_path):
+    operations = operations_with()
+    app = build_app(operations, tool_endpoint=build_tool_endpoint(operations), base_path=base_path)
+    return TestClient(app, base_url="http://localhost")
+
+
+@pytest.mark.parametrize("base_path", ["/investing-research", ""])
+def test_every_route_answers_under_the_base_path(base_path):
+    with served_under(base_path) as served:
+        document = served.get(f"{base_path}/openapi.json").json()
+        routes = {(method, path) for path, operations in document["paths"].items() for method in operations}
+        assert routes == {(method, f"{base_path}{path}") for method, path in ROUTES}
+        assert served.get(f"{base_path}/api/health").json() == {"status": "ok"}
+        for page in ("/docs", "/redoc"):
+            response = served.get(f"{base_path}{page}")
+            assert response.status_code == 200 and f"{base_path}/openapi.json" in response.text
+        assert served.get(f"{base_path}/docs/oauth2-redirect").status_code == 200
+        listed = served.post(f"{base_path}/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+                             headers={"Accept": "application/json, text/event-stream"}, follow_redirects=False)
+        assert listed.status_code == 200 and listed.json()["result"]["tools"]
+
+
+def test_nothing_answers_outside_the_base_path():
+    with served_under("/investing-research") as served:
+        for path in ("/api/health", "/api/companies", "/openapi.json", "/docs", "/redoc", "/docs/oauth2-redirect", "/mcp"):
+            assert served.get(path).status_code == 404, path
+
+
+def test_an_empty_base_path_leaves_every_route_where_it_was():
+    operations = operations_with()
+    assert [route.path for route in build_app(operations).router.routes if hasattr(route, "path")] == [
+        route.path for route in build_app(operations, base_path="").router.routes if hasattr(route, "path")]
+    with TestClient(build_app(operations), base_url="http://localhost") as served:
+        assert served.get("/api/health").status_code == 200 and served.get("/openapi.json").status_code == 200
 
 
 def test_the_openapi_document_lists_every_route_and_describes_every_body_field(client):

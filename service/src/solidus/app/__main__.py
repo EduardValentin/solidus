@@ -3,7 +3,7 @@ import signal
 import sys
 import threading
 
-from solidus.app.config import api_host, ConfigError
+from solidus.app.config import api_host, base_path, ConfigError
 from solidus.app.runtime import build_operations, build_worker_lanes, migrate_database, ServiceOperations
 
 MODES = ("api", "worker", "migrate")
@@ -41,11 +41,16 @@ def _serve_api() -> int:
     from solidus.interfaces.http.facade import build_app
     from solidus.interfaces.mcp.facade import build_tool_endpoint
 
+    try:
+        path = base_path()
+    except ConfigError as error:
+        print(f"research-data cannot start: {error}", file=sys.stderr)
+        return 2
     operations = _operations()
     if operations is None:
         return 2
     logging.basicConfig(stream=sys.stderr, level=logging.INFO)
-    app = build_app(operations, tool_endpoint=build_tool_endpoint(operations))
+    app = build_app(operations, tool_endpoint=build_tool_endpoint(operations), base_path=path)
     uvicorn.run(app, host=api_host(), port=API_PORT)
     return 0
 

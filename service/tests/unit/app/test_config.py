@@ -63,3 +63,26 @@ def test_an_unset_database_address_is_refused(monkeypatch):
 def test_the_database_address_is_read_from_the_environment(monkeypatch):
     monkeypatch.setenv("RESEARCH_DATABASE_URL", "postgresql://a@b/c")
     assert config.database_url() == "postgresql://a@b/c"
+
+
+def test_the_base_path_is_empty_by_default(monkeypatch):
+    monkeypatch.delenv("APP_BASE_PATH", raising=False)
+    assert config.base_path() == ""
+
+
+def test_the_base_path_is_read_from_the_environment(monkeypatch):
+    monkeypatch.setenv("APP_BASE_PATH", "/investing-research")
+    assert config.base_path() == "/investing-research"
+
+
+def test_a_base_path_without_a_leading_slash_is_refused(monkeypatch):
+    monkeypatch.setenv("APP_BASE_PATH", "investing-research")
+    with pytest.raises(config.ConfigError, match="APP_BASE_PATH"):
+        config.base_path()
+
+
+@pytest.mark.parametrize("path", ["/investing-research/", "/"])
+def test_a_base_path_ending_in_a_slash_is_refused(monkeypatch, path):
+    monkeypatch.setenv("APP_BASE_PATH", path)
+    with pytest.raises(config.ConfigError, match="APP_BASE_PATH"):
+        config.base_path()

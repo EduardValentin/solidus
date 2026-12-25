@@ -26,6 +26,13 @@ def api_host() -> str:
     return os.environ.get("RESEARCH_API_HOST") or "127.0.0.1"
 
 
+def base_path() -> str:
+    value = os.environ.get("APP_BASE_PATH", "").strip()
+    if value and (not value.startswith("/") or value.endswith("/")):
+        raise ConfigError("APP_BASE_PATH must be empty or start with a slash and not end with one, such as /investing-research")
+    return value
+
+
 def database_url() -> str:
     value = os.environ.get("RESEARCH_DATABASE_URL", "").strip()
     if not value:
