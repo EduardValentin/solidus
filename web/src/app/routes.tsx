@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router'
 import { CompanyPage } from '../pages/company/CompanyPage.tsx'
 import { HomePage } from '../pages/home/HomePage.tsx'
 import { ProjectionPage } from '../pages/projection/ProjectionPage.tsx'
+import { ProjectionsPage } from '../pages/projections/ProjectionsPage.tsx'
 import { QuestionsPage } from '../pages/questions/QuestionsPage.tsx'
 import { UsagePage } from '../pages/usage/UsagePage.tsx'
 import { NotFoundPage } from '../pages/notFound/NotFoundPage.tsx'
@@ -16,6 +17,7 @@ export function AppRoutes() {
         <Route path="/companies/:ticker" element={<CompanyPage />} />
         <Route path="/companies/:ticker/questions" element={<QuestionsPage />} />
         <Route path="/companies/:ticker/projection" element={<ProjectionPage />} />
+        <Route path="/projections" element={<ProjectionsPage />} />
         <Route path="/usage" element={<UsagePage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
