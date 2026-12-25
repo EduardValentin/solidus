@@ -52,6 +52,8 @@ COLLECT_COMPANY = (
     "Collects a company's reported financial statements from the SEC for its most recent fiscal years and stores "
     "them in the database.\n"
     "Only companies that file annual reports on form 10-K with the SEC can be collected.\n"
+    "It also saves each revenue breakdown that one axis of the filed rows settles by adding up to revenue, and "
+    "names them in chosen_breakdowns.\n"
     "Returns a receipt with the company, the periods found, each line item's status, the failed checks and the "
     "sources used, or a status of failed with the reason."
 )
@@ -114,6 +116,8 @@ RECORD_TEXT_FIGURE = (
 PROPOSE_BREAKDOWN = (
     "Tests a proposed breakdown of a company's revenue by segment, region, product or sales channel and, if it "
     "adds up, saves it and recomputes the company's figures.\n"
+    "A collection saves a breakdown by itself when one axis adds up; propose one only for a name open_company "
+    "still lists as a gap, or to replace one.\n"
     "A breakdown says which rows of the segments table make up one table. Read the segments rows of the latest "
     "annual report with read_data first: the segments table also holds quarterly reports' rows, so narrow it to "
     "the accession of the latest 10-K in the filings table. Each row's dimensions is a list of entries of the form "

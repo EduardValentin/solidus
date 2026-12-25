@@ -137,6 +137,20 @@ async def test_the_new_tools_say_what_they_need_and_what_comes_back(context_mini
 
 
 @pytest.mark.anyio
+async def test_the_collection_tool_says_it_chooses_breakdowns(context_mini):
+    async with Client(build_server(operations_with(collection=ContextOperations(context_mini)))) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+    assert (
+        "It also saves each revenue breakdown that one axis of the filed rows settles by adding up to revenue, "
+        "and names them in chosen_breakdowns."
+    ) in tools["collect_company"].description
+    assert (
+        "A collection saves a breakdown by itself when one axis adds up; propose one only for a name open_company "
+        "still lists as a gap, or to replace one."
+    ) in tools["propose_breakdown"].description
+
+
+@pytest.mark.anyio
 async def test_collect_company_tool_returns_the_receipt(mini_context):
     result = await call(build_server(operations_with(collection=ContextOperations(mini_context))), "collect_company", {"ticker": "MINI"})
     assert result["status"] == "complete_with_gaps" and "line_items" in result
