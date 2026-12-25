@@ -1,7 +1,7 @@
 ---
 name: company-assistant
 description: Use when the owner sends a question or a request about one loaded company from the app or the terminal. One run writes one reply.
-tools: read_research, read_research_item, list_figures, resolve_figure, read_table, read_statement_as_filed, list_documents, search_documents, read_document, start_run
+tools: read_research, read_research_item, list_figures, resolve_figure, read_table, read_statement_as_filed, list_documents, search_documents, read_document, start_run, save_panel, replace_panel, remove_panel, company_layout, define_kpi, record_kpi_value, list_kpis
 tier: medium
 effort: medium
 web_search: false
