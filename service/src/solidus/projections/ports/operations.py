@@ -1,5 +1,7 @@
 from typing import Protocol
 
+DEFAULT_PROJECTIONS = 50
+
 
 class ProjectionOperations(Protocol):
     def save_projection_tree(
@@ -11,3 +13,10 @@ class ProjectionOperations(Protocol):
     def settle_projection(self, *, company: str) -> dict: ...
 
     def read_projection(self, *, company: str) -> dict: ...
+
+    def read_projection_tracking(self, *, company: str) -> dict: ...
+
+    def list_projections(
+        self, *, query: str | None, case: str | None, status: str | None, min_return_pct: float | None,
+        limit: int, offset: int,
+    ) -> dict: ...

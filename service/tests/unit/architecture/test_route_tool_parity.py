@@ -61,12 +61,20 @@ def tool_arguments() -> dict[str, set[str]]:
 
 def test_every_operation_has_a_route_and_a_tool():
     names = set(operation_signatures())
-    assert len(names) == 40
+    assert len(names) == 42
     assert "JobOperations" in {protocol.__name__ for protocol in protocols()}
     assert not names & {"recover_interrupted", "work_next"}
     assert not (route_names() | set(tool_arguments())) & {"recover_interrupted", "work_next"}
     assert route_names() == names
     assert set(tool_arguments()) == names
+
+
+def test_no_projection_operation_takes_a_status():
+    statuses = {(name, parameter)
+                for name, method in vars(projection_operations.ProjectionOperations).items()
+                if inspect.isfunction(method) and not name.startswith("_")
+                for parameter in inspect.signature(method).parameters if parameter in ("status", "statuses")}
+    assert statuses == {("list_projections", "status")}
 
 
 def test_every_tool_takes_the_arguments_of_its_operation():

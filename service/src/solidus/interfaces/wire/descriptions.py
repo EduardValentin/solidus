@@ -479,6 +479,20 @@ READ_PROJECTION = (
     "Shows a company's projection: its tree, its three cases and its state.\n"
     "Returns the base year, price, nodes, each case's values, five years, share price, yearly return and "
     "dividends, and warnings.")
+READ_PROJECTION_TRACKING = (
+    "Shows whether each assumption of a company's projection is on track against what it has reported.\n"
+    "Returns the rule in words and, for each valued case, the count per status and each assumption's assumed "
+    "and reported values.")
+LIST_PROJECTIONS = (
+    "Lists every company's projection with each case's yearly return, share price and status counts.\n"
+    "Returns the rule, the matching companies and how many more there are.")
+PROJECTION_QUERY = "Keeps companies whose ticker or name contains this; letter case is ignored."
+FILTER_CASE = f"The case that status and min_return_pct read: one of {', '.join(PROJECTION_CASES)}; null means base."
+FILTER_STATUS = (
+    "Keeps companies with at least one assumption of this status in the case: ahead, on_track, behind or no_data.")
+MINIMUM_RETURN = "Keeps companies whose yearly return in the case is at least this percent."
+PROJECTION_LIMIT = "How many companies to return, from 1 to 200."
+PROJECTION_OFFSET = "How many matching companies to skip."
 PROJECTION_NODES = (
     f"The nodes of the tree, at most 60. It needs {', '.join(REQUIRED_NODES)}. A node with a formula over other "
     f"nodes is computed; one without is an assumption. Units: {', '.join(NODE_UNITS)}."
