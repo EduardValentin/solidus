@@ -1,0 +1,32 @@
+from __future__ import annotations
+
+from psycopg.rows import class_row
+
+from solidus.storage.postgres.connection import ConnectionSource
+from solidus.threads.ports.facade import Message
+
+ADD = "INSERT INTO thread_message (company, text, question_id, run_id) VALUES (%s, %s, %s, %s) RETURNING *"
+SENT_AGAIN = "UPDATE thread_message SET run_id = %s, sent_at = now() WHERE id = %s RETURNING *"
+MESSAGES = "SELECT * FROM thread_message WHERE company = %s ORDER BY id"
+
+
+class PostgresThreadStore:
+    def __init__(self, connections: ConnectionSource) -> None:
+        self._connections = connections
+
+    def _rows(self, query: str, parameters: tuple) -> list[Message]:
+        connection = self._connections.checkout()
+        try:
+            with connection.cursor(row_factory=class_row(Message)) as cursor:
+                return cursor.execute(query, parameters).fetchall()
+        finally:
+            self._connections.give_back(connection)
+
+    def add(self, company: str, text: str, question_id: int | None, run_id: int) -> Message:
+        return self._rows(ADD, (company, text, question_id, run_id))[0]
+
+    def sent_again(self, message_id: int, run_id: int) -> Message:
+        return self._rows(SENT_AGAIN, (run_id, message_id))[0]
+
+    def messages(self, company: str) -> list[Message]:
+        return self._rows(MESSAGES, (company,))

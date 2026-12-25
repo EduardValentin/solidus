@@ -13,6 +13,7 @@ from solidus.research_items.ports.facade import DocumentRefused, ItemRefused
 from solidus.kernel.facade import ProjectionRefused
 from solidus.projections.ports.facade import NoProjection
 from solidus.runs.ports.facade import RunRefused, UnknownRun
+from solidus.threads.ports.facade import ThreadRefused
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +30,7 @@ def answer(operation: str, call: Callable[[], Result | list[Result]]) -> Result 
     except (UnknownTable, NotFound, UnknownFigure, PanelNotFound, NoProjection, UnknownRun) as error:
         return JSONResponse({"error": str(error)}, status_code=404)
     except (ItemRefused, DocumentRefused, PanelRefused, ProjectionRefused, RunRefused,
-            KpiRefused) as error:
+            KpiRefused, ThreadRefused) as error:
         return JSONResponse({"error": str(error), "reasons": list(error.reasons)}, status_code=422)
     except LoadRefused as error:
         return JSONResponse({"error": str(error)}, status_code=422)
