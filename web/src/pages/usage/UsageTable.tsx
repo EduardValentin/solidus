@@ -76,7 +76,7 @@ export function UsageGroup({ name, cells, usage, estimatedUsd }: GroupProps) {
                   {name}
                 </th>
                 {cells.map((content, column) => (
-                  <td key={column} rowSpan={rows} className={`${cell} text-left`}>
+                  <td key={column} rowSpan={rows} className={cell}>
                     {content}
                   </td>
                 ))}
@@ -84,7 +84,7 @@ export function UsageGroup({ name, cells, usage, estimatedUsd }: GroupProps) {
             )}
             {used ? (
               <>
-                <td className={`${cell} text-left`}>{used.model}</td>
+                <td className={cell}>{used.model}</td>
                 <td className={cell}>{tokens(used.input_tokens)}</td>
                 <td className={cell}>{tokens(used.output_tokens)}</td>
                 <td className={cell}>{tokens(used.cache_read_tokens)}</td>
