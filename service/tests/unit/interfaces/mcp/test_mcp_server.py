@@ -6,7 +6,14 @@ import pytest
 from fastapi.testclient import TestClient
 from mcp import Client
 
-from fakes import FakeSecSource, InMemoryJobQueue, InMemoryStorage, RecordingOperations, operations_with
+from fakes import (
+    FakeSecSource,
+    InMemoryJobQueue,
+    InMemoryResearchStore,
+    InMemoryStorage,
+    RecordingOperations,
+    operations_with,
+)
 from solidus.app.__main__ import main
 from solidus.app.config import PLACEHOLDER_USER_AGENT
 from solidus.sources.price.source import YahooPriceSource
@@ -309,6 +316,39 @@ def test_build_operations_wires_every_area(monkeypatch, tmp_path):
     assert isinstance(operations.collection, ContextOperations)
     assert isinstance(operations.companies, CompanyService)
     assert isinstance(operations.figures, FigureService)
+
+
+def test_build_operations_shows_saved_research_in_open_company(monkeypatch, tmp_path):
+    def revenue(period_type, year, quarter, period_end):
+        return LineItemValue("revenue", period_type, year, quarter, period_end, 900.0, "resolved", None, "")
+
+    def depth_and_waiting():
+        opened = operations.companies.open_company(ticker="MINI")
+        return opened["depth"], opened["waiting"]
+
+    annual = revenue("FY", 2025, None, date(2025, 12, 31))
+    storage, research, jobs = InMemoryStorage(), InMemoryResearchStore(), InMemoryJobQueue()
+    with closing(storage.open()) as store, store.transaction():
+        store.upsert_company(Company("MINI", "0000000002", "Mini Corp", "1231"), datetime.now(UTC))
+        store.mark_loaded("MINI", datetime.now(UTC))
+        store.replace_values("MINI", [annual])
+    monkeypatch.setenv("RESEARCH_DATABASE_URL", "postgresql://nobody@127.0.0.1:1/nothing")
+    monkeypatch.setenv("SR_SEC_USER_AGENT", "Research Bot research@example.org")
+    monkeypatch.setenv("RESEARCH_DOCUMENTS_DIR", str(tmp_path / "documents"))
+    monkeypatch.setenv("RESEARCH_SEC_CACHE_DIR", str(tmp_path / "sec"))
+    monkeypatch.setattr("solidus.app.runtime.PostgresStorage", lambda connections: storage)
+    monkeypatch.setattr("solidus.app.runtime.PostgresResearchStore", lambda connections: research)
+    monkeypatch.setattr("solidus.app.runtime.PostgresJobQueue", lambda connections: jobs)
+    operations = build_operations()
+
+    assert depth_and_waiting() == ("loaded", [])
+
+    operations.research.save_section(company="MINI", key="call_trends", body="Guidance rose.")
+    assert depth_and_waiting() == ("researched", [])
+
+    with closing(storage.open()) as store, store.transaction():
+        store.replace_values("MINI", [annual, revenue("Q", 2026, 1, date(2026, 3, 31))])
+    assert depth_and_waiting() == ("researched", ["1 research items need renewal"])
 
 
 def test_build_context_wires_the_real_adapters_from_the_environment(monkeypatch, tmp_path):
