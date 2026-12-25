@@ -56,7 +56,13 @@ from solidus.figures.projection_tree import project_tree, tree_problems
 from solidus.figures.projections import project, read_assumptions, unshowable_figures
 from solidus.figures.quarterly import quarterly_values, trailing_twelve_months
 from solidus.figures.quoted_figures import figure_value, normalise, quote_refusal, QuotedFigure
-from solidus.figures.table_rows import row_position, RowPosition
+from solidus.figures.table_rows import (
+    DOCUMENT_PLACEHOLDER,
+    row_position,
+    row_reading,
+    RowPosition,
+    RowReading,
+)
 from solidus.figures.risk_changes import risk_changes
 from solidus.figures.segments import segment_figures
 from solidus.figures.shares import cover_page_shares, is_split_restatement, split_adjusted, split_refusal
@@ -96,8 +102,11 @@ __all__ = [
     "Disagreement",
     "evaluate",
     "figure_value",
+    "DOCUMENT_PLACEHOLDER",
     "row_position",
+    "row_reading",
     "RowPosition",
+    "RowReading",
     "FiledStatements",
     "filings_to_read",
     "first_disagreement",
