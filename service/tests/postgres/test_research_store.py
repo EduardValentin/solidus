@@ -3,7 +3,7 @@ from contextlib import closing
 import pytest
 
 from port_contracts.research_store import *  # noqa: F401,F403
-from port_contracts.research_store import ALFA, COMPANIES, SECTION
+from port_contracts.research_store import ALFA, COMPANIES, JUDGMENT, LATER, SECTION, STAMP
 from postgres.conftest import OneConnection
 from solidus.collection.ports.facade import DatabaseBusy
 from solidus.storage.postgres.connection import PooledConnections
@@ -20,13 +20,17 @@ def research_store(connection):
     return PostgresResearchStore(OneConnection(connection))
 
 
-def test_a_save_while_the_company_is_held_is_refused_as_busy(committing_storage, database_url, monkeypatch):
+@pytest.mark.parametrize("write", [
+    lambda store: store.save_section(SECTION),
+    lambda store: store.confirm_judgment(ALFA, JUDGMENT.target, STAMP, LATER),
+], ids=["save_section", "confirm_judgment"])
+def test_a_write_while_the_company_is_held_is_refused_as_busy(committing_storage, database_url, monkeypatch, write):
     monkeypatch.setattr("solidus.storage.postgres.company_lock.COMPANY_LOCK_TIMEOUT_SECONDS", 0.2)
     connections = PooledConnections(database_url)
     try:
         with closing(committing_storage.open()) as holder, holder.transaction():
             holder.lock_company(ALFA)
             with pytest.raises(DatabaseBusy):
-                PostgresResearchStore(connections).save_section(SECTION)
+                write(PostgresResearchStore(connections))
     finally:
         connections.close()

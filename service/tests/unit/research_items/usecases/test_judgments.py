@@ -191,8 +191,34 @@ def test_confirming_restamps_and_keeps_the_text(ports):
 def test_confirming_twice_changes_nothing_further(ports, monkeypatch):
     save(ports)
     first = confirm(ports)
-    monkeypatch.setattr(ports.research, "save_judgment", lambda judgment: pytest.fail("wrote again"))
+    monkeypatch.setattr(ports.research, "confirm_judgment", lambda *args: pytest.fail("wrote again"))
     assert confirm(later(ports)) == first
+
+
+def test_confirming_keeps_a_judgment_saved_while_it_was_confirmed(ports, monkeypatch):
+    save(ports)
+    read = ports.research.judgments
+
+    def read_then_save_again(company):
+        monkeypatch.setattr(ports.research, "judgments", read)
+        found = read(company)
+        save(ports, level="concern", text="Debt doubled.", sources=[{"kind": "table", "ref": "quarter_results"}])
+        return found
+
+    monkeypatch.setattr(ports.research, "judgments", read_then_save_again)
+    answer = confirm(ports)
+
+    (stored,) = read("MINI")
+    assert (stored.level, stored.text, stored.sources, stored.confirmed_at) == (
+        "concern", "Debt doubled.", (Source("table", "quarter_results", ""),), ports.now())
+    assert (answer["level"], answer["words"]) == ("concern", 2)
+
+
+def test_confirming_a_judgment_that_is_gone_when_it_is_written_is_refused(ports, monkeypatch):
+    save(ports)
+    monkeypatch.setattr(ports.research, "confirm_judgment", lambda *args: None)
+    assert reasons_of(confirm, ports) == (
+        "MINI has no judgment on statement:balance_sheet; save one with save_judgment",)
 
 
 @pytest.mark.parametrize("target", ["statement:cash_spent", "line:line_item:goodwill"])
