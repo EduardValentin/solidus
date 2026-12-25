@@ -13,6 +13,7 @@ class TaskRequest:
     input: str
     conversation: str | None
     budget_usd: float
+    label: str
 
 
 def run_agent_task(ports: TaskPorts, request: TaskRequest, cancelled: Callable[[], bool],
@@ -30,7 +31,7 @@ def run_agent_task(ports: TaskPorts, request: TaskRequest, cancelled: Callable[[
             on_usage(event.usage, estimated_usd)
         ports.runs.add_event(run_id, step, event.kind, _payload(event))
 
-    ports.runs.add_event(run_id, step, "step_started", {"agent": request.agent})
+    ports.runs.add_event(run_id, step, "step_started", {"agent": request.agent, "label": request.label})
     result = ports.runner.run(
         AgentTask(run_id, step, request.agent, definition.instructions, request.input, definition.tools,
                   definition.web_search, definition.tier, definition.effort, request.budget_usd,

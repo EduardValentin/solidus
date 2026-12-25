@@ -49,7 +49,7 @@ class RunExecution:
 
         self._runs.add_event(run.id, None, "run_started", {})
         request = TaskRequest(run, STEP, run.request["agent"], run.request["input"], run.request.get("conversation"),
-                              run.budget_usd)
+                              run.budget_usd, STEP)
         return run_agent_task(self._ports, request, lambda: require_run(self._runs, run.id).cancel_requested,
                               store_usage)
 

@@ -1,0 +1,64 @@
+from dataclasses import dataclass, replace
+from functools import partial
+
+from solidus.run_plans.engine.spend import RunSpend
+from solidus.run_plans.engine.steps import AgentStep, ServiceStep, Step
+from solidus.runs.ports.facade import Outcome, Run, RunStep
+from solidus.runs.usecases.facade import run_agent_task, summed, TaskPorts, TaskRequest
+
+
+@dataclass(frozen=True)
+class Ended:
+    outcome: Outcome
+    error: str | None = None
+    text: str | None = None
+    conversation: str | None = None
+
+
+class StepWork:
+    """Works one step of a run and stores how it ended. The steps of a run call it from several threads."""
+
+    def __init__(self, ports: TaskPorts, run: Run, spend: RunSpend) -> None:
+        self._ports = ports
+        self._runs = ports.runs
+        self._run = run
+        self._spend = spend
+
+    def work(self, step: Step) -> None:
+        ended = self._ask_agent(step) if isinstance(step, AgentStep) else self._act(step)
+        [stored] = [each for each in self._runs.steps(self._run.id) if each.key == step.key]
+        usage, estimated_usd = self._spend.of(step.key)
+        self._runs.finish_step(self._run.id, step.key, replace(
+            stored,
+            status="done" if ended.outcome == "completed" else "failed",
+            outcome=ended.outcome,
+            error=ended.error,
+            text=ended.text or None,
+            conversation=ended.conversation,
+            usage=summed([*stored.usage, *usage]),
+            estimated_usd=stored.estimated_usd + estimated_usd,
+        ))
+
+    def _ask_agent(self, step: AgentStep) -> Ended:
+        request = TaskRequest(self._run, step.key, step.agent, step.input, step.conversation, self._run.budget_usd,
+                              step.label or step.key)
+        try:
+            result = run_agent_task(self._ports, request, lambda: False, partial(self._spend.report, step.key))
+        except Exception as error:
+            failure = Ended("failed", f"internal error: {type(error).__name__}: {error}")
+            self._add_finished_event(step.key, failure)
+            return failure
+        return Ended(result.outcome, result.error, result.text, result.conversation)
+
+    def _act(self, step: ServiceStep) -> Ended:
+        self._runs.add_event(self._run.id, step.key, "step_started", {"agent": None, "label": step.label or step.key})
+        try:
+            ended = Ended("completed", text=step.action())
+        except Exception as error:
+            ended = Ended("failed", str(error) or type(error).__name__)
+        self._add_finished_event(step.key, ended)
+        return ended
+
+    def _add_finished_event(self, key: str, ended: Ended) -> None:
+        self._runs.add_event(self._run.id, key, "step_finished", {
+            "outcome": ended.outcome, "error": ended.error, "estimated_usd": self._spend.of(key)[1]})

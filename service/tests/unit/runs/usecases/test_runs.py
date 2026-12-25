@@ -276,7 +276,7 @@ class TestWorking:
         events, _ = world.runs.events(run_id, 0, 100)
         assert [(event.step, event.kind, event.payload) for event in events] == [
             (None, "run_started", {}),
-            ("agent", "step_started", {"agent": "data-collector"}),
+            ("agent", "step_started", {"agent": "data-collector", "label": "agent"}),
             ("agent", "text", {"text": "Reading."}),
             ("agent", "tool_call", {"tool": "read_data", "text": "{}"}),
             ("agent", "tool_result", {"tool": "read_data", "text": "3 rows", "failed": False}),

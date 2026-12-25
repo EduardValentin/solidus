@@ -48,6 +48,7 @@ ALLOWED = {
     },
     "runs.ports": {"kernel", "runs.ports"},
     "runs.usecases": {"kernel", "collection.ports", "jobs.ports", "runs.ports", "runs.usecases"},
+    "run_plans.engine": {"kernel", "jobs.ports", "runs.ports", "runs.usecases", "run_plans.engine"},
     "agent_runtimes.claude_sdk": {"kernel", "runs.ports", "agent_runtimes.claude_sdk"},
     "agent_runtimes.definition_files": {"kernel", "runs.ports", "agent_runtimes.definition_files"},
     "interfaces.wire": {"kernel", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports", "interfaces.wire"},
@@ -236,6 +237,15 @@ def test_the_company_use_case_imports_no_other_areas_port_or_module(source):
     }
     found = [m for m, _ in _imports(source, "solidus.companies.usecases") if _breaks("companies.usecases", m)]
     assert found != []
+
+
+@pytest.mark.parametrize("source", [
+    "from solidus.run_plans.engine.facade import RunEngine\n",
+    "from solidus.run_plans.plans.facade import CloseGapsPlan\n",
+])
+def test_the_run_use_case_imports_no_run_plan(source):
+    assert ALLOWED["runs.usecases"] == {"kernel", "collection.ports", "jobs.ports", "runs.ports", "runs.usecases"}
+    assert [m for m, _ in _imports(source, "solidus.runs.usecases") if _breaks("runs.usecases", m)] != []
 
 
 RESOLVER = PACKAGE / "figure_addresses" / "usecases" / "resolver.py"

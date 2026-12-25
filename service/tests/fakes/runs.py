@@ -179,14 +179,16 @@ AgentAction = Say | Call | Spend | Fail | WaitForCancel
 
 
 class FakeAgentRunner:
-    """Plays its script once for every task."""
+    """Plays its script once for every task; an agent named in `scripts` plays its own."""
 
-    def __init__(self, *script: AgentAction) -> None:
+    def __init__(self, *script: AgentAction, scripts: Mapping[str, Sequence[AgentAction]] | None = None) -> None:
         self.script = script
+        self.scripts = dict(scripts or {})
         self.tasks: list[AgentTask] = []
         self.offered: frozenset[str] = frozenset()
         self.carried: list[str] = []
         self._conversations = 0
+        self._lock = threading.Lock()
 
     def run(self, task: AgentTask, on_event: Callable[[AgentEvent], None],
             cancelled: Callable[[], bool]) -> AgentResult:
@@ -198,7 +200,7 @@ class FakeAgentRunner:
         def ended(outcome: Outcome, error: str | None = None) -> AgentResult:
             return AgentResult(text, outcome, error, tuple(usage.values()), usd, conversation)
 
-        for action in self.script:
+        for action in self.scripts.get(task.agent, self.script):
             while isinstance(action, WaitForCancel) and not cancelled():
                 time.sleep(0.001)
             if cancelled():
@@ -227,11 +229,12 @@ class FakeAgentRunner:
         on_event(AgentEvent("tool_result", call.answer if offered else "no such tool", call.tool, failed=not offered))
 
     def _conversation(self, asked: str | None) -> str:
-        known = {f"conversation-{number}" for number in range(1, self._conversations + 1)}
-        if asked in known:
-            return asked
-        self._conversations += 1
-        return f"conversation-{self._conversations}"
+        with self._lock:
+            known = {f"conversation-{number}" for number in range(1, self._conversations + 1)}
+            if asked in known:
+                return asked
+            self._conversations += 1
+            return f"conversation-{self._conversations}"
 
 
 def _added(before: ModelUsage | None, more: ModelUsage) -> ModelUsage:
