@@ -1,0 +1,203 @@
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
+
+import type { components } from '../src/api/schema'
+
+type Schemas = components['schemas']
+
+const COMPANY = {
+  ticker: 'NKE',
+  name: 'NIKE, Inc.',
+  favourite: false,
+  depth: 'loaded',
+  loaded_at: '2026-12-25T12:00:00Z',
+  refreshed_at: null,
+  warning: null,
+  jobs: [],
+  attention: [],
+  revenue: null,
+}
+
+const gaps = (closed: boolean) => ({
+  line_items: closed ? [] : [{ line_item: 'operating_income', problem: 'unmapped', fiscal_years: [2026] }],
+  breakdowns: ['channels'],
+})
+
+const run = (finished: boolean): Schemas['Run'] => ({
+  id: 7,
+  kind: 'close_gaps',
+  company: 'NKE',
+  request: {},
+  status: finished ? 'completed' : 'running',
+  status_label: finished ? 'done' : 'working',
+  error: null,
+  result: finished ? 'Closed operating income. Still open: channels.' : null,
+  conversation: null,
+  budget_usd: 3,
+  estimated_usd: finished ? 0.42 : 0,
+  estimate_note: 'Estimated at API list prices.',
+  usage: [],
+  steps: [
+    {
+      key: 'collect:NKE',
+      label: 'Collect NKE',
+      agent: 'data-collector',
+      status: finished ? 'done' : 'running',
+      outcome: null,
+      error: null,
+      findings: [],
+      usage: [],
+      estimated_usd: 0,
+      attempts: 1,
+      started_at: '2026-12-25T12:00:01Z',
+      finished_at: null,
+    },
+  ],
+  cancel_requested: false,
+  created_at: '2026-12-25T12:00:00Z',
+  started_at: '2026-12-25T12:00:01Z',
+  finished_at: finished ? '2026-12-25T12:01:00Z' : null,
+  last_event: finished ? 6 : 3,
+})
+
+const event = (seq: number, kind: string, payload: object = {}) =>
+  `event: ${kind}\nid: ${seq}\ndata: ${JSON.stringify({ run_id: 7, seq, at: '2026-12-25T12:00:02Z', step: 'collect:NKE', kind, payload })}\n\n`
+
+const READING = event(3, 'text', { text: 'Reading the income statement.' })
+
+const FIRST_EVENTS = ['retry: 50\n\n', event(1, 'run_started'), event(2, 'step_started'), READING].join('')
+
+// Sends event 3 again, which the page must not list twice.
+const LAST_EVENTS = [
+  READING,
+  event(4, 'tool_call', { tool: 'propose_mapping' }),
+  event(5, 'step_finished'),
+  event(6, 'run_finished'),
+].join('')
+
+const END = 'event: end\ndata: {}\n\n'
+
+/** The api and the stream. The stream breaks off after three events; `finish` lets the next connection go on. */
+async function answerFromTheMocks(page: Page, origin: string) {
+  const elsewhere: string[] = []
+  const unmocked: string[] = []
+  const streams: string[] = []
+  let finish = () => {}
+  const released = new Promise<void>((resolve) => (finish = resolve))
+  let started = false
+  let finished = false
+
+  const listed = (runs: Schemas['Run'][]) => ({ runs, more: 0 })
+  const mocks: Record<string, () => unknown> = {
+    'GET /api/companies': () => [COMPANY],
+    'GET /api/companies/NKE': () => ({ ...COMPANY, gaps: gaps(finished), waiting: [] }),
+    'GET /api/companies/NKE/layout': () => ({
+      company: 'NKE',
+      template: { id: 1, name: 'Standard', is_default: true },
+      grid: { columns: 12 },
+      panels: [],
+      hidden: [],
+      more: 0,
+    }),
+    'GET /api/tables/peer_links': () => ({ rows: [] }),
+    'GET /api/run-kinds': () => ({ kinds: [{ kind: 'close_gaps', default_budget_usd: 3 }], budget_limit_usd: 50 }),
+    'GET /api/runs?active=true&limit=100': () => listed(started && !finished ? [run(false)] : []),
+    'GET /api/runs?company=NKE&kind=close_gaps&limit=1': () => listed(finished ? [run(true)] : []),
+    'GET /api/runs?limit=20&offset=0': () => listed([run(finished)]),
+    'GET /api/runs/7': () => run(finished),
+    'POST /api/runs': () => {
+      started = true
+      return run(false)
+    },
+  }
+
+  await page.route('**/*', async (route: Route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.origin !== origin) {
+      elsewhere.push(url.href)
+      return route.abort()
+    }
+    if (!url.pathname.startsWith('/api/')) return route.continue()
+    if (url.pathname === '/api/runs/7/events/stream') {
+      const stream = (body: string) => route.fulfill({ contentType: 'text/event-stream', body })
+      streams.push(url.search)
+      if (streams.length === 1) return stream(FIRST_EVENTS)
+      await released
+      if (finished) return stream(END)
+      finished = true
+      return stream(LAST_EVENTS + END)
+    }
+    const asked = `${request.method()} ${url.pathname}${url.search}`
+    const mock = mocks[asked] ?? mocks[`${request.method()} ${url.pathname}`]
+    if (!mock) {
+      unmocked.push(asked)
+      return route.abort()
+    }
+    return route.fulfill({ json: mock() })
+  })
+
+  return { elsewhere, unmocked, streams, finish: () => finish() }
+}
+
+async function tabTo(page: Page, target: Locator, key = 'Tab') {
+  await expect(target).toBeVisible()
+  for (let presses = 0; presses < 30; presses++) {
+    await page.keyboard.press(key)
+    if (await target.evaluate((element) => element === document.activeElement)) return
+  }
+  throw new Error(`${key} never reached ${target}`)
+}
+
+const overflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+
+test('start closing gaps, see a step work and end, see the banner shrink', async ({ page, baseURL }) => {
+  const { elsewhere, unmocked, streams, finish } = await answerFromTheMocks(page, new URL(baseURL!).origin)
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  await page.goto('/companies/NKE')
+  await expect(page.getByRole('heading', { level: 1, name: 'NIKE, Inc.' })).toBeFocused()
+  const banner = page.getByRole('region', { name: 'Status' })
+  const closed = banner.getByText('Gap in operating income: unmapped (FY2026)')
+  await expect(closed).toBeVisible()
+
+  await tabTo(page, page.getByRole('button', { name: 'Close gaps' }))
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Close gaps' })
+  await expect(dialog.getByRole('spinbutton', { name: 'Budget, in estimated dollars' })).toHaveValue('3')
+  await tabTo(page, dialog.getByRole('button', { name: 'Start' }))
+  await page.keyboard.press('Enter')
+
+  await expect(page).toHaveURL(/\/companies\/NKE\?run=7$/)
+  const view = page.getByRole('region', { name: 'NKE · Close gaps' })
+  await expect(view.getByRole('heading', { level: 2 })).toBeFocused()
+  await expect(view.getByRole('log', { name: 'Events of Collect NKE' })).toContainText('Reading the income statement.')
+  await expect(view.getByText('Running')).toBeVisible()
+  const marked = page.getByRole('link', { name: 'Runs, 1 waiting or working' })
+  await expect(marked).toBeVisible()
+  expect(await overflow(page), 'sideways scroll while the run works').toBeLessThanOrEqual(0)
+
+  finish()
+
+  await expect(view.getByText('Closed operating income. Still open: channels.')).toBeVisible()
+  await expect(view.getByRole('button', { name: 'Stop run' })).toBeHidden()
+  await expect(closed).toBeHidden()
+  await expect(banner.getByText('Gap: no revenue breakdown by channels')).toBeVisible()
+  await expect(banner).toContainText('Closing was last tried on 25 Dec 2026: Closed operating income.')
+  await expect(marked).toBeHidden()
+  // The browser connects again by itself to the same address. Interception hides its Last-Event-ID header.
+  expect(streams.slice(0, 2), 'the broken stream is taken up').toEqual(['?after=0', '?after=0'])
+  await expect(view.locator('[role="log"] li')).toHaveText(['Reading the income statement.', 'Called propose_mapping'])
+
+  await tabTo(page, page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Runs' }), 'Shift+Tab')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: 'Agent runs' })).toBeFocused()
+  const entry = page.locator('summary', { hasText: 'NKE · Close gaps' })
+  await tabTo(page, entry)
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Closed operating income. Still open: channels.')).toBeVisible()
+  expect(await overflow(page), 'sideways scroll on the Runs page').toBeLessThanOrEqual(0)
+
+  expect(elsewhere, 'requests to another origin').toEqual([])
+  expect(unmocked, 'api calls without a mock').toEqual([])
+})

@@ -39,6 +39,7 @@ async function answerFromTheMocks(page: Page, origin: string) {
 
   const mocks: Record<string, () => unknown> = {
     'GET /api/companies': () => (loaded ? [NIKE] : []),
+    'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/search': () => [{ ...MATCH, loaded }],
     'POST /api/companies/NKE/load': () => job('queued'),
     'GET /api/jobs/7': () => {
