@@ -162,7 +162,7 @@ describe('ArrangePage', () => {
     two.panels[0] = { ...two.panels[0], origin: 'company' }
     let refused = false
     const { writes } = openArrange((method, url) => {
-      if (method === 'GET') return two
+      if (method === 'GET') return url.includes('/layout?') ? two : undefined
       if (!url.endsWith('/panels/2') || refused) return undefined
       refused = true
       return Response.json({ error: 'try again' }, { status: 503 })
@@ -227,7 +227,8 @@ describe('ArrangePage', () => {
   it('starts from a layout read after it opened', async () => {
     let answer = () => {}
     const held = new Promise<void>((resolve) => (answer = resolve))
-    const { client } = openArrange(async () => {
+    const { client } = openArrange(async (_method, url) => {
+      if (!url.includes('/layout?')) return undefined
       await held
       return layout()
     })

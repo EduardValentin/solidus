@@ -32,9 +32,10 @@ const named = <T extends { type: unknown; title: unknown }>(answer: T, fallback:
   title: String(answer.title ?? fallback),
 })
 
-const namedPanels = (layout: LayoutAnswer): Layout => ({
-  ...layout,
-  panels: layout.panels.map((panel) => named(panel, panel.key) as Panel),
+/** A layout, or a template, whose every panel has a type and a title. */
+export const namedPanels = <T extends Pick<LayoutAnswer, 'panels'>>(answer: T): Omit<T, 'panels'> & { panels: Panel[] } => ({
+  ...answer,
+  panels: answer.panels.map((panel) => named(panel, panel.key) as Panel),
 })
 
 export function useLayout(ticker: string) {

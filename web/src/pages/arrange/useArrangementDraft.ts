@@ -15,6 +15,8 @@ export function useArrangementDraft(layout: Layout) {
   const [saved, setSaved] = useState(() => draftOf(layout))
   const [draft, setDraft] = useState(saved)
 
+  const changes = changesBetween(saved, draft, defaults)
+
   return {
     shown: draft.shown,
     hidden: draft.hidden,
@@ -28,7 +30,8 @@ export function useArrangementDraft(layout: Layout) {
     remove: (id: number) =>
       setDraft((now) => ({ ...now, shown: without(now.shown, id), removed: [...now.removed, id] })),
     reset: () => setDraft((now) => atDefaults(now, defaults)),
-    changes: () => changesBetween(saved, draft, defaults),
+    changes: () => changes,
+    unsaved: changes.arrangement !== null || changes.removed.length > 0,
     /** Call it once this draft's changes are stored: later changes are then told from it. */
     markSaved: () => {
       setSaved({ ...draft, reset: false })

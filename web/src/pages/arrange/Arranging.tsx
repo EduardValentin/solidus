@@ -12,11 +12,13 @@ import { PanelList } from './PanelList.tsx'
 import { useArrangementDraft, type DraftPanel } from './useArrangementDraft.ts'
 import { useSaveArrangement } from './useSaveArrangement.ts'
 
+type Props = { ticker: string; layout: Layout; onUnsaved: (unsaved: boolean) => void }
+
 /**
  * The arranging of one company's page, from the layout it was opened with. Its first part stands beside
  * the page's heading and the rest wraps below both.
  */
-export function Arranging({ ticker, layout }: { ticker: string; layout: Layout }) {
+export function Arranging({ ticker, layout, onUnsaved }: Props) {
   const draft = useArrangementDraft(layout)
   const save = useSaveArrangement(ticker)
   const [picked, setPicked] = useState<number | null>(null)
@@ -34,6 +36,8 @@ export function Arranging({ ticker, layout }: { ticker: string; layout: Layout }
     focusRow.current = null
     target?.focus()
   })
+
+  useEffect(() => onUnsaved(draft.unsaved), [onUnsaved, draft.unsaved])
 
   function takeOff(panel: DraftPanel, how: 'hide' | 'remove') {
     const index = draft.shown.indexOf(panel)

@@ -155,3 +155,5 @@ function oneDecimal(value: number): string {
 export function day(moment: string): string {
   return new Date(moment).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
+
+export const counted = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`

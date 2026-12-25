@@ -1,5 +1,3 @@
-export const counted = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
-
 export const alreadyExists = (name: string) => `A template named ${name} exists. Nothing was created.`
 
 export function returned(companies: string[], standard: string) {

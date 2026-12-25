@@ -5,8 +5,8 @@ import { Refusal } from '../../features/runs/Refusal.tsx'
 import { boxStyle } from '../../ui/boxStyle.ts'
 import { Button } from '../../ui/Button.tsx'
 import { TextField } from '../../ui/TextField.tsx'
+import { counted } from '../../ui/format.ts'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
-import { counted } from './sentences.ts'
 
 const SERVICE_TEMPLATE = 'Standard'
 

@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { request } from './client.ts'
+import { namedPanels, type Panel } from './panels.ts'
 import type { components } from './schema'
 
 type Schemas = components['schemas']
 
 export type TemplateList = Schemas['TemplateListAnswer']
+export type Template = Omit<Schemas['TemplateAnswer'], 'panels'> & { panels: Panel[] }
 export type TemplateSummary = TemplateList['templates'][number]
 
 const TEMPLATES = ['layout-templates']
@@ -20,6 +22,7 @@ export function useLayoutTemplate(id: number) {
   return useQuery({
     queryKey: ['layout-template', id],
     queryFn: () => request<Schemas['TemplateAnswer']>('GET', templatePath(id)),
+    select: namedPanels,
   })
 }
 
@@ -54,9 +57,10 @@ export function useDeleteTemplate() {
 }
 
 export function useChooseTemplate(ticker: string) {
-  return useTemplateWrite((templateId: number) =>
-    request<Schemas['LayoutAnswer']>('PUT', `${companyPath(ticker)}/layout-template`, { template_id: templateId }),
-  )
+  return useTemplateWrite(async (templateId: number) => {
+    const path = `${companyPath(ticker)}/layout-template`
+    return namedPanels(await request<Schemas['LayoutAnswer']>('PUT', path, { template_id: templateId }))
+  })
 }
 
 export function useSaveAsTemplate(ticker: string) {
