@@ -2915,6 +2915,8 @@ export interface components {
             columns: string[];
             /** Rows */
             rows: components["schemas"]["Row"][];
+            /** Preview Rows */
+            preview_rows: number[];
             /** Notes */
             notes: string[];
         };

@@ -8454,6 +8454,13 @@
             "type": "array",
             "title": "Rows"
           },
+          "preview_rows": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Preview Rows"
+          },
           "notes": {
             "items": {
               "type": "string"
@@ -8468,6 +8475,7 @@
           "title",
           "columns",
           "rows",
+          "preview_rows",
           "notes"
         ],
         "title": "Table"

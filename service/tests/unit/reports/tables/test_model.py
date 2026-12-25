@@ -115,6 +115,7 @@ def test_a_table_as_data_keeps_every_cell_and_note():
                 {"text": "Margin", "value": None, "unit": None},
                 {"text": "not reported", "value": None, "unit": None}]},
         ],
+        "preview_rows": [0, 1],
         "notes": ["A note."],
     }
 

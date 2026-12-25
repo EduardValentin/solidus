@@ -14,6 +14,7 @@ BUILT = {
     "rows": [{"figure": {"source": "line_item", "name": "revenue"},
               "cells": [{"text": "Revenue", "value": None, "unit": None},
                         {"text": "5", "value": 5e6, "unit": "USD"}]}],
+    "preview_rows": [0],
     "notes": ["In millions."],
 }
 

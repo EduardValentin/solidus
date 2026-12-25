@@ -96,6 +96,7 @@ export function table(columns: string[], rows: (string | number)[][], changes: P
         unit: typeof cell === 'number' ? 'USD' : null,
       })),
     })),
+    preview_rows: [],
     notes: [],
     ...changes,
   }

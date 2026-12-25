@@ -84,4 +84,4 @@ def statement_as_presented(statement: str, rows: Sequence[FiledRow], company: st
     if _covers_a_short_period(statement, shown, ends):
         notes = (*notes, SHORT_PERIOD_NOTE)
     return BuiltTable(TABLE_NAMES[statement], title, ("", *(_heading(statement, end) for end in ends)),
-                      tuple(table_rows), notes)
+                      tuple(table_rows), notes, row_concepts=tuple(first.concept for first, _ in lines))

@@ -149,6 +149,7 @@ class Table(BaseModel):
     title: str
     columns: list[str]
     rows: list[Row]
+    preview_rows: list[int]
     notes: list[str]
 
 
