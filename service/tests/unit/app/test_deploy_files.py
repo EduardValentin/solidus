@@ -66,7 +66,8 @@ def test_only_the_configuration_and_its_tests_name_the_billed_key():
         ["git", "grep", "-l", "--untracked", "ANTHROPIC_API_KEY", "--", ":!docs"],
         cwd=ROOT, capture_output=True, text=True, check=True,
     ).stdout.split()
-    assert [path for path in listed if not path.startswith("service/tests/unit/app/")] == ["service/src/solidus/app/config.py"]
+    tests = ("service/tests/unit/app/", "service/tests/unit/interfaces/http/test_http_api.py")
+    assert [path for path in listed if not path.startswith(tests)] == ["service/src/solidus/app/config.py"]
 
 
 def test_the_worker_waits_for_a_healthy_api():
@@ -336,3 +337,69 @@ def test_the_deploy_job_passes_what_the_script_reads():
     read = set(re.findall(r"^require_match (\w+)", script, re.M))
     passed = set(re.findall(r'^ +"(\w+)=\$\{\1\}"$', jobs()["deploy_test"], re.M))
     assert passed == read
+
+
+STUB_GH = """#!/bin/bash
+echo "$*" >> "$CALLS"
+[[ -n "$BRANCH_HEAD" ]] || exit 1
+echo "$BRANCH_HEAD"
+"""
+HEAD_CHECK = "Check that this commit is still the head of its branch"
+DEPLOYED_SHA = "a" * 40
+
+
+def deploy_steps():
+    _, *steps = re.split(r"^      - ", jobs()["deploy_test"], flags=re.M)
+    return {step.splitlines()[0].removeprefix("name: "): step for step in steps}
+
+
+def run_head_check(tmp_path, branch_head):
+    script = deploy_steps()[HEAD_CHECK].split("        run: |\n", 1)[1]
+    stub = tmp_path / "gh"
+    stub.write_text(STUB_GH)
+    stub.chmod(0o755)
+    calls, outputs = tmp_path / "calls", tmp_path / "outputs"
+    environment = {
+        "PATH": f"{tmp_path}:{os.environ['PATH']}",
+        "CALLS": str(calls),
+        "BRANCH_HEAD": branch_head,
+        "GITHUB_OUTPUT": str(outputs),
+        "GITHUB_REPOSITORY": "owner/investing-research",
+        "GITHUB_REF": f"refs/heads/{FEATURE_BRANCH}",
+        "GITHUB_SHA": DEPLOYED_SHA,
+    }
+    ran = subprocess.run(["bash", "-e", "-c", script], env=environment, capture_output=True, text=True)
+    asked = calls.read_text() if calls.exists() else ""
+    return ran, outputs.read_text() if outputs.exists() else "", asked
+
+
+def test_the_head_of_the_branch_is_deployed(tmp_path):
+    ran, outputs, asked = run_head_check(tmp_path, DEPLOYED_SHA)
+    assert ran.returncode == 0, ran.stderr
+    assert outputs == "current=true\n"
+    assert f"repos/owner/investing-research/git/ref/heads/{FEATURE_BRANCH} " in asked
+
+
+def test_a_commit_the_branch_has_moved_past_is_skipped_and_passes(tmp_path):
+    ran, outputs, _ = run_head_check(tmp_path, "b" * 40)
+    assert ran.returncode == 0, ran.stderr
+    assert outputs == "current=false\n"
+    assert f"Not deploying {DEPLOYED_SHA}: the head of {FEATURE_BRANCH} is now {'b' * 40}." in ran.stdout
+
+
+def test_a_branch_head_that_cannot_be_read_fails_the_deploy(tmp_path):
+    ran, outputs, _ = run_head_check(tmp_path, "")
+    assert ran.returncode != 0
+    assert outputs == ""
+
+
+def test_every_step_that_changes_the_host_follows_the_head_check():
+    steps = deploy_steps()
+    names = list(steps)
+    changing = ["Copy the deploy files to the host", "Run the deploy on the host"]
+    assert names[names.index(HEAD_CHECK) - 1] == "Connect to the TEST host"
+    assert names[names.index(HEAD_CHECK) + 1:][:2] == changing
+    assert "        id: head\n" in steps[HEAD_CHECK]
+    assert "if:" not in steps[HEAD_CHECK]
+    for name in changing:
+        assert "        if: steps.head.outputs.current == 'true'\n" in steps[name]

@@ -455,6 +455,8 @@ def test_api_mode_loads_fastapi():
 
 
 def test_api_mode_serves_the_tools(monkeypatch):
+    for name in ("ANTHROPIC_API_KEY", "RESEARCH_AGENT_AUTH", "APP_BASE_PATH"):
+        monkeypatch.delenv(name, raising=False)
     served_apps = []
     monkeypatch.setattr("solidus.app.__main__.build_operations", operations_with)
     monkeypatch.setattr("solidus.app.__main__.build_run_scope", RecordingRunScope)
