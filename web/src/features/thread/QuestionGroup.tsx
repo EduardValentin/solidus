@@ -24,9 +24,10 @@ export const followUps = (count: number) => (count === 1 ? '1 follow-up' : `${co
 export function QuestionGroup({ ticker, group, open, onOpenChange, draft, onDraft, busy, onSent }: Props) {
   const id = `question-${group.question_id}`
 
+  // Reads the element: `open` lags behind it until the browser's toggle event, which closing it sends too.
   function closeOnEscape(event: KeyboardEvent<HTMLDetailsElement>) {
-    if (event.key !== 'Escape' || !open) return
-    onOpenChange(false)
+    if (event.key !== 'Escape' || !event.currentTarget.open) return
+    event.currentTarget.open = false
     event.currentTarget.querySelector('summary')?.focus()
   }
 

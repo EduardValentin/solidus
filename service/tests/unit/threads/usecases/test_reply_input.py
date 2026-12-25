@@ -113,3 +113,13 @@ def test_the_original_and_the_newest_exchange_stay_whole_over_the_limit():
     assert "a" * 20000 in text
     assert "c" * 20000 in text
     assert "2" * 300 + "…" in text
+
+
+def test_other_questions_are_left_out(world):
+    first = world.ask("What was revenue?", "It was $46.4 billion.")
+    world.ask("Who runs the company?", "Elliott Hill.")
+
+    given = world.input_of(world.send("And the year before?", follow_up_to=first))
+
+    assert "What was revenue?" in given and "It was $46.4 billion." in given
+    assert "Who runs the company?" not in given and "Elliott Hill." not in given
