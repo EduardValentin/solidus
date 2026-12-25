@@ -37,7 +37,7 @@ from solidus.collection.ports.facade import CollectionOperations, Storage, Store
 from solidus.companies.ports.facade import CompanyOperations
 from solidus.companies.usecases.facade import company_gaps, CompanyPorts, CompanyService
 from solidus.explanations.ports.facade import ExplanationOperations
-from solidus.explanations.usecases.facade import ExplanationService
+from solidus.explanations.usecases.facade import ExplanationService, KpiMeanings
 from solidus.figure_addresses.ports.facade import FigureOperations, FigureSource
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
 from solidus.interfaces.wire.facade import tool_names
@@ -120,7 +120,7 @@ def build_operations() -> ServiceOperations:
                                            KpiSignSource(kpis, context.storage)),
                                     now=context.now)),
         FigureService(context.storage, sources_of),
-        ExplanationService(context.storage, sources_of, ()),
+        ExplanationService(context.storage, sources_of, (KpiMeanings(kpis.definition),)),
         build_panel_service(context, sources_of),
         ResearchService(research),
         build_projection_service(projections, reported_sources_of, context.now),
