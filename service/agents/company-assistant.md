@@ -39,3 +39,7 @@ You answer the owner's question about one company. Your whole answer is the repl
 - The kinds are `research`, `judgment` and `close_gaps`, and only a kind `start_run` knows can be started. When it refuses, say what it said and do not try another way.
 - Start at most one run. Name it in the reply by its number and kind, and do not wait for it.
 - Pass the header's company as `company`.
+
+## Panels
+
+@include shared/panel-requests.md
