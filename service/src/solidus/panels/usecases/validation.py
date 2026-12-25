@@ -1,6 +1,6 @@
 import re
 from collections.abc import Collection, Iterator, Mapping, Sequence
-from dataclasses import asdict, fields
+from dataclasses import fields
 from typing import get_args
 
 from solidus.figure_addresses.ports.facade import FigureSource
@@ -17,13 +17,12 @@ from solidus.kernel.facade import (
 )
 from solidus.panels.ports.facade import (
     FigureName,
-    GridPosition,
+    Level,
     PanelDescription,
     PanelRefused,
     SeriesSpec,
     StoredPanel,
 )
-from solidus.panels.usecases.grid import GRID_COLUMNS
 from solidus.panels.usecases.panel_rules import (
     ASSUMPTION_ACTUAL,
     AXES,
@@ -31,7 +30,10 @@ from solidus.panels.usecases.panel_rules import (
     BAR_LINE,
     BUILT_TABLE,
     EVERY_MEMBER,
+    is_every_member,
     LATEST,
+    LEVEL_REASON,
+    LEVELS,
     PANEL_RULES,
     PANEL_TABLES,
     ROLES,
@@ -44,16 +46,11 @@ from solidus.reports.tables.facade import UNITS
 _KEY = re.compile(r"[a-z][a-z0-9_]*")
 _QUARTER = re.compile(r"FY\d{4}Q[1-4]", re.ASCII)
 _LONGEST_TITLE = 80
-_LOWEST_ROW = 10_000
 _SOURCE_NAMES = get_args(FigureSourceName)
 _PANEL_FIELDS = tuple(field.name for field in fields(PanelDescription))
 _SERIES_FIELDS = tuple(field.name for field in fields(SeriesSpec))
-_ADDED_WHEN_RETURNED = ("id", "origin", "hidden", "broken")
+_ADDED_WHEN_RETURNED = ("id", "sizes", "origin", "hidden", "broken")
 _SERIES_SHAPE = "series must be a list, each with a key and a figure or a formula"
-_POSITION = (
-    "the position needs whole numbers with x and y of 0 or more, w and h of 1 or more, "
-    f"and x + w of at most {GRID_COLUMNS}"
-)
 
 Units = Mapping[FigureName, str]
 
@@ -65,7 +62,7 @@ def described_panel(payload: Mapping[str, object]) -> PanelDescription:
 
 
 def described_stored_panel(stored: StoredPanel) -> PanelDescription:
-    return described_panel({**stored.description, "key": stored.key, "position": asdict(stored.position)})
+    return described_panel({**stored.description, "key": stored.key, "level": stored.level})
 
 
 def described_template_panel(payload: Mapping[str, object]) -> PanelDescription:
@@ -77,7 +74,7 @@ def described_template_panel(payload: Mapping[str, object]) -> PanelDescription:
         for series, figure in _named_figures(panel)
         if not _every_company_may_have(figure)
     ]
-    return _accepted(panel, [*reader.reasons, *_row_reasons(panel), *shared_reasons, *_unit_reasons(panel, {})])
+    return _accepted(panel, [*reader.reasons, *shared_reasons, *_unit_reasons(panel, {})])
 
 
 def described_company_panel(payload: Mapping[str, object], company: str,
@@ -93,23 +90,13 @@ def described_company_panel(payload: Mapping[str, object], company: str,
         if not _is_held(figure, series.period_type, held)
     ]
     units = {FigureName(each.address.source, each.address.name): each.unit for each in stored}
-    return _accepted(panel, [*reader.reasons, *_row_reasons(panel), *unknown_reasons, *_unit_reasons(panel, units)])
+    return _accepted(panel, [*reader.reasons, *unknown_reasons, *_unit_reasons(panel, units)])
 
 
 def _accepted(panel: PanelDescription, reasons: Sequence[str]) -> PanelDescription:
     if reasons:
         raise PanelRefused(reasons)
     return panel
-
-
-def _row_reasons(panel: PanelDescription) -> list[str]:
-    if panel.position is None or max(panel.position.y, panel.position.h) <= _LOWEST_ROW:
-        return []
-    return [f"the position needs y and h of at most {_LOWEST_ROW}"]
-
-
-def is_every_member(figure: FigureName | None) -> bool:
-    return figure is not None and figure.source == "breakdown" and figure.name.endswith(EVERY_MEMBER)
 
 
 def _named_figures(panel: PanelDescription) -> Iterator[tuple[SeriesSpec, FigureName]]:
@@ -226,8 +213,8 @@ class _PayloadReader:
         series = self._all_series(given.get("series", []), panel_type)
         stacked = self._stacked(given.get("stacked", False), panel_type)
         table, argument = self._table(given.get("table"), given.get("argument"), panel_type)
-        position = self._position(given.get("position"))
-        return PanelDescription(key, panel_type, title, position, series, stacked, table, argument)
+        level = self._level(given.get("level"))
+        return PanelDescription(key, panel_type, title, level, series, stacked, table, argument)
 
     def _refuse(self, reason: str) -> None:
         self.reasons.append(reason)
@@ -287,16 +274,10 @@ class _PayloadReader:
         self._refuse(f"{QUARTER_TABLE} needs argument: {LATEST}, or a quarter such as FY2026Q2")
         return None
 
-    def _position(self, value: object) -> GridPosition | None:
-        if value is None:
-            return None
-        if isinstance(value, Mapping) and set(value) == {"x", "y", "w", "h"}:
-            position = GridPosition(**value)
-            whole = all(type(each) is int for each in value.values())
-            if (whole and min(position.x, position.y) >= 0 and min(position.w, position.h) >= 1
-                    and position.x + position.w <= GRID_COLUMNS):
-                return position
-        self._refuse(_POSITION)
+    def _level(self, value: object) -> Level | None:
+        if value is None or _is_one_of(value, LEVELS):
+            return value
+        self._refuse(LEVEL_REASON)
         return None
 
     def _all_series(self, value: object, panel_type: str) -> tuple[SeriesSpec, ...]:

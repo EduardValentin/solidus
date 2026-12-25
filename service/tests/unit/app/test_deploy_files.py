@@ -51,6 +51,17 @@ def test_the_build_context_holds_only_what_the_image_copies():
     assert let_in == copied
 
 
+def test_the_image_builds_the_frontend_and_serves_it_without_node():
+    dockerfile = text_of("Dockerfile")
+    build, served = dockerfile.split("\nFROM python:")
+    assert build.startswith("FROM node:")
+    assert "pnpm --dir web install --frozen-lockfile" in build
+    assert "pnpm --dir web build" in build
+    assert "COPY --from=frontend /app/web/dist ./web-dist\n" in served
+    assert "RESEARCH_FRONTEND_DIR=/app/web-dist" in served
+    assert {"web/node_modules", "web/dist"} <= set(text_of(".dockerignore").splitlines())
+
+
 def deploy_files():
     return [path for path in (ROOT / "deploy").rglob("*") if path.is_file()]
 
@@ -289,7 +300,7 @@ def test_the_deploy_job_runs_only_for_the_two_branches():
     ) in jobs()["deploy_test"]
 
 
-CHECKS = ("unit-tests", "postgres-tests", "image")
+CHECKS = ("unit-tests", "postgres-tests", "frontend-tests", "frontend-e2e", "image")
 
 
 @pytest.mark.parametrize("job", ["all_checks", "deploy_test"])
@@ -328,7 +339,7 @@ def test_the_gate_fails_when_one_check_did_not_succeed(job, result):
 
 
 def test_there_is_no_production_job():
-    assert sorted(jobs()) == ["all_checks", "deploy_test", "image", "postgres-tests", "unit-tests"]
+    assert sorted(jobs()) == ["all_checks", "deploy_test", "frontend-e2e", "frontend-tests", "image", "postgres-tests", "unit-tests"]
     assert "prod" not in text_of(WORKFLOW).lower()
 
 

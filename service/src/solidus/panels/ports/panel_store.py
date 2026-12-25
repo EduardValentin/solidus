@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Protocol
 
-from solidus.panels.ports.descriptions import GridPosition, PanelDescription
+from solidus.panels.ports.descriptions import Level, PanelDescription
 
 
 @dataclass(frozen=True)
@@ -17,7 +17,8 @@ class StoredPanel:
     template_id: int | None
     company: str | None
     key: str
-    position: GridPosition
+    place: int
+    level: Level
     description: dict
 
 
@@ -25,7 +26,8 @@ class StoredPanel:
 class PanelOverride:
     company: str
     panel_id: int
-    position: GridPosition | None
+    place: int | None
+    level: Level | None
     title: str | None
     hidden: bool
 
@@ -47,9 +49,13 @@ class PanelStore(Protocol):
 
     def save_company_panel(self, company: str, panel: PanelDescription) -> StoredPanel: ...
 
-    def save_template_panel(self, template_id: int, panel: PanelDescription) -> StoredPanel: ...
+    def save_template_panel(self, template_id: int, panel: PanelDescription, place: int) -> StoredPanel: ...
 
     def replace_panel(self, panel_id: int, panel: PanelDescription) -> StoredPanel: ...
+
+    def set_level(self, panel_id: int, level: Level) -> None: ...
+
+    def save_override(self, override: PanelOverride) -> None: ...
 
     def delete_panel(self, panel_id: int) -> None: ...
 

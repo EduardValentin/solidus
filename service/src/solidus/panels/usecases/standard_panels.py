@@ -1,11 +1,8 @@
 from solidus.panels.ports.facade import PanelStore
+from solidus.panels.usecases.panel_rules import with_default_level
 from solidus.panels.usecases.validation import described_template_panel
 
 STANDARD_TEMPLATE = "Standard"
-
-
-def _at(x: int, y: int, w: int, h: int) -> dict:
-    return {"x": x, "y": y, "w": w, "h": h}
 
 
 def _series(source: str, name: str, **fields) -> dict:
@@ -20,22 +17,62 @@ def _metric(name: str, **fields) -> dict:
     return _series("metric", name, **fields)
 
 
+def _tile(key: str, title: str, series: dict) -> dict:
+    return {"key": key, "type": "figure", "title": title, "series": [series]}
+
+
+def _by_breakdown(kind: str) -> dict:
+    breakdown = f"{kind}s"
+    return {"key": f"revenue_by_{kind}", "type": "bar", "title": f"Revenue by {kind}", "stacked": True,
+            "series": [{"key": breakdown, "figure": {"source": "breakdown", "name": f"{breakdown}/*"}}]}
+
+
+def _built(table: str, title: str, *, key: str | None = None, **fields) -> dict:
+    return {"key": key or table, "type": "built_table", "title": title, "table": table} | fields
+
+
 STANDARD_PANELS: tuple[dict, ...] = (
-    {"key": "tile_revenue", "type": "figure", "title": "Revenue", "position": _at(0, 0, 3, 2),
-     "series": [_line_item("revenue")]},
-    {"key": "revenue_and_margins", "type": "bar_line", "title": "Revenue and margins", "position": _at(0, 2, 6, 4),
+    _tile("tile_revenue", "Revenue", _line_item("revenue")),
+    _tile("tile_operating_margin", "Operating margin", _metric("operating_margin_pct")),
+    _tile("tile_roic", "Return on invested capital", _metric("roic_pct")),
+    _tile("tile_fcf", "Free cash flow", _metric("fcf")),
+    {"key": "revenue_and_margins", "type": "bar_line", "title": "Revenue and margins",
      "series": [_line_item("revenue", axis="bar"), _metric("gross_margin_pct", axis="line"),
                 _metric("operating_margin_pct", axis="line"), _metric("net_margin_pct", axis="line")]},
-    {"key": "returns", "type": "line", "title": "Returns", "position": _at(6, 2, 6, 4),
-     "series": [_metric("roic_pct"), _metric("roe_pct")]},
-    {"key": "cash_spent", "type": "bar", "title": "Cash spent", "position": _at(0, 6, 6, 4), "stacked": True,
+    {"key": "returns", "type": "line", "title": "Returns", "series": [_metric("roic_pct"), _metric("roe_pct")]},
+    {"key": "growth", "type": "line", "title": "Growth",
+     "series": [_metric("revenue_growth_pct"), _metric("operating_income_growth_pct"),
+                _metric("net_income_growth_pct"), _metric("eps_growth_pct"), _metric("fcf_growth_pct")]},
+    {"key": "free_cash_flow", "type": "bar_line", "title": "Free cash flow and margin",
+     "series": [_metric("fcf", axis="bar"), _line_item("cfo", axis="bar"), _metric("fcf_margin_pct", axis="line")]},
+    {"key": "cash_spent", "type": "bar", "title": "Cash spent", "stacked": True,
      "series": [_line_item("capex"), _line_item("acquisitions"), _line_item("buybacks"),
                 _line_item("dividends_paid"), _line_item("debt_repaid")]},
-    {"key": "per_share", "type": "table", "title": "Per share", "position": _at(0, 10, 12, 4),
+    {"key": "debt", "type": "bar_line", "title": "Debt and cash",
+     "series": [_metric("total_debt", axis="bar"), _line_item("cash", axis="bar"),
+                _metric("net_debt_to_ebitda", axis="line")]},
+    _by_breakdown("segment"),
+    _by_breakdown("region"),
+    _by_breakdown("product"),
+    _by_breakdown("channel"),
+    {"key": "per_share", "type": "table", "title": "Per share",
      "series": [_metric("eps"), _metric("fcf_per_share"), _metric("book_value_per_diluted_share"),
                 _line_item("diluted_shares")]},
-    {"key": "income_statement", "type": "built_table", "title": "Income statement",
-     "position": _at(0, 14, 12, 8), "table": "income_statement"},
+    _built("income_statement", "Income statement"),
+    _built("balance_sheet", "Balance sheet"),
+    _built("cash_flow", "Cash flow"),
+    _built("returns", "Returns and leverage", key="returns_table"),
+    _built("compound_growth", "Compound annual growth"),
+    _built("cash_spent", "Where the cash went", key="cash_spent_table"),
+    _built("quarterly_results", "Quarterly results"),
+    _built("quarter_results", "Latest quarter", key="latest_quarter", argument="latest"),
+    _built("income_statement_as_presented", "Income statement as presented"),
+    _built("balance_sheet_as_presented", "Balance sheet as presented"),
+    _built("cash_flow_as_presented", "Cash flow statement as presented"),
+    _built("peer_growth", "Growth beside peers"),
+    _built("peer_margins", "Margins beside peers"),
+    _built("peer_returns", "Returns beside peers"),
+    _built("insider_transactions", "Insider purchases and sales on the open market"),
 )
 
 
@@ -45,10 +82,10 @@ def seed_standard_panels(store: PanelStore) -> list[str]:
         return []
     seeded = store.seeded_keys()
     added = []
-    for payload in STANDARD_PANELS:
+    for place, payload in enumerate(STANDARD_PANELS, 1):
         if payload["key"] not in seeded:
-            panel = described_template_panel(payload)
-            store.save_template_panel(template.id, panel)
+            panel = with_default_level(described_template_panel(payload))
+            store.save_template_panel(template.id, panel, place)
             store.mark_seeded(panel.key)
             added.append(panel.key)
     return added

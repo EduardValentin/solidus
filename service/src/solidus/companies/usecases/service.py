@@ -16,7 +16,8 @@ class CompanyService:
     def list_companies(self) -> list[dict]:
         with reading(self._ports) as reader:
             known = reader.known_companies()
-        return [list_entry(self._ports, company) for company in known]
+        ordered = sorted(known, key=lambda each: (not each.favourite, each.company.ticker))
+        return [list_entry(self._ports, company) for company in ordered]
 
     def search_companies(self, *, query: str) -> list[dict]:
         if not query.strip():

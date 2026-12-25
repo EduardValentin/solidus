@@ -18,7 +18,14 @@ TABLES = {"company", "peer_link", "filing", "fact", "filed_row", "calculation_pa
           "section", "judgment", "projection_tree", "projection_node", "projection_value", "projected_year",
           "run", "run_event", "run_step", "kpi", "kpi_value", "schema_migrations"}
 VIEWS = {"income_statement", "balance_sheet", "cash_flow", "quarters"}
-STANDARD_KEYS = {"tile_revenue", "revenue_and_margins", "returns", "cash_spent", "per_share", "income_statement"}
+STANDARD_KEYS = {
+    "tile_revenue", "tile_operating_margin", "tile_roic", "tile_fcf", "revenue_and_margins", "returns", "growth",
+    "free_cash_flow", "cash_spent", "debt", "revenue_by_segment", "revenue_by_region", "revenue_by_product",
+    "revenue_by_channel", "per_share", "income_statement", "balance_sheet", "cash_flow", "returns_table",
+    "compound_growth", "cash_spent_table", "quarterly_results", "latest_quarter", "income_statement_as_presented",
+    "balance_sheet_as_presented", "cash_flow_as_presented", "peer_growth", "peer_margins", "peer_returns",
+    "insider_transactions",
+}
 
 
 @pytest.fixture
@@ -42,7 +49,7 @@ def test_an_empty_database_gets_every_table(empty_database):
     assert migrate(empty_database) == migration_names() == [
         "0001_initial.sql", "0002_jobs_and_known_companies.sql", "0003_no_breakdown_declarations.sql",
         "0004_panels.sql", "0005_research_items.sql", "0006_projection_trees.sql",
-        "0007_runs.sql", "0008_kpis.sql", "0010_run_steps.sql"]
+        "0007_runs.sql", "0008_kpis.sql", "0009_panel_order_and_level.sql", "0010_run_steps.sql"]
     assert relations(empty_database, "BASE TABLE") == TABLES
     assert relations(empty_database, "VIEW") == VIEWS
     assert applied(empty_database) == migration_names()
@@ -51,7 +58,7 @@ def test_an_empty_database_gets_every_table(empty_database):
 def test_applying_twice_changes_nothing(empty_database):
     migrate(empty_database)
     assert migrate(empty_database) == [] and pending(empty_database) == []
-    assert empty_database.execute("SELECT count(*) FROM schema_migrations").fetchall() == [(9,)]
+    assert empty_database.execute("SELECT count(*) FROM schema_migrations").fetchall() == [(10,)]
 
 
 def test_two_migrations_started_together_apply_each_file_once(empty_database, database_url):
@@ -99,7 +106,7 @@ def test_the_migrate_mode_applies_what_is_pending_and_says_so(empty_database, da
         "applied 0001_initial.sql", "applied 0002_jobs_and_known_companies.sql",
         "applied 0003_no_breakdown_declarations.sql", "applied 0004_panels.sql",
         "applied 0005_research_items.sql", "applied 0006_projection_trees.sql", "applied 0007_runs.sql",
-        "applied 0008_kpis.sql", "applied 0010_run_steps.sql"]
+        "applied 0008_kpis.sql", "applied 0009_panel_order_and_level.sql", "applied 0010_run_steps.sql"]
     seeded = standard_panels(empty_database)
     assert {key for _, key in seeded} == STANDARD_KEYS
     assert main(["migrate"]) == 0
@@ -107,18 +114,22 @@ def test_the_migrate_mode_applies_what_is_pending_and_says_so(empty_database, da
     assert standard_panels(empty_database) == seeded
 
 
+def apply_those_before(connection, name):
+    connection.execute("CREATE TABLE schema_migrations "
+                       "(name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())")
+    for earlier in (each for each in migration_names() if each < name):
+        connection.execute(MIGRATIONS.joinpath(earlier).read_text())
+        connection.execute("INSERT INTO schema_migrations (name) VALUES (%s)", (earlier,))
+
+
 def test_the_second_migration_applies_to_a_database_at_the_first(empty_database):
-    first = "0001_initial.sql"
-    empty_database.execute(MIGRATIONS.joinpath(first).read_text())
-    empty_database.execute("CREATE TABLE schema_migrations "
-                           "(name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())")
-    empty_database.execute("INSERT INTO schema_migrations (name) VALUES (%s)", (first,))
+    apply_those_before(empty_database, "0002_jobs_and_known_companies.sql")
     empty_database.execute("INSERT INTO company (ticker, cik, name, fiscal_year_end, collected_at) "
                            "VALUES ('NKE', '1', 'Nike', '--05-31', %s)", (datetime(2026, 11, 19, tzinfo=UTC),))
     assert migrate(empty_database) == [
         "0002_jobs_and_known_companies.sql", "0003_no_breakdown_declarations.sql", "0004_panels.sql",
         "0005_research_items.sql", "0006_projection_trees.sql", "0007_runs.sql",
-        "0008_kpis.sql", "0010_run_steps.sql"]
+        "0008_kpis.sql", "0009_panel_order_and_level.sql", "0010_run_steps.sql"]
     assert empty_database.execute("SELECT ticker, sic FROM company").fetchall() == [("NKE", None)]
     assert migrate(empty_database) == []
 
@@ -128,3 +139,40 @@ def test_a_peer_link_needs_both_companies(connection, ticker, peer):
     connection.execute("INSERT INTO company (ticker, cik, name, fiscal_year_end) VALUES ('NKE', '1', 'Nike', '--05-31')")
     with pytest.raises(psycopg.errors.ForeignKeyViolation):
         connection.execute("INSERT INTO peer_link (ticker, peer) VALUES (%s, %s)", (ticker, peer))
+
+
+def test_stored_panels_get_a_place_and_a_level(empty_database):
+    apply_those_before(empty_database, "0009_panel_order_and_level.sql")
+    empty_database.execute("INSERT INTO company (ticker, cik, name, fiscal_year_end) VALUES ('NKE', '1', 'Nike', '--05-31')")
+    template = empty_database.execute("SELECT id FROM layout_template").fetchone()[0]
+    stored = [
+        (template, None, "tile_revenue", "figure", 0, 0), (template, None, "revenue_and_margins", "bar_line", 0, 2),
+        (template, None, "returns", "line", 6, 2), (template, None, "cash_spent", "bar", 0, 6),
+        (template, None, "per_share", "table", 0, 10), (template, None, "income_statement", "built_table", 0, 14),
+        (None, "NKE", "lower", "line", 0, 30), (None, "NKE", "right", "line", 6, 22), (None, "NKE", "left", "figure", 0, 22),
+    ]
+    for template_id, company, key, panel_type, x, y in stored:
+        empty_database.execute(
+            "INSERT INTO panel (template_id, company, key, type, title, x, y, w, h, description) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, 6, 4, '{}')", (template_id, company, key, panel_type, key, x, y))
+    ids = dict(empty_database.execute("SELECT key, id FROM panel").fetchall())
+
+    assert migrate(empty_database) == ["0009_panel_order_and_level.sql", "0010_run_steps.sql"]
+
+    found = empty_database.execute("SELECT key, place, level FROM panel ORDER BY company NULLS FIRST, place").fetchall()
+    assert found == [
+        ("tile_revenue", 1, "glance"), ("revenue_and_margins", 5, "trend"), ("returns", 6, "trend"),
+        ("cash_spent", 9, "trend"), ("per_share", 15, "trend"), ("income_statement", 16, "trend"),
+        ("left", 1, "glance"), ("right", 2, "trend"), ("lower", 3, "trend"),
+    ]
+    assert dict(empty_database.execute("SELECT key, id FROM panel").fetchall()) == ids
+    columns = empty_database.execute("SELECT column_name FROM information_schema.columns "
+                                     "WHERE table_name IN ('panel', 'panel_override')").fetchall()
+    assert {name for (name,) in columns}.isdisjoint({"x", "y", "w", "h"})
+
+
+@pytest.mark.parametrize("level", ["huge", None])
+def test_a_panel_is_stored_only_with_a_known_level(connection, level):
+    with pytest.raises(psycopg.errors.IntegrityError):
+        connection.execute("INSERT INTO panel (template_id, key, type, title, place, level, description) "
+                           "SELECT id, 'sales', 'line', 'Sales', 1, %s, '{}' FROM layout_template", (level,))

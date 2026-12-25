@@ -136,7 +136,7 @@ def build_run_plans(definitions: DefinitionFiles, storage: Storage) -> dict[str,
 
 def gaps_of(storage: Storage, ticker: str) -> dict:
     with closing(storage.open_read_only()) as reader:
-        return company_gaps(reader, ticker)
+        return company_gaps(reader, ticker, reader.line_item_values(ticker))
 
 
 def loaded_peers_of(storage: Storage, company: str) -> list[str]:

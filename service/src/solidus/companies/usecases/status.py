@@ -1,7 +1,11 @@
+from dataclasses import dataclass
+
 from solidus.companies.ports.facade import CompanySigns
 from solidus.companies.usecases.answers import job_answer, moment
+from solidus.companies.usecases.collection_requests import is_stale
 from solidus.companies.usecases.company_ports import CompanyPorts, reading
 from solidus.companies.usecases.gaps import company_gaps
+from solidus.companies.usecases.revenue import recent_revenue
 from solidus.kernel.facade import KnownCompany
 
 DEPTHS = ("loaded", "researched", "projected")
@@ -9,16 +13,24 @@ BANK_CODES = range(6000, 6200)
 INSURER_CODES = range(6300, 6412)
 BANK_WARNING = "a bank's statements do not fit the standard rows"
 INSURER_WARNING = "an insurer's statements do not fit the standard rows"
+NOT_LOADED_SENTENCE = "not loaded; ask for the load again"
+STALE_SENTENCE = "data is more than seven days old"
 NOT_LOADED = CompanySigns(None, ())
 
 
+@dataclass(frozen=True)
+class _Figures:
+    gaps: dict | None
+    revenue: dict | None
+
+
 def list_entry(ports: CompanyPorts, known: KnownCompany) -> dict:
-    return _entry(ports, known, _signs(ports, known))
+    return _entry(ports, known, _signs(ports, known), _figures(ports, known))
 
 
 def company_status(ports: CompanyPorts, known: KnownCompany) -> dict:
-    signs = _signs(ports, known)
-    return {**_entry(ports, known, signs), "gaps": _gaps(ports, known), "waiting": list(signs.waiting)}
+    signs, figures = _signs(ports, known), _figures(ports, known)
+    return {**_entry(ports, known, signs, figures), "gaps": figures.gaps, "waiting": list(signs.waiting)}
 
 
 def industry_warning(sic: str | None) -> str | None:
@@ -32,8 +44,9 @@ def industry_warning(sic: str | None) -> str | None:
     return None
 
 
-def _entry(ports: CompanyPorts, known: KnownCompany, signs: CompanySigns) -> dict:
+def _entry(ports: CompanyPorts, known: KnownCompany, signs: CompanySigns, figures: _Figures) -> dict:
     company = known.company
+    jobs = ports.jobs.waiting(company.ticker)
     return {
         "ticker": company.ticker,
         "name": company.name,
@@ -42,8 +55,23 @@ def _entry(ports: CompanyPorts, known: KnownCompany, signs: CompanySigns) -> dic
         "loaded_at": moment(known.loaded_at),
         "refreshed_at": moment(known.refreshed_at),
         "warning": industry_warning(company.sic),
-        "jobs": [job_answer(job) for job in ports.jobs.waiting(company.ticker)],
+        "jobs": [job_answer(job) for job in jobs],
+        "attention": _attention(ports, known, signs, figures, bool(jobs)),
+        "revenue": figures.revenue,
     }
+
+
+def _attention(ports: CompanyPorts, known: KnownCompany, signs: CompanySigns, figures: _Figures,
+               has_waiting_job: bool) -> list[str]:
+    sentences = []
+    missing = 0 if figures.gaps is None else len(figures.gaps["line_items"])
+    if missing:
+        sentences.append("1 line item has no source" if missing == 1 else f"{missing} line items have no source")
+    if known.loaded_at is None and not has_waiting_job:
+        sentences.append(NOT_LOADED_SENTENCE)
+    if is_stale(known, ports.now()):
+        sentences.append(STALE_SENTENCE)
+    return [*sentences, *signs.waiting]
 
 
 def _signs(ports: CompanyPorts, known: KnownCompany) -> CompanySigns:
@@ -55,8 +83,9 @@ def _signs(ports: CompanyPorts, known: KnownCompany) -> CompanySigns:
     return CompanySigns(max(depths, key=DEPTHS.index), waiting)
 
 
-def _gaps(ports: CompanyPorts, known: KnownCompany) -> dict | None:
-    if known.loaded_at is None:
-        return None
+def _figures(ports: CompanyPorts, known: KnownCompany) -> _Figures:
+    ticker = known.company.ticker
     with reading(ports) as reader:
-        return company_gaps(reader, known.company.ticker)
+        values = reader.line_item_values(ticker)
+        gaps = None if known.loaded_at is None else company_gaps(reader, ticker, values)
+        return _Figures(gaps, recent_revenue(values, reader.metrics(ticker)))

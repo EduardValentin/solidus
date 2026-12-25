@@ -19,6 +19,7 @@ from fakes import (
     operations_with,
     tool_server,
 )
+from fakes.operations import COMPANY_ANSWERS
 from solidus.sources.price.source import YahooPriceSource
 from solidus.sources.sec.fetch.source import HttpSecSource
 from solidus.interfaces.wire.descriptions import INSTRUCTIONS
@@ -54,7 +55,7 @@ TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statemen
          "set_favourite", "add_peer", "remove_peer", "job", "list_figures", "resolve_figure",
          "explain_figure", "list_explanations",
          "company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel",
-         "save_section", "save_judgment", "confirm_judgment", "read_research", "read_research_item",
+         "arrange_layout", "save_section", "save_judgment", "confirm_judgment", "read_research", "read_research_item",
          "list_documents", "search_documents", "read_document",
          "save_projection_tree", "set_projection_values", "settle_projection", "read_projection",
          "read_projection_tracking", "list_projections",
@@ -90,9 +91,9 @@ async def call(server, name, arguments):
 
 
 @pytest.mark.anyio
-async def test_the_server_offers_fifty_six_tools(mini_context):
+async def test_the_server_offers_fifty_seven_tools(mini_context):
     names = await tool_names(tool_server(operations_with(collection=ContextOperations(mini_context))))
-    assert names == TOOLS and len(names) == 56
+    assert names == TOOLS and len(names) == 57
 
 
 @pytest.mark.anyio
@@ -627,9 +628,9 @@ async def test_the_answer_of_a_statement_read_is_wrapped_as_rows(operations):
 
 @pytest.mark.anyio
 async def test_the_list_and_the_search_are_wrapped_for_a_tool(operations):
-    assert await call_raw(operations, "list_companies", {}) == {"companies": [{"row": "list_companies"}]}
+    assert await call_raw(operations, "list_companies", {}) == {"companies": COMPANY_ANSWERS["list_companies"]}
     assert await call_raw(operations, "search_companies", {"query": "m"}) == {
-        "matches": [{"row": "search_companies"}]}
+        "matches": COMPANY_ANSWERS["search_companies"]}
 
 
 @pytest.mark.anyio

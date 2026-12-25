@@ -344,7 +344,8 @@ WEB_DOCUMENT_NAME = (
 )
 LIST_COMPANIES = (
     "Lists every company the service knows, with its depth, its data age and the jobs waiting for it.\n"
-    "Returns one entry per company: ticker, name, favourite, depth, loaded_at, refreshed_at, warning and jobs.")
+    "Returns one entry per company, favourites first, then by ticker: ticker, name, favourite, depth, loaded_at, "
+    "refreshed_at, warning, jobs, attention, the sentences saying what needs the owner, and revenue.")
 SEARCH_COMPANIES = (
     "Searches the SEC's list of companies by ticker and by name.\n"
     "Returns up to twenty matches, the exact ticker first, each with its ticker, name and whether it is loaded.")
@@ -356,7 +357,8 @@ REQUEST_REFRESH = (
     "Follow the job with the job operation. A company that is not known is refused as not found.")
 OPEN_COMPANY = (
     "Shows a company's status, and queues a refresh when its data is more than seven days old.\n"
-    "Returns the company's list entry, then its gaps and the jobs waiting for it.")
+    "Returns the company's list entry, with its attention sentences and revenue, then its gaps and what waits "
+    "for the owner.")
 SET_FAVOURITE = (
     "Marks or unmarks a company as a favourite.\nReturns the ticker and whether it is now a favourite.")
 ADD_PEER = (
@@ -399,12 +401,12 @@ EXPLANATION_LIMIT = "How many entries to return, from 1 to 200."
 EXPLANATION_OFFSET = "How many entries to skip."
 COMPANY_LAYOUT = (
     "Shows a company's page: its layout template and every panel on it, in place.\n"
-    "Use it to find panel ids or see what a page holds. Returns template, grid, panels (broken ones say why), "
-    "hidden panels and how many more follow.")
+    "Use it to find panel ids or see what a page holds. Returns template, grid, panels in order with "
+    "their level and sizes (broken ones say why), hidden panels and how many more follow.")
 PANEL_DATA = (
     "Computes one panel's data for a company from stored figures.\n"
-    "Use it to read what a panel shows. Returns periods, series with points (missing ones say why), a built table, "
-    "and why nothing is available.")
+    "Use it to read what a panel shows. Returns periods, series with points (missing ones say why), the headline "
+    "with its change over a year, a breakdown's members, a built table, and why nothing is available.")
 SAVE_PANEL = (
     "Saves a panel on a company's page, replacing the company's panel with the same key.\n"
     "Use it to add a table or chart. Returns the stored description; a refusal lists every reason and what "
@@ -417,10 +419,15 @@ REMOVE_PANEL = (
     "Removes one panel by its id.\n"
     "Use it to take a panel off a page; a template panel goes for every company following it. Returns the id and "
     "removed true, also when it was already gone.")
+ARRANGE_LAYOUT = (
+    "Stores how one company's page is arranged: the level of detail of its panels.\n"
+    "Use it to keep the level chosen for a panel. Panels not named stay as they are. Returns the layout, or "
+    "every reason for refusing.")
+ARRANGEMENT = "The panels to change, each with panel_id (from company_layout) and level (glance, trend or all_data)."
 PANEL = (
     "The panel: key, type (line, bar, bar_line, table, figure, assumption_actual or built_table), title, optional "
-    "position (x, y, w, h), and series, each with a key and a figure (source, name) or a formula with inputs, label "
-    "and unit. A built_table takes table and argument instead of series."
+    "level (glance, trend or all_data), and series, each with a key and a figure (source, name) or a formula with "
+    "inputs, label and unit. A built_table takes table and argument instead of series."
 )
 PANEL_ID = "The panel's id, as company_layout gives it."
 PANEL_PERIOD_TYPE = "FY for fiscal years, Q for quarters or TTM. A series that pins its own period type ignores it."

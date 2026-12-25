@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 from fakes.explanation_service import explained_figure, explanation_list
 
-LISTS = {"read_statement_as_filed", "list_companies", "search_companies", "list_figures"}
+LISTS = {"read_statement_as_filed", "list_figures"}
 PROJECTIONS = {"save_projection_tree", "set_projection_values", "settle_projection", "read_projection"}
 TRACKING_ANSWERS = {
     "read_projection_tracking": {
@@ -62,6 +62,28 @@ KPI_ANSWERS = {
 }
 
 
+JOB_ANSWER = {
+    "id": 1, "kind": "load_company", "company": "MINI", "status": "queued", "progress": None, "error": None,
+    "created_at": "2026-12-25T08:00:00+00:00", "started_at": None, "finished_at": None,
+}
+COMPANY_ENTRY = {
+    "ticker": "MINI", "name": "Mini Corp", "favourite": False, "depth": None, "loaded_at": None, "refreshed_at": None,
+    "warning": None, "jobs": [], "attention": [], "revenue": None,
+}
+PEER_ANSWER = {"ticker": "MINI", "peer": "PEER", "linked": True, "job": None}
+COMPANY_ANSWERS = {
+    "list_companies": [COMPANY_ENTRY],
+    "search_companies": [{"ticker": "MINI", "name": "Mini Corp", "loaded": False}],
+    "request_load": JOB_ANSWER,
+    "request_refresh": JOB_ANSWER,
+    "open_company": {**COMPANY_ENTRY, "gaps": None, "waiting": []},
+    "set_favourite": {"ticker": "MINI", "favourite": True},
+    "add_peer": PEER_ANSWER,
+    "remove_peer": {"ticker": "MINI", "peer": "PEER", "linked": False},
+    "job": JOB_ANSWER,
+}
+
+
 class RecordingOperations:
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict]] = []
@@ -73,6 +95,8 @@ class RecordingOperations:
         self.while_running(operation)
         if self.failure is not None:
             raise self.failure
+        if operation in COMPANY_ANSWERS:
+            return COMPANY_ANSWERS[operation]
         if operation in RESEARCH_ANSWERS:
             return RESEARCH_ANSWERS[operation]
         if operation in TRACKING_ANSWERS:
@@ -189,6 +213,9 @@ class RecordingOperations:
 
     def remove_panel(self, *, ticker, panel_id):
         return self._call("remove_panel", ticker=ticker, panel_id=panel_id)
+
+    def arrange_layout(self, *, ticker, panels):
+        return self._call("arrange_layout", ticker=ticker, panels=panels)
 
     def save_section(self, *, company, key, body):
         return self._call("save_section", company=company, key=key, body=body)

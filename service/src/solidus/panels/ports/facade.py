@@ -1,7 +1,7 @@
 from solidus.panels.ports.descriptions import (
     description_fields,
     FigureName,
-    GridPosition,
+    Level,
     PanelDescription,
     PanelNotFound,
     PanelRefused,
@@ -13,8 +13,8 @@ from solidus.panels.ports.panel_store import LayoutTemplate, PanelOverride, Pane
 __all__ = [
     "description_fields",
     "FigureName",
-    "GridPosition",
     "LayoutTemplate",
+    "Level",
     "PanelDescription",
     "PanelNotFound",
     "PanelOperations",

@@ -37,6 +37,17 @@ def base_path() -> str:
     return value
 
 
+def frontend_dir() -> Path | None:
+    value = os.environ.get("RESEARCH_FRONTEND_DIR", "").strip()
+    if not value:
+        return None
+    directory = Path(value)
+    if not (directory / "index.html").is_file():
+        raise ConfigError(f"RESEARCH_FRONTEND_DIR holds no index.html at {directory}; "
+                          "build it with make web-build or unset RESEARCH_FRONTEND_DIR")
+    return directory
+
+
 def allowed_hosts() -> tuple[str, ...]:
     configured = os.environ.get("RESEARCH_ALLOWED_HOSTS", "").split(",")
     return "localhost", "127.0.0.1", *(host.strip().lower() for host in configured if host.strip())

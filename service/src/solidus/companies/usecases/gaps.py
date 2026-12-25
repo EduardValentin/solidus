@@ -1,15 +1,17 @@
+from collections.abc import Sequence
+
 from solidus.collection.ports.facade import StoreReader
-from solidus.kernel.facade import BREAKDOWN_NAMES, REGISTRY, UNRESOLVED_PROBLEMS
+from solidus.kernel.facade import BREAKDOWN_NAMES, LineItemValue, REGISTRY, UNRESOLVED_PROBLEMS
 
 
-def company_gaps(reader: StoreReader, ticker: str) -> dict:
-    return {"line_items": _line_item_gaps(reader, ticker), "breakdowns": _missing_breakdowns(reader, ticker)}
+def company_gaps(reader: StoreReader, ticker: str, values: Sequence[LineItemValue]) -> dict:
+    return {"line_items": _line_item_gaps(values), "breakdowns": _missing_breakdowns(reader, ticker)}
 
 
-def _line_item_gaps(reader: StoreReader, ticker: str) -> list[dict]:
+def _line_item_gaps(values: Sequence[LineItemValue]) -> list[dict]:
     problems: dict[str, dict[str, None]] = {}
     years: dict[str, set[int]] = {}
-    for value in reader.line_item_values(ticker):
+    for value in values:
         if value.period_type != "FY" or value.status not in UNRESOLVED_PROBLEMS:
             continue
         problems.setdefault(value.line_item, {})[UNRESOLVED_PROBLEMS[value.status]] = None
