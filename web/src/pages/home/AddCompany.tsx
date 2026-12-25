@@ -6,9 +6,9 @@ import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Spinner } from '../../ui/Spinner.tsx'
 import { TextField } from '../../ui/TextField.tsx'
+import { useDebounced } from '../../ui/useDebounced.ts'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 import { LoadProgress, type Load } from './LoadProgress.tsx'
-import { useDebounced } from './useDebounced.ts'
 
 const TYPING_PAUSE_MS = 300
 

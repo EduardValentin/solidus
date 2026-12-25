@@ -21,6 +21,7 @@ function renderShell(path = '/') {
             }
           />
           <Route path="/other" element={<PageHeading title="Elsewhere" />} />
+          <Route path="/companies/:ticker" element={<PageHeading title="NIKE, Inc." />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -52,5 +53,19 @@ describe('Shell', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Elsewhere' })).toHaveFocus()
     expect(document.title).toBe('Elsewhere · Solidus')
+  })
+
+  it("links to the company's page only while on it", () => {
+    renderShell('/companies/nke')
+
+    const link = screen.getByRole('link', { name: 'NKE' })
+    expect(link).toHaveAttribute('href', '/investing-research/companies/NKE')
+    expect(link).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('holds no company link on the home page', () => {
+    renderShell()
+
+    expect(screen.queryByRole('link', { name: 'NKE' })).toBeNull()
   })
 })

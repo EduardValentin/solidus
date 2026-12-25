@@ -3,7 +3,7 @@ import { render } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { vi } from 'vitest'
 
-import type { CompanyEntry } from '../../api/companies.ts'
+import type { CompanyEntry } from './api/companies.ts'
 
 export function company(changes: Partial<CompanyEntry> = {}): CompanyEntry {
   return {

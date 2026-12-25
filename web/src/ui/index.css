@@ -216,6 +216,49 @@
     outline-offset: var(--space-2);
   }
 
+  input[type='range'] {
+    appearance: none;
+    background: transparent;
+    margin: 0;
+    touch-action: pan-y;
+    cursor: pointer;
+  }
+
+  input[type='range']::-webkit-slider-runnable-track {
+    background:
+      linear-gradient(var(--color-slider-line), var(--color-slider-line)) center / 100% var(--space-2) no-repeat,
+      radial-gradient(circle, var(--color-track) var(--size-swatch), transparent var(--space-4)) center / var(--size-tag)
+        100%;
+    height: var(--space-18);
+  }
+
+  input[type='range']::-webkit-slider-thumb {
+    appearance: none;
+    background: var(--color-thumb);
+    border: var(--size-swatch) solid var(--color-slider-edge);
+    width: var(--space-18);
+    height: var(--space-18);
+    border-radius: 50%;
+  }
+
+  input[type='range']::-moz-range-track {
+    background: var(--color-track);
+    height: var(--space-2);
+  }
+
+  input[type='range']::-moz-range-thumb {
+    background: var(--color-thumb);
+    width: var(--space-18);
+    height: var(--space-18);
+    border-radius: 50%;
+  }
+
+  [data-chart] {
+    cursor: ew-resize;
+    touch-action: pan-y;
+    user-select: none;
+  }
+
   @media (max-width: 670px) {
     h1 {
       font-size: var(--font-brand);
