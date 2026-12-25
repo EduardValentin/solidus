@@ -13,6 +13,7 @@ from solidus.research_items.ports.items import (
     Stamp,
     TargetKind,
 )
+from solidus.research_items.ports.research_store import ResearchStore
 
 __all__ = [
     "Finding",
@@ -22,6 +23,7 @@ __all__ = [
     "JudgmentLevel",
     "JudgmentTarget",
     "RenewedBy",
+    "ResearchStore",
     "Section",
     "SectionEntry",
     "Source",
