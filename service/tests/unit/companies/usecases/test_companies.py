@@ -10,7 +10,7 @@ from fakes import FakeSecSource, InMemoryJobQueue, InMemoryStorage, edit_recent_
 from solidus.collection.ports.facade import SecUnavailable
 from solidus.companies.ports.facade import CompanySigns, LoadRefused, NotFound
 from solidus.companies.usecases.facade import CompanyPorts, CompanyService
-from solidus.kernel.facade import Breakdown, BreakdownMember, Company, InvalidTicker, LineItemValue
+from solidus.kernel.facade import Breakdown, BreakdownMember, Company, InvalidTicker, LineItemValue, MetricValue
 from solidus.sources.sec.parse.facade import SecParser
 
 NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
@@ -19,7 +19,8 @@ PEER = Company("PEER", "0000000003", "Peer Inc", "1231")
 ANNUAL_REPORTS = ("0000000000-25-000001", "0000000000-26-000001")
 BANK_WARNING = "a bank's statements do not fit the standard rows"
 INSURER_WARNING = "an insurer's statements do not fit the standard rows"
-LIST_ENTRY_FIELDS = ["ticker", "name", "favourite", "depth", "loaded_at", "refreshed_at", "warning", "jobs"]
+LIST_ENTRY_FIELDS = ["ticker", "name", "favourite", "depth", "loaded_at", "refreshed_at", "warning", "jobs",
+                     "attention", "revenue"]
 JOB_FIELDS = ["id", "kind", "company", "status", "progress", "error", "created_at", "started_at", "finished_at"]
 EVERY_SEC_FILE = {"company_tickers.json", "submissions.json", "company_facts.json"}
 
@@ -227,6 +228,16 @@ class TestLoading:
             world.service.request_refresh(ticker="MINI")
 
 
+class TestOrder:
+    def test_the_list_puts_favourites_first_then_tickers(self, world):
+        for ticker in ("ZETA", "BETA", "ALFA", "YARD"):
+            world.store_known(Company(ticker, f"00000000{ticker}", ticker, "1231"))
+        world.service.set_favourite(ticker="ZETA", favourite=True)
+        world.service.set_favourite(ticker="BETA", favourite=True)
+
+        assert [entry["ticker"] for entry in world.service.list_companies()] == ["BETA", "ZETA", "ALFA", "YARD"]
+
+
 class TestStatus:
     def test_opening_a_company_eight_days_old_queues_one_refresh(self, world):
         world.store_loaded(MINI, days_old=8)
@@ -327,6 +338,104 @@ class TestStatus:
         kinds = [job.kind for job in world.every_job()]
         assert kinds == ["load_company", "refresh_company"]
         assert "agent_run" not in kinds
+
+
+def _revenue(fiscal_year: int, value: float | None) -> LineItemValue:
+    status = "unmapped" if value is None else "resolved"
+    return LineItemValue("revenue", "FY", fiscal_year, None, date(fiscal_year, 12, 31), value, status, None, "")
+
+
+def _growth(fiscal_year: int, value: float) -> MetricValue:
+    return MetricValue("revenue_growth_pct", "FY", fiscal_year, None, value, ())
+
+
+def _store(world, values: list, metrics: tuple = ()) -> None:
+    with closing(world.storage.open()) as store:
+        store.replace_values("MINI", values)
+        store.replace_metrics("MINI", list(metrics))
+
+
+class TestAttention:
+    def test_line_item_gaps_stale_data_and_a_company_never_loaded_need_attention(self, world):
+        world.store_loaded(MINI, days_old=8)
+        world.store_known(PEER)
+        _store(world, [_value("revenue", 2025, "unmapped"), _value("cost_of_revenue", 2025, "mismatch")])
+
+        mini, peer = world.service.list_companies()
+
+        assert mini["attention"] == ["2 line items have no source", "data is more than seven days old"]
+        assert peer["attention"] == ["not loaded; ask for the load again"]
+
+    def test_one_gap_is_worded_as_one(self, world):
+        world.store_loaded(MINI)
+        _store(world, [_value("revenue", 2024, "unmapped"), _value("revenue", 2025, "unmapped")])
+
+        assert world.service.list_companies()[0]["attention"] == ["1 line item has no source"]
+
+    def test_a_company_with_a_waiting_load_is_not_asked_for_again(self, world):
+        world.service.request_load(ticker="MINI")
+
+        assert world.service.list_companies()[0]["attention"] == []
+
+    def test_stale_data_still_needs_attention_while_its_refresh_waits(self, world):
+        world.store_loaded(MINI, days_old=8)
+
+        status = world.service.open_company(ticker="MINI")
+
+        assert status["jobs"] != []
+        assert status["attention"] == ["data is more than seven days old"]
+
+    def test_a_breakdown_not_chosen_needs_no_attention(self, world):
+        world.store_loaded(MINI)
+
+        status = world.service.open_company(ticker="MINI")
+
+        assert status["gaps"]["breakdowns"] != []
+        assert status["attention"] == []
+
+    def test_what_a_sign_source_says_waits_needs_attention(self, world):
+        world.store_loaded(MINI, days_old=8)
+        service = world.service_with(signs=(
+            FixedSigns(CompanySigns(None, ("the research is running",))),
+            FixedSigns(CompanySigns(None, ("a verdict waits for its assumptions",)))))
+
+        [entry] = service.list_companies()
+
+        assert entry["attention"] == ["data is more than seven days old", "the research is running",
+                                      "a verdict waits for its assumptions"]
+
+    def test_a_loaded_company_with_nothing_open_needs_no_attention(self, world):
+        world.store_loaded(MINI)
+
+        assert world.service.list_companies()[0]["attention"] == []
+
+
+class TestRevenue:
+    def test_a_row_carries_the_last_five_years_of_revenue_and_the_latest_growth(self, world):
+        world.store_loaded(MINI)
+        _store(world, [_revenue(year, year * 1.0) for year in range(2019, 2026)],
+               (_growth(2024, 9.0), _growth(2025, 0.2)))
+
+        revenue = world.service.list_companies()[0]["revenue"]
+
+        assert revenue == {"years": [{"fiscal_year": year, "value": year * 1.0} for year in range(2021, 2026)],
+                           "growth_pct": 0.2}
+        assert world.service.open_company(ticker="MINI")["revenue"] == revenue
+
+    def test_a_year_without_revenue_has_no_amount(self, world):
+        world.store_loaded(MINI)
+        _store(world, [_revenue(2022, 1.0), _revenue(2024, 3.0), _revenue(2025, None)], (_growth(2025, 4.0),))
+
+        revenue = world.service.list_companies()[0]["revenue"]
+
+        assert revenue == {"years": [{"fiscal_year": 2022, "value": 1.0}, {"fiscal_year": 2023, "value": None},
+                                     {"fiscal_year": 2024, "value": 3.0}], "growth_pct": None}
+
+    def test_a_company_without_revenue_has_none(self, world):
+        world.store_loaded(MINI)
+        _store(world, [_revenue(2025, None)])
+
+        assert world.service.list_companies()[0]["revenue"] is None
 
 
 class TestFavourites:
