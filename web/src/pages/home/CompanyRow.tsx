@@ -62,11 +62,18 @@ function Revenue({ revenue }: { revenue: NonNullable<CompanyEntry['revenue']> })
       <MiniBars values={revenue.years.map((year) => year.value)} />
       <span className="min-w-quote">
         <b className="block text-size-heading">{latest?.value != null && shortFigure(latest.value, 'USD')}</b>
-        <span
-          className={`block text-size-note ${change?.startsWith('Up') ? 'text-fine' : change?.startsWith('Down') ? 'text-concern' : 'text-muted'}`}
-        >
-          {change ?? 'Revenue'}
+        <span className="block text-size-note text-muted">
+          {/* The column heading already says it to a screen reader. */}
+          <span aria-hidden="true">Revenue </span>
+          {latest && `FY${latest.fiscal_year}`}
         </span>
+        {change && (
+          <span
+            className={`block text-size-note ${change.startsWith('Up') ? 'text-fine' : change.startsWith('Down') ? 'text-concern' : 'text-muted'}`}
+          >
+            {change}
+          </span>
+        )}
       </span>
     </>
   )
