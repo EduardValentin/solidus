@@ -21,6 +21,8 @@ from fakes import (
 )
 from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import Company, Job
+from solidus.run_plans.engine.facade import EnginePorts, RunEngine
+from solidus.run_plans.plans.facade import SingleAgentPlan
 from solidus.runs.ports.facade import (
     AgentDefinition,
     AgentEvent,
@@ -33,7 +35,7 @@ from solidus.runs.ports.facade import (
     RunStep,
     UnknownRun,
 )
-from solidus.runs.usecases.facade import RunExecution, RunPorts, RunScope, RunService, SingleAgent, TaskPorts
+from solidus.runs.usecases.facade import RunPorts, RunScope, RunService
 
 NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
 COLLECTOR = AgentDefinition("data-collector", "Collects.", "You collect.", ("read_data",), "small", "low", False)
@@ -54,7 +56,7 @@ class World:
 
     @property
     def service(self) -> RunService:
-        return RunService(RunPorts(self.runs, self.storage, self.jobs, (SingleAgent(self.definitions),),
+        return RunService(RunPorts(self.runs, self.storage, self.jobs, (SingleAgentPlan(self.definitions),),
                                    self.budget_limit_usd, self.agent_auth))
 
     def store_company(self, ticker: str, loaded: bool = True) -> None:
@@ -68,8 +70,9 @@ class World:
                                       budget_usd=budget_usd)
 
     def lane(self, runner) -> JobRunner:
-        execution = RunExecution(TaskPorts(self.runs, runner, self.definitions))
-        return JobRunner(self.jobs, ("agent_run",), {"agent_run": execution.execute}, execution.fail_interrupted)
+        engine = RunEngine(EnginePorts(self.runs, runner, self.definitions, 3),
+                           {"single_agent": SingleAgentPlan(self.definitions)})
+        return JobRunner(self.jobs, ("agent_run",), {"agent_run": engine.execute}, engine.fail_interrupted)
 
     def work(self, runner) -> Job:
         """Works the next run, and answers with its job."""
@@ -336,9 +339,9 @@ class TestWorking:
         job = world.work(FakeAgentRunner(Spend(SMALL, 0.1), Fail("the limit of the subscription is reached")))
 
         run = world.runs.get(run_id)
-        assert (run.status, run.error) == ("failed", "the limit of the subscription is reached")
+        assert (run.status, run.error) == ("failed", "step agent failed: the limit of the subscription is reached")
         assert (run.usage, run.estimated_usd) == ((SMALL,), 0.1)
-        assert (job.status, job.error) == ("failed", "the limit of the subscription is reached")
+        assert (job.status, job.error) == ("failed", run.error)
 
     def test_a_runner_that_breaks_fails_the_run_and_its_job(self, world):
         def play(*_):
@@ -348,8 +351,8 @@ class TestWorking:
         job = world.work(Runner(play))
 
         assert (world.runs.get(run_id).status, world.runs.get(run_id).error) == (
-            "failed", "internal error: RuntimeError: boom")
-        assert (job.status, job.error) == ("failed", "internal error: RuntimeError: boom")
+            "failed", "step agent failed: internal error: RuntimeError: boom")
+        assert (job.status, job.error) == ("failed", "step agent failed: internal error: RuntimeError: boom")
         assert world.event_kinds(run_id)[-1] == "run_finished"
 
 

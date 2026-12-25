@@ -92,7 +92,7 @@ def queue(monkeypatch) -> InMemoryJobQueue:
 
 def test_the_agent_lane_has_a_handler(queue, monkeypatch):
     worked = []
-    monkeypatch.setattr(runtime.RunExecution, "execute", lambda execution, job, note: worked.append(job.kind))
+    monkeypatch.setattr(runtime.RunEngine, "execute", lambda execution, job, note: worked.append(job.kind))
     queue.enqueue("agent_run", "ACME", {"run_id": 1})
 
     _, agents = runtime.build_worker_lanes()
@@ -131,7 +131,7 @@ def test_a_load_job_is_worked_while_a_run_works(queue, monkeypatch):
         working.set()
         release.wait(10)
 
-    monkeypatch.setattr(runtime.RunExecution, "execute", block)
+    monkeypatch.setattr(runtime.RunEngine, "execute", block)
     lanes = runtime.build_worker_lanes()
     queue.enqueue("agent_run", "ACME", {"run_id": 1})
     worker = threading.Thread(target=run_worker, args=(lanes, stop))

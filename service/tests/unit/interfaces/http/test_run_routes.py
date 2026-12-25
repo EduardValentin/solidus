@@ -10,8 +10,9 @@ from fakes import FakeAgentDefinitions, InMemoryJobQueue, InMemoryRunStore, InMe
 from solidus.interfaces.http import run_routes
 from solidus.interfaces.http.app import build_app
 from solidus.kernel.facade import Company
+from solidus.run_plans.plans.facade import SingleAgentPlan
 from solidus.runs.ports.facade import AgentDefinition
-from solidus.runs.usecases.facade import RunPorts, RunService, SingleAgent
+from solidus.runs.usecases.facade import RunPorts, RunService
 
 COLLECTOR = AgentDefinition("data-collector", "Collects.", "You collect.", ("read_data",), "small", "low", False)
 START = {"kind": "single_agent", "company": "ACME",
@@ -30,7 +31,7 @@ def client(runs) -> TestClient:
         store.register_company(Company("ACME", "0000000002", "ACME", "1231"))
         store.mark_loaded("ACME", datetime.now(UTC))
     service = RunService(RunPorts(runs, storage, InMemoryJobQueue(),
-                                  (SingleAgent(FakeAgentDefinitions(COLLECTOR)),), 50, "subscription"))
+                                  (SingleAgentPlan(FakeAgentDefinitions(COLLECTOR)),), 50, "subscription"))
     return TestClient(build_app(operations_with(runs=service), allowed_hosts=("testserver",)))
 
 

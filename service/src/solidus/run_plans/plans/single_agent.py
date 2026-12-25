@@ -1,9 +1,12 @@
 from collections.abc import Mapping
 
+from solidus.run_plans.engine.facade import AgentStep, PlanDefaults, Step, StepResult
 from solidus.runs.ports.facade import AgentDefinitions, BadAgentDefinition
 
+STEP = "agent"
 
-class SingleAgent:
+
+class SingleAgentPlan(PlanDefaults):
     """The kind of run in which one named agent works on one input."""
 
     kind = "single_agent"
@@ -20,6 +23,11 @@ class SingleAgent:
         if not isinstance(request.get("conversation"), str | None):
             reasons.append("request.conversation must be the conversation of an earlier run, or left out")
         return reasons
+
+    def steps(self, request: Mapping[str, object], done: Mapping[str, StepResult]) -> list[Step]:
+        if STEP in done:
+            return []
+        return [AgentStep(STEP, request["agent"], request["input"], conversation=request.get("conversation"))]
 
     def _agent_refusals(self, agent: object) -> list[str]:
         names = self._definitions.names()
