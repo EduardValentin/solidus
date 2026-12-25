@@ -2,7 +2,6 @@ import math
 import re
 from collections import Counter, deque
 from collections.abc import Mapping
-from graphlib import TopologicalSorter
 from typing import get_args
 
 from solidus.figures.formulas import (
@@ -128,9 +127,13 @@ def _base_problems(formulas: Mapping[str, Formula], base_year: Mapping[str, floa
 
 
 def _formulas_in_dependency_order(tree: ProjectionTree) -> dict[str, Formula]:
-    formulas = {node.name: _parsed(node.formula) for node in tree.nodes if node.formula is not None}
-    order = TopologicalSorter(_same_year_dependencies(tree)).static_order()
-    return {name: formulas[name] for name in order if name in formulas}
+    waiting = {node.name: _parsed(node.formula) for node in tree.nodes if node.formula is not None}
+    dependencies = _same_year_dependencies(tree)
+    ordered: dict[str, Formula] = {}
+    while waiting:
+        ready = [name for name in waiting if not any(read in waiting for read in dependencies[name])]
+        ordered |= {name: waiting.pop(name) for name in ready}
+    return ordered
 
 
 def _assumptions_by_year(tree: ProjectionTree, case: CaseValues) -> dict[int, dict[str, float]]:
