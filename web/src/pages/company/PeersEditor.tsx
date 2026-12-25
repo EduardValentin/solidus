@@ -110,14 +110,16 @@ export function PeersEditor({ ticker }: { ticker: string }) {
   )
 }
 
-/** The load of a peer just added; when it ends the panels are read again. */
+/** The load of a peer just added; when it ends the panels and the explanations are read again. */
 function PeerLoad({ ticker, jobId }: { ticker: string; jobId: number }) {
   const { data: job } = useJob(jobId)
   const client = useQueryClient()
   const ended = job?.status === 'done' || job?.status === 'failed'
 
   useEffect(() => {
-    if (ended) client.invalidateQueries({ queryKey: ['panel-data', ticker] })
+    if (!ended) return
+    client.invalidateQueries({ queryKey: ['panel-data', ticker] })
+    client.invalidateQueries({ queryKey: ['explain', ticker] })
   }, [ended, ticker, client])
 
   if (!job || job.status === 'done') return null
