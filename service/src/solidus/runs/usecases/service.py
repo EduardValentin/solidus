@@ -69,7 +69,8 @@ class RunService:
             reasons.append(f"kind {kind} is not a kind of run; use one of {', '.join(self._kinds)}")
         reasons += self._company_refusals(company)
         if budget_usd is not None and not 0 < budget_usd <= limit:
-            reasons.append(f"budget_usd must be above 0 and at most {limit:g}, the limit set by RESEARCH_RUN_BUDGET_USD")
+            reasons.append(f"budget_usd must be above 0 and at most {limit:g}, "
+                           "the limit set by RESEARCH_RUN_BUDGET_USD")
         if kind in self._kinds:
             reasons += self._kinds[kind].refusals(company.upper(), request)
         return reasons

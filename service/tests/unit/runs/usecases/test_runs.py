@@ -1,18 +1,44 @@
+import threading
+import time
+from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 import pytest
 
-from fakes import FakeAgentDefinitions, InMemoryJobQueue, InMemoryRunStore, InMemoryStorage
-from solidus.kernel.facade import Company
-from solidus.runs.ports.facade import AgentDefinition, BadAgentDefinition, RunRefused, UnknownRun
-from solidus.runs.usecases.facade import RunPorts, RunService, SingleAgent
+from fakes import (
+    Call,
+    Fail,
+    FakeAgentDefinitions,
+    FakeAgentRunner,
+    InMemoryJobQueue,
+    InMemoryRunStore,
+    InMemoryStorage,
+    Say,
+    Spend,
+    WaitForCancel,
+)
+from solidus.jobs.usecases.facade import JobRunner
+from solidus.kernel.facade import Company, Job
+from solidus.runs.ports.facade import (
+    AgentDefinition,
+    AgentEvent,
+    AgentResult,
+    AgentTask,
+    BadAgentDefinition,
+    ModelUsage,
+    RunRefused,
+    UnknownRun,
+)
+from solidus.runs.usecases.facade import RunExecution, RunPorts, RunService, SingleAgent, TaskPorts
 
 NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
 COLLECTOR = AgentDefinition("data-collector", "Collects.", "You collect.", ("read_data",), "small", "low", False)
 WRITER = AgentDefinition("writer", "Writes.", "You write.", (), "large", "high", True)
 REQUEST = {"agent": "data-collector", "input": "Read revenue."}
+SMALL = ModelUsage("small-model", 10, 20, 30, 40)
+LARGE = ModelUsage("large-model", 1, 2, 3, 4)
 
 
 @dataclass
@@ -38,6 +64,15 @@ class World:
     def start(self, budget_usd: float | None = None, company: str = "ACME", **request) -> dict:
         return self.service.start_run(kind="single_agent", company=company, request={**REQUEST, **request},
                                       budget_usd=budget_usd)
+
+    def lane(self, runner) -> JobRunner:
+        execution = RunExecution(TaskPorts(self.runs, runner, self.definitions))
+        return JobRunner(self.jobs, ("agent_run",), {"agent_run": execution.execute}, execution.fail_interrupted)
+
+    def work(self, runner) -> Job:
+        """Works the next run, and answers with its job."""
+        assert self.lane(runner).work_next()
+        return self.jobs.get(self.runs.list(None, None, False, 1, 0)[0][0].job_id)
 
     def event_kinds(self, run_id: int) -> list[str]:
         return [event.kind for event in self.runs.events(run_id, 0, 100)[0]]
@@ -205,3 +240,173 @@ class TestCancelling:
 
         assert (cancelled["status"], cancelled["cancel_requested"]) == ("running", True)
         assert world.event_kinds(run_id) == []
+
+
+class Runner:
+    """Answers every task with what `play` returns."""
+
+    def __init__(self, play: Callable[..., AgentResult]) -> None:
+        self.run = play
+
+
+def wait_until(condition: Callable[[], bool]) -> None:
+    deadline = time.monotonic() + 5
+    while not condition():
+        assert time.monotonic() < deadline
+        time.sleep(0.001)
+
+
+class TestWorking:
+    def test_a_started_run_is_executed_and_keeps_its_result(self, world):
+        run_id = world.start(budget_usd=1.5, conversation="conversation-1")["id"]
+        runner = FakeAgentRunner(Say("Reading."), Call("read_data", "{}", "3 rows"), Spend(SMALL, 0.25), Say("Done."))
+
+        job = world.work(runner)
+
+        assert runner.tasks == [AgentTask(run_id, "agent", "data-collector", "You collect.", "Read revenue.",
+                                          ("read_data",), False, "small", "low", 1.5, "conversation-1")]
+        run = world.service.run(run_id=run_id)
+        assert (run["status"], run["status_label"], run["error"]) == ("completed", "done", None)
+        assert (run["result"], run["conversation"], run["estimated_usd"]) == ("Done.", "conversation-1", 0.25)
+        assert run["started_at"] is not None and run["finished_at"] is not None
+        assert (job.status, job.error) == ("done", None)
+        spent = {"usage": [{"model": "small-model", "input_tokens": 10, "output_tokens": 20, "cache_read_tokens": 30,
+                            "cache_write_tokens": 40}], "estimated_usd": 0.25}
+        events, _ = world.runs.events(run_id, 0, 100)
+        assert [(event.step, event.kind, event.payload) for event in events] == [
+            (None, "run_started", {}),
+            ("agent", "step_started", {"agent": "data-collector"}),
+            ("agent", "text", {"text": "Reading."}),
+            ("agent", "tool_call", {"tool": "read_data", "text": "{}"}),
+            ("agent", "tool_result", {"tool": "read_data", "text": "3 rows", "failed": False}),
+            ("agent", "usage", spent),
+            ("agent", "text", {"text": "Done."}),
+            ("agent", "step_finished", {"outcome": "completed", "error": None, "estimated_usd": 0.25}),
+            (None, "run_finished", {"outcome": "completed", "error": None}),
+        ]
+
+    def test_usage_is_summed_per_model(self, world):
+        def play(task, on_event, cancelled):
+            return AgentResult("", "completed", None, (SMALL, LARGE, SMALL), 0.5, None)
+
+        run_id = world.start()["id"]
+        world.work(Runner(play))
+
+        run = world.runs.get(run_id)
+        assert run.usage == (ModelUsage("small-model", 20, 40, 60, 80), LARGE)
+        assert run.estimated_usd == 0.5
+
+    def test_usage_is_stored_while_the_run_works(self, world):
+        seen = []
+
+        def play(task, on_event, cancelled):
+            on_event(AgentEvent("usage", usage=(SMALL,), estimated_usd=0.1))
+            on_event(AgentEvent("usage", usage=(SMALL, LARGE)))
+            run = world.runs.get(task.run_id)
+            seen.append((run.status, run.usage, run.estimated_usd))
+            return AgentResult("", "completed", None, (SMALL, LARGE), 0.3, None)
+
+        world.start()
+        world.work(Runner(play))
+
+        assert seen == [("running", (SMALL, LARGE), 0.1)]
+
+    def test_a_run_at_its_budget_ends_budget_reached(self, world):
+        run_id = world.start(budget_usd=0.5)["id"]
+
+        job = world.work(FakeAgentRunner(Spend(SMALL, 0.5), Say("Never said.")))
+
+        run = world.service.run(run_id=run_id)
+        assert (run["status"], run["status_label"], run["error"]) == ("budget_reached", "budget reached", None)
+        assert job.status == "done"
+
+    def test_a_finished_task_that_spent_the_budget_ends_budget_reached(self, world):
+        run_id = world.start(budget_usd=0.5)["id"]
+
+        world.work(Runner(lambda *_: AgentResult("Done.", "completed", None, (SMALL,), 0.6, None)))
+
+        run = world.runs.get(run_id)
+        assert (run.status, run.result) == ("budget_reached", "Done.")
+
+    def test_a_failed_run_carries_its_reason_and_fails_its_job(self, world):
+        run_id = world.start()["id"]
+
+        job = world.work(FakeAgentRunner(Spend(SMALL, 0.1), Fail("the limit of the subscription is reached")))
+
+        run = world.runs.get(run_id)
+        assert (run.status, run.error) == ("failed", "the limit of the subscription is reached")
+        assert (run.usage, run.estimated_usd) == ((SMALL,), 0.1)
+        assert (job.status, job.error) == ("failed", "the limit of the subscription is reached")
+
+    def test_a_runner_that_breaks_fails_the_run_and_its_job(self, world):
+        def play(*_):
+            raise RuntimeError("boom")
+
+        run_id = world.start()["id"]
+        job = world.work(Runner(play))
+
+        assert (world.runs.get(run_id).status, world.runs.get(run_id).error) == (
+            "failed", "internal error: RuntimeError: boom")
+        assert (job.status, job.error) == ("failed", "internal error: RuntimeError: boom")
+        assert world.event_kinds(run_id)[-1] == "run_finished"
+
+
+class TestStopping:
+    def test_cancelling_from_the_api_stops_the_run_in_the_worker(self, world):
+        run_id = world.start()["id"]
+        runner = FakeAgentRunner(Spend(SMALL, 0.1), WaitForCancel(), Say("Never said."))
+        worker = threading.Thread(target=world.lane(runner).work_next, daemon=True)
+        worker.start()
+        wait_until(lambda: "usage" in world.event_kinds(run_id))
+
+        world.service.cancel_run(run_id=run_id)
+        worker.join(timeout=5)
+
+        assert not worker.is_alive()
+        run = world.runs.get(run_id)
+        assert (run.status, run.error, run.estimated_usd) == ("cancelled", None, 0.1)
+        assert world.jobs.get(run.job_id).status == "done"
+        assert world.event_kinds(run_id).count("run_finished") == 1
+
+    def test_a_cancelled_queued_run_starts_no_agent(self, world):
+        run_id = world.start()["id"]
+        world.service.cancel_run(run_id=run_id)
+        runner = FakeAgentRunner(Say("Never said."))
+
+        job = world.work(runner)
+
+        assert (runner.tasks, job.status) == ([], "done")
+        assert (world.runs.get(run_id).status, world.event_kinds(run_id)) == ("cancelled", ["run_finished"])
+
+    def test_a_run_cancelled_as_it_is_claimed_starts_no_agent(self, world):
+        run_id = world.start()["id"]
+        world.runs.request_cancel(run_id)
+        runner = FakeAgentRunner(Say("Never said."))
+
+        job = world.work(runner)
+
+        assert (runner.tasks, job.status, world.runs.get(run_id).status) == ([], "done", "cancelled")
+
+    def test_an_interrupted_job_fails_its_run(self, world):
+        run_id, waiting_id = world.start()["id"], world.start()["id"]
+        world.jobs.claim(("agent_run",))
+        world.runs.start(run_id)
+
+        recovered = world.lane(FakeAgentRunner()).recover_interrupted()
+
+        assert recovered == 1
+        run = world.runs.get(run_id)
+        assert (run.status, run.error) == ("failed", "interrupted by a restart")
+        assert world.jobs.get(run.job_id).status == "failed"
+        assert world.event_kinds(run_id) == ["run_finished"]
+        assert world.runs.get(waiting_id).status == "queued"
+
+    def test_an_interrupted_job_leaves_other_jobs_and_ended_runs_alone(self, world):
+        run_id = world.start()["id"]
+        world.jobs.enqueue("load_company", "ACME", {})
+        world.jobs.claim(("agent_run",))
+        world.jobs.claim(("load_company",))
+        world.service.cancel_run(run_id=run_id)
+
+        assert world.lane(FakeAgentRunner()).recover_interrupted() == 2
+        assert (world.runs.get(run_id).status, world.event_kinds(run_id)) == ("cancelled", ["run_finished"])

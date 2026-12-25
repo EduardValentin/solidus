@@ -33,6 +33,21 @@ def test_a_job_left_running_is_failed_on_recovery():
     assert queue.get(queued.id).status == "queued"
 
 
+def test_recovery_hands_the_interrupted_jobs_on():
+    queue = InMemoryJobQueue()
+    load = queue.enqueue("load_company", "ACME", {})
+    run = queue.enqueue("agent_run", "ACME", {"run_id": 7})
+    queue.enqueue("load_company", "BETA", {})
+    queue.claim(["load_company"])
+    queue.claim(["agent_run"])
+    handed = []
+
+    JobRunner(queue, COLLECTION_KINDS, {}, on_interrupted=handed.extend).recover_interrupted()
+
+    assert handed == [queue.get(load.id), queue.get(run.id)]
+    assert {job.error for job in handed} == {"interrupted by a restart"}
+
+
 def test_the_next_job_is_worked_with_the_handler_of_its_kind():
     queue = InMemoryJobQueue()
     job = queue.enqueue("refresh_company", "ACME", {})
