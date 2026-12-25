@@ -10,6 +10,7 @@ from solidus.app.config import (
     api_host,
     base_path,
     ConfigError,
+    frontend_dir,
     refuse_a_billed_key,
     refuse_a_missing_credential,
     run_id_header,
@@ -70,6 +71,7 @@ def _serve_api() -> int:
     try:
         refuse_a_billed_key()
         path = base_path()
+        frontend = frontend_dir()
         # Reads every setting and opens no connection, so a bad one stops the start before the schema changes
         operations = build_operations()
         tool_endpoint = build_tool_endpoint(operations, build_run_scope(), run_id_header())
@@ -77,7 +79,7 @@ def _serve_api() -> int:
             logging.getLogger(__name__).info("applied %s", name)
     except (ConfigError, ValueError) as error:
         return _refuse(error)
-    app = build_app(operations, allowed_hosts(), tool_endpoint=tool_endpoint, base_path=path)
+    app = build_app(operations, allowed_hosts(), tool_endpoint=tool_endpoint, base_path=path, frontend_dir=frontend)
     uvicorn.run(app, host=api_host(), port=API_PORT)
     return 0
 

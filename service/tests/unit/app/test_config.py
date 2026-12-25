@@ -189,3 +189,20 @@ def test_the_agent_folders_have_defaults_and_are_read_from_the_environment(monke
     monkeypatch.setenv("RESEARCH_AGENTS_DIR", "/app/agents")
     monkeypatch.setenv("RESEARCH_AGENT_STATE_DIR", "/data/agent-state")
     assert (config.agents_dir(), config.agent_state_dir()) == (Path("/app/agents"), Path("/data/agent-state"))
+
+
+def test_no_frontend_is_served_by_default(monkeypatch):
+    monkeypatch.delenv("RESEARCH_FRONTEND_DIR", raising=False)
+    assert config.frontend_dir() is None
+
+
+def test_the_frontend_folder_is_read_from_the_environment(monkeypatch, tmp_path):
+    (tmp_path / "index.html").write_text("<!doctype html>")
+    monkeypatch.setenv("RESEARCH_FRONTEND_DIR", str(tmp_path))
+    assert config.frontend_dir() == tmp_path
+
+
+def test_a_frontend_folder_without_an_index_page_is_refused(monkeypatch, tmp_path):
+    monkeypatch.setenv("RESEARCH_FRONTEND_DIR", str(tmp_path))
+    with pytest.raises(config.ConfigError, match="make web-build or unset RESEARCH_FRONTEND_DIR"):
+        config.frontend_dir()
