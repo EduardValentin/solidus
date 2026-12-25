@@ -26,15 +26,23 @@ type Period = PanelData['periods'][number]
 type Props = { periods: Period[]; drawn: Drawn[]; stacked?: boolean }
 
 const AXIS_WIDTH = 46
+const PERIODS_THAT_FIT = 8
+const QUARTER_TICK_OVERHANG = 22
 const FIRST_SIZE = { width: 560, height: 270 }
 
 /** What a chart of any type passes to Recharts. */
 export const chartProps = ({ periods, drawn, stacked }: Props) => ({
   accessibilityLayer: false,
-  margin: { top: 24, right: 0, bottom: 0, left: 0 },
+  margin: { top: 24, right: tickOverhang(periods, drawn), bottom: 0, left: 0 },
   data: chartRows(periods, drawn),
   ...barSpacing(drawn, stacked),
 })
+
+/** Room beyond the last period for its year, which is wider than a narrow band; a right axis leaves room. */
+function tickOverhang(periods: Period[], drawn: Drawn[]) {
+  const crowded = periods.length > PERIODS_THAT_FIT && periods.some((each) => each.fiscal_quarter !== null)
+  return crowded && drawn.every((each) => each.side === 'left') ? QUARTER_TICK_OVERHANG : 0
+}
 
 export function PlotArea({ children }: { children: ReactNode }) {
   return (
