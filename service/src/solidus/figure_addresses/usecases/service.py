@@ -22,6 +22,13 @@ class FigureService:
         with self._sources_of_known_company(ticker) as sources:
             return _series_answer(resolve(sources, FigureAddress(ticker, source, name, period_type)))
 
+    def series(self, address: FigureAddress) -> FigureSeries | None:
+        try:
+            with self._sources_of_known_company(address.company) as sources:
+                return resolve(sources, address)
+        except UnknownFigure:
+            return None
+
     @contextmanager
     def _sources_of_known_company(self, ticker: str) -> Iterator[Sequence[FigureSource]]:
         with closing(self._storage.open_read_only()) as reader, reader.transaction():
