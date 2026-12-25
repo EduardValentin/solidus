@@ -4,6 +4,7 @@ from mcp import Client
 from starlette.testclient import TestClient
 
 from fakes import RecordingOperations, operations_with
+from solidus.collection.usecases.service import ContextOperations
 from solidus.interfaces.http.facade import build_app, TOOL_PATH
 from solidus.interfaces.mcp.facade import build_server, build_tool_endpoint
 
@@ -78,3 +79,14 @@ def test_a_tool_call_from_another_website_is_a_403(client, recorded):
     assert response.status_code == 403
     assert response.json() == {"error": "requests from other websites are not accepted"}
     assert recorded.calls == []
+
+
+def test_a_table_read_over_http_equals_the_route(collected_mini):
+    operations = operations_with(collection=ContextOperations(collected_mini))
+    app = build_app(operations, tool_endpoint=build_tool_endpoint(operations))
+    with TestClient(app, base_url="http://localhost") as served:
+        arguments = {"company": "MINI", "table": "income_statement"}
+        from_tool = rpc(served, "tools/call", {"name": "read_table", "arguments": arguments})
+        from_route = served.get("/api/companies/MINI/report-tables/income_statement")
+    assert from_route.status_code == 200
+    assert from_tool.json()["result"]["structuredContent"] == from_route.json()
