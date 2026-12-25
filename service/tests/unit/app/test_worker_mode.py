@@ -1,10 +1,15 @@
 import json
+import threading
+import time
 from pathlib import Path
 
 import pytest
 
+from fakes import InMemoryJobQueue
+from solidus.app import runtime
 from solidus.app.__main__ import main
 from solidus.app.config import PLACEHOLDER_USER_AGENT
+from solidus.interfaces.worker.facade import run_worker
 
 COMPOSE_FILE = Path(__file__).parents[4] / "compose.yaml"
 TOOL_FILE = COMPOSE_FILE.with_name(".mcp.json")
@@ -73,3 +78,57 @@ def test_compose_starts_one_worker_of_the_service_image():
 def test_the_tool_file_names_the_local_endpoint():
     servers = json.loads(TOOL_FILE.read_text())["mcpServers"]
     assert servers == {"research-data": {"type": "http", "url": "http://localhost:8321/mcp"}}
+
+
+@pytest.fixture
+def queue(monkeypatch) -> InMemoryJobQueue:
+    queue = InMemoryJobQueue()
+    monkeypatch.setenv("SR_SEC_USER_AGENT", "Research Bot research@example.org")
+    monkeypatch.setenv("RESEARCH_DATABASE_URL", "postgresql://nobody@localhost:1/nowhere")
+    monkeypatch.setattr(runtime, "build_job_queue", lambda: queue)
+    monkeypatch.setattr(runtime, "load_company", lambda context, job, note: None)
+    return queue
+
+
+def test_the_agent_lane_has_a_handler(queue, monkeypatch):
+    worked = []
+    monkeypatch.setattr(runtime.RunExecution, "execute", lambda execution, job, note: worked.append(job.kind))
+    queue.enqueue("agent_run", "ACME", {"run_id": 1})
+
+    _, agents = runtime.build_worker_lanes()
+
+    assert agents.work_next()
+    assert (worked, queue.get(1).status) == (["agent_run"], "done")
+
+
+def test_the_collection_lane_takes_no_agent_run(queue):
+    queue.enqueue("agent_run", "ACME", {"run_id": 1})
+
+    collection, _ = runtime.build_worker_lanes()
+
+    assert not collection.work_next()
+
+
+def test_a_load_job_is_worked_while_a_run_works(queue, monkeypatch):
+    working, release, stop = threading.Event(), threading.Event(), threading.Event()
+
+    def block(execution, job, note):
+        working.set()
+        release.wait(10)
+
+    monkeypatch.setattr(runtime.RunExecution, "execute", block)
+    lanes = runtime.build_worker_lanes()
+    queue.enqueue("agent_run", "ACME", {"run_id": 1})
+    worker = threading.Thread(target=run_worker, args=(lanes, stop))
+    worker.start()
+    try:
+        assert working.wait(5)
+        load = queue.enqueue("load_company", "ACME", {})
+        deadline = time.monotonic() + 5
+        while queue.get(load.id).status != "done" and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert (queue.get(load.id).status, queue.get(1).status) == ("done", "running")
+    finally:
+        release.set()
+        stop.set()
+        worker.join(5)

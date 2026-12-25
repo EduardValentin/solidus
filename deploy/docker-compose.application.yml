@@ -10,6 +10,9 @@ x-app: &app
     RESEARCH_API_HOST: 0.0.0.0
     RESEARCH_DOCUMENTS_DIR: /data/documents
     RESEARCH_SEC_CACHE_DIR: /data/sec
+    RESEARCH_TOOLS_URL: http://api:8321${APP_BASE_PATH}/mcp
+    # On the documents volume, so a conversation survives a deploy
+    RESEARCH_AGENT_STATE_DIR: /data/documents/.agent-state
   volumes:
     - ${SRV_ROOT:-/srv}/documents/investing-research:/data/documents
     - ${SRV_ROOT:-/srv}/sec-cache/investing-research:/data/sec
@@ -48,8 +51,8 @@ services:
     <<: *app
     container_name: investing-research-${DEPLOY_ENV}-worker
     command: ["worker"]
-    mem_limit: 400m
-    memswap_limit: 400m
+    mem_limit: 512m
+    memswap_limit: 512m
     depends_on:
       api:
         condition: service_healthy

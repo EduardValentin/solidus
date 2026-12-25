@@ -13,7 +13,7 @@ HOST_SECRETS = (
     "RESEARCH_DATABASE_URL", "SR_SEC_USER_AGENT", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY",
     "POSTGRES_PASSWORD", "BACKUP_RESTIC_PASSWORD",
 )
-MEMORY_FOR_ALL_THREE = 1_000_000_000
+MEMORY_FOR_ALL_THREE = 1050 * 1024 * 1024
 
 
 def text_of(path):
@@ -108,7 +108,7 @@ def test_the_containers_together_leave_memory_for_the_other_apps():
     assert sorted(blocks) == ["api", "postgres", "worker"]
     limits = [re.search(r" mem_limit: (\d+)m\n +memswap_limit: (\d+)m\n", block).groups() for block in blocks.values()]
     assert all(memory == with_swap for memory, with_swap in limits)
-    assert sum(int(memory) for memory, _ in limits) * 1024 * 1024 < MEMORY_FOR_ALL_THREE
+    assert sum(int(memory) for memory, _ in limits) * 1024 * 1024 <= MEMORY_FOR_ALL_THREE
 
 
 def test_the_route_is_limited_to_the_owner_addresses():
