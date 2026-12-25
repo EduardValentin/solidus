@@ -62,3 +62,8 @@ def test_instant_and_non_usd_facts_are_excluded():
 
 def test_a_fact_with_only_an_unlisted_axis_is_excluded():
     assert segment_figures([fact((("us-gaap:StatementClassOfStockAxis", "x"),)), fact(())], {}) == []
+
+
+def test_a_fact_on_the_sales_channel_axis_alone_is_kept():
+    [figure] = segment_figures([fact((("us-gaap:ContractWithCustomerSalesChannelAxis", "n:Online"),))], {})
+    assert figure.member_labels == ("n:Online",)
