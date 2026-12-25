@@ -46,6 +46,8 @@ ALLOWED = {
         "kernel", "figures", "collection.ports", "figure_addresses.ports", "companies.ports", "projections.ports",
         "projections.usecases",
     },
+    "runs.ports": {"kernel", "runs.ports"},
+    "agent_runtimes.definition_files": {"kernel", "runs.ports", "agent_runtimes.definition_files"},
     "interfaces.wire": {"kernel", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "interfaces.wire"},
     "interfaces.http": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "interfaces.wire", "interfaces.http"},
     "interfaces.mcp": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "interfaces.wire", "interfaces.mcp"},

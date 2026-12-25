@@ -1,0 +1,12 @@
+import inspect
+from typing import get_type_hints
+
+from solidus.interfaces.wire.operations import Operations
+
+TOOL_ONLY: frozenset[str] = frozenset()
+
+
+def tool_names() -> frozenset[str]:
+    protocols = [get_type_hints(area.fget)["return"] for area in vars(Operations).values() if isinstance(area, property)]
+    return TOOL_ONLY | {name for protocol in protocols for name, method in vars(protocol).items()
+                        if inspect.isfunction(method) and not name.startswith("_")}
