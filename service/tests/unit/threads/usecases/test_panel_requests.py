@@ -141,3 +141,31 @@ def test_a_scripted_reply_saves_a_panel_at_the_end_of_the_layout(world):
     after = world.layout()
     assert after[:-1] == before
     assert (after[-1]["id"], after[-1]["key"], after[-1]["level"]) == (saved["id"], "revenue_by_year", "trend")
+
+
+def test_a_scripted_reply_defines_a_kpi_records_a_value_and_saves_the_panel(world):
+    answers = world.reply(
+        tool("define_kpi", **STORES_KPI), tool("record_kpi_value", **STORES_VALUE),
+        tool("save_panel", ticker="NKE", panel=STORES_PANEL))
+
+    assert not [answer for _, answer in answers if "error" in answer]
+    assert len(world.runs.list("NKE", None, False, 10, 0)[0]) == 1
+    [value] = world.kpi_store.values("NKE", "direct_stores")
+    assert (value.value, value.origin, value.document) == (1045, "agent", STORES_DOCUMENT)
+    panel = world.layout()[-1]
+    assert panel["key"] == "direct_stores"
+    data = world.panels.panel_data(ticker="NKE", panel_id=panel["id"], period_type="FY", limit=5)
+    assert [point["value"] for point in data["series"][0]["points"]] == [1045]
+
+
+def test_a_value_that_fails_verification_stores_nothing_and_no_panel(world):
+    before = world.layout()
+
+    _, (_, answer) = world.reply(
+        tool("define_kpi", **STORES_KPI),
+        tool("record_kpi_value", **{**STORES_VALUE, "number_as_written": "2,000"}))
+
+    assert answer["reasons"]
+    assert world.kpi_store.definition("NKE", "direct_stores") is not None
+    assert world.kpi_store.values("NKE") == []
+    assert world.layout() == before
