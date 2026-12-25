@@ -9,8 +9,6 @@ from fastapi.testclient import TestClient
 from mcp import Client
 
 from fakes import FakeSecSource, InMemoryJobQueue, InMemoryStorage, RecordingOperations, operations_with
-from solidus.app.__main__ import main
-from solidus.app.config import PLACEHOLDER_USER_AGENT
 from solidus.sources.price.source import YahooPriceSource
 from solidus.sources.sec.fetch.source import HttpSecSource
 from solidus.interfaces.wire.descriptions import INSTRUCTIONS
@@ -311,28 +309,6 @@ def test_build_context_wires_the_real_adapters_from_the_environment(monkeypatch,
     assert isinstance(context.storage, PostgresStorage) and context.raw_tables is context.storage
     assert isinstance(context.sec, HttpSecSource) and isinstance(context.prices, YahooPriceSource)
     assert context.now().tzinfo is UTC
-
-
-def test_mcp_mode_refuses_to_start_without_a_real_user_agent(monkeypatch, capsys):
-    monkeypatch.setenv("SR_SEC_USER_AGENT", PLACEHOLDER_USER_AGENT)
-    assert main(["mcp"]) == 2
-    captured = capsys.readouterr()
-    assert captured.out == "" and "SR_SEC_USER_AGENT" in captured.err
-    assert len(captured.err.strip().splitlines()) == 1
-
-
-def test_mcp_mode_refuses_to_start_without_a_database_address(monkeypatch, capsys):
-    def served(*arguments, **options):
-        raise AssertionError("served without RESEARCH_DATABASE_URL")
-
-    monkeypatch.setattr("mcp.server.MCPServer.run", served)
-    monkeypatch.setenv("SR_SEC_USER_AGENT", "Research Bot research@example.org")
-    monkeypatch.delenv("RESEARCH_DATABASE_URL", raising=False)
-    assert main(["mcp"]) == 2
-    captured = capsys.readouterr()
-    assert captured.out == "" and "RESEARCH_DATABASE_URL" in captured.err
-    assert len(captured.err.strip().splitlines()) == 1
-
 
 
 @pytest.mark.anyio

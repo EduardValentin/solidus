@@ -355,16 +355,12 @@ def run_mode_and_report_loaded(mode, module):
     return finished.stdout.strip()
 
 
-def test_api_mode_does_not_load_the_mcp_sdk():
-    assert run_mode_and_report_loaded("api", "mcp") == "2 False"
+def test_api_mode_loads_the_tool_package():
+    assert run_mode_and_report_loaded("api", "solidus.interfaces.mcp") == "2 True"
 
 
 def test_api_mode_loads_fastapi():
     assert run_mode_and_report_loaded("api", "fastapi") == "2 True"
-
-
-def test_mcp_mode_does_not_load_fastapi():
-    assert run_mode_and_report_loaded("mcp", "fastapi") == "2 False"
 
 
 def test_api_mode_refuses_to_start_without_a_real_user_agent(monkeypatch, capsys):
