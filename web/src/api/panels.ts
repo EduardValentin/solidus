@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { request } from './client.ts'
@@ -71,13 +71,19 @@ export function useArrangeLayout(ticker: string) {
   })
 }
 
-/** Deletes one of the company's own panels; a template's panel would go from every page that follows it. */
+/** Reads again what a change to a template can change: the list, any template and the page of any company. */
+export const refreshTemplatesAndPages = (client: QueryClient) =>
+  Promise.all(
+    ['layout-templates', 'layout-template', 'layout'].map((key) => client.invalidateQueries({ queryKey: [key] })),
+  )
+
+/** Deletes one panel of the company's page. A template's panel goes from every page that follows the template. */
 export function useRemovePanel(ticker: string) {
   const client = useQueryClient()
   return useMutation({
     scope: saveScope(ticker),
     mutationFn: (panelId: number) =>
       request<Schemas['RemovedAnswer']>('DELETE', `/companies/${encodeURIComponent(ticker)}/panels/${panelId}`),
-    onSuccess: () => client.invalidateQueries({ queryKey: layoutKey(ticker) }),
+    onSuccess: () => refreshTemplatesAndPages(client),
   })
 }

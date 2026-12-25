@@ -11,12 +11,20 @@ import { linkStyle } from '../../../ui/linkStyle.ts'
 import { Notice } from '../../../ui/Notice.tsx'
 import { Spinner } from '../../../ui/Spinner.tsx'
 import { SaveAsTemplateDialog } from './SaveAsTemplateDialog.tsx'
+import { ScopeSelect, type Scope } from './ScopeSelect.tsx'
 import { TemplateChooser } from './TemplateChooser.tsx'
 
-type Props = { ticker: string; layout: Layout; unsaved: boolean; onChosen: (layout: Layout) => void }
+type Props = {
+  ticker: string
+  layout: Layout
+  scope: Scope
+  unsaved: boolean
+  onScope: (scope: Scope) => void
+  onChosen: (layout: Layout) => void
+}
 
 /** Which template the company's page follows. It stays in place while the arranging above it starts again. */
-export function LayoutTemplate({ ticker, layout, unsaved, onChosen }: Props) {
+export function LayoutTemplate({ ticker, layout, scope, unsaved, onScope, onChosen }: Props) {
   const templates = useLayoutTemplates()
   const { data: arrangement } = useLayoutTemplate(layout.template.id)
   const choice = useChooseTemplate(ticker)
@@ -45,8 +53,8 @@ export function LayoutTemplate({ ticker, layout, unsaved, onChosen }: Props) {
       <h2 id="layout-template" className="mt-0 mb-14">
         Layout template
       </h2>
-      {templates.data ? (
-        <div className="flex flex-wrap items-center gap-16">
+      <div className="flex flex-wrap items-center gap-16">
+        {templates.data && (
           <TemplateChooser
             layout={layout}
             templates={templates.data.templates}
@@ -55,8 +63,10 @@ export function LayoutTemplate({ ticker, layout, unsaved, onChosen }: Props) {
             choosing={choice.isPending ? choice.variables : undefined}
             onChoose={choose}
           />
-        </div>
-      ) : templates.error ? (
+        )}
+        <ScopeSelect scope={scope} unsaved={unsaved} onScope={onScope} />
+      </div>
+      {templates.data ? null : templates.error ? (
         <Notice role="alert" tone="concern">
           <p className="mb-8">The templates could not be read: {templates.error.message}</p>
           <Button onClick={() => templates.refetch()}>Try again</Button>

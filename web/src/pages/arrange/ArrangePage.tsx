@@ -8,6 +8,8 @@ import { Notice } from '../../ui/Notice.tsx'
 import { Spinner } from '../../ui/Spinner.tsx'
 import { Arranging } from './Arranging.tsx'
 import { LayoutTemplate } from './templates/LayoutTemplate.tsx'
+import type { Scope } from './templates/ScopeSelect.tsx'
+import { TemplateArranging } from './templates/TemplateArranging.tsx'
 
 export function ArrangePage() {
   const ticker = useParams().ticker!.toUpperCase()
@@ -15,7 +17,7 @@ export function ArrangePage() {
 }
 
 /** What is being arranged. A new number starts the draft again. */
-type Opening = { layout: Layout; number: number }
+type Opening = { layout: Layout; scope: Scope; number: number }
 
 function Arrange({ ticker }: { ticker: string }) {
   const layout = useLayout(ticker)
@@ -24,8 +26,9 @@ function Arrange({ ticker }: { ticker: string }) {
   // A layout kept from before may be older than what another device has saved.
   if (!opened && layout.isSuccess && layout.isFetchedAfterMount) open(layout.data)
 
-  function open(from: Layout) {
-    setOpened((before) => ({ layout: from, number: (before?.number ?? 0) + 1 }))
+  function open(from: Layout, scope: Scope = 'company') {
+    setUnsaved(false)
+    setOpened((before) => ({ layout: from, scope, number: (before?.number ?? 0) + 1 }))
   }
 
   return (
@@ -33,8 +36,24 @@ function Arrange({ ticker }: { ticker: string }) {
       <PageHeading title="Arrange panels" />
       {opened ? (
         <>
-          <Arranging key={opened.number} ticker={ticker} layout={opened.layout} onUnsaved={setUnsaved} />
-          <LayoutTemplate ticker={ticker} layout={opened.layout} unsaved={unsaved} onChosen={open} />
+          {opened.scope === 'template' ? (
+            <TemplateArranging
+              key={opened.number}
+              ticker={ticker}
+              templateId={opened.layout.template.id}
+              onUnsaved={setUnsaved}
+            />
+          ) : (
+            <Arranging key={opened.number} ticker={ticker} start={opened.layout} onUnsaved={setUnsaved} />
+          )}
+          <LayoutTemplate
+            ticker={ticker}
+            layout={opened.layout}
+            scope={opened.scope}
+            unsaved={unsaved}
+            onScope={(scope) => open(layout.data ?? opened.layout, scope)}
+            onChosen={open}
+          />
         </>
       ) : layout.error ? (
         <Notice role="alert" tone="concern" className="w-full">

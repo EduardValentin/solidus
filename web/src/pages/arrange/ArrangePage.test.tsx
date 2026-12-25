@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { LEVELS } from '../../panels/frame/levels.ts'
 import { openArrange } from './openArrange.tsx'
-import { layout } from './testing.ts'
+import { layout, standard } from './testing.ts'
 
 const button = (name: string) => screen.getByRole('button', { name })
 const ready = () => screen.findByRole('button', { name: 'Done' })
@@ -19,6 +19,11 @@ const chooseLevel = (name: string) =>
   fireEvent.change(screen.getByRole('slider'), {
     target: { value: String(LEVELS.findIndex((each) => each.name === name)) },
   })
+
+async function editTemplate() {
+  await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Apply to' }), 'The template')
+  await screen.findByRole('button', { name: /^Save for/ })
+}
 
 describe('ArrangePage', () => {
   it('opens with the first row selected', async () => {
@@ -214,6 +219,62 @@ describe('ArrangePage', () => {
       ['PUT', '/companies/NKE/layout', { order: [2, 1, 3], panels: [{ panel_id: 3, level: 'trend' }] }],
       ['DELETE', '/companies/NKE/panels/9', undefined],
     ])
+  })
+
+  it("saves a template's arrangement and says how many companies it reaches", async () => {
+    const { writes } = openArrange((method, url) =>
+      method === 'PUT' && url.endsWith('/layout-templates/1') ? standard() : undefined,
+    )
+    await editTemplate()
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull()
+
+    await userEvent.click(button('Move Returns up'))
+    await rename('Returns on capital')
+    chooseLevel('Glance')
+    await userEvent.click(button('Save for 3 companies'))
+
+    expect(await screen.findByTestId('company')).toHaveTextContent('?period=quarterly {"focus":"arrange"}')
+    expect(writes()).toEqual([
+      [
+        'PUT',
+        '/layout-templates/1',
+        { order: [1, 3, 2, 4], panels: [{ panel_id: 3, level: 'glance', title: 'Returns on capital' }] },
+      ],
+    ])
+  })
+
+  it("confirms before removing a template's panel", async () => {
+    const { client, writes } = openArrange()
+    client.setQueryData(['layout', 'DECK'], layout())
+    await editTemplate()
+
+    await userEvent.click(button('Move Balance'))
+    await userEvent.click(button('Delete'))
+    const dialog = screen.getByRole('dialog', { name: 'Delete Balance?' })
+    expect(dialog).toHaveTextContent('Standard and the pages of 3 companies lose this panel.')
+    await userEvent.click(button('Close'))
+    expect(button('Move Balance')).toBeVisible()
+
+    await userEvent.click(button('Delete'))
+    await userEvent.click(button('Delete the panel'))
+    expect(screen.queryByRole('button', { name: 'Move Balance' })).toBeNull()
+    expect(button('Move Returns')).toHaveFocus()
+    expect(writes()).toEqual([])
+    await userEvent.click(button('Save for 3 companies'))
+
+    expect(await screen.findByTestId('company')).toBeInTheDocument()
+    expect(writes()).toEqual([['DELETE', '/companies/NKE/panels/4', undefined]])
+    expect(client.getQueryState(['layout', 'DECK'])?.isInvalidated).toBe(true)
+  })
+
+  it('names one company in the singular', async () => {
+    openArrange((_method, url) =>
+      url.endsWith('/layout-templates/1') ? { ...standard(), companies: ['NKE'] } : undefined,
+    )
+    await editTemplate()
+
+    expect(button('Save for 1 company')).toBeVisible()
+    expect(screen.getByText('1 company uses Standard.')).toBeVisible()
   })
 
   it('says why the page of an unknown company cannot be arranged', async () => {

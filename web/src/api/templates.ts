@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { request } from './client.ts'
-import { namedPanels, type Panel } from './panels.ts'
+import { namedPanels, refreshTemplatesAndPages, type Panel } from './panels.ts'
 import type { components } from './schema'
 
 type Schemas = components['schemas']
@@ -10,12 +10,11 @@ export type TemplateList = Schemas['TemplateListAnswer']
 export type Template = Omit<Schemas['TemplateAnswer'], 'panels'> & { panels: Panel[] }
 export type TemplateSummary = TemplateList['templates'][number]
 
-const TEMPLATES = ['layout-templates']
 const templatePath = (id: number) => `/layout-templates/${id}`
 const companyPath = (ticker: string) => `/companies/${encodeURIComponent(ticker)}`
 
 export function useLayoutTemplates() {
-  return useQuery({ queryKey: TEMPLATES, queryFn: () => request<TemplateList>('GET', '/layout-templates') })
+  return useQuery({ queryKey: ['layout-templates'], queryFn: () => request<TemplateList>('GET', '/layout-templates') })
 }
 
 export function useLayoutTemplate(id: number) {
@@ -26,15 +25,11 @@ export function useLayoutTemplate(id: number) {
   })
 }
 
-/** A write to a template can change the list, any template and the page of any company. */
 function useTemplateWrite<Asked, Answer>(write: (asked: Asked) => Promise<Answer>) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: write,
-    onSuccess: () =>
-      Promise.all(
-        [TEMPLATES, ['layout-template'], ['layout']].map((queryKey) => client.invalidateQueries({ queryKey })),
-      ),
+    onSuccess: () => refreshTemplatesAndPages(client),
   })
 }
 

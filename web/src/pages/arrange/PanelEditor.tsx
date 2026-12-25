@@ -10,6 +10,8 @@ import type { DraftPanel } from './useArrangementDraft.ts'
 
 type Props = {
   panel: DraftPanel
+  /** What deleting the panel does. Without it the panel is hidden instead. */
+  removal?: string
   onRename: (title: string) => void
   onLevel: (level: Level) => void
   onHide: () => void
@@ -17,7 +19,7 @@ type Props = {
 }
 
 /** The selected panel's title, level of detail, and the way off the page. Give it the panel's id as its key. */
-export function PanelEditor({ panel, onRename, onLevel, onHide, onDelete }: Props) {
+export function PanelEditor({ panel, removal, onRename, onLevel, onHide, onDelete }: Props) {
   const [text, setText] = useState(panel.title)
   const [asking, setAsking] = useState(false)
 
@@ -38,7 +40,7 @@ export function PanelEditor({ panel, onRename, onLevel, onHide, onDelete }: Prop
           <TextField label="Title" value={text} onChange={(event) => setText(event.target.value)} />
           <Button type="submit">Rename</Button>
         </form>
-        {panel.own ? (
+        {removal ? (
           <Button onClick={() => setAsking(true)}>Delete</Button>
         ) : (
           <Button onClick={onHide}>Hide</Button>
@@ -48,9 +50,9 @@ export function PanelEditor({ panel, onRename, onLevel, onHide, onDelete }: Prop
         Detail
         <DetailSlider title={panel.title} level={panel.level} onLevel={onLevel} />
       </div>
-      {panel.own && (
+      {removal && (
         <Dialog open={asking} title={`Delete ${panel.title}?`} onClose={() => setAsking(false)}>
-          <p className="mb-14">This panel belongs to this company alone. It is deleted when you press Done.</p>
+          <p className="mb-14">{removal}</p>
           <Button className="mr-9" onClick={onDelete}>
             Delete the panel
           </Button>
