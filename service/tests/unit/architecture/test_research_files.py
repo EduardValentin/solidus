@@ -12,7 +12,7 @@ from solidus.collection.usecases.service import ContextOperations
 from solidus.agent_runtimes.definition_files.facade import DefinitionFiles
 from solidus.interfaces.wire.facade import tool_names
 from solidus.runs.ports.facade import AgentDefinition
-from solidus.research_items.usecases.facade import EXCLUDED_PHRASES
+from solidus.research_items.usecases.facade import EXCLUDED_PHRASES, SECTIONS, STANDARD_JUDGMENTS
 
 RETIRED_WITH_THE_GIT_FLOW = {"place_tables", "check_report", "update_index"}
 REPO = Path(__file__).parents[4]
@@ -58,6 +58,7 @@ MARKDOWN_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
 REFERENCE_MENTION = re.compile(r"\breferences/[\w.-]+\.md\b")
 FULL_PATH_MENTION = re.compile(r"\.agents/skills/[\w./-]+\.md\b")
 RETURNED_LINE_NAME = re.compile(r"`([A-Z][\w ]*:)`")
+BRIEF_ROW = re.compile(r"^\| `([^`]+)` \|", re.M)
 INCLUDE_TARGET = re.compile(r"^@include[ \t]+(\S+)", re.M)
 VERDICT_READERS = (VERDICT_SKILL / "SKILL.md", VERDICT_SKILL / "references" / "settling-assumptions.md")
 VERDICT_WRITERS = ("projection-analyst", "verdict-analyst")
@@ -278,6 +279,19 @@ def test_no_definition_names_what_the_git_flow_used():
     found = {relative(path): names for path in markdown_files(SERVICE_AGENTS)
              if (names := GIT_FLOW_NAME.findall(path.read_text()))}
     assert not found, f"names of the git-based flow or of a model: {found}"
+
+
+def briefed_keys(name: str) -> set[str]:
+    return set(BRIEF_ROW.findall((SERVICE_AGENTS / "shared" / name).read_text()))
+
+
+def test_every_section_key_but_the_verdict_has_a_brief():
+    wanted = {entry.key for entry in SECTIONS if entry.key != "verdict"} | {"calls/<quarter>"}
+    assert briefed_keys("section-briefs.md") == wanted
+
+
+def test_every_standard_judgment_has_a_brief():
+    assert briefed_keys("judgment-briefs.md") == {entry.key for entry in STANDARD_JUDGMENTS}
 
 
 def test_every_service_tool_an_agent_lists_exists(context_mini):
