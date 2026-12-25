@@ -86,6 +86,7 @@ async function answerFromTheMocks(page: Page, origin: string, { more = [], statu
   const mocks: Record<string, () => unknown> = {
     'GET /api/companies': () => [NIKE],
     'GET /api/companies/NKE': () => ({ ...NIKE, gaps: { line_items: [], breakdowns: [] }, waiting: [] }),
+    'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/NKE/layout': () => layout(level, more),
     'PUT /api/companies/NKE/layout': () => layout((level = 'all_data'), more),
     'GET /api/companies/NKE/panels/1/data?period_type=FY&limit=200': () => data('FY'),

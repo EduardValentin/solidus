@@ -104,3 +104,7 @@ function oneDecimal(value: number): string {
   const size = rounded === '0.0' && value !== 0 ? String(Number(Math.abs(value).toPrecision(1))) : rounded
   return signed(value, size)
 }
+
+export function day(moment: string): string {
+  return new Date(moment).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}

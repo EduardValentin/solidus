@@ -33,6 +33,8 @@ export function openCompany(answer: Answer = () => undefined, path = '/companies
     const own = answer(method, url)
     if (own !== undefined) return own
     if (url.endsWith('/api/companies/NKE')) return calm
+    if (url.includes('/api/runs?')) return { runs: [], more: 0 }
+    if (url.endsWith('/api/run-kinds')) return { kinds: [], budget_limit_usd: 50 }
     if (url.includes('/layout')) return { company: 'NKE', grid: { columns: 12 }, panels: PANELS, hidden: [], more: 0 }
     if (url.includes('/tables/peer_links')) return { table: 'peer_links', rows: [], row_count: 0, truncated: false }
     return panelData({ follows_period_switch: !url.includes('/panels/2/') })

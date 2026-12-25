@@ -1,6 +1,8 @@
 import type { CompanyStatus } from '../../api/companies.ts'
+import type { Run } from '../../api/runs.ts'
 import { Badge } from '../../ui/Badge.tsx'
 import { JobBadge } from '../../ui/JobBadge.tsx'
+import { CloseGapsAction } from './CloseGapsAction.tsx'
 
 const JOB_WORDS: Record<string, string> = {
   load_company: 'Loading',
@@ -9,7 +11,7 @@ const JOB_WORDS: Record<string, string> = {
 }
 
 /** What the owner should know before reading the panels; absent when there is nothing to say. */
-export function StatusBanner({ company }: { company: CompanyStatus }) {
+export function StatusBanner({ company, onStarted }: { company: CompanyStatus; onStarted: (run: Run) => void }) {
   const { warning, waiting, jobs, gaps } = company
   const missing = gapSentences(gaps)
   const sentences = [...missing, ...waiting]
@@ -18,27 +20,29 @@ export function StatusBanner({ company }: { company: CompanyStatus }) {
   return (
     <section
       aria-label="Status"
-      aria-live="polite"
       className="mb-16 rounded-panel border border-border bg-panel px-20 py-12 text-size-note max-tablet:px-14"
     >
-      {missing.length > 0 && (
-        <Badge tone="watch" symbol="△">
-          Gaps
-        </Badge>
-      )}
-      {warning && <p className="my-4 text-watch">{warning}</p>}
-      {sentences.map((sentence) => (
-        <p key={sentence} className="my-4 text-muted">
-          {sentence}
-        </p>
-      ))}
-      {/* Last, so that the progress stands next to the Refresh button under the banner. */}
-      {jobs.map((job) => (
-        <p key={job.id} className="my-4 flex flex-wrap items-center gap-6 text-muted">
-          <JobBadge job={job} />
-          {JOB_WORDS[job.kind] ?? job.kind}: {job.progress ?? 'waiting'}
-        </p>
-      ))}
+      <div aria-live="polite">
+        {missing.length > 0 && (
+          <Badge tone="watch" symbol="△">
+            Gaps
+          </Badge>
+        )}
+        {warning && <p className="my-4 text-watch">{warning}</p>}
+        {sentences.map((sentence) => (
+          <p key={sentence} className="my-4 text-muted">
+            {sentence}
+          </p>
+        ))}
+        {/* Last, so that the progress stands next to the buttons below. */}
+        {jobs.map((job) => (
+          <p key={job.id} className="my-4 flex flex-wrap items-center gap-6 text-muted">
+            <JobBadge job={job} />
+            {JOB_WORDS[job.kind] ?? job.kind}: {job.progress ?? 'waiting'}
+          </p>
+        ))}
+      </div>
+      <CloseGapsAction company={company} onStarted={onStarted} />
     </section>
   )
 }
