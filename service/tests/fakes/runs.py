@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -177,6 +178,8 @@ class Say:
 
 @dataclass(frozen=True)
 class Call:
+    """`answer` is the tool's canned result; a runner given `call_tool` takes the real one instead."""
+
     tool: str
     arguments: str = "{}"
     answer: str = "done"
@@ -212,10 +215,12 @@ class FakeAgentRunner:
     """Plays its script once for every task; an agent named in `scripts` plays its own."""
 
     def __init__(self, *script: AgentAction, scripts: Mapping[str, Sequence[AgentAction]] | None = None,
-                 run_scope: RunScopeOperations | None = None) -> None:
+                 run_scope: RunScopeOperations | None = None,
+                 call_tool: Callable[[AgentTask, str, dict], dict] | None = None) -> None:
         self.script = script
         self.scripts = dict(scripts or {})
         self.run_scope = run_scope
+        self.call_tool = call_tool
         self.tasks: list[AgentTask] = []
         self.offered: frozenset[str] = frozenset()
         self.carried: list[str] = []
@@ -260,9 +265,15 @@ class FakeAgentRunner:
     def _call(self, task: AgentTask, call: Call, on_event: Callable[[AgentEvent], None]) -> None:
         offered = call.tool in self.offered
         on_event(AgentEvent("tool_call", call.arguments, call.tool))
-        if offered:
-            self.carried.append(f"{task.run_id}:{task.step}")
-        on_event(AgentEvent("tool_result", call.answer if offered else "no such tool", call.tool, failed=not offered))
+        if not offered:
+            on_event(AgentEvent("tool_result", "no such tool", call.tool, failed=True))
+            return
+        self.carried.append(f"{task.run_id}:{task.step}")
+        text, failed = call.answer, False
+        if self.call_tool is not None:
+            answer = self.call_tool(task, call.tool, json.loads(call.arguments))
+            text, failed = json.dumps(answer), "error" in answer
+        on_event(AgentEvent("tool_result", text, call.tool, failed=failed))
 
     def _conversation(self, asked: str | None) -> str:
         with self._lock:

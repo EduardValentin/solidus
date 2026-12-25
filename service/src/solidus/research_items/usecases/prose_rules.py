@@ -2,6 +2,7 @@ import re
 from collections.abc import Iterator
 
 from solidus.research_items.ports.facade import Finding
+from solidus.research_items.usecases.panel_references import words_in_line
 
 EXCLUDED_PHRASES = ("position size", "sell trigger", "watch list", "buy zone", "margin of safety",
                     "conviction", "consensus", "reverse DCF", "probability", "price target",
@@ -46,7 +47,7 @@ def _excluded_findings(text: str) -> Iterator[Finding]:
 
 
 def _length_findings(lines: list[str], word_limit: int) -> Iterator[Finding]:
-    words_by_line = [len(line.split()) for line in lines]
+    words_by_line = [words_in_line(line) for line in lines]
     total = sum(words_by_line)
     if total <= word_limit:
         return

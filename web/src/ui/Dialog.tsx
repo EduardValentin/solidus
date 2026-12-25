@@ -15,6 +15,7 @@ type Props = {
 
 export function Dialog({ open, title, onClose, closeBesideTitle, wide = false, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const told = useRef(false)
   const titleId = useId()
 
   useEffect(() => {
@@ -22,15 +23,31 @@ export function Dialog({ open, title, onClose, closeBesideTitle, wide = false, c
     if (!open && dialog.current?.open) dialog.current.close()
   }, [open])
 
-  const close = () => dialog.current?.close()
+  // The browser sends the close event later, so the owner of `open` is told at once: it may open the dialog again.
+  function close() {
+    told.current = true
+    dialog.current?.close()
+    onClose()
+  }
+
+  function closed(byDialog: HTMLDialogElement) {
+    if (!told.current && !byDialog.open) onClose()
+    told.current = false
+  }
+
   const size = wide ? 'w-[min(var(--size-content),98%)] p-12' : 'w-[min(var(--size-popover),94%)] p-22'
 
   return (
     <dialog
       ref={dialog}
       aria-labelledby={titleId}
-      // React passes on the close event of a dialog opened inside this one.
-      onClose={(event) => event.target === event.currentTarget && onClose()}
+      // React passes on the cancel and close events of a dialog opened inside this one.
+      onCancel={(event) => {
+        if (event.target !== event.currentTarget) return
+        event.preventDefault()
+        close()
+      }}
+      onClose={(event) => event.target === event.currentTarget && closed(event.currentTarget)}
       className={`m-auto rounded-panel border border-border bg-panel text-text backdrop:bg-scrim ${size}`}
     >
       <div className="mb-14 flex items-center justify-between gap-12">

@@ -1,4 +1,5 @@
 from contextlib import closing
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -122,6 +123,44 @@ def refusals(ports, **changes):
     with pytest.raises(ItemRefused) as refused:
         save(ports, **changes)
     return refused.value.reasons
+
+
+HIDDEN_PANEL = 14
+
+
+def off_page(line, panel):
+    return f"line {line}: panel {panel} is not on MINI's page; list its panels with company_layout"
+
+
+def stands_alone(line):
+    return f"line {line}: a panel reference stands alone on its line, written [[panel:<id>]]"
+
+
+def test_a_reference_to_an_unknown_panel_is_refused(ports):
+    assert refusals(ports, body="It sells shoes.\n\n[[panel:999999]]\n[[panel:012]]") == (
+        off_page(3, "999999"), off_page(4, "012"))
+    assert ports.research.sections("MINI") == []
+
+
+@pytest.mark.parametrize("line", [
+    "See [[panel:12]].", "[[panel:12]] [[panel:12]]", "[[Panel:12]]", "[[panel:twelve]]", "- [[PANEL:12]]"])
+def test_a_reference_inside_a_sentence_is_refused(ports, line):
+    assert refusals(ports, body=f"It sells shoes.\n{line}") == (stands_alone(2),)
+
+
+def test_a_hidden_panel_may_be_referred_to(ports):
+    assert save(ports, body=f"It sells shoes.\n  [[panel:{HIDDEN_PANEL}]]  ")["status"] == "passed"
+
+
+def test_the_panels_are_asked_only_for_a_company_with_a_period_that_names_one(ports):
+    with closing(ports.storage.open()) as store, store.transaction():
+        store.upsert_company(Company("NEW", "0000000003", "New Corp", "1231"), ports.now())
+    asking = replace(ports, panels_of=lambda company: pytest.fail("asked for the panels"))
+
+    assert save(asking)["status"] == "passed"
+    with pytest.raises(ItemRefused) as refused:
+        save(asking, company="NEW", body="[[panel:1]]")
+    assert refused.value.reasons == ("NEW has no reported period yet; refresh it first",)
 
 
 def test_a_save_answers_with_the_item_and_the_latest_period(ports):

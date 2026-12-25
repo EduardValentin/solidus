@@ -8,13 +8,26 @@ from pathlib import Path
 
 import pytest
 
-from fakes import FakeAgentDefinitions, InMemoryJobQueue, InMemoryKpiStore, InMemoryRunStore, InMemoryStorage
+from fakes import (
+    FakeAgentDefinitions,
+    FakeSecSource,
+    InMemoryJobQueue,
+    InMemoryKpiStore,
+    InMemoryResearchStore,
+    InMemoryRunStore,
+    InMemoryStorage,
+)
+from fakes.panel_service import seeded_panels
 from solidus.app import runtime
 from solidus.app.__main__ import main
 from solidus.app.config import PLACEHOLDER_USER_AGENT
+from solidus.companies.usecases.facade import CompanyPorts
+from solidus.figure_addresses.usecases.facade import store_figure_sources
 from solidus.interfaces.worker.facade import run_worker
 from solidus.kernel.facade import Company, KpiDefinition, KpiValue, LineItemValue
 from solidus.kpis.usecases.facade import KpiPorts
+from solidus.research_items.usecases.facade import ResearchPorts
+from solidus.sources.sec.parse.facade import SecParser
 
 COMPOSE_FILE = Path(__file__).parents[4] / "compose.yaml"
 TOOL_FILE = COMPOSE_FILE.with_name(".mcp.json")
@@ -208,6 +221,34 @@ def test_a_waiting_kpi_comes_with_its_last_value():
     assert (definition.name, period.fiscal_quarter, last) == ("stores_opened", 2, LAST_VALUE)
 
 
+def run_plans(storage: InMemoryStorage) -> dict:
+    _, panels = seeded_panels()
+    research = ResearchPorts(InMemoryResearchStore(), storage, store_figure_sources, lambda: datetime.now(UTC),
+                             lambda company: ())
+    companies = CompanyPorts(FakeSecSource({}), SecParser(), storage, InMemoryJobQueue(), (), lambda: datetime.now(UTC))
+    return runtime.build_run_plans(FakeAgentDefinitions(), storage,
+                                   kpi_ports(storage), research, companies, panels)
+
+
+def test_the_research_and_judgment_kinds_are_known():
+    plans = run_plans(InMemoryStorage())
+
+    assert (plans["research"].default_budget_usd, plans["judgment"].default_budget_usd) == (25.0, 2.0)
+
+
+def test_a_judgment_on_an_unknown_company_adds_no_reason_of_its_own():
+    storage = InMemoryStorage()
+    with closing(storage.open()) as store:
+        store.register_company(Company("ACME", "0000000002", "ACME", "1231"))
+    judgment = run_plans(storage)["judgment"]
+
+    for company in ("ACME", "NONE", "not a ticker"):
+        assert judgment.refusals(company, {"target": "nonsense"}) == []
+    with closing(storage.open()) as store:
+        store.mark_loaded("ACME", datetime.now(UTC))
+    assert judgment.refusals("ACME", {"target": "nonsense"})
+
+
 def test_closing_gaps_passes_over_a_peer_that_is_not_loaded():
     storage = InMemoryStorage()
     with closing(storage.open()) as store:
@@ -218,7 +259,7 @@ def test_closing_gaps_passes_over_a_peer_that_is_not_loaded():
         for peer in ("BETA", "GAMA"):
             store.link_peer("ACME", peer)
 
-    plan = runtime.build_run_plans(FakeAgentDefinitions(), storage, kpi_ports(storage))["close_gaps"]
+    plan = run_plans(storage)["close_gaps"]
 
     assert [step.key for step in plan.steps({"company": "ACME"}, {})] == [
         "collect.ACME", "collect.BETA", "summary"]

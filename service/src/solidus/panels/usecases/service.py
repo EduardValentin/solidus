@@ -4,8 +4,8 @@ from dataclasses import asdict
 
 from solidus.collection.ports.facade import Storage, StoreReader
 from solidus.figure_addresses.ports.facade import FigureSource, UnknownFigure
-from solidus.kernel.facade import ticker_symbol
-from solidus.panels.ports.facade import PanelNotFound, PanelStore, StoredPanel
+from solidus.kernel.facade import calling_run, ticker_symbol
+from solidus.panels.ports.facade import PanelNotFound, PanelRefused, PanelStore, StoredPanel
 from solidus.panels.usecases.arranging import arrange
 from solidus.panels.usecases.layouts import laid_out, panel_answer
 from solidus.panels.usecases.panel_data import panel_data, TableData
@@ -65,6 +65,7 @@ class PanelService:
     def replace_panel(self, *, ticker: str, panel_id: int, panel: dict) -> dict:
         with self._reading(ticker) as (company, reader):
             stored = self._on_page(company, panel_id)
+            self._refuse_a_run_a_template_panel(company, stored)
             payload = {**panel, "key": stored.key}
             if stored.company is None:
                 described = described_template_panel(payload)
@@ -81,7 +82,7 @@ class PanelService:
     def remove_panel(self, *, ticker: str, panel_id: int) -> dict:
         company = self._loaded(ticker)
         if self._panels.panel(panel_id) is not None:
-            self._on_page(company, panel_id)
+            self._refuse_a_run_a_template_panel(company, self._on_page(company, panel_id))
             self._panels.delete_panel(panel_id)
         return {"panel_id": panel_id, "removed": True}
 
@@ -139,6 +140,13 @@ class PanelService:
         if stored.company != company and stored.template_id != self._panels.template_of(company).id:
             raise PanelNotFound(f"panel {panel_id} is not on {company}'s page")
         return stored
+
+    def _refuse_a_run_a_template_panel(self, company: str, stored: StoredPanel) -> None:
+        if calling_run.get() is None or stored.company is not None:
+            return
+        template = self._panels.template_of(company).name
+        raise PanelRefused([f"panel {stored.id} belongs to the layout template {template}; "
+                            f"a run changes only {company}'s own panels"])
 
 
 def _written(stored: StoredPanel) -> dict:
