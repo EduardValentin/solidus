@@ -3,6 +3,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from typing import get_args
 
+from solidus.figures.facade import TRACKING_STATUSES
 from solidus.kernel.facade import (
     FigureAddress,
     FigureSourceName,
@@ -16,6 +17,7 @@ NODE_KEYS = ("name", "label", "unit")
 OPTIONAL_NODE_KEYS = ("formula", "reported", "better", "base_value")
 ADDRESS_KEYS = ("source", "name", "period_type")
 ENTRY_KEYS = ("node", "fiscal_year", "value")
+MAXIMUM_LIMIT = 200
 REPORTED_SOURCES = tuple(source for source in get_args(FigureSourceName) if source != "projection")
 
 ValuesByYear = Mapping[str, Mapping[int, float]]
@@ -25,6 +27,17 @@ def case_problems(case: object) -> list[str]:
     if case in PROJECTION_CASES:
         return []
     return [f"{_shown(case)} is not a case; use one of {', '.join(PROJECTION_CASES)}"]
+
+
+def list_problems(case: object, status: object, limit: int, offset: int) -> list[str]:
+    problems = case_problems(case)
+    if status is not None and status not in TRACKING_STATUSES:
+        problems.append(f"{_shown(status)} is not a status; use one of {', '.join(TRACKING_STATUSES)}")
+    if not 1 <= limit <= MAXIMUM_LIMIT:
+        problems.append(f"limit must be from 1 to {MAXIMUM_LIMIT}")
+    if offset < 0:
+        problems.append("offset must be 0 or more")
+    return problems
 
 
 def base_year_problems(base_fiscal_year: object) -> list[str]:

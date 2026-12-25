@@ -39,6 +39,11 @@ def read_company(storage: Storage, ticker: str) -> ReportedCompany:
         return ReportedCompany(ticker, reader.price(ticker), annual, reader.splits(ticker), reader.filings(ticker))
 
 
+def company_names(storage: Storage) -> dict[str, str]:
+    with closing(storage.open_read_only()) as reader, reader.transaction():
+        return {known.company.ticker: known.company.name for known in reader.known_companies()}
+
+
 def require_loaded(storage: Storage, ticker: str) -> None:
     with closing(storage.open_read_only()) as reader, reader.transaction():
         _refuse_unloaded(reader, ticker)
