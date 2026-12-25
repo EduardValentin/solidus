@@ -1,23 +1,22 @@
 import { LineChart } from 'recharts'
 
 import { ChartPanel } from '../chart/ChartPanel.tsx'
-import { drawnSeries, shownAt } from '../chart/drawn.ts'
 import { lineMark } from '../chart/marks.ts'
 import { chartProps, PlotContents } from '../chart/Plot.tsx'
+import { useChart } from '../chart/useChart.ts'
 import type { PanelProps } from '../registry.ts'
 
-export function Line({ data, level }: PanelProps) {
-  const shown = shownAt(level, data)
+export function Line({ data, level, larger }: PanelProps) {
   const leftUnit = data.series.find((each) => each.missing === null)?.unit
-  const drawn = drawnSeries(shown.series, (each, index) => ({
+  const chart = useChart(data, (each, index) => ({
     shape: 'line',
     side: each.unit === leftUnit ? 'left' : 'right',
     mark: lineMark(index),
   }))
-  const plot = { periods: shown.periods, drawn }
+  const plot = { periods: chart.shown.periods, drawn: chart.drawn }
 
   return (
-    <ChartPanel data={data} shown={shown} level={level} drawn={drawn}>
+    <ChartPanel data={data} level={level} chart={chart} larger={larger}>
       <LineChart {...chartProps(plot)}>
         <PlotContents {...plot} />
       </LineChart>

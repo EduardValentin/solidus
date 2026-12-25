@@ -1,17 +1,20 @@
-import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { Level, Panel, PanelData } from '../../api/panels.ts'
 import { ExplainControl, type ExplainTarget } from '../../features/explanations/ExplainControl.tsx'
 import { descriptionOf, shownPeriodType } from '../../features/explanations/shownPeriodType.ts'
+import { rangeWords } from '../chart/chartRange.ts'
+import { Button } from '../../ui/Button.tsx'
 import { DetailSlider } from './DetailSlider.tsx'
 import { periodsAt } from './levels.ts'
-import { PanelBody, type BodyProps } from './PanelBody.tsx'
+import { drawsPlot, PanelBody, type BodyProps } from './PanelBody.tsx'
+import { hasPlot } from '../registry.ts'
 import { useLevelDrag } from './useLevelDrag.ts'
 
 const HERO =
   'relative isolate border-hero-edge bg-hero before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:bg-[radial-gradient(ellipse_at_10%_0%,var(--color-glow),transparent_70%)]'
 
-type Props = BodyProps & {
+type Props = Omit<BodyProps, 'larger'> & {
   ticker: string
   onLevel: (level: Level) => void
   saveError?: string | null
@@ -29,6 +32,14 @@ export function PanelFrame({ ticker, mark, controls, onLevel, saveError, hero = 
   const { frame, choose } = useTopKept(level, onLevel)
   const drag = useLevelDrag(level, choose)
   const pinned = level === 'all_data' ? 'sticky bottom-0 pb-[max(var(--space-6),env(safe-area-inset-bottom))]' : ''
+
+  const [isLarger, setIsLarger] = useState(false)
+  const opener = useRef<HTMLButtonElement>(null)
+
+  function closeLarger() {
+    setIsLarger(false)
+    opener.current?.focus()
+  }
 
   const room = compact
     ? 'max-tablet:px-10 max-tablet:pt-6 max-tablet:pb-2'
@@ -50,11 +61,23 @@ export function PanelFrame({ ticker, mark, controls, onLevel, saveError, hero = 
           </h3>
           {mark && <span className="text-size-caption text-muted">{mark}</span>}
         </div>
+        {drawsPlot(panel, level, data) && (
+          <Button
+            ref={opener}
+            variant="plain"
+            aria-haspopup="dialog"
+            className="px-4 text-size-note text-accent"
+            onClick={() => setIsLarger(true)}
+          >
+            <span aria-hidden="true">⤢</span>
+            Larger view
+          </Button>
+        )}
         {controls}
         <ExplainControl label={panel.title} target={explainTarget(ticker, panel, data)} />
       </div>
       <div className="flex flex-1 flex-col" {...drag}>
-        <PanelBody {...body} />
+        <PanelBody {...body} larger={isLarger ? { onClose: closeLarger } : undefined} />
       </div>
       {data?.gap && (
         <p className="mt-12 text-size-caption text-watch">
@@ -65,7 +88,7 @@ export function PanelFrame({ ticker, mark, controls, onLevel, saveError, hero = 
       <div
         className={`mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6 text-size-caption text-muted ${hero ? 'bg-hero' : 'bg-panel'} ${pinned}`}
       >
-        <span className={compact ? 'max-tablet:hidden' : ''}>{data && periodsWords(periodsAt(level, data.periods))}</span>
+        <span className={compact ? 'max-tablet:hidden' : ''}>{data && footerWords(panel.type, level, data)}</span>
         <DetailSlider title={panel.title} level={level} onLevel={choose} />
         {saveError && (
           <p role="alert" className="w-full text-concern">
@@ -105,7 +128,10 @@ function useTopKept(level: Level, onLevel: (level: Level) => void) {
   return { frame, choose }
 }
 
-function periodsWords(periods: PanelData['periods']) {
-  const labels = new Set([periods.at(0)?.label, periods.at(-1)?.label])
-  return [...labels].filter(Boolean).join(' – ')
+/** A chart names its range on a line of its own, so its footer says what one period is. */
+function footerWords(type: string, level: Level, data: PanelData) {
+  if (level !== 'glance' && hasPlot(type) && data.periods.length > 0) {
+    return shownPeriodType(data) === 'Q' ? 'Quarterly' : 'Annual'
+  }
+  return rangeWords(periodsAt(level, data.periods))
 }

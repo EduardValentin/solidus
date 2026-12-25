@@ -3,7 +3,7 @@ import { createElement } from 'react'
 import type { Level, Panel, PanelData } from '../../api/panels.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Spinner } from '../../ui/Spinner.tsx'
-import { componentFor } from '../registry.ts'
+import { componentFor, hasPlot, type PanelProps } from '../registry.ts'
 import { Glance } from './Glance.tsx'
 import { Headline } from './Headline.tsx'
 import { MissingSeries } from './MissingSeries.tsx'
@@ -18,9 +18,10 @@ export type BodyProps = {
   data: PanelData | undefined
   error: Error | null
   onRetry: () => void
+  larger?: PanelProps['larger']
 }
 
-export function PanelBody({ panel, level, data, error, onRetry }: BodyProps) {
+export function PanelBody({ panel, level, data, error, onRetry, larger }: BodyProps) {
   if (panel.broken !== null) return <NotAvailable reason={panel.broken} />
   if (!data) {
     if (!error) {
@@ -64,10 +65,18 @@ export function PanelBody({ panel, level, data, error, onRetry }: BodyProps) {
   return (
     <>
       {data.headline && <Headline title={panel.title} headline={data.headline} />}
-      {Drawing ? createElement(Drawing, { data, level, stacked: panel.stacked }) : <UnknownType type={panel.type} />}
+      {Drawing ? createElement(Drawing, { data, level, stacked: panel.stacked, larger }) : <UnknownType type={panel.type} />}
     </>
   )
 }
+
+/** Whether the body draws a plot, which can be seen larger. */
+export function drawsPlot(panel: Panel, level: Level, data: PanelData | undefined) {
+  if (level === 'glance' || !hasPlot(panel.type) || panel.broken !== null || !data) return false
+  return data.unavailable === null && !isEmpty(data) && !data.series.every(hasNoValue)
+}
+
+const hasNoValue = ({ points }: PanelData['series'][number]) => points.every((point) => point.value === null)
 
 function isEmpty({ periods, table, members, headline }: PanelData) {
   return periods.length === 0 && !table?.rows.length && !members?.length && !headline

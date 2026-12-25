@@ -54,6 +54,16 @@ export function years(count: number): PanelData['periods'] {
   })
 }
 
+/** The latest quarters up to the last one of fiscal 2026. */
+export function quarters(count: number): PanelData['periods'] {
+  return Array.from({ length: count }, (_, index) => {
+    const back = count - 1 - index
+    const year = 2026 - Math.floor(back / 4)
+    const quarter = 4 - (back % 4)
+    return { fiscal_year: year, fiscal_quarter: quarter, period_end: null, label: `FY${year} Q${quarter}` }
+  })
+}
+
 export function panelData(changes: Partial<PanelData> = {}): PanelData {
   return {
     panel_id: 7,

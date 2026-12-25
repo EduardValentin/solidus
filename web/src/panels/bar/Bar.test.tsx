@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
 import { renderWithClient } from '../../testing.tsx'
-import { marks, markLabels, periodTicks } from '../chart/testing.ts'
+import { marks, markLabels, periodTicks, valueAxes } from '../chart/testing.ts'
 import { absent, panelData, series, table as builtTable, years } from '../testing.ts'
 import { Bar } from './Bar.tsx'
 
@@ -22,10 +23,10 @@ describe('Bar', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
-  it('draws every period and the exact values at all data', () => {
+  it('draws the same range at all data, and the exact values of every period', () => {
     const { container } = render(<Bar data={data} level="all_data" stacked={false} />)
 
-    expect(marks(container, 'bar')).toHaveLength(14)
+    expect(marks(container, 'bar')).toHaveLength(10)
     expect(screen.getAllByRole('columnheader')[1]).toHaveTextContent('FY2026')
     expect(screen.getByRole('row', { name: /^Cash 7400000000 8600000000/ })).toBeInTheDocument()
   })
@@ -84,14 +85,45 @@ describe('Bar', () => {
     ])
     renderWithClient(<Bar data={{ ...data, series: [wholesale], table: rows }} level="all_data" stacked />)
 
-    expect(screen.getAllByRole('button').map((each) => each.textContent)).toEqual(['ⓘExplain Wholesale'])
+    expect(screen.getAllByRole('button').map((each) => each.textContent)).toEqual(['Wholesale ($B)', 'FY2022 – FY2026⌄', 'ⓘExplain Wholesale'])
+  })
+
+  it.each([false, true])('keeps the colour of a series when the first is off (stacked: %s)', async (stacked) => {
+    const { container } = render(<Bar data={data} level="trend" stacked={stacked} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cash ($B)' }))
+
+    expect(marks(container, 'bar').map((bar) => bar.getAttribute('fill'))).toEqual([
+      ...Array(4).fill('var(--color-series-two)'),
+      'var(--color-latest-two)',
+    ])
+  })
+
+  it('fits the labels to the series that are on', async () => {
+    const small = series([1, 2, 3, 4, 5, 6, 7].map((value) => value * 1e6), { key: 'small', label: 'Leases' })
+    const { container } = render(<Bar data={{ ...data, series: [cash, small] }} level="trend" stacked={false} />)
+    expect(screen.getByRole('button', { name: 'Leases ($B)' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cash ($B)' }))
+
+    expect(screen.getByRole('button', { name: 'Leases ($M)' })).toBeInTheDocument()
+    expect(markLabels(container)).toContain('7.0')
+  })
+
+  it('leaves the axis at zero when the range holds only zeros', () => {
+    const none = series([5, 5, 0, 0, 0, 0, 0], { key: 'debt', label: 'Debt' })
+    const { container } = render(<Bar data={{ ...data, series: [none] }} level="trend" stacked={false} />)
+
+    expect(marks(container, 'bar').map((bar) => bar.getAttribute('height'))).toEqual(Array(5).fill('0'))
+    expect(valueAxes(container)).toEqual(['left'])
+    expect(container.innerHTML).not.toMatch(/NaN|Infinity/)
   })
 
   it('stacks a negative amount below a visible zero line', () => {
     const repaid = series(billions(-1, -1, -1, -1, -1, -1, -1), { key: 'repaid', label: 'Repaid' })
     const { container } = render(<Bar data={{ ...data, series: [cash, repaid] }} level="trend" stacked />)
 
-    expect(screen.getByText('Repaid −$1.0B')).toBeInTheDocument()
+    expect(screen.getByText('Repaid ($B)')).toBeInTheDocument()
     const [first, , , , , below] = marks(container, 'bar')
     const bottom = Number(first.getAttribute('y')) + Number(first.getAttribute('height'))
     expect(Number(below.getAttribute('y'))).toBeCloseTo(bottom, 0)

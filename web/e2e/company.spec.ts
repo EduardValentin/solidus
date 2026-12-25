@@ -234,7 +234,7 @@ test('stays at the panel the address names while the page fills, until the owner
 
   const heading = page.getByRole('heading', { level: 1, name: 'NIKE, Inc.' })
   await expect(heading).toBeAttached()
-  await expect(page.getByText('FY2026', { exact: true })).not.toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Chart range FY2026' })).not.toHaveCount(0)
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   await expect(named).toBeInViewport()
   await expect(heading).not.toBeInViewport()
@@ -279,7 +279,7 @@ test('a tab is opened by its address, by back and by reload, and only its panels
 
   await page.goto('/companies/NKE#cash-debt')
   await expect(selected).toHaveText('Cash & debt')
-  await expect(page.getByRole('region', { name: 'cash-debt 2' }).getByText('FY2026', { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('region', { name: 'cash-debt 2' }).getByRole('button', { name: 'Chart range FY2026' })).toBeVisible()
   expect(new Set(askedPanels())).toEqual(new Set(['21', '22']))
 
   await page.getByRole('tab', { name: 'Sales mix' }).click()

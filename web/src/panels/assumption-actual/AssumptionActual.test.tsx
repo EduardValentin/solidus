@@ -30,10 +30,10 @@ describe('AssumptionActual', () => {
     expect(screen.getByRole('row', { name: 'Assumed 44.5 —' })).toBeInTheDocument()
   })
 
-  it('draws every period and the exact values at all data', () => {
+  it('draws the same range at all data, and the exact values of every period', () => {
     const { container } = render(<AssumptionActual data={data} level="all_data" stacked={false} />)
 
-    expect(marks(container, 'point')).toHaveLength(6)
+    expect(marks(container, 'point')).toHaveLength(4)
     expect(screen.getByRole('row', { name: 'Actual — 42.9 42.7 44.6 43.5 46 44.8' })).toBeInTheDocument()
     expect(screen.getAllByRole('table')).toHaveLength(1)
   })

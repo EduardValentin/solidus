@@ -1,5 +1,6 @@
 import asyncio
 import re
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -7,19 +8,31 @@ from mcp import Client
 
 from solidus.kernel.facade import TABLE_NAMES
 from fakes import operations_with, tool_server
-from fakes.tool_scopes import OWNERS_OWN, WRITES
+from fakes.tool_scopes import AN_AGENTS_OWN, OWNERS_OWN, WRITES
 from solidus.collection.usecases.service import ContextOperations
 from solidus.agent_runtimes.definition_files.facade import DefinitionFiles
 from solidus.interfaces.wire.facade import tool_names
-from solidus.research_items.usecases.facade import EXCLUDED_PHRASES
+from solidus.runs.ports.facade import AgentDefinition
+from solidus.research_items.usecases.facade import EXCLUDED_PHRASES, section_entry, SECTIONS, STANDARD_JUDGMENTS
 
 RETIRED_WITH_THE_GIT_FLOW = {"place_tables", "check_report", "update_index"}
 REPO = Path(__file__).parents[4]
 SKILLS = REPO / ".agents" / "skills"
 AGENTS = REPO / ".claude" / "agents"
 SERVICE_AGENTS = REPO / "service" / "agents"
-SERVICE_AGENT_NAMES = {"data-collector", "kpi-reader", "company-assistant"}
+SERVICE_AGENT_NAMES = {"data-collector", "kpi-reader", "company-assistant",
+                       "business-analyst", "competitor-analyst", "management-analyst", "call-analyst",
+                       "call-trend-analyst", "judgment-analyst",
+                       "prose-reviewer", "fact-checker"}
+REVIEWERS = ("prose-reviewer", "fact-checker")
 ASSISTANT_WRITING_TOOLS = frozenset({"start_run"})
+TOOL_LIMIT = 12
+MAY_LIST_MORE_THAN_TWELVE_TOOLS = frozenset({"company-assistant"})
+SERVICE_WEB_SEARCHERS = frozenset({"business-analyst", "management-analyst", "call-analyst"})
+BUILT_IN_OR_PREFIXED_TOOL = re.compile(r"[A-Z]|mcp__")
+GIT_FLOW_NAME = re.compile(
+    r"tickers/|\.raw/|\bplace_tables\b|\bcheck_report\b|\bsubjects?\b|\bgit\b|\bcommit(?:s|ted|ting)?\b"
+    r"|\bbranch(?:es|ed|ing)?\b|\b(?:claude|fable|opus|sonnet|haiku)\b", re.IGNORECASE)
 RESEARCH_SKILL = SKILLS / "stock-research"
 VERDICT_SKILL = SKILLS / "stock-verdict"
 SKILL_FOLDERS = (RESEARCH_SKILL, VERDICT_SKILL)
@@ -29,7 +42,7 @@ RESEARCH_AGENTS = {"data-collector", "business-analyst", "management-analyst", "
                    "call-analyst", "call-trend-analyst", "prose-reviewer", "fact-checker"}
 VERDICT_AGENTS = {"projection-analyst", "verdict-analyst", "prose-reviewer", "fact-checker"}
 AGENT_NAMES = RESEARCH_AGENTS | VERDICT_AGENTS
-CLAUDE_CODE_AGENTS = AGENT_NAMES - SERVICE_AGENT_NAMES
+CLAUDE_CODE_AGENTS = {"projection-analyst", "verdict-analyst"}
 NEW_AGENTS = VERDICT_AGENTS - RESEARCH_AGENTS
 VERDICT_PRINCIPLES = (
     "We focus on fundamentals, not on short-term events.",
@@ -38,8 +51,7 @@ VERDICT_PRINCIPLES = (
     "The management team is as important as the fundamentals. A good company with a bad management team is uninvestable.",
     "We make no assumptions from technicals or price. Assumptions and judgments rest on long-term fundamentals, "
     "management competence and business facts.")
-ALLOWED_BUILT_IN_TOOLS = {"Read", "Write", "Edit", "Grep", "Glob", "WebSearch"}
-WEB_SEARCHERS = {"business-analyst", "management-analyst", "competitor-analyst", "call-analyst"}
+ALLOWED_BUILT_IN_TOOLS = {"Read", "Write", "Edit", "Grep", "Glob"}
 REMOVED = ("scripts/stock-research", "THESIS.md", "swor.md", "valuation.md", "market-expectations", "run_phase",
            "skill-python", "financials.json", "verdict.json", "projections.json", "cross-call-themes",
            "business-and-moat", "upsert_ticker", "update_index.py", "worker-return-contract")
@@ -50,6 +62,11 @@ MARKDOWN_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
 REFERENCE_MENTION = re.compile(r"\breferences/[\w.-]+\.md\b")
 FULL_PATH_MENTION = re.compile(r"\.agents/skills/[\w./-]+\.md\b")
 RETURNED_LINE_NAME = re.compile(r"`([A-Z][\w ]*:)`")
+BRIEF_ROW = re.compile(r"^\| `([^`]+)` \|", re.M)
+WRITTEN_SECTIONS = re.compile(r"^Sections you write: (.+)$", re.M)
+INCLUDE_TARGET = re.compile(r"^@include[ \t]+(\S+)", re.M)
+BACKTICKED_SNAKE_CASE = re.compile(r"`([a-z]+(?:_[a-z]+)+)`")
+FIELD_NAMES_A_SKILL_MAY_QUOTE = frozenset({"status_label", "estimate_note", "follow_up_to"})
 VERDICT_READERS = (VERDICT_SKILL / "SKILL.md", VERDICT_SKILL / "references" / "settling-assumptions.md")
 VERDICT_WRITERS = ("projection-analyst", "verdict-analyst")
 
@@ -113,9 +130,8 @@ def dispatching_agents(directory) -> list[str]:
     return [path.name for path in agent_files(directory) if "Agent" in tools_of(path)]
 
 
-def web_searchers_outside_the_list(directory) -> list[str]:
-    return [path.name for path in agent_files(directory)
-            if "WebSearch" in tools_of(path) and path.stem not in WEB_SEARCHERS]
+def web_searchers(directory) -> list[str]:
+    return [path.name for path in agent_files(directory) if "WebSearch" in tools_of(path)]
 
 
 def web_fetchers(directory) -> list[str]:
@@ -165,6 +181,11 @@ def lines_read_but_not_returned(readers, agent_paths) -> list[str]:
     return sorted(name for name in read if not names_in(returned, name))
 
 
+def service_definitions() -> list[AgentDefinition]:
+    files = DefinitionFiles(SERVICE_AGENTS, tool_names())
+    return [files.get(name) for name in files.names()]
+
+
 def relative(path: Path) -> str:
     return str(path.relative_to(REPO))
 
@@ -190,14 +211,14 @@ def test_front_matter_reads_scalars_and_flat_lists(tmp_path):
 
 
 def test_every_skill_agent_and_reference_file_is_at_most_600_words():
-    too_long = {relative(path): words(path) for path in markdown_files(SKILLS, AGENTS, SERVICE_AGENTS) if words(path) > WORD_LIMIT}
+    too_long = {relative(path): words(path) for path in markdown_files(SKILLS, AGENTS) if words(path) > WORD_LIMIT}
     assert not too_long, f"files over {WORD_LIMIT} words: {too_long}"
 
 
-def test_the_ten_claude_code_agents_exist_and_are_named_after_their_files():
+def test_the_two_claude_code_agents_exist_and_are_named_after_their_files():
     present = {path.stem for path in agent_files()}
     problems = [f".claude/agents/{name}.md is missing" for name in sorted(CLAUDE_CODE_AGENTS - present)]
-    problems += [f"{relative(path)} is not one of the ten agents" for path in agent_files()
+    problems += [f"{relative(path)} is not one of the two agents" for path in agent_files()
                  if path.stem not in CLAUDE_CODE_AGENTS]
     for path in agent_files():
         fields = front_matter(path)
@@ -211,16 +232,95 @@ def test_the_ten_claude_code_agents_exist_and_are_named_after_their_files():
 
 
 def test_the_service_agents_are_the_fixed_list():
-    definitions = DefinitionFiles(SERVICE_AGENTS, tool_names())
-    assert set(definitions.names()) == SERVICE_AGENT_NAMES
-    for name in definitions.names():
-        definitions.get(name)
+    assert set(DefinitionFiles(SERVICE_AGENTS, tool_names()).names()) == SERVICE_AGENT_NAMES
+
+
+def test_every_include_names_a_shared_file_that_exists():
+    missing = [f"{relative(path)} includes {target}" for path in agent_files(SERVICE_AGENTS)
+               for target in INCLUDE_TARGET.findall(path.read_text())
+               if not (target.startswith("shared/") and (SERVICE_AGENTS / target).is_file())]
+    assert not missing, f"includes of no shared file: {missing}"
+
+
+def test_every_definition_is_read_by_the_reader_without_a_refusal():
+    assert [definition.name for definition in service_definitions()] == sorted(SERVICE_AGENT_NAMES)
 
 
 def test_the_assistant_writes_only_its_allowed_tools():
     tools = set(DefinitionFiles(SERVICE_AGENTS, tool_names()).get("company-assistant").tools)
     writing = tools & (set(WRITES) | OWNERS_OWN)
     assert writing <= ASSISTANT_WRITING_TOOLS, f"writing tools the assistant may not hold: {writing}"
+
+
+def test_a_reviewer_writes_nothing_but_its_findings():
+    files = DefinitionFiles(SERVICE_AGENTS, tool_names())
+    writing = {name: set(files.get(name).tools) & (set(WRITES) | OWNERS_OWN | AN_AGENTS_OWN) for name in REVIEWERS}
+    assert writing == dict.fromkeys(REVIEWERS, {"report_findings"})
+
+
+def test_every_file_under_service_agents_is_at_most_600_words():
+    too_long = {relative(path): words(path) for path in markdown_files(SERVICE_AGENTS) if words(path) > WORD_LIMIT}
+    assert not too_long, f"files over {WORD_LIMIT} words: {too_long}"
+
+
+def test_no_definition_lists_more_than_twelve_tools():
+    over = {definition.name: len(definition.tools) for definition in service_definitions()
+            if len(definition.tools) > TOOL_LIMIT and definition.name not in MAY_LIST_MORE_THAN_TWELVE_TOOLS}
+    assert not over, f"definitions with more than {TOOL_LIMIT} tools: {over}"
+
+
+def test_only_the_collector_lists_read_data():
+    others = [definition.name for definition in service_definitions()
+              if "read_data" in definition.tools and definition.name != "data-collector"]
+    assert not others, f"definitions that may not list read_data: {others}"
+
+
+def test_no_definition_lists_a_built_in_or_prefixed_tool():
+    listed = [f"{definition.name} lists {tool}" for definition in service_definitions()
+              for tool in definition.tools if BUILT_IN_OR_PREFIXED_TOOL.match(tool)]
+    assert not listed, f"tools that are not service tools: {listed}"
+
+
+def test_only_the_three_named_agents_search_the_web():
+    others = [definition.name for definition in service_definitions()
+              if definition.web_search and definition.name not in SERVICE_WEB_SEARCHERS]
+    assert not others, f"definitions that may not search the web: {others}"
+
+
+def test_no_definition_names_what_the_git_flow_used():
+    found = {relative(path): names for path in markdown_files(SERVICE_AGENTS)
+             if (names := GIT_FLOW_NAME.findall(path.read_text()))}
+    assert not found, f"names of the git-based flow or of a model: {found}"
+
+
+def briefed_keys(name: str) -> set[str]:
+    return set(BRIEF_ROW.findall((SERVICE_AGENTS / "shared" / name).read_text()))
+
+
+def test_every_section_key_but_the_verdict_has_a_brief():
+    wanted = {entry.key for entry in SECTIONS if entry.key != "verdict"} | {"calls/<quarter>"}
+    assert briefed_keys("section-briefs.md") == wanted
+
+
+def test_the_section_briefs_state_the_word_limits_of_the_catalogue():
+    limits = {entry.key: entry.word_limit for entry in SECTIONS if entry.key != "verdict"}
+    usual = Counter(limits.values()).most_common(1)[0][0]
+    others = {key: limit for key, limit in limits.items() if limit != usual}
+    others["calls/<quarter>"] = section_entry("calls/FY2026Q1").word_limit
+    text = (SERVICE_AGENTS / "shared" / "section-briefs.md").read_text()
+    assert f"at most {usual} words" in text
+    assert {key: int(limit) for limit, key in re.findall(r"(\d+) for `([^`]+)`", text)} == others
+
+
+def test_every_section_key_but_the_verdict_has_exactly_one_writer():
+    writers = Counter(key.strip() for path in agent_files(SERVICE_AGENTS)
+                      for keys in WRITTEN_SECTIONS.findall(path.read_text()) for key in keys.split(","))
+    wanted = {entry.key for entry in SECTIONS if entry.key != "verdict"} | {"calls/<quarter>"}
+    assert writers == dict.fromkeys(wanted, 1)
+
+
+def test_every_standard_judgment_has_a_brief():
+    assert briefed_keys("judgment-briefs.md") == {entry.key for entry in STANDARD_JUDGMENTS}
 
 
 def test_every_service_tool_an_agent_lists_exists(context_mini):
@@ -237,8 +337,8 @@ def test_no_agent_can_dispatch_another_agent():
     assert not dispatchers, f"agents that list the Agent tool: {dispatchers}"
 
 
-def test_only_the_named_agents_may_search_the_web():
-    searchers, fetchers = web_searchers_outside_the_list(AGENTS), web_fetchers(AGENTS)
+def test_no_claude_code_agent_may_search_or_fetch_the_web():
+    searchers, fetchers = web_searchers(AGENTS), web_fetchers(AGENTS)
     assert not searchers, f"agents that may not list WebSearch: {searchers}"
     assert not fetchers, f"agents that may not list WebFetch: {fetchers}"
 
@@ -276,19 +376,21 @@ def test_every_agent_a_reference_file_names_belongs_to_its_skill():
     assert not unknown, f"agents that do not exist: {unknown}"
 
 
-def test_every_agent_a_skill_dispatches_exists():
-    research, verdict = RESEARCH_SKILL / "SKILL.md", VERDICT_SKILL / "SKILL.md"
-    problems = []
-    for skill, allowed, required in ((research, RESEARCH_AGENTS, RESEARCH_AGENTS), (verdict, VERDICT_AGENTS, NEW_AGENTS)):
-        if not skill.exists():
-            problems.append(f"{relative(skill)} is missing")
-            continue
-        named = set(AGENT_LIKE_NAME.findall(skill.read_text()))
-        if required - named:
-            problems.append(f"{relative(skill)} does not name {sorted(required - named)}")
-        if named - allowed:
-            problems.append(f"{relative(skill)} names unknown {sorted(named - allowed)}")
-    assert not problems, "; ".join(problems)
+def test_every_agent_the_verdict_skill_dispatches_exists():
+    named = set(AGENT_LIKE_NAME.findall((VERDICT_SKILL / "SKILL.md").read_text()))
+    assert NEW_AGENTS <= named <= VERDICT_AGENTS, f"the verdict skill names {sorted(named)}"
+
+
+def test_the_research_skill_names_no_agent():
+    text = (RESEARCH_SKILL / "SKILL.md").read_text()
+    named = set(AGENT_LIKE_NAME.findall(text)) | {name for name in SERVICE_AGENT_NAMES if name in text}
+    assert not named, f"the research skill names agents: {sorted(named)}"
+
+
+def test_the_research_skill_names_only_tools_the_service_has(context_mini):
+    quoted = set(BACKTICKED_SNAKE_CASE.findall((RESEARCH_SKILL / "SKILL.md").read_text()))
+    unknown = quoted - service_tool_names(context_mini) - FIELD_NAMES_A_SKILL_MAY_QUOTE
+    assert not unknown, f"neither a served tool nor a known field: {sorted(unknown)}"
 
 
 def test_the_verdict_skill_opens_with_the_owners_principles():
@@ -395,10 +497,9 @@ def test_a_flow_style_list_cannot_hide_an_entry(tmp_path):
     assert len(disallowed_tools(tmp_path, OFFERED)) == 1
 
 
-def test_a_fifth_agent_with_web_search_is_reported(tmp_path):
+def test_web_search_is_reported_for_every_agent(tmp_path):
     write_agent(tmp_path, "fact-checker", "Read, WebSearch")
-    write_agent(tmp_path, "call-analyst", "Read, WebSearch")
-    assert web_searchers_outside_the_list(tmp_path) == ["fact-checker.md"]
+    assert web_searchers(tmp_path) == ["fact-checker.md"]
 
 
 def test_web_fetch_is_reported_for_every_agent(tmp_path):
@@ -407,10 +508,10 @@ def test_web_fetch_is_reported_for_every_agent(tmp_path):
 
 
 def test_a_correct_agent_file_passes_all_three_guards(tmp_path):
-    write_agent(tmp_path, "call-analyst", "Read, Write, Edit, Grep, Glob, WebSearch, mcp__research-data__read_data")
+    write_agent(tmp_path, "call-analyst", "Read, Write, Edit, Grep, Glob, mcp__research-data__read_data")
     assert disallowed_tools(tmp_path, OFFERED) == []
     assert dispatching_agents(tmp_path) == []
-    assert web_searchers_outside_the_list(tmp_path) == []
+    assert web_searchers(tmp_path) == []
     assert web_fetchers(tmp_path) == []
 
 
@@ -423,6 +524,33 @@ def test_the_collector_names_no_subject_file_or_git_step():
     assert set(definition.tools) == {"read_statement_as_filed", "propose_mapping", "declare_not_reported",
                                      "propose_breakdown", "declare_no_breakdown", "read_data", "list_figures"}
     assert (definition.tier, definition.effort, definition.web_search) == ("small", "low", False)
+
+
+READS_AND_SAVES_SECTIONS = ("read_research", "read_research_item", "save_section", "list_figures", "resolve_figure",
+                            "read_table", "list_documents", "search_documents", "read_document")
+WEB_WRITER = (*READS_AND_SAVES_SECTIONS, "record_text_figure", "save_web_document", "explain_figure")
+
+
+@pytest.mark.parametrize(("name", "tools", "tier", "effort", "web_search"), [
+    ("business-analyst", WEB_WRITER, "medium", "medium", True),
+    ("management-analyst", WEB_WRITER, "medium", "medium", True),
+    ("call-analyst", WEB_WRITER, "medium", "medium", True),
+    ("competitor-analyst", (*READS_AND_SAVES_SECTIONS, "search_companies", "add_peer", "explain_figure"),
+     "medium", "medium", False),
+    ("call-trend-analyst", (*READS_AND_SAVES_SECTIONS, "record_text_figure", "explain_figure"),
+     "medium", "medium", False),
+    ("judgment-analyst", ("read_research", "read_research_item", "save_judgment", "confirm_judgment", "list_figures",
+                          "resolve_figure", "read_table", "read_statement_as_filed", "explain_figure",
+                          "search_documents", "read_document"), "large", "high", False),
+    ("prose-reviewer", ("read_research", "read_research_item", "report_findings"), "medium", "medium", False),
+    ("fact-checker", ("read_research", "read_research_item", "list_figures", "resolve_figure", "read_table",
+                      "read_statement_as_filed", "list_documents", "search_documents", "read_document",
+                      "report_findings"), "medium", "medium", False),
+])
+def test_a_research_agent_has_exactly_its_tools_tier_effort_and_web_search(name, tools, tier, effort, web_search):
+    definition = DefinitionFiles(SERVICE_AGENTS, tool_names()).get(name)
+    assert sorted(definition.tools) == sorted(tools)
+    assert (definition.tier, definition.effort, definition.web_search) == (tier, effort, web_search)
 
 
 def test_the_kpi_reader_has_only_its_five_tools_on_the_small_tier():

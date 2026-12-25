@@ -12,9 +12,9 @@ from solidus.research_items.usecases.facade import (
 EXPECTED_SECTIONS = [
     ("verdict", "Verdict", 900, "annual_report"),
     ("explain_simply", "The business in simple words", 200, "annual_report"),
+    ("competitive_position", "What protects the business (moat)", 300, "annual_report"),
     ("business", "Business", 300, "annual_report"),
     ("customers", "Customers", 300, "annual_report"),
-    ("competitive_position", "Competitive position", 300, "annual_report"),
     ("competitors", "Competitors", 300, "annual_report"),
     ("strategy", "Strategy", 300, "annual_report"),
     ("risks", "Risks", 300, "annual_report"),

@@ -140,13 +140,14 @@ describe('the tabs of the company page', () => {
 
   it('marks a panel that stays annual among quarters', async () => {
     open()
-    const roic = await region('Return on invested capital')
-    expect(within(roic).queryByText('Annual')).toBeNull()
+    await region('Return on invested capital')
+    const titleRow = (name: string) => within(screen.getByRole('heading', { level: 3, name }).parentElement!)
+    expect(titleRow('Return on invested capital').queryByText('Annual')).toBeNull()
 
     await userEvent.click(screen.getByRole('radio', { name: 'Quarterly' }))
 
-    expect(within(roic).getByText('Annual')).toBeInTheDocument()
-    expect(within(await region('Revenue')).queryByText('Annual')).toBeNull()
+    expect(titleRow('Return on invested capital').getByText('Annual')).toBeInTheDocument()
+    expect(titleRow('Revenue').queryByText('Annual')).toBeNull()
   })
 
   it('moves to a statement and is ready for the next choice', async () => {
