@@ -21,6 +21,11 @@ ALLOWED = {
     "jobs.usecases": {"kernel", "jobs.ports", "jobs.usecases"},
     "figure_addresses.ports": {"kernel", "figure_addresses.ports"},
     "figure_addresses.usecases": {"kernel", "collection.ports", "figure_addresses.ports", "figure_addresses.usecases"},
+    "explanations.ports": {"kernel", "explanations.ports"},
+    "explanations.usecases": {
+        "kernel", "figures", "collection.ports", "figure_addresses.ports", "figure_addresses.usecases",
+        "explanations.ports", "explanations.usecases",
+    },
     "companies.ports": {"kernel", "companies.ports"},
     "companies.usecases": {"kernel", "companies.ports", "collection.ports", "jobs.ports", "companies.usecases"},
     "collection.usecases": {
