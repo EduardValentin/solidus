@@ -27,8 +27,9 @@ class ConversationSpend:
         self._directory = directory
 
     def take(self, conversation: str) -> Spent:
-        """The totals kept for a conversation about to be continued, which are then forgotten: a session that does not
-        end normally restores none, so what the next one reports is all its own."""
+        """The totals kept for a conversation about to be continued, which are then forgotten. It is assumed, not
+        proven, that a session which does not end normally restores none; should it restore them, the next task counts
+        that spend twice, never too little."""
         kept = self._kept(conversation)
         self._path(conversation).unlink(missing_ok=True)
         return kept

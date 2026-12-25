@@ -36,12 +36,21 @@ class World:
             store.mark_loaded("ACME", datetime.now(UTC))
 
     def work(self, runner) -> dict:
-        service = RunService(RunPorts(self.runs, self.storage, self.jobs, (self.plan,), 50, "subscription"))
-        run_id = service.start_run(kind="close_gaps", company="ACME", request={}, budget_usd=None)["id"]
+        run_id = self._service().start_run(kind="close_gaps", company="ACME", request={}, budget_usd=None)["id"]
+        return self._worked(run_id, runner)
+
+    def carry_on(self, run_id: int, runner) -> dict:
+        self._service().continue_run(run_id=run_id, budget_usd=None)
+        return self._worked(run_id, runner)
+
+    def _service(self) -> RunService:
+        return RunService(RunPorts(self.runs, self.storage, self.jobs, (self.plan,), 50, "subscription"))
+
+    def _worked(self, run_id: int, runner) -> dict:
         engine = RunEngine(EnginePorts(self.runs, runner, FakeAgentDefinitions(COLLECTOR), 1),
                            {self.plan.kind: self.plan})
         JobRunner(self.jobs, ("agent_run",), {"agent_run": engine.execute}, engine.fail_interrupted).work_next()
-        return {**service.run(run_id=run_id), "steps": self.runs.steps(run_id)}
+        return {**self._service().run(run_id=run_id), "steps": self.runs.steps(run_id)}
 
 
 class Collector(FakeAgentRunner):
@@ -114,5 +123,19 @@ def test_no_gap_anywhere_starts_no_agent():
     run = world.work(runner)
 
     assert runner.tasks == []
-    assert (run["status"], run["estimated_usd"], run["result"]) == ("completed", 0, "No gap to close.")
+    assert (run["status"], run["estimated_usd"], run["result"]) == ("completed", 0, "No gap is left.")
     assert [(step.key, step.agent) for step in run["steps"]] == [("summary", None)]
+
+
+def test_a_continued_run_whose_failed_collector_left_no_gap_says_none_is_left():
+    world = World({"ACME": {"line_items": [], "breakdowns": ["segments"]}})
+
+    class ClosesThenFails(FakeAgentRunner):
+        def run(self, task, on_event, cancelled) -> AgentResult:
+            world.gaps.clear()
+            return AgentResult("", "failed", "broke", (), 0.0, None)
+
+    failed = world.work(ClosesThenFails())
+    continued = world.carry_on(failed["id"], FakeAgentRunner())
+
+    assert (failed["status"], continued["status"], continued["result"]) == ("failed", "completed", "No gap is left.")

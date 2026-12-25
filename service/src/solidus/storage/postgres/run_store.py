@@ -50,6 +50,7 @@ START_STEP = ("UPDATE run_step SET status = 'running', attempts = attempts + 1, 
               "WHERE run_id = %s AND key = %s")
 FINISH_STEP = ("UPDATE run_step SET status = %s, outcome = %s, error = %s, text = %s, conversation = %s, "
                "usage = %s, estimated_usd = %s, finished_at = now() WHERE run_id = %s AND key = %s")
+SET_STEP_USAGE = "UPDATE run_step SET usage = %s, estimated_usd = %s WHERE run_id = %s AND key = %s"
 SET_FINDINGS = "UPDATE run_step SET findings = %s, reported = true WHERE run_id = %s AND key = %s"
 STEPS_OF_RUN = "SELECT * FROM run_step WHERE run_id = %s ORDER BY position, key"
 FAIL_RUNNING_STEPS = ("UPDATE run_step SET status = 'failed', error = %s, finished_at = now() "
@@ -165,6 +166,9 @@ class PostgresRunStore:
         self._execute(FINISH_STEP, (finished.status, finished.outcome, finished.error, finished.text,
                                     finished.conversation, _usage_json(finished.usage), finished.estimated_usd,
                                     run_id, key))
+
+    def set_step_usage(self, run_id: int, key: str, usage: Sequence[ModelUsage], estimated_usd: float) -> None:
+        self._execute(SET_STEP_USAGE, (_usage_json(usage), estimated_usd, run_id, key))
 
     def set_findings(self, run_id: int, key: str, findings: Sequence[str]) -> None:
         self._execute(SET_FINDINGS, (Jsonb(list(findings)), run_id, key))

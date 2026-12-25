@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 
@@ -5,7 +6,7 @@ from solidus.run_plans.engine.agent_tasks import run_agent_task, TaskRequest
 from solidus.run_plans.engine.engine_ports import EnginePorts
 from solidus.run_plans.engine.spend import RunSpend, summed
 from solidus.run_plans.ports.facade import AgentStep, ServiceStep, Step
-from solidus.runs.ports.facade import Outcome, Run, RunStep
+from solidus.runs.ports.facade import ModelUsage, Outcome, Run, RunStep
 from solidus.runs.usecases.facade import require_run
 
 
@@ -31,11 +32,12 @@ class StepWork:
         self._spend = spend
 
     def work(self, step: Step) -> None:
-        ended = self._ask_agent(step) if isinstance(step, AgentStep) else self._act(step)
-        [stored] = [each for each in self._runs.steps(self._run.id) if each.key == step.key]
+        earlier = self._stored(step.key)
+        ended = self._ask_agent(step, earlier) if isinstance(step, AgentStep) else self._act(step)
+        stored = self._stored(step.key)
         if isinstance(step, AgentStep) and step.must_report and ended.outcome == "completed" and not stored.reported:
             ended = replace(ended, outcome="failed", error=ended_unreported(step.key))
-        usage, estimated_usd = self._spend.of(step.key)
+        usage, estimated_usd = _with(earlier, *self._spend.of(step.key))
         self._runs.finish_step(self._run.id, step.key, replace(
             stored,
             status="done" if ended.outcome == "completed" else "failed",
@@ -43,15 +45,23 @@ class StepWork:
             error=ended.error,
             text=ended.text or None,
             conversation=ended.conversation,
-            usage=summed([*stored.usage, *usage]),
-            estimated_usd=stored.estimated_usd + estimated_usd,
+            usage=usage,
+            estimated_usd=estimated_usd,
         ))
 
-    def _ask_agent(self, step: AgentStep) -> Ended:
+    def _stored(self, key: str) -> RunStep:
+        [stored] = [each for each in self._runs.steps(self._run.id) if each.key == key]
+        return stored
+
+    def _report(self, earlier: RunStep, usage: Sequence[ModelUsage], estimated_usd: float) -> None:
+        self._spend.report(earlier.key, usage, estimated_usd)
+        self._runs.set_step_usage(self._run.id, earlier.key, *_with(earlier, usage, estimated_usd))
+
+    def _ask_agent(self, step: AgentStep, earlier: RunStep) -> Ended:
         request = TaskRequest(self._run, step.key, step.agent, step.input, step.conversation, self._spend.left_usd,
                               step.label or step.key)
         try:
-            result = run_agent_task(self._ports, request, self._must_stop, partial(self._spend.report, step.key))
+            result = run_agent_task(self._ports, request, self._must_stop, partial(self._report, earlier))
         except Exception as error:
             failure = Ended("failed", f"internal error: {type(error).__name__}: {error}")
             self._add_finished_event(step.key, failure)
@@ -78,3 +88,8 @@ class StepWork:
     def _add_finished_event(self, key: str, ended: Ended) -> None:
         self._runs.add_event(self._run.id, key, "step_finished", {
             "outcome": ended.outcome, "error": ended.error, "estimated_usd": self._spend.of(key)[1]})
+
+
+def _with(earlier: RunStep, usage: Sequence[ModelUsage], estimated_usd: float) -> tuple[tuple[ModelUsage, ...], float]:
+    """The step's use with that of its earlier attempts."""
+    return summed([*earlier.usage, *usage]), earlier.estimated_usd + estimated_usd

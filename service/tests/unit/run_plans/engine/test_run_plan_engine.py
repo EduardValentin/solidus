@@ -401,7 +401,7 @@ class TestStopping:
 
     def test_usage_of_working_steps_shows_in_the_runs_total(self, world):
         seen = []
-        reported = threading.Barrier(2, action=lambda: seen.append(world.runs.get(1)))
+        reported = threading.Barrier(2, action=lambda: seen.extend([world.runs.get(1), world.runs.steps(1)]))
 
         def play(task, on_event, cancelled):
             used = (SMALL,) if task.agent == "writer" else (LARGE, SMALL)
@@ -417,6 +417,8 @@ class TestStopping:
 
         both = {ModelUsage("small-model", 20, 40, 60, 80), LARGE}
         assert (seen[0].status, set(seen[0].usage), seen[0].estimated_usd) == ("running", both, 0.5)
+        assert {step.key: (step.status, step.estimated_usd, len(step.usage)) for step in seen[1]} == {
+            "write": ("running", 0.25, 1), "read": ("running", 0.25, 2)}
         assert (set(run.usage), run.estimated_usd) == (both, 1.0)
 
 

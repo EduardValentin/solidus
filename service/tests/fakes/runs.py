@@ -114,6 +114,9 @@ class InMemoryRunStore:
             conversation=finished.conversation, usage=finished.usage, estimated_usd=finished.estimated_usd,
             finished_at=datetime.now(UTC)))
 
+    def set_step_usage(self, run_id: int, key: str, usage: Sequence[ModelUsage], estimated_usd: float) -> None:
+        self._change_step(run_id, key, lambda step: replace(step, usage=tuple(usage), estimated_usd=estimated_usd))
+
     def set_findings(self, run_id: int, key: str, findings: Sequence[str]) -> None:
         self._change_step(run_id, key, lambda step: replace(step, findings=tuple(findings), reported=True))
 

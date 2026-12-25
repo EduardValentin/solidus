@@ -101,6 +101,9 @@ class RunStore(Protocol):
     def finish_step(self, run_id: int, key: str, finished: RunStep) -> None:
         """Takes status, outcome, error, text, conversation, usage and estimate from `finished`."""
 
+    def set_step_usage(self, run_id: int, key: str, usage: Sequence[ModelUsage], estimated_usd: float) -> None:
+        """What the step has used so far, all its attempts together."""
+
     def set_findings(self, run_id: int, key: str, findings: Sequence[str]) -> None:
         """Replaces the findings and marks the step as reported, also when there are none."""
 

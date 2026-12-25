@@ -182,6 +182,18 @@ def test_starting_a_step_again_counts_an_attempt_and_clears_its_findings(run_sto
     assert (run_store.steps(run.id)[0].findings, run_store.steps(run.id)[0].reported) == ((), True)
 
 
+def test_the_usage_of_a_working_step_is_kept_when_it_is_failed(run_store):
+    run = create(run_store)
+    run_store.add_steps(run.id, [step(run, "a", 0), step(run, "b", 1)])
+    run_store.start_step(run.id, "a")
+
+    run_store.set_step_usage(run.id, "a", USAGE[:1], 0.1)
+    run_store.set_step_usage(run.id, "a", USAGE, 0.25)
+    run_store.fail_running_steps(run.id, "interrupted by a restart")
+
+    assert [(each.usage, each.estimated_usd) for each in run_store.steps(run.id)] == [(USAGE, 0.25), ((), 0.0)]
+
+
 def test_running_steps_are_failed_together(run_store):
     run, other = create(run_store), create(run_store)
     for each in (run, other):

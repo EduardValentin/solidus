@@ -58,7 +58,7 @@ class CloseGapsPlan(PlanDefaults):
                 continue
             closed = [name for name in _claimed_closed(collected) if name not in left]
             lines.append(f"{ticker}: closed {_listed(closed)}; left {_listed(left)}")
-        return "\n".join(lines) or "No gap to close."
+        return "\n".join(lines) or "No gap is left."
 
 
 def _key(ticker: str) -> str:
