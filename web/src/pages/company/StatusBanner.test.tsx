@@ -1,13 +1,16 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import { renderWithClient, serve } from '../../testing.tsx'
 import { StatusBanner } from './StatusBanner.tsx'
 import { calm, job } from './testing.tsx'
 
 describe('StatusBanner', () => {
   it('lists gaps, what waits, jobs and the warning', () => {
-    render(
+    serve(() => ({ runs: [], more: 0 }))
+    renderWithClient(
       <StatusBanner
+        onStarted={() => {}}
         company={{
           ...calm,
           warning: 'A bank does not fit the standard rows.',
@@ -32,12 +35,13 @@ describe('StatusBanner', () => {
     expect(list).not.toBeVisible()
     expect(banner).toHaveTextContent('FY2026 Q2 filed, 3 KPIs not yet read')
     expect(banner).toHaveTextContent('Refreshing: Collecting documents')
-    expect(banner.lastElementChild).toHaveTextContent('Refreshing: ')
+    expect(banner.querySelector('[aria-live="polite"]')?.lastElementChild).toHaveTextContent('Refreshing: ')
     expect(banner).toHaveTextContent('A bank does not fit the standard rows.')
   })
 
   it('says a lone gap in one sentence', () => {
-    render(<StatusBanner company={{ ...calm, gaps: { line_items: [], breakdowns: ['channels'] } }} />)
+    serve(() => ({ runs: [], more: 0 }))
+    renderWithClient(<StatusBanner onStarted={() => {}} company={{ ...calm, gaps: { line_items: [], breakdowns: ['channels'] } }} />)
 
     expect(screen.getByText('No revenue breakdown by sales channel')).toBeVisible()
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
@@ -45,11 +49,18 @@ describe('StatusBanner', () => {
 
   it('names each kind of waiting job', () => {
     const kinds = ['load_company', 'refresh_company', 'agent_run']
-    render(<StatusBanner company={{ ...calm, jobs: kinds.map((kind, id) => job({ id, kind })) }} />)
+    renderWithClient(<StatusBanner onStarted={() => {}} company={{ ...calm, jobs: kinds.map((kind, id) => job({ id, kind })) }} />)
     const banner = screen.getByRole('region', { name: 'Status' })
 
     expect(banner).toHaveTextContent('Loading: waiting')
     expect(banner).toHaveTextContent('Refreshing: waiting')
     expect(banner).toHaveTextContent('Agent run: waiting')
+  })
+
+  it('says that a running job without progress is working', () => {
+    const jobs = [job({ kind: 'agent_run', status: 'running' })]
+    renderWithClient(<StatusBanner onStarted={() => {}} company={{ ...calm, jobs }} />)
+
+    expect(screen.getByRole('region', { name: 'Status' })).toHaveTextContent('Agent run: working')
   })
 })

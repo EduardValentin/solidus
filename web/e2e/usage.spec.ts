@@ -60,10 +60,14 @@ const NIKE: Schemas['CompanyEntry'] = {
 test('opens usage and filters by a company', async ({ page, baseURL }) => {
   const { elsewhere, unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, {
     'GET /api/companies': () => [NIKE],
+    'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/usage': (url) => report(url.searchParams.get('company')),
   })
 
   await page.goto('/')
+  await tabTo(page, page.getByRole('link', { name: 'Runs' }))
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: 'Agent runs' })).toBeFocused()
   await tabTo(page, page.getByRole('link', { name: 'Usage' }))
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { level: 1, name: 'Usage' })).toBeFocused()

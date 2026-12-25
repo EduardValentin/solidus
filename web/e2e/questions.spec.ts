@@ -81,6 +81,7 @@ async function answerFromTheMocks(page: Page, origin: string) {
 
   const mocks: Record<string, (body: unknown) => unknown> = {
     'GET /api/companies': () => [NIKE],
+    'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/NKE/thread': thread,
     'POST /api/companies/NKE/thread': (body) => send(body as Schemas['MessageSend']),
   }

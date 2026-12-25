@@ -37,6 +37,7 @@ test('search, load a company, see it in the list', async ({ page, baseURL }) => 
   let loaded = false
   const { elsewhere, unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, {
     'GET /api/companies': () => (loaded ? [NIKE] : []),
+    'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/search': () => [{ ...MATCH, loaded }],
     'POST /api/companies/NKE/load': () => job('queued'),
     'GET /api/jobs/7': () => {
