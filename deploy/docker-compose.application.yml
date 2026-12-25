@@ -1,0 +1,71 @@
+name: investing-research-${DEPLOY_ENV:?DEPLOY_ENV is required}
+
+x-app: &app
+  image: ${APP_IMAGE:?APP_IMAGE is required}
+  restart: unless-stopped
+  env_file: ["${SRV_ROOT:-/srv}/apps/investing-research/.env"]
+  environment:
+    APP_BASE_PATH: ${APP_BASE_PATH?APP_BASE_PATH is required}
+    RESEARCH_ALLOWED_HOSTS: ${EDGE_HOSTNAME:?EDGE_HOSTNAME is required},api
+    RESEARCH_API_HOST: 0.0.0.0
+    RESEARCH_DOCUMENTS_DIR: /data/documents
+    RESEARCH_SEC_CACHE_DIR: /data/sec
+  volumes:
+    - ${SRV_ROOT:-/srv}/documents/investing-research:/data/documents
+    - ${SRV_ROOT:-/srv}/sec-cache/investing-research:/data/sec
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "5"
+
+services:
+  api:
+    <<: *app
+    container_name: investing-research-${DEPLOY_ENV}-api
+    command: ["api"]
+    mem_limit: 320m
+    memswap_limit: 320m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8321${APP_BASE_PATH}/api/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      # The api applies the pending migrations before it answers
+      start_period: 180s
+      start_interval: 3s
+    labels:
+      logging: promtail
+      env: ${DEPLOY_ENV}
+      app: investing-research
+      service: api
+      host: ${HOST_LABEL:?HOST_LABEL is required}
+    networks:
+      - edge
+      - internal
+
+  worker:
+    <<: *app
+    container_name: investing-research-${DEPLOY_ENV}-worker
+    command: ["worker"]
+    mem_limit: 400m
+    memswap_limit: 400m
+    depends_on:
+      api:
+        condition: service_healthy
+    labels:
+      logging: promtail
+      env: ${DEPLOY_ENV}
+      app: investing-research
+      service: worker
+      host: ${HOST_LABEL}
+    networks:
+      - internal
+
+networks:
+  edge:
+    external: true
+    name: edge_default
+  internal:
+    external: true
+    name: investing-research-${DEPLOY_ENV}-internal
