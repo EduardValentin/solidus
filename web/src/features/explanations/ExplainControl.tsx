@@ -1,10 +1,14 @@
 import { useState, type KeyboardEvent } from 'react'
 
+import type { Panel, PanelData } from '../../api/panels.ts'
 import { FigureExplanationContent, type ExplainedFigureRef } from './FigureExplanationContent.tsx'
+import { PanelExplanation } from './PanelExplanation.tsx'
 import { TermExplanation } from './TermExplanation.tsx'
 
 export type ExplainTarget =
-  ({ kind: 'figure' } & ExplainedFigureRef) | { kind: 'term'; entryKind: string; key: string }
+  | ({ kind: 'figure' } & ExplainedFigureRef)
+  | { kind: 'term'; entryKind: string; key: string }
+  | { kind: 'panel'; ticker: string; panel: Panel; data: PanelData | undefined }
 
 /** An inline disclosure that explains its target; nothing is read before it opens. */
 export function ExplainControl({ label, target }: { label: string; target: ExplainTarget }) {
@@ -36,5 +40,6 @@ export function ExplainControl({ label, target }: { label: string; target: Expla
 
 function Content({ target }: { target: ExplainTarget }) {
   if (target.kind === 'term') return <TermExplanation entryKind={target.entryKind} entryKey={target.key} />
+  if (target.kind === 'panel') return <PanelExplanation ticker={target.ticker} panel={target.panel} data={target.data} />
   return <FigureExplanationContent ticker={target.ticker} figure={target.figure} periodType={target.periodType} />
 }

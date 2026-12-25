@@ -1,6 +1,8 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 
-import type { Level, PanelData } from '../../api/panels.ts'
+import type { Level, Panel, PanelData } from '../../api/panels.ts'
+import { ExplainControl, type ExplainTarget } from '../../features/explanations/ExplainControl.tsx'
+import { descriptionOf, shownPeriodType } from '../../features/explanations/shownPeriodType.ts'
 import { DetailSlider } from './DetailSlider.tsx'
 import { periodsAt } from './levels.ts'
 import { PanelBody, type BodyProps } from './PanelBody.tsx'
@@ -17,7 +19,7 @@ type Props = BodyProps & {
   hero?: boolean
 }
 
-export function PanelFrame({ controls, onLevel, saveError, hero = false, ...body }: Props) {
+export function PanelFrame({ ticker, controls, onLevel, saveError, hero = false, ...body }: Props) {
   const { panel, data, level } = body
   const heading = useId()
   const { frame, choose } = useTopKept(level, onLevel)
@@ -37,6 +39,9 @@ export function PanelFrame({ controls, onLevel, saveError, hero = false, ...body
         <h2 id={heading} className="m-0">
           {panel.title}
         </h2>
+        <div className="w-full min-w-0">
+          <ExplainControl label={panel.title} target={explainTarget(ticker, panel, data)} />
+        </div>
         {controls}
       </div>
       <div className="flex flex-1 flex-col" {...drag}>
@@ -55,6 +60,14 @@ export function PanelFrame({ controls, onLevel, saveError, hero = false, ...body
       </div>
     </section>
   )
+}
+
+/** A panel over one stored figure explains that figure; any other explains its type and lists its series. */
+function explainTarget(ticker: string, panel: Panel, data: PanelData | undefined): ExplainTarget {
+  const only = panel.type === 'figure' && panel.broken === null && data?.series.length === 1 ? data.series[0] : null
+  if (!data || !only?.figure || only.missing !== null) return { kind: 'panel', ticker, panel, data }
+  const periodType = descriptionOf(panel, only)?.period_type ?? shownPeriodType(data)
+  return { kind: 'figure', ticker, figure: only.figure, periodType }
 }
 
 /** Keeps the panel's top where it was in view when a change of level changes its height. */
