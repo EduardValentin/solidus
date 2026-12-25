@@ -1,12 +1,24 @@
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
+import { LEVELS } from '../../panels/frame/levels.ts'
 import { openArrange } from './openArrange.tsx'
 import { layout } from './testing.ts'
 
 const button = (name: string) => screen.getByRole('button', { name })
 const ready = () => screen.findByRole('button', { name: 'Done' })
+
+async function rename(title: string) {
+  const field = screen.getByRole('textbox', { name: 'Title' })
+  await userEvent.clear(field)
+  await userEvent.type(field, `${title}{Enter}`)
+}
+
+const chooseLevel = (name: string) =>
+  fireEvent.change(screen.getByRole('slider'), {
+    target: { value: String(LEVELS.findIndex((each) => each.name === name)) },
+  })
 
 describe('ArrangePage', () => {
   it('opens with the first row selected', async () => {
@@ -40,13 +52,56 @@ describe('ArrangePage', () => {
     openArrange()
     await ready()
 
-    const field = screen.getByRole('textbox', { name: 'Title' })
-    await userEvent.clear(field)
-    await userEvent.type(field, 'Cash{Enter}')
+    await rename('Cash')
     expect(screen.getByText('Renamed to Cash')).toBeInTheDocument()
+
+    chooseLevel('All data')
+    expect(screen.getByText('Cash · All data')).toBeInTheDocument()
 
     await userEvent.click(button('Reset'))
     expect(screen.getByText('Default order and detail levels restored')).toBeInTheDocument()
+  })
+
+  it('Done sends a changed title and level', async () => {
+    const { writes } = openArrange()
+    await ready()
+
+    await rename('Cash')
+    chooseLevel('All data')
+    await userEvent.click(button('Done'))
+
+    expect(await screen.findByTestId('company')).toBeInTheDocument()
+    expect(writes()).toEqual([
+      ['PUT', '/companies/NKE/layout', { panels: [{ panel_id: 2, level: 'all_data', title: 'Cash' }] }],
+    ])
+  })
+
+  it('Done sends a reset with the title kept and the level chosen after it', async () => {
+    const { writes } = openArrange()
+    await ready()
+
+    await rename('Cash')
+    chooseLevel('Glance')
+    await userEvent.click(button('Reset'))
+    expect(screen.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Trend')
+    await userEvent.click(button('Move Returns'))
+    chooseLevel('All data')
+    await userEvent.click(button('Done'))
+
+    expect(await screen.findByTestId('company')).toBeInTheDocument()
+    expect(writes()).toEqual([
+      [
+        'PUT',
+        '/companies/NKE/layout',
+        {
+          reset: true,
+          panels: [
+            { panel_id: 2, title: 'Cash' },
+            { panel_id: 3, level: 'all_data' },
+          ],
+        },
+      ],
+    ])
   })
 
   it('Done sends one request with what changed', async () => {
@@ -128,6 +183,36 @@ describe('ArrangePage', () => {
       '/companies/NKE/panels/9',
       '/companies/NKE/panels/2',
       '/companies/NKE/panels/2',
+    ])
+  })
+
+  it('sends what the owner undoes after a save whose deletion failed', async () => {
+    let refused = false
+    const { writes } = openArrange((method) => {
+      if (method !== 'DELETE' || refused) return undefined
+      refused = true
+      return Response.json({ error: 'try again' }, { status: 503 })
+    })
+    await ready()
+
+    await userEvent.click(button('Move Stores'))
+    await userEvent.click(button('Delete'))
+    await userEvent.click(button('Delete the panel'))
+    await userEvent.click(button('Move Returns up'))
+    chooseLevel('Glance')
+    await userEvent.click(button('Done'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('try again')
+
+    await userEvent.click(button('Move Returns down'))
+    chooseLevel('Trend')
+    await userEvent.click(button('Done'))
+    expect(await screen.findByTestId('company')).toBeInTheDocument()
+
+    expect(writes()).toEqual([
+      ['PUT', '/companies/NKE/layout', { order: [2, 3, 1], panels: [{ panel_id: 3, level: 'glance' }] }],
+      ['DELETE', '/companies/NKE/panels/9', undefined],
+      ['PUT', '/companies/NKE/layout', { order: [2, 1, 3], panels: [{ panel_id: 3, level: 'trend' }] }],
+      ['DELETE', '/companies/NKE/panels/9', undefined],
     ])
   })
 

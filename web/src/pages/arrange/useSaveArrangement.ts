@@ -6,7 +6,8 @@ import type { ArrangementChanges } from './useArrangementDraft.ts'
 
 /**
  * What "Done" does: one save of what changed, then one deletion for each of the company's own panels, then
- * back to the company's page. A repeated "Done" deletes nothing a second time.
+ * back to the company's page. `onArranged` is called once the save is stored, also when a deletion then fails.
+ * A repeated "Done" deletes nothing a second time.
  */
 export function useSaveArrangement(ticker: string) {
   const arrange = useArrangeLayout(ticker)
@@ -17,11 +18,14 @@ export function useSaveArrangement(ticker: string) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<Error | null>(null)
 
-  async function done({ arrangement, removed }: ArrangementChanges) {
+  async function done({ arrangement, removed }: ArrangementChanges, onArranged: () => void) {
     setSaving(true)
     setError(null)
     try {
-      if (arrangement) await arrange.mutateAsync(arrangement)
+      if (arrangement) {
+        await arrange.mutateAsync(arrangement)
+        onArranged()
+      }
       for (const id of removed.filter((each) => !deleted.current.has(each))) {
         await remove.mutateAsync(id)
         deleted.current.add(id)

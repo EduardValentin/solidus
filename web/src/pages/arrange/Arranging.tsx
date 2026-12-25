@@ -70,7 +70,7 @@ export function Arranging({ ticker, layout }: { ticker: string; layout: Layout }
     <>
       <div className="flex gap-9">
         <Button onClick={reset}>Reset</Button>
-        <Button disabled={save.saving} onClick={() => save.done(draft.changes())}>
+        <Button disabled={save.saving} onClick={() => save.done(draft.changes(), draft.markSaved)}>
           Done
         </Button>
       </div>

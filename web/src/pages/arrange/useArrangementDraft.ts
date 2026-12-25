@@ -6,12 +6,14 @@ export type DraftPanel = { id: number; title: string; level: Level; own: boolean
 export type ArrangementChanges = { arrangement: Arrangement | null; removed: number[] }
 export type ArrangementDraft = ReturnType<typeof useArrangementDraft>
 
+type Defaults = Layout['defaults']
 type Draft = { shown: DraftPanel[]; hidden: DraftPanel[]; removed: number[]; reset: boolean }
 
 /** How the owner is arranging the page, starting from the layout as first given. Nothing is saved here. */
 export function useArrangementDraft(layout: Layout) {
-  const [read] = useState(layout)
-  const [draft, setDraft] = useState(() => draftOf(read))
+  const [defaults] = useState(layout.defaults)
+  const [saved, setSaved] = useState(() => draftOf(layout))
+  const [draft, setDraft] = useState(saved)
 
   return {
     shown: draft.shown,
@@ -25,8 +27,13 @@ export function useArrangementDraft(layout: Layout) {
       setDraft((now) => ({ ...now, hidden: without(now.hidden, id), shown: [...now.shown, ...only(now.hidden, id)] })),
     remove: (id: number) =>
       setDraft((now) => ({ ...now, shown: without(now.shown, id), removed: [...now.removed, id] })),
-    reset: () => setDraft((now) => atDefaults(now, read)),
-    changes: () => changesBetween(read, draft),
+    reset: () => setDraft((now) => atDefaults(now, defaults)),
+    changes: () => changesBetween(saved, draft, defaults),
+    /** Call it once this draft's changes are stored: later changes are then told from it. */
+    markSaved: () => {
+      setSaved({ ...draft, reset: false })
+      setDraft((now) => ({ ...now, reset: now.reset && !draft.reset }))
+    },
   }
 }
 
@@ -53,17 +60,16 @@ function changed(draft: Draft, id: number, change: Partial<DraftPanel>): Draft {
   return { ...draft, shown: apply(draft.shown), hidden: apply(draft.hidden) }
 }
 
-function atDefaults(draft: Draft, { defaults }: Layout): Draft {
+function atDefaults(draft: Draft, defaults: Defaults): Draft {
   const arrange = (panels: DraftPanel[]) =>
     defaults.flatMap(({ id, level }) => only(panels, id).map((panel) => ({ ...panel, level })))
   return { ...draft, shown: arrange(draft.shown), hidden: arrange(draft.hidden), reset: true }
 }
 
-/** What differs from the layout that was read, or from the defaults once the page was reset. */
-function changesBetween(read: Layout, draft: Draft): ArrangementChanges {
-  const before = draftOf(read)
-  const start = draft.reset ? atDefaults(before, read) : before
-  const startOrder = (draft.reset ? read.defaults : read.panels).map(({ id }) => id)
+/** What differs from what is saved, or from the defaults once the page was reset. */
+function changesBetween(saved: Draft, draft: Draft, defaults: Defaults): ArrangementChanges {
+  const start = draft.reset ? atDefaults(saved, defaults) : saved
+  const startOrder = (draft.reset ? defaults : saved.shown).map(({ id }) => id)
 
   const order = draft.shown.map(({ id }) => id)
   const orderChanged = String(order) !== String(startOrder.filter((id) => order.includes(id)))

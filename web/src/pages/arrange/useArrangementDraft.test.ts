@@ -115,6 +115,27 @@ describe('useArrangementDraft', () => {
     })
   })
 
+  it('compares with what was saved once the changes are stored, a reset included', () => {
+    const { result, change } = open()
+    change((draft) => draft.rename(1, 'Sales'))
+    change((draft) => draft.hide(2))
+    change((draft) => draft.reset())
+
+    change((draft) => draft.markSaved())
+    expect(result.current.changes()).toEqual(NOTHING)
+
+    change((draft) => draft.rename(1, 'Revenue'))
+    change((draft) => draft.setLevel(1, 'all_data'))
+    change((draft) => draft.restore(2))
+    expect(result.current.changes().arrangement).toEqual({
+      order: [1, 3, 9, 2],
+      panels: [
+        { panel_id: 1, level: 'all_data', title: 'Revenue' },
+        { panel_id: 2, hidden: false },
+      ],
+    })
+  })
+
   it('keeps the draft when the layout is read again', () => {
     const { result, rerender, change, shown } = open()
     change((draft) => draft.move(9, 0))
