@@ -3,6 +3,7 @@ from solidus.kernel.expressions import concepts, evaluate, ExpressionError, pars
 from solidus.kernel.figure_names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS, short_label
 from solidus.kernel.figures import FigureAddress, FigurePoint, FigureSeries, FigureSourceName, PERIOD_TYPES, PeriodType
 from solidus.kernel.jobs import COLLECTION_KINDS, Job, JobFailed, JobKind, JobStatus, WAITING_STATUSES
+from solidus.kernel.kpis import KPI_DOCUMENT_KINDS, KPI_PERIOD_TYPES, KpiDefinition, KpiOrigin, KpiValue
 from solidus.kernel.line_items import (
     COVER_STATEMENT,
     DECLARABLE_STATEMENTS,
@@ -130,6 +131,11 @@ __all__ = [
     "JobFailed",
     "JobKind",
     "JobStatus",
+    "KPI_DOCUMENT_KINDS",
+    "KPI_PERIOD_TYPES",
+    "KpiDefinition",
+    "KpiOrigin",
+    "KpiValue",
     "LINE_ITEM_NAMES",
     "LineItem",
     "LineItemMapping",
