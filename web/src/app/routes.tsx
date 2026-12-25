@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router'
 
 import { HomePage } from '../pages/home/HomePage.tsx'
+import { NotFoundPage } from '../pages/notFound/NotFoundPage.tsx'
 import { Shell } from './Shell.tsx'
 
 export function AppRoutes() {
@@ -8,6 +9,7 @@ export function AppRoutes() {
     <Routes>
       <Route element={<Shell />}>
         <Route path="/" element={<HomePage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   )
