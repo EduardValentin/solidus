@@ -1,4 +1,4 @@
-import type { Panel, PanelData, PanelSeries } from '../api/panels.ts'
+import type { Panel, PanelData, PanelSeries, TableData } from '../api/panels.ts'
 
 const size = { w: 6, h: 50 }
 
@@ -76,6 +76,25 @@ export function panelData(changes: Partial<PanelData> = {}): PanelData {
     members: null,
     table: null,
     unavailable: null,
+    ...changes,
+  }
+}
+
+/** A table of the service: the first cell of a row is its name; a number reads as written. */
+export function table(columns: string[], rows: (string | number)[][], changes: Partial<TableData> = {}): TableData {
+  return {
+    name: 'income_statement',
+    title: 'Income statement (millions of US dollars)',
+    columns,
+    rows: rows.map((cells) => ({
+      figure: null,
+      cells: cells.map((cell) => ({
+        text: String(cell),
+        value: typeof cell === 'number' ? cell : null,
+        unit: typeof cell === 'number' ? 'USD' : null,
+      })),
+    })),
+    notes: [],
     ...changes,
   }
 }

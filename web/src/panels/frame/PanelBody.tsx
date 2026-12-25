@@ -7,6 +7,7 @@ import { componentFor } from '../registry.ts'
 import { Glance } from './Glance.tsx'
 import { Headline } from './Headline.tsx'
 import { MissingSeries } from './MissingSeries.tsx'
+import { TableNotes } from './TableNotes.tsx'
 import { UnknownType } from './UnknownType.tsx'
 
 const NOT_AVAILABLE = 'Not available for this company'
@@ -49,9 +50,12 @@ export function PanelBody({ panel, level, data, error, onRetry }: BodyProps) {
   }
   if (isEmpty(data)) {
     return (
-      <p className="my-14 text-size-note text-muted">
-        <span aria-hidden="true">○ </span>Nothing to show
-      </p>
+      <>
+        <p className="my-14 text-size-note text-muted">
+          <span aria-hidden="true">○ </span>Nothing to show
+        </p>
+        <TableNotes notes={data.table?.notes ?? []} />
+      </>
     )
   }
   if (level === 'glance') return <Glance title={panel.title} data={data} />

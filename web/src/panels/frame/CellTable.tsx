@@ -1,8 +1,10 @@
 import type { TableData } from '../../api/panels.ts'
 import { CELL, NEWEST, ROW_HEADING, ScrollRegion } from './tableParts.tsx'
 
-/** A table the service built, cell for cell; `corner` heads the column of row names. */
-export function CellTable({ table, corner }: { table: TableData; corner: string }) {
+type Props = { table: TableData; corner: string; newest?: number }
+
+/** A table the service built, cell for cell; `corner` heads the column of row names, `newest` marks one. */
+export function CellTable({ table, corner, newest = 1 }: Props) {
   return (
     <ScrollRegion label={table.title}>
       <thead className="text-muted">
@@ -11,7 +13,7 @@ export function CellTable({ table, corner }: { table: TableData; corner: string 
             <th
               key={column}
               scope="col"
-              className={index === 0 ? ROW_HEADING : `${CELL} font-label ${index === 1 ? NEWEST : ''}`}
+              className={index === 0 ? ROW_HEADING : `${CELL} font-label ${index === newest ? NEWEST : ''}`}
             >
               {index === 0 ? corner : column}
             </th>
@@ -27,7 +29,7 @@ export function CellTable({ table, corner }: { table: TableData; corner: string 
                   {cell.text}
                 </th>
               ) : (
-                <td key={index} className={`${CELL} ${index === 1 ? NEWEST : ''}`}>
+                <td key={index} className={`${CELL} ${index === newest ? NEWEST : ''}`}>
                   {cell.text}
                 </td>
               ),

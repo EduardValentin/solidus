@@ -9,8 +9,7 @@ import { panel, panelData } from './testing.ts'
 const TYPES = ['line', 'bar', 'bar_line', 'table', 'figure', 'assumption_actual', 'built_table']
 
 describe('registry', () => {
-  // Fails until every type has its component; make it a plain `it` with the last one.
-  it.fails('finds a component for each of the seven types', () => {
+  it('finds a component for each of the seven types', () => {
     expect(TYPES.filter((type) => componentFor(type) === undefined)).toEqual([])
   })
 

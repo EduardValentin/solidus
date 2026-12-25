@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { panel, panelData, series } from '../testing.ts'
+import { panel, panelData, series, table } from '../testing.ts'
 import { PanelFrame } from './PanelFrame.tsx'
 
 function draw(changes: Partial<ComponentProps<typeof PanelFrame>> = {}) {
@@ -70,6 +70,13 @@ describe('PanelFrame', () => {
     draw({ data: panelData({ periods: [], series: [], headline: null }) })
 
     expect(screen.getByText('Nothing to show')).toBeInTheDocument()
+  })
+
+  it('says why a built table is empty, in the notes of the service', () => {
+    const empty = table(['', 'FY2026'], [], { notes: ['The latest annual report has no income statement.'] })
+    draw({ data: panelData({ periods: [], series: [], headline: null, table: empty }) })
+
+    expect(screen.getByText('The latest annual report has no income statement.')).toBeInTheDocument()
   })
 
   it('holds the level slider and says when a level was not saved', () => {
