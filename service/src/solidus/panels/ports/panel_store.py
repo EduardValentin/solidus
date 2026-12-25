@@ -26,10 +26,10 @@ class StoredPanel:
 class PanelOverride:
     company: str
     panel_id: int
-    place: int | None
-    level: Level | None
-    title: str | None
-    hidden: bool
+    place: int | None = None
+    level: Level | None = None
+    title: str | None = None
+    hidden: bool = False
 
 
 class PanelStore(Protocol):

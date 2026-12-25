@@ -46,6 +46,7 @@ from solidus.reports.tables.facade import UNITS
 _KEY = re.compile(r"[a-z][a-z0-9_]*")
 _QUARTER = re.compile(r"FY\d{4}Q[1-4]", re.ASCII)
 _LONGEST_TITLE = 80
+TITLE_REASON = f"the title must have 1 to {_LONGEST_TITLE} characters"
 _SOURCE_NAMES = get_args(FigureSourceName)
 _PANEL_FIELDS = tuple(field.name for field in fields(PanelDescription))
 _SERIES_FIELDS = tuple(field.name for field in fields(SeriesSpec))
@@ -53,6 +54,10 @@ _ADDED_WHEN_RETURNED = ("id", "sizes", "origin", "hidden", "broken")
 _SERIES_SHAPE = "series must be a list, each with a key and a figure or a formula"
 
 Units = Mapping[FigureName, str]
+
+
+def is_title(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip()) and len(value) <= _LONGEST_TITLE
 
 
 def described_panel(payload: Mapping[str, object]) -> PanelDescription:
@@ -239,9 +244,9 @@ class _PayloadReader:
         return ""
 
     def _title(self, value: object) -> str:
-        if isinstance(value, str) and value.strip() and len(value) <= _LONGEST_TITLE:
+        if is_title(value):
             return value
-        self._refuse(f"the title must have 1 to {_LONGEST_TITLE} characters")
+        self._refuse(TITLE_REASON)
         return ""
 
     def _stacked(self, value: object, panel_type: str) -> bool:
