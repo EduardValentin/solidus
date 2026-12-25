@@ -75,6 +75,26 @@ def test_the_worker_waits_for_a_healthy_api():
     assert "http://127.0.0.1:8321${APP_BASE_PATH}/api/health" in blocks["api"]
 
 
+def test_the_api_and_the_worker_are_one_image_in_two_modes():
+    application = text_of(APPLICATION)
+    assert re.findall(r"^ +image: (.*)$", application, re.M) == ["${APP_IMAGE:?APP_IMAGE is required}"]
+    assert re.search(r"^x-app: &app\n  image: ", application, re.M)
+    blocks = service_blocks(application)
+    assert sorted(blocks) == ["api", "worker"]
+    for mode, block in blocks.items():
+        assert "    <<: *app\n" in block
+        assert re.findall(r"^    command: (.*)$", block, re.M) == [f'["{mode}"]']
+
+
+def test_postgres_keeps_its_data_on_the_host():
+    postgres = service_blocks(text_of(INFRASTRUCTURE))["postgres"]
+    [mount] = re.findall(r'^    volumes: \["(.*)"\]$', postgres, re.M)
+    folder, mounted_at = mount.rsplit(":", 1)
+    assert folder == "${SRV_ROOT:-/srv}/postgres/data/investing-research"
+    [data_folder] = re.findall(r"^      PGDATA: (.*)$", postgres, re.M)
+    assert data_folder == f"{mounted_at}/pgdata"
+
+
 def test_only_the_api_joins_the_edge_network():
     application = service_blocks(text_of(APPLICATION))
     assert "      - edge\n" in application["api"]
@@ -261,6 +281,44 @@ def test_the_deploy_job_runs_only_for_the_two_branches():
     assert (
         "    if: github.event_name != 'pull_request' && needs.image.outputs.deployable == 'true'\n"
     ) in jobs()["deploy_test"]
+
+
+CHECKS = ("unit-tests", "postgres-tests", "image")
+
+
+@pytest.mark.parametrize("job", ["all_checks", "deploy_test"])
+def test_the_gate_and_the_deploy_wait_for_every_check(job):
+    [needed] = re.findall(r"^    needs: \[(.*)\]$", jobs()[job], re.M)
+    assert sorted(needed.split(", ")) == sorted(CHECKS)
+
+
+def test_the_gate_runs_on_a_pull_request_even_when_a_check_failed():
+    gate = jobs()["all_checks"]
+    assert "    name: All checks passed\n" in gate
+    assert "    if: always() && github.event_name == 'pull_request'\n" in gate
+
+
+def test_no_failure_is_ignored():
+    assert "continue-on-error" not in text_of(WORKFLOW)
+
+
+def run_gate(results):
+    gate = jobs()["all_checks"]
+    variables = dict(re.findall(r"^          (\w+): \$\{\{ needs\.([\w-]+)\.result \}\}$", gate, re.M))
+    assert sorted(variables.values()) == sorted(CHECKS)
+    script = gate.split("        run: |\n", 1)[1]
+    environment = {name: results[job] for name, job in variables.items()}
+    return subprocess.run(["bash", "-e", "-c", script], env=os.environ | environment, capture_output=True, text=True)
+
+
+def test_the_gate_passes_when_every_check_succeeded():
+    assert run_gate(dict.fromkeys(CHECKS, "success")).returncode == 0
+
+
+@pytest.mark.parametrize("job", CHECKS)
+@pytest.mark.parametrize("result", ["failure", "cancelled", "skipped"])
+def test_the_gate_fails_when_one_check_did_not_succeed(job, result):
+    assert run_gate(dict.fromkeys(CHECKS, "success") | {job: result}).returncode == 1
 
 
 def test_there_is_no_production_job():
