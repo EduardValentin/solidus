@@ -1,19 +1,26 @@
-import { useState } from 'react'
+import { useDeferredValue, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
-import { useActiveRuns } from '../../api/runs.ts'
+import { isActive, useActiveRuns, useRun } from '../../api/runs.ts'
 import { namedRunId } from '../../features/runs/namedRunId.ts'
 
 /**
  * The runs the company page shows: the one the address names, as `?run=7`, and the company's working run, else
- * its newest waiting one. That one stays shown after it ends, until another starts.
+ * its newest waiting one. A working run stays shown until its end was seen and another run works.
  */
 export function useShownRuns(ticker: string) {
   const [params, setParams] = useSearchParams()
   const { data: active } = useActiveRuns(ticker)
   const [followed, setFollowed] = useState<number>()
-  const current = active?.find((run) => run.status === 'running') ?? active?.[0]
-  if (current && current.id !== followed) setFollowed(current.id)
+  const { data: followedRun } = useRun(followed)
+  // Deferred by one render, so that the run's view announces the end and has the company read again before it goes.
+  const endSeen = useDeferredValue(followedRun !== undefined && !isActive(followedRun) ? followedRun.id : undefined)
+
+  const working = active?.find((run) => run.status === 'running')
+  const stillWaits = active?.some((run) => run.id === followed && run.status === 'queued')
+  const mayLeave = followed === endSeen || stillWaits
+  const next = followed === undefined ? (working ?? active?.[0]) : mayLeave ? working : undefined
+  if (next && next.id !== followed) setFollowed(next.id)
 
   const named = namedRunId(params)
   const runIds = [...new Set([named, followed])].filter((id) => id !== undefined)

@@ -157,14 +157,14 @@ describe('CompanyPage', () => {
   const gapped: CompanyStatus = { ...calm, gaps: { line_items: [], breakdowns: ['regions'] } }
   const runView = () => screen.findByRole('region', { name: 'NKE · Close gaps' })
 
-  function openRuns({ runs, active = [], path }: { runs: () => Run[]; active?: Run[]; path?: string }) {
+  function openRuns({ runs, active = () => [], path }: { runs: () => Run[]; active?: () => Run[]; path?: string }) {
     let listed = active
     return openCompany((method, url) => {
       if (method === 'POST') {
-        listed = [runs()[0]]
+        listed = () => [runs()[0]]
         return runs()[0]
       }
-      if (url.includes('active=true')) return { runs: listed, more: 0 }
+      if (url.includes('active=true')) return { runs: listed(), more: 0 }
       if (url.includes('/api/runs?')) return { runs: [], more: 0 }
       if (url.endsWith('/run-kinds')) return { kinds: [{ kind: 'close_gaps', default_budget_usd: 3 }], budget_limit_usd: 50 }
       const id = /\/api\/runs\/(\d+)$/.exec(url)?.[1]
@@ -177,7 +177,7 @@ describe('CompanyPage', () => {
   it("shows the progress of the company's working run", async () => {
     fakeStreams()
     const working = run()
-    openRuns({ runs: () => [working], active: [run({ id: 8, status: 'queued' }), working] })
+    openRuns({ runs: () => [working], active: () => [run({ id: 8, status: 'queued' }), working] })
 
     expect(await runView()).toHaveTextContent('Running')
     expect(screen.getAllByRole('region', { name: 'NKE · Close gaps' })).toHaveLength(1)
@@ -194,7 +194,7 @@ describe('CompanyPage', () => {
   it('reads the banner and the panels again when the run ends', async () => {
     const streams = fakeStreams()
     let shown = run()
-    const { asked } = openRuns({ runs: () => [shown], active: [shown] })
+    const { asked } = openRuns({ runs: () => [shown], active: () => [shown] })
     await runView()
     await screen.findByRole('region', { name: 'Revenue' })
     await vi.waitFor(() => expect(streams).toHaveLength(1))
@@ -208,6 +208,55 @@ describe('CompanyPage', () => {
     await vi.waitFor(() => expect(reads()).toEqual(before.map((count) => count + 1)))
     expect(statusReads()).toBeGreaterThan(statusBefore)
     expect(await runView()).toHaveTextContent('Done.')
+  })
+
+  it.each([
+    { next: 'waits', status: 'queued' as const },
+    { next: 'already works', status: 'running' as const },
+  ])('keeps a run until its end is seen when another run $next', async ({ status }) => {
+    const streams = fakeStreams()
+    const waiting = run({ id: 8, status: 'queued', status_label: 'waiting' })
+    let [first, second] = [run(), waiting]
+    let listed = [second, first]
+    const { client, asked } = openRuns({ runs: () => [first, second], active: () => listed })
+    await runView()
+    await screen.findByRole('region', { name: 'Revenue' })
+    await vi.waitFor(() => expect(streams).toHaveLength(1))
+    const layoutReads = () => asked('/api/companies/NKE/layout').length
+    const before = layoutReads()
+
+    first = run({ status: 'completed', status_label: 'done', result: 'First run done.' })
+    second = { ...waiting, status }
+    listed = [second]
+    await act(() => client.invalidateQueries({ queryKey: ['runs', 'active'] }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(streams.map(({ url }) => url)).toEqual([expect.stringContaining('/runs/7/')])
+
+    streams[0].end()
+    await vi.waitFor(() => expect(layoutReads()).toBeGreaterThan(before))
+    if (status === 'queued') {
+      expect(await runView()).toHaveTextContent('First run done.')
+      second = { ...waiting, status: 'running' }
+      listed = [second]
+      await act(() => client.invalidateQueries({ queryKey: ['runs', 'active'] }))
+    }
+
+    await vi.waitFor(() => expect(streams.at(-1)!.url).toContain('/runs/8/'))
+    expect(screen.queryByText('First run done.')).toBeNull()
+  })
+
+  it('leaves a waiting run for the one that works', async () => {
+    const streams = fakeStreams()
+    const newest = run({ id: 9, status: 'queued', status_label: 'waiting' })
+    const older = run({ id: 8, status: 'queued', status_label: 'waiting' })
+    let listed = [newest, older]
+    const { client } = openRuns({ runs: () => [newest, older], active: () => listed })
+    await vi.waitFor(() => expect(streams.at(-1)?.url).toContain('/runs/9/'))
+
+    listed = [newest, { ...older, status: 'running' }]
+    await act(() => client.invalidateQueries({ queryKey: ['runs', 'active'] }))
+
+    await vi.waitFor(() => expect(streams.at(-1)!.url).toContain('/runs/8/'))
   })
 
   it('keeps the period in the address and moves to the run it starts', async () => {
