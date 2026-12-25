@@ -49,7 +49,8 @@ def test_a_new_question_has_no_earlier_part():
 
 
 def test_a_follow_up_gets_its_whole_group_in_order():
-    earlier = [exchange(1, "What was revenue?", "It was $46.4 billion."), exchange(2, "Before?", "It was $51.4 billion.")]
+    earlier = [exchange(1, "What was revenue?", "It was $46.4 billion."),
+               exchange(2, "Before?", "It was $51.4 billion.")]
 
     assert reply_input(HEADER, earlier, "And why?") == (
         f"{HEADER}\n"

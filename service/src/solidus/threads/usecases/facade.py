@@ -1,3 +1,5 @@
 from solidus.threads.usecases.reply_input import company_header
+from solidus.threads.usecases.service import ThreadService
+from solidus.threads.usecases.thread_ports import ThreadPorts
 
-__all__ = ["company_header"]
+__all__ = ["company_header", "ThreadPorts", "ThreadService"]
