@@ -3,18 +3,14 @@ from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 
+from solidus.run_plans.engine.engine_ports import EnginePorts
 from solidus.run_plans.engine.spend import RunSpend
 from solidus.run_plans.engine.step_work import ended_unreported, StepWork
 from solidus.run_plans.engine.steps import AgentStep, RunPlan, Step, StepResult
 from solidus.runs.ports.facade import AgentResult, Run, RunStatus, RunStep
-from solidus.runs.usecases.facade import require_run, TaskPorts
+from solidus.runs.usecases.facade import require_run
 
 Done = Mapping[str, StepResult]
-
-
-@dataclass(frozen=True)
-class EnginePorts(TaskPorts):
-    parallel_steps: int
 
 
 @dataclass(frozen=True)

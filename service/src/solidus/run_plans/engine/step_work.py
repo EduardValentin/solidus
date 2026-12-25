@@ -1,10 +1,12 @@
 from dataclasses import dataclass, replace
 from functools import partial
 
-from solidus.run_plans.engine.spend import RunSpend
+from solidus.run_plans.engine.agent_tasks import run_agent_task, TaskRequest
+from solidus.run_plans.engine.engine_ports import EnginePorts
+from solidus.run_plans.engine.spend import RunSpend, summed
 from solidus.run_plans.engine.steps import AgentStep, ServiceStep, Step
 from solidus.runs.ports.facade import Outcome, Run, RunStep
-from solidus.runs.usecases.facade import require_run, run_agent_task, summed, TaskPorts, TaskRequest
+from solidus.runs.usecases.facade import require_run
 
 
 @dataclass(frozen=True)
@@ -22,7 +24,7 @@ def ended_unreported(key: str) -> str:
 class StepWork:
     """Works one step of a run and stores how it ended. The steps of a run call it from several threads."""
 
-    def __init__(self, ports: TaskPorts, run: Run, spend: RunSpend) -> None:
+    def __init__(self, ports: EnginePorts, run: Run, spend: RunSpend) -> None:
         self._ports = ports
         self._runs = ports.runs
         self._run = run

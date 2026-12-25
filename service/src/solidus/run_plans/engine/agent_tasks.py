@@ -1,8 +1,8 @@
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
+from solidus.run_plans.engine.engine_ports import EnginePorts
 from solidus.runs.ports.facade import AgentEvent, AgentResult, AgentTask, ModelUsage, Run
-from solidus.runs.usecases.run_ports import TaskPorts
 
 
 @dataclass(frozen=True)
@@ -16,7 +16,7 @@ class TaskRequest:
     label: str
 
 
-def run_agent_task(ports: TaskPorts, request: TaskRequest, cancelled: Callable[[], bool],
+def run_agent_task(ports: EnginePorts, request: TaskRequest, cancelled: Callable[[], bool],
                    on_usage: Callable[[tuple[ModelUsage, ...], float], None]) -> AgentResult:
     """Runs one task and stores its events; `on_usage` gets the task's totals so far, and its final ones."""
     run_id, step = request.run.id, request.step

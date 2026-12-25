@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 from solidus.collection.ports.facade import Storage
 from solidus.jobs.ports.facade import JobRequests
-from solidus.runs.ports.facade import AgentDefinitions, AgentRunner, Run, RunKind, RunStatus, RunStore, UnknownRun
+from solidus.runs.ports.facade import Run, RunKind, RunStatus, RunStore, UnknownRun
 
 
 @dataclass(frozen=True)
@@ -14,13 +14,6 @@ class RunPorts:
     kinds: Sequence[RunKind]
     budget_limit_usd: float
     agent_auth: str
-
-
-@dataclass(frozen=True)
-class TaskPorts:
-    runs: RunStore
-    runner: AgentRunner
-    definitions: AgentDefinitions
 
 
 def require_run(runs: RunStore, run_id: int) -> Run:

@@ -1,8 +1,7 @@
 import threading
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 from solidus.runs.ports.facade import ModelUsage, Run, RunStore
-from solidus.runs.usecases.facade import summed
 
 
 class RunSpend:
@@ -37,3 +36,18 @@ class RunSpend:
 
     def _total_usd(self) -> float:
         return self._run.estimated_usd + sum(usd for _, usd in self._steps.values())
+
+
+def summed(usage: Iterable[ModelUsage]) -> tuple[ModelUsage, ...]:
+    """One entry per model, in the order the models first appear."""
+    totals: dict[str, ModelUsage] = {}
+    for each in usage:
+        before = totals.get(each.model, ModelUsage(each.model, 0, 0, 0, 0))
+        totals[each.model] = ModelUsage(
+            each.model,
+            before.input_tokens + each.input_tokens,
+            before.output_tokens + each.output_tokens,
+            before.cache_read_tokens + each.cache_read_tokens,
+            before.cache_write_tokens + each.cache_write_tokens,
+        )
+    return tuple(totals.values())

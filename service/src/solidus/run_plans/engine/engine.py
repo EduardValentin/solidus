@@ -2,7 +2,8 @@ from collections.abc import Mapping, Sequence
 
 from solidus.jobs.ports.facade import Note
 from solidus.kernel.facade import Job, JobFailed
-from solidus.run_plans.engine.execution import EnginePorts, PlanExecution
+from solidus.run_plans.engine.engine_ports import EnginePorts
+from solidus.run_plans.engine.execution import PlanExecution
 from solidus.run_plans.engine.steps import RunPlan
 from solidus.runs.ports.facade import ACTIVE_STATUSES
 from solidus.runs.usecases.facade import end_run, require_run
