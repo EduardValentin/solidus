@@ -31,7 +31,7 @@ def supporting_figures(ports: ResearchPorts, company: str) -> Sequence[Figure]:
 
 def reported_quarters(ports: ResearchPorts, company: str) -> tuple[str, ...]:
     with reading(ports) as reader:
-        return _quarters_of(reader.line_item_values(company))
+        return quarters_of(reader.line_item_values(company))
 
 
 def findings_of(text: str, word_limit: int, supporting: Sequence[Figure], company: str) -> tuple[Finding, ...]:
@@ -55,7 +55,7 @@ def _table_figures(reader: StoreReader, company: str) -> Iterator[Figure]:
 
 def _table_specs(data: ReportData) -> Iterator[str]:
     arguments = {
-        QUARTER_TABLE: _quarters_of(data.company.values),
+        QUARTER_TABLE: quarters_of(data.company.values),
         PROJECTION_CASE_TABLE: [case.case for case in data.projections],
     }
     for name in TABLE_NAMES:
@@ -72,7 +72,7 @@ def _figures_of_table(spec: str, data: ReportData) -> tuple[Figure, ...]:
         return ()
 
 
-def _quarters_of(values: Iterable[LineItemValue]) -> tuple[str, ...]:
+def quarters_of(values: Iterable[LineItemValue]) -> tuple[str, ...]:
     quarters = {(value.fiscal_year, value.fiscal_quarter) for value in values
                 if value.period_type == "Q" and value.value is not None}
     return tuple(f"FY{year}Q{number}" for year, number in sorted(quarters, reverse=True))

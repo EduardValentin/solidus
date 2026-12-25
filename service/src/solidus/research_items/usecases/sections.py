@@ -33,7 +33,7 @@ def _check_and_save(ports: ResearchPorts, company: str, key: str, body: str, fie
     if stamp is None:
         refusals.append(no_period(company))
     else:
-        refusals.extend(_unreported_quarter(ports, company, key))
+        refusals.extend(unreported_quarter(ports, company, key))
     if refusals:
         raise ItemRefused(refusals)
     status, findings = checked(ports, company, body, entry.word_limit)
@@ -47,7 +47,7 @@ def _unknown_key(key: str) -> str:
     return f"key {key} is not a section key; use one of {keys}, or calls/<quarter> such as calls/FY2026Q1"
 
 
-def _unreported_quarter(ports: ResearchPorts, company: str, key: str) -> list[str]:
+def unreported_quarter(ports: ResearchPorts, company: str, key: str) -> list[str]:
     call = CALL_KEY.fullmatch(key)
     if call is None:
         return []
