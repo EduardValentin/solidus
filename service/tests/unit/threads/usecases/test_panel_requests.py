@@ -129,3 +129,15 @@ def test_the_scripted_agent_is_given_every_reason_of_a_refused_panel(world):
         world.panels.save_panel(ticker="NKE", panel=refused)
     assert len(direct.value.reasons) >= 2
     assert answer["reasons"] == list(direct.value.reasons)
+
+
+def test_a_scripted_reply_saves_a_panel_at_the_end_of_the_layout(world):
+    before = world.layout()
+
+    (_, figures), (_, saved) = world.reply(
+        tool("list_figures", ticker="NKE"), tool("save_panel", ticker="NKE", panel=SALES_PANEL))
+
+    assert "revenue" in json.dumps(figures)
+    after = world.layout()
+    assert after[:-1] == before
+    assert (after[-1]["id"], after[-1]["key"], after[-1]["level"]) == (saved["id"], "revenue_by_year", "trend")
