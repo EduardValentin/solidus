@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   jobRefetchInterval,
   listRefetchInterval,
+  useCompanies,
   useCompany,
   useCompanySearch,
   useRequestLoad,
@@ -13,12 +14,13 @@ import {
   type CompanyEntry,
   type Job,
 } from './companies.ts'
+import { createQueryClient } from './queryClient.ts'
 
 const job = (status: string) => ({ id: 1, kind: 'load_company', status }) as Job
 const entry = (...jobs: Job[]) => ({ ticker: 'NKE', jobs }) as CompanyEntry
 
-function setup<T>(hook: () => T, answer: () => Response = () => new Response('{}')) {
-  const client = new QueryClient()
+function setup<T>(hook: () => T, answer: () => Response | Promise<Response> = () => new Response('{}')) {
+  const client = createQueryClient()
   const invalidated = vi.spyOn(client, 'invalidateQueries')
   const fetched = vi.fn(async () => answer())
   vi.stubGlobal('fetch', fetched)
@@ -59,6 +61,20 @@ describe('companies', () => {
 
     expect(fetched).toHaveBeenCalledWith('/api/companies/NKE/load', expect.objectContaining({ method: 'POST' }))
     expect(invalidated).toHaveBeenCalledWith({ queryKey: ['companies'] })
+  })
+
+  it('answers with the job without waiting for the companies to be read again', async () => {
+    let asked = 0
+    // The list, then the load, then the list once more, which never answers.
+    const { result } = setup(
+      () => ({ list: useCompanies(), load: useRequestLoad() }),
+      () => (++asked === 3 ? new Promise<Response>(() => {}) : Response.json([])),
+    )
+    await waitFor(() => expect(result.current.list.isSuccess).toBe(true))
+
+    await act(() => result.current.load.mutateAsync('NKE'))
+
+    expect(asked).toBe(3)
   })
 
   it('saves a favourite and then refetches the companies', async () => {
