@@ -94,3 +94,17 @@ def test_a_breakdown_saved_later_wins(collected_mini):
     with closing(collected_mini.read_store()) as store:
         assert [each.name for each in store.breakdowns("MINI")] == ["segments", "regions"]
     assert missing_breakdowns(collected_mini) == ["products", "channels"]
+
+
+def test_the_rule_still_saves_a_breakdown_of_a_declared_name(collected_mini, mini_sec):
+    assert declare_no_breakdown(collected_mini, ticker="MINI", name="regions").accepted
+    also_filed_by_region(mini_sec)
+
+    receipt = collect_company(collected_mini, ticker="MINI")
+
+    assert receipt.chosen_breakdowns == ["regions"]
+    with closing(collected_mini.read_store()) as store:
+        assert [each.name for each in store.breakdowns("MINI")] == ["segments", "regions"]
+        assert {figure.breakdown for figure in store.breakdown_figures("MINI")} == {"segments", "regions"}
+    assert declared(collected_mini) == ["regions"]
+    assert missing_breakdowns(collected_mini) == ["products", "channels"]
