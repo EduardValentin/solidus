@@ -12,7 +12,14 @@ from solidus.sources.sec.fetch.facade import HttpSecSource, RawCache, SecHttp
 from solidus.sources.sec.parse.facade import SecParser
 from solidus.sources.web.facade import HttpWebSource
 from solidus.storage.files.facade import DiskWorkspaceFiles
-from solidus.storage.postgres.facade import connect, migrate, PooledConnections, PostgresJobQueue, PostgresStorage
+from solidus.storage.postgres.facade import (
+    connect,
+    migrate,
+    PooledConnections,
+    PostgresJobQueue,
+    PostgresPanelStore,
+    PostgresStorage,
+)
 from solidus.collection.usecases.facade import ContextOperations, load_company, ServiceContext
 from solidus.collection.ports.facade import CollectionOperations, Store
 from solidus.companies.ports.facade import CompanyOperations
@@ -21,6 +28,7 @@ from solidus.figure_addresses.ports.facade import FigureOperations
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
 from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import COLLECTION_KINDS
+from solidus.panels.usecases.facade import seed_standard_panels
 
 
 def build_context() -> ServiceContext:
@@ -84,4 +92,7 @@ def open_store() -> Iterator[Store]:
 
 def migrate_database() -> list[str]:
     with connect(config.database_url()) as connection:
-        return migrate(connection)
+        applied = migrate(connection)
+    with closing(PooledConnections(config.database_url())) as connections:
+        seed_standard_panels(PostgresPanelStore(connections))
+    return applied

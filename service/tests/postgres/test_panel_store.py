@@ -5,6 +5,7 @@ from psycopg.types.json import Jsonb
 from port_contracts.panel_store import *  # noqa: F401,F403
 from postgres.conftest import OneConnection
 from solidus.panels.ports.facade import LayoutTemplate, PanelOverride, StoredPanel
+from solidus.panels.usecases.facade import seed_standard_panels
 from solidus.storage.postgres.panel_store import PostgresPanelStore
 
 pytestmark = pytest.mark.postgres
@@ -53,3 +54,13 @@ def store(connection):
         connection.execute("INSERT INTO company (ticker, cik, name, fiscal_year_end) VALUES (%s, %s, %s, '--12-31')",
                            (ticker, ticker, ticker))
     return SeededPanelStore(connection)
+
+
+def test_seeding_twice_adds_nothing(store):
+    standard = store.default_template().id
+    first = seed_standard_panels(store)
+    seeded = store.panels_of_template(standard)
+
+    assert seed_standard_panels(store) == []
+    assert store.panels_of_template(standard) == seeded
+    assert set(first) <= {panel.key for panel in seeded}

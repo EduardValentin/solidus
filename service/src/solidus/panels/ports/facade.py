@@ -7,6 +7,7 @@ from solidus.panels.ports.descriptions import (
     PanelRefused,
     SeriesSpec,
 )
+from solidus.panels.ports.operations import PanelOperations
 from solidus.panels.ports.panel_store import LayoutTemplate, PanelOverride, PanelStore, StoredPanel
 
 __all__ = [
@@ -16,6 +17,7 @@ __all__ = [
     "LayoutTemplate",
     "PanelDescription",
     "PanelNotFound",
+    "PanelOperations",
     "PanelOverride",
     "PanelRefused",
     "PanelStore",
