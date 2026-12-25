@@ -26,8 +26,11 @@ def withhold_sections(ports: ResearchPorts, company: str, keys: Sequence[str],
 def _read(written: str, keys: Sequence[str]) -> list[tuple[str, Finding]]:
     head, separator, rest = written.partition(": ")
     text = rest if separator and head not in keys else written
-    parts = text.split(": ", 3)
-    if len(parts) == 4 and parts[0] in keys and parts[1].isdigit():
-        key, line, rule, said = parts
+    key, _, about = text.partition(": ")
+    if key not in keys:
+        return [(each, Finding(NO_KEY_RULE, 0, text)) for each in keys]
+    parts = about.split(": ", 2)
+    if len(parts) == 3 and parts[0].isdecimal():
+        line, rule, said = parts
         return [(key, Finding(rule, int(line), said))]
-    return [(key, Finding(NO_KEY_RULE, 0, text)) for key in keys]
+    return [(key, Finding(NO_KEY_RULE, 0, about))]

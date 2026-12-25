@@ -39,6 +39,16 @@ def test_a_finding_naming_no_key_withholds_the_whole_subject(ports):
         (Finding("review", 0, "both sections repeat each other"),)] * 2
 
 
+def test_a_finding_whose_line_cannot_be_read_stays_with_its_section(ports):
+    save(ports, "business")
+    save(ports, "customers")
+
+    withheld = withhold_sections(ports, "MINI", KEYS, ["prose-reviewer: customers: 2-3: clarity: explain the term"])
+
+    assert withheld == ("customers",)
+    assert saved(ports)["customers"].findings == (Finding("review", 0, "2-3: clarity: explain the term"),)
+
+
 def test_a_section_no_finding_names_stays_passed(ports):
     save(ports, "business")
     save(ports, "customers")

@@ -2,6 +2,8 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 
+import { forgetChartViews } from './panels/chart/chartViews.ts'
+
 // jsdom has the dialog element and none of its methods.
 if (typeof HTMLDialogElement !== 'undefined') {
   const openers = new WeakMap<HTMLDialogElement, Element | null>()
@@ -23,6 +25,7 @@ if (typeof Element !== 'undefined') Element.prototype.scrollIntoView ??= () => {
 
 afterEach(() => {
   cleanup()
+  forgetChartViews()
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
