@@ -30,6 +30,7 @@ from solidus.collection.ports.operations import DEFAULT_ROWS
 from solidus.collection.ports.errors import DatabaseBusy, UnknownTable
 from solidus.collection.ports.sources import SecUnavailable, WebPage
 from solidus.companies.ports.facade import LoadRefused, NotFound
+from solidus.explanations.ports.facade import DEFAULT_ENTRIES
 from solidus.figure_addresses.ports.facade import UnknownFigure
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
 from solidus.kernel.facade import BreakdownFigure, Company, LineItemValue
@@ -65,6 +66,8 @@ ROUTES = {
     ("get", "/api/jobs/{id}"),
     ("get", "/api/companies/{ticker}/figures"),
     ("post", "/api/figures/resolve"),
+    ("get", "/api/companies/{ticker}/figures/explain"),
+    ("get", "/api/explanations"),
 }
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
@@ -578,6 +581,10 @@ STUB_ROUTES = [
     ("get", "/api/jobs/7", {}, "job", {"job_id": 7}),
     ("get", f"{COMPANY}/figures", {}, "list_figures", STUB_COMPANY),
     ("post", "/api/figures/resolve", {"json": STUB_RESOLVE}, "resolve_figure", STUB_RESOLVE),
+    ("get", f"{COMPANY}/figures/explain", {"params": {"source": "metric", "name": "roic_pct"}}, "explain_figure",
+     {**STUB_COMPANY, "source": "metric", "name": "roic_pct", "period_type": "FY"}),
+    ("get", "/api/explanations", {"params": {"kind": "status"}}, "list_explanations",
+     {"kind": "status", "limit": DEFAULT_ENTRIES, "offset": 0}),
 ]
 @pytest.fixture
 def operations():
@@ -586,7 +593,8 @@ def operations():
 
 @pytest.fixture
 def stub_client(operations):
-    return TestClient(build_app(operations_with(collection=operations, companies=operations, figures=operations),
+    return TestClient(build_app(operations_with(collection=operations, companies=operations, figures=operations,
+                                                explanations=operations),
                                 allowed_hosts=TEST_HOSTS))
 
 

@@ -1,5 +1,7 @@
 from typing import Protocol
 
+DEFAULT_ENTRIES = 50
+
 
 class ExplanationOperations(Protocol):
     def explain_figure(self, *, ticker: str, source: str, name: str, period_type: str) -> dict: ...

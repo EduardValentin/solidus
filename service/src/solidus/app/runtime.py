@@ -17,6 +17,8 @@ from solidus.collection.usecases.facade import ContextOperations, load_company, 
 from solidus.collection.ports.facade import CollectionOperations, Store
 from solidus.companies.ports.facade import CompanyOperations
 from solidus.companies.usecases.facade import CompanyPorts, CompanyService
+from solidus.explanations.ports.facade import ExplanationOperations
+from solidus.explanations.usecases.facade import ExplanationService
 from solidus.figure_addresses.ports.facade import FigureOperations
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
 from solidus.jobs.usecases.facade import JobRunner
@@ -46,6 +48,7 @@ class ServiceOperations:
     collection: CollectionOperations
     companies: CompanyOperations
     figures: FigureOperations
+    explanations: ExplanationOperations
 
 
 def build_operations() -> ServiceOperations:
@@ -55,6 +58,7 @@ def build_operations() -> ServiceOperations:
         CompanyService(CompanyPorts(sec=context.sec, parser=context.parser, storage=context.storage,
                                     jobs=build_job_queue(), signs=(), now=context.now)),
         FigureService(context.storage, store_figure_sources),
+        ExplanationService(context.storage, store_figure_sources, ()),
     )
 
 

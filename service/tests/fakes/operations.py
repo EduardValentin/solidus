@@ -1,6 +1,8 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from fakes.explanation_service import explained_figure, explanation_list
+
 LISTS = {"read_statement_as_filed", "list_companies", "search_companies", "list_figures"}
 
 
@@ -94,14 +96,23 @@ class RecordingOperations:
     def resolve_figure(self, *, company, source, name, period_type):
         return self._call("resolve_figure", company=company, source=source, name=name, period_type=period_type)
 
+    def explain_figure(self, *, ticker, source, name, period_type):
+        self._call("explain_figure", ticker=ticker, source=source, name=name, period_type=period_type)
+        return explained_figure(ticker, source, name, period_type)
+
+    def list_explanations(self, *, kind, limit, offset):
+        self._call("list_explanations", kind=kind, limit=limit, offset=offset)
+        return explanation_list(kind)
+
 
 @dataclass(frozen=True)
 class FakeOperations:
     collection: RecordingOperations
     companies: RecordingOperations
     figures: RecordingOperations
+    explanations: RecordingOperations
 
 
 def operations_with(**areas) -> FakeOperations:
     return FakeOperations(**{"collection": RecordingOperations(), "companies": RecordingOperations(),
-                             "figures": RecordingOperations(), **areas})
+                             "figures": RecordingOperations(), "explanations": RecordingOperations(), **areas})
