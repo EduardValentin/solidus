@@ -3243,6 +3243,48 @@
         }
       }
     },
+    "/api/companies/{ticker}/kpis/read-by-rule": {
+      "post": {
+        "summary": "Reads a company's waiting KPIs from the same table row as their last value, with no agent.",
+        "description": "Reads a company's waiting KPIs from the same table row as their last value, with no agent.\nUse it before recording values yourself. Stores each verified value and says why every other KPI was left. Asking again changes nothing.",
+        "operationId": "read_kpis_by_rule_api_companies__ticker__kpis_read_by_rule_post",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The company's ticker, such as NKE.",
+              "title": "Ticker"
+            },
+            "description": "The company's ticker, such as NKE."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KpisReadByRule"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/companies/{ticker}/kpis": {
       "get": {
         "summary": "Lists a company's KPIs, each with its latest value and the period still waiting to be read.",
@@ -4947,6 +4989,35 @@
         ],
         "title": "KpiValueRecord"
       },
+      "KpisReadByRule": {
+        "properties": {
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "read": {
+            "items": {
+              "$ref": "#/components/schemas/ReadKpiValue"
+            },
+            "type": "array",
+            "title": "Read"
+          },
+          "not_read": {
+            "items": {
+              "$ref": "#/components/schemas/UnreadKpi"
+            },
+            "type": "array",
+            "title": "Not Read"
+          }
+        },
+        "type": "object",
+        "required": [
+          "company",
+          "read",
+          "not_read"
+        ],
+        "title": "KpisReadByRule"
+      },
       "LatestKpiValue": {
         "properties": {
           "period": {
@@ -6272,6 +6343,34 @@
           "passage"
         ],
         "title": "QuotedFigure"
+      },
+      "ReadKpiValue": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "document": {
+            "type": "string",
+            "title": "Document"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "period",
+          "value",
+          "document"
+        ],
+        "title": "ReadKpiValue"
       },
       "RecordedKpiValue": {
         "properties": {
@@ -7879,6 +7978,29 @@
           "nodes"
         ],
         "title": "TreeProposal"
+      },
+      "UnreadKpi": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "period",
+          "reason"
+        ],
+        "title": "UnreadKpi"
       },
       "ValidationError": {
         "properties": {

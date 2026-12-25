@@ -181,6 +181,19 @@ def test_reading_twice_changes_nothing_further(define, earlier_value, save_docum
     assert kpi_store.values("MINI") == values
 
 
+def test_the_operation_says_what_was_and_was_not_read(define, earlier_value, save_document, service):
+    define()
+    define("members", label="Members", where_reported="web")
+    earlier_value()
+    save_document(LATEST, RELEASE, date(2026, 7, 28))
+
+    assert service.read_kpis_by_rule(company="mini") == {
+        "company": "MINI",
+        "read": [{"name": "stores_opened", "period": "FY2026 Q2", "value": 44.0, "document": LATEST}],
+        "not_read": [{"name": "members", "period": "FY2026 Q2", "reason": "web documents are not tied to a period"}],
+    }
+
+
 def test_a_company_not_loaded_is_not_found(ports):
     with pytest.raises(NotFound, match="LATER is not loaded"):
         read_by_rule(ports, "LATER")

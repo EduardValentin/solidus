@@ -110,6 +110,7 @@ ROUTES = {
     ("put", "/api/companies/{ticker}/kpis/{name}"),
     ("post", "/api/companies/{ticker}/kpis/{name}/values"),
     ("get", "/api/companies/{ticker}/kpis"),
+    ("post", "/api/companies/{ticker}/kpis/read-by-rule"),
     ("post", "/api/runs/{run_id}/continue"),
 }
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
