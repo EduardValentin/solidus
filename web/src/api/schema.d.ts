@@ -608,7 +608,7 @@ export interface paths {
         /**
          * Computes one panel's data for a company from stored figures.
          * @description Computes one panel's data for a company from stored figures.
-         *     Use it to read what a panel shows. Returns periods, series with points (missing ones say why), the headline of the company's latest period (with no value there, the last one known) with its change over a year, a breakdown's members, a built table, and why nothing is available.
+         *     Use it to read what a panel shows. Returns periods, series with points (missing ones say why), members, a table, why nothing is available, and the headline: the latest period's value or the last known. Quarterly balance-sheet amounts compare with the previous quarter's end, all else with a year earlier.
          */
         get: operations["panel_data_api_companies__ticker__panels__id__data_get"];
         put?: never;
