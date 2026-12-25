@@ -11,6 +11,7 @@ from fakes.tool_scopes import OWNERS_OWN, WRITES
 from solidus.collection.usecases.service import ContextOperations
 from solidus.agent_runtimes.definition_files.facade import DefinitionFiles
 from solidus.interfaces.wire.facade import tool_names
+from solidus.runs.ports.facade import AgentDefinition
 from solidus.research_items.usecases.facade import EXCLUDED_PHRASES
 
 RETIRED_WITH_THE_GIT_FLOW = {"place_tables", "check_report", "update_index"}
@@ -50,6 +51,7 @@ MARKDOWN_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
 REFERENCE_MENTION = re.compile(r"\breferences/[\w.-]+\.md\b")
 FULL_PATH_MENTION = re.compile(r"\.agents/skills/[\w./-]+\.md\b")
 RETURNED_LINE_NAME = re.compile(r"`([A-Z][\w ]*:)`")
+INCLUDE_TARGET = re.compile(r"^@include[ \t]+(\S+)", re.M)
 VERDICT_READERS = (VERDICT_SKILL / "SKILL.md", VERDICT_SKILL / "references" / "settling-assumptions.md")
 VERDICT_WRITERS = ("projection-analyst", "verdict-analyst")
 
@@ -165,6 +167,11 @@ def lines_read_but_not_returned(readers, agent_paths) -> list[str]:
     return sorted(name for name in read if not names_in(returned, name))
 
 
+def service_definitions() -> list[AgentDefinition]:
+    files = DefinitionFiles(SERVICE_AGENTS, tool_names())
+    return [files.get(name) for name in files.names()]
+
+
 def relative(path: Path) -> str:
     return str(path.relative_to(REPO))
 
@@ -211,10 +218,18 @@ def test_the_ten_claude_code_agents_exist_and_are_named_after_their_files():
 
 
 def test_the_service_agents_are_the_fixed_list():
-    definitions = DefinitionFiles(SERVICE_AGENTS, tool_names())
-    assert set(definitions.names()) == SERVICE_AGENT_NAMES
-    for name in definitions.names():
-        definitions.get(name)
+    assert set(DefinitionFiles(SERVICE_AGENTS, tool_names()).names()) == SERVICE_AGENT_NAMES
+
+
+def test_every_include_names_a_shared_file_that_exists():
+    missing = [f"{relative(path)} includes {target}" for path in agent_files(SERVICE_AGENTS)
+               for target in INCLUDE_TARGET.findall(path.read_text())
+               if not (target.startswith("shared/") and (SERVICE_AGENTS / target).is_file())]
+    assert not missing, f"includes of no shared file: {missing}"
+
+
+def test_every_definition_is_read_by_the_reader_without_a_refusal():
+    assert [definition.name for definition in service_definitions()] == sorted(SERVICE_AGENT_NAMES)
 
 
 def test_the_assistant_writes_only_its_allowed_tools():
