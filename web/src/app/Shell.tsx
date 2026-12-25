@@ -4,6 +4,23 @@ import { NavLink, Outlet, useHref, useLocation, useMatch } from 'react-router'
 const NAV_LINK =
   'flex items-center justify-center gap-4 rounded-control p-4 text-size-note font-label text-muted hover:bg-hover hover:text-focus aria-[current]:border aria-[current]:border-edge aria-[current]:bg-active aria-[current]:text-tab aria-[current]:shadow-[inset_0_calc(-1*var(--space-2))_var(--color-accent)] tablet:gap-9 tablet:p-9 tablet:text-size-control desktop:px-16'
 
+function TabIcon({ path }: { path: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-icon flex-none max-tablet:hidden"
+    >
+      <path d={path} />
+    </svg>
+  )
+}
+
 export function Shell() {
   const main = useRef<HTMLElement>(null)
   const { pathname, search } = useLocation()
@@ -36,23 +53,8 @@ export function Shell() {
             aria-label="Main"
             className="flex w-full flex-wrap items-center justify-between gap-8 tablet:w-auto tablet:flex-nowrap tablet:justify-self-center split:col-start-2"
           >
-            <NavLink
-              to="/"
-              end
-              className={NAV_LINK}
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="size-icon flex-none max-tablet:hidden"
-              >
-                <path d="M3 21V5h10v16M13 10h8v11M7 9h2M7 13h2M7 17h2M17 14h1M17 18h1" />
-              </svg>
+            <NavLink to="/" end className={NAV_LINK}>
+              <TabIcon path="M3 21V5h10v16M13 10h8v11M7 9h2M7 13h2M7 17h2M17 14h1M17 18h1" />
               Companies
             </NavLink>
             {company && (
@@ -60,6 +62,10 @@ export function Shell() {
                 {company}
               </NavLink>
             )}
+            <NavLink to="/usage" className={NAV_LINK}>
+              <TabIcon path="M2 12h5l4-9 4 18 3-9h4" />
+              Usage
+            </NavLink>
           </nav>
         </div>
       </header>

@@ -109,7 +109,7 @@ test('asks a question, reads the reply and follows up on an older one', async ({
 
   await page.goto('/')
   await page.getByRole('link', { name: 'Questions' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'NKE questions' })).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1, name: 'NIKE, Inc. questions' })).toBeFocused()
 
   await page.getByRole('textbox', { name: 'Ask a new question about NIKE, Inc.' }).fill('What was revenue?')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
@@ -128,3 +128,17 @@ test('asks a question, reads the reply and follows up on an older one', async ({
   expect(elsewhere, 'requests to another origin').toEqual([])
   expect(unmocked, 'api calls without a mock').toEqual([])
 })
+
+for (const width of [1440, 390]) {
+  test(`the filter's placeholder fits its field at ${width} px`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await answerFromTheMocks(page, new URL(baseURL!).origin)
+
+    await page.goto('/companies/NKE/questions')
+    const filter = page.getByRole('searchbox', { name: 'Filter' })
+    // Typed in as a value, the placeholder's words tell whether the field can show all of them.
+    await filter.fill((await filter.getAttribute('placeholder'))!)
+
+    expect(await filter.evaluate((input) => input.scrollWidth - input.clientWidth)).toBe(0)
+  })
+}

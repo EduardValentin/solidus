@@ -597,6 +597,11 @@ REPORT_FINDINGS = (
     "can call it. Returns how many findings were recorded.")
 STREAM_RUN_EVENTS = "Streams a run's events as server-sent events, and follows the run until it ends."
 FINDINGS = "What is wrong, one sentence for each finding: at most 50, each of at most 500 characters."
+READ_USAGE = (
+    "Lists agent runs with the tokens and the estimated price of each, and totals per company and per kind of work.\n"
+    "Totals cover every matching run, not only the page. A refusal lists every reason.")
+USAGE_COMPANY_FILTER = "Keeps the runs and totals of this ticker."
+USAGE_LIMIT = "How many runs to return, from 1 to 100."
 RUN_ID = "The id of the run."
 RUN_KIND = "The kind of run, such as single_agent; list_run_kinds names them."
 RUN_REQUEST = (

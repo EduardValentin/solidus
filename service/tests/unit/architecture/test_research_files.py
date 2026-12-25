@@ -430,3 +430,9 @@ def test_the_kpi_reader_has_only_its_five_tools_on_the_small_tier():
     assert set(definition.tools) == {"list_kpis", "list_documents", "search_documents", "read_document",
                                      "record_kpi_value"}
     assert (definition.tier, definition.effort, definition.web_search) == ("small", "low", False)
+
+
+def test_the_assistant_names_figures_by_their_labels():
+    text = " ".join((SERVICE_AGENTS / "company-assistant.md").read_text().split())
+    assert "Name a figure by its label" in text
+    assert "never by an internal name or an address" in text

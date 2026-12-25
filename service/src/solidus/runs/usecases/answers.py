@@ -34,9 +34,9 @@ def run_answer(runs: RunStore, run: Run, agent_auth: str) -> dict:
         "usage": [asdict(each) for each in run.usage],
         "steps": [_step_answer(step) for step in runs.steps(run.id)],
         "cancel_requested": run.cancel_requested,
-        "created_at": _moment(run.created_at),
-        "started_at": _moment(run.started_at),
-        "finished_at": _moment(run.finished_at),
+        "created_at": moment(run.created_at),
+        "started_at": moment(run.started_at),
+        "finished_at": moment(run.finished_at),
         "last_event": _last_event(runs, run.id),
     }
 
@@ -53,8 +53,8 @@ def _step_answer(step: RunStep) -> dict:
         "usage": [asdict(each) for each in step.usage],
         "estimated_usd": step.estimated_usd,
         "attempts": step.attempts,
-        "started_at": _moment(step.started_at),
-        "finished_at": _moment(step.finished_at),
+        "started_at": moment(step.started_at),
+        "finished_at": moment(step.finished_at),
     }
 
 
@@ -62,7 +62,7 @@ def event_answer(event: RunEvent) -> dict:
     return {
         "run_id": event.run_id,
         "seq": event.seq,
-        "at": _moment(event.at),
+        "at": moment(event.at),
         "step": event.step,
         "kind": event.kind,
         "payload": dict(event.payload),
@@ -74,5 +74,5 @@ def _last_event(runs: RunStore, run_id: int) -> int:
     return len(first) + more
 
 
-def _moment(value: datetime | None) -> str | None:
+def moment(value: datetime | None) -> str | None:
     return None if value is None else value.astimezone(UTC).isoformat()
