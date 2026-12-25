@@ -151,3 +151,69 @@ def test_a_kind_of_a_company_without_documents_is_refused(service):
 def test_a_short_query_is_refused(service):
     assert reasons_of(lambda: searched(service, query="  ab  ", path="x")) == [
         "query must be at least three characters", not_saved("x")]
+
+
+def read(service, path=ANNUAL, from_line=1, to_line=None):
+    return service.read_document(company="nke", path=path, from_line=from_line, to_line=to_line)
+
+
+def test_a_range_of_lines_comes_back_numbered(service):
+    assert read(service, from_line=2, to_line=50) == {
+        "path": ANNUAL, "from_line": 2, "to_line": 3, "total_lines": 3,
+        "lines": [{"line": 2, "text": "We face intense  competition.", "cut": False},
+                  {"line": 3, "text": "End", "cut": False}],
+        "left_out": 0,
+    }
+
+
+def test_a_long_range_says_what_it_left_out(service, files):
+    files.files[ANNUAL] = b"line\n" * 500
+    answer = read(service, to_line=5_000)
+    assert (answer["to_line"], answer["total_lines"], answer["left_out"]) == (200, 500, 300)
+
+
+@pytest.mark.parametrize("path", ["../../etc/passwd", "/etc/passwd", "NKE/10-K/../10-K/risks.md"])
+def test_a_path_outside_the_company_is_refused(service, path):
+    assert reasons_of(lambda: read(service, path)) == [not_saved(path)]
+
+
+@pytest.mark.parametrize("path", ["LULU/10-K/risks.md", "NKE/../LULU/10-K/risks.md"])
+def test_a_path_into_another_companys_folder_is_refused(service, storage, path):
+    add_row(storage, path)
+    assert reasons_of(lambda: read(service, path)) == [not_saved(path)]
+
+
+def test_a_file_the_table_does_not_list_is_refused(service):
+    assert reasons_of(lambda: read(service, "NKE/stray.md")) == [not_saved("NKE/stray.md")]
+
+
+def test_a_listed_file_that_is_gone_is_refused_with_the_reason(service, files):
+    del files.files[ANNUAL]
+    assert reasons_of(lambda: read(service)) == [gone(ANNUAL)]
+
+
+BAD_RANGE = "from_line must be 1 or more, and to_line must not be below from_line"
+
+
+@pytest.mark.parametrize(("from_line", "to_line"), [(0, None), (-3, 2), (3, 2)])
+def test_a_bad_range_is_refused(service, from_line, to_line):
+    assert reasons_of(lambda: read(service, from_line=from_line, to_line=to_line)) == [BAD_RANGE]
+
+
+def test_a_start_past_the_end_is_refused_with_the_length(service):
+    assert reasons_of(lambda: read(service, from_line=4)) == [
+        f"from_line 4 is past the end of {ANNUAL}, which has 3 lines"]
+
+
+def test_a_refusal_lists_every_reason(service, files):
+    assert reasons_of(lambda: read(service, "x", from_line=0)) == [not_saved("x"), BAD_RANGE]
+    del files.files[ANNUAL]
+    assert reasons_of(lambda: read(service, from_line=0)) == [gone(ANNUAL), BAD_RANGE]
+
+
+def test_a_company_that_is_not_loaded_has_nothing_to_search_or_read(service):
+    for call in (lambda: service.read_document(company="ADS", path=ANNUAL, from_line=1, to_line=None),
+                 lambda: service.search_documents(company="ADS", query="competition", kind=None, path=None,
+                                                  limit=20, offset=0)):
+        with pytest.raises(NotFound):
+            call()

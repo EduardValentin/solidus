@@ -7,6 +7,7 @@ from solidus.collection.usecases.facade import documents_folder
 from solidus.kernel.facade import StoredDocument, ticker_symbol
 from solidus.research_items.ports.facade import DocumentRefused
 from solidus.research_items.usecases.passages import (
+    bounded,
     MATCH_COUNT_LIMIT,
     matching,
     MAXIMUM_PASSAGE_LIMIT,
@@ -55,6 +56,27 @@ class SavedDocumentService:
                 break
         return {"passages": passages,
                 "more": f"at least {beyond}" if beyond == MATCH_COUNT_LIMIT else beyond}
+
+    def read_document(self, *, company: str, path: str, from_line: int, to_line: int | None) -> dict:
+        company = ticker_symbol(company)
+        reasons = _unlisted_path(company, self._documents(company), path)
+        lines = None if reasons else self._lines(path)
+        if not reasons and lines is None:
+            reasons.append(_missing_file(path))
+        if from_line < 1 or (to_line is not None and to_line < from_line):
+            reasons.append("from_line must be 1 or more, and to_line must not be below from_line")
+        _refuse(reasons)
+        if from_line > len(lines):
+            _refuse([f"from_line {from_line} is past the end of {path}, which has {len(lines)} lines"])
+        excerpt = bounded(lines, from_line, to_line)
+        return {
+            "path": path,
+            "from_line": excerpt.from_line,
+            "to_line": excerpt.to_line,
+            "total_lines": len(lines),
+            "lines": [{"line": each.number, "text": each.text, "cut": each.cut} for each in excerpt.lines],
+            "left_out": excerpt.left_out,
+        }
 
     def _documents(self, company: str) -> list[StoredDocument]:
         with closing(self._storage.open_read_only()) as reader, reader.transaction():
