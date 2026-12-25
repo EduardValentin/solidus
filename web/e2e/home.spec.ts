@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
-import { answerFromTheMocks, NO_PROJECTIONS, tabTo } from './support.ts'
+import { answerFromTheMocks, NO_PROJECTIONS, sidewaysScroll, tabTo } from './support.ts'
 
 type Schemas = components['schemas']
 
@@ -69,4 +69,15 @@ test('search, load a company, see it in the list', async ({ page, baseURL }) => 
   expect(interLoaded, 'document.fonts holds a loaded Inter').toBe(true)
   expect(elsewhere, 'requests to another origin').toEqual([])
   expect(unmocked, 'api calls without a mock').toEqual([])
+})
+
+test('the companies list does not scroll sideways at 390 px', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const long = { ...NIKE, ticker: 'BRK.B', name: 'Berkshire Hathaway Incorporated and Consolidated Subsidiaries' }
+  await answerFromTheMocks(page, new URL(baseURL!).origin, { 'GET /api/companies': () => [NIKE, long] })
+
+  await page.goto('/')
+  await expect(page.getByRole('rowheader', { name: /BRK\.B/ })).toBeVisible()
+
+  expect(await sidewaysScroll(page)).toBe(0)
 })

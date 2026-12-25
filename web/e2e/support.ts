@@ -43,3 +43,7 @@ export async function tabTo(page: Page, target: Locator, most = 20) {
   }
   throw new Error(`Tab never reached ${target}`)
 }
+
+/** How far the page reaches past its own width. */
+export const sidewaysScroll = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)

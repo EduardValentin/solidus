@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -8,6 +8,10 @@ import { QuestionGroup } from './QuestionGroup.tsx'
 import { group, message } from './testing.ts'
 
 function renderGroup(...groups: Group[]) {
+  return renderGroupsAs(true, ...groups)
+}
+
+function renderGroupsAs(open: boolean, ...groups: Group[]) {
   return renderWithRouter(
     <>
       {groups.map((each) => (
@@ -15,7 +19,7 @@ function renderGroup(...groups: Group[]) {
           key={each.question_id}
           ticker="NKE"
           group={each}
-          open
+          open={open}
           onOpenChange={() => {}}
           draft=""
           onDraft={() => {}}
@@ -74,6 +78,29 @@ describe('QuestionGroup', () => {
     expect(screen.getByText('You stopped the run.')).toBeVisible()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Send follow-up' })).not.toBeInTheDocument()
+  })
+
+  it('closes on Escape and focuses its summary', async () => {
+    const { container } = renderGroup(group(message(9, 'Closed by Escape?')))
+    const details = container.querySelector('details')!
+
+    screen.getByRole('textbox').focus()
+    await userEvent.keyboard('{Escape}')
+
+    expect(details.open).toBe(false)
+    expect(container.querySelector('summary')).toHaveFocus()
+  })
+
+  it('closes on Escape before it has heard that it opened', () => {
+    const { container } = renderGroupsAs(false, group(message(9, 'Just opened?')))
+    const details = container.querySelector('details')!
+
+    // The browser opens the element at once and sends its toggle event later.
+    details.open = true
+    fireEvent.keyDown(details, { key: 'Escape' })
+
+    expect(details.open).toBe(false)
+    expect(container.querySelector('summary')).toHaveFocus()
   })
 
   it('names each follow-up field by its question', async () => {
