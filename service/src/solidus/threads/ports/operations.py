@@ -1,4 +1,6 @@
-from typing import Protocol
+from typing import Literal, Protocol
+
+ReplyState = Literal["waiting", "working", "done", "failed", "cancelled", "budget_reached"]
 
 
 class ThreadOperations(Protocol):

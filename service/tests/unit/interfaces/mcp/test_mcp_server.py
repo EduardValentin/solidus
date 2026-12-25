@@ -42,6 +42,7 @@ from solidus.research_items.ports.facade import DocumentRefused, ItemRefused
 from solidus.kernel.facade import BreakdownFigure, Company, LineItemValue, PROJECTION_CASES, ProjectionRefused, REQUIRED_NODES
 from solidus.projections.ports.facade import NoProjection
 from solidus.projections.usecases.facade import ProjectionService
+from solidus.threads.ports.facade import ThreadRefused
 from solidus.collection.ports.company_store import READABLE_TABLES
 from solidus.collection.usecases.report_tables import read_table
 from solidus.app.runtime import build_context, build_operations
@@ -60,7 +61,8 @@ TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statemen
          "save_projection_tree", "set_projection_values", "settle_projection", "read_projection",
          "read_projection_tracking", "list_projections",
          "start_run", "run", "list_runs", "list_run_kinds", "run_events", "cancel_run",
-         "define_kpi", "record_kpi_value", "list_kpis"}
+         "define_kpi", "record_kpi_value", "list_kpis",
+         "send_message", "retry_message", "thread"}
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
 ASSUMPTIONS = {name: 5 for name in ASSUMPTION_NAMES}
@@ -91,9 +93,9 @@ async def call(server, name, arguments):
 
 
 @pytest.mark.anyio
-async def test_the_server_offers_fifty_four_tools(mini_context):
+async def test_the_server_offers_fifty_eight_tools(mini_context):
     names = await tool_names(tool_server(operations_with(collection=ContextOperations(mini_context))))
-    assert names == TOOLS and len(names) == 55
+    assert names == TOOLS and len(names) == 58
 
 
 @pytest.mark.anyio
@@ -598,6 +600,10 @@ STUB_TOOLS = [
     ("read_projection_tracking", {"company": "MINI"}, {"company": "MINI"}),
     ("list_projections", {},
      {"query": None, "case": None, "status": None, "min_return_pct": None, "limit": 50, "offset": 0}),
+    ("send_message", {"company": "MINI", "text": "Why?"},
+     {"company": "MINI", "text": "Why?", "follow_up_to": None}),
+    ("retry_message", {"company": "MINI", "message_id": 3}, {"company": "MINI", "message_id": 3}),
+    ("thread", {"company": "MINI"}, {"company": "MINI", "search": None, "limit": 20, "offset": 0}),
 ]
 
 
@@ -609,7 +615,8 @@ def operations():
 async def call_raw(operations, name, arguments):
     async with Client(tool_server(operations_with(collection=operations, companies=operations, figures=operations,
                                               explanations=operations, research=operations,
-                                                projections=operations, documents=operations))) as client:
+                                                projections=operations, documents=operations,
+                                                threads=operations))) as client:
         return (await client.call_tool(name, arguments)).structured_content
 
 
@@ -667,6 +674,7 @@ async def test_the_answer_of_an_operation_is_the_tool_result(operations):
     (RuntimeError("disk on fire"), {"error": "internal error: RuntimeError: disk on fire"}),
     (NoProjection("MINI has no projection"), {"error": "MINI has no projection"}),
     (ProjectionRefused(["one", "two"]), {"error": "one; two", "reasons": ["one", "two"]}),
+    (ThreadRefused(["one", "two"]), {"error": "one; two", "reasons": ["one", "two"]}),
 ])
 @pytest.mark.parametrize("tool, arguments, passed", STUB_TOOLS)
 async def test_every_error_class_has_its_answer(operations, tool, arguments, passed, error, answer):
