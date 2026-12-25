@@ -8,6 +8,7 @@ import type { Run } from '../../api/runs.ts'
 import { PageHeading } from '../../app/PageHeading.tsx'
 import { RunProgress } from '../../features/runs/RunProgress.tsx'
 import { Button } from '../../ui/Button.tsx'
+import { linkButtonStyle } from '../../ui/linkButtonStyle.ts'
 import { Notice } from '../../ui/Notice.tsx'
 import { outlineStyle } from '../../ui/outlineStyle.ts'
 import { Spinner } from '../../ui/Spinner.tsx'
@@ -63,6 +64,9 @@ function Company({ ticker }: { ticker: string }) {
       <div className="mb-16 flex flex-wrap items-start justify-between gap-16">
         <PeriodSwitch periodType={periodType} onChange={choosePeriodType} />
         <div className="flex flex-wrap items-start gap-9">
+          <Link to={`/companies/${ticker}/projection`} className={linkButtonStyle}>
+            Projection
+          </Link>
           <Link
             ref={arrangeLink}
             to={{ pathname: `/companies/${ticker}/arrange`, search }}

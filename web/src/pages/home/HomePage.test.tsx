@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { HomePage } from './HomePage.tsx'
 import { MemoryRouter } from 'react-router'
+import { projectionList } from '../../features/projection/testing.ts'
 import { company, renderWithClient, serve } from '../../testing.tsx'
 
 const renderPage = () =>
@@ -13,9 +14,12 @@ const renderPage = () =>
     </MemoryRouter>,
   )
 
+const serveCompanies = (companies: () => unknown, projections: () => unknown = () => projectionList([])) =>
+  serve((_, url) => (url.includes('/projections') ? projections() : companies()))
+
 describe('HomePage', () => {
   it('says the list is loading, then lists the companies', async () => {
-    serve(() => [company()])
+    serveCompanies(() => [company()])
     renderPage()
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading companies')
@@ -24,7 +28,7 @@ describe('HomePage', () => {
 
   it('says why the list failed and tries again', async () => {
     let failing = true
-    serve(() => (failing ? new Response('{"error":"the database is down"}', { status: 503 }) : [company()]))
+    serveCompanies(() => (failing ? new Response('{"error":"the database is down"}', { status: 503 }) : [company()]))
     renderPage()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('the database is down')
@@ -36,11 +40,34 @@ describe('HomePage', () => {
   })
 
   it('says how to start when there is no company yet', async () => {
-    serve(() => [])
+    serveCompanies(() => [])
     renderPage()
 
     expect(await screen.findByText('No company yet. Add one below.')).toBeVisible()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.queryByRole('searchbox', { name: 'Search name or ticker' })).not.toBeInTheDocument()
+  })
+
+  it("adds each company's projection to its row and links to all of them", async () => {
+    const fetched = serveCompanies(
+      () => [company()],
+      () => projectionList(),
+    )
+    renderPage()
+
+    expect(await screen.findByText('Base case +8.4% a year')).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Projections' })).toHaveAttribute('href', '/projections')
+    expect(fetched).toHaveBeenCalledWith('/api/projections?limit=200&offset=0', expect.anything())
+  })
+
+  it('lists the companies when the projections cannot be read', async () => {
+    serveCompanies(
+      () => [company()],
+      () => new Response('{"error":"the database is down"}', { status: 503 }),
+    )
+    renderPage()
+
+    expect(await screen.findByRole('rowheader', { name: /NKE/ })).toBeVisible()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

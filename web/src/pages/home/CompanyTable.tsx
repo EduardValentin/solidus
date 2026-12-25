@@ -3,15 +3,19 @@
 import { useState } from 'react'
 
 import type { CompanyEntry } from '../../api/companies.ts'
+import type { ProjectionList } from '../../api/projections.ts'
 import { boxStyle } from '../../ui/boxStyle.ts'
 import { Notice } from '../../ui/Notice.tsx'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 import { CompanyRow } from './CompanyRow.tsx'
 import { Filters, matches, NO_FILTER } from './Filters.tsx'
 
-export function CompanyTable({ companies }: { companies: CompanyEntry[] }) {
+type Props = { companies: CompanyEntry[]; projections?: ProjectionList['projections'] }
+
+export function CompanyTable({ companies, projections = [] }: Props) {
   const [filter, setFilter] = useState(NO_FILTER)
   const shown = companies.filter((company) => matches(company, filter))
+  const projected = new Map(projections.map((each) => [each.company, each]))
 
   return (
     <>
@@ -38,7 +42,7 @@ export function CompanyTable({ companies }: { companies: CompanyEntry[] }) {
             </thead>
             <tbody role="rowgroup" className="block">
               {shown.map((company) => (
-                <CompanyRow key={company.ticker} company={company} />
+                <CompanyRow key={company.ticker} company={company} projection={projected.get(company.ticker)} />
               ))}
             </tbody>
           </table>

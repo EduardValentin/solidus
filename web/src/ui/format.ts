@@ -54,6 +54,43 @@ export function markScale(values: (number | null)[], unit: string): { label: (va
   return { label: (value) => shortFigure(value, unit).replace('$', ''), unit: UNIT_WORDS[unit] ?? unit }
 }
 
+const MILLION = 1e6
+
+const FIGURE_FORMATS: Record<string, { decimals: number; scale?: number; before?: string; after?: string }> = {
+  USD: { decimals: 0, scale: MILLION },
+  shares: { decimals: 1, scale: MILLION },
+  'USD per share': { decimals: 2, before: '$' },
+  percent: { decimals: 1, after: '%' },
+  days: { decimals: 0 },
+  count: { decimals: 0 },
+}
+
+/** A projection's figure in a table cell, to the precision of the service's built tables; ratios take one decimal. */
+export function formatFigure(value: number | null, unit: string): string {
+  if (value === null) return '—'
+  const { decimals, scale = 1, before, after } = FIGURE_FORMATS[unit] ?? { decimals: 1 }
+  // Intl rounds the number's decimal writing half up, as the service does; toFixed rounds its binary value.
+  const size = (Math.abs(value) / scale).toLocaleString('en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  })
+  return signed(value, size, before, after)
+}
+
+const FIGURE_UNIT_WORDS: Record<string, string> = {
+  USD: 'US dollars, millions',
+  shares: 'millions',
+  'USD per share': 'US dollars per share',
+}
+
+/** The unit written under a row's label. */
+export const rowUnitWords = (unit: string) => FIGURE_UNIT_WORDS[unit] ?? unit
+
+const STORED_UNIT_WORDS: Record<string, string> = { USD: 'US dollars', 'USD per share': 'US dollars per share' }
+
+/** The unit of the unscaled number a field holds. */
+export const storedUnitWords = (unit: string) => STORED_UNIT_WORDS[unit] ?? unit
+
 /** The unit of a figure as the service formats it, named beside its values or its row. */
 export function unitWords(unit: string | null): string {
   return unit ? (NAMED_UNITS[unit] ?? unit) : ''
