@@ -526,6 +526,33 @@ def test_the_collector_names_no_subject_file_or_git_step():
     assert (definition.tier, definition.effort, definition.web_search) == ("small", "low", False)
 
 
+READS_AND_SAVES_SECTIONS = ("read_research", "read_research_item", "save_section", "list_figures", "resolve_figure",
+                            "read_table", "list_documents", "search_documents", "read_document")
+WEB_WRITER = (*READS_AND_SAVES_SECTIONS, "record_text_figure", "save_web_document", "explain_figure")
+
+
+@pytest.mark.parametrize(("name", "tools", "tier", "effort", "web_search"), [
+    ("business-analyst", WEB_WRITER, "medium", "medium", True),
+    ("management-analyst", WEB_WRITER, "medium", "medium", True),
+    ("call-analyst", WEB_WRITER, "medium", "medium", True),
+    ("competitor-analyst", (*READS_AND_SAVES_SECTIONS, "search_companies", "add_peer", "explain_figure"),
+     "medium", "medium", False),
+    ("call-trend-analyst", (*READS_AND_SAVES_SECTIONS, "record_text_figure", "explain_figure"),
+     "medium", "medium", False),
+    ("judgment-analyst", ("read_research", "read_research_item", "save_judgment", "confirm_judgment", "list_figures",
+                          "resolve_figure", "read_table", "read_statement_as_filed", "explain_figure",
+                          "search_documents", "read_document"), "large", "high", False),
+    ("prose-reviewer", ("read_research", "read_research_item", "report_findings"), "medium", "medium", False),
+    ("fact-checker", ("read_research", "read_research_item", "list_figures", "resolve_figure", "read_table",
+                      "read_statement_as_filed", "list_documents", "search_documents", "read_document",
+                      "report_findings"), "medium", "medium", False),
+])
+def test_a_research_agent_has_exactly_its_tools_tier_effort_and_web_search(name, tools, tier, effort, web_search):
+    definition = DefinitionFiles(SERVICE_AGENTS, tool_names()).get(name)
+    assert sorted(definition.tools) == sorted(tools)
+    assert (definition.tier, definition.effort, definition.web_search) == (tier, effort, web_search)
+
+
 def test_the_kpi_reader_has_only_its_five_tools_on_the_small_tier():
     definition = DefinitionFiles(SERVICE_AGENTS, tool_names()).get("kpi-reader")
     assert set(definition.tools) == {"list_kpis", "list_documents", "search_documents", "read_document",
