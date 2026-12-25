@@ -29,3 +29,9 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   }
   return answer as T
 }
+
+const MOST_RETRIES = 3
+
+/** Asks again after a failure, except when the service does not know the thing: its sentence shows at once. */
+export const retryUnlessUnknown = (failures: number, error: Error) =>
+  !(error instanceof ApiError && error.status === 404) && failures < MOST_RETRIES

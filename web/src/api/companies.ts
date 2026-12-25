@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 
-import { ApiError, request } from './client.ts'
+import { request, retryUnlessUnknown } from './client.ts'
 import type { components } from './schema'
 
 export type CompanyEntry = components['schemas']['CompanyEntry']
@@ -15,7 +15,6 @@ type PeerLinks = { rows: { ticker: string; peer: string }[] }
 
 const LIST_POLL_MS = 5000
 const JOB_POLL_MS = 2000
-const MOST_RETRIES = 3
 const MOST_PEERS = 200
 
 const COMPANIES = ['companies']
@@ -47,8 +46,7 @@ export function useCompany(ticker: string) {
     queryKey: ['company', ticker],
     queryFn: () => request<CompanyStatus>('GET', `/companies/${encodeURIComponent(ticker)}`),
     refetchInterval: (query) => (query.state.data?.jobs.some(isWaiting) ? JOB_POLL_MS : false),
-    // An unknown ticker stays unknown, so its sentence shows at once.
-    retry: (failures, error) => !(error instanceof ApiError && error.status === 404) && failures < MOST_RETRIES,
+    retry: retryUnlessUnknown,
   })
   const collecting = company.data?.jobs.some(isCollecting) ?? false
   const wasCollecting = useRef(false)
