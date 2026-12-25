@@ -9,7 +9,13 @@ import { Figure } from './figure/Figure.tsx'
 import { Line } from './line/Line.tsx'
 import { Table } from './table/Table.tsx'
 
-export type PanelProps = { data: PanelData; level: 'trend' | 'all_data'; stacked: boolean }
+export type PanelProps = {
+  data: PanelData
+  level: 'trend' | 'all_data'
+  stacked: boolean
+  /** Asks a chart to draw its larger view too. */
+  larger?: { onClose: () => void }
+}
 export type PanelComponent = (props: PanelProps) => JSX.Element
 
 const COMPONENTS: Record<string, PanelComponent> = {
@@ -29,3 +35,6 @@ export function componentFor(type: string): PanelComponent | undefined {
 const CHARTS = ['line', 'bar', 'bar_line', 'assumption_actual']
 
 export const isChart = (type: string) => CHARTS.includes(type)
+
+/** Whether the panel draws a plot at Trend and All data: a chart, or one figure's history. */
+export const hasPlot = (type: string) => isChart(type) || type === 'figure'

@@ -189,7 +189,7 @@ test('stays at the panel the address names while the page fills, until the owner
 
   const heading = page.getByRole('heading', { level: 1, name: 'NIKE, Inc.' })
   await expect(heading).toBeAttached()
-  await expect(page.getByText('FY2026', { exact: true })).not.toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Chart range FY2026' })).not.toHaveCount(0)
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   await expect(named).toBeInViewport()
   await expect(heading).not.toBeInViewport()

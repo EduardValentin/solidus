@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
-import { marks, markLabels, periodTicks } from '../chart/testing.ts'
+import { marks, markLabels, periodTicks, valueAxes } from '../chart/testing.ts'
 import { absent, panelData, series, years } from '../testing.ts'
 import { BarLine } from './BarLine.tsx'
 
@@ -26,17 +27,30 @@ describe('BarLine', () => {
     expect(marks(container, 'point')).toHaveLength(5)
     expect(markLabels(container)).toEqual(expect.arrayContaining(['46.4', '42.9%']))
     expect(screen.getByText('Revenue ($B)')).toBeInTheDocument()
-    expect(screen.getByText('Gross margin 42.9%, from 42.7% in FY2025')).toBeInTheDocument()
+    expect(screen.getByText('Gross margin (%)')).toBeInTheDocument()
     expect(container.querySelectorAll('.recharts-yAxis')).toHaveLength(2)
   })
 
-  it('draws every period and the exact values at all data', () => {
+  it('draws the same range at all data, and the exact values of every period', () => {
     const { container } = render(<BarLine data={data} level="all_data" stacked={false} />)
 
-    expect(marks(container, 'bar')).toHaveLength(7)
-    expect(marks(container, 'point')).toHaveLength(7)
+    expect(marks(container, 'bar')).toHaveLength(5)
+    expect(marks(container, 'point')).toHaveLength(5)
     expect(screen.getAllByRole('columnheader')[1]).toHaveTextContent('FY2026')
     expect(screen.getByRole('row', { name: /^Gross margin \(%\) 42.9 42.7 43.5/ })).toBeInTheDocument()
+  })
+
+  it('moves the line to the left axis, in its own colour, when the bars are off', async () => {
+    const { container } = render(<BarLine data={data} level="trend" stacked={false} />)
+    expect(valueAxes(container)).toEqual(['left', 'right'])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Revenue ($B)' }))
+
+    expect(valueAxes(container)).toEqual(['left'])
+    expect(marks(container, 'bar')).toHaveLength(0)
+    expect(marks(container, 'point').map((point) => point.getAttribute('fill'))).toEqual(
+      Array(5).fill('var(--color-margin)'),
+    )
   })
 
   it('names a missing series and draws the rest', () => {

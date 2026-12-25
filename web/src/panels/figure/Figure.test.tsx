@@ -19,10 +19,10 @@ describe('Figure', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
-  it('draws every period and the exact values at all data', () => {
+  it('draws the same range at all data, and the exact values of every period', () => {
     const { container } = render(<Figure data={data} level="all_data" stacked={false} />)
 
-    expect(marks(container, 'bar')).toHaveLength(7)
+    expect(marks(container, 'bar')).toHaveLength(5)
     expect(screen.getByRole('row', { name: /^Free cash flow 7400000000 8600000000/ })).toBeInTheDocument()
   })
 
