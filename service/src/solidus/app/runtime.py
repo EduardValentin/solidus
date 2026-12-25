@@ -12,7 +12,14 @@ from solidus.sources.sec.fetch.facade import HttpSecSource, RawCache, SecHttp
 from solidus.sources.sec.parse.facade import SecParser
 from solidus.sources.web.facade import HttpWebSource
 from solidus.storage.files.facade import DiskWorkspaceFiles
-from solidus.storage.postgres.facade import connect, migrate, PooledConnections, PostgresJobQueue, PostgresProjectionStore, PostgresStorage
+from solidus.storage.postgres.facade import (
+    connect,
+    migrate,
+    PooledConnections,
+    PostgresJobQueue,
+    PostgresProjectionStore,
+    PostgresStorage,
+)
 from solidus.collection.usecases.facade import ContextOperations, load_company, ServiceContext
 from solidus.collection.ports.facade import CollectionOperations, Store
 from solidus.companies.ports.facade import CompanyOperations
