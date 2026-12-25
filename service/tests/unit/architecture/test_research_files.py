@@ -13,7 +13,7 @@ from solidus.collection.usecases.service import ContextOperations
 from solidus.agent_runtimes.definition_files.facade import DefinitionFiles
 from solidus.interfaces.wire.facade import tool_names
 from solidus.runs.ports.facade import AgentDefinition
-from solidus.research_items.usecases.facade import EXCLUDED_PHRASES, SECTIONS, STANDARD_JUDGMENTS
+from solidus.research_items.usecases.facade import EXCLUDED_PHRASES, section_entry, SECTIONS, STANDARD_JUDGMENTS
 
 RETIRED_WITH_THE_GIT_FLOW = {"place_tables", "check_report", "update_index"}
 REPO = Path(__file__).parents[4]
@@ -300,6 +300,16 @@ def briefed_keys(name: str) -> set[str]:
 def test_every_section_key_but_the_verdict_has_a_brief():
     wanted = {entry.key for entry in SECTIONS if entry.key != "verdict"} | {"calls/<quarter>"}
     assert briefed_keys("section-briefs.md") == wanted
+
+
+def test_the_section_briefs_state_the_word_limits_of_the_catalogue():
+    limits = {entry.key: entry.word_limit for entry in SECTIONS if entry.key != "verdict"}
+    usual = Counter(limits.values()).most_common(1)[0][0]
+    others = {key: limit for key, limit in limits.items() if limit != usual}
+    others["calls/<quarter>"] = section_entry("calls/FY2026Q1").word_limit
+    text = (SERVICE_AGENTS / "shared" / "section-briefs.md").read_text()
+    assert f"at most {usual} words" in text
+    assert {key: int(limit) for limit, key in re.findall(r"(\d+) for `([^`]+)`", text)} == others
 
 
 def test_every_section_key_but_the_verdict_has_exactly_one_writer():

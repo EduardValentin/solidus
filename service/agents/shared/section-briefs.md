@@ -1,6 +1,6 @@
 ## Section briefs
 
-Each key covers only this.
+Each key covers only this, in at most 300 words: 200 for `explain_simply`, 400 for `calls/<quarter>`. Aim for 30 words fewer.
 
 | Key | Covers |
 | -- | -- |
@@ -9,7 +9,7 @@ Each key covers only this.
 | `business` | How revenue divides by segment, region, product and channel, which parts grow, and the reason the company gives for its largest change. Say when a segment was renamed, merged or split. Where no breakdown adds up to revenue, say so |
 | `customers` | Who buys, and each customer above 10% of revenue that the notes name, or that they name none |
 | `strategy` | Each initiative the annual report names, what management says it will achieve, the measure the company names for it and its latest figure. Never choose a measure yourself; where none is named or published, say none is published |
-| `risks` | Five to eight risks particular to this company, largest first, each tied to a fact about it, such as a segment's share of revenue, a supplier or a debt figure, and whether it changed since last year: new, changed in substance or unchanged. Name a risk the company removed |
+| `risks` | Five to eight risks particular to this company, largest first, each tied to a fact about it, and whether it changed since last year: new, changed in substance or unchanged. Name a risk the company removed |
 | `competitors` | The peers and where each competes, and competitors the annual report names that have no figures, in words; where the company stands on growth, margins, returns and debt in the peer tables; "higher" and "lower", never "better" |
 | `management` | Who runs the company and since when, changes in the last two years with the reason given, what pay rewards, how much its leaders own |
 | `capital_allocation` | Targets set for longer than a quarter against what happened; what the cash went to: repurchases, dividends, acquisitions, debt |
