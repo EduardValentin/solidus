@@ -54,10 +54,13 @@ REPLACE_PANEL = """
         level = COALESCE(%(level)s::text, level)
     WHERE id = %(id)s RETURNING *"""
 SET_LEVEL = "UPDATE panel SET level = %s WHERE id = %s AND company IS NOT NULL RETURNING id"
+PLACE_PANEL = "UPDATE panel SET place = %s WHERE id = %s AND company IS NOT NULL RETURNING id"
+RENAME_PANEL = "UPDATE panel SET title = %s WHERE id = %s AND company IS NOT NULL RETURNING id"
 SAVE_OVERRIDE = """
     INSERT INTO panel_override (company, panel_id, place, level, title, hidden) VALUES (%s, %s, %s, %s, %s, %s)
     ON CONFLICT (company, panel_id) DO UPDATE SET place = EXCLUDED.place, level = EXCLUDED.level,
         title = EXCLUDED.title, hidden = EXCLUDED.hidden"""
+DELETE_OVERRIDE = "DELETE FROM panel_override WHERE company = %s AND panel_id = %s"
 DELETE_PANEL = "DELETE FROM panel WHERE id = %s"
 SEEDED_KEYS = "SELECT key FROM seeded_panel"
 MARK_SEEDED = "INSERT INTO seeded_panel (key) VALUES (%s) ON CONFLICT DO NOTHING"
@@ -145,12 +148,24 @@ class PostgresPanelStore:
         return replaced
 
     def set_level(self, panel_id: int, level: Level) -> None:
-        if self._one(SET_LEVEL, (level, panel_id)) is None:
+        self._change_company_panel(SET_LEVEL, level, panel_id)
+
+    def place_panel(self, panel_id: int, place: int) -> None:
+        self._change_company_panel(PLACE_PANEL, place, panel_id)
+
+    def rename_panel(self, panel_id: int, title: str) -> None:
+        self._change_company_panel(RENAME_PANEL, title, panel_id)
+
+    def _change_company_panel(self, query: str, value: str | int, panel_id: int) -> None:
+        if self._one(query, (value, panel_id)) is None:
             raise PanelNotFound(f"no company panel {panel_id}")
 
     def save_override(self, override: PanelOverride) -> None:
         self._run(SAVE_OVERRIDE, (override.company, override.panel_id, override.place, override.level,
                                   override.title, override.hidden))
+
+    def delete_override(self, company: str, panel_id: int) -> None:
+        self._run(DELETE_OVERRIDE, (company, panel_id))
 
     def delete_panel(self, panel_id: int) -> None:
         self._run(DELETE_PANEL, (panel_id,))

@@ -22,7 +22,7 @@ type Answers = {
   status?: CompanyStatus | Response | Promise<CompanyStatus>
   data?: (id: number) => unknown
   save?: () => unknown
-  path?: string
+  path?: string | { pathname: string; state: unknown }
 }
 
 function open({ status = calm, data = () => panelData(), save = () => ({}), path = '/companies/nke' }: Answers = {}) {
@@ -54,6 +54,20 @@ function choose(title: string, value: number) {
 }
 
 describe('CompanyPage', () => {
+  it('links to the arranging of its page, before the company has answered, keeping the period', () => {
+    open({ status: new Promise<CompanyStatus>(() => {}), path: '/companies/nke?period=quarterly' })
+
+    const link = screen.getByRole('link', { name: 'Arrange' })
+    expect(link).toHaveAttribute('href', '/companies/NKE/arrange?period=quarterly')
+  })
+
+  it('takes the focus to Arrange when arranging ends here', async () => {
+    open({ path: { pathname: '/companies/NKE', state: { focus: 'arrange' } } })
+
+    await screen.findByRole('heading', { level: 1, name: 'NIKE, Inc.' })
+    expect(screen.getByRole('link', { name: 'Arrange' })).toHaveFocus()
+  })
+
   it('draws the other panels when one fails', async () => {
     open({ data: (id) => (id === 2 ? new Response('{"error":"the database is down"}', { status: 500 }) : panelData()) })
 

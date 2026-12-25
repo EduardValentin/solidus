@@ -44,6 +44,7 @@ const layout = (level: Level, more: Schemas['PanelAnswer'][]): Schemas['LayoutAn
   grid: { columns: 12 },
   panels: [panel(level), ...more],
   hidden: [],
+  defaults: [],
   more: 0,
 })
 

@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from fakes import InMemoryPanelStore
@@ -71,9 +73,24 @@ def test_hiding_a_default_panel_affects_one_company(store):
     store.save_override(PanelOverride("ALFA", panel.id, None, None, "Renamed", True))
 
     assert laid_out(store, "ALFA").panels == ()
-    assert laid_out(store, "ALFA").hidden == ({"id": panel.id, "key": "sales", "title": "Renamed"},)
+    assert laid_out(store, "ALFA").hidden == (
+        {"id": panel.id, "key": "sales", "title": "Renamed", "level": "trend"},)
     assert keys(laid_out(store, "BRAV").panels) == ["sales"]
     assert laid_out(store, "BRAV").hidden == ()
+
+
+def test_the_defaults_name_every_panel_whatever_the_company_changed(store):
+    standard = store.default_template().id
+    second = store.save_template_panel(standard, revenue("second"), 2)
+    first = store.save_template_panel(standard, revenue("first"), 1)
+    own = store.save_company_panel("ALFA", replace(revenue("own"), level="all_data"))
+    store.save_override(PanelOverride("ALFA", second.id, 1, "all_data", None, False))
+    store.save_override(PanelOverride("ALFA", first.id, None, "glance", None, True))
+
+    page = laid_out(store, "ALFA")
+
+    assert page.defaults == tuple({"id": each.id, "level": "trend"} for each in (first, second, own))
+    assert [each["level"] for each in page.hidden] == ["glance"]
 
 
 def test_an_override_gives_a_level_and_a_title(store):

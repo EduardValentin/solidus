@@ -67,8 +67,12 @@ PANEL_RULES: Mapping[str, PanelRule] = MappingProxyType({
 })
 
 
+def rule_of(panel_type: str) -> PanelRule:
+    return PANEL_RULES.get(panel_type, PANEL_RULES["table"])
+
+
 def with_default_level(panel: PanelDescription) -> PanelDescription:
-    return replace(panel, level=panel.level or PANEL_RULES[panel.type].default_level)
+    return replace(panel, level=panel.level or rule_of(panel.type).default_level)
 
 
 def is_every_member(figure: FigureName | None) -> bool:
@@ -80,7 +84,7 @@ def is_bar_over_a_breakdown(panel: PanelDescription) -> bool:
 
 
 def sizes_of(panel: PanelDescription) -> Sizes:
-    sizes = PANEL_RULES.get(panel.type, PANEL_RULES["table"]).sizes
+    sizes = rule_of(panel.type).sizes
     if panel.stacked and is_bar_over_a_breakdown(panel):
         return {**sizes, "trend": Size(GRID_COLUMNS, sizes["trend"].h)}
     return sizes
