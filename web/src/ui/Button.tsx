@@ -1,9 +1,10 @@
 import type { ButtonHTMLAttributes } from 'react'
 
+import { outlineStyle } from './outlineStyle.ts'
+
 const VARIANTS = {
   plain: 'rounded-control',
-  outline:
-    'rounded-control border border-edge bg-control px-14 py-9 text-size-control max-tablet:px-8 max-tablet:text-size-note',
+  outline: outlineStyle,
   row: 'rounded-(--space-8) border border-edge bg-handle disabled:border-border disabled:bg-transparent',
 }
 

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 
 import { useCompany } from '../../api/companies.ts'
@@ -7,6 +7,7 @@ import { useLayout } from '../../api/panels.ts'
 import { PageHeading } from '../../app/PageHeading.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
+import { outlineStyle } from '../../ui/outlineStyle.ts'
 import { Spinner } from '../../ui/Spinner.tsx'
 import { PanelGrid } from './PanelGrid.tsx'
 import { PeersEditor } from './PeersEditor.tsx'
@@ -25,6 +26,7 @@ function Company({ ticker }: { ticker: string }) {
   const layout = useLayout(ticker)
   const [periodType, choosePeriodType] = usePeriodType()
   useScrollToPanel(layout.data !== undefined)
+  const { arrangeLink, search } = useArrangeLink()
 
   if (!company.data && company.error instanceof ApiError && company.error.status === 404) {
     return (
@@ -50,7 +52,16 @@ function Company({ ticker }: { ticker: string }) {
       )}
       <div className="mb-16 flex flex-wrap items-start justify-between gap-16">
         <PeriodSwitch periodType={periodType} onChange={choosePeriodType} />
-        {company.data && <RefreshAction ticker={ticker} jobs={company.data.jobs} />}
+        <div className="flex flex-wrap items-start gap-9">
+          <Link
+            ref={arrangeLink}
+            to={{ pathname: `/companies/${ticker}/arrange`, search }}
+            className={`inline-flex items-center font-label hover:bg-hover hover:text-focus ${outlineStyle}`}
+          >
+            Arrange
+          </Link>
+          {company.data && <RefreshAction ticker={ticker} jobs={company.data.jobs} />}
+        </div>
       </div>
       {layout.data ? (
         <PanelGrid
@@ -80,6 +91,20 @@ function Failure({ what, error, retry }: { what: string; error: Error; retry: ()
       <Button onClick={() => retry()}>Try again</Button>
     </Notice>
   )
+}
+
+/** The "Arrange" link. It takes the focus back when arranging ends on this page. */
+function useArrangeLink() {
+  const { search, state } = useLocation()
+  const arrangeLink = useRef<HTMLAnchorElement>(null)
+  const returned = state?.focus === 'arrange'
+
+  // Runs after the heading has taken the focus, so it keeps it.
+  useEffect(() => {
+    if (returned) arrangeLink.current?.focus()
+  }, [returned])
+
+  return { arrangeLink, search }
 }
 
 const OWNER_INPUTS = ['wheel', 'touchstart', 'pointerdown', 'keydown']
