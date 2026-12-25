@@ -1,5 +1,5 @@
-import { shownAt } from '../chart/drawn.ts'
 import { DataTable } from '../frame/DataTable.tsx'
+import { shownAt } from '../frame/levels.ts'
 import { MissingSeries } from '../frame/MissingSeries.tsx'
 import type { PanelProps } from '../registry.ts'
 

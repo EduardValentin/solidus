@@ -32,7 +32,7 @@ describe('PanelFrame', () => {
     expect(screen.getByText('FY2024 – FY2026')).toBeInTheDocument()
   })
 
-  it('names the periods the level draws', () => {
+  it('names the periods the level draws in a panel with no chart', () => {
     const years = [2020, 2021, 2022, 2023, 2024, 2025, 2026]
     const periods = years.map((year) => ({
       fiscal_year: year,
@@ -41,13 +41,31 @@ describe('PanelFrame', () => {
       label: `FY${year}`,
     }))
     const data = panelData({ periods })
+    const table = panel({ type: 'table' })
 
-    const { unmount } = draw({ data, level: 'glance' })
+    const { unmount } = draw({ panel: table, data, level: 'glance' })
     expect(screen.getByText('FY2022 – FY2026')).toBeInTheDocument()
     unmount()
 
-    draw({ data, level: 'all_data' })
+    draw({ panel: table, data, level: 'all_data' })
     expect(screen.getByText('FY2020 – FY2026')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['line', 'trend', 'FY', 'Annual'],
+    ['bar', 'all_data', 'FY', 'Annual'],
+    ['figure', 'trend', 'Q', 'Quarterly'],
+  ] as const)('says of a %s chart at %s whether its values are by year or quarter', (type, level, periodType, word) => {
+    draw({ panel: panel({ type }), level, data: panelData({ type, period_type: periodType }) })
+
+    expect(screen.getByText(word)).toBeInTheDocument()
+  })
+
+  it('names the periods of a chart at glance', () => {
+    draw({ level: 'glance' })
+
+    expect(screen.getByText('FY2024 – FY2026')).toBeInTheDocument()
+    expect(screen.queryByText('Annual')).toBeNull()
   })
 
   it('shows loading', () => {

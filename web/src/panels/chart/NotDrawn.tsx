@@ -4,7 +4,7 @@ import type { PanelData } from '../../api/panels.ts'
  * Says which values a chart leaves out and why, in the service's words: "not reported" or "—".
  * An assumption has values for its own years only, so its other years are no gap.
  */
-export function NotDrawn({ shown }: { shown: PanelData }) {
+export function NotDrawn({ shown }: { shown: Pick<PanelData, 'periods' | 'series'> }) {
   const notes = shown.series.filter((each) => each.role !== 'assumed').flatMap((each) => {
     const left = each.points.flatMap((point, index) =>
       point.value === null ? [{ text: point.text, period: shown.periods[index].label }] : [],
