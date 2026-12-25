@@ -1,4 +1,4 @@
-import type { CaseName, Projection, ProjectionCase, ProjectionTracking } from '../../api/projections.ts'
+import type { CaseName, Projection, ProjectionCase, ProjectionList, ProjectionTracking } from '../../api/projections.ts'
 
 const YEARS = [2027, 2028, 2029, 2030, 2031]
 
@@ -101,4 +101,29 @@ export function tracking(assumptions: Tracked[]): ProjectionTracking {
     tolerance: { relative_pct: 5, points_for_percent: 1 },
     cases: [{ case: 'base', counts: { ahead: 0, on_track: 0, behind: 0, no_data: 0 }, assumptions }],
   }
+}
+
+type Listed = ProjectionList['projections'][number]
+
+const listedCase = (name: CaseName, yearly_return_pct: number, behind: number): Listed['cases'][number] => ({
+  case: name,
+  yearly_return_pct,
+  share_price: 100,
+  counts: { ahead: 1, on_track: 2, behind, no_data: 4 },
+})
+
+export function listed(changes: Partial<Listed> = {}): Listed {
+  return {
+    company: 'NKE',
+    name: 'NIKE, Inc.',
+    base_fiscal_year: 2026,
+    state: 'proposed',
+    settled_at: null,
+    cases: [listedCase('bull', 12, 0), listedCase('base', 8.4, 3), listedCase('bear', -2, 5)],
+    ...changes,
+  }
+}
+
+export function projectionList(projections = [listed()], more = 0): ProjectionList {
+  return { rule: 'The rule.', projections, total: projections.length + more, more }
 }

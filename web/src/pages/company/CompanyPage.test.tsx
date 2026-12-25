@@ -48,6 +48,12 @@ function choose(title: string, value: number) {
 }
 
 describe('CompanyPage', () => {
+  it('links to the projection', () => {
+    open()
+
+    expect(screen.getByRole('link', { name: 'Projection' })).toHaveAttribute('href', '/companies/NKE/projection')
+  })
+
   it('draws the other panels when one fails', async () => {
     open({ data: (id) => (id === 2 ? new Response('{"error":"the database is down"}', { status: 500 }) : panelData()) })
 

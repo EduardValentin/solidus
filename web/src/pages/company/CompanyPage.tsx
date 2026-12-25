@@ -6,6 +6,7 @@ import { ApiError } from '../../api/client.ts'
 import { useLayout } from '../../api/panels.ts'
 import { PageHeading } from '../../app/PageHeading.tsx'
 import { Button } from '../../ui/Button.tsx'
+import { linkButtonStyle } from '../../ui/linkButtonStyle.ts'
 import { Notice } from '../../ui/Notice.tsx'
 import { Spinner } from '../../ui/Spinner.tsx'
 import { PanelGrid } from './PanelGrid.tsx'
@@ -50,7 +51,12 @@ function Company({ ticker }: { ticker: string }) {
       )}
       <div className="mb-16 flex flex-wrap items-start justify-between gap-16">
         <PeriodSwitch periodType={periodType} onChange={choosePeriodType} />
-        {company.data && <RefreshAction ticker={ticker} jobs={company.data.jobs} />}
+        <div className="flex flex-wrap items-start gap-9">
+          <Link to={`/companies/${ticker}/projection`} className={linkButtonStyle}>
+            Projection
+          </Link>
+          {company.data && <RefreshAction ticker={ticker} jobs={company.data.jobs} />}
+        </div>
       </div>
       {layout.data ? (
         <PanelGrid
