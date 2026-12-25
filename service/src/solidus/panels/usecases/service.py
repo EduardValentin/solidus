@@ -6,7 +6,7 @@ from solidus.collection.ports.facade import Storage, StoreReader
 from solidus.figure_addresses.ports.facade import FigureSource, UnknownFigure
 from solidus.kernel.facade import ticker_symbol
 from solidus.panels.ports.facade import PanelNotFound, PanelStore, StoredPanel
-from solidus.panels.usecases.layouts import COMPANY, laid_out, panel_answer, TEMPLATE
+from solidus.panels.usecases.layouts import laid_out, panel_answer
 from solidus.panels.usecases.panel_data import panel_data, TableData
 from solidus.panels.usecases.panel_rules import GRID_COLUMNS, with_default_level
 from solidus.panels.usecases.validation import described_company_panel, described_template_panel
@@ -90,5 +90,4 @@ class PanelService:
 
 
 def _written(stored: StoredPanel) -> dict:
-    origin = TEMPLATE if stored.company is None else COMPANY
-    return panel_answer(stored, origin=origin, level=stored.level, title=stored.description["title"])
+    return panel_answer(stored, level=stored.level, title=stored.description["title"])

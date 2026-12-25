@@ -11,12 +11,13 @@ from solidus.panels.ports.facade import FigureName, PanelDescription, PanelRefus
 from solidus.panels.usecases.panel_rules import (
     BUILT_TABLE,
     INDEX_100,
+    is_every_member,
     LATEST,
     SHARE_OF_TOTAL,
     unit_after,
     YOY_GROWTH,
 )
-from solidus.panels.usecases.validation import described_stored_panel, is_every_member
+from solidus.panels.usecases.validation import described_stored_panel
 from solidus.reports.tables.facade import figure_text
 
 MOST_PERIODS = 200

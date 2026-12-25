@@ -95,7 +95,8 @@ def test_a_valid_panel_is_described():
 
 def test_a_returned_description_can_be_sent_back():
     returned = panel("line", series(label=None, inputs={}), id=4, origin="company", hidden=False, broken=None,
-                     table=None, argument=None, stacked=False, level=None)
+                     table=None, argument=None, stacked=False, level=None,
+                     sizes={"glance": {"w": 3, "h": 32}})
 
     assert described_company_panel(returned, "MINI", mini_sources()) == described_company_panel(
         panel("line", series()), "MINI", mini_sources())

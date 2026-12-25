@@ -5,6 +5,17 @@ from pydantic import BaseModel, ConfigDict
 from solidus.panels.ports.facade import Level
 
 
+class Size(BaseModel):
+    w: int
+    h: int
+
+
+class LevelSizes(BaseModel):
+    glance: Size
+    trend: Size
+    all_data: Size
+
+
 class FigureRef(BaseModel):
     source: str
     name: str
@@ -29,6 +40,7 @@ class PanelAnswer(BaseModel):
     type: str
     title: str
     level: Level
+    sizes: LevelSizes
     series: list[SeriesDescription]
     stacked: bool
     table: str | None
@@ -48,6 +60,7 @@ class BrokenPanelAnswer(BaseModel):
     type: Any
     title: Any
     level: Level
+    sizes: LevelSizes
     series: Any
     origin: str
     hidden: bool

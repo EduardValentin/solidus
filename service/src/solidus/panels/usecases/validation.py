@@ -30,6 +30,7 @@ from solidus.panels.usecases.panel_rules import (
     BAR_LINE,
     BUILT_TABLE,
     EVERY_MEMBER,
+    is_every_member,
     LATEST,
     LEVEL_REASON,
     LEVELS,
@@ -48,7 +49,7 @@ _LONGEST_TITLE = 80
 _SOURCE_NAMES = get_args(FigureSourceName)
 _PANEL_FIELDS = tuple(field.name for field in fields(PanelDescription))
 _SERIES_FIELDS = tuple(field.name for field in fields(SeriesSpec))
-_ADDED_WHEN_RETURNED = ("id", "origin", "hidden", "broken")
+_ADDED_WHEN_RETURNED = ("id", "sizes", "origin", "hidden", "broken")
 _SERIES_SHAPE = "series must be a list, each with a key and a figure or a formula"
 
 Units = Mapping[FigureName, str]
@@ -96,10 +97,6 @@ def _accepted(panel: PanelDescription, reasons: Sequence[str]) -> PanelDescripti
     if reasons:
         raise PanelRefused(reasons)
     return panel
-
-
-def is_every_member(figure: FigureName | None) -> bool:
-    return figure is not None and figure.source == "breakdown" and figure.name.endswith(EVERY_MEMBER)
 
 
 def _named_figures(panel: PanelDescription) -> Iterator[tuple[SeriesSpec, FigureName]]:

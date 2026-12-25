@@ -100,6 +100,12 @@ def test_saving_over_a_key_with_no_level_keeps_the_place_and_the_level(service):
     assert [each["key"] for each in page(service)["panels"]] == ["sales", "later"]
 
 
+def test_an_answered_panel_can_be_sent_back(service):
+    saved = service.save_panel(ticker="ALFA", panel=payload())
+
+    assert service.save_panel(ticker="ALFA", panel=saved) == saved
+
+
 def test_a_refused_panel_is_not_saved(service):
     with pytest.raises(PanelRefused, match="ALFA has no metric figure named nothing"):
         service.save_panel(ticker="ALFA", panel=payload(series=[series("metric", "nothing")]))

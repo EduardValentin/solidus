@@ -399,8 +399,8 @@ EXPLANATION_LIMIT = "How many entries to return, from 1 to 200."
 EXPLANATION_OFFSET = "How many entries to skip."
 COMPANY_LAYOUT = (
     "Shows a company's page: its layout template and every panel on it, in place.\n"
-    "Use it to find panel ids or see what a page holds. Returns template, grid, panels (broken ones say why), "
-    "hidden panels and how many more follow.")
+    "Use it to find panel ids or see what a page holds. Returns template, grid, panels in order with "
+    "their level and sizes (broken ones say why), hidden panels and how many more follow.")
 PANEL_DATA = (
     "Computes one panel's data for a company from stored figures.\n"
     "Use it to read what a panel shows. Returns periods, series with points (missing ones say why), a built table, "
