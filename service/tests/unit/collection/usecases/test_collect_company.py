@@ -10,7 +10,7 @@ import pytest
 from fakes import InMemoryStore
 from solidus.collection.usecases.corrections import Corrections
 from solidus.kernel.records import Breakdown, BreakdownMember, CheckResult, Company, LineItemMapping
-from solidus.collection.usecases import derivation
+from solidus.collection.usecases import collect_company as collecting, derivation
 from solidus.collection.usecases.collect_company import _receipt, collect_company
 from solidus.collection.usecases.derivation import derive_company, save_breakdown, save_mapping, Sources
 from solidus.collection.usecases.report_tables import report_data
@@ -104,7 +104,7 @@ def test_receipt_dict_is_json_and_holds_no_figures(context_mini):
     receipt = collect_company(context_mini, ticker="MINI")
     data = json.loads(json.dumps(receipt.to_dict()))
     assert set(data) == {"status", "company", "periods", "line_items", "checks", "checks_summary",
-                         "sources", "reason", "skipped_filings"}
+                         "sources", "reason", "skipped_filings", "chosen_breakdowns"}
     assert all(set(line) == {"name", "status", "detail"} for line in data["line_items"])
     assert all(set(c) == {"name", "fiscal_year", "status", "detail"} for c in data["checks"])
 
@@ -654,8 +654,97 @@ def test_a_stored_breakdown_that_does_not_add_up_fails_a_check_the_receipt_state
     assert collected_mini.store().rows("breakdown_figures", "MINI") == []
 
 
-def test_a_collection_without_a_stored_breakdown_stores_no_breakdown_figures(collected_mini):
-    derived = derive_company(collected_mini, ticker="MINI")
+NORTH, SOUTH = BreakdownMember("North", ("mini:NorthMember",)), BreakdownMember("South", ("mini:SouthMember",))
+SETTLED_SEGMENTS = Breakdown("segments", "revenue", (NORTH, SOUTH), 2025, None)
+AGENT_SEGMENTS = Breakdown("segments", "revenue", (
+    BreakdownMember("Northern", NORTH.tags), BreakdownMember("Southern", SOUTH.tags)), 2025, None)
+
+
+def stored_breakdowns(context):
+    with closing(context.read_store()) as store:
+        return store.breakdowns("MINI")
+
+
+def breakdown_figures(context):
+    with closing(context.read_store()) as store:
+        return [(each.fiscal_year, each.member, each.value) for each in store.breakdown_figures("MINI")]
+
+
+def save_during_the_collection(monkeypatch, save):
+    real = collecting.with_breakdowns
+
+    def saving_first(derived, breakdowns):
+        save()
+        return real(derived, breakdowns)
+
+    monkeypatch.setattr(collecting, "with_breakdowns", saving_first)
+
+
+def test_a_collection_saves_the_breakdown_its_axis_settles(context_mini):
+    receipt = collect_company(context_mini, ticker="MINI")
+    assert stored_breakdowns(context_mini) == [SETTLED_SEGMENTS]
+    assert breakdown_figures(context_mini) == [(2025, "North", 700.0), (2025, "South", 300.0)]
+    assert check(receipt, "breakdown:segments", 2025).status == "pass"
+
+
+def test_the_receipt_names_the_chosen_breakdowns(context_mini):
+    receipt = collect_company(context_mini, ticker="MINI")
+    assert receipt.chosen_breakdowns == receipt.to_dict()["chosen_breakdowns"] == ["segments"]
+
+
+def test_a_second_collection_chooses_nothing_new(context_mini):
+    collect_company(context_mini, ticker="MINI")
+    assert collect_company(context_mini, ticker="MINI").chosen_breakdowns == []
+    assert stored_breakdowns(context_mini) == [SETTLED_SEGMENTS]
+    assert breakdown_figures(context_mini) == [(2025, "North", 700.0), (2025, "South", 300.0)]
+
+
+def test_a_collection_keeps_the_breakdown_an_agent_saved(context_mini):
+    collect_company(context_mini, ticker="MINI")
+    context_mini.store().replace_breakdowns("MINI", "segments", [AGENT_SEGMENTS])
+    assert collect_company(context_mini, ticker="MINI").chosen_breakdowns == []
+    assert stored_breakdowns(context_mini) == [AGENT_SEGMENTS]
+    assert breakdown_figures(context_mini) == [(2025, "Northern", 700.0), (2025, "Southern", 300.0)]
+
+
+def test_a_breakdown_saved_meanwhile_wins_and_the_collection_still_writes(context_mini, monkeypatch):
+    with closing(context_mini.store()) as store:
+        store.upsert_company(Company("MINI", "0000000002", "Mini Corp", "1231"), COLLECTED_AT)
+    save_during_the_collection(monkeypatch, lambda: save_breakdown(context_mini.store(), "MINI", AGENT_SEGMENTS))
+    receipt = collect_company(context_mini, ticker="MINI")
+    assert (receipt.status, receipt.chosen_breakdowns) == ("complete_with_gaps", [])
+    assert stored_breakdowns(context_mini) == [AGENT_SEGMENTS]
+    assert breakdown_figures(context_mini) == [(2025, "Northern", 700.0), (2025, "Southern", 300.0)]
+    assert context_mini.store().rows("income_statement", "MINI")
+    assert [source["endpoint"] for source in receipt.sources].count("company facts") == 1
+
+
+def test_a_mapping_saved_meanwhile_leaves_the_chosen_breakdown(context_mini, monkeypatch):
+    with closing(context_mini.store()) as store:
+        store.upsert_company(Company("MINI", "0000000002", "Mini Corp", "1231"), COLLECTED_AT)
+    save_during_the_collection(monkeypatch, lambda: save_mapping(context_mini.store(), "MINI", LineItemMapping(
+        "short_term_investments", BILLS, None, None, "agent")))
+    receipt = collect_company(context_mini, ticker="MINI")
+    assert receipt.chosen_breakdowns == ["segments"]
+    assert status(receipt, "short_term_investments") == "resolved"
+    assert stored_breakdowns(context_mini) == [SETTLED_SEGMENTS]
+
+
+def test_a_chosen_breakdown_that_no_longer_adds_up_when_written_is_not_saved(context_mini, monkeypatch):
+    with closing(context_mini.store()) as store:
+        store.upsert_company(Company("MINI", "0000000002", "Mini Corp", "1231"), COLLECTED_AT)
+    save_during_the_collection(monkeypatch, lambda: save_mapping(context_mini.store(), "MINI", LineItemMapping(
+        "revenue", "us-gaap:CostOfRevenue", None, None, "agent")))
+    receipt = collect_company(context_mini, ticker="MINI")
+    assert (receipt.status, receipt.chosen_breakdowns) == ("complete_with_gaps", [])
+    assert stored_breakdowns(context_mini) == [] == breakdown_figures(context_mini)
+
+
+def test_a_collection_without_a_stored_breakdown_stores_no_breakdown_figures(context_mini, mini_sec):
+    _set_filed(mini_sec, "us-gaap:Revenues", "d-2025-north", 650)
+    assert collect_company(context_mini, ticker="MINI").chosen_breakdowns == []
+    assert stored_breakdowns(context_mini) == breakdown_figures(context_mini) == []
+    derived = derive_company(context_mini, ticker="MINI")
     assert derived.breakdown_figures == [] and derived.breakdown_failures == {}
     assert not any(c.name.startswith("breakdown:") for c in derived.checks)
 
@@ -680,7 +769,7 @@ def quarters_requested(context, monkeypatch):
 
 @pytest.mark.parametrize("years, kept", [(1, 12), (2, 12), (3, 12), (4, 16), (10, 40)])
 def test_a_window_keeps_four_quarters_a_year_and_never_fewer_than_twelve(context_mini, monkeypatch, years, kept):
-    assert quarters_requested(replace(context_mini, years=years), monkeypatch) == [kept]
+    assert set(quarters_requested(replace(context_mini, years=years), monkeypatch)) == {kept}
 
 
 def test_a_one_year_window_drops_no_stored_quarter(context_mini, monkeypatch):

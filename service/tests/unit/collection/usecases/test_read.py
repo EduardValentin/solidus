@@ -93,7 +93,8 @@ STATEMENT_ORDER = ("ticker", "fiscal_year", "line_item")
 def test_the_readable_tables_and_their_columns_are_pinned():
     assert list(READABLE_TABLES) == [
         "companies", "peer_links", "income_statement", "balance_sheet", "cash_flow", "quarters", "metrics",
-        "segments", "filed_statement", "mappings", "declarations", "breakdowns", "breakdown_figures", "checks",
+        "segments", "filed_statement", "mappings", "declarations", "no_breakdown_declarations",
+        "breakdowns", "breakdown_figures", "checks",
         "insider_transactions", "documents", "text_figures", "price", "filings", "facts", "splits", "projections",
         "projection_years"]
     assert {name: (table.columns, table.order) for name, table in READABLE_TABLES.items()} == {
@@ -115,6 +116,7 @@ def test_the_readable_tables_and_their_columns_are_pinned():
                      ("ticker",)),
         "declarations": (("ticker", "line_item", "fiscal_year_from", "fiscal_year_to"),
                          ("ticker", "line_item", "fiscal_year_from", "fiscal_year_to")),
+        "no_breakdown_declarations": (("ticker", "name"), ("ticker", "name")),
         "breakdowns": (("ticker", "name", "line_item", "members", "fiscal_year_from", "fiscal_year_to"),
                        ("ticker",)),
         "breakdown_figures": (("ticker", "breakdown", "member", "position", "fiscal_year", "period_end", "value",

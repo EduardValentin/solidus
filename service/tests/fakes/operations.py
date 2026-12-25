@@ -1,6 +1,8 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from fakes.explanation_service import explained_figure, explanation_list
+
 LISTS = {"read_statement_as_filed", "list_companies", "search_companies", "list_figures"}
 
 SAVED_ITEM = {"item": "section:business", "title": "Business", "status": "passed", "findings": [], "words": 1,
@@ -52,6 +54,9 @@ class RecordingOperations:
     def declare_not_reported(self, *, ticker, line_item, fiscal_year_from, fiscal_year_to):
         return self._call("declare_not_reported", ticker=ticker, line_item=line_item,
                           fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to)
+
+    def declare_no_breakdown(self, *, ticker, name):
+        return self._call("declare_no_breakdown", ticker=ticker, name=name)
 
     def record_text_figure(self, *, ticker, name, period, number_as_written, scale, unit, document,
                            passage, scale_passage):
@@ -109,6 +114,29 @@ class RecordingOperations:
     def resolve_figure(self, *, company, source, name, period_type):
         return self._call("resolve_figure", company=company, source=source, name=name, period_type=period_type)
 
+    def explain_figure(self, *, ticker, source, name, period_type):
+        self._call("explain_figure", ticker=ticker, source=source, name=name, period_type=period_type)
+        return explained_figure(ticker, source, name, period_type)
+
+    def list_explanations(self, *, kind, limit, offset):
+        self._call("list_explanations", kind=kind, limit=limit, offset=offset)
+        return explanation_list(kind)
+
+    def company_layout(self, *, ticker, limit, offset):
+        return self._call("company_layout", ticker=ticker, limit=limit, offset=offset)
+
+    def panel_data(self, *, ticker, panel_id, period_type, limit):
+        return self._call("panel_data", ticker=ticker, panel_id=panel_id, period_type=period_type, limit=limit)
+
+    def save_panel(self, *, ticker, panel):
+        return self._call("save_panel", ticker=ticker, panel=panel)
+
+    def replace_panel(self, *, ticker, panel_id, panel):
+        return self._call("replace_panel", ticker=ticker, panel_id=panel_id, panel=panel)
+
+    def remove_panel(self, *, ticker, panel_id):
+        return self._call("remove_panel", ticker=ticker, panel_id=panel_id)
+
     def save_section(self, *, company, key, body):
         return self._call("save_section", company=company, key=key, body=body)
 
@@ -130,9 +158,12 @@ class FakeOperations:
     collection: RecordingOperations
     companies: RecordingOperations
     figures: RecordingOperations
+    explanations: RecordingOperations
+    panels: RecordingOperations
     research: RecordingOperations
 
 
 def operations_with(**areas) -> FakeOperations:
     return FakeOperations(**{"collection": RecordingOperations(), "companies": RecordingOperations(),
-                             "figures": RecordingOperations(), "research": RecordingOperations(), **areas})
+                             "figures": RecordingOperations(), "explanations": RecordingOperations(),
+                             "panels": RecordingOperations(), "research": RecordingOperations(), **areas})

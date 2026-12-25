@@ -1,0 +1,157 @@
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict
+
+
+class Position(BaseModel):
+    x: int
+    y: int
+    w: int
+    h: int
+
+
+class FigureRef(BaseModel):
+    source: str
+    name: str
+
+
+class SeriesDescription(BaseModel):
+    key: str
+    label: str | None
+    figure: FigureRef | None
+    formula: str | None
+    inputs: dict[str, FigureRef]
+    unit: str | None
+    transform: str | None
+    period_type: str | None
+    axis: str | None
+    role: str | None
+
+
+class PanelAnswer(BaseModel):
+    id: int
+    key: str
+    type: str
+    title: str
+    position: Position
+    series: list[SeriesDescription]
+    stacked: bool
+    table: str | None
+    argument: str | None
+    origin: str
+    hidden: bool
+    broken: None
+
+
+class BrokenPanelAnswer(BaseModel):
+    """A stored description that no longer validates, returned with whatever it holds."""
+
+    model_config = ConfigDict(extra="allow")
+
+    id: int
+    key: str
+    type: Any
+    title: Any
+    position: Position
+    series: Any
+    origin: str
+    hidden: bool
+    broken: str
+
+
+class Template(BaseModel):
+    id: int
+    name: str
+    is_default: bool
+
+
+class Size(BaseModel):
+    w: int
+    h: int
+
+
+class SizeLimits(BaseModel):
+    smallest: Size
+    largest: Size
+
+
+class Grid(BaseModel):
+    columns: int
+    limits: dict[str, SizeLimits]
+
+
+class HiddenPanel(BaseModel):
+    id: int
+    key: str
+    title: str | None
+
+
+class LayoutAnswer(BaseModel):
+    company: str
+    template: Template
+    grid: Grid
+    panels: list[PanelAnswer | BrokenPanelAnswer]
+    hidden: list[HiddenPanel]
+    more: int
+
+
+class Period(BaseModel):
+    fiscal_year: int
+    fiscal_quarter: int | None
+    period_end: str | None
+    label: str
+
+
+class Point(BaseModel):
+    value: float | None
+    status: str
+    text: str
+
+
+class SeriesData(BaseModel):
+    key: str
+    label: str
+    unit: str | None
+    axis: str | None
+    role: str | None
+    figure: FigureRef | None
+    missing: str | None
+    points: list[Point]
+
+
+class Cell(BaseModel):
+    text: str
+    value: float | None
+    unit: str | None
+
+
+class Row(BaseModel):
+    figure: FigureRef | None
+    cells: list[Cell]
+
+
+class Table(BaseModel):
+    name: str
+    title: str
+    columns: list[str]
+    rows: list[Row]
+    notes: list[str]
+
+
+class PanelDataAnswer(BaseModel):
+    panel_id: int
+    company: str
+    type: Any
+    title: Any
+    period_type: str
+    follows_period_switch: bool
+    periods: list[Period]
+    more_periods: int
+    series: list[SeriesData]
+    table: Table | None
+    unavailable: str | None
+
+
+class RemovedAnswer(BaseModel):
+    panel_id: int
+    removed: bool
