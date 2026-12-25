@@ -2,7 +2,7 @@ import { act, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { run } from '../features/runs/testing.ts'
-import { renderHookWithClient, serve } from '../testing.tsx'
+import { notified, renderHookWithClient, serve } from '../testing.tsx'
 import { ApiError } from './client.ts'
 import {
   runsRefetchInterval,
@@ -98,7 +98,10 @@ describe('runs', () => {
 
     act(() => void result.current.run.refetch())
     await act(() => result.current.goOn.mutateAsync({ runId: 7 }))
-    await act(async () => release())
+    await act(async () => {
+      release()
+      await notified()
+    })
 
     expect(result.current.run.data?.status).toBe('queued')
   })

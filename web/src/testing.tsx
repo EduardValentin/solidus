@@ -43,3 +43,6 @@ export function renderHookWithClient<T>(hook: () => T, client = quietClient()) {
   )
   return { client, ...renderHook(hook, { wrapper }) }
 }
+
+/** Resolves once hooks have heard of a change to the query cache, which reaches them a timer later. */
+export const notified = () => new Promise<void>((resolve) => setTimeout(resolve, 5))
