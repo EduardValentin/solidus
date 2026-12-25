@@ -10,6 +10,13 @@ from solidus.panels.usecases.arranging import arrange
 from solidus.panels.usecases.layouts import laid_out, panel_answer
 from solidus.panels.usecases.panel_data import panel_data, TableData
 from solidus.panels.usecases.panel_rules import GRID_COLUMNS, with_default_level
+from solidus.panels.usecases.templates import (
+    create_template,
+    delete_template,
+    list_templates,
+    show_template,
+    update_template,
+)
 from solidus.panels.usecases.validation import described_company_panel, described_template_panel
 
 MOST_PANELS = 200
@@ -76,6 +83,25 @@ class PanelService:
             self._panels.delete_panel(panel_id)
         return {"panel_id": panel_id, "removed": True}
 
+    def list_layout_templates(self, *, limit: int, offset: int) -> dict:
+        return list_templates(self._panels, self._loaded_companies(), limit=limit, offset=offset)
+
+    def layout_template(self, *, template_id: int) -> dict:
+        return show_template(self._panels, self._loaded_companies(), template_id)
+
+    def create_layout_template(self, *, name: str, copy_of: int | None = None) -> dict:
+        template, created = create_template(self._panels, name, copy_of)
+        return self.layout_template(template_id=template.id) | {"created": created}
+
+    def update_layout_template(self, *, template_id: int, name: str | None = None,
+                               is_default: bool | None = None) -> dict:
+        update_template(self._panels, template_id, name=name, is_default=is_default)
+        return self.layout_template(template_id=template_id)
+
+    def delete_layout_template(self, *, template_id: int) -> dict:
+        returned = delete_template(self._panels, template_id)
+        return {"template_id": template_id, "deleted": True, "companies_returned_to_default": returned}
+
     @contextmanager
     def _reading(self, ticker: str) -> Iterator[tuple[str, StoreReader]]:
         company = ticker_symbol(ticker)
@@ -87,6 +113,10 @@ class PanelService:
     def _loaded(self, ticker: str) -> str:
         with self._reading(ticker) as (company, _):
             return company
+
+    def _loaded_companies(self) -> set[str]:
+        with closing(self._storage.open_read_only()) as reader:
+            return {known.company.ticker for known in reader.known_companies() if known.loaded_at is not None}
 
     def _on_page(self, company: str, panel_id: int) -> StoredPanel:
         stored = self._panels.panel(panel_id)
