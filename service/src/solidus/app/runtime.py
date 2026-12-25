@@ -62,7 +62,7 @@ from solidus.run_plans.plans.facade import CloseGapsPlan, SingleAgentPlan
 from solidus.run_plans.ports.facade import RunPlan
 from solidus.runs.ports.facade import RunOperations, RunScopeOperations, RunStore
 from solidus.runs.usecases.facade import RunPorts, RunScope, RunService
-from solidus.threads.ports.facade import ThreadOperations
+from solidus.threads.ports.facade import ThreadOperations, ThreadStore
 from solidus.threads.usecases.facade import company_header, ThreadPorts, ThreadService
 
 
@@ -132,13 +132,14 @@ def build_operations() -> ServiceOperations:
         SavedDocumentService(context.storage, context.files),
         runs,
         KpiService(KpiPorts(kpis, context.storage, partial(company_document, context))),
-        build_thread_service(context.storage, companies, research_service, run_store, runs),
+        build_thread_service(PostgresThreadStore(PooledConnections(config.database_url())), context.storage, companies,
+                             research_service, run_store, runs),
     )
 
 
 def build_thread_service(
-    storage: Storage, companies: CompanyOperations, research: ResearchOperations, run_store: RunStore,
-    runs: RunOperations,
+    store: ThreadStore, storage: Storage, companies: CompanyOperations, research: ResearchOperations,
+    run_store: RunStore, runs: RunOperations,
 ) -> ThreadService:
     def start_reply(company: str, text: str) -> dict:
         return runs.start_run(kind=SingleAgentPlan.kind, company=company,
@@ -150,7 +151,7 @@ def build_thread_service(
         return known is not None and known.loaded_at is not None
 
     return ThreadService(ThreadPorts(
-        store=PostgresThreadStore(PooledConnections(config.database_url())),
+        store=store,
         start_reply=start_reply,
         run_of=lambda run_id: runs.run(run_id=run_id),
         runs_started_by=partial(started_runs, run_store, runs),
