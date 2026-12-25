@@ -5,7 +5,7 @@ from datetime import datetime
 from solidus.collection.ports.facade import Storage
 from solidus.kernel.facade import PROJECTION_CASES, StoredProjection, ticker_symbol
 from solidus.projections.ports.facade import NoProjection, ProjectionStore, ReportedFigures
-from solidus.projections.usecases.base_year import base_values, read_company, tracked_series
+from solidus.projections.usecases.base_year import base_values, read_company, require_loaded, tracked_series
 from solidus.projections.usecases.given import (
     base_year_problems,
     case_problems,
@@ -18,6 +18,7 @@ from solidus.projections.usecases.given import (
 )
 from solidus.projections.usecases.reading import projection_answer
 from solidus.projections.usecases.saving import refuse_any, saved_tree, with_case_values
+from solidus.projections.usecases.tracking import projection_tracking
 
 MAXIMUM_NODES = 60
 
@@ -75,6 +76,12 @@ class ProjectionService:
             reported = base_values(nodes, tracked_series(self._figures, nodes), held.tree.base_fiscal_year)
             held = replace(held, base_year=reported)
         return projection_answer(held)
+
+    def read_projection_tracking(self, *, company: str) -> dict:
+        ticker = ticker_symbol(company)
+        require_loaded(self._storage, ticker)
+        held = _required(ticker, self._store.stored(ticker))
+        return projection_tracking(held, self._figures.series)
 
 
 def _required(ticker: str, held: StoredProjection | None) -> StoredProjection:

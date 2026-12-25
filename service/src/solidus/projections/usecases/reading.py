@@ -1,7 +1,13 @@
 from datetime import UTC, datetime
 
 from solidus.figures.facade import case_order_warnings, names, parse
-from solidus.kernel.facade import DERIVED_FIGURES, PROJECTION_CASES, ProjectionNode, StoredProjection
+from solidus.kernel.facade import (
+    DERIVED_FIGURES,
+    FigureAddress,
+    PROJECTION_CASES,
+    ProjectionNode,
+    StoredProjection,
+)
 from solidus.projections.usecases.base_year import projected_years
 from solidus.projections.usecases.derived_figures import DERIVED_LABELS
 
@@ -26,6 +32,10 @@ def projection_answer(projection: StoredProjection) -> dict:
     }
 
 
+def address_answer(address: FigureAddress) -> dict:
+    return {"source": address.source, "name": address.name, "period_type": address.period_type}
+
+
 def _state(projection: StoredProjection) -> str:
     if projection.settled_at is None:
         return "proposed"
@@ -45,8 +55,7 @@ def _node_answer(node: ProjectionNode) -> dict:
         "formula": node.formula,
         "inputs": [] if node.formula is None else list(names(parse(node.formula))),
         "better": node.better,
-        "reported": None if node.reported is None else {
-            "source": node.reported.source, "name": node.reported.name, "period_type": node.reported.period_type},
+        "reported": None if node.reported is None else address_answer(node.reported),
         "base_value": node.base_value,
     }
 
