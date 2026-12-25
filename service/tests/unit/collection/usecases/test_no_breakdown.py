@@ -70,6 +70,14 @@ def test_a_company_the_sec_does_not_list_is_refused(context_mini):
     assert result.reasons == ["GHOST is not a ticker the SEC lists"]
 
 
+def test_a_company_that_was_never_loaded_is_refused(context_mini):
+    result = declare_no_breakdown(context_mini, ticker="MINI", name="channels")
+
+    assert result.to_dict() == {
+        "accepted": False, "reasons": ["MINI is not loaded; load it with request_load first"], "name": "channels"}
+    assert declared(context_mini) == []
+
+
 def test_declaring_twice_changes_nothing_further(collected_mini):
     first = declare_no_breakdown(collected_mini, ticker="MINI", name="channels")
 
