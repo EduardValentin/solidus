@@ -10,7 +10,7 @@ export function Members({ data, members }: Props) {
   const comparedWith = members.find((each) => each.compared_with !== null)?.compared_with
   const period = data.headline?.last_known?.period ?? data.headline?.period ?? data.periods.at(-1)?.label
   return (
-    <table className="my-12 w-full border-separate border-spacing-0 text-right text-size-note">
+    <table className="my-12 w-full border-separate border-spacing-0 text-right text-size-note wrap-normal">
       <thead className="text-muted">
         <tr>
           <th scope="col" className={`${CELL} text-left font-label`}>
