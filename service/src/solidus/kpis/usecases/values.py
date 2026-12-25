@@ -3,10 +3,9 @@ from dataclasses import dataclass
 
 from solidus.collection.ports.facade import CompanyDocumentRefused, SCALES
 from solidus.figures.facade import figure_value, normalise, quote_refusal, QuotedFigure, row_position
-from solidus.kernel.facade import CompanyDocument, KpiDefinition, KpiValue, written_period, WrittenPeriod
+from solidus.kernel.facade import CompanyDocument, KpiDefinition, KpiValue, period_name, written_period, WrittenPeriod
 from solidus.kpis.ports.facade import KpiRefused
 from solidus.kpis.usecases.kpi_ports import KpiPorts, loaded_company
-from solidus.kpis.usecases.periods import written
 
 _PERIOD_FORMS = {"FY": "FY2026 for an annual KPI", "Q": "FY2026 Q4 for a quarterly KPI"}
 
@@ -33,7 +32,7 @@ def record_kpi_value(ports: KpiPorts, request: ValueRequest) -> dict:
     source = _document(ports, ticker, request.document)
     value = _verified_value(definition, period, source, request)
     ports.store.save_value(value)
-    return {"stored": True, "period": written(value.fiscal_year, value.fiscal_quarter), "value": value.value,
+    return {"stored": True, "period": period_name(value.fiscal_year, value.fiscal_quarter), "value": value.value,
             "origin": value.origin}
 
 

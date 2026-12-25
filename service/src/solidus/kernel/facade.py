@@ -84,7 +84,7 @@ from solidus.kernel.run_caller import calling_run, RunCaller
 from solidus.kernel.stored_projections import StoredProjection
 from solidus.kernel.table_names import PROJECTION_CASE_TABLE, QUARTER_TABLE, TABLE_NAMES
 from solidus.kernel.tickers import InvalidTicker, ticker_symbol
-from solidus.kernel.written_periods import written_period, WrittenPeriod
+from solidus.kernel.written_periods import period_name, written_period, WrittenPeriod
 from solidus.kernel.year_range import YearRange
 
 __all__ = [
@@ -191,6 +191,7 @@ __all__ = [
     "UNRESOLVED_PROBLEMS",
     "WAITING_STATUSES",
     "ticker_symbol",
+    "period_name",
     "written_period",
     "WrittenPeriod",
     "YearRange",
