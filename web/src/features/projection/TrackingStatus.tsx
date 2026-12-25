@@ -7,7 +7,7 @@ import { StatusMarker } from '../../ui/StatusMarker.tsx'
 type Tracked = ProjectionTracking['cases'][number]['assumptions'][number]
 type Node = Projection['nodes'][number]
 
-const WRAPPED = `${CELL} whitespace-normal`
+const WRAPPED = `${CELL} min-w-row-label whitespace-normal`
 const COLUMNS = ['Fiscal year', 'Assumed', 'Reported', 'Status']
 
 type Props = { projection: Projection; tracking: ProjectionTracking; case: CaseName }

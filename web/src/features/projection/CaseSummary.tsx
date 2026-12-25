@@ -49,7 +49,16 @@ function Column({ label, found, last }: { label: string; found: ProjectionCase |
   return (
     <div className="min-w-0">
       <dt className="text-size-note text-muted">{label}</dt>
-      <dd className={`${RETURN} ${tone(label, yearly)}`}>{yearly === null ? '—' : signedPercent(yearly)}</dd>
+      <dd className={`${RETURN} ${tone(label, yearly)}`}>
+        {yearly === null ? (
+          '—'
+        ) : (
+          <>
+            {signedPercent(yearly).slice(0, -1)}
+            <span className="text-[length:0.64em]">%</span>
+          </>
+        )}
+      </dd>
       {beneath.map(([name, value]) => (
         <dd key={name} className="m-0 mt-8 text-size-note">
           <span className="block text-size-caption text-muted">{name}</span>

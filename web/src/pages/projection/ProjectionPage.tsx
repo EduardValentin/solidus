@@ -54,7 +54,9 @@ function Stored({ ticker, projection }: { ticker: string; projection: Projection
 
   return (
     <>
-      <ProjectionState state={projection.state} settledAt={projection.settled_at} />
+      <div className="mb-14">
+        <ProjectionState state={projection.state} settledAt={projection.settled_at} />
+      </div>
       <CaseSummary projection={projection} />
       <section className={boxStyle}>
         <h2 className="mt-0">Projection</h2>

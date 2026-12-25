@@ -167,7 +167,7 @@ function Table({ rows, shown }: { rows: Listed[]; shown: CaseName }) {
           </th>
           {CASES.map((each) => (
             <th key={each.value} scope="col" className={`${CELL} font-label`}>
-              {each.label} return
+              {each.label}
             </th>
           ))}
           {STATUSES.map((each) => (
@@ -198,7 +198,7 @@ function Row({ row, shown }: { row: Listed; shown: CaseName }) {
         </Link>
         <span className="block text-size-caption font-body text-muted">{row.name}</span>
       </th>
-      <td className={CELL}>
+      <td className={`${CELL} min-w-row-label whitespace-normal`}>
         <ProjectionState state={row.state} settledAt={row.settled_at} />
       </td>
       {CASES.map((each) => {
