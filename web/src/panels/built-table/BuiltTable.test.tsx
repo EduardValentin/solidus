@@ -15,17 +15,17 @@ describe('BuiltTable', () => {
   it('draws the five latest periods at trend', () => {
     render(<BuiltTable data={data} level="trend" stacked={false} />)
 
-    expect(headings()).toEqual(['FY2022', 'FY2023', 'FY2024', 'FY2025', 'FY2026'])
+    expect(headings()).toEqual(['FY2026', 'FY2025', 'FY2024', 'FY2023', 'FY2022'])
     expect(screen.getAllByRole('rowheader')).toHaveLength(8)
-    expect(screen.getByRole('row', { name: 'Revenue 3 4 5 6 7' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: 'Revenue 7 6 5 4 3' })).toBeInTheDocument()
   })
 
   it('draws every period and the exact values at all data', () => {
     render(<BuiltTable data={data} level="all_data" stacked={false} />)
 
-    expect(headings()).toEqual(YEARS)
+    expect(headings()).toEqual(YEARS.toReversed())
     expect(screen.getAllByRole('rowheader')).toHaveLength(9)
-    expect(screen.getByRole('row', { name: 'Net income 1 2 3 4 5 6 7' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: 'Net income 7 6 5 4 3 2 1' })).toBeInTheDocument()
     expect(screen.getByText(statement.title)).toBeInTheDocument()
     expect(screen.getByText(statement.notes[0])).toBeInTheDocument()
   })
@@ -42,7 +42,7 @@ describe('BuiltTable', () => {
     const gaps = table(['', 'FY2025', 'FY2026'], [['Interest', 'not reported', '—']])
     render(<BuiltTable data={{ ...data, table: gaps }} level="trend" stacked={false} />)
 
-    expect(screen.getByRole('row', { name: 'Interest not reported —' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: 'Interest — not reported' })).toBeInTheDocument()
   })
 
   it('gives every column and row a header cell', () => {
@@ -60,6 +60,13 @@ describe('BuiltTable', () => {
 
     expect(headings()).toEqual([headed[0], headed[1]])
     expect(screen.getByRole('columnheader', { name: headed[0] })).toHaveClass('text-newest')
+  })
+
+  it('writes a negative cell with the minus sign', () => {
+    const loss = table(['', 'FY2026'], [['Free cash flow', '-64']])
+    render(<BuiltTable data={{ ...data, table: loss }} level="trend" stacked={false} />)
+
+    expect(screen.getByRole('row', { name: 'Free cash flow −64' })).toBeInTheDocument()
   })
 
   it('keeps every column when the columns are not periods', () => {

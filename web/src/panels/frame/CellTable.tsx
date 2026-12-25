@@ -1,5 +1,12 @@
 import type { TableData } from '../../api/panels.ts'
+import { withMinusSign } from '../../ui/format.ts'
 import { CELL, NEWEST, ROW_HEADING, ScrollRegion } from './tableParts.tsx'
+
+const LONGEST_HEADING_ON_ONE_LINE = 14
+
+/** A long heading, as a company and its year end, wraps so that the values beside it stay in view. */
+const wrapped = (heading: string) =>
+  heading.length > LONGEST_HEADING_ON_ONE_LINE ? 'min-w-number whitespace-normal align-bottom' : ''
 
 type Props = { table: TableData; corner: string; newest?: number }
 
@@ -13,7 +20,9 @@ export function CellTable({ table, corner, newest = 1 }: Props) {
             <th
               key={column}
               scope="col"
-              className={index === 0 ? ROW_HEADING : `${CELL} font-label ${index === newest ? NEWEST : ''}`}
+              className={
+                index === 0 ? ROW_HEADING : `${CELL} font-label ${wrapped(column)} ${index === newest ? NEWEST : ''}`
+              }
             >
               {index === 0 ? corner : column}
             </th>
@@ -30,7 +39,7 @@ export function CellTable({ table, corner, newest = 1 }: Props) {
                 </th>
               ) : (
                 <td key={index} className={`${CELL} ${index === newest ? NEWEST : ''}`}>
-                  {cell.text}
+                  {withMinusSign(cell.text)}
                 </td>
               ),
             )}
