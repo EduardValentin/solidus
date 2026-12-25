@@ -135,6 +135,52 @@ def test_a_document_that_cannot_be_read_leaves_the_kpi(define, earlier_value, st
     assert read_by_rule(ports, "MINI") == [left("the document is not under the company's documents folder")]
 
 
+def test_an_annual_report_section_is_matched_by_its_period_end(define, earlier_value, save_document, ports):
+    define(period_type="FY", where_reported="annual_report_business")
+    earlier_value(year=2024, quarter=None)
+    save_document("MINI/2024.txt", RELEASE, date(2024, 12, 31), "annual_report_business")
+    save_document("MINI/notes.txt", RELEASE, date(2025, 12, 31), "annual_report_notes")
+    save_document("MINI/2025.txt", RELEASE, date(2025, 12, 31), "annual_report_business")
+
+    assert read_by_rule(ports, "MINI") == [RuleOutcome("stores_opened", "FY2025", 44.0, "MINI/2025.txt", None)]
+
+
+def test_the_first_press_release_after_the_period_end_is_taken(define, earlier_value, save_document, ports):
+    define()
+    earlier_value()
+    save_document("MINI/at-end.txt", RELEASE, date(2026, 6, 30))
+    save_document(LATEST, RELEASE, date(2026, 7, 28))
+    save_document("MINI/later.txt", RELEASE, date(2026, 9, 1))
+
+    [outcome] = read_by_rule(ports, "MINI")
+
+    assert outcome.document == LATEST
+
+
+@pytest.mark.parametrize(("released", "taken"), [(date(2026, 10, 8), True), (date(2026, 10, 9), False)])
+def test_a_press_release_more_than_100_days_later_is_not_taken(define, earlier_value, save_document, ports,
+                                                               released, taken):
+    define()
+    earlier_value()
+    save_document(LATEST, RELEASE, released)
+
+    [outcome] = read_by_rule(ports, "MINI")
+
+    assert outcome == (RuleOutcome("stores_opened", "FY2026 Q2", 44.0, LATEST, None) if taken
+                       else left("no press_release document is saved for FY2026 Q2"))
+
+
+def test_reading_twice_changes_nothing_further(define, earlier_value, save_document, ports, kpi_store):
+    define()
+    earlier_value()
+    save_document(LATEST, RELEASE, date(2026, 7, 28))
+    read_by_rule(ports, "MINI")
+    values = kpi_store.values("MINI")
+
+    assert read_by_rule(ports, "MINI") == []
+    assert kpi_store.values("MINI") == values
+
+
 def test_a_company_not_loaded_is_not_found(ports):
     with pytest.raises(NotFound, match="LATER is not loaded"):
         read_by_rule(ports, "LATER")

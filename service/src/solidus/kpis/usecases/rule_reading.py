@@ -1,7 +1,7 @@
 import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, timedelta
 
 from solidus.collection.ports.facade import CompanyDocumentRefused
 from solidus.figures.facade import (
@@ -15,6 +15,8 @@ from solidus.figures.facade import (
 from solidus.kernel.facade import KpiDefinition, KpiValue, period_name, StoredDocument, WrittenPeriod
 from solidus.kpis.usecases.kpi_ports import KpiPorts, loaded_company, reading
 from solidus.kpis.usecases.periods import period_ends, waiting
+
+MOST_DAYS_TO_A_PRESS_RELEASE = 100
 
 
 @dataclass(frozen=True)
@@ -88,4 +90,11 @@ def _value_by_rule(ports: KpiPorts, definition: KpiDefinition, period: WrittenPe
 
 
 def _document_of_the_period(kind: str, end: date, saved: Sequence[StoredDocument]) -> str | None:
-    return next((document.path for document in saved if document.kind == kind), None)
+    of_kind = [document for document in saved if document.kind == kind and document.period_end is not None]
+    if kind == "press_release":
+        latest = end + timedelta(days=MOST_DAYS_TO_A_PRESS_RELEASE)
+        releases = (document for document in of_kind if end < document.period_end <= latest)
+        found = min(releases, key=lambda each: each.period_end, default=None)
+    else:
+        found = next((document for document in of_kind if document.period_end == end), None)
+    return None if found is None else found.path
