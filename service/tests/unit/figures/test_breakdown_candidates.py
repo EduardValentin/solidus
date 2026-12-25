@@ -56,3 +56,31 @@ def test_members_are_ordered_by_their_latest_value():
     latest = report([row("n:Small", 100.0), row("n:TieB", 200.0), row("n:Big", 500.0), row("n:TieA", 200.0)])
 
     assert names(breakdown_candidate("segments", [latest])) == ["Big", "TieA", "TieB", "Small"]
+
+
+def test_members_that_do_not_add_up_give_none():
+    assert breakdown_candidate("segments", [split(total=2000.0)]) is None
+
+
+def test_one_member_gives_none():
+    assert breakdown_candidate("segments", [report([row("n:All", 1000.0)])]) is None
+
+
+def test_two_members_with_one_label_give_none():
+    rows = [row("n:A", 600.0, label="Brand"), row("n:B", 400.0, label="Brand")]
+
+    assert breakdown_candidate("segments", [report(rows)]) is None
+
+
+def test_a_member_with_no_label_gives_none():
+    rows = [row("n:A", 600.0, label=""), row("n:B", 400.0)]
+
+    assert breakdown_candidate("segments", [report(rows)]) is None
+
+
+def test_a_name_with_no_rows_on_its_axis_gives_none():
+    assert breakdown_candidate("channels", [split()]) is None
+
+
+def test_no_reports_give_none():
+    assert breakdown_candidate("segments", []) is None
