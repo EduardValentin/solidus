@@ -2,7 +2,7 @@ import re
 
 from solidus.explanations.ports.facade import ENTRY_KINDS
 from solidus.explanations.usecases.facade import entries
-from solidus.kernel.facade import BREAKDOWN_NAMES, REGISTRY
+from solidus.kernel.facade import BREAKDOWN_NAMES, METRIC_NAMES, REGISTRY
 
 WORD_LIMIT = 60
 NUMBER = re.compile(r"[0-9%]")
@@ -66,6 +66,20 @@ def test_every_stored_entry_says_why_it_matters():
 
 def test_every_line_item_has_an_entry_and_no_other_name_has():
     assert set(entries("line_item")) == set(REGISTRY)
+
+
+def test_every_metric_has_an_entry_and_no_other_name_has():
+    assert set(entries("metric")) == set(METRIC_NAMES)
+
+
+def test_a_measure_the_company_does_not_report_says_so():
+    reported = {"eps", "effective_tax_rate_pct"}
+    silent = [
+        name
+        for name, found in entries("metric").items()
+        if name not in reported and "does not report" not in (found.watch_out or "")
+    ]
+    assert silent == []
 
 
 def test_every_panel_type_level_status_breakdown_and_source_has_an_entry():
