@@ -1398,7 +1398,7 @@
     "/api/companies/{ticker}/layout": {
       "get": {
         "summary": "Shows a company's page: its layout template and every panel on it, in place.",
-        "description": "Shows a company's page: its layout template and every panel on it, in place.\nUse it to find panel ids or see what a page holds. Returns template, grid, panels in order with their level and sizes (broken ones say why), hidden panels and how many more follow.",
+        "description": "Shows a company's page: its layout template and every panel on it, in place.\nUse it to find panel ids or see what a page holds. Returns template, grid, panels in order with their level and sizes (broken ones say why), hidden panels, every panel's default order and level, and how many more follow.",
         "operationId": "company_layout_api_companies__ticker__layout_get",
         "parameters": [
           {
@@ -1461,8 +1461,8 @@
         }
       },
       "put": {
-        "summary": "Stores how one company's page is arranged: the level of detail of its panels.",
-        "description": "Stores how one company's page is arranged: the level of detail of its panels.\nUse it to keep the level chosen for a panel. Panels not named stay as they are. Returns the layout, or every reason for refusing.",
+        "summary": "Stores how one company's page is arranged: the order of its panels, their levels of detail, their titles and which are hidden.",
+        "description": "Stores how one company's page is arranged: the order of its panels, their levels of detail, their titles and which are hidden.\nWhat is not named stays as it is. A reset applies before the rest. Changes no template. Returns the layout, or every reason for refusing.",
         "operationId": "arrange_layout_api_companies__ticker__layout_put",
         "parameters": [
           {
@@ -1478,7 +1478,6 @@
           }
         ],
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -3644,20 +3643,45 @@
       },
       "Body_arrange_layout_api_companies__ticker__layout_put": {
         "properties": {
+          "order": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order",
+            "description": "Panel ids from first to last. Panels shown on the page and left out follow in their present order."
+          },
           "panels": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "type": "array",
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Panels",
-            "description": "The panels to change, each with panel_id (from company_layout) and level (glance, trend or all_data)."
+            "description": "The panels to change, each with panel_id (from company_layout) and any of level (glance, trend or all_data), title and hidden (true or false). A null level or title returns to the default."
+          },
+          "reset": {
+            "type": "boolean",
+            "title": "Reset",
+            "description": "True returns every panel to its default place and level. Titles and hidden panels stay.",
+            "default": false
           }
         },
         "type": "object",
-        "required": [
-          "panels"
-        ],
         "title": "Body_arrange_layout_api_companies__ticker__layout_put"
       },
       "BreakdownProposal": {
@@ -4297,6 +4321,29 @@
         ],
         "title": "ConfirmedJudgment"
       },
+      "DefaultPanel": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "glance",
+              "trend",
+              "all_data"
+            ],
+            "title": "Level"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "level"
+        ],
+        "title": "DefaultPanel"
+      },
       "DerivedAnswer": {
         "properties": {
           "name": {
@@ -4695,6 +4742,10 @@
           "result": {
             "type": "number",
             "title": "Result"
+          },
+          "result_text": {
+            "type": "string",
+            "title": "Result Text"
           }
         },
         "type": "object",
@@ -4703,7 +4754,8 @@
           "fiscal_year",
           "fiscal_quarter",
           "inputs",
-          "result"
+          "result",
+          "result_text"
         ],
         "title": "Formula"
       },
@@ -4739,6 +4791,10 @@
           "counted_as_zero": {
             "type": "boolean",
             "title": "Counted As Zero"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
           }
         },
         "type": "object",
@@ -4748,7 +4804,8 @@
           "unit",
           "value",
           "status",
-          "counted_as_zero"
+          "counted_as_zero",
+          "text"
         ],
         "title": "FormulaInput"
       },
@@ -4959,13 +5016,23 @@
               }
             ],
             "title": "Title"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "glance",
+              "trend",
+              "all_data"
+            ],
+            "title": "Level"
           }
         },
         "type": "object",
         "required": [
           "id",
           "key",
-          "title"
+          "title",
+          "level"
         ],
         "title": "HiddenPanel"
       },
@@ -4992,6 +5059,10 @@
             "type": "number",
             "title": "Median"
           },
+          "median_text": {
+            "type": "string",
+            "title": "Median Text"
+          },
           "position": {
             "type": "string",
             "title": "Position"
@@ -5005,6 +5076,7 @@
           "highest",
           "latest",
           "median",
+          "median_text",
           "position"
         ],
         "title": "History"
@@ -5432,6 +5504,13 @@
             "type": "array",
             "title": "Hidden"
           },
+          "defaults": {
+            "items": {
+              "$ref": "#/components/schemas/DefaultPanel"
+            },
+            "type": "array",
+            "title": "Defaults"
+          },
           "more": {
             "type": "integer",
             "title": "More"
@@ -5444,6 +5523,7 @@
           "grid",
           "panels",
           "hidden",
+          "defaults",
           "more"
         ],
         "title": "LayoutAnswer"
@@ -6331,6 +6411,17 @@
             ],
             "title": "Fiscal Year"
           },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
           "missing": {
             "anyOf": [
               {
@@ -6349,6 +6440,7 @@
           "name",
           "value",
           "fiscal_year",
+          "text",
           "missing"
         ],
         "title": "PeerValue"
@@ -9024,12 +9116,17 @@
           "fiscal_year": {
             "type": "integer",
             "title": "Fiscal Year"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
           }
         },
         "type": "object",
         "required": [
           "value",
-          "fiscal_year"
+          "fiscal_year",
+          "text"
         ],
         "title": "YearValue"
       }

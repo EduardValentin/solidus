@@ -21,6 +21,7 @@ class FormulaInput(BaseModel):
     value: float | None
     status: str
     counted_as_zero: bool
+    text: str
 
 
 class Formula(BaseModel):
@@ -29,11 +30,13 @@ class Formula(BaseModel):
     fiscal_quarter: int | None
     inputs: list[FormulaInput]
     result: float
+    result_text: str
 
 
 class YearValue(BaseModel):
     value: float
     fiscal_year: int
+    text: str
 
 
 class History(BaseModel):
@@ -43,6 +46,7 @@ class History(BaseModel):
     highest: YearValue
     latest: YearValue
     median: float
+    median_text: str
     position: str
 
 
@@ -51,6 +55,7 @@ class PeerValue(BaseModel):
     name: str
     value: float | None
     fiscal_year: int | None
+    text: str | None
     missing: str | None
 
 

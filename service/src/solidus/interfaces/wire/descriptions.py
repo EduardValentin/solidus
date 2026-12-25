@@ -402,7 +402,8 @@ EXPLANATION_OFFSET = "How many entries to skip."
 COMPANY_LAYOUT = (
     "Shows a company's page: its layout template and every panel on it, in place.\n"
     "Use it to find panel ids or see what a page holds. Returns template, grid, panels in order with "
-    "their level and sizes (broken ones say why), hidden panels and how many more follow.")
+    "their level and sizes (broken ones say why), hidden panels, every panel's default order and level, and how "
+    "many more follow.")
 PANEL_DATA = (
     "Computes one panel's data for a company from stored figures.\n"
     "Use it to read what a panel shows. Returns periods, series with points (missing ones say why), members, a "
@@ -421,10 +422,15 @@ REMOVE_PANEL = (
     "Use it to take a panel off a page; a template panel goes for every company following it. Returns the id and "
     "removed true, also when it was already gone.")
 ARRANGE_LAYOUT = (
-    "Stores how one company's page is arranged: the level of detail of its panels.\n"
-    "Use it to keep the level chosen for a panel. Panels not named stay as they are. Returns the layout, or "
+    "Stores how one company's page is arranged: the order of its panels, their levels of detail, their titles and "
+    "which are hidden.\n"
+    "What is not named stays as it is. A reset applies before the rest. Changes no template. Returns the layout, or "
     "every reason for refusing.")
-ARRANGEMENT = "The panels to change, each with panel_id (from company_layout) and level (glance, trend or all_data)."
+ARRANGEMENT = (
+    "The panels to change, each with panel_id (from company_layout) and any of level (glance, trend or all_data), "
+    "title and hidden (true or false). A null level or title returns to the default.")
+PANEL_ORDER = "Panel ids from first to last. Panels shown on the page and left out follow in their present order."
+LAYOUT_RESET = "True returns every panel to its default place and level. Titles and hidden panels stay."
 PANEL = (
     "The panel: key, type (line, bar, bar_line, table, figure, assumption_actual or built_table), title, optional "
     "level (glance, trend or all_data), and series, each with a key and a figure (source, name) or a formula with "

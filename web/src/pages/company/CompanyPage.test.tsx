@@ -1,11 +1,15 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { CompanyStatus } from '../../api/companies.ts'
+import type { Run } from '../../api/runs.ts'
+import { fakeStreams, run } from '../../features/runs/testing.ts'
 import { panel, panelData } from '../../panels/testing.ts'
 import { company, renderWithClient, serve } from '../../testing.tsx'
 import { CompanyPage } from './CompanyPage.tsx'
+import { openCompany } from './testing.tsx'
 
 const calm: CompanyStatus = { ...company(), gaps: { line_items: [], breakdowns: [] }, waiting: [] }
 const PANELS = [
@@ -18,7 +22,7 @@ type Answers = {
   status?: CompanyStatus | Response | Promise<CompanyStatus>
   data?: (id: number) => unknown
   save?: () => unknown
-  path?: string
+  path?: string | { pathname: string; state: unknown }
 }
 
 function open({ status = calm, data = () => panelData(), save = () => ({}), path = '/companies/nke' }: Answers = {}) {
@@ -26,6 +30,8 @@ function open({ status = calm, data = () => panelData(), save = () => ({}), path
     if (method === 'PUT') return save()
     if (url.endsWith('/api/companies/NKE')) return status instanceof Response ? status.clone() : status
     if (url.includes('/peer_links')) return { rows: [] }
+    if (url.includes('/api/runs?')) return { runs: [], more: 0 }
+    if (url.endsWith('/api/run-kinds')) return { kinds: [], budget_limit_usd: 50 }
     if (url.includes('/layout')) return { company: 'NKE', grid: { columns: 12 }, panels: PANELS, hidden: [], more: 0 }
     return data(Number(/panels\/(\d+)\/data/.exec(url)![1]))
   })
@@ -48,6 +54,26 @@ function choose(title: string, value: number) {
 }
 
 describe('CompanyPage', () => {
+  it('links to the projection', () => {
+    open()
+
+    expect(screen.getByRole('link', { name: 'Projection' })).toHaveAttribute('href', '/companies/NKE/projection')
+  })
+
+  it('links to the arranging of its page, before the company has answered, keeping the period', () => {
+    open({ status: new Promise<CompanyStatus>(() => {}), path: '/companies/nke?period=quarterly' })
+
+    const link = screen.getByRole('link', { name: 'Arrange' })
+    expect(link).toHaveAttribute('href', '/companies/NKE/arrange?period=quarterly')
+  })
+
+  it('takes the focus to Arrange when arranging ends here', async () => {
+    open({ path: { pathname: '/companies/NKE', state: { focus: 'arrange' } } })
+
+    await screen.findByRole('heading', { level: 1, name: 'NIKE, Inc.' })
+    expect(screen.getByRole('link', { name: 'Arrange' })).toHaveFocus()
+  })
+
   it('draws the other panels when one fails', async () => {
     open({ data: (id) => (id === 2 ? new Response('{"error":"the database is down"}', { status: 500 }) : panelData()) })
 
@@ -146,5 +172,122 @@ describe('CompanyPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('NKE is not a known company; load it first')
     expect(screen.getByRole('link', { name: 'Companies' })).toHaveAttribute('href', '/')
+  })
+
+  const gapped: CompanyStatus = { ...calm, gaps: { line_items: [], breakdowns: ['regions'] } }
+  const runView = () => screen.findByRole('region', { name: 'NKE · Close gaps' })
+
+  function openRuns({ runs, active = () => [], path }: { runs: () => Run[]; active?: () => Run[]; path?: string }) {
+    let listed = active
+    return openCompany((method, url) => {
+      if (method === 'POST') {
+        listed = () => [runs()[0]]
+        return runs()[0]
+      }
+      if (url.includes('active=true')) return { runs: listed(), more: 0 }
+      if (url.includes('/api/runs?')) return { runs: [], more: 0 }
+      if (url.endsWith('/run-kinds')) return { kinds: [{ kind: 'close_gaps', default_budget_usd: 3 }], budget_limit_usd: 50 }
+      const id = /\/api\/runs\/(\d+)$/.exec(url)?.[1]
+      if (id) return runs().find((each) => each.id === Number(id))
+      if (url.endsWith('/api/companies/NKE')) return gapped
+      return undefined
+    }, path)
+  }
+
+  it("shows the progress of the company's working run", async () => {
+    fakeStreams()
+    const working = run()
+    openRuns({ runs: () => [working], active: () => [run({ id: 8, status: 'queued' }), working] })
+
+    expect(await runView()).toHaveTextContent('Running')
+    expect(screen.getAllByRole('region', { name: 'NKE · Close gaps' })).toHaveLength(1)
+  })
+
+  it('shows the run named in the address', async () => {
+    fakeStreams()
+    const ended = run({ id: 5, status: 'completed', status_label: 'completed', result: 'One gap closed.' })
+    openRuns({ runs: () => [ended], path: '/companies/NKE?run=5' })
+
+    expect(await runView()).toHaveTextContent('One gap closed.')
+  })
+
+  it('reads the banner and the panels again when the run ends', async () => {
+    const streams = fakeStreams()
+    let shown = run()
+    const { asked } = openRuns({ runs: () => [shown], active: () => [shown] })
+    await runView()
+    await screen.findByRole('region', { name: 'Revenue' })
+    await vi.waitFor(() => expect(streams).toHaveLength(1))
+    const reads = () => [asked('/api/companies/NKE/layout'), asked('/panels/1/data')].map((urls) => urls.length)
+    const statusReads = () => asked('/api/companies/NKE').filter((url) => url.endsWith('/NKE')).length
+    const [before, statusBefore] = [reads(), statusReads()]
+
+    shown = run({ status: 'completed', status_label: 'completed', result: 'Done.' })
+    streams[0].end()
+
+    await vi.waitFor(() => expect(reads()).toEqual(before.map((count) => count + 1)))
+    expect(statusReads()).toBeGreaterThan(statusBefore)
+    expect(await runView()).toHaveTextContent('Done.')
+  })
+
+  it.each([
+    { next: 'waits', status: 'queued' as const },
+    { next: 'already works', status: 'running' as const },
+  ])('keeps a run until its end is seen when another run $next', async ({ status }) => {
+    const streams = fakeStreams()
+    const waiting = run({ id: 8, status: 'queued', status_label: 'waiting' })
+    let [first, second] = [run(), waiting]
+    let listed = [second, first]
+    const { client, asked } = openRuns({ runs: () => [first, second], active: () => listed })
+    await runView()
+    await screen.findByRole('region', { name: 'Revenue' })
+    await vi.waitFor(() => expect(streams).toHaveLength(1))
+    const layoutReads = () => asked('/api/companies/NKE/layout').length
+    const before = layoutReads()
+
+    first = run({ status: 'completed', status_label: 'done', result: 'First run done.' })
+    second = { ...waiting, status }
+    listed = [second]
+    await act(() => client.invalidateQueries({ queryKey: ['runs', 'active'] }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(streams.map(({ url }) => url)).toEqual([expect.stringContaining('/runs/7/')])
+
+    streams[0].end()
+    await vi.waitFor(() => expect(layoutReads()).toBeGreaterThan(before))
+    if (status === 'queued') {
+      expect(await runView()).toHaveTextContent('First run done.')
+      second = { ...waiting, status: 'running' }
+      listed = [second]
+      await act(() => client.invalidateQueries({ queryKey: ['runs', 'active'] }))
+    }
+
+    await vi.waitFor(() => expect(streams.at(-1)!.url).toContain('/runs/8/'))
+    expect(screen.queryByText('First run done.')).toBeNull()
+  })
+
+  it('leaves a waiting run for the one that works', async () => {
+    const streams = fakeStreams()
+    const newest = run({ id: 9, status: 'queued', status_label: 'waiting' })
+    const older = run({ id: 8, status: 'queued', status_label: 'waiting' })
+    let listed = [newest, older]
+    const { client } = openRuns({ runs: () => [newest, older], active: () => listed })
+    await vi.waitFor(() => expect(streams.at(-1)?.url).toContain('/runs/9/'))
+
+    listed = [newest, { ...older, status: 'running' }]
+    await act(() => client.invalidateQueries({ queryKey: ['runs', 'active'] }))
+
+    await vi.waitFor(() => expect(streams.at(-1)!.url).toContain('/runs/8/'))
+  })
+
+  it('keeps the period in the address and moves to the run it starts', async () => {
+    fakeStreams()
+    openRuns({ runs: () => [run({ id: 9, status: 'queued', status_label: 'queued' })], path: '/companies/NKE?period=quarterly' })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Close gaps' }))
+    await vi.waitFor(() => expect(screen.getByRole('spinbutton')).toHaveValue(3))
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }))
+
+    await vi.waitFor(async () => expect(within(await runView()).getByRole('heading', { level: 2 })).toHaveFocus())
+    await vi.waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('?period=quarterly&run=9'))
   })
 })

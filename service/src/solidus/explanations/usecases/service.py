@@ -38,7 +38,7 @@ class ExplanationService:
                 "entry": None if explained is None else _entry_answer(explained),
                 "formula": worked_formula(sources, reader.metrics(address.company), address),
                 "history": history(sources, series),
-                "peers": peer_values(reader, sources, address),
+                "peers": peer_values(reader, sources, address, series.unit),
             }
 
     def list_explanations(self, *, kind: str, limit: int, offset: int) -> dict:

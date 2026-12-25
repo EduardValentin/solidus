@@ -1,14 +1,13 @@
 import type { PanelData } from '../../api/panels.ts'
-import { withMinusSign } from '../../ui/format.ts'
+import { ExplainRow } from '../../features/explanations/ExplainRow.tsx'
+import { shownPeriodType } from '../../features/explanations/shownPeriodType.ts'
+import { unitWords, withMinusSign } from '../../ui/format.ts'
 import { CELL, NEWEST, ROW_HEADING, ScrollRegion } from './tableParts.tsx'
-
-const UNIT_WORDS: Record<string, string> = { USD: 'USD millions', shares: 'Shares millions', percent: '%' }
-
-const unitWords = (unit: string | null) => (unit ? (UNIT_WORDS[unit] ?? unit) : '')
 
 export function DataTable({ title, data }: { title: string; data: PanelData }) {
   const series = data.series.filter((each) => each.missing === null)
   const units = new Set(series.map((each) => unitWords(each.unit)))
+  const periodType = shownPeriodType(data)
   const shared = units.size === 1 ? [...units][0] : null
 
   return (
@@ -27,16 +26,20 @@ export function DataTable({ title, data }: { title: string; data: PanelData }) {
       </thead>
       <tbody>
         {series.map((each) => (
-          <tr key={each.key}>
-            <th scope="row" className={ROW_HEADING}>
-              {shared === null && each.unit ? `${each.label} (${unitWords(each.unit)})` : each.label}
-            </th>
+          <ExplainRow
+            key={each.key}
+            explained={each.figure && { ticker: data.company, figure: each.figure, periodType }}
+            label={each.label}
+            heading={shared === null && each.unit ? `${each.label} (${unitWords(each.unit)})` : each.label}
+            headingClass={ROW_HEADING}
+            columns={data.periods.length + 1}
+          >
             {each.points.toReversed().map((point, index) => (
               <td key={data.periods.at(-1 - index)?.label} className={`${CELL} ${index === 0 ? NEWEST : ''}`}>
                 {withMinusSign(point.text)}
               </td>
             ))}
-          </tr>
+          </ExplainRow>
         ))}
       </tbody>
     </ScrollRegion>

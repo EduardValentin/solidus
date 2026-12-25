@@ -10,7 +10,7 @@ from solidus.panels.ports.facade import (
     PanelStore,
     StoredPanel,
 )
-from solidus.panels.usecases.panel_rules import sizes_of
+from solidus.panels.usecases.panel_rules import rule_of, sizes_of
 from solidus.panels.usecases.validation import described_stored_panel
 
 TEMPLATE = "template"
@@ -22,12 +22,19 @@ class CompanyLayout:
     template: LayoutTemplate
     panels: tuple[dict, ...]
     hidden: tuple[dict, ...]
+    defaults: tuple[dict, ...]
 
 
 @dataclass(frozen=True)
-class _Placed:
+class PlacedPanel:
+    """A panel on one company's page. A template's panel has an override, blank when nothing was changed."""
+
     stored: StoredPanel
     override: PanelOverride | None = None
+
+    @property
+    def is_own(self) -> bool:
+        return self.override is None
 
     @property
     def title(self) -> str | None:
@@ -38,29 +45,48 @@ class _Placed:
         return (self.override and self.override.level) or self.stored.level
 
     @property
+    def default_level(self) -> Level:
+        return rule_of(self.stored.description.get("type")).default_level if self.is_own else self.stored.level
+
+    @property
     def own_place(self) -> int | None:
-        return self.stored.place if self.stored.company else self.override and self.override.place
+        return self.stored.place if self.is_own else self.override.place
+
+    @property
+    def hidden(self) -> bool:
+        return self.override is not None and self.override.hidden
 
 
 def laid_out(store: PanelStore, company: str) -> CompanyLayout:
     template = store.template_of(company)
-    overrides = {each.panel_id: each for each in store.overrides(company)}
-    shared = [_Placed(stored, overrides.get(stored.id)) for stored in store.panels_of_template(template.id)]
+    page = panels_on_page(store, company, template)
     panels, hidden = [], []
-    for each in _in_order(shared, [_Placed(stored) for stored in store.panels_of_company(company)]):
-        if each.override and each.override.hidden:
-            hidden.append({"id": each.stored.id, "key": each.stored.key, "title": each.title})
+    for each in in_order(page):
+        if each.hidden:
+            hidden.append({"id": each.stored.id, "key": each.stored.key, "title": each.title, "level": each.level})
         else:
             panels.append(panel_answer(each.stored, level=each.level, title=each.title))
-    return CompanyLayout(template, tuple(panels), tuple(hidden))
+    defaults = [{"id": each.stored.id, "level": each.default_level} for each in _in_default_order(page)]
+    return CompanyLayout(template, tuple(panels), tuple(hidden), tuple(defaults))
 
 
-def _in_order(shared: Sequence[_Placed], own: Sequence[_Placed]) -> list[_Placed]:
-    arranged = [each for each in shared if each.own_place is not None]
-    by_template = sorted((each for each in shared if each.own_place is None),
-                         key=lambda each: (each.stored.place, each.stored.id))
-    by_own_place = sorted([*arranged, *own], key=lambda each: (each.own_place, each.stored.id))
-    return by_own_place + by_template if arranged else by_template + by_own_place
+def panels_on_page(store: PanelStore, company: str, template: LayoutTemplate) -> list[PlacedPanel]:
+    overrides = {each.panel_id: each for each in store.overrides(company)}
+    shared = [PlacedPanel(stored, overrides.get(stored.id, PanelOverride(company, stored.id)))
+              for stored in store.panels_of_template(template.id)]
+    return [*shared, *(PlacedPanel(stored) for stored in store.panels_of_company(company))]
+
+
+def in_order(page: Sequence[PlacedPanel]) -> list[PlacedPanel]:
+    if all(each.is_own or each.own_place is None for each in page):
+        return _in_default_order(page)
+    placed = sorted((each for each in page if each.own_place is not None),
+                    key=lambda each: (each.own_place, each.stored.id))
+    return placed + _in_default_order([each for each in page if each.own_place is None])
+
+
+def _in_default_order(page: Sequence[PlacedPanel]) -> list[PlacedPanel]:
+    return sorted(page, key=lambda each: (each.is_own, each.stored.place, each.stored.id))
 
 
 def panel_answer(stored: StoredPanel, *, level: Level, title: str | None) -> dict:

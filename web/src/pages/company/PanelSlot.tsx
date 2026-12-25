@@ -11,7 +11,7 @@ export function PanelSlot({ ticker, panel, columns, hero, periodType }: Props) {
   const { data, error, refetch } = usePanelData(ticker, panel.id, periodType)
   const arrange = useArrangeLayout(ticker)
   const { level, choose, error: saveError } = useLevel(panel.level, (next) =>
-    arrange.mutateAsync([{ panel_id: panel.id, level: next }]),
+    arrange.mutateAsync({ panels: [{ panel_id: panel.id, level: next }] }),
   )
 
   return (

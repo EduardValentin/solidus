@@ -1,6 +1,9 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
+import { explanation } from '../../features/explanations/testing.ts'
+import { renderWithClient, serve } from '../../testing.tsx'
 import { panelData, series, table } from '../testing.ts'
 import { BuiltTable } from './BuiltTable.tsx'
 
@@ -75,5 +78,49 @@ describe('BuiltTable', () => {
     render(<BuiltTable data={{ ...data, table: peers }} level="trend" stacked={false} />)
 
     expect(headings()).toEqual(names)
+  })
+
+  describe.each(['trend', 'all_data'] as const)('at %s', (level) => {
+    const figure = { source: 'line_item', name: 'revenue' }
+    const draw = (name = 'income_statement') => {
+      const [first, ...rest] = statement.rows
+      const explained = { ...statement, name, rows: [{ ...first, figure }, ...rest] }
+      renderWithClient(<BuiltTable data={{ ...data, table: explained }} level={level} stacked={false} />)
+      return screen.getByRole('button', { name: 'Explain Revenue' })
+    }
+
+    it('gives each row that is a figure an explain control', () => {
+      expect(draw().closest('th')).toHaveAttribute('scope', 'row')
+    })
+
+    it('gives a row that is no figure none', () => {
+      draw()
+      expect(screen.getAllByRole('button')).toHaveLength(1)
+    })
+
+    it('opens the explanation right after its row', async () => {
+      serve(() => explanation())
+      const control = draw()
+
+      await userEvent.click(control)
+
+      const heading = await screen.findByRole('heading', { name: 'Return on equity' })
+      expect(control.closest('tr')!.nextElementSibling).toContainElement(heading)
+    })
+
+    it.each([
+      ['income_statement', 'FY'],
+      ['quarterly_results', 'Q'],
+      ['quarter_results', 'Q'],
+    ])('explains a row of %s by its %s values', async (name, periodType) => {
+      const fetched = serve(() => explanation())
+
+      await userEvent.click(draw(name))
+
+      expect(fetched).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining(`/companies/NKE/figures/explain?source=line_item&name=revenue&period_type=${periodType}`),
+        expect.anything(),
+      )
+    })
   })
 })

@@ -1,12 +1,14 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
+import { renderWithClient, serve } from '../testing.tsx'
 import { AppRoutes } from './routes.tsx'
 
 describe('AppRoutes', () => {
   it('says an unknown address has no page and links to Companies', () => {
-    render(
+    serve(() => ({ runs: [], more: 0 }))
+    renderWithClient(
       <MemoryRouter basename="/investing-research" initialEntries={['/investing-research/nonexistent']}>
         <AppRoutes />
       </MemoryRouter>,

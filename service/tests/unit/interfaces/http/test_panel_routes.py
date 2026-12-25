@@ -28,7 +28,10 @@ def as_json(answer: dict) -> dict:
     ("put", f"{PANELS}/7", {"json": PAYLOAD}, "replace_panel", {"ticker": "ALFA", "panel_id": 7, "panel": PAYLOAD}),
     ("delete", f"{PANELS}/7", {}, "remove_panel", {"ticker": "ALFA", "panel_id": 7}),
     ("put", "/api/companies/ALFA/layout", {"json": {"panels": [{"panel_id": 7, "level": "trend"}]}},
-     "arrange_layout", {"ticker": "ALFA", "panels": [{"panel_id": 7, "level": "trend"}]}),
+     "arrange_layout", {"ticker": "ALFA", "order": None, "panels": [{"panel_id": 7, "level": "trend"}],
+                        "reset": False}),
+    ("put", "/api/companies/ALFA/layout", {"json": {"order": [7, 3], "reset": True}},
+     "arrange_layout", {"ticker": "ALFA", "order": [7, 3], "panels": None, "reset": True}),
 ])
 def test_a_route_passes_its_arguments_and_answers_a_missing_panel_with_404(
         method, path, options, operation, arguments):
@@ -74,6 +77,44 @@ def test_a_refused_arrangement_is_a_422_with_every_reason():
     reasons = ["panel tile_revenue: level must be one of glance, trend, all_data", "panel 999 is not on ALFA's page"]
     assert response.status_code == 422
     assert response.json() == {"error": "; ".join(reasons), "reasons": reasons}
+
+
+def test_an_order_answers_with_the_layout_in_that_order():
+    _, service = seeded_panels("ALFA")
+    client = client_of(service)
+    first, second, *rest = [each["id"] for each in client.get("/api/companies/ALFA/layout").json()["panels"]]
+
+    response = client.put("/api/companies/ALFA/layout", json={
+        "order": [*rest, first], "panels": [{"panel_id": second, "hidden": True, "level": "all_data"}]})
+
+    assert response.status_code == 200
+    layout = response.json()
+    assert layout == client.get("/api/companies/ALFA/layout").json()
+    assert [each["id"] for each in layout["panels"]] == [*rest, first]
+    assert [(each["id"], each["level"]) for each in layout["hidden"]] == [(second, "all_data")]
+    assert [each["id"] for each in layout["defaults"]] == [first, second, *rest]
+
+
+def test_a_refused_order_is_a_422_with_every_reason():
+    _, service = seeded_panels("ALFA")
+
+    response = client_of(service).put("/api/companies/ALFA/layout", json={
+        "order": [2, 2, 999], "panels": [{"panel_id": 1, "level": "huge", "title": ""}]})
+
+    reasons = ["panel tile_revenue: level must be one of glance, trend, all_data",
+               "panel tile_revenue: the title must have 1 to 80 characters",
+               "the order names the same panel twice: 2", "panel 999 is not on ALFA's page"]
+    assert response.status_code == 422
+    assert response.json() == {"error": "; ".join(reasons), "reasons": reasons}
+
+
+@pytest.mark.parametrize("number", [True, "2", 2.0])
+def test_an_order_takes_whole_numbers_only(number):
+    operations = RecordingOperations()
+
+    response = client_of(operations).put("/api/companies/ALFA/layout", json={"order": [number]})
+
+    assert (response.status_code, operations.calls) == (422, [])
 
 
 def test_each_route_declares_its_answer():

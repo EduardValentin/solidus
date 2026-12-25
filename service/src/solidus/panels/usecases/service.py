@@ -34,6 +34,7 @@ class PanelService:
             "grid": {"columns": GRID_COLUMNS},
             "panels": list(shown),
             "hidden": list(page.hidden),
+            "defaults": list(page.defaults),
             "more": max(len(page.panels) - start - len(shown), 0),
         }
 
@@ -62,9 +63,10 @@ class PanelService:
                 described = described_company_panel(payload, company, self._sources_of(reader))
         return _written(self._panels.replace_panel(panel_id, described))
 
-    def arrange_layout(self, *, ticker: str, panels: list[dict]) -> dict:
+    def arrange_layout(self, *, ticker: str, order: list[int] | None = None, panels: list[dict] | None = None,
+                       reset: bool = False) -> dict:
         company = self._loaded(ticker)
-        arrange(self._panels, company, panels)
+        arrange(self._panels, company, order=order, entries=panels or (), reset=reset)
         return self.company_layout(ticker=company, limit=MOST_PANELS, offset=0)
 
     def remove_panel(self, *, ticker: str, panel_id: int) -> dict:

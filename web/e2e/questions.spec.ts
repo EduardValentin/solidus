@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
+import { NO_PROJECTIONS } from './support.ts'
 
 type Schemas = components['schemas']
 type Message = Schemas['ThreadMessage']
@@ -81,6 +82,8 @@ async function answerFromTheMocks(page: Page, origin: string) {
 
   const mocks: Record<string, (body: unknown) => unknown> = {
     'GET /api/companies': () => [NIKE],
+    'GET /api/projections': () => NO_PROJECTIONS,
+    'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/NKE/thread': thread,
     'POST /api/companies/NKE/thread': (body) => send(body as Schemas['MessageSend']),
   }

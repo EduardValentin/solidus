@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
+import { NO_PROJECTIONS } from './support.ts'
 
 type Schemas = components['schemas']
 type Level = Schemas['PanelAnswer']['level']
@@ -44,6 +45,7 @@ const layout = (level: Level, more: Schemas['PanelAnswer'][]): Schemas['LayoutAn
   grid: { columns: 12 },
   panels: [panel(level), ...more],
   hidden: [],
+  defaults: [],
   more: 0,
 })
 
@@ -85,7 +87,9 @@ async function answerFromTheMocks(page: Page, origin: string, { more = [], statu
 
   const mocks: Record<string, () => unknown> = {
     'GET /api/companies': () => [NIKE],
+    'GET /api/projections': () => NO_PROJECTIONS,
     'GET /api/companies/NKE': () => ({ ...NIKE, gaps: { line_items: [], breakdowns: [] }, waiting: [] }),
+    'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/NKE/layout': () => layout(level, more),
     'PUT /api/companies/NKE/layout': () => layout((level = 'all_data'), more),
     'GET /api/companies/NKE/panels/1/data?period_type=FY&limit=200': () => data('FY'),
