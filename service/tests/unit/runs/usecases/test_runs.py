@@ -107,7 +107,7 @@ class TestStarting:
         assert run == {
             "id": 1, "kind": "single_agent", "company": "ACME", "request": REQUEST, "status": "queued",
             "status_label": "waiting", "error": None, "result": None, "conversation": None, "budget_usd": 2,
-            "estimated_usd": 0.0, "usage": [], "cancel_requested": False, "created_at": run["created_at"],
+            "estimated_usd": 0.0, "usage": [], "steps": [], "cancel_requested": False, "created_at": run["created_at"],
             "started_at": None, "finished_at": None, "last_event": 0,
             "estimate_note": "estimated at API list prices; the subscription is not charged per run",
         }

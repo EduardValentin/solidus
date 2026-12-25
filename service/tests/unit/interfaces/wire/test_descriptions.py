@@ -71,6 +71,7 @@ OPENING_SENTENCES = {
     "list_run_kinds": "Lists the kinds of run that can be started, each with its default budget.",
     "run_events": "Reads what a run did, as numbered events after a given number.",
     "cancel_run": "Cancels a queued or running run.",
+    "continue_run": "Continues a failed, cancelled or budget-reached run.",
 }
 TOOL_ONLY_OPENING_SENTENCES = {
     "report_findings": "Records what a reviewer found on the step that calls it, replacing what the step reported "
@@ -87,7 +88,7 @@ AT_MOST_60_WORDS = (
     "remove_panel", "list_documents", "search_documents", "read_document", "save_projection_tree",
     "set_projection_values", "settle_projection", "read_projection", "read_projection_tracking",
     "list_projections", "start_run", "run", "list_runs", "list_run_kinds", "run_events", "cancel_run",
-    "report_findings",
+    "continue_run", "report_findings",
 )
 
 

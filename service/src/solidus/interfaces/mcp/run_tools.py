@@ -57,6 +57,13 @@ def register(server: MCPServer, operations: RunOperations, run_scope: RunScopeOp
     def cancel_run(run_id: RunId) -> Result:
         return answer("cancel_run", lambda: operations.cancel_run(run_id=run_id))
 
+    @described(descriptions.CONTINUE_RUN, scope=OWNER_ONLY)
+    def continue_run(
+        run_id: RunId,
+        budget_usd: Annotated[float | None, Field(description=descriptions.RUN_FURTHER_BUDGET)] = None,
+    ) -> Result:
+        return answer("continue_run", lambda: operations.continue_run(run_id=run_id, budget_usd=budget_usd))
+
     @described(descriptions.REPORT_FINDINGS, scope=FROM_A_RUN)
     def report_findings(findings: Annotated[list[str], Field(description=descriptions.FINDINGS)]) -> Result:
         caller = calling_run.get()

@@ -29,7 +29,7 @@ READ_ONLY = {
     "read_research", "read_research_item", "list_documents", "search_documents", "read_document", "read_projection",
     "read_projection_tracking", "list_projections", "run", "list_runs", "list_run_kinds", "run_events",
 }
-OWNERS_OWN = {"cancel_run"}
+OWNERS_OWN = {"cancel_run", "continue_run"}
 AN_AGENTS_OWN = {"report_findings"}
 EXAMPLES = {"string": "OTHER", "integer": 1, "boolean": True, "object": {}, "array": []}
 

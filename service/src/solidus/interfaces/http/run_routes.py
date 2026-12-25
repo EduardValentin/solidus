@@ -8,7 +8,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from solidus.interfaces.http.answers import answer, described, Result
-from solidus.interfaces.http.run_models import Run, RunEventList, RunKindList, RunList, RunStart
+from solidus.interfaces.http.run_models import Run, RunContinue, RunEventList, RunKindList, RunList, RunStart
 from solidus.interfaces.wire.facade import descriptions
 from solidus.runs.ports.facade import ACTIVE_STATUSES, RunOperations
 
@@ -56,6 +56,10 @@ def build_router(operations: RunOperations) -> APIRouter:
     @router.post("/runs/{run_id}/cancel", response_model=Run, **described(descriptions.CANCEL_RUN))
     def cancel_run(run_id: RunId) -> Result:
         return answer("cancel_run", lambda: operations.cancel_run(run_id=run_id))
+
+    @router.post("/runs/{run_id}/continue", response_model=Run, **described(descriptions.CONTINUE_RUN))
+    def continue_run(run_id: RunId, request: RunContinue) -> Result:
+        return answer("continue_run", lambda: operations.continue_run(run_id=run_id, budget_usd=request.budget_usd))
 
     @router.get("/runs/{run_id}/events/stream", response_class=StreamingResponse,
                 **described(descriptions.STREAM_RUN_EVENTS))
