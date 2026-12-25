@@ -20,7 +20,7 @@ function Arrange({ ticker }: { ticker: string }) {
   if (!opened && layout.isSuccess && layout.isFetchedAfterMount) setOpened(layout.data)
 
   return (
-    <div className="flex max-w-order flex-wrap items-center justify-between gap-x-9">
+    <div className="mx-auto flex max-w-order flex-wrap items-center justify-between gap-x-9">
       <PageHeading title="Arrange panels" />
       {opened ? (
         <Arranging ticker={ticker} layout={opened} />
