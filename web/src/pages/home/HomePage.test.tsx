@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
 import { HomePage } from './HomePage.tsx'
-import { company, renderWithClient, serve } from './testing.tsx'
+import { company, renderWithClient, serve } from '../../testing.tsx'
 
 describe('HomePage', () => {
   it('says the list is loading, then lists the companies', async () => {

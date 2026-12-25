@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CompanyEntry, Job } from '../../api/companies.ts'
 import { CompanyRow } from './CompanyRow.tsx'
-import { company, renderWithClient, serve } from './testing.tsx'
+import { company, renderWithClient, serve } from '../../testing.tsx'
 
 function renderRow(changes: Partial<CompanyEntry>) {
   return renderWithClient(

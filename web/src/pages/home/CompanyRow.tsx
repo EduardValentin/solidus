@@ -8,7 +8,7 @@ import { MiniBars } from '../../ui/MiniBars.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 import { DEPTH_WORDS } from './depth.ts'
-import { JobBadge } from './JobBadge.tsx'
+import { JobBadge } from '../../ui/JobBadge.tsx'
 
 export function CompanyRow({ company }: { company: CompanyEntry }) {
   const favourite = useSetFavourite()

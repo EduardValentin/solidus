@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { useCompanies } from '../../api/companies.ts'
 import { CompanyTable } from './CompanyTable.tsx'
-import { company, renderWithClient, serve } from './testing.tsx'
+import { company, renderWithClient, serve } from '../../testing.tsx'
 
 const ZIBB = company({ ticker: 'ZIBB', name: 'Zibble Orchard', depth: 'researched' })
 const BLOP = company({ ticker: 'BLOP', name: 'Bloppo Bank', attention: ['data is more than seven days old'] })

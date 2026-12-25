@@ -1,0 +1,77 @@
+import { useEffect } from 'react'
+import { Link, useLocation, useParams } from 'react-router'
+
+import { useCompany } from '../../api/companies.ts'
+import { ApiError } from '../../api/client.ts'
+import { useLayout } from '../../api/panels.ts'
+import { PageHeading } from '../../app/PageHeading.tsx'
+import { Button } from '../../ui/Button.tsx'
+import { Notice } from '../../ui/Notice.tsx'
+import { Spinner } from '../../ui/Spinner.tsx'
+import { PanelGrid } from './PanelGrid.tsx'
+import { StatusBanner } from './StatusBanner.tsx'
+
+export function CompanyPage() {
+  const ticker = useParams().ticker!.toUpperCase()
+  return <Company key={ticker} ticker={ticker} />
+}
+
+function Company({ ticker }: { ticker: string }) {
+  const company = useCompany(ticker)
+  const layout = useLayout(ticker)
+  useScrollToPanel(layout.data !== undefined)
+
+  if (!company.data && company.error instanceof ApiError && company.error.status === 404) {
+    return (
+      <>
+        <PageHeading title={ticker} />
+        <Notice role="alert" tone="concern">
+          {company.error.message}
+        </Notice>
+        <Link to="/" className="inline-flex min-h-target items-center text-accent underline">
+          Companies
+        </Link>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <PageHeading title={company.data?.name ?? ticker} subtitle={company.data && ticker} />
+      {company.data ? (
+        <StatusBanner company={company.data} />
+      ) : (
+        company.error && <Failure what="The status" error={company.error} retry={company.refetch} />
+      )}
+      {layout.data ? (
+        <PanelGrid ticker={ticker} panels={layout.data.panels} columns={layout.data.grid.columns} />
+      ) : layout.error ? (
+        <Failure what="The panels" error={layout.error} retry={layout.refetch} />
+      ) : (
+        <Notice>
+          <Spinner label="Loading panels" />
+        </Notice>
+      )}
+    </>
+  )
+}
+
+function Failure({ what, error, retry }: { what: string; error: Error; retry: () => void }) {
+  return (
+    <Notice role="alert" tone="concern">
+      <p className="mb-8">
+        {what} could not be read: {error.message}
+      </p>
+      <Button onClick={() => retry()}>Try again</Button>
+    </Notice>
+  )
+}
+
+/** Brings the panel the address names, as `#panel-7`, into view once the panels are on the page. */
+function useScrollToPanel(ready: boolean) {
+  const { hash } = useLocation()
+
+  useEffect(() => {
+    if (ready && hash.startsWith('#panel-')) document.getElementById(hash.slice(1))?.scrollIntoView?.()
+  }, [ready, hash])
+}

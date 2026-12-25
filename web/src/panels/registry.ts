@@ -25,3 +25,7 @@ const COMPONENTS: Record<string, PanelComponent> = {
 export function componentFor(type: string): PanelComponent | undefined {
   return Object.hasOwn(COMPONENTS, type) ? COMPONENTS[type] : undefined
 }
+
+const CHARTS = ['line', 'bar', 'bar_line', 'assumption_actual']
+
+export const isChart = (type: string) => CHARTS.includes(type)

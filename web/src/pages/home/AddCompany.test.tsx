@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { AddCompany } from './AddCompany.tsx'
 import { HomePage } from './HomePage.tsx'
-import { company, renderWithClient, serve } from './testing.tsx'
+import { company, renderWithClient, serve } from '../../testing.tsx'
 
 const MATCH = { ticker: 'NKE', name: 'NIKE, Inc.', loaded: false }
 

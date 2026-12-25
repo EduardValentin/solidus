@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   jobRefetchInterval,
   listRefetchInterval,
+  useCompany,
   useCompanySearch,
   useRequestLoad,
   useSetFavourite,
@@ -16,10 +17,10 @@ import {
 const job = (status: string) => ({ id: 1, status }) as Job
 const entry = (...jobs: Job[]) => ({ ticker: 'NKE', jobs }) as CompanyEntry
 
-function setup<T>(hook: () => T) {
+function setup<T>(hook: () => T, answer: () => Response = () => new Response('{}')) {
   const client = new QueryClient()
   const invalidated = vi.spyOn(client, 'invalidateQueries')
-  const fetched = vi.fn(async () => new Response('{}'))
+  const fetched = vi.fn(async () => answer())
   vi.stubGlobal('fetch', fetched)
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -70,5 +71,21 @@ describe('companies', () => {
       expect.objectContaining({ method: 'PUT', body: '{"favourite":false}' }),
     )
     expect(invalidated).toHaveBeenCalledWith({ queryKey: ['companies'] })
+  })
+
+  it('reads the layout and the panel data again when the jobs of a company end', async () => {
+    let jobs = [job('running')]
+    const { result, invalidated } = setup(
+      () => useCompany('NKE'),
+      () => Response.json({ jobs }),
+    )
+    await waitFor(() => expect(result.current.data?.jobs).toHaveLength(1))
+    expect(invalidated).not.toHaveBeenCalled()
+
+    jobs = []
+    await act(() => result.current.refetch())
+
+    await waitFor(() => expect(invalidated).toHaveBeenCalledWith({ queryKey: ['layout', 'NKE'] }))
+    expect(invalidated).toHaveBeenCalledWith({ queryKey: ['panel-data', 'NKE'] })
   })
 })
