@@ -99,6 +99,7 @@ def test_a_stored_breakdown_that_adds_up_in_no_year_is_refused_with_the_check_to
     with closing(collected_mini.store()) as store:
         save_breakdown(store, "MINI", Breakdown("segments", "revenue", (BreakdownMember("Widgets", ("mini:Nothing",)),),
                                               None, None))
+    collect_company(collected_mini, ticker="MINI")
 
     with pytest.raises(ValueError, match=(
             "^the segments breakdown is stored but does not add up in any year; read the checks table$")):

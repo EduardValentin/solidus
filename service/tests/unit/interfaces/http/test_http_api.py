@@ -205,6 +205,9 @@ def test_an_integer_column_filter_from_the_query_string_matches(collected_client
 
 def test_collect_company_matches_the_mcp_tool(context_mini, client):
     over_http = client.post(f"{COMPANY}/collect").json()
+    assert over_http["chosen_breakdowns"] == ["segments"]
+    with closing(context_mini.store()) as store:
+        store.replace_breakdowns("MINI", "segments", [])
     assert over_http == mcp_call(context_mini, "collect_company", {"ticker": "MINI"})
 
 

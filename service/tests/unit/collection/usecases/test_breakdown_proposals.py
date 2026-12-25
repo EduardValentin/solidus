@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from solidus.kernel.records import CheckResult
+from solidus.kernel.records import Breakdown, BreakdownMember, CheckResult
 from solidus.collection.usecases.breakdowns import BreakdownResult, propose_breakdown
 from solidus.collection.usecases.collect_company import collect_company
 from solidus.collection.usecases.read import read_data
@@ -13,6 +13,8 @@ NORTH = {"name": "North", "tags": ["mini:NorthMember"]}
 SOUTH = {"name": "South", "tags": ["mini:SouthMember"]}
 NORTH_SOUTH = [NORTH, SOUTH]
 NORTH_SOUTH_LABELS = {"North": "North", "South": "South"}
+CHOSEN_BY_THE_COLLECTION = Breakdown("segments", "revenue", (
+    BreakdownMember("North", ("mini:NorthMember",)), BreakdownMember("South", ("mini:SouthMember",))), 2025, None)
 
 
 def propose(context, members=NORTH_SOUTH, name="segments", **years):
@@ -97,16 +99,16 @@ def test_a_breakdown_that_does_not_add_up_is_refused_and_stores_nothing(collecte
     result = propose(collected_mini, members=[NORTH], fiscal_year_from=2025)
     assert result == BreakdownResult(
         False, ["members add up to 0 against revenue of 0 in 2025 (millions)"], {}, {"North": "North"})
-    assert stored_breakdowns(collected_mini) == []
-    assert figures(collected_mini) == []
-    assert breakdown_checks(collected_mini) == []
+    assert stored_breakdowns(collected_mini) == [CHOSEN_BY_THE_COLLECTION]
+    assert figures(collected_mini) == [(2025, "North", 700.0, 70.0, None), (2025, "South", 300.0, 30.0, None)]
+    assert breakdown_checks(collected_mini) == [(2025, "pass", "")]
 
 
 def test_an_unknown_member_tag_is_refused(collected_mini):
     west = {"name": "West", "tags": ["mini:WestMember"]}
     result = propose(collected_mini, members=[*NORTH_SOUTH, west], fiscal_year_from=2025)
     assert result == BreakdownResult(False, ["West has no figure in 2025"], {}, NORTH_SOUTH_LABELS)
-    assert stored_breakdowns(collected_mini) == []
+    assert stored_breakdowns(collected_mini) == [CHOSEN_BY_THE_COLLECTION]
 
 
 def test_a_malformed_proposal_is_refused_with_every_reason(collected_mini):
@@ -120,7 +122,7 @@ def test_a_malformed_proposal_is_refused_with_every_reason(collected_mini):
         "two members are named North",
         "North and Again have the same tags",
     ], {}, {})
-    assert stored_breakdowns(collected_mini) == []
+    assert stored_breakdowns(collected_mini) == [CHOSEN_BY_THE_COLLECTION]
 
 
 @pytest.mark.parametrize("members, reasons", [
@@ -137,7 +139,7 @@ def test_a_malformed_proposal_is_refused_with_every_reason(collected_mini):
 def test_a_member_of_the_wrong_shape_is_refused_with_a_sentence(collected_mini, members, reasons):
     assert propose(collected_mini, members=members, fiscal_year_from=2025) == BreakdownResult(
         False, reasons, {}, {})
-    assert stored_breakdowns(collected_mini) == []
+    assert stored_breakdowns(collected_mini) == [CHOSEN_BY_THE_COLLECTION]
 
 
 def test_a_breakdown_with_no_members_is_refused(collected_mini):
