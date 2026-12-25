@@ -19,7 +19,8 @@ REPO = Path(__file__).parents[4]
 SKILLS = REPO / ".agents" / "skills"
 AGENTS = REPO / ".claude" / "agents"
 SERVICE_AGENTS = REPO / "service" / "agents"
-SERVICE_AGENT_NAMES = {"data-collector", "kpi-reader", "company-assistant"}
+SERVICE_AGENT_NAMES = {"data-collector", "kpi-reader", "company-assistant",
+                       "business-analyst", "competitor-analyst", "management-analyst"}
 ASSISTANT_WRITING_TOOLS = frozenset({"start_run"})
 TOOL_LIMIT = 12
 MAY_LIST_MORE_THAN_TWELVE_TOOLS = frozenset({"company-assistant"})
@@ -47,7 +48,7 @@ VERDICT_PRINCIPLES = (
     "We make no assumptions from technicals or price. Assumptions and judgments rest on long-term fundamentals, "
     "management competence and business facts.")
 ALLOWED_BUILT_IN_TOOLS = {"Read", "Write", "Edit", "Grep", "Glob", "WebSearch"}
-WEB_SEARCHERS = {"business-analyst", "management-analyst", "competitor-analyst", "call-analyst"}
+WEB_SEARCHERS = {"call-analyst"}
 REMOVED = ("scripts/stock-research", "THESIS.md", "swor.md", "valuation.md", "market-expectations", "run_phase",
            "skill-python", "financials.json", "verdict.json", "projections.json", "cross-call-themes",
            "business-and-moat", "upsert_ticker", "update_index.py", "worker-return-contract")
@@ -209,10 +210,10 @@ def test_every_skill_agent_and_reference_file_is_at_most_600_words():
     assert not too_long, f"files over {WORD_LIMIT} words: {too_long}"
 
 
-def test_the_ten_claude_code_agents_exist_and_are_named_after_their_files():
+def test_the_seven_claude_code_agents_exist_and_are_named_after_their_files():
     present = {path.stem for path in agent_files()}
     problems = [f".claude/agents/{name}.md is missing" for name in sorted(CLAUDE_CODE_AGENTS - present)]
-    problems += [f"{relative(path)} is not one of the ten agents" for path in agent_files()
+    problems += [f"{relative(path)} is not one of the seven agents" for path in agent_files()
                  if path.stem not in CLAUDE_CODE_AGENTS]
     for path in agent_files():
         fields = front_matter(path)
@@ -308,7 +309,7 @@ def test_no_agent_can_dispatch_another_agent():
     assert not dispatchers, f"agents that list the Agent tool: {dispatchers}"
 
 
-def test_only_the_named_agents_may_search_the_web():
+def test_only_the_call_analyst_may_search_the_web():
     searchers, fetchers = web_searchers_outside_the_list(AGENTS), web_fetchers(AGENTS)
     assert not searchers, f"agents that may not list WebSearch: {searchers}"
     assert not fetchers, f"agents that may not list WebFetch: {fetchers}"
@@ -466,7 +467,7 @@ def test_a_flow_style_list_cannot_hide_an_entry(tmp_path):
     assert len(disallowed_tools(tmp_path, OFFERED)) == 1
 
 
-def test_a_fifth_agent_with_web_search_is_reported(tmp_path):
+def test_a_second_agent_with_web_search_is_reported(tmp_path):
     write_agent(tmp_path, "fact-checker", "Read, WebSearch")
     write_agent(tmp_path, "call-analyst", "Read, WebSearch")
     assert web_searchers_outside_the_list(tmp_path) == ["fact-checker.md"]
