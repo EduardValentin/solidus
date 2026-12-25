@@ -76,11 +76,30 @@ def test_a_percent_is_not_read_for_a_unit_that_is_not_percent(row, unit):
 
 
 @pytest.mark.parametrize("row", ["Margin | $5 | 7", "Margin | € (5) | 7", "Margin | $ | 5 | 7", "Margin | US$ | 5 | 7"])
-def test_a_currency_amount_is_not_read_for_a_percent(row):
+@pytest.mark.parametrize("unit", ["percent", "count"])
+def test_a_currency_amount_is_read_only_for_a_money_unit(row, unit):
     position = 2 if "$ |" in row else 1
 
-    assert row_reading(row, "Margin", position, "percent") == (
-        f'the row "Margin" has a currency amount in cell {position}, and the KPI\'s unit is percent')
+    assert row_reading(row, "Margin", position, unit) == (
+        f'the row "Margin" has a currency amount in cell {position}, and the KPI\'s unit is {unit}')
+
+
+@pytest.mark.parametrize("unit", ["USD", "USD per share"])
+def test_a_currency_amount_is_read_for_a_money_unit(unit):
+    assert row_reading("Sales | $ | 5 | 7", "Sales", 2, unit).number_as_written == "5"
+    assert row_reading("Sales | $5 | 7", "Sales", 1, unit).number_as_written == "5"
+
+
+@pytest.mark.parametrize("scale", ["million", "Millions", "(in thousands)", "bn", "M", "billion shares"])
+@pytest.mark.parametrize("unit", ["count", "USD", "USD per share", "percent"])
+def test_a_number_with_its_scale_in_the_next_cell_is_not_read(scale, unit):
+    assert row_reading(f"Members | 5 | {scale}", "Members", 1, unit) == (
+        f'the row "Members" has a scale in cell 1, and the KPI\'s unit is {unit}')
+
+
+@pytest.mark.parametrize("after", ["7", "members", "n/a", "months"])
+def test_another_next_cell_is_not_a_scale(after):
+    assert row_reading(f"Members | 5 | {after}", "Members", 1, "count").number_as_written == "5"
 
 
 def test_a_plain_number_is_read_for_a_percent_and_a_count():

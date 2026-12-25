@@ -2,10 +2,12 @@ import re
 from dataclasses import dataclass
 
 from solidus.figures.quoted_figures import DASHES, normalise
-from solidus.kernel.facade import CURRENCY_SYMBOLS, MAGNITUDE
+from solidus.kernel.facade import alternatives, CURRENCY_SYMBOLS, END_OF_TOKEN, MAGNITUDE, SCALE_TOKENS
 
 CELL_DIVIDER = "|"
 DOCUMENT_PLACEHOLDER = "<document>"
+_MARK_OF_UNIT = {"percent": "a percent", "USD": "a currency amount", "USD per share": "a currency amount"}
+_SCALE_CELL = re.compile(rf"(?:\((?:in )?)?(?:{alternatives(SCALE_TOKENS)}){END_OF_TOKEN}", re.IGNORECASE | re.ASCII)
 _ONE_NUMBER = re.compile(rf"[-−]?(?:{MAGNITUDE})|\((?:{MAGNITUDE})\)")
 _NOT_PART_OF_A_NUMBER = re.compile(rf"[\s%{re.escape(''.join(CURRENCY_SYMBOLS))}]")
 
@@ -58,14 +60,17 @@ def row_reading(text: str, label: str, cell_position: int, unit: str) -> RowRead
 
 
 def _mark_against_unit(cells: list[str], index: int, unit: str) -> str | None:
-    """A table often splits a number's currency sign or percent sign into the cell beside it."""
+    """A table often splits a number's sign or scale into the cell beside it."""
     cell = cells[index].strip()
     before = cells[index - 1].strip() if index > 0 else ""
     after = cells[index + 1].strip() if index + 1 < len(cells) else ""
-    if unit != "percent":
-        return "a percent" if "%" in cell or after.startswith("%") else None
-    has_currency = any(symbol in cell for symbol in CURRENCY_SYMBOLS) or before.endswith(tuple(CURRENCY_SYMBOLS))
-    return "a currency amount" if has_currency else None
+    marks = {
+        "a percent": "%" in cell or after.startswith("%"),
+        "a currency amount": before.endswith(tuple(CURRENCY_SYMBOLS)) or any(sign in cell for sign in CURRENCY_SYMBOLS),
+        "a scale": _SCALE_CELL.match(after) is not None,
+    }
+    fitting = _MARK_OF_UNIT.get(unit)
+    return next((mark for mark, found in marks.items() if found and mark != fitting), None)
 
 
 def _holds(cell: str, standalone: re.Pattern[str], negative: bool) -> bool:
