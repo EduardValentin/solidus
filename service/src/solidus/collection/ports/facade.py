@@ -1,5 +1,6 @@
 from solidus.collection.ports.company_store import check_columns, RawTables, readable_table, Storage, Store, StoreReader
 from solidus.collection.ports.errors import (
+    CompanyDocumentRefused,
     DatabaseBusy,
     UnknownColumn,
     UnknownTable,
@@ -38,6 +39,7 @@ from solidus.collection.ports.vocabulary import (
 __all__ = [
     "check_columns",
     "CollectionOperations",
+    "CompanyDocumentRefused",
     "DatabaseBusy",
     "Diagnostics",
     "DECLARABLE_LINE_ITEMS",

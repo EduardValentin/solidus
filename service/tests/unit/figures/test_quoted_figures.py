@@ -1,7 +1,7 @@
 import pytest
 
 from solidus.kernel.numbers import SCALES
-from solidus.collection.usecases.quoted_figures import figure_value, quote_refusal, QuotedFigure
+from solidus.figures.quoted_figures import figure_value, quote_refusal, QuotedFigure
 
 GUIDANCE = "We expect full-year revenue of approximately $12.5 billion."
 TEXT = f"""NIKE, Inc. Reports Fiscal 2026 Fourth Quarter Results

@@ -50,6 +50,7 @@ from solidus.kernel.records import (
     CheckResult,
     CollectedCompany,
     Company,
+    CompanyDocument,
     Fact,
     FiledRow,
     Filing,
@@ -82,6 +83,7 @@ from solidus.kernel.run_caller import calling_run, RunCaller
 from solidus.kernel.stored_projections import StoredProjection
 from solidus.kernel.table_names import PROJECTION_CASE_TABLE, QUARTER_TABLE, TABLE_NAMES
 from solidus.kernel.tickers import InvalidTicker, ticker_symbol
+from solidus.kernel.written_periods import written_period, WrittenPeriod
 from solidus.kernel.year_range import YearRange
 
 __all__ = [
@@ -101,6 +103,7 @@ __all__ = [
     "COLLECTION_KINDS",
     "Company",
     "CompanyData",
+    "CompanyDocument",
     "concepts",
     "COVER_STATEMENT",
     "CURRENCY_SYMBOLS",
@@ -182,5 +185,7 @@ __all__ = [
     "UNRESOLVED_PROBLEMS",
     "WAITING_STATUSES",
     "ticker_symbol",
+    "written_period",
+    "WrittenPeriod",
     "YearRange",
 ]

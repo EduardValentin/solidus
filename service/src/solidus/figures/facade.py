@@ -55,6 +55,7 @@ from solidus.figures.panel_series import index_100, share_of_total, yoy_growth
 from solidus.figures.projection_tree import project_tree, tree_problems
 from solidus.figures.projections import project, read_assumptions, unshowable_figures
 from solidus.figures.quarterly import quarterly_values, trailing_twelve_months
+from solidus.figures.quoted_figures import figure_value, normalise, quote_refusal, QuotedFigure
 from solidus.figures.risk_changes import risk_changes
 from solidus.figures.segments import segment_figures
 from solidus.figures.shares import cover_page_shares, is_split_restatement, split_adjusted
@@ -93,6 +94,7 @@ __all__ = [
     "cover_page_shares",
     "Disagreement",
     "evaluate",
+    "figure_value",
     "FiledStatements",
     "filings_to_read",
     "first_disagreement",
@@ -112,6 +114,7 @@ __all__ = [
     "mark_balance_sheet_absences",
     "member_labels",
     "names",
+    "normalise",
     "NOT_REPORTED",
     "parse",
     "place",
@@ -121,6 +124,8 @@ __all__ = [
     "ProposedSource",
     "quarterly_absences",
     "quarterly_values",
+    "quote_refusal",
+    "QuotedFigure",
     "read_assumptions",
     "resolve",
     "risk_changes",
