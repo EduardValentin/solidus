@@ -1,6 +1,6 @@
 // The roles of CompanyTable's cells are spelled out; see there.
 /* eslint-disable jsx-a11y-x/no-interactive-element-to-noninteractive-role */
-import { useSetFavourite, type CompanyEntry, type Job } from '../../api/companies.ts'
+import { useSetFavourite, type CompanyEntry } from '../../api/companies.ts'
 import { Badge } from '../../ui/Badge.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { age, growthWords, shortFigure } from '../../ui/format.ts'
@@ -8,6 +8,7 @@ import { MiniBars } from '../../ui/MiniBars.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 import { DEPTH_WORDS } from './depth.ts'
+import { JobBadge } from './JobBadge.tsx'
 
 export function CompanyRow({ company }: { company: CompanyEntry }) {
   const favourite = useSetFavourite()
@@ -16,7 +17,7 @@ export function CompanyRow({ company }: { company: CompanyEntry }) {
   return (
     <tr
       role="row"
-      className="flex flex-wrap items-center justify-between gap-10 border-t border-border py-14 max-tablet:justify-start max-tablet:gap-x-24"
+      className="flex flex-wrap items-center gap-10 border-t border-border py-14"
     >
       <td role="cell">
         <Button
@@ -32,12 +33,12 @@ export function CompanyRow({ company }: { company: CompanyEntry }) {
       <th
         role="rowheader"
         scope="row"
-        className="w-[calc(var(--size-company)-var(--size-target)-var(--space-10))] text-left max-tablet:w-[calc(100%-var(--size-target)-var(--space-24))]"
+        className="w-[calc(var(--size-company)-var(--size-target)-var(--space-10))] text-left max-tablet:w-[calc(100%-var(--size-target)-var(--space-10))]"
       >
         <span className="block text-size-heading font-label">{ticker}</span>
         <span className="block text-size-note font-body text-muted">{name}</span>
       </th>
-      <td role="cell" className="flex items-center gap-10">
+      <td role="cell" className="mx-auto flex items-center gap-10 max-tablet:mx-0">
         {revenue ? <Revenue revenue={revenue} /> : <NoRevenue />}
       </td>
       <td role="cell" className="w-state max-tablet:w-full">
@@ -74,7 +75,7 @@ function Revenue({ revenue }: { revenue: NonNullable<CompanyEntry['revenue']> })
 function NoRevenue() {
   return (
     <>
-      <span aria-hidden="true" className="w-mini-phone tablet:w-mini" />
+      <span aria-hidden="true" className="w-mini max-tablet:hidden" />
       <span className="min-w-quote">
         — <VisuallyHidden>No revenue</VisuallyHidden>
       </span>
@@ -107,7 +108,10 @@ function Status({ company }: { company: CompanyEntry }) {
       ))}
       {warning && <p className="mt-4 text-size-note text-watch">{warning}</p>}
       {jobs.map((job) => (
-        <WaitingJob key={job.id} job={job} />
+        <p key={job.id} className="mt-4 flex flex-wrap items-center gap-6 text-size-note text-muted">
+          <JobBadge job={job} />
+          {job.progress}
+        </p>
       ))}
       {depth && (
         <p className="mt-4 text-size-note text-muted">
@@ -116,19 +120,6 @@ function Status({ company }: { company: CompanyEntry }) {
         </p>
       )}
     </>
-  )
-}
-
-function WaitingJob({ job }: { job: Job }) {
-  const running = job.status === 'running'
-
-  return (
-    <p className="mt-4 flex flex-wrap items-center gap-6 text-size-note text-muted">
-      <Badge tone="info" symbol={running ? '▶' : '◷'}>
-        {running ? 'Running' : 'Waiting'}
-      </Badge>
-      {job.progress}
-    </p>
   )
 }
 

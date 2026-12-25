@@ -3,6 +3,7 @@ import { useCompanies } from '../../api/companies.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Spinner } from '../../ui/Spinner.tsx'
+import { AddCompany } from './AddCompany.tsx'
 import { CompanyTable } from './CompanyTable.tsx'
 
 export function HomePage() {
@@ -10,6 +11,7 @@ export function HomePage() {
     <div className="mx-auto max-w-reading">
       <PageHeading title="Companies" />
       <CompanyList />
+      <AddCompany />
     </div>
   )
 }

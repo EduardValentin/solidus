@@ -3,6 +3,7 @@
 import { useState } from 'react'
 
 import type { CompanyEntry } from '../../api/companies.ts'
+import { boxStyle } from '../../ui/boxStyle.ts'
 import { Notice } from '../../ui/Notice.tsx'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 import { CompanyRow } from './CompanyRow.tsx'
@@ -18,7 +19,7 @@ export function CompanyTable({ companies }: { companies: CompanyEntry[] }) {
       <VisuallyHidden>
         <span role="status">{shown.length === 1 ? '1 company' : `${shown.length} companies`}</span>
       </VisuallyHidden>
-      <div className="mb-14 min-w-0 rounded-panel border border-border bg-panel p-22 max-tablet:p-14">
+      <div className={boxStyle}>
         {shown.length === 0 ? (
           <Notice className="my-0">No company matches these filters.</Notice>
         ) : (
