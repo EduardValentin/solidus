@@ -1,0 +1,6 @@
+*
+!service/pyproject.toml
+!service/uv.lock
+!service/src
+**/__pycache__
+**/*.pyc

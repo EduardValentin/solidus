@@ -1,7 +1,7 @@
 services:
   migrate:
     image: investing-research-platform:${RESEARCH_IMAGE_TAG:-local}
-    build: ./service
+    build: {context: ., dockerfile: Dockerfile}
     command: ["migrate"]
     environment:
       RESEARCH_DATABASE_URL: postgresql://research:research@postgres:5432/research
@@ -11,7 +11,7 @@ services:
 
   research-data:
     image: investing-research-platform:${RESEARCH_IMAGE_TAG:-local}
-    build: ./service
+    build: {context: ., dockerfile: Dockerfile}
     volumes: ["./.raw:/data"]
     environment:
       RESEARCH_DATABASE_URL: postgresql://research:research@postgres:5432/research
@@ -27,7 +27,7 @@ services:
 
   worker:
     image: investing-research-platform:${RESEARCH_IMAGE_TAG:-local}
-    build: ./service
+    build: {context: ., dockerfile: Dockerfile}
     command: ["worker"]
     volumes: ["./.raw:/data"]
     environment:
