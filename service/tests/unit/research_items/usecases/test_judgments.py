@@ -229,3 +229,28 @@ def test_confirming_a_target_with_no_judgment_is_refused(ports, target):
 
 def test_confirming_a_text_that_is_no_target_is_refused(ports):
     assert reasons_of(confirm, ports, target="page:1") == tuple(target_refusals(ports, "MINI", "page:1"))
+
+
+def off_page(panel):
+    return f"panel {panel} is not on MINI's page; list its panels with company_layout"
+
+
+@pytest.mark.parametrize("panel", ["999999", "012"])
+def test_a_judgment_on_an_unknown_panel_is_refused(ports, panel):
+    assert reasons_of(save, ports, target=f"panel:{panel}") == (off_page(panel),)
+    assert target_refusals(ports, "MINI", f"panel:{panel}") == [off_page(panel)]
+    assert ports.research.judgments("MINI") == []
+
+
+def test_confirming_a_judgment_on_a_removed_panel_is_refused(ports):
+    save(ports, target="panel:12")
+
+    assert reasons_of(confirm, replace(ports, panels_of=lambda company: ()), target="panel:12") == (off_page("12"),)
+    assert ports.research.judgments("MINI")[0].confirmed_at is None
+
+
+def test_the_panels_are_asked_only_for_a_panel_target(ports):
+    asking = replace(ports, panels_of=lambda company: pytest.fail("asked for the panels"))
+
+    save(asking)
+    confirm(asking)

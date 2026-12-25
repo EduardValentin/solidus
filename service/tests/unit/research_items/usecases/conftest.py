@@ -63,4 +63,4 @@ def ports():
         store.add_text_figure("MINI", text_figure("store_target", "by 2030", 73 * MILLION, "USD"))
         store.replace_projection_case("MINI", projected_case("base", 1_234 * MILLION))
     return ResearchPorts(InMemoryResearchStore(), storage, store_figure_sources, lambda: NOW,
-                         lambda company: {12, 14})
+                         lambda company: range(200))

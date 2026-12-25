@@ -12,6 +12,7 @@ from solidus.research_items.usecases.targets import (
     addresses_of,
     malformed_target,
     missing_target_figure,
+    missing_target_panel,
     parsed_target,
 )
 
@@ -36,6 +37,8 @@ def save_judgment(ports: ResearchPorts, company: str, target: str, level: str, t
         refusals.append(no_period(company))
     if not malformed:
         refusals.extend(missing_target_figure(ports, company, parsed_target(target)))
+        if stamp is not None:
+            refusals.extend(missing_target_panel(ports, company, parsed_target(target)))
     refusals.extend(_source_refusals(ports, company, sources))
     if refusals:
         raise ItemRefused(refusals)
@@ -57,6 +60,9 @@ def confirm_judgment(ports: ResearchPorts, company: str, target: str) -> Judgmen
     if malformed:
         raise ItemRefused(malformed)
     wanted = parsed_target(target)
+    off = missing_target_panel(ports, company, wanted)
+    if off:
+        raise ItemRefused(off)
     judgment = next((each for each in ports.research.judgments(company) if each.target == wanted), None)
     if judgment is None:
         raise _no_judgment(company, target)
