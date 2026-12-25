@@ -1,7 +1,7 @@
 from dataclasses import asdict
 from datetime import UTC, datetime
 
-from solidus.runs.ports.facade import Run, RunEvent, RunStatus, RunStore
+from solidus.runs.ports.facade import Run, RunEvent, RunStatus, RunStep, RunStore
 
 STATUS_LABELS: dict[RunStatus, str] = {
     "queued": "waiting",
@@ -32,11 +32,29 @@ def run_answer(runs: RunStore, run: Run, agent_auth: str) -> dict:
         "estimated_usd": run.estimated_usd,
         "estimate_note": ESTIMATE_NOTES[agent_auth],
         "usage": [asdict(each) for each in run.usage],
+        "steps": [_step_answer(step) for step in runs.steps(run.id)],
         "cancel_requested": run.cancel_requested,
         "created_at": moment(run.created_at),
         "started_at": moment(run.started_at),
         "finished_at": moment(run.finished_at),
         "last_event": _last_event(runs, run.id),
+    }
+
+
+def _step_answer(step: RunStep) -> dict:
+    return {
+        "key": step.key,
+        "label": step.label,
+        "agent": step.agent,
+        "status": step.status,
+        "outcome": step.outcome,
+        "error": step.error,
+        "findings": list(step.findings),
+        "usage": [asdict(each) for each in step.usage],
+        "estimated_usd": step.estimated_usd,
+        "attempts": step.attempts,
+        "started_at": moment(step.started_at),
+        "finished_at": moment(step.finished_at),
     }
 
 

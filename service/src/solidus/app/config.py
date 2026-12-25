@@ -5,6 +5,7 @@ PLACEHOLDER_USER_AGENT = "Your Name you@example.com"
 AGENT_AUTHS = ("subscription", "api_key")
 AGENT_RUNTIMES = ("claude_sdk",)
 AGENT_MODELS = {"small": "claude-haiku-5-5", "medium": "claude-sonnet-5-6", "large": "claude-opus-5-6"}
+PARALLEL_STEPS = 3
 
 
 class ConfigError(Exception):
@@ -96,6 +97,13 @@ def run_budget_usd() -> float:
     if not 0 < budget < float("inf"):
         raise ConfigError("RESEARCH_RUN_BUDGET_USD must be a number of dollars above 0")
     return budget
+
+
+def parallel_steps() -> int:
+    value = os.environ.get("RESEARCH_PARALLEL_STEPS", "").strip() or str(PARALLEL_STEPS)
+    if not value.isdecimal() or int(value) < 1:
+        raise ConfigError("RESEARCH_PARALLEL_STEPS must be a whole number of at least 1")
+    return int(value)
 
 
 def run_id_header() -> str:

@@ -1,0 +1,20 @@
+CREATE TABLE run_step (
+    run_id BIGINT NOT NULL REFERENCES run (id) ON DELETE CASCADE,
+    key TEXT COLLATE "C" NOT NULL,
+    position INTEGER NOT NULL,
+    label TEXT NOT NULL,
+    agent TEXT,
+    status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'running', 'done', 'failed')),
+    outcome TEXT,
+    error TEXT,
+    text TEXT,
+    findings JSONB NOT NULL DEFAULT '[]',
+    reported BOOLEAN NOT NULL DEFAULT false,
+    conversation TEXT,
+    usage JSONB NOT NULL DEFAULT '[]',
+    estimated_usd DOUBLE PRECISION NOT NULL DEFAULT 0,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    started_at TIMESTAMPTZ,
+    finished_at TIMESTAMPTZ,
+    PRIMARY KEY (run_id, key)
+);

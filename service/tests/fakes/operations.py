@@ -33,13 +33,14 @@ RESEARCH_ANSWERS = {
 RUN_ANSWER = {
     "id": 1, "kind": "single_agent", "company": "MINI", "request": {}, "status": "queued", "status_label": "waiting",
     "error": None, "result": None, "conversation": None, "budget_usd": 2.0, "estimated_usd": 0.0,
-    "estimate_note": "note", "usage": [], "cancel_requested": False, "created_at": "2026-12-25T08:00:00+00:00",
+    "estimate_note": "note", "usage": [], "steps": [], "cancel_requested": False, "created_at": "2026-12-25T08:00:00+00:00",
     "started_at": None, "finished_at": None, "last_event": 0,
 }
 RUN_ANSWERS = {
     "start_run": RUN_ANSWER,
     "run": RUN_ANSWER,
     "cancel_run": RUN_ANSWER,
+    "continue_run": RUN_ANSWER,
     "list_runs": {"runs": [], "more": 0},
     "list_run_kinds": {"kinds": [], "budget_limit_usd": 50.0},
     "run_events": {"events": [], "more": 0},
@@ -296,6 +297,9 @@ class RecordingOperations:
 
     def read_usage(self, *, company, limit, offset):
         return self._call("read_usage", company=company, limit=limit, offset=offset)
+
+    def continue_run(self, *, run_id, budget_usd):
+        return self._call("continue_run", run_id=run_id, budget_usd=budget_usd)
 
 
 @dataclass(frozen=True)

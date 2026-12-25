@@ -587,7 +587,15 @@ RUN_EVENTS = (
 CANCEL_RUN = (
     "Cancels a queued or running run.\n"
     "A run that has ended is left as it is. An agent cannot call this.")
+CONTINUE_RUN = (
+    "Continues a failed, cancelled or budget-reached run.\n"
+    "Only the steps not done run again. A run that ended at its budget needs budget_usd. An agent cannot call this.")
+REPORT_FINDINGS = (
+    "Records what a reviewer found on the step that calls it, replacing what the step reported before.\n"
+    "Call it once, at the end of a review, also with an empty list when nothing is wrong. Only an agent inside a run "
+    "can call it. Returns how many findings were recorded.")
 STREAM_RUN_EVENTS = "Streams a run's events as server-sent events, and follows the run until it ends."
+FINDINGS = "What is wrong, one sentence for each finding: at most 50, each of at most 500 characters."
 READ_USAGE = (
     "Lists agent runs with the tokens and the estimated price of each, and totals per company and per kind of work.\n"
     "Totals cover every matching run, not only the page. A refusal lists every reason.")
@@ -597,9 +605,11 @@ RUN_ID = "The id of the run."
 RUN_KIND = "The kind of run, such as single_agent; list_run_kinds names them."
 RUN_REQUEST = (
     "What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier "
-    "conversation, conversation."
+    "conversation, conversation. close_gaps takes {}."
 )
 RUN_BUDGET = "The most the run may spend, as an estimate in US dollars; null takes the kind's default."
+RUN_FURTHER_BUDGET = (
+    "The further amount the run may use, as an estimate in US dollars; null keeps the run's budget.")
 RUN_COMPANY_FILTER = "Keeps the runs of this ticker."
 RUN_KIND_FILTER = "Keeps the runs of this kind."
 ACTIVE_RUNS = "Keeps only queued and running runs."

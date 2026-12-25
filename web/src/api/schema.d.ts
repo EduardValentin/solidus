@@ -1053,6 +1053,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Continues a failed, cancelled or budget-reached run.
+         * @description Continues a failed, cancelled or budget-reached run.
+         *     Only the steps not done run again. A run that ended at its budget needs budget_usd. An agent cannot call this.
+         */
+        post: operations["continue_run_api_runs__run_id__continue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/events/stream": {
         parameters: {
             query?: never;
@@ -2352,6 +2373,8 @@ export interface components {
             estimate_note: string;
             /** Usage */
             usage: components["schemas"]["ModelUsageAnswer"][];
+            /** Steps */
+            steps: components["schemas"]["RunStepAnswer"][];
             /** Cancel Requested */
             cancel_requested: boolean;
             /** Created At */
@@ -2362,6 +2385,14 @@ export interface components {
             finished_at: string | null;
             /** Last Event */
             last_event: number;
+        };
+        /** RunContinue */
+        RunContinue: {
+            /**
+             * Budget Usd
+             * @description The further amount the run may use, as an estimate in US dollars; null keeps the run's budget.
+             */
+            budget_usd?: number | null;
         };
         /** RunEvent */
         RunEvent: {
@@ -2422,7 +2453,7 @@ export interface components {
             company: string;
             /**
              * Request
-             * @description What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier conversation, conversation.
+             * @description What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier conversation, conversation. close_gaps takes {}.
              */
             request: {
                 [key: string]: unknown;
@@ -2432,6 +2463,36 @@ export interface components {
              * @description The most the run may spend, as an estimate in US dollars; null takes the kind's default.
              */
             budget_usd?: number | null;
+        };
+        /** RunStepAnswer */
+        RunStepAnswer: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Agent */
+            agent: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "running" | "done" | "failed";
+            /** Outcome */
+            outcome: ("completed" | "budget_reached" | "cancelled" | "failed") | null;
+            /** Error */
+            error: string | null;
+            /** Findings */
+            findings: string[];
+            /** Usage */
+            usage: components["schemas"]["ModelUsageAnswer"][];
+            /** Estimated Usd */
+            estimated_usd: number;
+            /** Attempts */
+            attempts: number;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
         };
         /** SavedItem */
         SavedItem: {
@@ -4698,6 +4759,42 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    continue_run_api_runs__run_id__continue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the run. */
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunContinue"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

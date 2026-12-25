@@ -3,7 +3,7 @@ from typing import get_type_hints
 
 from solidus.interfaces.wire.operations import Operations
 
-TOOL_ONLY: frozenset[str] = frozenset()
+TOOL_ONLY = frozenset({"report_findings"})
 
 
 def tool_names() -> frozenset[str]:

@@ -21,6 +21,8 @@ from fakes import (
 )
 from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import Company, Job
+from solidus.run_plans.engine.facade import EnginePorts, RunEngine
+from solidus.run_plans.plans.facade import SingleAgentPlan
 from solidus.runs.ports.facade import (
     AgentDefinition,
     AgentEvent,
@@ -30,9 +32,10 @@ from solidus.runs.ports.facade import (
     ModelUsage,
     OutsideRunScope,
     RunRefused,
+    RunStep,
     UnknownRun,
 )
-from solidus.runs.usecases.facade import RunExecution, RunPorts, RunScope, RunService, SingleAgent, TaskPorts
+from solidus.runs.usecases.facade import RunPorts, RunScope, RunService
 
 NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
 COLLECTOR = AgentDefinition("data-collector", "Collects.", "You collect.", ("read_data",), "small", "low", False)
@@ -53,7 +56,7 @@ class World:
 
     @property
     def service(self) -> RunService:
-        return RunService(RunPorts(self.runs, self.storage, self.jobs, (SingleAgent(self.definitions),),
+        return RunService(RunPorts(self.runs, self.storage, self.jobs, (SingleAgentPlan(self.definitions),),
                                    self.budget_limit_usd, self.agent_auth))
 
     def store_company(self, ticker: str, loaded: bool = True) -> None:
@@ -67,8 +70,9 @@ class World:
                                       budget_usd=budget_usd)
 
     def lane(self, runner) -> JobRunner:
-        execution = RunExecution(TaskPorts(self.runs, runner, self.definitions))
-        return JobRunner(self.jobs, ("agent_run",), {"agent_run": execution.execute}, execution.fail_interrupted)
+        engine = RunEngine(EnginePorts(self.runs, runner, self.definitions, 3),
+                           {"single_agent": SingleAgentPlan(self.definitions)})
+        return JobRunner(self.jobs, ("agent_run",), {"agent_run": engine.execute}, engine.fail_interrupted)
 
     def work(self, runner) -> Job:
         """Works the next run, and answers with its job."""
@@ -103,7 +107,7 @@ class TestStarting:
         assert run == {
             "id": 1, "kind": "single_agent", "company": "ACME", "request": REQUEST, "status": "queued",
             "status_label": "waiting", "error": None, "result": None, "conversation": None, "budget_usd": 2,
-            "estimated_usd": 0.0, "usage": [], "cancel_requested": False, "created_at": run["created_at"],
+            "estimated_usd": 0.0, "usage": [], "steps": [], "cancel_requested": False, "created_at": run["created_at"],
             "started_at": None, "finished_at": None, "last_event": 0,
             "estimate_note": "estimated at API list prices; the subscription is not charged per run",
         }
@@ -309,7 +313,7 @@ class TestWorking:
         events, _ = world.runs.events(run_id, 0, 100)
         assert [(event.step, event.kind, event.payload) for event in events] == [
             (None, "run_started", {}),
-            ("agent", "step_started", {"agent": "data-collector"}),
+            ("agent", "step_started", {"agent": "data-collector", "label": "agent"}),
             ("agent", "text", {"text": "Reading."}),
             ("agent", "tool_call", {"tool": "read_data", "text": "{}"}),
             ("agent", "tool_result", {"tool": "read_data", "text": "3 rows", "failed": False}),
@@ -368,9 +372,9 @@ class TestWorking:
         job = world.work(FakeAgentRunner(Spend(SMALL, 0.1), Fail("the limit of the subscription is reached")))
 
         run = world.runs.get(run_id)
-        assert (run.status, run.error) == ("failed", "the limit of the subscription is reached")
+        assert (run.status, run.error) == ("failed", "step agent failed: the limit of the subscription is reached")
         assert (run.usage, run.estimated_usd) == ((SMALL,), 0.1)
-        assert (job.status, job.error) == ("failed", "the limit of the subscription is reached")
+        assert (job.status, job.error) == ("failed", run.error)
 
     def test_a_runner_that_breaks_fails_the_run_and_its_job(self, world):
         def play(*_):
@@ -380,8 +384,8 @@ class TestWorking:
         job = world.work(Runner(play))
 
         assert (world.runs.get(run_id).status, world.runs.get(run_id).error) == (
-            "failed", "internal error: RuntimeError: boom")
-        assert (job.status, job.error) == ("failed", "internal error: RuntimeError: boom")
+            "failed", "step agent failed: internal error: RuntimeError: boom")
+        assert (job.status, job.error) == ("failed", "step agent failed: internal error: RuntimeError: boom")
         assert world.event_kinds(run_id)[-1] == "run_finished"
 
 
@@ -496,3 +500,122 @@ class TestWriting:
     def test_a_write_from_an_unknown_run_is_refused(self, world):
         with pytest.raises(UnknownRun, match="no run 9"):
             self.allow(world, 9, "ACME")
+
+
+class TestReportingFindings:
+    @pytest.fixture
+    def run_id(self, world) -> int:
+        run_id = world.start()["id"]
+        world.runs.start(run_id)
+        world.runs.add_steps(run_id, [RunStep(run_id, key, position, key, "checker")
+                                      for position, key in enumerate(("review.0", "review.1"))])
+        return run_id
+
+    def report(self, world, run_id: int, findings: list[str], step: str = "review.0") -> dict:
+        return RunScope(world.runs, world.storage).report_findings(run_id=run_id, step=step, findings=findings)
+
+    def test_findings_are_recorded_on_the_calling_step(self, world, run_id):
+        assert self.report(world, run_id, ["Too long.", "x" * 500], "review.1") == {"recorded": 2}
+
+        other, step = world.runs.steps(run_id)
+        assert (step.findings, step.reported) == (("Too long.", "x" * 500), True)
+        assert (other.findings, other.reported) == ((), False)
+        [event] = world.runs.events(run_id, 0, 10)[0]
+        assert (event.step, event.kind, event.payload) == (
+            "review.1", "findings", {"findings": ["Too long.", "x" * 500]})
+
+    def test_reporting_again_replaces_the_findings(self, world, run_id):
+        self.report(world, run_id, ["Too long.", "Too vague."])
+
+        assert self.report(world, run_id, []) == {"recorded": 0}
+        assert (world.runs.steps(run_id)[0].findings, world.runs.steps(run_id)[0].reported) == ((), True)
+
+    @pytest.mark.parametrize("findings", [["Too long."] * 51, ["x" * 501], ["Too long.", " "], "Too long.", [3]])
+    def test_findings_that_are_no_short_list_of_sentences_are_refused(self, world, run_id, findings):
+        with pytest.raises(RunRefused) as refused:
+            self.report(world, run_id, findings)
+
+        assert refused.value.reasons == (
+            "findings must be a list of at most 50 sentences, each of at most 500 characters",)
+        assert not world.runs.steps(run_id)[0].reported
+
+    def test_a_run_that_ended_takes_no_findings(self, world, run_id):
+        world.runs.finish(run_id, "cancelled", None, None, None)
+
+        with pytest.raises(OutsideRunScope, match="run 1 is not running, so its tools no longer write"):
+            self.report(world, run_id, ["Too long."])
+
+
+class TestContinuing:
+    def ended(self, world, status: str, estimated_usd: float = 0.5, budget_usd: float = 2) -> int:
+        run_id = world.start(budget_usd=budget_usd)["id"]
+        world.jobs.claim(("agent_run",))
+        world.runs.start(run_id)
+        world.runs.set_usage(run_id, (SMALL,), estimated_usd)
+        world.runs.finish(run_id, status, "broke" if status == "failed" else None, None, None)
+        return run_id
+
+    def refusal(self, world, run_id: int, budget_usd: float | None = None) -> tuple[str, ...]:
+        before = world.runs.get(run_id)
+        with pytest.raises(RunRefused) as refused:
+            world.service.continue_run(run_id=run_id, budget_usd=budget_usd)
+        assert world.runs.get(run_id) == before
+        return refused.value.reasons
+
+    @pytest.mark.parametrize("status", ["failed", "cancelled"])
+    def test_a_continued_run_is_queued_with_a_new_job(self, world, status):
+        run_id = self.ended(world, status)
+        first_job = world.runs.get(run_id).job_id
+
+        run = world.service.continue_run(run_id=run_id, budget_usd=None)
+
+        assert (run["id"], run["status"], run["error"], run["budget_usd"], run["estimated_usd"]) == (
+            run_id, "queued", None, 2, 0.5)
+        job = world.jobs.get(world.runs.get(run_id).job_id)
+        assert job.id != first_job
+        assert (job.kind, job.company, job.payload, job.status) == ("agent_run", "ACME", {"run_id": run_id}, "queued")
+        [ended, event] = world.runs.events(run_id, 0, 10)[0]
+        assert ended.kind == "run_finished"
+        assert (event.step, event.kind, event.payload) == (None, "run_continued", {"budget_usd": 2})
+
+    def test_a_further_amount_is_added_to_what_the_run_used(self, world):
+        run_id = self.ended(world, "failed")
+
+        assert world.service.continue_run(run_id=run_id, budget_usd=3)["budget_usd"] == 3.5
+
+    def test_a_run_at_its_budget_is_continued_only_with_a_further_amount(self, world):
+        run_id = self.ended(world, "budget_reached", estimated_usd=2.1)
+
+        assert self.refusal(world, run_id) == (
+            "run 1 ended at its budget of $2; pass budget_usd, the further amount it may use",)
+        run = world.service.continue_run(run_id=run_id, budget_usd=1)
+        assert (run["status"], run["budget_usd"]) == ("queued", 3.1)
+
+    def test_a_failed_run_with_nothing_left_needs_a_further_amount_too(self, world):
+        run_id = self.ended(world, "failed", estimated_usd=2)
+
+        assert self.refusal(world, run_id) == (
+            "run 1 ended at its budget of $2; pass budget_usd, the further amount it may use",)
+
+    @pytest.mark.parametrize("budget", [0, -1, 49.6, float("nan"), float("inf")])
+    def test_a_further_amount_outside_the_limit_is_refused(self, world, budget):
+        run_id = self.ended(world, "budget_reached")
+
+        assert self.refusal(world, run_id, budget) == (
+            "budget_usd must be above 0, and the run's budget at most 50, the limit set by RESEARCH_RUN_BUDGET_USD",)
+
+    def test_a_completed_run_cannot_be_continued(self, world):
+        run_id = self.ended(world, "completed")
+
+        assert self.refusal(world, run_id, 1) == (
+            "run 1 is completed; only a failed, cancelled or budget-reached run can be continued",)
+
+    def test_a_run_that_still_works_cannot_be_continued(self, world):
+        run_id = world.start()["id"]
+
+        assert self.refusal(world, run_id) == (
+            "run 1 is queued; only a failed, cancelled or budget-reached run can be continued",)
+
+    def test_an_unknown_run_cannot_be_continued(self, world):
+        with pytest.raises(UnknownRun, match="no run 9"):
+            world.service.continue_run(run_id=9, budget_usd=None)

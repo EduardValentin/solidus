@@ -74,6 +74,18 @@ def test_an_include_of_a_missing_file_is_refused_and_named(tmp_path):
     assert refusals(tmp_path) == ("reader.md: includes shared/gone.md, which does not exist",)
 
 
+@pytest.mark.parametrize("line", [
+    "@include shared/rules", "@include  shared/rules.md", "  @include shared/rules.md", "@includes shared/rules.md",
+    "@Include shared/rules.md", "@include shared/rules.md now", "@inlcude shared/rules.md",
+])
+def test_a_mistyped_include_line_is_refused(tmp_path, line):
+    share(tmp_path, "rules", "Rules.\n")
+    write(tmp_path, body=f"First.\n{line}\nLast.\n")
+
+    assert refusals(tmp_path) == (
+        f"reader.md: line '{line.strip()}' must read '@include shared/<file>.md' or not start with @",)
+
+
 def test_a_shared_file_holding_an_include_is_refused(tmp_path):
     share(tmp_path, "inner", "Inner.\n")
     share(tmp_path, "outer", "@include shared/inner.md\n")

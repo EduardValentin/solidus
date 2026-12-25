@@ -1,6 +1,6 @@
 import pytest
 
-from solidus.runs.ports.facade import ModelUsage, UnknownRun, UsageRow
+from solidus.runs.ports.facade import ModelUsage, RunStep, UnknownRun, UsageRow
 
 ALFA = "ALFA"
 BRAV = "BRAV"
@@ -59,6 +59,17 @@ def test_a_finished_run_is_not_changed_again(run_store):
     assert (finished.status, finished.result, finished.conversation) == ("completed", "Revenue is stored.", "session-1")
     assert finished.finished_at is not None
     assert run_store.get(run.id) == finished
+
+
+def test_a_run_ended_twice_stores_one_run_finished_event(run_store):
+    run = create(run_store)
+
+    run_store.finish(run.id, "cancelled", None, None, None)
+    run_store.finish(run.id, "failed", "too late", None, None)
+
+    events, _ = run_store.events(run.id, 0, 10)
+    assert [(event.step, event.kind, dict(event.payload)) for event in events] == [
+        (None, "run_finished", {"outcome": "cancelled", "error": None})]
 
 
 def test_a_cancel_request_is_remembered(run_store):
@@ -144,3 +155,111 @@ def test_a_one_agent_run_carries_its_agent(run_store):
     run_store.create("other_kind", ALFA, {}, 2.0)
 
     assert [row.agent for row in run_store.usage_rows(None)] == [None, "data-collector"]
+
+
+def step(run, key, position, agent="data-collector"):
+    return RunStep(run.id, key, position, f"Label {key}", agent)
+
+
+def done(run, key):
+    return RunStep(run.id, key, 0, "", None, status="done", outcome="completed", text="Read.",
+                   conversation="session-1", usage=USAGE, estimated_usd=0.25)
+
+
+def test_a_step_already_stored_is_left_alone(run_store):
+    run, other = create(run_store), create(run_store)
+    run_store.add_steps(run.id, [step(run, "collect.BRAV", 1), step(run, "summary", 2, agent=None)])
+    run_store.start_step(run.id, "collect.BRAV")
+    started = run_store.steps(run.id)
+
+    run_store.add_steps(run.id, [RunStep(run.id, "collect.BRAV", 9, "Changed", "other")])
+    run_store.add_steps(run.id, [step(run, "collect.ALFA", 0)])
+
+    stored = run_store.steps(run.id)
+    assert [each.key for each in stored] == ["collect.ALFA", "collect.BRAV", "summary"]
+    assert stored[1:] == started
+    assert stored[0] == step(run, "collect.ALFA", 0)
+    assert run_store.steps(other.id) == []
+
+
+def test_starting_a_step_again_counts_an_attempt_and_clears_its_findings(run_store):
+    run = create(run_store)
+    run_store.add_steps(run.id, [step(run, "review", 0)])
+    run_store.start_step(run.id, "review")
+    run_store.set_findings(run.id, "review", ["too long"])
+    run_store.set_findings(run.id, "review", ["too vague", "no period"])
+    reported = run_store.steps(run.id)[0]
+    run_store.finish_step(run.id, "review", done(run, "review"))
+    finished = run_store.steps(run.id)[0]
+
+    run_store.start_step(run.id, "review")
+    again = run_store.steps(run.id)[0]
+    run_store.set_findings(run.id, "review", [])
+
+    assert (reported.status, reported.attempts, reported.findings, reported.reported) == (
+        "running", 1, ("too vague", "no period"), True)
+    assert reported.started_at is not None and reported.finished_at is None
+    assert (finished.status, finished.outcome, finished.text, finished.conversation) == (
+        "done", "completed", "Read.", "session-1")
+    assert (finished.usage, finished.estimated_usd) == (USAGE, 0.25)
+    assert (finished.position, finished.label, finished.agent) == (0, "Label review", "data-collector")
+    assert (finished.findings, finished.reported, finished.attempts) == (reported.findings, True, 1)
+    assert finished.started_at == reported.started_at and finished.finished_at is not None
+    assert (again.status, again.attempts, again.findings, again.reported) == ("running", 2, (), False)
+    assert (again.error, again.outcome, again.text, again.finished_at) == (None,) * 4
+    assert (again.usage, again.estimated_usd) == (USAGE, 0.25)
+    assert (run_store.steps(run.id)[0].findings, run_store.steps(run.id)[0].reported) == ((), True)
+
+
+def test_the_usage_of_a_working_step_is_kept_when_it_is_failed(run_store):
+    run = create(run_store)
+    run_store.add_steps(run.id, [step(run, "a", 0), step(run, "b", 1)])
+    run_store.start_step(run.id, "a")
+
+    run_store.set_step_usage(run.id, "a", USAGE[:1], 0.1)
+    run_store.set_step_usage(run.id, "a", USAGE, 0.25)
+    run_store.fail_running_steps(run.id, "interrupted by a restart")
+
+    assert [(each.usage, each.estimated_usd) for each in run_store.steps(run.id)] == [(USAGE, 0.25), ((), 0.0)]
+
+
+def test_running_steps_are_failed_together(run_store):
+    run, other = create(run_store), create(run_store)
+    for each in (run, other):
+        run_store.add_steps(each.id, [step(each, key, position) for position, key in enumerate(("a", "b", "c", "d"))])
+    for key in ("a", "b", "c"):
+        run_store.start_step(run.id, key)
+    run_store.start_step(other.id, "a")
+    run_store.finish_step(run.id, "c", done(run, "c"))
+
+    run_store.fail_running_steps(run.id, "interrupted by a restart")
+
+    stored = run_store.steps(run.id)
+    assert [(each.status, each.error) for each in stored] == [
+        ("failed", "interrupted by a restart"), ("failed", "interrupted by a restart"),
+        ("done", None), ("waiting", None)]
+    assert stored[0].finished_at is not None
+    assert run_store.steps(other.id)[0].status == "running"
+
+
+@pytest.mark.parametrize("ended", ["failed", "cancelled", "budget_reached"])
+def test_a_reopened_run_is_queued_with_its_steps_kept(run_store, ended):
+    run, completed = create(run_store), create(run_store)
+    run_store.start(run.id)
+    run_store.add_steps(run.id, [step(run, "a", 0)])
+    run_store.set_usage(run.id, USAGE, 0.25)
+    run_store.request_cancel(run.id)
+    run_store.finish(run.id, ended, "broke", "half", "session-1")
+    run_store.start(completed.id)
+    run_store.finish(completed.id, "completed", None, "done", None)
+    kept, steps = run_store.get(completed.id), run_store.steps(run.id)
+
+    run_store.reopen(run.id, 3.5)
+    run_store.reopen(completed.id, 3.5)
+
+    reopened = run_store.get(run.id)
+    assert (reopened.status, reopened.budget_usd, reopened.cancel_requested) == ("queued", 3.5, False)
+    assert (reopened.error, reopened.result, reopened.conversation, reopened.finished_at) == (None,) * 4
+    assert (reopened.usage, reopened.estimated_usd) == (USAGE, 0.25)
+    assert run_store.steps(run.id) == steps
+    assert run_store.get(completed.id) == kept

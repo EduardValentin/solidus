@@ -11,6 +11,7 @@ from typing import get_args
 
 from solidus.runs.ports.facade import (
     ACTIVE_STATUSES,
+    CONTINUABLE_STATUSES,
     AgentDefinition,
     AgentEvent,
     AgentResult,
@@ -19,7 +20,9 @@ from solidus.runs.ports.facade import (
     Outcome,
     Run,
     RunEvent,
+    RunScopeOperations,
     RunStatus,
+    RunStep,
     UnknownAgent,
     UnknownRun,
     UsageRow,
@@ -34,6 +37,7 @@ class InMemoryRunStore:
         self._ids = count(1)
         self._runs: dict[int, Run] = {}
         self._events: dict[int, list[RunEvent]] = {}
+        self._steps: dict[int, dict[str, RunStep]] = {}
         self._lock = threading.Lock()
 
     def create(self, kind: str, company: str, request: Mapping[str, object], budget_usd: float) -> Run:
@@ -68,8 +72,13 @@ class InMemoryRunStore:
 
     def finish(self, run_id: int, status: RunStatus, error: str | None, result: str | None,
                conversation: str | None) -> None:
-        self._change(run_id, ACTIVE_STATUSES, status=status, error=error, result=result, conversation=conversation,
-                     finished_at=datetime.now(UTC))
+        with self._lock:
+            run = self._runs.get(run_id)
+            if run is None or run.status not in ACTIVE_STATUSES:
+                return
+            self._add(run_id, None, "run_finished", {"outcome": status, "error": error})
+            self._runs[run_id] = replace(run, status=status, error=error, result=result, conversation=conversation,
+                                         finished_at=datetime.now(UTC))
 
     def set_usage(self, run_id: int, usage: Sequence[ModelUsage], estimated_usd: float) -> None:
         self._change(run_id, ANY_STATUS,
@@ -82,14 +91,60 @@ class InMemoryRunStore:
         with self._lock:
             if run_id not in self._runs:
                 raise UnknownRun(run_id)
-            events = self._events[run_id]
-            event = RunEvent(run_id, len(events) + 1, datetime.now(UTC), step, kind, deepcopy(dict(payload)))
-            events.append(event)
-            return event
+            return self._add(run_id, step, kind, payload)
+
+    def _add(self, run_id: int, step: str | None, kind: str, payload: Mapping[str, object]) -> RunEvent:
+        events = self._events[run_id]
+        event = RunEvent(run_id, len(events) + 1, datetime.now(UTC), step, kind, deepcopy(dict(payload)))
+        events.append(event)
+        return event
 
     def events(self, run_id: int, after: int, limit: int) -> tuple[list[RunEvent], int]:
         later = [event for event in self._events.get(run_id, []) if event.seq > after]
         return later[:limit], max(len(later) - limit, 0)
+
+    def add_steps(self, run_id: int, steps: Sequence[RunStep]) -> None:
+        with self._lock:
+            stored = self._steps.setdefault(run_id, {})
+            for step in steps:
+                stored.setdefault(step.key, replace(step, run_id=run_id))
+
+    def start_step(self, run_id: int, key: str) -> None:
+        self._change_step(run_id, key, lambda step: replace(
+            step, status="running", attempts=step.attempts + 1, outcome=None, error=None, text=None, findings=(),
+            reported=False, started_at=datetime.now(UTC), finished_at=None))
+
+    def finish_step(self, run_id: int, key: str, finished: RunStep) -> None:
+        self._change_step(run_id, key, lambda step: replace(
+            step, status=finished.status, outcome=finished.outcome, error=finished.error, text=finished.text,
+            conversation=finished.conversation, usage=finished.usage, estimated_usd=finished.estimated_usd,
+            finished_at=datetime.now(UTC)))
+
+    def set_step_usage(self, run_id: int, key: str, usage: Sequence[ModelUsage], estimated_usd: float) -> None:
+        self._change_step(run_id, key, lambda step: replace(step, usage=tuple(usage), estimated_usd=estimated_usd))
+
+    def set_findings(self, run_id: int, key: str, findings: Sequence[str]) -> None:
+        self._change_step(run_id, key, lambda step: replace(step, findings=tuple(findings), reported=True))
+
+    def steps(self, run_id: int) -> list[RunStep]:
+        with self._lock:
+            return sorted(self._steps.get(run_id, {}).values(), key=lambda step: (step.position, step.key))
+
+    def fail_running_steps(self, run_id: int, error: str) -> None:
+        for step in self.steps(run_id):
+            if step.status == "running":
+                self._change_step(run_id, step.key, lambda each: replace(
+                    each, status="failed", error=error, finished_at=datetime.now(UTC)))
+
+    def reopen(self, run_id: int, budget_usd: float) -> None:
+        self._change(run_id, CONTINUABLE_STATUSES, status="queued", budget_usd=budget_usd, error=None,
+                     result=None, conversation=None, cancel_requested=False, finished_at=None)
+
+    def _change_step(self, run_id: int, key: str, change: Callable[[RunStep], RunStep]) -> None:
+        with self._lock:
+            stored = self._steps.get(run_id, {})
+            if key in stored:
+                stored[key] = change(stored[key])
 
     def _change(self, run_id: int, statuses: Sequence[str], **changes) -> None:
         with self._lock:
@@ -139,18 +194,29 @@ class WaitForCancel:
     pass
 
 
-AgentAction = Say | Call | Spend | Fail | WaitForCancel
+@dataclass(frozen=True)
+class Report:
+    """The agent calls `report_findings` from its step."""
+
+    findings: tuple[str, ...] = ()
+
+
+AgentAction = Say | Call | Spend | Fail | WaitForCancel | Report
 
 
 class FakeAgentRunner:
-    """Plays its script once for every task."""
+    """Plays its script once for every task; an agent named in `scripts` plays its own."""
 
-    def __init__(self, *script: AgentAction) -> None:
+    def __init__(self, *script: AgentAction, scripts: Mapping[str, Sequence[AgentAction]] | None = None,
+                 run_scope: RunScopeOperations | None = None) -> None:
         self.script = script
+        self.scripts = dict(scripts or {})
+        self.run_scope = run_scope
         self.tasks: list[AgentTask] = []
         self.offered: frozenset[str] = frozenset()
         self.carried: list[str] = []
         self._conversations = 0
+        self._lock = threading.Lock()
 
     def run(self, task: AgentTask, on_event: Callable[[AgentEvent], None],
             cancelled: Callable[[], bool]) -> AgentResult:
@@ -162,8 +228,10 @@ class FakeAgentRunner:
         def ended(outcome: Outcome, error: str | None = None) -> AgentResult:
             return AgentResult(text, outcome, error, tuple(usage.values()), usd, conversation)
 
-        for action in self.script:
+        for action in self.scripts.get(task.agent, self.script):
+            deadline = time.monotonic() + 5
             while isinstance(action, WaitForCancel) and not cancelled():
+                assert time.monotonic() < deadline, "the task was never cancelled"
                 time.sleep(0.001)
             if cancelled():
                 return ended("cancelled")
@@ -179,6 +247,8 @@ class FakeAgentRunner:
                     on_event(AgentEvent("usage", usage=tuple(usage.values()), estimated_usd=usd))
                     if usd >= task.budget_usd:
                         return ended("budget_reached")
+                case Report(findings=findings):
+                    self.run_scope.report_findings(run_id=task.run_id, step=task.step, findings=list(findings))
                 case Fail(reason=reason):
                     return ended("failed", reason)
         return ended("completed")
@@ -191,11 +261,12 @@ class FakeAgentRunner:
         on_event(AgentEvent("tool_result", call.answer if offered else "no such tool", call.tool, failed=not offered))
 
     def _conversation(self, asked: str | None) -> str:
-        known = {f"conversation-{number}" for number in range(1, self._conversations + 1)}
-        if asked in known:
-            return asked
-        self._conversations += 1
-        return f"conversation-{self._conversations}"
+        with self._lock:
+            known = {f"conversation-{number}" for number in range(1, self._conversations + 1)}
+            if asked in known:
+                return asked
+            self._conversations += 1
+            return f"conversation-{self._conversations}"
 
 
 def _added(before: ModelUsage | None, more: ModelUsage) -> ModelUsage:
