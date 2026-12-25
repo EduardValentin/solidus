@@ -109,6 +109,21 @@ def test_totals_that_were_not_carried_over_are_taken_as_they_are(scripted):
     assert (second.usage, second.estimated_usd) == ((SMALL,), 0.125)
 
 
+def test_a_session_after_one_that_broke_is_counted_whole(scripted):
+    runner = scripted(Spend(SMALL, 0.25))
+    first = play(runner)[0]
+    opened = runner.runtime.open
+    with_session(runner, BreakingSession)
+    play(runner, a_task(conversation=first.conversation))
+    runner.runtime.open = opened
+    runner.runtime.totals[first.conversation].clear()
+    runner.runtime.script = (Spend(LARGE, 0.5),)
+
+    third = play(runner, a_task(conversation=first.conversation))[0]
+
+    assert (third.usage, third.estimated_usd) == ((LARGE,), 0.5)
+
+
 def test_an_answer_that_uses_up_the_budget_ends_budget_reached(scripted):
     runner = scripted(Spend(SMALL, 0.2), Say("Done."))
 
