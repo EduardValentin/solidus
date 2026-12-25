@@ -13,7 +13,7 @@ from solidus.kernel.facade import ASSUMPTION_NAMES, BREAKDOWN_NAMES, PROJECTION_
 INSTRUCTIONS = (
     "Collects US-listed companies' SEC filings, prices and documents into one database that holds every company. "
     "The collecting tools return a receipt, never the data; read the data back with read_data. "
-    "Calls run one at a time within one running service."
+    "Calls for different companies run side by side; one writing call at a time holds a company."
 )
 
 TABLE_CONTENTS = (
