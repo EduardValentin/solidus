@@ -3,7 +3,7 @@ from dataclasses import replace
 from datetime import datetime
 
 from solidus.collection.ports.facade import Storage
-from solidus.kernel.facade import StoredProjection, ticker_symbol
+from solidus.kernel.facade import PROJECTION_CASES, StoredProjection, ticker_symbol
 from solidus.projections.ports.facade import NoProjection, ProjectionStore, ReportedFigures
 from solidus.projections.usecases.base_year import base_values, read_company, tracked_series
 from solidus.projections.usecases.given import (
@@ -53,6 +53,19 @@ class ProjectionService:
                 held, case, read_entries(values), read_company(self._storage, ticker), self._figures, self._now())
             writer.replace(changed)
         return projection_answer(changed)
+
+    def settle_projection(self, *, company: str) -> dict:
+        ticker = ticker_symbol(company)
+        with self._store.writing(ticker) as writer:
+            held = _required(ticker, writer.stored())
+            refuse_any([
+                f"the {case} case has no values, so the projection cannot be settled; "
+                "set them with set_projection_values"
+                for case in PROJECTION_CASES if case not in held.values
+            ])
+            settled = replace(held, settled_at=self._now())
+            writer.mark_settled(settled.settled_at)
+        return projection_answer(settled)
 
     def read_projection(self, *, company: str) -> dict:
         ticker = ticker_symbol(company)

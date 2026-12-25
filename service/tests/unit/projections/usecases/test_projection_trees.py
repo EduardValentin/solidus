@@ -7,6 +7,7 @@ from solidus.companies.ports.facade import NotFound
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
 from solidus.kernel.facade import (
     Company,
+    DERIVED_FIGURES,
     FigureAddress,
     Filing,
     LineItemValue,
@@ -548,3 +549,72 @@ def test_an_unknown_case_is_refused_before_anything_else(desk):
 def test_values_without_a_projection_are_refused(desk):
     with pytest.raises(NoProjection, match="^MINI has no projection$"):
         desk.set(every_value())
+
+
+def test_settling_then_changing_reads_changed_since_settled(valued):
+    settled = valued.service.settle_projection(company="mini")
+    assert (settled["state"], settled["settled_at"]) == ("settled", valued.store.stored("MINI").settled_at.isoformat())
+    assert valued.service.read_projection(company="MINI") == settled
+
+    changed = valued.set(entries([2027], revenue=1200.0))
+    assert (changed["state"], changed["settled_at"]) == ("changed_since_settled", settled["settled_at"])
+    assert valued.service.settle_projection(company="MINI")["state"] == "settled"
+    assert valued.save()["state"] == "changed_since_settled"
+
+
+def test_a_case_without_values_cannot_be_settled(desk):
+    desk.save(values={"base": every_value()})
+
+    assert desk.refused(lambda: desk.service.settle_projection(company="MINI")) == [
+        f"the {case} case has no values, so the projection cannot be settled; set them with set_projection_values"
+        for case in ("bull", "bear")]
+
+
+def test_reading_lists_the_three_cases_in_order(desk):
+    desk.save(values={"bear": every_value()})
+
+    answer = desk.service.read_projection(company="MINI")
+
+    assert [(each["case"], each["valued"]) for each in answer["cases"]] == [
+        ("bull", False), ("base", False), ("bear", True)]
+    assert case_of(answer, "bull") == {
+        "case": "bull", "valued": False, "values": {}, "years": [], "share_price": None, "yearly_return_pct": None,
+        "dividends_per_share_total": None}
+
+
+def test_reading_describes_each_node_and_derived_figure(desk):
+    desk.save(given_nodes(MARGIN, given_node("gross_profit", formula="revenue * gross_margin / 100 + prior(revenue)")))
+
+    answer = desk.service.read_projection(company="MINI")
+    nodes = {node["name"]: node for node in answer["nodes"]}
+
+    assert nodes["revenue"] == {
+        "name": "revenue", "label": "revenue", "unit": "USD", "kind": "assumption", "formula": None, "inputs": [],
+        "better": "higher", "reported": REVENUE, "base_value": None}
+    assert (nodes["gross_profit"]["kind"], nodes["gross_profit"]["inputs"]) == ("computed", ["revenue", "gross_margin"])
+    assert answer["derived"][0] == {"name": "gross_margin_pct", "label": "Gross margin", "unit": "percent"}
+    assert [each["name"] for each in answer["derived"]] == list(DERIVED_FIGURES)
+
+
+def test_reading_warns_of_cases_out_of_order_and_of_a_loss(desk):
+    answer = desk.save(values={
+        "bull": every_value(), "base": every_value(net_income=-10.0), "bear": every_value(net_income=300.0)})
+
+    assert answer["warnings"] == [
+        "the bear case ends FY2031 at a higher share price than the bull case",
+        "the base case ends FY2031 with a loss, so it has no share price and no yearly return"]
+
+
+def test_a_refresh_changes_nothing_in_a_projection_with_values(valued):
+    before = valued.service.read_projection(company="MINI")
+    store = valued.storage.open()
+    store.replace_values("MINI", (*ANNUAL_VALUES[:2], annual("revenue", 1.0), annual("revenue", 2.0, 2027)))
+    store.set_price("MINI", date(2027, 12, 21), 25.0, "test")
+
+    assert valued.service.read_projection(company="MINI") == before
+
+
+@pytest.mark.parametrize("operation", ["settle_projection", "read_projection"])
+def test_a_company_without_a_projection_is_named(desk, operation):
+    with pytest.raises(NoProjection, match="^MINI has no projection$"):
+        getattr(desk.service, operation)(company="MINI")
