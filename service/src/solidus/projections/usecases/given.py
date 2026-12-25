@@ -3,7 +3,14 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from typing import get_args
 
-from solidus.kernel.facade import FigureAddress, FigureSourceName, PERIOD_TYPES, PROJECTION_CASES, ProjectionNode
+from solidus.kernel.facade import (
+    FigureAddress,
+    FigureSourceName,
+    NODE_UNITS,
+    PERIOD_TYPES,
+    PROJECTION_CASES,
+    ProjectionNode,
+)
 
 NODE_KEYS = ("name", "label", "unit")
 OPTIONAL_NODE_KEYS = ("formula", "reported", "better", "base_value")
@@ -78,6 +85,8 @@ def _one_node_problems(node: object, place: int) -> list[str]:
         what = given["name"]
     problems = _key_problems(what, node, NODE_KEYS, OPTIONAL_NODE_KEYS)
     problems += _text_problems(what, given, (*NODE_KEYS, "formula", "better"))
+    if _is_text(given.get("unit")) and given["unit"] not in NODE_UNITS:
+        problems.append(f"{what} has the unit {given['unit']}; use one of {', '.join(NODE_UNITS)}")
     if "reported" in given:
         problems += _address_problems(f"the reported figure of {what}", given["reported"])
     if "base_value" in given and not _is_finite(given["base_value"]):

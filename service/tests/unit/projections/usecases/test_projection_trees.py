@@ -359,6 +359,18 @@ def test_a_company_that_is_not_loaded_stores_no_tree():
         Desk(InMemoryStorage()).save()
 
 
+def test_an_unknown_unit_is_refused_before_the_company_is_locked_or_read():
+    service = ProjectionService(None, None, None, None)
+    nodes = [given_node("revenue", unit="euros"), given_node("net_income", unit="pounds")]
+    allowed = "use one of USD, USD per share, percent, ratio, shares, days, count"
+
+    with pytest.raises(ProjectionRefused) as refused:
+        service.save_projection_tree(company="MINI", nodes=nodes, base_fiscal_year=None, values=None)
+
+    assert refused.value.reasons == (
+        f"revenue has the unit euros; {allowed}", f"net_income has the unit pounds; {allowed}")
+
+
 def test_a_tree_of_more_than_60_nodes_is_refused_alone(desk):
     nodes = given_nodes(*(given_node(f"node_{place}") for place in range(52)))
     assert len(desk.save(nodes)["nodes"]) == 60
