@@ -1,0 +1,76 @@
+import type { CaseName, Projection, ProjectionCase } from '../../api/projections.ts'
+
+const YEARS = [2027, 2028, 2029, 2030, 2031]
+
+const node = (name: string, label: string, unit: string, changes: Partial<Projection['nodes'][number]> = {}) => ({
+  name,
+  label,
+  unit,
+  kind: 'assumption' as const,
+  formula: null,
+  inputs: [],
+  better: 'higher',
+  reported: null,
+  base_value: null,
+  ...changes,
+})
+
+const computed = (formula: string, inputs: string[]) => ({ kind: 'computed' as const, formula, inputs })
+
+/** A valued case whose figures grow from the given first-year revenue, so that two cases never read the same. */
+export function valuedCase(name: CaseName, revenue = 48_000_000_000): ProjectionCase {
+  return {
+    case: name,
+    valued: true,
+    values: { growth: [3, 3, 3, 2, 2], gross_margin: [43, 43.5, 44, 44.5, 45] },
+    years: YEARS.map((fiscal_year, index) => ({
+      fiscal_year,
+      figures: {
+        gross_profit: revenue * 0.43 + index * 1_000_000_000,
+        revenue: revenue + index * 1_000_000_000,
+        growth: [3, 3, 3, 2, 2][index],
+        gross_margin: [43, 43.5, 44, 44.5, 45][index],
+        eps: 2 + index / 10,
+      },
+    })),
+    share_price: 100,
+    yearly_return_pct: 8.4,
+    dividends_per_share_total: 5,
+  }
+}
+
+export function unvaluedCase(name: CaseName): ProjectionCase {
+  return {
+    case: name,
+    valued: false,
+    values: {},
+    years: [],
+    share_price: null,
+    yearly_return_pct: null,
+    dividends_per_share_total: null,
+  }
+}
+
+export function projection(changes: Partial<Projection> = {}): Projection {
+  return {
+    company: 'NKE',
+    base_fiscal_year: 2026,
+    fiscal_years: YEARS,
+    state: 'proposed',
+    settled_at: null,
+    changed_at: '2026-12-20T12:00:00+00:00',
+    price: 70,
+    price_as_of: '2026-12-19',
+    nodes: [
+      node('gross_profit', 'Gross profit', 'USD', computed('revenue * gross_margin / 100', ['revenue', 'gross_margin'])),
+      node('revenue', 'Revenue', 'USD', computed('prior(revenue) * (1 + growth / 100)', ['revenue', 'growth'])),
+      node('growth', 'Growth', 'percent'),
+      node('gross_margin', 'Gross margin', 'percent'),
+    ],
+    derived: [{ name: 'eps', label: 'Earnings per share', unit: 'USD per share' }],
+    base_year: { gross_profit: 19_911_000_000, revenue: 46_398_000_000, gross_margin: 42.9 },
+    cases: [valuedCase('bull', 52_000_000_000), valuedCase('base'), valuedCase('bear', 40_000_000_000)],
+    warnings: [],
+    ...changes,
+  }
+}
