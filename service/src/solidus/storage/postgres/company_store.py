@@ -38,10 +38,10 @@ from solidus.kernel.facade import (
     Split,
     TextFigure,
 )
+from solidus.storage.postgres.company_lock import lock_company
 from solidus.storage.postgres.connection import ConnectionSource
-from solidus.collection.ports.facade import check_columns, DatabaseBusy, readable_table
+from solidus.collection.ports.facade import check_columns, readable_table
 
-COMPANY_LOCK_TIMEOUT_SECONDS = 30.0
 RELATIONS: Mapping[str, str] = MappingProxyType({
     "companies": "company",
     "peer_links": "peer_link",
@@ -381,12 +381,7 @@ class PostgresStore(PostgresReader):
     def lock_company(self, ticker: str) -> None:
         if self._depth == 0:
             raise RuntimeError("lock_company needs an open transaction")
-        timeout = f"{round(COMPANY_LOCK_TIMEOUT_SECONDS * 1000)}ms"
-        try:
-            self._connection.execute(sql.SQL("SET LOCAL lock_timeout = {}").format(sql.Literal(timeout)))
-            self._connection.execute("SELECT pg_advisory_xact_lock(1, hashtext(%s))", (ticker,))
-        except errors.LockNotAvailable as error:
-            raise DatabaseBusy() from error
+        lock_company(self._connection, ticker)
 
     def link_peer(self, ticker: str, peer: str) -> None:
         with self.transaction():
