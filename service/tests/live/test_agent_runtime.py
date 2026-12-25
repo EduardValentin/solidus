@@ -10,12 +10,11 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 import uvicorn
 
-from fakes import operations_with, RecordingOperations
+from fakes import operations_with, RecordingOperations, tool_endpoint
 from port_contracts.agent_runner import a_task, play
 from solidus.agent_runtimes.claude_sdk.facade import ClaudeAgentRunner, ClaudeCodeRuntime, RunnerSettings
 from solidus.app.config import agent_models, run_id_header
 from solidus.interfaces.http.facade import build_app
-from solidus.interfaces.mcp.facade import build_tool_endpoint
 from solidus.interfaces.wire.facade import tool_names
 
 pytestmark = [
@@ -30,7 +29,7 @@ def service():
     """The service's own tool endpoint over recorded operations, and the run header of each request it got."""
     operations = RecordingOperations()
     areas = operations_with(companies=operations)
-    endpoint = build_app(areas, tool_endpoint=build_tool_endpoint(areas))
+    endpoint = build_app(areas, tool_endpoint=tool_endpoint(areas))
     headers = set()
 
     async def watched(scope, receive, send):

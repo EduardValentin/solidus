@@ -4,9 +4,8 @@ import inspect
 from fastapi.routing import APIRoute
 from mcp import Client
 
-from fakes import operations_with
+from fakes import operations_with, tool_server
 from solidus.interfaces.http.app import build_app
-from solidus.interfaces.mcp.server import build_server
 from solidus.collection.ports import operations as collection_operations
 from solidus.companies.ports import operations as company_operations
 from solidus.explanations.ports import operations as explanation_operations
@@ -55,7 +54,7 @@ def route_names() -> set[str]:
 
 def tool_arguments() -> dict[str, set[str]]:
     async def listing():
-        async with Client(build_server(operations_with())) as client:
+        async with Client(tool_server(operations_with())) as client:
             return {tool.name: set(tool.input_schema.get("properties", {})) for tool in (await client.list_tools()).tools}
     return asyncio.run(listing())
 

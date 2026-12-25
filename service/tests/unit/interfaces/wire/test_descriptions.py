@@ -4,10 +4,9 @@ import json
 from fastapi.testclient import TestClient
 from mcp import Client
 
-from fakes import operations_with
+from fakes import operations_with, tool_server
 from solidus.interfaces.wire import descriptions
 from solidus.interfaces.http.app import build_app
-from solidus.interfaces.mcp.server import build_server
 
 GONE = ("subject", "place_tables", "check_report", "update_index", ".raw", "tickers/")
 
@@ -23,7 +22,7 @@ def test_no_route_and_no_tool_names_a_subject():
     assert "subject" not in json.dumps(document).lower()
 
     async def listing():
-        async with Client(build_server(operations_with())) as client:
+        async with Client(tool_server(operations_with())) as client:
             return [tool.model_dump_json() for tool in (await client.list_tools()).tools]
 
     assert [tool for tool in asyncio.run(listing()) if "subject" in tool.lower()] == []
@@ -83,7 +82,7 @@ AT_MOST_60_WORDS = (
 
 def test_new_tool_descriptions_are_at_most_60_words():
     async def listing():
-        async with Client(build_server(operations_with())) as client:
+        async with Client(tool_server(operations_with())) as client:
             return {tool.name: tool.description for tool in (await client.list_tools()).tools}
 
     tools = asyncio.run(listing())
@@ -92,7 +91,7 @@ def test_new_tool_descriptions_are_at_most_60_words():
 
 def test_each_company_operation_opens_with_its_sentence_as_a_tool_and_as_a_route():
     async def listing():
-        async with Client(build_server(operations_with())) as client:
+        async with Client(tool_server(operations_with())) as client:
             return {tool.name: tool.description for tool in (await client.list_tools()).tools}
 
     tools = asyncio.run(listing())
@@ -107,7 +106,7 @@ def test_each_company_operation_opens_with_its_sentence_as_a_tool_and_as_a_route
 
 def test_the_no_breakdown_declaration_is_described_once_and_in_at_most_60_words():
     async def listing():
-        async with Client(build_server(operations_with())) as client:
+        async with Client(tool_server(operations_with())) as client:
             return {tool.name: tool.description for tool in (await client.list_tools()).tools}
 
     document = TestClient(build_app(operations_with(), allowed_hosts=("testserver",))).get("/openapi.json").json()

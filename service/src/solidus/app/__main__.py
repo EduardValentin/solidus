@@ -11,8 +11,9 @@ from solidus.app.config import (
     ConfigError,
     refuse_a_billed_key,
     refuse_a_missing_credential,
+    run_id_header,
 )
-from solidus.app.runtime import build_operations, build_worker_lanes, migrate_database
+from solidus.app.runtime import build_operations, build_run_scope, build_worker_lanes, migrate_database
 
 MODES = ("api", "worker", "migrate")
 API_PORT = 8321
@@ -54,11 +55,12 @@ def _serve_api() -> int:
         path = base_path()
         # Reads every setting and opens no connection, so a bad one stops the start before the schema changes
         operations = build_operations()
+        tool_endpoint = build_tool_endpoint(operations, build_run_scope(), run_id_header())
         for name in migrate_database():
             logging.getLogger(__name__).info("applied %s", name)
     except (ConfigError, ValueError) as error:
         return _refuse(error)
-    app = build_app(operations, allowed_hosts(), tool_endpoint=build_tool_endpoint(operations), base_path=path)
+    app = build_app(operations, allowed_hosts(), tool_endpoint=tool_endpoint, base_path=path)
     uvicorn.run(app, host=api_host(), port=API_PORT)
     return 0
 

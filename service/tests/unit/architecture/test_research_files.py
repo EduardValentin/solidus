@@ -6,8 +6,7 @@ import pytest
 from mcp import Client
 
 from solidus.kernel.facade import TABLE_NAMES
-from fakes import operations_with
-from solidus.interfaces.mcp.server import build_server
+from fakes import operations_with, tool_server
 from solidus.collection.usecases.service import ContextOperations
 from solidus.agent_runtimes.definition_files.facade import DefinitionFiles
 from solidus.interfaces.wire.facade import tool_names
@@ -170,7 +169,7 @@ def relative(path: Path) -> str:
 
 def service_tool_names(context) -> set[str]:
     async def listing():
-        async with Client(build_server(operations_with(collection=ContextOperations(context)))) as client:
+        async with Client(tool_server(operations_with(collection=ContextOperations(context)))) as client:
             return {tool.name for tool in (await client.list_tools()).tools}
     return asyncio.run(listing())
 

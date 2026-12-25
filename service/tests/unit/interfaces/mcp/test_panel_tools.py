@@ -2,13 +2,12 @@ import anyio
 
 from mcp import Client
 
-from fakes import operations_with, seeded_panels
-from solidus.interfaces.mcp.server import build_server
+from fakes import operations_with, seeded_panels, tool_server
 
 
 def call(service, name: str, arguments: dict) -> dict:
     async def calling():
-        async with Client(build_server(operations_with(panels=service))) as client:
+        async with Client(tool_server(operations_with(panels=service))) as client:
             result = await client.call_tool(name, arguments)
         assert not result.is_error
         return result.structured_content

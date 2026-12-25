@@ -16,13 +16,20 @@ import pytest
 from fastapi.testclient import TestClient
 from mcp import Client
 
-from fakes import FakeSecSource, InMemoryJobQueue, InMemoryStorage, RecordingOperations, operations_with
+from fakes import (
+    FakeSecSource,
+    InMemoryJobQueue,
+    InMemoryStorage,
+    RecordingOperations,
+    RecordingRunScope,
+    operations_with,
+    tool_endpoint,
+    tool_server,
+)
 from solidus.app import config
 from solidus.app.__main__ import main
 from solidus.app.config import PLACEHOLDER_USER_AGENT
 from solidus.interfaces.http.app import build_app
-from solidus.interfaces.mcp.facade import build_tool_endpoint
-from solidus.interfaces.mcp.server import build_server
 from solidus.collection.usecases import prices, read
 from solidus.kernel.facade import ASSUMPTION_NAMES
 from solidus.collection.usecases.service import ContextOperations
@@ -112,7 +119,7 @@ def collected_client(collected_mini):
 
 def mcp_call(context, name, arguments):
     async def call():
-        async with Client(build_server(operations_with(collection=ContextOperations(context)))) as mcp_client:
+        async with Client(tool_server(operations_with(collection=ContextOperations(context)))) as mcp_client:
             result = await mcp_client.call_tool(name, arguments)
         assert not result.is_error
         return result.structured_content
@@ -367,7 +374,7 @@ def test_an_unexpected_failure_is_a_500_and_is_logged(client, monkeypatch, caplo
 
 def served_under(base_path):
     operations = operations_with()
-    app = build_app(operations, tool_endpoint=build_tool_endpoint(operations), base_path=base_path)
+    app = build_app(operations, tool_endpoint=tool_endpoint(operations), base_path=base_path)
     return TestClient(app, base_url="http://localhost")
 
 
@@ -443,6 +450,7 @@ def test_api_mode_loads_fastapi():
 def test_api_mode_serves_the_tools(monkeypatch):
     served_apps = []
     monkeypatch.setattr("solidus.app.__main__.build_operations", operations_with)
+    monkeypatch.setattr("solidus.app.__main__.build_run_scope", RecordingRunScope)
     monkeypatch.setattr("solidus.app.__main__.migrate_database", list)
     monkeypatch.setattr("uvicorn.run", lambda app, **options: served_apps.append(app))
     assert main(["api"]) == 0

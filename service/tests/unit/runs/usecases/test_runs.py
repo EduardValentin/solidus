@@ -28,10 +28,11 @@ from solidus.runs.ports.facade import (
     AgentTask,
     BadAgentDefinition,
     ModelUsage,
+    OutsideRunScope,
     RunRefused,
     UnknownRun,
 )
-from solidus.runs.usecases.facade import RunExecution, RunPorts, RunService, SingleAgent, TaskPorts
+from solidus.runs.usecases.facade import RunExecution, RunPorts, RunScope, RunService, SingleAgent, TaskPorts
 
 NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
 COLLECTOR = AgentDefinition("data-collector", "Collects.", "You collect.", ("read_data",), "small", "low", False)
@@ -410,3 +411,55 @@ class TestStopping:
 
         assert world.lane(FakeAgentRunner()).recover_interrupted() == 2
         assert (world.runs.get(run_id).status, world.event_kinds(run_id)) == ("cancelled", ["run_finished"])
+
+
+class TestWriting:
+    @pytest.fixture
+    def run_id(self, world) -> int:
+        run_id = world.start()["id"]
+        world.runs.start(run_id)
+        return run_id
+
+    def link_peers(self, world, *peers: str) -> None:
+        with closing(world.storage.open()) as store:
+            for peer in peers:
+                store.link_peer("ACME", peer)
+
+    def allow(self, world, run_id: int, company: str) -> None:
+        RunScope(world.runs, world.storage).allow_write(run_id=run_id, step="agent", company=company)
+
+    def refusal(self, world, run_id: int, company: str) -> str:
+        with pytest.raises(OutsideRunScope) as refused:
+            self.allow(world, run_id, company)
+        return str(refused.value)
+
+    def test_a_write_for_the_runs_own_company_is_allowed(self, world, run_id):
+        self.allow(world, run_id, "acme")
+
+    def test_a_write_for_another_company_is_refused_and_names_the_runs_company(self, world, run_id):
+        assert self.refusal(world, run_id, "beta") == (
+            "run 1 works on ACME and may write only to it and its linked peers (none); BETA is neither")
+
+        self.link_peers(world, "GAMA", "DELT")
+
+        assert self.refusal(world, run_id, "BETA") == (
+            "run 1 works on ACME and may write only to it and its linked peers (DELT, GAMA); BETA is neither")
+
+    def test_a_write_for_a_linked_peer_is_allowed(self, world, run_id):
+        self.link_peers(world, "BETA")
+
+        self.allow(world, run_id, "beta")
+
+    def test_a_write_from_a_run_that_ended_is_refused(self, world, run_id):
+        world.runs.finish(run_id, "completed", None, None, None)
+
+        assert self.refusal(world, run_id, "ACME") == "run 1 is not running, so its tools no longer write"
+
+    def test_a_write_from_a_run_that_has_not_started_is_refused(self, world):
+        waiting_id = world.start()["id"]
+
+        assert self.refusal(world, waiting_id, "ACME") == "run 1 is not running, so its tools no longer write"
+
+    def test_a_write_from_an_unknown_run_is_refused(self, world):
+        with pytest.raises(UnknownRun, match="no run 9"):
+            self.allow(world, 9, "ACME")

@@ -20,6 +20,7 @@ from solidus.storage.postgres.facade import (
     PostgresPanelStore,
     PostgresProjectionStore,
     PostgresResearchStore,
+    PostgresRunStore,
     PostgresStorage,
 )
 from solidus.collection.usecases.facade import ContextOperations, load_company, ServiceContext, table_data_of
@@ -43,6 +44,8 @@ from solidus.research_items.usecases.facade import (
     ResearchSignSource,
     SavedDocumentService,
 )
+from solidus.runs.ports.facade import RunScopeOperations
+from solidus.runs.usecases.facade import RunScope
 
 
 def build_context() -> ServiceContext:
@@ -116,6 +119,11 @@ def build_projection_service(store: ProjectionStore, now: Callable[[], datetime]
     # Its own pool: a writer holds the lock's connection while it reads figures, so sharing one could run dry.
     storage = PostgresStorage(PooledConnections(config.database_url()))
     return ProjectionService(store, storage, FigureService(storage, store_figure_sources), now)
+
+
+def build_run_scope() -> RunScopeOperations:
+    return RunScope(PostgresRunStore(PooledConnections(config.database_url())),
+                    PostgresStorage(PooledConnections(config.database_url())))
 
 
 def build_job_queue() -> PostgresJobQueue:

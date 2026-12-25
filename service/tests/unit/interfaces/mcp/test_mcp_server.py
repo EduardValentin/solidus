@@ -16,13 +16,13 @@ from fakes import (
     InMemoryStorage,
     RecordingOperations,
     operations_with,
+    tool_server,
 )
 from solidus.sources.price.source import YahooPriceSource
 from solidus.sources.sec.fetch.source import HttpSecSource
 from solidus.interfaces.wire.descriptions import INSTRUCTIONS
 from solidus.companies.usecases.facade import CompanyPorts, CompanyService
 from solidus.interfaces.http.app import build_app
-from solidus.interfaces.mcp.server import build_server
 from solidus.sources.sec.parse.facade import SecParser
 from solidus.storage.postgres.company_store import PostgresStorage
 from solidus.collection.usecases import prices, read
@@ -88,13 +88,13 @@ async def call(server, name, arguments):
 
 @pytest.mark.anyio
 async def test_the_server_offers_forty_five_tools(mini_context):
-    names = await tool_names(build_server(operations_with(collection=ContextOperations(mini_context))))
+    names = await tool_names(tool_server(operations_with(collection=ContextOperations(mini_context))))
     assert names == TOOLS and len(names) == 45
 
 
 @pytest.mark.anyio
 async def test_a_table_is_read_through_the_tool(collected_mini):
-    result = await call(build_server(operations_with(collection=ContextOperations(collected_mini))), "read_table", {"company": "MINI", "table": "income_statement"})
+    result = await call(tool_server(operations_with(collection=ContextOperations(collected_mini))), "read_table", {"company": "MINI", "table": "income_statement"})
     assert result == read_table(collected_mini, company="MINI", table="income_statement")
     assert result["markdown"].startswith("**Income statement (")
 
@@ -105,13 +105,13 @@ async def test_a_table_is_read_through_the_tool(collected_mini):
     ("quarter_results", "quarter_results needs a quarter, such as quarter_results FY2026Q2"),
 ])
 async def test_an_unknown_table_is_a_plain_refusal_not_an_internal_error(collected_mini, table, error):
-    result = await call(build_server(operations_with(collection=ContextOperations(collected_mini))), "read_table", {"company": "MINI", "table": table})
+    result = await call(tool_server(operations_with(collection=ContextOperations(collected_mini))), "read_table", {"company": "MINI", "table": table})
     assert set(result) == {"error"} and result["error"].startswith(error)
 
 
 @pytest.mark.anyio
 async def test_a_breakdown_is_proposed_through_the_tool(collected_mini):
-    result = await call(build_server(operations_with(collection=ContextOperations(collected_mini))), "propose_breakdown", {
+    result = await call(tool_server(operations_with(collection=ContextOperations(collected_mini))), "propose_breakdown", {
         "ticker": "MINI", "name": "segments", "members": NORTH_SOUTH, "fiscal_year_from": 2025})
     assert result == {"accepted": True, "reasons": [], "values": {"2025": {"North": 700.0, "South": 300.0}},
                       "labels": {"North": "North", "South": "South"}}
@@ -124,7 +124,7 @@ async def test_a_breakdown_is_proposed_through_the_tool(collected_mini):
     ("North", "members must be a list of objects, each with a name and a list of tags"),
 ])
 async def test_a_member_of_the_wrong_shape_is_a_plain_refusal(collected_mini, members, reason):
-    result = await call(build_server(operations_with(collection=ContextOperations(collected_mini))), "propose_breakdown", {
+    result = await call(tool_server(operations_with(collection=ContextOperations(collected_mini))), "propose_breakdown", {
         "ticker": "MINI", "name": "segments", "members": members})
     assert result == {"accepted": False, "reasons": [reason], "values": {}, "labels": {}}
 
@@ -132,7 +132,7 @@ async def test_a_member_of_the_wrong_shape_is_a_plain_refusal(collected_mini, me
 @pytest.mark.anyio
 async def test_a_web_document_is_saved_through_the_tool_and_the_answer_holds_no_text(collected_mini):
     collected_mini.web.pages[WEB_ADDRESS] = WebPage(WEB_ADDRESS, "text/html", CALL.encode())
-    server = build_server(operations_with(collection=ContextOperations(collected_mini)))
+    server = tool_server(operations_with(collection=ContextOperations(collected_mini)))
     arguments = {"ticker": "MINI", "url": WEB_ADDRESS, "name": "q4-2025-call"}
     saved = await call(server, "save_web_document", arguments)
     assert saved == {"saved": True, "reason": None, "path": "MINI/web/q4-2025-call.md",
@@ -143,7 +143,7 @@ async def test_a_web_document_is_saved_through_the_tool_and_the_answer_holds_no_
 
 @pytest.mark.anyio
 async def test_the_new_tools_say_what_they_need_and_what_comes_back(context_mini):
-    async with Client(build_server(operations_with(collection=ContextOperations(context_mini)))) as client:
+    async with Client(tool_server(operations_with(collection=ContextOperations(context_mini)))) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
     breakdown = tools["propose_breakdown"].description
     assert "add up to the company's revenue" in breakdown and "dimensions" in breakdown
@@ -155,7 +155,7 @@ async def test_the_new_tools_say_what_they_need_and_what_comes_back(context_mini
 
 @pytest.mark.anyio
 async def test_the_collection_tool_says_it_chooses_breakdowns(context_mini):
-    async with Client(build_server(operations_with(collection=ContextOperations(context_mini)))) as client:
+    async with Client(tool_server(operations_with(collection=ContextOperations(context_mini)))) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
     assert (
         "It also saves each revenue breakdown that one axis of the filed rows settles by adding up to revenue, "
@@ -169,26 +169,26 @@ async def test_the_collection_tool_says_it_chooses_breakdowns(context_mini):
 
 @pytest.mark.anyio
 async def test_collect_company_tool_returns_the_receipt(mini_context):
-    result = await call(build_server(operations_with(collection=ContextOperations(mini_context))), "collect_company", {"ticker": "MINI"})
+    result = await call(tool_server(operations_with(collection=ContextOperations(mini_context))), "collect_company", {"ticker": "MINI"})
     assert result["status"] == "complete_with_gaps" and "line_items" in result
 
 
 @pytest.mark.anyio
 async def test_collect_documents_tool_returns_the_document_receipt(context_mini):
-    result = await call(build_server(operations_with(collection=ContextOperations(context_mini))), "collect_documents", {"ticker": "MINI"})
+    result = await call(tool_server(operations_with(collection=ContextOperations(context_mini))), "collect_documents", {"ticker": "MINI"})
     assert result["status"] in {"complete", "complete_with_gaps"}
     assert set(result) == {"status", "written", "missing", "reason"} and result["written"]
 
 
 @pytest.mark.anyio
 async def test_collect_price_tool_returns_the_quote_date(context_mini):
-    result = await call(build_server(operations_with(collection=ContextOperations(context_mini))), "collect_price", {"ticker": "MINI"})
+    result = await call(tool_server(operations_with(collection=ContextOperations(context_mini))), "collect_price", {"ticker": "MINI"})
     assert result == {"status": "complete", "as_of": "2026-11-18", "source": "fake"}
 
 
 @pytest.mark.anyio
 async def test_read_statement_as_filed_tool_returns_the_rows(collected_mini):
-    result = await call(build_server(operations_with(collection=ContextOperations(collected_mini))), "read_statement_as_filed",
+    result = await call(tool_server(operations_with(collection=ContextOperations(collected_mini))), "read_statement_as_filed",
                         {"ticker": "MINI", "statement": "income", "fiscal_year": 2025})
     assert set(result) == {"rows"}
     assert result["rows"][0]["concept"] == "us-gaap:Revenues"
@@ -196,7 +196,7 @@ async def test_read_statement_as_filed_tool_returns_the_rows(collected_mini):
 
 @pytest.mark.anyio
 async def test_propose_mapping_tool_keys_values_by_fiscal_year_text(collected_mini):
-    result = await call(build_server(operations_with(collection=ContextOperations(collected_mini))), "propose_mapping",
+    result = await call(tool_server(operations_with(collection=ContextOperations(collected_mini))), "propose_mapping",
                         {"ticker": "MINI", "line_item": "short_term_investments",
                          "expression": "mini:TreasuryBillsCurrent"})
     assert result == {"accepted": True, "reasons": [], "values": {"2024": 100.0, "2025": 200.0},
@@ -205,7 +205,7 @@ async def test_propose_mapping_tool_keys_values_by_fiscal_year_text(collected_mi
 
 @pytest.mark.anyio
 async def test_declare_not_reported_is_listed_described_and_answers_like_the_use_case(collected_mini):
-    server = build_server(operations_with(collection=ContextOperations(collected_mini)))
+    server = tool_server(operations_with(collection=ContextOperations(collected_mini)))
     async with Client(server) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
     tool = tools["declare_not_reported"]
@@ -223,7 +223,7 @@ async def test_declare_not_reported_is_listed_described_and_answers_like_the_use
 @pytest.mark.anyio
 async def test_record_text_figure_tool_stores_a_quoted_figure(collected_mini):
     collected_mini.files.save(DOCUMENT, PASSAGE)
-    result = await call(build_server(operations_with(collection=ContextOperations(collected_mini))), "record_text_figure", {
+    result = await call(tool_server(operations_with(collection=ContextOperations(collected_mini))), "record_text_figure", {
         "ticker": "MINI", "name": "revenue", "period": "FY2025", "number_as_written": "1,000",
         "scale": "millions", "unit": "USD", "document": DOCUMENT, "passage": PASSAGE})
     assert result == {"stored": True, "reason": None, "value": 1_000_000_000.0}
@@ -231,7 +231,7 @@ async def test_record_text_figure_tool_stores_a_quoted_figure(collected_mini):
 
 @pytest.mark.anyio
 async def test_read_data_tool_returns_filtered_rows(collected_mini):
-    result = await call(build_server(operations_with(collection=ContextOperations(collected_mini))), "read_data", {
+    result = await call(tool_server(operations_with(collection=ContextOperations(collected_mini))), "read_data", {
         "table": "income_statement", "ticker": "MINI",
         "filters": {"line_item": "revenue", "fiscal_year": 2025}})
     assert result["table"] == "income_statement" and result["row_count"] == 1 and result["truncated"] is False
@@ -247,20 +247,20 @@ async def test_read_data_tool_returns_filtered_rows(collected_mini):
      "equity is not a statement"),
 ])
 async def test_a_rejected_request_returns_an_error(collected_mini, name, arguments, error):
-    result = await call(build_server(operations_with(collection=ContextOperations(collected_mini))), name, arguments)
+    result = await call(tool_server(operations_with(collection=ContextOperations(collected_mini))), name, arguments)
     assert set(result) == {"error"} and result["error"].startswith(error)
 
 
 @pytest.mark.anyio
 async def test_a_filter_on_ticker_reads_that_company(collected_mini):
-    result = await call(build_server(operations_with(collection=ContextOperations(collected_mini))), "read_data", {
+    result = await call(tool_server(operations_with(collection=ContextOperations(collected_mini))), "read_data", {
         "table": "companies", "filters": {"ticker": "MINI"}})
     assert [row["ticker"] for row in result["rows"]] == ["MINI"]
 
 
 @pytest.mark.anyio
 async def test_an_unknown_table_is_an_error_before_anything_is_collected(context_mini):
-    result = await call(build_server(operations_with(collection=ContextOperations(context_mini))), "read_data", {"ticker": "ZZZZ", "table": "nope"})
+    result = await call(tool_server(operations_with(collection=ContextOperations(context_mini))), "read_data", {"ticker": "ZZZZ", "table": "nope"})
     assert result["error"].startswith("nope is not a table; use one of companies")
 
 
@@ -271,14 +271,14 @@ async def test_an_unexpected_failure_returns_an_internal_error_and_logs_it(conte
 
     monkeypatch.setattr(prices, "collect_price", broken)
     with caplog.at_level(logging.ERROR):
-        result = await call(build_server(operations_with(collection=ContextOperations(context_mini))), "collect_price", {"ticker": "MINI"})
+        result = await call(tool_server(operations_with(collection=ContextOperations(context_mini))), "collect_price", {"ticker": "MINI"})
     assert result == {"error": "internal error: RuntimeError: disk on fire"}
     assert any(record.exc_info for record in caplog.records)
 
 
 @pytest.mark.anyio
 async def test_read_data_pages_through_the_rows(collected_mini):
-    server = build_server(operations_with(collection=ContextOperations(collected_mini)))
+    server = tool_server(operations_with(collection=ContextOperations(collected_mini)))
     everything = await call(server, "read_data", {"table": "income_statement"})
     total = everything["row_count"]
     assert total > 3 and len(everything["rows"]) == total and everything["truncated"] is False
@@ -295,14 +295,14 @@ async def test_read_data_pages_through_the_rows(collected_mini):
 @pytest.mark.anyio
 async def test_read_data_returns_at_most_a_thousand_rows(context_mini, monkeypatch):
     monkeypatch.setattr(read, "read_data", lambda *_, **__: [{"n": n} for n in range(1500)])
-    result = await call(build_server(operations_with(collection=ContextOperations(context_mini))), "read_data", {"table": "facts",
+    result = await call(tool_server(operations_with(collection=ContextOperations(context_mini))), "read_data", {"table": "facts",
                                                                    "limit": 5000})
     assert len(result["rows"]) == 1000 and result["row_count"] == 1500 and result["truncated"] is True
 
 
 @pytest.mark.anyio
 async def test_every_tool_and_argument_is_described(context_mini):
-    async with Client(build_server(operations_with(collection=ContextOperations(context_mini)))) as client:
+    async with Client(tool_server(operations_with(collection=ContextOperations(context_mini)))) as client:
         tools = (await client.list_tools()).tools
     assert {tool.name for tool in tools} == TOOLS
     for tool in tools:
@@ -416,14 +416,14 @@ def test_the_instructions_say_calls_run_side_by_side():
 
 @pytest.mark.anyio
 async def test_the_proposal_tool_explains_the_labels_it_returns(context_mini):
-    async with Client(build_server(operations_with(collection=ContextOperations(context_mini)))) as client:
+    async with Client(tool_server(operations_with(collection=ContextOperations(context_mini)))) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
     assert "the labels show the company's wording for each tag" in tools["propose_mapping"].description
 
 
 @pytest.mark.anyio
 async def test_the_proposal_tool_warns_against_putting_debt_in_an_other_bucket(context_mini):
-    async with Client(build_server(operations_with(collection=ContextOperations(context_mini)))) as client:
+    async with Client(tool_server(operations_with(collection=ContextOperations(context_mini)))) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
     assert ('A debt or short-term-investment line must be assigned to its own line item, never to an "other" '
             "bucket, because the service treats a debt line item with no line as no debt."
@@ -433,7 +433,7 @@ async def test_the_proposal_tool_warns_against_putting_debt_in_an_other_bucket(c
 
 @pytest.mark.anyio
 async def test_the_text_figure_period_says_whose_name_for_the_fiscal_year_it_takes(context_mini):
-    async with Client(build_server(operations_with(collection=ContextOperations(context_mini)))) as client:
+    async with Client(tool_server(operations_with(collection=ContextOperations(context_mini)))) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
     period = tools["record_text_figure"].input_schema["properties"]["period"]["description"]
     assert "the company's own name for the year" in period
@@ -522,7 +522,7 @@ def operations():
 
 
 async def call_raw(operations, name, arguments):
-    async with Client(build_server(operations_with(collection=operations, companies=operations, figures=operations,
+    async with Client(tool_server(operations_with(collection=operations, companies=operations, figures=operations,
                                               explanations=operations, research=operations,
                                                 projections=operations, documents=operations))) as client:
         return (await client.call_tool(name, arguments)).structured_content
@@ -552,7 +552,7 @@ async def test_the_list_and_the_search_are_wrapped_for_a_tool(operations):
 async def test_a_load_requested_through_the_tool_answers_the_job_the_route_answers(mini_sec):
     ports = CompanyPorts(FakeSecSource(mini_sec), SecParser(), InMemoryStorage(), InMemoryJobQueue(), (),
                          lambda: datetime(2026, 12, 5, 12, 0, tzinfo=UTC))
-    server = build_server(operations_with(companies=CompanyService(ports)))
+    server = tool_server(operations_with(companies=CompanyService(ports)))
     from_tool = await call(server, "request_load", {"ticker": "MINI"})
     from_route = TestClient(build_app(operations_with(companies=CompanyService(ports)),
                                       allowed_hosts=("testserver",))).post("/api/companies/MINI/load").json()
@@ -614,7 +614,7 @@ async def test_a_refused_projection_returns_every_reason(operations):
 
 @pytest.mark.anyio
 async def test_compute_projections_lists_its_ten_required_assumptions(context_mini):
-    async with Client(build_server(operations_with(collection=ContextOperations(context_mini)))) as client:
+    async with Client(tool_server(operations_with(collection=ContextOperations(context_mini)))) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
     tool = tools["compute_projections"]
     assumptions = tool.input_schema["properties"]["assumptions"]
@@ -627,7 +627,7 @@ async def test_compute_projections_lists_its_ten_required_assumptions(context_mi
 
 @pytest.mark.anyio
 async def test_the_table_descriptions_name_the_projection_tables(context_mini):
-    async with Client(build_server(operations_with(collection=ContextOperations(context_mini)))) as client:
+    async with Client(tool_server(operations_with(collection=ContextOperations(context_mini)))) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
     read_data = tools["read_data"].input_schema["properties"]["table"]["description"]
     assert "projections:" in read_data and "projection_years:" in read_data
@@ -655,7 +655,7 @@ async def test_the_figures_are_wrapped_for_a_tool(operations):
 async def test_a_figure_resolved_through_the_tool_is_the_series_the_route_answers():
     figures = mini_figure_operations()
     request = {"company": "MINI", "source": "line_item", "name": "revenue", "period_type": "FY"}
-    from_tool = await call(build_server(operations_with(figures=figures)), "resolve_figure", request)
+    from_tool = await call(tool_server(operations_with(figures=figures)), "resolve_figure", request)
     from_route = TestClient(build_app(operations_with(figures=figures), allowed_hosts=("testserver",))
                             ).post("/api/figures/resolve", json=request).json()
     assert from_tool == from_route
@@ -664,7 +664,7 @@ async def test_a_figure_resolved_through_the_tool_is_the_series_the_route_answer
 
 @pytest.mark.anyio
 async def test_an_unknown_figure_is_a_plain_error_through_the_tool():
-    server = build_server(operations_with(figures=mini_figure_operations()))
+    server = tool_server(operations_with(figures=mini_figure_operations()))
     async with Client(server) as client:
         result = await client.call_tool("resolve_figure", {
             "company": "MINI", "source": "line_item", "name": "revenu", "period_type": "FY"})

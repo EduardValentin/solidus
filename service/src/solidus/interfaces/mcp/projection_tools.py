@@ -5,6 +5,7 @@ from pydantic import Field, WithJsonSchema
 
 from solidus.interfaces.mcp.answers import answer, Result
 from solidus.interfaces.mcp.registration import tool_registration
+from solidus.interfaces.mcp.run_scope import READS, RunGate, writes
 from solidus.interfaces.wire.facade import descriptions
 from solidus.projections.ports.facade import DEFAULT_PROJECTIONS, ProjectionOperations
 
@@ -13,10 +14,10 @@ Entries = Annotated[Any, WithJsonSchema(descriptions.PROJECTION_ENTRIES_SCHEMA),
                     Field(description=descriptions.PROJECTION_ENTRIES)]
 
 
-def register(server: MCPServer, operations: ProjectionOperations) -> None:
-    described = tool_registration(server)
+def register(server: MCPServer, operations: ProjectionOperations, gate: RunGate) -> None:
+    described = tool_registration(server, gate)
 
-    @described(descriptions.SAVE_PROJECTION_TREE)
+    @described(descriptions.SAVE_PROJECTION_TREE, scope=writes("company"))
     def save_projection_tree(
         company: Company,
         nodes: Annotated[Any, WithJsonSchema(descriptions.PROJECTION_NODES_SCHEMA),
@@ -29,7 +30,7 @@ def register(server: MCPServer, operations: ProjectionOperations) -> None:
         return answer("save_projection_tree", lambda: operations.save_projection_tree(
             company=company, nodes=nodes, base_fiscal_year=base_fiscal_year, values=values))
 
-    @described(descriptions.SET_PROJECTION_VALUES)
+    @described(descriptions.SET_PROJECTION_VALUES, scope=writes("company"))
     def set_projection_values(
         company: Company,
         case: Annotated[str, Field(description=descriptions.CHANGED_CASE)],
@@ -38,19 +39,19 @@ def register(server: MCPServer, operations: ProjectionOperations) -> None:
         return answer("set_projection_values", lambda: operations.set_projection_values(
             company=company, case=case, values=values))
 
-    @described(descriptions.SETTLE_PROJECTION)
+    @described(descriptions.SETTLE_PROJECTION, scope=writes("company"))
     def settle_projection(company: Company) -> Result:
         return answer("settle_projection", lambda: operations.settle_projection(company=company))
 
-    @described(descriptions.READ_PROJECTION)
+    @described(descriptions.READ_PROJECTION, scope=READS)
     def read_projection(company: Company) -> Result:
         return answer("read_projection", lambda: operations.read_projection(company=company))
 
-    @described(descriptions.READ_PROJECTION_TRACKING)
+    @described(descriptions.READ_PROJECTION_TRACKING, scope=READS)
     def read_projection_tracking(company: Company) -> Result:
         return answer("read_projection_tracking", lambda: operations.read_projection_tracking(company=company))
 
-    @described(descriptions.LIST_PROJECTIONS)
+    @described(descriptions.LIST_PROJECTIONS, scope=READS)
     def list_projections(
         query: Annotated[str | None, Field(description=descriptions.PROJECTION_QUERY)] = None,
         case: Annotated[str | None, Field(description=descriptions.FILTER_CASE)] = None,

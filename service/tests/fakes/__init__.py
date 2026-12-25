@@ -22,6 +22,7 @@ from fakes.sources import (
     FakeWebSource,
     edit_recent_filings,
 )
+from fakes.tool_server import RecordingRunScope, tool_endpoint, tool_server
 
 __all__ = [
     "Call",
@@ -40,10 +41,13 @@ __all__ = [
     "InMemoryStore",
     "InMemoryWorkspaceFiles",
     "RecordingOperations",
+    "RecordingRunScope",
     "Say",
     "Spend",
     "WaitForCancel",
     "edit_recent_filings",
     "operations_with",
     "seeded_panels",
+    "tool_endpoint",
+    "tool_server",
 ]

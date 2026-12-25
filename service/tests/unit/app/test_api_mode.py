@@ -2,7 +2,7 @@ import logging
 
 import pytest
 
-from fakes import operations_with
+from fakes import operations_with, RecordingRunScope
 from solidus.app.__main__ import main
 
 
@@ -46,6 +46,7 @@ def test_the_api_mode_migrates_before_it_serves(monkeypatch, caplog):
         return ["0001_first.sql", "0002_second.sql"]
 
     monkeypatch.setattr("solidus.app.__main__.build_operations", operations_with)
+    monkeypatch.setattr("solidus.app.__main__.build_run_scope", RecordingRunScope)
     monkeypatch.setattr("solidus.app.__main__.migrate_database", migrate_database)
     monkeypatch.setattr("uvicorn.run", lambda app, **options: steps.append("served"))
     with caplog.at_level(logging.INFO):
@@ -60,6 +61,7 @@ def test_a_failed_migration_serves_nothing(monkeypatch):
         raise RuntimeError("the migration failed")
 
     monkeypatch.setattr("solidus.app.__main__.build_operations", operations_with)
+    monkeypatch.setattr("solidus.app.__main__.build_run_scope", RecordingRunScope)
     monkeypatch.setattr("solidus.app.__main__.migrate_database", migrate_database)
     with pytest.raises(RuntimeError, match="the migration failed"):
         main(["api"])

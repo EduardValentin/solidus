@@ -6,29 +6,30 @@ from pydantic import Field, WithJsonSchema
 from solidus.interfaces.wire.facade import descriptions
 from solidus.interfaces.mcp.answers import answer, Result
 from solidus.interfaces.mcp.registration import tool_registration
+from solidus.interfaces.mcp.run_scope import READS, RunGate, writes
 from solidus.collection.ports.facade import CollectionOperations, DEFAULT_ROWS
 
 Company = Annotated[str, Field(description=descriptions.COMPANY)]
 FiscalYear = Annotated[int, Field(description=descriptions.FISCAL_YEAR)]
 
 
-def register(server: MCPServer, operations: CollectionOperations) -> None:
-    described = tool_registration(server)
+def register(server: MCPServer, operations: CollectionOperations, gate: RunGate) -> None:
+    described = tool_registration(server, gate)
 
-    @described(descriptions.COLLECT_COMPANY)
+    @described(descriptions.COLLECT_COMPANY, scope=writes("ticker"))
     def collect_company(ticker: Company) -> Result:
         return answer("collect_company", lambda: operations.collect_company(
             ticker=ticker))
 
-    @described(descriptions.COLLECT_DOCUMENTS)
+    @described(descriptions.COLLECT_DOCUMENTS, scope=writes("ticker"))
     def collect_documents(ticker: Company) -> Result:
         return answer("collect_documents", lambda: operations.collect_documents(ticker=ticker))
 
-    @described(descriptions.COLLECT_PRICE)
+    @described(descriptions.COLLECT_PRICE, scope=writes("ticker"))
     def collect_price(ticker: Company) -> Result:
         return answer("collect_price", lambda: operations.collect_price(ticker=ticker))
 
-    @described(descriptions.READ_STATEMENT_AS_FILED)
+    @described(descriptions.READ_STATEMENT_AS_FILED, scope=READS)
     def read_statement_as_filed(
         ticker: Company,
         statement: Annotated[str, Field(description=descriptions.STATEMENT)],
@@ -37,7 +38,7 @@ def register(server: MCPServer, operations: CollectionOperations) -> None:
         return answer("read_statement_as_filed", lambda: {"rows": operations.read_statement_as_filed(
             ticker=ticker, statement=statement, fiscal_year=fiscal_year)})
 
-    @described(descriptions.PROPOSE_MAPPING)
+    @described(descriptions.PROPOSE_MAPPING, scope=writes("ticker"))
     def propose_mapping(
         ticker: Company,
         line_item: Annotated[str, Field(description=descriptions.LINE_ITEM)],
@@ -49,7 +50,7 @@ def register(server: MCPServer, operations: CollectionOperations) -> None:
             ticker=ticker, line_item=line_item, expression=expression,
             fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to))
 
-    @described(descriptions.DECLARE_NOT_REPORTED)
+    @described(descriptions.DECLARE_NOT_REPORTED, scope=writes("ticker"))
     def declare_not_reported(
         ticker: Company,
         line_item: Annotated[str, Field(description=descriptions.DECLARED_LINE_ITEM)],
@@ -60,14 +61,14 @@ def register(server: MCPServer, operations: CollectionOperations) -> None:
             ticker=ticker, line_item=line_item,
             fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to))
 
-    @described(descriptions.DECLARE_NO_BREAKDOWN)
+    @described(descriptions.DECLARE_NO_BREAKDOWN, scope=writes("ticker"))
     def declare_no_breakdown(
         ticker: Company,
         name: Annotated[str, Field(description=descriptions.DECLARED_BREAKDOWN_NAME)],
     ) -> Result:
         return answer("declare_no_breakdown", lambda: operations.declare_no_breakdown(ticker=ticker, name=name))
 
-    @described(descriptions.RECORD_TEXT_FIGURE)
+    @described(descriptions.RECORD_TEXT_FIGURE, scope=writes("ticker"))
     def record_text_figure(
         ticker: Company,
         name: Annotated[str, Field(description=descriptions.FIGURE_NAME)],
@@ -84,7 +85,7 @@ def register(server: MCPServer, operations: CollectionOperations) -> None:
             number_as_written=number_as_written, scale=scale, unit=unit, document=document, passage=passage,
             scale_passage=scale_passage))
 
-    @described(descriptions.READ_DATA)
+    @described(descriptions.READ_DATA, scope=READS)
     def read_data(
         table: Annotated[str, Field(description=descriptions.TABLE)],
         ticker: Annotated[str | None, Field(description=descriptions.TICKER_FILTER)] = None,
@@ -95,7 +96,7 @@ def register(server: MCPServer, operations: CollectionOperations) -> None:
         return answer("read_data", lambda: operations.read_data(
             table=table, ticker=ticker, filters=filters, limit=limit, offset=offset))
 
-    @described(descriptions.PROPOSE_BREAKDOWN)
+    @described(descriptions.PROPOSE_BREAKDOWN, scope=writes("ticker"))
     def propose_breakdown(
         ticker: Company,
         name: Annotated[str, Field(description=descriptions.BREAKDOWN_NAME)],
@@ -108,7 +109,7 @@ def register(server: MCPServer, operations: CollectionOperations) -> None:
             ticker=ticker, name=name, members=members,
             fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to))
 
-    @described(descriptions.COMPUTE_PROJECTIONS)
+    @described(descriptions.COMPUTE_PROJECTIONS, scope=writes("company"))
     def compute_projections(
         company: Company,
         case: Annotated[str, Field(description=descriptions.PROJECTION_CASE)],
@@ -119,11 +120,11 @@ def register(server: MCPServer, operations: CollectionOperations) -> None:
         return answer("compute_projections", lambda: operations.compute_projections(
             company=company, case=case, stage=stage, assumptions=assumptions))
 
-    @described(descriptions.READ_TABLE)
+    @described(descriptions.READ_TABLE, scope=READS)
     def read_table(company: Company, table: Annotated[str, Field(description=descriptions.REPORT_TABLE)]) -> Result:
         return answer("read_table", lambda: operations.read_table(company=company, table=table))
 
-    @described(descriptions.SAVE_WEB_DOCUMENT)
+    @described(descriptions.SAVE_WEB_DOCUMENT, scope=writes("ticker"))
     def save_web_document(
         ticker: Company,
         url: Annotated[str, Field(description=descriptions.WEB_ADDRESS)],
