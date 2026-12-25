@@ -8,7 +8,15 @@ from solidus.collection.ports.facade import (
     STATEMENT_TABLES,
     UNITS,
 )
-from solidus.kernel.facade import ASSUMPTION_NAMES, BREAKDOWN_NAMES, PROJECTION_CASE_TABLE, QUARTER_TABLE, TABLE_NAMES
+from solidus.kernel.facade import (
+    ASSUMPTION_NAMES,
+    BREAKDOWN_NAMES,
+    NODE_UNITS,
+    PROJECTION_CASE_TABLE,
+    QUARTER_TABLE,
+    REQUIRED_NODES,
+    TABLE_NAMES,
+)
 
 INSTRUCTIONS = (
     "Collects US-listed companies' SEC filings, prices and documents into one database that holds every company. "
@@ -360,9 +368,74 @@ RESOLVE_FIGURE = (
     "value and status. Values are the stored numbers, not scaled. A company, source or name that does not exist is "
     "refused with a sentence that says which.")
 FIGURE_SOURCE = (
-    "Where the figure comes from: line_item, metric, breakdown or text_figure.")
+    "Where the figure comes from: line_item, metric, breakdown, text_figure or projection.")
 FIGURE_NAME = (
     "The figure's name, as list_figures shows it. A breakdown member is written <breakdown>/<member>, such as "
-    "segments/North America.")
+    "segments/North America. A projection figure is written <case>/<figure>, such as base/revenue.")
 FIGURE_PERIOD_TYPE = (
     "The kind of period the figure covers: FY for a fiscal year, Q for a quarter, TTM for the trailing twelve months.")
+SAVE_PROJECTION_TREE = (
+    "Stores a company's projection tree, with values for its cases.\n"
+    "The tree replaces the stored one and every valued case is recalculated. Returns the projection as "
+    "read_projection does. A refused call stores nothing and lists every reason.")
+SET_PROJECTION_VALUES = (
+    "Changes values of one projection case and recalculates every valued case.\n"
+    "A case's first call gives five years of every assumption; later calls may give one entry. Returns the "
+    "projection as read_projection does. A refused call stores nothing and lists every reason.")
+SETTLE_PROJECTION = (
+    "Marks a company's projection as settled by the owner.\n"
+    "Every case, bull, base and bear, needs values. Returns the projection as read_projection does.")
+READ_PROJECTION = (
+    "Shows a company's projection: its tree, its three cases and its state.\n"
+    "Returns the base year, price, nodes, each case's values, five years, share price, yearly return and "
+    "dividends, and warnings.")
+PROJECTION_NODES = (
+    f"The nodes of the tree, at most 60. It needs {', '.join(REQUIRED_NODES)}. A node with a formula over other "
+    f"nodes is computed; one without is an assumption. Units: {', '.join(NODE_UNITS)}."
+)
+BASE_FISCAL_YEAR = (
+    "The fiscal year the projection starts from; null keeps the stored one, or takes the latest year with "
+    "annual revenue."
+)
+PROJECTION_CASE_VALUES = (
+    f"Values for each case to set, keyed by {', '.join(PROJECTION_CASES)}; null keeps the stored values."
+)
+PROJECTION_ENTRIES = "The values to set, one entry for each assumption and fiscal year."
+CHANGED_CASE = f"The case to change: one of {', '.join(PROJECTION_CASES)}."
+_TEXT = {"type": "string"}
+PROJECTION_NODES_SCHEMA = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "name": {**_TEXT, "description": "Lower case letters, digits and underscores, such as revenue."},
+            "label": _TEXT,
+            "unit": {**_TEXT, "description": f"One of {', '.join(NODE_UNITS)}."},
+            "formula": {**_TEXT, "description": "Arithmetic over node names, with prior(name) for the year before."},
+            "reported": {
+                "type": "object",
+                "description": "The stored figure this node is tracked against, by its address.",
+                "properties": {"source": _TEXT, "name": _TEXT, "period_type": _TEXT},
+                "required": ["source", "name", "period_type"],
+            },
+            "better": {**_TEXT, "description": "higher or lower."},
+            "base_value": {"type": "number", "description": "The base year's value when no reported figure gives one."},
+        },
+        "required": ["name", "label", "unit"],
+    },
+}
+PROJECTION_ENTRIES_SCHEMA = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {"node": _TEXT, "fiscal_year": {"type": "integer"}, "value": {"type": "number"}},
+        "required": ["node", "fiscal_year", "value"],
+    },
+}
+PROJECTION_CASE_VALUES_SCHEMA = {
+    "anyOf": [
+        {"type": "object", "properties": {case: PROJECTION_ENTRIES_SCHEMA for case in PROJECTION_CASES},
+         "additionalProperties": False},
+        {"type": "null"},
+    ],
+}

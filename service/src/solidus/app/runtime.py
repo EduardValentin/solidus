@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -12,7 +12,7 @@ from solidus.sources.sec.fetch.facade import HttpSecSource, RawCache, SecHttp
 from solidus.sources.sec.parse.facade import SecParser
 from solidus.sources.web.facade import HttpWebSource
 from solidus.storage.files.facade import DiskWorkspaceFiles
-from solidus.storage.postgres.facade import connect, migrate, PooledConnections, PostgresJobQueue, PostgresStorage
+from solidus.storage.postgres.facade import connect, migrate, PooledConnections, PostgresJobQueue, PostgresProjectionStore, PostgresStorage
 from solidus.collection.usecases.facade import ContextOperations, load_company, ServiceContext
 from solidus.collection.ports.facade import CollectionOperations, Store
 from solidus.companies.ports.facade import CompanyOperations
@@ -21,6 +21,8 @@ from solidus.figure_addresses.ports.facade import FigureOperations
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
 from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import COLLECTION_KINDS
+from solidus.projections.ports.facade import ProjectionOperations, ProjectionStore
+from solidus.projections.usecases.facade import ProjectionFigureSource, ProjectionService, ProjectionSigns
 
 
 def build_context() -> ServiceContext:
@@ -46,16 +48,26 @@ class ServiceOperations:
     collection: CollectionOperations
     companies: CompanyOperations
     figures: FigureOperations
+    projections: ProjectionOperations
 
 
 def build_operations() -> ServiceOperations:
     context = build_context()
+    projections = PostgresProjectionStore(PooledConnections(config.database_url()))
     return ServiceOperations(
         ContextOperations(context),
         CompanyService(CompanyPorts(sec=context.sec, parser=context.parser, storage=context.storage,
-                                    jobs=build_job_queue(), signs=(), now=context.now)),
-        FigureService(context.storage, store_figure_sources),
+                                    jobs=build_job_queue(), signs=(ProjectionSigns(projections),), now=context.now)),
+        FigureService(context.storage, lambda reader: (*store_figure_sources(reader),
+                                                       ProjectionFigureSource(projections))),
+        build_projection_service(projections, context.now),
     )
+
+
+def build_projection_service(store: ProjectionStore, now: Callable[[], datetime]) -> ProjectionService:
+    # Its own pool: a writer holds the lock's connection while it reads figures, so sharing one could run dry.
+    storage = PostgresStorage(PooledConnections(config.database_url()))
+    return ProjectionService(store, storage, FigureService(storage, store_figure_sources), now)
 
 
 def build_job_queue() -> PostgresJobQueue:

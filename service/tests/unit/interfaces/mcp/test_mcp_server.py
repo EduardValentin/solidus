@@ -28,7 +28,9 @@ from solidus.collection.ports.sources import SecUnavailable, WebPage
 from solidus.companies.ports.facade import LoadRefused, NotFound
 from solidus.figure_addresses.ports.facade import UnknownFigure
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
-from solidus.kernel.facade import BreakdownFigure, Company, LineItemValue
+from solidus.kernel.facade import BreakdownFigure, Company, LineItemValue, ProjectionRefused
+from solidus.projections.ports.facade import NoProjection
+from solidus.projections.usecases.facade import ProjectionService
 from solidus.collection.ports.company_store import READABLE_TABLES
 from solidus.collection.usecases.report_tables import read_table
 from solidus.app.runtime import build_context, build_operations
@@ -39,7 +41,8 @@ TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statemen
          "propose_mapping", "declare_not_reported", "record_text_figure", "read_data",
          "propose_breakdown", "read_table", "save_web_document", "compute_projections",
          "list_companies", "search_companies", "request_load", "request_refresh", "open_company",
-         "set_favourite", "add_peer", "remove_peer", "job", "list_figures", "resolve_figure"}
+         "set_favourite", "add_peer", "remove_peer", "job", "list_figures", "resolve_figure",
+         "save_projection_tree", "set_projection_values", "settle_projection", "read_projection"}
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
 ASSUMPTIONS = {name: 5 for name in ASSUMPTION_NAMES}
@@ -70,9 +73,9 @@ async def call(server, name, arguments):
 
 
 @pytest.mark.anyio
-async def test_the_server_offers_twenty_three_tools(mini_context):
+async def test_the_server_offers_twenty_seven_tools(mini_context):
     names = await tool_names(build_server(operations_with(collection=ContextOperations(mini_context))))
-    assert names == TOOLS and len(names) == 23
+    assert names == TOOLS and len(names) == 27
 
 
 @pytest.mark.anyio
@@ -307,6 +310,7 @@ def test_build_operations_wires_every_area(monkeypatch, tmp_path):
     assert isinstance(operations.collection, ContextOperations)
     assert isinstance(operations.companies, CompanyService)
     assert isinstance(operations.figures, FigureService)
+    assert isinstance(operations.projections, ProjectionService)
 
 
 def test_build_context_wires_the_real_adapters_from_the_environment(monkeypatch, tmp_path):
@@ -377,6 +381,8 @@ STUB_FIGURE = {"name": "revenue", "period": "FY2025", "number_as_written": "1,00
                "unit": "USD", "document": DOCUMENT, "passage": PASSAGE}
 STUB_RESOLVE = {"company": "MINI", "source": "breakdown", "name": "segments/Europe, Middle East and Africa",
                 "period_type": "FY"}
+STUB_NODES = [{"name": "revenue", "label": "Revenue", "unit": "USD"}]
+STUB_ENTRIES = [{"node": "revenue", "fiscal_year": 2027, "value": 1.0}]
 STUB_TOOLS = [
     ("collect_company", STUB_COMPANY, STUB_COMPANY),
     ("collect_documents", STUB_COMPANY, STUB_COMPANY),
@@ -416,6 +422,12 @@ STUB_TOOLS = [
     ("job", {"job_id": 7}, {"job_id": 7}),
     ("list_figures", STUB_COMPANY, STUB_COMPANY),
     ("resolve_figure", STUB_RESOLVE, STUB_RESOLVE),
+    ("save_projection_tree", {"company": "MINI", "nodes": STUB_NODES},
+     {"company": "MINI", "nodes": STUB_NODES, "base_fiscal_year": None, "values": None}),
+    ("set_projection_values", {"company": "MINI", "case": "base", "values": STUB_ENTRIES},
+     {"company": "MINI", "case": "base", "values": STUB_ENTRIES}),
+    ("settle_projection", {"company": "MINI"}, {"company": "MINI"}),
+    ("read_projection", {"company": "MINI"}, {"company": "MINI"}),
 ]
 
 
@@ -425,7 +437,8 @@ def operations():
 
 
 async def call_raw(operations, name, arguments):
-    async with Client(build_server(operations_with(collection=operations, companies=operations, figures=operations))) as client:
+    async with Client(build_server(operations_with(collection=operations, companies=operations, figures=operations,
+                                            projections=operations))) as client:
         return (await client.call_tool(name, arguments)).structured_content
 
 
@@ -477,6 +490,8 @@ async def test_the_answer_of_an_operation_is_the_tool_result(operations):
     (LoadRefused("TSM files no US GAAP annual report"), {"error": "TSM files no US GAAP annual report"}),
     (SecUnavailable(503, "https://data.sec.gov/x"), {"error": str(SecUnavailable(503, "https://data.sec.gov/x"))}),
     (RuntimeError("disk on fire"), {"error": "internal error: RuntimeError: disk on fire"}),
+    (NoProjection("MINI has no projection"), {"error": "MINI has no projection"}),
+    (ProjectionRefused(["one", "two"]), {"error": "one; two", "reasons": ["one", "two"]}),
 ])
 @pytest.mark.parametrize("tool, arguments, passed", STUB_TOOLS)
 async def test_every_error_class_has_its_answer(operations, tool, arguments, passed, error, answer):
@@ -491,6 +506,14 @@ async def test_the_lock_is_held_during_every_operation(operations, tool, argumen
     operations.while_running = lambda name: held.append((name, output_lock.locked()))
     await call_raw(operations, tool, arguments)
     assert held == [(tool, True)]
+
+
+@pytest.mark.anyio
+async def test_a_refused_projection_returns_every_reason(operations):
+    operations.failure = ProjectionRefused(["no price", "no revenue"])
+
+    assert await call_raw(operations, "read_projection", {"company": "MINI"}) == {
+        "error": "no price; no revenue", "reasons": ["no price", "no revenue"]}
 
 
 @pytest.mark.anyio
