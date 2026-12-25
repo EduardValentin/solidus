@@ -38,7 +38,10 @@ def test_a_panel_answers_with_its_figures(storage):
              "points": [{"value": None, "status": "unmapped", "text": "—"},
                         {"value": None, "status": "not_reported", "text": "not reported"}]},
         ],
-        "table": None, "unavailable": None,
+        "headline": {"label": "Revenue", "unit": "USD", "period": "FY2026", "value": 1_000e6,
+                     "previous_period": "FY2025", "previous": 900e6, "change_pct": pytest.approx(100 / 9),
+                     "history": [900e6, 1_000e6]},
+        "members": None, "table": None, "unavailable": None,
     }
 
 
@@ -83,9 +86,9 @@ def test_every_member_of_a_breakdown_becomes_a_series(storage):
         *members("regions", {"World": {2026: 100.0}})])
     every_member = {"key": "by_segment", "figure": {"source": "breakdown", "name": "segments/*"}}
 
-    plain = data_of(storage, panel("bar", every_member))
-    shares = data_of(storage, panel("bar", every_member | {"transform": "share_of_total"}))
-    quarters = data_of(storage, panel("bar", every_member), period_type="Q")
+    plain = data_of(storage, panel("line", every_member))
+    shares = data_of(storage, panel("line", every_member | {"transform": "share_of_total"}))
+    quarters = data_of(storage, panel("line", every_member), period_type="Q")
 
     assert [(each["key"], each["label"], each["figure"]["name"], values_of(each)) for each in plain["series"]] == [
         ("by_segment/Europe", "Europe", "segments/Europe", [40.0, 25.0]),
@@ -95,6 +98,62 @@ def test_every_member_of_a_breakdown_becomes_a_series(storage):
         ("percent", [40.0, 25.0]), ("percent", [60.0, 75.0])]
     assert [each["missing"] for each in quarters["series"]] == [
         "MINI has no breakdown figure named segments/* with period type Q"]
+
+
+BY_SEGMENT = {"key": "segments", "figure": {"source": "breakdown", "name": "segments/*"}}
+SEGMENT_TABLE = {"name": "revenue_by_segment", "title": "Revenue by segment", "columns": ["", "FY2026"], "rows": [],
+                 "notes": []}
+
+
+def test_a_breakdown_answers_its_members_and_its_table(storage):
+    store(storage, breakdowns=[
+        *members("segments", {"North America": {2025: 60e6, 2026: 75e6}, "Europe": {2025: 40e6, 2026: 25e6},
+                              "Closed": {2025: 5e6, 2026: None}}, growth={"North America": 25.0, "Europe": -37.5}),
+        *members("regions", {"World": {2026: 100e6}})])
+    asked = []
+
+    def table_data(company: str, spec: str) -> dict:
+        asked.append((company, spec))
+        return SEGMENT_TABLE
+
+    answer = data_of(storage, panel("bar", BY_SEGMENT, stacked=True), table_data=table_data)
+
+    assert answer["members"] == [
+        {"label": "North America", "text": "75", "growth_pct": 25.0},
+        {"label": "Europe", "text": "25", "growth_pct": -37.5},
+        {"label": "Closed", "text": "—", "growth_pct": None},
+    ]
+    assert (answer["table"], asked) == (SEGMENT_TABLE, [("MINI", "revenue_by_segment")])
+    assert len(answer["series"]) == 3
+
+
+def test_the_members_are_of_the_latest_year_with_an_amount(storage):
+    store(storage, breakdowns=members("segments", {"Europe": {2024: 30e6, 2025: 40e6, 2026: None}}))
+
+    answer = data_of(storage, panel("bar", BY_SEGMENT), table_data=lambda company, spec: SEGMENT_TABLE)
+
+    assert answer["members"] == [{"label": "Europe", "text": "40", "growth_pct": None}]
+
+
+def test_a_breakdown_with_no_figures_of_the_period_has_no_members_and_no_table(storage):
+    store(storage, breakdowns=members("segments", {"Europe": {2026: 40e6}}))
+
+    answer = data_of(storage, panel("bar", BY_SEGMENT), period_type="Q")
+
+    assert (answer["headline"], answer["members"], answer["table"]) == (None, None, None)
+    assert answer["unavailable"] == "not available for this company"
+
+
+def test_a_breakdown_keeps_its_chart_when_its_table_cannot_be_built(storage):
+    store(storage, breakdowns=members("segments", {"Europe": {2026: 40e6}}))
+
+    def refuse(company: str, spec: str) -> dict:
+        raise ValueError("no breakdown named segments is stored")
+
+    answer = data_of(storage, panel("bar", BY_SEGMENT), table_data=refuse)
+
+    assert (answer["table"], answer["unavailable"]) == (None, None)
+    assert len(answer["series"]) == len(answer["members"]) == 1
 
 
 def test_a_pinned_series_ignores_the_period_asked_for(storage):
@@ -168,7 +227,7 @@ def test_a_panel_with_no_series_left_is_not_available_for_this_company(storage):
     answer = data_of(storage, panel("line", series(), series("roic_pct", "metric")))
 
     assert answer["unavailable"] == "not available for this company"
-    assert answer["periods"] == []
+    assert (answer["periods"], answer["headline"], answer["members"]) == ([], None, None)
     assert [each["points"] for each in answer["series"]] == [[], []]
 
 
@@ -177,6 +236,7 @@ def test_a_broken_panel_answers_with_its_reason(storage):
 
     assert answer["unavailable"].startswith("pie is not a panel type; use one of ")
     assert (answer["type"], answer["series"], answer["table"]) == ("pie", [], None)
+    assert (answer["headline"], answer["members"]) == (None, None)
 
 
 def test_an_unknown_period_type_is_refused(storage):
@@ -200,6 +260,7 @@ def test_a_table_that_cannot_be_built_says_why(storage):
     answer = data_of(storage, panel("built_table", table="revenue_by_segment"), table_data=refuse)
 
     assert (answer["table"], answer["unavailable"]) == (None, "no breakdown named segments is stored")
+    assert (answer["headline"], answer["members"]) == (None, None)
 
 
 def test_the_latest_quarter_is_resolved_when_data_is_asked_for(storage):
@@ -209,7 +270,7 @@ def test_the_latest_quarter_is_resolved_when_data_is_asked_for(storage):
 
     def table_data(company: str, spec: str) -> dict:
         asked.append((company, spec))
-        return {"name": "quarter_results"}
+        return {"name": "quarter_results", "columns": [""], "rows": []}
 
     assert data_of(storage, latest, table_data=table_data)["unavailable"] == "MINI has no stored quarter"
     store(storage, annual("revenue", {2027: 1.0}), quarterly("revenue", {(2025, 4): 1.0, (2026, 1): 1.0}))

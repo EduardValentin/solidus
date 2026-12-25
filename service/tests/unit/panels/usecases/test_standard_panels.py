@@ -89,3 +89,7 @@ def test_every_standard_panel_resolves_for_nike(context_nike):
             if answer["unavailable"] or any(series["missing"] for series in answer["series"])
             ] == ["revenue_by_region"]
     assert all(answer["table"] or answer["series"] for answer in answers.values())
+    assert [key for key, answer in answers.items() if answer["type"] == "built_table" and answer["headline"] is None
+            ] == ["compound_growth", "peer_growth", "peer_margins", "peer_returns", "insider_transactions"]
+    assert {key: answers[key]["table"]["name"] for key in answers if answers[key]["members"]} == {
+        key: key for key in ("revenue_by_segment", "revenue_by_product", "revenue_by_channel")}

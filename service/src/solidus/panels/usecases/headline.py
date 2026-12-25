@@ -1,0 +1,88 @@
+import math
+from collections.abc import Mapping, Sequence
+from datetime import datetime, timedelta
+
+from solidus.figures.facade import yoy_growth
+from solidus.kernel.facade import BreakdownFigure, written_period
+from solidus.panels.ports.facade import SeriesSpec
+from solidus.panels.usecases.panel_rules import ASSUMPTION_ACTUAL, BAR_LINE
+from solidus.panels.usecases.periods import Period, period_label, time_order, year_before
+from solidus.reports.tables.facade import figure_text
+
+PERIODS_OF_HISTORY = 5
+DAYS_A_52_OR_53_WEEK_YEAR_MAY_RUN_OVER = timedelta(days=7)
+
+
+def leads(panel_type: str, spec: SeriesSpec) -> bool:
+    if panel_type == BAR_LINE:
+        return spec.axis == "bar"
+    if panel_type == ASSUMPTION_ACTUAL:
+        return spec.role == "actual"
+    return True
+
+
+def headline_of(label: str, unit: str | None, values: Mapping[Period, float | None],
+                headings: Mapping[Period, str] | None = None) -> dict | None:
+    periods = sorted(values, key=time_order)
+    latest = next((period for period in reversed(periods) if values[period] is not None), None)
+    if latest is None:
+        return None
+    earlier = year_before(latest)
+    previous = values.get(earlier)
+
+    def named(period: Period) -> str:
+        return period_label(period) if headings is None else headings[period]
+
+    return {
+        "label": label,
+        "unit": unit,
+        "period": named(latest),
+        "value": values[latest],
+        "previous_period": None if previous is None else named(earlier),
+        "previous": previous,
+        "change_pct": None if unit == "percent" else _change_pct(values[latest], previous),
+        "history": [values[period] for period in periods[-PERIODS_OF_HISTORY:]],
+    }
+
+
+def _change_pct(value: float, previous: float | None) -> float | None:
+    [change] = yoy_growth([value], [previous])
+    return change if change is not None and math.isfinite(change) else None
+
+
+def breakdown_summary(figures: Sequence[BreakdownFigure]) -> dict:
+    years = [figure.fiscal_year for figure in figures if figure.value is not None]
+    if not years:
+        return {"headline": None, "members": None}
+    latest = sorted((figure for figure in figures if figure.fiscal_year == max(years)), key=lambda each: each.position)
+    largest = max((figure for figure in latest if figure.value is not None), key=lambda each: each.value).member
+    shares = {(figure.fiscal_year, None): figure.share_pct for figure in figures if figure.member == largest}
+    return {
+        "headline": headline_of(largest, "percent", shares),
+        "members": [{"label": figure.member, "text": figure_text(figure.value, "USD"), "growth_pct": figure.growth_pct}
+                    for figure in latest],
+    }
+
+
+def table_headline(table: Mapping) -> dict | None:
+    headings = [heading.partition(", ended ")[0] for heading in table["columns"][1:]]
+    periods = [_period_of(heading) for heading in headings]
+    if None in periods or len(set(periods)) < len(periods):
+        return None
+    for row in table["rows"]:
+        name, *cells = row["cells"]
+        unit = next((cell["unit"] for cell in cells if cell["value"] is not None), None)
+        if unit is not None:
+            values = {period: cell["value"] for period, cell in zip(periods, cells, strict=True)}
+            return headline_of(name["text"].strip(), unit, values, dict(zip(periods, headings)))
+    return None
+
+
+def _period_of(heading: str) -> Period | None:
+    if written := written_period(heading):
+        return written.fiscal_year, written.fiscal_quarter
+    try:
+        end = datetime.strptime(heading.removeprefix("Year ended "), "%d %b %Y")
+    except ValueError:
+        return None
+    return (end - DAYS_A_52_OR_53_WEEK_YEAR_MAY_RUN_OVER).year, None

@@ -135,6 +135,23 @@ class Table(BaseModel):
     notes: list[str]
 
 
+class Headline(BaseModel):
+    label: str
+    unit: str | None
+    period: str
+    value: float
+    previous_period: str | None
+    previous: float | None
+    change_pct: float | None
+    history: list[float | None]
+
+
+class Member(BaseModel):
+    label: str
+    text: str
+    growth_pct: float | None
+
+
 class PanelDataAnswer(BaseModel):
     panel_id: int
     company: str
@@ -145,6 +162,8 @@ class PanelDataAnswer(BaseModel):
     periods: list[Period]
     more_periods: int
     series: list[SeriesData]
+    headline: Headline | None
+    members: list[Member] | None
     table: Table | None
     unavailable: str | None
 

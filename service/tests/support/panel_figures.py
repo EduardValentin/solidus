@@ -1,6 +1,7 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import closing
 from datetime import date
+from types import MappingProxyType
 
 from fakes import InMemoryStorage
 from solidus.figure_addresses.usecases.facade import store_figure_sources
@@ -39,8 +40,11 @@ def quarterly(name: str, values: dict[Quarter, float]) -> list[LineItemValue]:
             for (year, quarter), value in values.items()]
 
 
-def members(breakdown: str, values: dict[str, dict[int, float]]) -> list[BreakdownFigure]:
-    return [BreakdownFigure(breakdown, name, position, year, date(year, 12, 31), value, None, None)
+def members(breakdown: str, values: dict[str, dict[int, float | None]], *,
+            shares: Mapping[str, dict[int, float]] = MappingProxyType({}),
+            growth: Mapping[str, float] = MappingProxyType({})) -> list[BreakdownFigure]:
+    return [BreakdownFigure(breakdown, name, position, year, date(year, 12, 31), value,
+                            shares.get(name, {}).get(year), growth.get(name) if value is not None else None)
             for position, (name, by_year) in enumerate(values.items()) for year, value in by_year.items()]
 
 
