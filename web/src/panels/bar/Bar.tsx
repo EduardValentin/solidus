@@ -10,7 +10,7 @@ import { CellTable } from '../frame/CellTable.tsx'
 import type { PanelProps } from '../registry.ts'
 import { Members } from './Members.tsx'
 
-export function Bar({ data, level, stacked }: PanelProps) {
+export function Bar({ data, level, stacked, larger }: PanelProps) {
   const chart = useChart(data, (_, index) => ({ shape: 'bar', side: 'left', mark: barMark(index) }))
   const { members, table } = data
   const plot = { periods: chart.shown.periods, drawn: chart.drawn, stacked }
@@ -20,6 +20,7 @@ export function Bar({ data, level, stacked }: PanelProps) {
       data={data}
       level={level}
       chart={chart}
+      larger={larger}
       beside={level === 'trend' && members?.length ? <Members data={data} members={members} /> : undefined}
       table={
         table?.rows.length ? (

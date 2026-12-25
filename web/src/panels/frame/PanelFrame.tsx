@@ -1,19 +1,20 @@
-import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { Level, Panel, PanelData } from '../../api/panels.ts'
 import { ExplainControl, type ExplainTarget } from '../../features/explanations/ExplainControl.tsx'
 import { descriptionOf, shownPeriodType } from '../../features/explanations/shownPeriodType.ts'
 import { rangeWords } from '../chart/chartRange.ts'
+import { Button } from '../../ui/Button.tsx'
 import { DetailSlider } from './DetailSlider.tsx'
 import { periodsAt } from './levels.ts'
-import { PanelBody, type BodyProps } from './PanelBody.tsx'
+import { drawsPlot, PanelBody, type BodyProps } from './PanelBody.tsx'
 import { hasPlot } from '../registry.ts'
 import { useLevelDrag } from './useLevelDrag.ts'
 
 const HERO =
   'relative isolate border-hero-edge bg-hero before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:bg-[radial-gradient(ellipse_at_10%_0%,var(--color-glow),transparent_70%)]'
 
-type Props = BodyProps & {
+type Props = Omit<BodyProps, 'larger'> & {
   ticker: string
   onLevel: (level: Level) => void
   saveError?: string | null
@@ -28,6 +29,14 @@ export function PanelFrame({ ticker, controls, onLevel, saveError, hero = false,
   const drag = useLevelDrag(level, choose)
   const pinned = level === 'all_data' ? 'sticky bottom-0 pb-[max(var(--space-6),env(safe-area-inset-bottom))]' : ''
 
+  const [isLarger, setIsLarger] = useState(false)
+  const opener = useRef<HTMLButtonElement>(null)
+
+  function closeLarger() {
+    setIsLarger(false)
+    opener.current?.focus()
+  }
+
   const surface = hero ? HERO : 'border-border bg-panel'
 
   return (
@@ -41,13 +50,25 @@ export function PanelFrame({ ticker, controls, onLevel, saveError, hero = false,
         <h2 id={heading} className="m-0">
           {panel.title}
         </h2>
+        {drawsPlot(panel, level, data) && (
+          <Button
+            ref={opener}
+            variant="plain"
+            aria-haspopup="dialog"
+            className="px-4 text-size-note text-accent"
+            onClick={() => setIsLarger(true)}
+          >
+            <span aria-hidden="true">⤢</span>
+            Larger view
+          </Button>
+        )}
         <div className="w-full min-w-0">
           <ExplainControl label={panel.title} target={explainTarget(ticker, panel, data)} />
         </div>
         {controls}
       </div>
       <div className="flex flex-1 flex-col" {...drag}>
-        <PanelBody {...body} />
+        <PanelBody {...body} larger={isLarger ? { onClose: closeLarger } : undefined} />
       </div>
       <div
         className={`mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6 text-size-caption text-muted ${hero ? 'bg-hero' : 'bg-panel'} ${pinned}`}

@@ -9,7 +9,13 @@ import { Figure } from './figure/Figure.tsx'
 import { Line } from './line/Line.tsx'
 import { Table } from './table/Table.tsx'
 
-export type PanelProps = { data: PanelData; level: 'trend' | 'all_data'; stacked: boolean }
+export type PanelProps = {
+  data: PanelData
+  level: 'trend' | 'all_data'
+  stacked: boolean
+  /** Asks a chart to draw its larger view too. */
+  larger?: { onClose: () => void }
+}
 export type PanelComponent = (props: PanelProps) => JSX.Element
 
 const COMPONENTS: Record<string, PanelComponent> = {

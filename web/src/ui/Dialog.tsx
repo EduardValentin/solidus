@@ -29,7 +29,8 @@ export function Dialog({ open, title, onClose, closeBesideTitle, wide = false, c
     <dialog
       ref={dialog}
       aria-labelledby={titleId}
-      onClose={onClose}
+      // React passes on the close event of a dialog opened inside this one.
+      onClose={(event) => event.target === event.currentTarget && onClose()}
       className={`m-auto rounded-panel border border-border bg-panel text-text backdrop:bg-scrim ${size}`}
     >
       <div className="mb-14 flex items-center justify-between gap-12">

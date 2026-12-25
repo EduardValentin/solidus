@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react'
 
 import type { PanelData } from '../../api/panels.ts'
+import { Dialog } from '../../ui/Dialog.tsx'
 import { DataTable } from '../frame/DataTable.tsx'
 import { MissingSeries } from '../frame/MissingSeries.tsx'
 import type { PanelProps } from '../registry.ts'
@@ -14,6 +15,7 @@ import type { Chart } from './useChart.ts'
 type Props = {
   data: PanelData
   level: PanelProps['level']
+  larger: PanelProps['larger']
   chart: Chart
   beside?: ReactNode
   table?: ReactNode
@@ -21,22 +23,41 @@ type Props = {
 }
 
 /** What every chart has around it: the legend, what is not drawn, and at All data the exact values. */
-export function ChartPanel({ data, level, chart, beside, table, children }: Props) {
+export function ChartPanel({ data, level, larger, chart, beside, table, children }: Props) {
   const { legend, shown } = chart
   const allData = level === 'all_data'
+  const names = <Legend entries={legend} onToggle={chart.toggle} onShowAll={chart.showAll} />
+  const range = data.periods.length > 0 && <RangeControl periods={data.periods} chart={chart} />
 
   return (
     <>
       {legend.length > 0 && (
         <>
-          <Legend entries={legend} onToggle={chart.toggle} onShowAll={chart.showAll} />
+          {names}
           <div className={beside ? 'my-auto grid items-center gap-x-40 @min-[791px]:grid-cols-[1.55fr_1fr]' : 'my-auto'}>
             <Inspect title={data.title} chart={chart} dragsLevel className="h-plot">
               <PlotArea>{children}</PlotArea>
             </Inspect>
             {beside}
           </div>
-          {data.periods.length > 0 && <RangeControl periods={data.periods} chart={chart} />}
+          {range}
+          {larger && (
+            <Dialog open wide title={data.title} closeBesideTitle="Close" onClose={larger.onClose}>
+              <div className="flex flex-col">
+                {names}
+                <Inspect
+                  title={data.title}
+                  chart={chart}
+                  dragsLevel={false}
+                  className="h-[calc(var(--size-plot)+var(--size-number))]"
+                >
+                  <PlotArea>{children}</PlotArea>
+                </Inspect>
+                {range}
+                <NotDrawn shown={shown} />
+              </div>
+            </Dialog>
+          )}
         </>
       )}
       {!allData && <NotDrawn shown={shown} />}
