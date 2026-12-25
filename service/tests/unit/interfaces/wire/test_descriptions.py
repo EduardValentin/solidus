@@ -41,7 +41,14 @@ OPENING_SENTENCES = {
     "job": "Shows one job: its kind, company, status, progress and error.",
     "list_figures": "Lists every figure a company has, each with its address, its label and its unit, and no values.",
     "resolve_figure": "Shows one figure of a company by its address: its label, its unit and its value for each period, each with a status.",
+    "company_layout": "Shows a company's page: its layout template and every panel on it, in place.",
+    "panel_data": "Computes one panel's data for a company from stored figures.",
+    "save_panel": "Saves a panel on a company's page, replacing the company's panel with the same key.",
+    "replace_panel": "Replaces one panel, of a company or of a layout template, by its id.",
+    "remove_panel": "Removes one panel by its id.",
 }
+
+AT_MOST_60_WORDS = {"company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel"}
 
 
 def test_each_company_operation_opens_with_its_sentence_as_a_tool_and_as_a_route():
@@ -57,3 +64,12 @@ def test_each_company_operation_opens_with_its_sentence_as_a_tool_and_as_a_route
     for name, sentence in OPENING_SENTENCES.items():
         assert tools[name].split("\n", 1)[0] == sentence, name
         assert routes[name].split("\n", 1)[0] == sentence, name
+
+
+def test_new_tool_descriptions_are_at_most_60_words():
+    async def listing():
+        async with Client(build_server(operations_with())) as client:
+            return {tool.name: tool.description for tool in (await client.list_tools()).tools}
+
+    tools = asyncio.run(listing())
+    assert {name: len(tools[name].split()) for name in AT_MOST_60_WORDS if len(tools[name].split()) > 60} == {}

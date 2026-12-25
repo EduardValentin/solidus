@@ -94,14 +94,30 @@ class RecordingOperations:
     def resolve_figure(self, *, company, source, name, period_type):
         return self._call("resolve_figure", company=company, source=source, name=name, period_type=period_type)
 
+    def company_layout(self, *, ticker, limit, offset):
+        return self._call("company_layout", ticker=ticker, limit=limit, offset=offset)
+
+    def panel_data(self, *, ticker, panel_id, period_type, limit):
+        return self._call("panel_data", ticker=ticker, panel_id=panel_id, period_type=period_type, limit=limit)
+
+    def save_panel(self, *, ticker, panel):
+        return self._call("save_panel", ticker=ticker, panel=panel)
+
+    def replace_panel(self, *, ticker, panel_id, panel):
+        return self._call("replace_panel", ticker=ticker, panel_id=panel_id, panel=panel)
+
+    def remove_panel(self, *, ticker, panel_id):
+        return self._call("remove_panel", ticker=ticker, panel_id=panel_id)
+
 
 @dataclass(frozen=True)
 class FakeOperations:
     collection: RecordingOperations
     companies: RecordingOperations
     figures: RecordingOperations
+    panels: RecordingOperations
 
 
 def operations_with(**areas) -> FakeOperations:
     return FakeOperations(**{"collection": RecordingOperations(), "companies": RecordingOperations(),
-                             "figures": RecordingOperations(), **areas})
+                             "figures": RecordingOperations(), "panels": RecordingOperations(), **areas})

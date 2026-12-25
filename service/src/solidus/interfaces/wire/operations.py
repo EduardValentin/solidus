@@ -3,6 +3,7 @@ from typing import Protocol
 from solidus.collection.ports.facade import CollectionOperations
 from solidus.companies.ports.facade import CompanyOperations
 from solidus.figure_addresses.ports.facade import FigureOperations
+from solidus.panels.ports.facade import PanelOperations
 
 
 class Operations(Protocol):
@@ -14,3 +15,6 @@ class Operations(Protocol):
 
     @property
     def figures(self) -> FigureOperations: ...
+
+    @property
+    def panels(self) -> PanelOperations: ...

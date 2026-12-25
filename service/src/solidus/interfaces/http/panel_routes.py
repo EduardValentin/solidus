@@ -1,0 +1,54 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Body, Path, Query
+
+from solidus.interfaces.http.answers import answer, described, Result
+from solidus.interfaces.http.panel_models import LayoutAnswer, PanelAnswer, PanelDataAnswer, RemovedAnswer
+from solidus.interfaces.wire.facade import descriptions
+from solidus.panels.ports.facade import PanelOperations
+
+COMPANY_PATH = "/companies/{ticker}"
+
+Company = Annotated[str, Path(description=descriptions.COMPANY)]
+PanelNumber = Annotated[int, Path(alias="id", description=descriptions.PANEL_ID)]
+Panel = Annotated[dict, Body(description=descriptions.PANEL)]
+
+
+def build_router(operations: PanelOperations) -> APIRouter:
+    router = APIRouter()
+
+    @router.get(f"{COMPANY_PATH}/layout", response_model=LayoutAnswer, **described(descriptions.COMPANY_LAYOUT))
+    def company_layout(
+        ticker: Company,
+        limit: Annotated[int, Query(description=descriptions.LAYOUT_LIMIT)] = 100,
+        offset: Annotated[int, Query(description=descriptions.LAYOUT_OFFSET)] = 0,
+    ) -> Result:
+        return answer("company_layout", lambda: operations.company_layout(ticker=ticker, limit=limit, offset=offset))
+
+    @router.get(f"{COMPANY_PATH}/panels/{{id}}/data", response_model=PanelDataAnswer,
+                **described(descriptions.PANEL_DATA))
+    def panel_data(
+        ticker: Company,
+        panel_id: PanelNumber,
+        period_type: Annotated[str, Query(description=descriptions.PANEL_PERIOD_TYPE)] = "FY",
+        limit: Annotated[int, Query(description=descriptions.PANEL_PERIODS)] = 40,
+    ) -> Result:
+        return answer("panel_data", lambda: operations.panel_data(
+            ticker=ticker, panel_id=panel_id, period_type=period_type, limit=limit))
+
+    @router.post(f"{COMPANY_PATH}/panels", response_model=PanelAnswer, **described(descriptions.SAVE_PANEL))
+    def save_panel(ticker: Company, panel: Panel) -> Result:
+        return answer("save_panel", lambda: operations.save_panel(ticker=ticker, panel=panel))
+
+    @router.put(f"{COMPANY_PATH}/panels/{{id}}", response_model=PanelAnswer,
+                **described(descriptions.REPLACE_PANEL))
+    def replace_panel(ticker: Company, panel_id: PanelNumber, panel: Panel) -> Result:
+        return answer("replace_panel", lambda: operations.replace_panel(
+            ticker=ticker, panel_id=panel_id, panel=panel))
+
+    @router.delete(f"{COMPANY_PATH}/panels/{{id}}", response_model=RemovedAnswer,
+                   **described(descriptions.REMOVE_PANEL))
+    def remove_panel(ticker: Company, panel_id: PanelNumber) -> Result:
+        return answer("remove_panel", lambda: operations.remove_panel(ticker=ticker, panel_id=panel_id))
+
+    return router
