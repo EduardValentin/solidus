@@ -1,0 +1,118 @@
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+
+from solidus.kernel.facade import InvalidTicker, ticker_symbol
+from solidus.run_plans.plans.close_gaps import CloseGapsPlan, SUMMARY
+from solidus.run_plans.plans.defaults import PlanDefaults
+from solidus.run_plans.plans.review import review_steps
+from solidus.run_plans.plans.section_reviews import (
+    passed_keys,
+    section_review,
+    Subject,
+    withheld_keys,
+    Withhold,
+    withhold_step,
+)
+from solidus.run_plans.ports.facade import AgentStep, ServiceStep, Step, StepResult
+
+MOST_PEERS = 4
+LINK, PICK, LOAD = "peers.link", "peers.pick", "peers.load"
+NOBODY_LINKED = "no peer is named or linked"
+PEERS_NOT_A_LIST = ("request.peers must be a list of tickers; "
+                    "leave it out to use the linked peers or to have them picked")
+COMPETITORS = Subject("competitors", "competitor-analyst", ("competitors",))
+
+
+@dataclass(frozen=True)
+class ResearchWork:
+    """What the service does for a research run; each function takes the company's ticker first."""
+
+    link_peers: Callable[[str, Sequence[str]], str]
+    await_peer_loads: Callable[[str], str]
+    peers_of: Callable[[str], Sequence[str]]
+    # at most eight, newest first, written FY2026Q1
+    latest_quarters: Callable[[str], Sequence[str]]
+    # id and title of every panel on the page that is not hidden
+    panels: Callable[[str], Sequence[tuple[int, str]]]
+    withhold: Withhold
+
+
+class ResearchPlan(PlanDefaults):
+    """The kind of run that writes a company's sections and standard judgments, once its peers are loaded and the
+    gaps in the figures closed."""
+
+    kind = "research"
+    default_budget_usd = 25.0
+
+    def __init__(self, work: ResearchWork, close_gaps: CloseGapsPlan) -> None:
+        self._work = work
+        self._close_gaps = close_gaps
+
+    def refusals(self, company: str, request: Mapping[str, object]) -> list[str]:
+        named = request.get("peers")
+        if named is None:
+            return []
+        if not isinstance(named, list):
+            return [PEERS_NOT_A_LIST]
+        symbols = [_symbol(entry) for entry in named]
+        peers = set(symbols) - {None}
+        reasons = [PEERS_NOT_A_LIST] if None in symbols else []
+        if len(peers) > MOST_PEERS:
+            reasons.append(f"request.peers names {len(peers)} companies; "
+                           f"a research run takes at most {MOST_PEERS}")
+        if company in peers:
+            reasons.append(f"request.peers names {company} itself; name other companies")
+        return reasons
+
+    def steps(self, request: Mapping[str, object], done: Mapping[str, StepResult]) -> list[Step]:
+        company = request["company"]
+        if LINK not in done:
+            return [ServiceStep(LINK, lambda: self._link(company, request.get("peers")))]
+        if done[LINK].text == NOBODY_LINKED and PICK not in done:
+            return [AgentStep(PICK, COMPETITORS.writer, f"Company: {company}\nTask: pick_peers")]
+        if LOAD not in done:
+            return [ServiceStep(LOAD, lambda: self._work.await_peer_loads(company))]
+        if SUMMARY not in done:
+            return self._close_gaps.steps(request, done)
+        return self._subject_steps(company, self._subjects(company), done)
+
+    def result(self, request: Mapping[str, object], done: Mapping[str, StepResult]) -> str:
+        company = request["company"]
+        subjects = self._subjects(company)
+        peers = self._work.peers_of(company)
+        keys = [key for subject in subjects for key in subject.keys]
+        passed = [key for subject in subjects for key in passed_keys(company, subject, done)]
+        withheld = [key for subject in subjects for key in withheld_keys(subject, done)]
+        return "\n".join([
+            f"Peers: {', '.join(peers)}." if peers else "No peer is linked.",
+            f"{len(passed)} of {len(keys)} sections passed their reviews.",
+            f"Withheld with findings: {', '.join(withheld)}." if withheld else "No section was withheld.",
+        ])
+
+    def _link(self, company: str, named: Sequence[str] | None) -> str:
+        """The text says whether peers must be picked, so a pick that stopped part-way is taken up again."""
+        if named:
+            return self._work.link_peers(company, list(dict.fromkeys(map(ticker_symbol, named))))
+        linked = self._work.peers_of(company)
+        return f"peers already linked: {', '.join(linked)}" if linked else NOBODY_LINKED
+
+    def _subjects(self, company: str) -> list[Subject]:
+        return [COMPETITORS]
+
+    def _subject_steps(self, company: str, subjects: Sequence[Subject],
+                       done: Mapping[str, StepResult]) -> list[Step]:
+        panels = self._work.panels(company)
+        withholding = [withhold_step(company, subject, done, self._work.withhold) for subject in subjects]
+        return [
+            *(step for step in withholding if step is not None),
+            *(step for subject in subjects for step in review_steps(section_review(company, subject, panels), done)),
+        ]
+
+
+def _symbol(entry: object) -> str | None:
+    if not isinstance(entry, str):
+        return None
+    try:
+        return ticker_symbol(entry)
+    except InvalidTicker:
+        return None

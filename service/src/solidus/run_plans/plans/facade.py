@@ -2,6 +2,7 @@ from solidus.run_plans.plans.close_gaps import CloseGapsPlan
 from solidus.run_plans.plans.defaults import PlanDefaults
 from solidus.run_plans.plans.judgment import judge_step, JudgmentPlan
 from solidus.run_plans.plans.read_kpis import kpi_reader_step, read_by_rule_step, ReadKpisPlan, WaitingKpi
+from solidus.run_plans.plans.research import ResearchPlan, ResearchWork
 from solidus.run_plans.plans.review import MAX_FIXES, open_findings, Review, review_state, review_steps
 from solidus.run_plans.plans.section_reviews import (
     REVIEWERS,
@@ -23,6 +24,8 @@ __all__ = [
     "PlanDefaults",
     "read_by_rule_step",
     "ReadKpisPlan",
+    "ResearchPlan",
+    "ResearchWork",
     "Review",
     "review_state",
     "review_steps",
