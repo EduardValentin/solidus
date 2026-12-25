@@ -66,6 +66,11 @@ ROUTES = {
     ("get", "/api/jobs/{id}"),
     ("get", "/api/companies/{ticker}/figures"),
     ("post", "/api/figures/resolve"),
+    ("get", "/api/companies/{ticker}/layout"),
+    ("get", "/api/companies/{ticker}/panels/{id}/data"),
+    ("post", "/api/companies/{ticker}/panels"),
+    ("put", "/api/companies/{ticker}/panels/{id}"),
+    ("delete", "/api/companies/{ticker}/panels/{id}"),
 }
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
@@ -346,10 +351,13 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
     for path, operations in document["paths"].items():
         for method, operation in operations.items():
             assert operation.get("summary", "").strip(), f"{method} {path}"
-    bodies = [operation["requestBody"]["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]
-              for operations in document["paths"].values() for operation in operations.values()
-              if "requestBody" in operation]
+    requests = [operation["requestBody"] for operations in document["paths"].values()
+                for operation in operations.values() if "requestBody" in operation]
+    schemas = [request["content"]["application/json"]["schema"] for request in requests]
+    bodies = [schema["$ref"].rsplit("/", 1)[1] for schema in schemas if "$ref" in schema]
     assert len(bodies) == 9
+    plain_objects = [schema for schema in schemas if "$ref" not in schema]
+    assert len(plain_objects) == 2 and all(schema["description"].strip() for schema in plain_objects)
     for body in bodies:
         for field, schema in document["components"]["schemas"][body]["properties"].items():
             assert schema.get("description", "").strip(), f"{body}.{field}"

@@ -9,7 +9,7 @@ from starlette.routing import Route
 from starlette.types import ASGIApp
 
 from solidus.interfaces.http.answers import Result
-from solidus.interfaces.http import collection_routes, company_routes, figure_routes
+from solidus.interfaces.http import collection_routes, company_routes, figure_routes, panel_routes
 from solidus.interfaces.wire.facade import Operations
 
 TITLE = "research-data"
@@ -54,6 +54,7 @@ def build_app(
     app.include_router(collection_routes.build_router(operations.collection), prefix=API_PREFIX)
     app.include_router(company_routes.build_router(operations.companies), prefix=API_PREFIX)
     app.include_router(figure_routes.build_router(operations.figures), prefix=API_PREFIX)
+    app.include_router(panel_routes.build_router(operations.panels), prefix=API_PREFIX)
     if tool_endpoint is not None:
         # A mount would answer the bare path with a redirect to it with a slash
         app.router.routes.append(Route(TOOL_PATH, endpoint=tool_endpoint.handler))

@@ -11,8 +11,10 @@ from solidus.collection.ports import operations as collection_operations
 from solidus.companies.ports import operations as company_operations
 from solidus.figure_addresses.ports import operations as figure_operations
 from solidus.jobs.ports import operations as job_operations
+from solidus.panels.ports import operations as panel_operations
 
-OPERATION_MODULES = (collection_operations, company_operations, job_operations, figure_operations)
+OPERATION_MODULES = (collection_operations, company_operations, job_operations, figure_operations,
+                     panel_operations)
 
 NOT_CALLED_BY_A_PERSON = {"JobOperations", "RunScopeOperations"}
 ROUTES_THAT_SERVE_NO_OPERATION = {"health"}
@@ -55,7 +57,7 @@ def tool_arguments() -> dict[str, set[str]]:
 
 def test_every_operation_has_a_route_and_a_tool():
     names = set(operation_signatures())
-    assert len(names) == 24
+    assert len(names) == 29
     assert "JobOperations" in {protocol.__name__ for protocol in protocols()}
     assert not names & {"recover_interrupted", "work_next"}
     assert not (route_names() | set(tool_arguments())) & {"recover_interrupted", "work_next"}

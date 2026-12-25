@@ -8,10 +8,18 @@ from solidus.collection.usecases.read import annual_report_of, StatementOfYear
 
 
 def read_table(context: ServiceContext, *, company: str, table: str) -> dict:
+    data = _read_report_data(context, company)
+    return {"table": table, "markdown": context.renderer.render(table, data)}
+
+
+def table_data_of(context: ServiceContext, company: str, spec: str) -> dict:
+    return context.renderer.data(spec, _read_report_data(context, company))
+
+
+def _read_report_data(context: ServiceContext, company: str) -> ReportData:
     company = ticker_symbol(company)
     with closing(context.read_store()) as store, store.transaction():
-        data = report_data(store, company)
-    return {"table": table, "markdown": context.renderer.render(table, data)}
+        return report_data(store, company)
 
 
 def report_data(store: StoreReader, company: str) -> ReportData:

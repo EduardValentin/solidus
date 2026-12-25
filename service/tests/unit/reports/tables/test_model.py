@@ -1,6 +1,16 @@
 import pytest
 
-from solidus.reports.tables.model import BuiltTable, Cell, Figure, figure_cell, render, UNITS
+from solidus.reports.tables.model import (
+    BuiltTable,
+    Cell,
+    Figure,
+    figure_cell,
+    figure_text,
+    render,
+    RowFigure,
+    table_data,
+    UNITS,
+)
 
 
 def test_amounts_are_shown_in_millions_and_keep_their_exact_value():
@@ -83,3 +93,46 @@ def test_a_table_renders_as_markdown_with_its_title_and_notes():
 ])
 def test_figures_round_half_up_away_from_zero(value, unit, text):
     assert figure_cell(value, unit).text == text
+
+
+def test_a_table_as_data_keeps_every_cell_and_note():
+    table = BuiltTable(
+        "demo", "Demo", ("", "FY2026"),
+        ((Cell("Revenue"), figure_cell(3_000_000.0, "USD")),
+         (Cell("Margin"), figure_cell(None, "percent", "not_reported"))),
+        ("A note.",), (RowFigure("line_item", "revenue"), None),
+    )
+
+    assert table_data(table) == {
+        "name": "demo",
+        "title": "Demo",
+        "columns": ["", "FY2026"],
+        "rows": [
+            {"figure": {"source": "line_item", "name": "revenue"}, "cells": [
+                {"text": "Revenue", "value": None, "unit": None},
+                {"text": "3", "value": 3_000_000.0, "unit": "USD"}]},
+            {"figure": None, "cells": [
+                {"text": "Margin", "value": None, "unit": None},
+                {"text": "not reported", "value": None, "unit": None}]},
+        ],
+        "notes": ["A note."],
+    }
+
+
+def test_a_table_with_no_row_figures_says_so_on_every_row():
+    table = BuiltTable("demo", "Demo", ("Name",), ((Cell("a"),), (Cell("b"),)))
+
+    assert [row["figure"] for row in table_data(table)["rows"]] == [None, None]
+
+
+@pytest.mark.parametrize("value, unit, status, text", [
+    (46_398_400_000.0, "USD", "resolved", "46,398"),
+    (-0.04, "percent", "computed", "0.0%"),
+    (None, "USD", "not_reported", "not reported"),
+    (None, "USD", "unmapped", "—"),
+    (104.25, "index", "computed", "104.3"),
+    (1_234_567.0, "stores", "resolved", "1,234,567"),
+    (12.5, "stores", "resolved", "12.5"),
+])
+def test_a_figure_is_written_with_the_format_of_its_unit(value, unit, status, text):
+    assert figure_text(value, unit, status) == text

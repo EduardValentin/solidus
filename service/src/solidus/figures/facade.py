@@ -49,6 +49,7 @@ from solidus.figures.not_reported import (
     with_absences,
     with_unsourced_balance_sheet_lines,
 )
+from solidus.figures.panel_series import index_100, share_of_total, yoy_growth
 from solidus.figures.projection_tree import project_tree, tree_problems
 from solidus.figures.projections import project, read_assumptions, unshowable_figures
 from solidus.figures.quarterly import quarterly_values, trailing_twelve_months
@@ -93,6 +94,7 @@ __all__ = [
     "growth_metrics",
     "identity_arithmetic",
     "IdentityArithmetic",
+    "index_100",
     "is_split_restatement",
     "ITEM_AGREEMENT_PREFIX",
     "latest_filed_value",
@@ -111,6 +113,7 @@ __all__ = [
     "risk_changes",
     "run_checks",
     "segment_figures",
+    "share_of_total",
     "split_adjusted",
     "trailing_twelve_months",
     "tree_problems",
@@ -119,4 +122,5 @@ __all__ = [
     "unshowable_figures",
     "with_absences",
     "with_unsourced_balance_sheet_lines",
+    "yoy_growth",
 ]

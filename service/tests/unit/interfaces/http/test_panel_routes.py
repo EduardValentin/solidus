@@ -1,0 +1,97 @@
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from fakes import operations_with, RecordingOperations, seeded_panels
+from solidus.interfaces.http.app import build_app
+from solidus.panels.ports.facade import PanelNotFound, PanelRefused, StoredPanel
+
+PANELS = "/api/companies/ALFA/panels"
+PAYLOAD = {"key": "sales", "type": "line", "title": "Sales",
+           "series": [{"key": "revenue", "figure": {"source": "line_item", "name": "revenue"}}]}
+
+
+def client_of(panels) -> TestClient:
+    return TestClient(build_app(operations_with(panels=panels), allowed_hosts=("testserver",)))
+
+
+def as_json(answer: dict) -> dict:
+    return json.loads(json.dumps(answer))
+
+
+@pytest.mark.parametrize("method, path, options, operation, arguments", [
+    ("get", "/api/companies/ALFA/layout", {}, "company_layout", {"ticker": "ALFA", "limit": 100, "offset": 0}),
+    ("get", f"{PANELS}/7/data", {}, "panel_data",
+     {"ticker": "ALFA", "panel_id": 7, "period_type": "FY", "limit": 40}),
+    ("post", PANELS, {"json": PAYLOAD}, "save_panel", {"ticker": "ALFA", "panel": PAYLOAD}),
+    ("put", f"{PANELS}/7", {"json": PAYLOAD}, "replace_panel", {"ticker": "ALFA", "panel_id": 7, "panel": PAYLOAD}),
+    ("delete", f"{PANELS}/7", {}, "remove_panel", {"ticker": "ALFA", "panel_id": 7}),
+])
+def test_a_route_passes_its_arguments_and_answers_a_missing_panel_with_404(
+        method, path, options, operation, arguments):
+    operations = RecordingOperations()
+    operations.failure = PanelNotFound("no panel 7")
+
+    response = getattr(client_of(operations), method)(path, **options)
+
+    assert (response.status_code, response.json()) == (404, {"error": "no panel 7"})
+    assert operations.calls == [(operation, arguments)]
+
+
+def test_a_refused_panel_is_a_422_with_every_reason():
+    _, service = seeded_panels("ALFA")
+    payload = PAYLOAD | {"title": "", "series": [{"key": "a", "figure": {"source": "metric", "name": "nothing"}}]}
+
+    response = client_of(service).post(PANELS, json=payload)
+
+    reasons = ["the title must have 1 to 80 characters", "series a: ALFA has no metric figure named nothing"]
+    assert response.status_code == 422
+    assert response.json() == {"error": "; ".join(reasons), "reasons": reasons}
+
+
+def test_each_route_declares_its_answer():
+    document = client_of(RecordingOperations()).get("/openapi.json").json()
+    declared = {
+        operation["operationId"].split("_api_")[0]: operation["responses"]["200"]["content"]["application/json"]["schema"]
+        for methods in document["paths"].values() for operation in methods.values()
+    }
+
+    assert {name: declared[name]["$ref"].rsplit("/", 1)[1] for name in
+            ("company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel")} == {
+        "company_layout": "LayoutAnswer", "panel_data": "PanelDataAnswer", "save_panel": "PanelAnswer",
+        "replace_panel": "PanelAnswer", "remove_panel": "RemovedAnswer",
+    }
+
+
+def test_the_declared_answers_keep_every_field_the_service_returns():
+    _, service = seeded_panels("ALFA")
+    client = client_of(service)
+
+    saved = client.post(PANELS, json=PAYLOAD).json()
+    assert saved == as_json(service.save_panel(ticker="ALFA", panel=PAYLOAD))
+    replaced = client.put(f"{PANELS}/{saved['id']}", json=PAYLOAD | {"title": "Turnover"}).json()
+    layout = client.get("/api/companies/ALFA/layout").json()
+
+    assert replaced == saved | {"title": "Turnover"}
+    assert layout == as_json(service.company_layout(ticker="ALFA", limit=100, offset=0))
+    for panel in layout["panels"]:
+        data = client.get(f"/api/companies/ALFA/panels/{panel['id']}/data").json()
+        assert data == as_json(service.panel_data(ticker="ALFA", panel_id=panel["id"], period_type="FY", limit=40))
+    assert client.delete(f"{PANELS}/{saved['id']}").json() == {"panel_id": saved["id"], "removed": True}
+
+
+def test_a_broken_panel_is_answered_as_it_is_stored():
+    store, service = seeded_panels("ALFA")
+    store.put(StoredPanel(99, None, "ALFA", "old", store.panels_of_template(1)[0].position,
+                          {"type": "pie", "title": "Old", "series": "gone", "colour": "red"}))
+    client = client_of(service)
+
+    layout = client.get("/api/companies/ALFA/layout").json()
+
+    assert layout == as_json(service.company_layout(ticker="ALFA", limit=100, offset=0))
+    broken = next(each for each in layout["panels"] if each["id"] == 99)
+    assert (broken["type"], broken["series"], broken["colour"]) == ("pie", "gone", "red")
+    assert "pie is not a panel type" in broken["broken"]
+    data = client.get("/api/companies/ALFA/panels/99/data").json()
+    assert data == as_json(service.panel_data(ticker="ALFA", panel_id=99, period_type="FY", limit=40))
