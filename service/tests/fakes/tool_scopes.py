@@ -18,4 +18,5 @@ READ_ONLY = {
     "read_projection_tracking", "list_projections", "run", "list_runs", "list_run_kinds", "run_events", "list_kpis",
     "thread",
 }
-OWNERS_OWN = {"arrange_layout", "cancel_run", "send_message", "retry_message"}
+OWNERS_OWN = {"arrange_layout", "cancel_run", "continue_run", "send_message", "retry_message"}
+AN_AGENTS_OWN = {"report_findings"}

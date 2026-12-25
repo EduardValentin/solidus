@@ -412,3 +412,14 @@ def test_a_correct_agent_file_passes_all_three_guards(tmp_path):
     assert dispatching_agents(tmp_path) == []
     assert web_searchers_outside_the_list(tmp_path) == []
     assert web_fetchers(tmp_path) == []
+
+
+def test_the_collector_names_no_subject_file_or_git_step():
+    path = SERVICE_AGENTS / "data-collector.md"
+    text = path.read_text().lower()
+    words = r"\b(subject|files?|git|commit\w*|branch\w*)\b|\.agents|\.md\b"
+    assert [match.group(0) for match in re.finditer(words, text)] == []
+    definition = DefinitionFiles(SERVICE_AGENTS, tool_names()).get("data-collector")
+    assert set(definition.tools) == {"read_statement_as_filed", "propose_mapping", "declare_not_reported",
+                                     "propose_breakdown", "declare_no_breakdown", "read_data", "list_figures"}
+    assert (definition.tier, definition.effort, definition.web_search) == ("small", "low", False)

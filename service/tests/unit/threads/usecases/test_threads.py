@@ -231,3 +231,15 @@ def test_the_working_reply_is_named_whatever_the_filter(world):
     assert world.service.thread(company="NKE", limit=1, offset=1)["working"] == working
     world.end(sent)
     assert world.service.thread(company="NKE")["working"] is None
+
+
+def test_an_older_reply_that_is_continued_is_the_working_one(world):
+    first = world.send("What was revenue?")
+    world.end(first, None, "failed", "broke")
+    world.ask("What was the margin?")
+    world.run_service.continue_run(run_id=first["run_id"], budget_usd=None)
+
+    assert world.service.thread(company="NKE")["working"] == {
+        "question_id": 1, "message_id": 1, "run_id": first["run_id"]}
+    with pytest.raises(ThreadRefused, match="a reply is still being written for NKE"):
+        world.send("And the debt?")

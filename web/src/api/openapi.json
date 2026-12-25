@@ -3002,6 +3002,58 @@
         }
       }
     },
+    "/api/runs/{run_id}/continue": {
+      "post": {
+        "summary": "Continues a failed, cancelled or budget-reached run.",
+        "description": "Continues a failed, cancelled or budget-reached run.\nOnly the steps not done run again. A run that ended at its budget needs budget_usd. An agent cannot call this.",
+        "operationId": "continue_run_api_runs__run_id__continue_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "The id of the run.",
+              "title": "Run Id"
+            },
+            "description": "The id of the run."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunContinue"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/runs/{run_id}/events/stream": {
       "get": {
         "summary": "Streams a run's events as server-sent events, and follows the run until it ends.",
@@ -6988,6 +7040,13 @@
             "type": "array",
             "title": "Usage"
           },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/RunStepAnswer"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
           "cancel_requested": {
             "type": "boolean",
             "title": "Cancel Requested"
@@ -7038,6 +7097,7 @@
           "estimated_usd",
           "estimate_note",
           "usage",
+          "steps",
           "cancel_requested",
           "created_at",
           "started_at",
@@ -7045,6 +7105,24 @@
           "last_event"
         ],
         "title": "Run"
+      },
+      "RunContinue": {
+        "properties": {
+          "budget_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Usd",
+            "description": "The further amount the run may use, as an estimate in US dollars; null keeps the run's budget."
+          }
+        },
+        "type": "object",
+        "title": "RunContinue"
       },
       "RunEvent": {
         "properties": {
@@ -7189,7 +7267,7 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Request",
-            "description": "What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier conversation, conversation."
+            "description": "What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier conversation, conversation. close_gaps takes {}."
           },
           "budget_usd": {
             "anyOf": [
@@ -7211,6 +7289,127 @@
           "request"
         ],
         "title": "RunStart"
+      },
+      "RunStepAnswer": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "completed",
+                  "budget_reached",
+                  "cancelled",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "findings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Findings"
+          },
+          "usage": {
+            "items": {
+              "$ref": "#/components/schemas/ModelUsageAnswer"
+            },
+            "type": "array",
+            "title": "Usage"
+          },
+          "estimated_usd": {
+            "type": "number",
+            "title": "Estimated Usd"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "agent",
+          "status",
+          "outcome",
+          "error",
+          "findings",
+          "usage",
+          "estimated_usd",
+          "attempts",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "RunStepAnswer"
       },
       "SavedItem": {
         "properties": {

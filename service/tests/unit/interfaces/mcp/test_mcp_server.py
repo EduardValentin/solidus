@@ -60,8 +60,8 @@ TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statemen
          "list_documents", "search_documents", "read_document",
          "save_projection_tree", "set_projection_values", "settle_projection", "read_projection",
          "read_projection_tracking", "list_projections",
-         "start_run", "run", "list_runs", "list_run_kinds", "run_events", "cancel_run",
-         "define_kpi", "record_kpi_value", "list_kpis",
+         "start_run", "run", "list_runs", "list_run_kinds", "run_events", "cancel_run", "continue_run",
+         "report_findings", "define_kpi", "record_kpi_value", "list_kpis",
          "send_message", "retry_message", "thread"}
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
@@ -93,9 +93,9 @@ async def call(server, name, arguments):
 
 
 @pytest.mark.anyio
-async def test_the_server_offers_fifty_eight_tools(mini_context):
+async def test_the_server_offers_sixty_tools(mini_context):
     names = await tool_names(tool_server(operations_with(collection=ContextOperations(mini_context))))
-    assert names == TOOLS and len(names) == 58
+    assert names == TOOLS and len(names) == 60
 
 
 @pytest.mark.anyio

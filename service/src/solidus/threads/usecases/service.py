@@ -1,11 +1,11 @@
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from functools import cache
 
 from solidus.kernel.facade import InvalidTicker, ticker_symbol
 from solidus.threads.ports.facade import Message, ThreadRefused
-from solidus.threads.usecases.answers import group_answer, is_answered, is_being_written, message_answer, reply_text
-from solidus.threads.usecases.groups import Group, grouped, last_sent, matching, question_id_of
+from solidus.threads.usecases.answers import group_answer, is_answered, message_answer, reply_text
+from solidus.threads.usecases.groups import Group, grouped, matching, question_id_of
 from solidus.threads.usecases.reply_input import Exchange, reply_input
 from solidus.threads.usecases.thread_ports import ThreadPorts
 
@@ -27,7 +27,7 @@ class ThreadService:
         with self._sending:
             messages = self._store.messages(ticker)
             header = self._ports.company_header(ticker)
-            working = _being_written(messages, self._ports.run_of)
+            working = self._being_written(ticker, messages)
             group = None
             if follow_up_to is not None:
                 group = _group_of(messages, follow_up_to)
@@ -50,7 +50,7 @@ class ThreadService:
                 reasons.append(_unknown_message(ticker, message_id))
             elif self._ports.run_of(message.run_id)["status"] == "completed":
                 reasons.append(f"message {message_id} already has its reply; ask a follow-up with send_message")
-            working = _being_written(messages, self._ports.run_of)
+            working = self._being_written(ticker, messages)
             _refuse(reasons + _company_refusals(ticker, header is not None, working))
             run = self._start_reply(ticker, header, group.before(message), message.text)
             message = self._store.sent_again(message_id, run["id"])
@@ -66,7 +66,7 @@ class ThreadService:
         _refuse(reasons + _company_refusals(ticker, self._ports.is_loaded(ticker), None))
         run_of = cache(self._ports.run_of)
         messages = self._store.messages(ticker)
-        working = _being_written(messages, run_of)
+        working = self._being_written(ticker, messages)
         groups = matching(grouped(messages), search, lambda message: reply_text(run_of(message.run_id)))
         shown = groups[offset:offset + limit]
         return {
@@ -76,6 +76,11 @@ class ThreadService:
             "groups": [group_answer(group, run_of, self._ports.runs_started_by) for group in shown],
             "more": max(len(groups) - offset - len(shown), 0),
         }
+
+    def _being_written(self, company: str, messages: Sequence[Message]) -> Message | None:
+        # Not always the message sent last: `continue_run` can set an older reply to work again
+        active = self._ports.active_runs(company)
+        return next((message for message in reversed(messages) if message.run_id in active), None)
 
     def _start_reply(self, company: str, header: str, earlier: Sequence[Message], text: str) -> dict:
         exchanges = [Exchange(message, self._ports.run_of(message.run_id)) for message in earlier]
@@ -90,14 +95,6 @@ class ThreadService:
                                             for message in group.messages):
             return []
         return [f"question {group.question.id} has no answer to follow up on; send it again with retry_message"]
-
-
-def _being_written(messages: Sequence[Message], run_of: Callable[[int], dict]) -> Message | None:
-    """Only the message sent last can wait for its reply, because a send is refused until it has ended."""
-    if not messages:
-        return None
-    latest = last_sent(messages)
-    return latest if is_being_written(run_of(latest.run_id)) else None
 
 
 def _text_refusals(text: str) -> list[str]:

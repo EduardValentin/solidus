@@ -36,7 +36,7 @@ from solidus.collection.usecases.facade import (
 )
 from solidus.collection.ports.facade import CollectionOperations, Storage, Store, StoreReader
 from solidus.companies.ports.facade import CompanyOperations
-from solidus.companies.usecases.facade import CompanyPorts, CompanyService
+from solidus.companies.usecases.facade import company_gaps, CompanyPorts, CompanyService
 from solidus.explanations.ports.facade import ExplanationOperations
 from solidus.explanations.usecases.facade import ExplanationService
 from solidus.figure_addresses.ports.facade import FigureOperations, FigureSource
@@ -57,8 +57,11 @@ from solidus.research_items.usecases.facade import (
     ResearchSignSource,
     SavedDocumentService,
 )
+from solidus.run_plans.engine.facade import EnginePorts, RunEngine
+from solidus.run_plans.plans.facade import CloseGapsPlan, SingleAgentPlan
+from solidus.run_plans.ports.facade import RunPlan
 from solidus.runs.ports.facade import RunOperations, RunScopeOperations, RunStore
-from solidus.runs.usecases.facade import RunExecution, RunPorts, RunScope, RunService, SingleAgent, TaskPorts
+from solidus.runs.usecases.facade import RunPorts, RunScope, RunService
 from solidus.threads.ports.facade import ThreadOperations
 from solidus.threads.usecases.facade import company_header, ThreadPorts, ThreadService
 
@@ -66,6 +69,7 @@ from solidus.threads.usecases.facade import company_header, ThreadPorts, ThreadS
 ASSISTANT = "company-assistant"
 REPLY_BUDGET_USD = 1
 RESEARCH_PAGE = 100
+MOST_ACTIVE_RUNS = 100
 
 
 def build_context() -> ServiceContext:
@@ -137,7 +141,7 @@ def build_thread_service(
     runs: RunOperations,
 ) -> ThreadService:
     def start_reply(company: str, text: str) -> dict:
-        return runs.start_run(kind=SingleAgent.kind, company=company,
+        return runs.start_run(kind=SingleAgentPlan.kind, company=company,
                               request={"agent": ASSISTANT, "input": text}, budget_usd=REPLY_BUDGET_USD)
 
     def is_loaded(company: str) -> bool:
@@ -150,6 +154,7 @@ def build_thread_service(
         start_reply=start_reply,
         run_of=lambda run_id: runs.run(run_id=run_id),
         runs_started_by=partial(started_runs, run_store, runs),
+        active_runs=partial(active_runs, run_store),
         company_header=partial(reply_header, companies, research),
         is_loaded=is_loaded,
     ))
@@ -174,9 +179,32 @@ def started_runs(store: RunStore, runs: RunOperations, run_id: int) -> list[dict
             for run in store.started_by(run_id)]
 
 
+def active_runs(store: RunStore, company: str) -> set[int]:
+    runs, _ = store.list(company, SingleAgentPlan.kind, True, MOST_ACTIVE_RUNS, 0)
+    return {run.id for run in runs}
+
+
 def build_run_service(storage: Storage, store: RunStore) -> RunService:
-    return RunService(RunPorts(store, storage, build_job_queue(), (SingleAgent(build_definitions()),),
+    plans = build_run_plans(build_definitions(), storage)
+    return RunService(RunPorts(store, storage, build_job_queue(), tuple(plans.values()),
                                config.run_budget_usd(), config.agent_auth()))
+
+
+def build_run_plans(definitions: DefinitionFiles, storage: Storage) -> dict[str, RunPlan]:
+    """Every kind of run by its name. The service starts these kinds and the worker's engine works them."""
+    plans = (SingleAgentPlan(definitions), CloseGapsPlan(partial(gaps_of, storage), partial(loaded_peers_of, storage)))
+    return {plan.kind: plan for plan in plans}
+
+
+def gaps_of(storage: Storage, ticker: str) -> dict:
+    with closing(storage.open_read_only()) as reader:
+        return company_gaps(reader, ticker, reader.line_item_values(ticker))
+
+
+def loaded_peers_of(storage: Storage, company: str) -> list[str]:
+    # A peer that is not loaded yet has nothing to close, though every breakdown of it reads as missing
+    with closing(storage.open_read_only()) as reader:
+        return [peer for peer in reader.peers(company) if reader.known_company(peer).loaded_at is not None]
 
 
 def build_run_store() -> PostgresRunStore:
@@ -187,11 +215,14 @@ def build_definitions() -> DefinitionFiles:
     return DefinitionFiles(config.agents_dir(), tool_names())
 
 
-def build_run_execution() -> RunExecution:
+def build_run_engine(storage: Storage) -> RunEngine:
     state = config.agent_state_dir()
     settings = RunnerSettings(config.agent_models(), tool_names(), config.tools_url(), config.run_id_header(), state)
     runner = ClaudeAgentRunner(ClaudeCodeRuntime(state), settings)
-    return RunExecution(TaskPorts(build_run_store(), runner, build_definitions()))
+    definitions = build_definitions()
+    plans = build_run_plans(definitions, storage)
+    ports = EnginePorts(build_run_store(), runner, definitions, config.parallel_steps())
+    return RunEngine(ports, plans)
 
 
 def reported_figure_sources(kpis: KpiStore, reader: StoreReader) -> tuple[FigureSource, ...]:
@@ -235,11 +266,11 @@ def build_worker_lanes() -> list[JobRunner]:
     context = build_context()
     queue = build_job_queue()
     load = partial(load_company, context)
-    execution = build_run_execution()
+    engine = build_run_engine(context.storage)
     # Two lanes, so that a step of a run can queue a load and wait for it. Only the first lane recovers
     return [
-        JobRunner(queue, COLLECTION_KINDS, {kind: load for kind in COLLECTION_KINDS}, execution.fail_interrupted),
-        JobRunner(queue, ("agent_run",), {"agent_run": execution.execute}),
+        JobRunner(queue, COLLECTION_KINDS, {kind: load for kind in COLLECTION_KINDS}, engine.fail_interrupted),
+        JobRunner(queue, ("agent_run",), {"agent_run": engine.execute}),
     ]
 
 

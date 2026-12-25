@@ -1,30 +1,25 @@
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import date
 
 from solidus.figures.facade import (
-    ANNUAL_REPORT_FORM,
-    is_split_restatement,
     project,
     read_assumptions,
+    split_refusal,
     unshowable_figures,
 )
 from solidus.kernel.facade import (
-    Filing,
     InvalidTicker,
     LineItemValue,
     MetricValue,
     ProjectionBase,
     ProjectionCase,
     ProjectionYear,
-    Split,
     ticker_symbol,
 )
 from solidus.collection.usecases.context import ServiceContext
 from solidus.collection.ports.facade import DatabaseBusy, PROJECTION_CASES, PROJECTION_STAGES
 
 ANNUAL = "FY"
-ANNUAL_REPORT_FORMS = (ANNUAL_REPORT_FORM, f"{ANNUAL_REPORT_FORM}/A")
 REVENUE = "revenue"
 DILUTED_SHARES = "diluted_shares"
 
@@ -80,8 +75,7 @@ def compute_projections(
         problems = _base_problems(company, latest)
         if problems:
             return _rejected(case, stage, problems)
-        shares = latest[DILUTED_SHARES]
-        split_problem = _split_problem(company, shares, _splits_after_the_report(shares, splits, filings))
+        split_problem = split_refusal(company, latest[DILUTED_SHARES], splits, filings)
         if split_problem:
             return _rejected(case, stage, [split_problem])
         year = _base_year(latest, metrics)
@@ -133,22 +127,6 @@ def _base_problems(company: str, latest: dict[str, LineItemValue]) -> list[str]:
 
 def _fiscal_year(latest: dict[str, LineItemValue]) -> int:
     return next(iter(latest.values())).fiscal_year
-
-
-def _splits_after_the_report(shares: LineItemValue, splits: list[Split], filings: list[Filing]) -> list[date]:
-    if shares.period_end is None or is_split_restatement(shares.detail):
-        return []
-    filed = [filing.filed for filing in filings
-             if filing.form in ANNUAL_REPORT_FORMS and filing.period_end == shares.period_end]
-    cutoff = min(filed, default=shares.period_end)
-    return [split.date for split in splits if split.date > cutoff]
-
-
-def _split_problem(company: str, shares: LineItemValue, later: list[date]) -> str | None:
-    if not later:
-        return None
-    return (f"{company}'s share count for FY{shares.fiscal_year} is from before the share split of "
-            f"{min(later).isoformat()}; collect again after the next quarterly filing")
 
 
 def _base_year(latest: dict[str, LineItemValue], metrics: list[MetricValue]) -> ProjectionYear:

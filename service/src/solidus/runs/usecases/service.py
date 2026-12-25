@@ -3,9 +3,9 @@ from collections.abc import Mapping
 from contextlib import closing
 
 from solidus.kernel.facade import calling_run, InvalidTicker, ticker_symbol
-from solidus.runs.ports.facade import Run, RunKind, RunRefused
+from solidus.runs.ports.facade import CONTINUABLE_STATUSES, Run, RunKind, RunRefused
 from solidus.runs.usecases.answers import event_answer, run_answer
-from solidus.runs.usecases.run_ports import end_run, require_run, RunPorts
+from solidus.runs.usecases.run_ports import require_run, RunPorts
 
 MOST_RUNS = 100
 MOST_EVENTS = 500
@@ -31,8 +31,7 @@ class RunService:
             if reasons:
                 raise RunRefused(reasons)
             run = self._runs.create(kind, ticker_symbol(company), request, budget_usd, started_by)
-        job = self._ports.jobs.enqueue("agent_run", run.company, {"run_id": run.id})
-        self._runs.attach_job(run.id, job.id)
+        self._queue(run)
         return self._answer(run)
 
     def run(self, *, run_id: int) -> dict:
@@ -60,8 +59,37 @@ class RunService:
         self._runs.request_cancel(run_id)
         # Read after the request: a worker that starts the run from here on finds it cancelled
         if require_run(self._runs, run_id).status == "queued":
-            end_run(self._runs, run_id, "cancelled")
+            self._runs.finish(run_id, "cancelled", None, None, None)
         return self.run(run_id=run_id)
+
+    def continue_run(self, *, run_id: int, budget_usd: float | None) -> dict:
+        run = require_run(self._runs, run_id)
+        reason = self._continue_refusal(run, budget_usd)
+        if reason is not None:
+            raise RunRefused([reason])
+        budget = run.budget_usd if budget_usd is None else run.estimated_usd + budget_usd
+        self._runs.reopen(run_id, budget)
+        # Before the job: a worker may take that at once, and its events come after this one
+        self._runs.add_event(run_id, None, "run_continued", {"budget_usd": budget})
+        self._queue(run)
+        return self.run(run_id=run_id)
+
+    def _queue(self, run: Run) -> None:
+        job = self._ports.jobs.enqueue("agent_run", run.company, {"run_id": run.id})
+        self._runs.attach_job(run.id, job.id)
+
+    def _continue_refusal(self, run: Run, budget_usd: float | None) -> str | None:
+        limit = self._ports.budget_limit_usd
+        if run.status not in CONTINUABLE_STATUSES:
+            return f"run {run.id} is {run.status}; only a failed, cancelled or budget-reached run can be continued"
+        if budget_usd is None:
+            if run.status == "budget_reached" or run.estimated_usd >= run.budget_usd:
+                return (f"run {run.id} ended at its budget of ${run.budget_usd:g}; "
+                        "pass budget_usd, the further amount it may use")
+        elif not (budget_usd > 0 and run.estimated_usd + budget_usd <= limit):
+            return (f"budget_usd must be above 0, and the run's budget at most {limit:g}, "
+                    "the limit set by RESEARCH_RUN_BUDGET_USD")
+        return None
 
     def _answer(self, run: Run) -> dict:
         return run_answer(self._runs, run, self._ports.agent_auth)

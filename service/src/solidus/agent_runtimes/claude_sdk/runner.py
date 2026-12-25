@@ -53,8 +53,10 @@ class ClaudeAgentRunner:
 
     def run(self, task: AgentTask, on_event: Callable[[AgentEvent], None],
             cancelled: Callable[[], bool]) -> AgentResult:
-        progress = Progress(task, self._settings.tools_url, on_event, self._spend)
-        asyncio.run(self._work(self._runtime.open(self._request(task)), progress, cancelled))
+        request = self._request(task)
+        before = Spent() if request.conversation is None else self._spend.take(request.conversation)
+        progress = Progress(task, self._settings.tools_url, on_event, self._spend, before)
+        asyncio.run(self._work(self._runtime.open(request), progress, cancelled))
         return progress.result()
 
     def _request(self, task: AgentTask) -> SessionRequest:
@@ -133,13 +135,14 @@ class Progress:
     """What a task has reported so far, passed on as events."""
 
     def __init__(self, task: AgentTask, tools_url: str, on_event: Callable[[AgentEvent], None],
-                 spend: ConversationSpend) -> None:
+                 spend: ConversationSpend, before: Spent) -> None:
         self.cancelled = False
         self.over = False
         self._task = task
         self._tools_url = tools_url
         self._on_event = on_event
         self._spend = spend
+        self._before = before
         self._conversation: str | None = None
         self._text = ""
         self._error: str | None = None
@@ -203,7 +206,8 @@ class Progress:
         self._text = ended.text or self._text
         # A runtime that crashed reports no totals; the steps' own counts are then the best there is
         if ended.usage:
-            self._spent = self._spend.of_this_task(ended.conversation, Spent(ended.usage, ended.estimated_usd))
+            total = Spent(ended.usage, ended.estimated_usd)
+            self._spent = self._spend.of_this_task(ended.conversation, self._before, total)
         self._on_event(AgentEvent("usage", usage=self._spent.usage, estimated_usd=self._spent.estimated_usd))
 
 

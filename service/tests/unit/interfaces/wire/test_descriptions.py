@@ -81,6 +81,11 @@ OPENING_SENTENCES = {
     "retry_message": "Sends a message again whose reply failed, was cancelled or reached its budget.",
     "thread": "Shows a company's questions, latest activity first, each with its replies, its follow-ups and their "
               "state.",
+    "continue_run": "Continues a failed, cancelled or budget-reached run.",
+}
+TOOL_ONLY_OPENING_SENTENCES = {
+    "report_findings": "Records what a reviewer found on the step that calls it, replacing what the step reported "
+                       "before.",
 }
 RESEARCH_DESCRIPTIONS = ("SAVE_SECTION", "SAVE_JUDGMENT", "CONFIRM_JUDGMENT", "READ_RESEARCH", "READ_RESEARCH_ITEM")
 
@@ -93,7 +98,8 @@ AT_MOST_60_WORDS = (
     "remove_panel", "list_documents", "search_documents", "read_document", "save_projection_tree",
     "set_projection_values", "settle_projection", "read_projection", "read_projection_tracking",
     "list_projections", "start_run", "run", "list_runs", "list_run_kinds", "run_events", "cancel_run",
-    "define_kpi", "record_kpi_value", "list_kpis", "arrange_layout", "send_message", "retry_message", "thread",
+    "define_kpi", "record_kpi_value", "list_kpis", "arrange_layout", "send_message", "retry_message", "thread", "continue_run",
+    "report_findings",
 )
 
 
@@ -119,6 +125,8 @@ def test_each_company_operation_opens_with_its_sentence_as_a_tool_and_as_a_route
     for name, sentence in OPENING_SENTENCES.items():
         assert tools[name].split("\n", 1)[0] == sentence, name
         assert routes[name].split("\n", 1)[0] == sentence, name
+    for name, sentence in TOOL_ONLY_OPENING_SENTENCES.items():
+        assert tools[name].split("\n", 1)[0] == sentence, name
 
 
 def test_the_no_breakdown_declaration_is_described_once_and_in_at_most_60_words():

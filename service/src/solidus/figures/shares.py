@@ -8,7 +8,7 @@ from fractions import Fraction
 from itertools import pairwise
 
 from solidus.figures.annual import ANNUAL_REPORT_FORM, AnnualFacts, fiscal_year_of, FiscalYearReference
-from solidus.kernel.facade import concepts, Fact, is_annual, LineItemValue, REGISTRY
+from solidus.kernel.facade import concepts, Fact, Filing, is_annual, LineItemValue, REGISTRY, Split
 
 SPLIT_DETECTION_TOLERANCE = 0.2
 SPLIT_SHAPE_MAX_DENOMINATOR = 5
@@ -21,6 +21,7 @@ DILUTED_SHARES_CONCEPT = REGISTRY[DILUTED_SHARES].defaults[0]
 COVER_PAGE_CONCEPT = "dei:EntityCommonStockSharesOutstanding"
 SHARE_UNIT = "shares"
 REPORT_FORMS = frozenset({ANNUAL_REPORT_FORM, "10-Q"})
+ANNUAL_REPORT_FORMS = (ANNUAL_REPORT_FORM, f"{ANNUAL_REPORT_FORM}/A")
 MIXED_BASES_DETAIL = "its tags were last reported on different share bases"
 
 
@@ -161,6 +162,21 @@ def split_description(factor: float) -> str:
 
 def is_split_restatement(detail: str) -> bool:
     return re.search(r"restated for a \d+-for-\d+ split", detail) is not None
+
+
+def split_refusal(company: str, shares: LineItemValue, splits: Iterable[Split],
+                  filings: Iterable[Filing]) -> str | None:
+    """Why this annual share count cannot be used beside today's price, or None when no split followed its report."""
+    if shares.period_end is None or is_split_restatement(shares.detail):
+        return None
+    filed = [filing.filed for filing in filings
+             if filing.form in ANNUAL_REPORT_FORMS and filing.period_end == shares.period_end]
+    cutoff = min(filed, default=shares.period_end)
+    later = [split.date for split in splits if split.date > cutoff]
+    if not later:
+        return None
+    return (f"{company}'s share count for FY{shares.fiscal_year} is from before the share split of "
+            f"{min(later).isoformat()}; collect again after the next quarterly filing")
 
 
 def _restated(value: LineItemValue, factor: float) -> LineItemValue:

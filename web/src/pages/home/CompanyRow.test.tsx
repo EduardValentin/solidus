@@ -71,6 +71,14 @@ describe('CompanyRow', () => {
     expect(container.querySelectorAll('rect')).toHaveLength(2)
   })
 
+  it('labels the figure as revenue of its latest year, leaving the word to the column heading when read aloud', () => {
+    renderRow({ revenue: { years: [{ fiscal_year: 2025, value: 46.4e9 }], growth_pct: null } })
+
+    const label = screen.getByText('Revenue')
+    expect(label).toHaveAttribute('aria-hidden', 'true')
+    expect(label.parentElement).toHaveTextContent('Revenue FY2025')
+  })
+
   it('shows a dash without revenue', () => {
     const { container } = renderRow({})
 

@@ -62,17 +62,17 @@ export function AddCompany() {
           {rows.map((match) => (
             <li
               key={match.ticker}
-              className="flex flex-wrap items-center justify-between gap-10 border-t border-border py-14"
+              className={`flex items-center justify-between gap-10 border-t border-border py-14 ${loads[match.ticker] ? 'flex-wrap' : ''}`}
             >
-              <span>
+              <span className="min-w-0">
                 {match.name} · {match.ticker}
               </span>
               {loads[match.ticker] ? (
                 <LoadProgress load={loads[match.ticker]} onRetry={() => load(match)} />
               ) : match.loaded ? (
-                <span className="text-size-note text-muted">Loaded</span>
+                <span className="flex-none text-size-note text-muted">Loaded</span>
               ) : (
-                <Button onClick={() => load(match)}>
+                <Button className="flex-none" onClick={() => load(match)}>
                   Load <VisuallyHidden>{match.name}</VisuallyHidden>
                 </Button>
               )}

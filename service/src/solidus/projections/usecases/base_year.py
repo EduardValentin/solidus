@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from solidus.collection.ports.facade import Storage, StoreReader
 from solidus.companies.ports.facade import NotFound
-from solidus.figures.facade import ANNUAL_REPORT_FORM, is_split_restatement
+from solidus.figures.facade import split_refusal
 from solidus.kernel.facade import (
     FigureAddress,
     FigureSeries,
@@ -18,7 +18,6 @@ from solidus.kernel.facade import (
 from solidus.projections.ports.facade import ReportedFigures
 
 ANNUAL = "FY"
-ANNUAL_REPORT_FORMS = (ANNUAL_REPORT_FORM, f"{ANNUAL_REPORT_FORM}/A")
 
 SeriesByAddress = Mapping[FigureAddress, FigureSeries | None]
 
@@ -82,16 +81,10 @@ def price_problems(company: ReportedCompany) -> list[str]:
 def split_problems(company: ReportedCompany, base_fiscal_year: int) -> list[str]:
     shares = next((row for row in company.annual_values
                    if (row.line_item, row.fiscal_year) == ("diluted_shares", base_fiscal_year)), None)
-    if shares is None or shares.value is None or is_split_restatement(shares.detail):
+    if shares is None or shares.value is None:
         return []
-    filed = [filing.filed for filing in company.filings
-             if filing.form in ANNUAL_REPORT_FORMS and filing.period_end == shares.period_end]
-    cutoff = min(filed, default=shares.period_end)
-    later = [split.date for split in company.splits if split.date > cutoff]
-    if not later:
-        return []
-    return [f"{company.ticker}'s share count for FY{base_fiscal_year} is from before the share split of "
-            f"{min(later).isoformat()}; collect again after the next quarterly filing"]
+    refusal = split_refusal(company.ticker, shares, company.splits, company.filings)
+    return [] if refusal is None else [refusal]
 
 
 def tracked_series(figures: ReportedFigures, nodes: Iterable[ProjectionNode]) -> SeriesByAddress:

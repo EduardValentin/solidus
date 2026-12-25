@@ -19,6 +19,7 @@ def client() -> TestClient:
         return run
 
     ports = ThreadPorts(InMemoryThreadStore(), start_reply, runs.__getitem__, lambda run_id: [],
+                        lambda company: set(),
                         lambda company: f"Company: {company}" if company == "NKE" else None,
                         lambda company: company == "NKE")
     return TestClient(build_app(operations_with(threads=ThreadService(ports)), allowed_hosts=("testserver",)))

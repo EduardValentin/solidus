@@ -84,8 +84,8 @@ def test_without_a_filter_only_the_runs_of_the_shown_groups_are_read(world):
 
     world.service.thread(company="NKE", limit=2, offset=2)
 
-    newest, shown = 5, {3, 2}
-    assert world.runs_read == {run_id: 1 for run_id in {newest, *shown}}
+    shown = {3, 2}
+    assert world.runs_read == {run_id: 1 for run_id in shown}
 
 
 def test_a_wrong_page_is_refused_with_every_reason(world):
