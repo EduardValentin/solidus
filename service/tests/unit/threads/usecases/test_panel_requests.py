@@ -169,3 +169,40 @@ def test_a_value_that_fails_verification_stores_nothing_and_no_panel(world):
     assert world.kpi_store.definition("NKE", "direct_stores") is not None
     assert world.kpi_store.values("NKE") == []
     assert world.layout() == before
+
+
+def test_a_panel_for_another_company_is_refused_by_the_run_scope(world):
+    before = world.layout(), world.layout("LULU")
+
+    answers = world.reply(
+        tool("save_panel", ticker="LULU", panel=SALES_PANEL),
+        tool("define_kpi", **{**STORES_KPI, "company": "LULU"}))
+
+    refusal = "run 1 works on NKE and may write only to it and its linked peers (none); LULU is neither"
+    assert [answer for _, answer in answers] == [{"error": refusal}, {"error": refusal}]
+    assert (world.layout(), world.layout("LULU")) == before
+    assert world.kpi_store.definitions("LULU") == []
+
+
+def test_a_refused_panel_leaves_the_layout_unchanged(world):
+    before = world.layout()
+
+    [(_, answer)] = world.reply(tool("save_panel", ticker="NKE", panel={**SALES_PANEL, "type": "map"}))
+
+    assert answer["reasons"]
+    assert world.layout() == before
+
+
+def test_a_panel_is_replaced_and_then_removed(world):
+    before = world.layout()
+    world.reply(tool("save_panel", ticker="NKE", panel=SALES_PANEL))
+    panel_id = world.layout()[-1]["id"]
+
+    world.reply(tool("company_layout", ticker="NKE"),
+                tool("replace_panel", ticker="NKE", panel_id=panel_id, panel={**SALES_PANEL, "title": "Sales"}))
+
+    assert [(panel["id"], panel["title"]) for panel in world.layout()[len(before):]] == [(panel_id, "Sales")]
+
+    world.reply(tool("remove_panel", ticker="NKE", panel_id=panel_id))
+
+    assert world.layout() == before
