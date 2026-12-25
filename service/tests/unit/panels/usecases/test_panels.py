@@ -1,10 +1,11 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import closing
 from datetime import UTC, date, datetime
 
 import pytest
 
 from fakes import InMemoryStorage
+from solidus.collection.usecases.facade import table_data_of
 from solidus.figure_addresses.usecases.facade import store_figure_sources
 from solidus.kernel.facade import (
     BreakdownFigure,
@@ -334,6 +335,10 @@ MINI = Company("MINI", "0000000002", "Mini Corp", "1231")
 Quarter = tuple[int, int]
 
 
+def no_table(company: str, spec: str) -> dict:
+    raise AssertionError(f"no table was expected, and {spec} was asked for {company}")
+
+
 @pytest.fixture
 def storage() -> InMemoryStorage:
     storage = InMemoryStorage()
@@ -366,12 +371,12 @@ def store(storage: InMemoryStorage, *values: Sequence[LineItemValue], metrics: S
 
 
 def data_of(storage: InMemoryStorage, payload: dict, *, period_type: str = "FY", limit: int = 40,
-            title: str | None = None) -> dict:
+            table_data: Callable[[str, str], dict] = no_table, title: str | None = None) -> dict:
     described = {name: value for name, value in payload.items() if name not in ("key", "position")}
     stored = StoredPanel(7, 1, None, payload["key"], GridPosition(0, 0, 6, 4), described)
     with closing(storage.open_read_only()) as reader, reader.transaction():
-        return panel_data(stored, company="MINI", sources=store_figure_sources(reader),
-                          period_type=period_type, limit=limit, title=title)
+        return panel_data(stored, company="MINI", reader=reader, sources=store_figure_sources(reader),
+                          table_data=table_data, period_type=period_type, limit=limit, title=title)
 
 
 def labels(answer: dict) -> list[str]:
@@ -549,3 +554,41 @@ def test_a_broken_panel_answers_with_its_reason(storage):
 def test_an_unknown_period_type_is_refused(storage):
     with pytest.raises(ValueError, match="^period_type must be one of FY, Q, TTM$"):
         data_of(storage, panel("line", series()), period_type="M")
+
+
+def test_a_built_table_panel_returns_the_catalogue_table(storage, collected_mini):
+    answer = data_of(storage, panel("built_table", table="income_statement"),
+                     table_data=lambda company, spec: table_data_of(collected_mini, company, spec))
+
+    assert answer["table"] == table_data_of(collected_mini, "MINI", "income_statement")
+    assert (answer["series"], answer["periods"], answer["follows_period_switch"]) == ([], [], False)
+    assert answer["unavailable"] is None
+
+
+def test_a_table_that_cannot_be_built_says_why(storage):
+    def refuse(company: str, spec: str) -> dict:
+        raise ValueError("no breakdown named segments is stored")
+
+    answer = data_of(storage, panel("built_table", table="revenue_by_segment"), table_data=refuse)
+
+    assert (answer["table"], answer["unavailable"]) == (None, "no breakdown named segments is stored")
+
+
+def test_the_latest_quarter_is_resolved_when_data_is_asked_for(storage):
+    latest = panel("built_table", table="quarter_results", argument="latest")
+    named = panel("built_table", table="quarter_results", argument="FY2025Q1")
+    asked = []
+
+    def table_data(company: str, spec: str) -> dict:
+        asked.append((company, spec))
+        return {"name": "quarter_results"}
+
+    assert data_of(storage, latest, table_data=table_data)["unavailable"] == "MINI has no stored quarter"
+    store(storage, annual("revenue", {2027: 1.0}), quarterly("revenue", {(2025, 4): 1.0, (2026, 1): 1.0}))
+    data_of(storage, latest, table_data=table_data)
+    store(storage, quarterly("revenue", {(2026, 1): 1.0}), metrics=[MetricValue("eps", "Q", 2026, 2, 1.0, ())])
+    data_of(storage, latest, table_data=table_data)
+    data_of(storage, named, table_data=table_data)
+
+    assert asked == [("MINI", "quarter_results FY2026Q1"), ("MINI", "quarter_results FY2026Q2"),
+                     ("MINI", "quarter_results FY2025Q1")]

@@ -1,14 +1,17 @@
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 
+from solidus.collection.ports.facade import StoreReader
 from solidus.figure_addresses.ports.facade import FigureSource, UnknownFigure
 from solidus.figure_addresses.usecases.facade import addresses, resolve
 from solidus.figures.facade import evaluate, index_100, parse, share_of_total, yoy_growth
 from solidus.kernel.facade import FigureAddress, FigurePoint, FigureSeries, PERIOD_TYPES
 from solidus.panels.ports.facade import FigureName, PanelDescription, PanelRefused, SeriesSpec, StoredPanel
 from solidus.panels.usecases.panel_rules import (
+    BUILT_TABLE,
     INDEX_100,
+    LATEST,
     SHARE_OF_TOTAL,
     unit_after,
     YOY_GROWTH,
@@ -19,6 +22,7 @@ from solidus.reports.tables.facade import figure_text
 MOST_PERIODS = 200
 NOT_AVAILABLE = "not available for this company"
 
+TableData = Callable[[str, str], dict]
 Period = tuple[int, int | None]
 Points = Mapping[Period, FigurePoint]
 
@@ -32,8 +36,8 @@ class _DrawnSeries:
     missing: str | None = None
 
 
-def panel_data(stored: StoredPanel, *, company: str, sources: Sequence[FigureSource],
-               period_type: str, limit: int, title: str | None = None) -> dict:
+def panel_data(stored: StoredPanel, *, company: str, reader: StoreReader, sources: Sequence[FigureSource],
+               table_data: TableData, period_type: str, limit: int, title: str | None = None) -> dict:
     if period_type not in PERIOD_TYPES:
         raise ValueError(f"period_type must be one of {', '.join(PERIOD_TYPES)}")
     answer = {
@@ -53,7 +57,31 @@ def panel_data(stored: StoredPanel, *, company: str, sources: Sequence[FigureSou
         panel = described_stored_panel(stored)
     except PanelRefused as refused:
         return answer | {"unavailable": str(refused)}
+    if panel.type == BUILT_TABLE:
+        return answer | _table_answer(panel, company, reader, table_data)
     return answer | _series_answer(panel, _FigureReader(company, sources, period_type), limit)
+
+
+def _table_answer(panel: PanelDescription, company: str, reader: StoreReader, table_data: TableData) -> dict:
+    argument = panel.argument
+    if argument == LATEST:
+        argument = _latest_quarter(reader, company)
+        if argument is None:
+            return {"unavailable": f"{company} has no stored quarter"}
+    try:
+        return {"table": table_data(company, panel.table if argument is None else f"{panel.table} {argument}")}
+    except ValueError as cannot_build:
+        return {"unavailable": str(cannot_build)}
+
+
+def _latest_quarter(reader: StoreReader, company: str) -> str | None:
+    quarters = [(row.fiscal_year, row.fiscal_quarter)
+                for row in (*reader.line_item_values(company), *reader.metrics(company))
+                if row.period_type == "Q"]
+    if not quarters:
+        return None
+    year, quarter = max(quarters)
+    return f"FY{year}Q{quarter}"
 
 
 class _FigureReader:
