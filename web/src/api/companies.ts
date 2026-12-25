@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 
-import { ApiError, request } from './client.ts'
+import { request, retryUnlessUnknown } from './client.ts'
 import type { components } from './schema'
 
 export type CompanyEntry = components['schemas']['CompanyEntry']
@@ -15,7 +15,6 @@ type PeerLinks = { rows: { ticker: string; peer: string }[] }
 
 const LIST_POLL_MS = 5000
 const JOB_POLL_MS = 2000
-const MOST_RETRIES = 3
 const MOST_PEERS = 200
 
 const COMPANIES = ['companies']
@@ -47,8 +46,7 @@ export function useCompany(ticker: string) {
     queryKey: ['company', ticker],
     queryFn: () => request<CompanyStatus>('GET', `/companies/${encodeURIComponent(ticker)}`),
     refetchInterval: (query) => (query.state.data?.jobs.some(isWaiting) ? JOB_POLL_MS : false),
-    // An unknown ticker stays unknown, so its sentence shows at once.
-    retry: (failures, error) => !(error instanceof ApiError && error.status === 404) && failures < MOST_RETRIES,
+    retry: retryUnlessUnknown,
   })
   const collecting = company.data?.jobs.some(isCollecting) ?? false
   const wasCollecting = useRef(false)
@@ -57,6 +55,7 @@ export function useCompany(ticker: string) {
     if (wasCollecting.current && !collecting) {
       client.invalidateQueries({ queryKey: ['layout', ticker] })
       client.invalidateQueries({ queryKey: ['panel-data', ticker] })
+      client.invalidateQueries({ queryKey: ['explain', ticker] })
     }
     wasCollecting.current = collecting
   }, [collecting, ticker, client])
@@ -123,6 +122,7 @@ export function useAddPeer(ticker: string) {
     mutationFn: (peer: string) => request<PeerAnswer>('PUT', peerPath(ticker, peer)),
     onSuccess: ({ job }) => {
       client.invalidateQueries({ queryKey: ['peers', ticker] })
+      client.invalidateQueries({ queryKey: ['explain', ticker] })
       // A peer still to be loaded changes the panels only when its job ends.
       if (!job) client.invalidateQueries({ queryKey: ['panel-data', ticker] })
     },
@@ -136,6 +136,7 @@ export function useRemovePeer(ticker: string) {
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ['peers', ticker] })
       client.invalidateQueries({ queryKey: ['panel-data', ticker] })
+      client.invalidateQueries({ queryKey: ['explain', ticker] })
     },
   })
 }

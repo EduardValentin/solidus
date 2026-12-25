@@ -6,8 +6,10 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   jobRefetchInterval,
   listRefetchInterval,
+  useAddPeer,
   useCompany,
   useCompanySearch,
+  useRemovePeer,
   useRequestLoad,
   useSetFavourite,
   type CompanyEntry,
@@ -87,5 +89,17 @@ describe('companies', () => {
 
     await waitFor(() => expect(invalidated).toHaveBeenCalledWith({ queryKey: ['layout', 'NKE'] }))
     expect(invalidated).toHaveBeenCalledWith({ queryKey: ['panel-data', 'NKE'] })
+    expect(invalidated).toHaveBeenCalledWith({ queryKey: ['explain', 'NKE'] })
+  })
+
+  it.each([
+    ['added', useAddPeer],
+    ['removed', useRemovePeer],
+  ])('reads the explanations again when a peer is %s', async (_, hook) => {
+    const { result, invalidated } = setup(() => hook('NKE'))
+
+    await act(() => result.current.mutateAsync('DECK'))
+
+    expect(invalidated).toHaveBeenCalledWith({ queryKey: ['explain', 'NKE'] })
   })
 })
