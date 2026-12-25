@@ -98,16 +98,18 @@ export function QuestionHistory({ ticker }: { ticker: string }) {
           Show older questions ({pages[pages.length - 1].more})
         </Button>
       )}
-      <a
-        href={askAddress}
-        onClick={(event) => {
-          event.preventDefault()
-          document.querySelector<HTMLElement>('#ask textarea')?.focus()
-        }}
-        className={linkStyle}
-      >
-        Ask a new question ↑
-      </a>
+      <p>
+        <a
+          href={askAddress}
+          onClick={(event) => {
+            event.preventDefault()
+            document.querySelector<HTMLElement>('#ask textarea')?.focus()
+          }}
+          className={linkStyle}
+        >
+          Ask a new question ↑
+        </a>
+      </p>
     </>
   )
 }

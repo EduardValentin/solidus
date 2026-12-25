@@ -25,7 +25,7 @@ export function Exchange({ ticker, message, position, busy, onSent }: Props) {
 
   return (
     <div className="border-t border-border pt-16 pb-8 first-of-type:border-t-0 first-of-type:pt-0">
-      <div className="flex flex-wrap items-center gap-9">
+      <div className="flex flex-wrap items-center justify-between gap-9">
         <span className="text-size-note text-muted">
           {position === 0 ? 'Original question' : `Follow-up ${position}`} · {day(message.sent_at)}
         </span>
@@ -75,7 +75,7 @@ function Outcome({ reply }: { reply: Message['reply'] }) {
   if (state === 'budget_reached')
     return (
       <>
-        <p className="my-8 leading-reading">The run reached its spending limit.</p>
+        <Answer text="The run reached its spending limit." />
         <Answer text={text} />
       </>
     )
@@ -85,5 +85,5 @@ function Outcome({ reply }: { reply: Message['reply'] }) {
 }
 
 function Answer({ text }: { text: string | null }) {
-  return text ? <p className="my-8 whitespace-pre-line leading-reading">{text}</p> : null
+  return text ? <p className="my-8 max-w-[65ch] whitespace-pre-line text-size-heading leading-reading">{text}</p> : null
 }
