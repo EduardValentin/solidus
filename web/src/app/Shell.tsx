@@ -1,11 +1,15 @@
 import { useRef, type MouseEvent } from 'react'
-import { NavLink, Outlet, useHref, useLocation } from 'react-router'
+import { NavLink, Outlet, useHref, useLocation, useMatch } from 'react-router'
+
+const NAV_LINK =
+  'flex items-center justify-center gap-4 rounded-control p-4 text-size-note font-label text-muted hover:bg-hover hover:text-focus aria-[current]:border aria-[current]:border-edge aria-[current]:bg-active aria-[current]:text-tab aria-[current]:shadow-[inset_0_calc(-1*var(--space-2))_var(--color-accent)] tablet:gap-9 tablet:p-9 tablet:text-size-control desktop:px-16'
 
 export function Shell() {
   const main = useRef<HTMLElement>(null)
   const { pathname, search } = useLocation()
   // The <base> tag would send a bare "#main" to the home page, so the link keeps the current address.
   const here = useHref({ pathname, search })
+  const company = useMatch('/companies/:ticker/*')?.params.ticker?.toUpperCase()
 
   function skipToContent(event: MouseEvent) {
     event.preventDefault()
@@ -35,7 +39,7 @@ export function Shell() {
             <NavLink
               to="/"
               end
-              className="flex items-center justify-center gap-4 rounded-control p-4 text-size-note font-label text-muted hover:bg-hover hover:text-focus aria-[current]:border aria-[current]:border-edge aria-[current]:bg-active aria-[current]:text-tab aria-[current]:shadow-[inset_0_calc(-1*var(--space-2))_var(--color-accent)] tablet:gap-9 tablet:p-9 tablet:text-size-control desktop:px-16"
+              className={NAV_LINK}
             >
               <svg
                 aria-hidden="true"
@@ -51,6 +55,11 @@ export function Shell() {
               </svg>
               Companies
             </NavLink>
+            {company && (
+              <NavLink to={`/companies/${company}`} className={NAV_LINK}>
+                {company}
+              </NavLink>
+            )}
           </nav>
         </div>
       </header>

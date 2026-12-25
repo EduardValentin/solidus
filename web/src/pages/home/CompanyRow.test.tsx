@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CompanyEntry, Job } from '../../api/companies.ts'
@@ -8,11 +9,13 @@ import { company, renderWithClient, serve } from '../../testing.tsx'
 
 function renderRow(changes: Partial<CompanyEntry>) {
   return renderWithClient(
-    <table>
-      <tbody>
-        <CompanyRow company={company(changes)} />
-      </tbody>
-    </table>,
+    <MemoryRouter>
+      <table>
+        <tbody>
+          <CompanyRow company={company(changes)} />
+        </tbody>
+      </table>
+    </MemoryRouter>,
   )
 }
 
@@ -22,6 +25,12 @@ describe('CompanyRow', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-25T12:00:00Z'))
+  })
+
+  it("links the company's name to its page", () => {
+    renderRow({})
+
+    expect(screen.getByRole('link', { name: /NKE\s*NIKE, Inc\./ })).toHaveAttribute('href', '/companies/NKE')
   })
 
   it('shows gaps', () => {
