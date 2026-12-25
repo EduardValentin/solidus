@@ -20,7 +20,7 @@ export function Shell() {
             href={here}
             onClick={skipToContent}
             aria-label="Solidus · Skip to content"
-            className="flex items-center gap-9 justify-self-start rounded-control text-size-note font-title tracking-[-0.04em] hover:bg-hover hover:text-focus tablet:text-size-brand"
+            className="flex items-center gap-9 justify-self-start rounded-control text-[length:var(--space-20)] font-title tracking-[-0.04em] hover:bg-hover hover:text-focus tablet:text-size-brand"
           >
             <svg viewBox="0 0 32 32" aria-hidden="true" className="block w-26 tablet:w-32">
               <path className="fill-latest-one" d="M1 17 10 2h21l-5 8H14l-4 7Z" />

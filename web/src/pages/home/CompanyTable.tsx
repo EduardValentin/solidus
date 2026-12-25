@@ -24,7 +24,7 @@ export function CompanyTable({ companies }: { companies: CompanyEntry[] }) {
           <Notice className="my-0">No company matches these filters.</Notice>
         ) : (
           <table role="table" className="block w-full">
-            <caption className="mb-14 block text-left text-size-heading font-heading tracking-[-0.015em]">
+            <caption className="mb-14 block text-left text-size-note font-label text-muted">
               Favourites first
             </caption>
             <thead role="rowgroup" className="sr-only">

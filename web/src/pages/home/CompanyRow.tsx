@@ -17,7 +17,7 @@ export function CompanyRow({ company }: { company: CompanyEntry }) {
   return (
     <tr
       role="row"
-      className="flex flex-wrap items-center gap-10 border-t border-border py-14"
+      className="flex flex-wrap items-center gap-10 border-t border-border py-10"
     >
       <td role="cell">
         <Button

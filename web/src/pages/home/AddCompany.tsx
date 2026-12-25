@@ -33,7 +33,7 @@ export function AddCompany() {
   }
 
   return (
-    <details className={boxStyle}>
+    <details className={`${boxStyle} not-open:py-0`}>
       <summary className="py-8 font-heading">Add a company</summary>
       <div className="mt-8">
         <TextField
@@ -41,7 +41,7 @@ export function AddCompany() {
           hideLabel
           type="search"
           placeholder="Search SEC companies"
-          className="max-tablet:w-full"
+          className="w-search max-tablet:w-full"
           value={text}
           onChange={(event) => setText(event.target.value)}
         />

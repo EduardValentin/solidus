@@ -25,7 +25,7 @@ export function Filters({ filter, onChange }: { filter: Filter; onChange: (filte
           hideLabel
           type="search"
           placeholder="Search name or ticker"
-          className="max-tablet:w-full"
+          className="w-search max-tablet:w-full"
           value={filter.text}
           onChange={(event) => onChange({ ...filter, text: event.target.value })}
         />
