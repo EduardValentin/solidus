@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { useArrangeLayout, useLayout, usePanelData } from './panels.ts'
+import { useArrangeLayout, useLayout, usePanelData, useRemovePanel } from './panels.ts'
 
 const layout = { company: 'NKE', panels: [{ id: 7, key: 'revenue', type: 'line', title: null }] }
 
@@ -33,15 +33,25 @@ describe('panels', () => {
     expect(client.getQueryData(['panel-data', 'NKE', 7, 'Q'])).toEqual({ type: 'line', title: 'Revenue' })
   })
 
-  it('saves levels and keeps the layout the service returns', async () => {
+  it('saves an arrangement and keeps the layout the service returns', async () => {
     const { result, client, fetched } = setup(() => useArrangeLayout('NKE'), layout)
 
-    await act(() => result.current.mutateAsync([{ panel_id: 7, level: 'all_data' }]))
+    await act(() => result.current.mutateAsync({ order: [7], panels: [{ panel_id: 7, level: 'all_data' }] }))
 
     expect(fetched).toHaveBeenCalledWith(
       '/api/companies/NKE/layout',
-      expect.objectContaining({ method: 'PUT', body: '{"panels":[{"panel_id":7,"level":"all_data"}]}' }),
+      expect.objectContaining({ method: 'PUT', body: '{"order":[7],"panels":[{"panel_id":7,"level":"all_data"}]}' }),
     )
     expect(client.getQueryData(['layout', 'NKE'])).toEqual(layout)
+  })
+
+  it('removes a panel and asks for the layout again', async () => {
+    const { result, client, fetched } = setup(() => useRemovePanel('NKE'), { id: 7, removed: true })
+    client.setQueryData(['layout', 'NKE'], layout)
+
+    await act(() => result.current.mutateAsync(7))
+
+    expect(fetched).toHaveBeenCalledWith('/api/companies/NKE/panels/7', { method: 'DELETE' })
+    expect(client.getQueryState(['layout', 'NKE'])?.isInvalidated).toBe(true)
   })
 })
