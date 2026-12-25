@@ -36,7 +36,7 @@ def row_position(passage: str, number_as_written: str) -> RowPosition | None:
     return None
 
 
-def row_reading(text: str, label: str, cell_position: int) -> RowReading | str:
+def row_reading(text: str, label: str, cell_position: int, unit: str) -> RowReading | str:
     """A string is the reason nothing is read; DOCUMENT_PLACEHOLDER in it stands for the document's name."""
     wanted = normalise(label).casefold()
     rows = [line.strip() for line in text.splitlines()
@@ -49,10 +49,23 @@ def row_reading(text: str, label: str, cell_position: int) -> RowReading | str:
     number = _NOT_PART_OF_A_NUMBER.sub("", cells[cell_position - 1]) if 0 < cell_position <= len(cells) else ""
     if _ONE_NUMBER.fullmatch(number) is None:
         return f'the row "{label}" has no single number in cell {cell_position}'
+    if mark := _mark_against_unit(cells, cell_position - 1, unit):
+        return f'the row "{label}" has {mark} in cell {cell_position}, and the KPI\'s unit is {unit}'
     occurrences = len(re.findall(f"(?={re.escape(normalise(rows[0]))})", normalise(text)))
     if occurrences > 1:
         return f"the row occurs {occurrences} times in {DOCUMENT_PLACEHOLDER}"
     return RowReading(number, rows[0])
+
+
+def _mark_against_unit(cells: list[str], index: int, unit: str) -> str | None:
+    """A table often splits a number's currency sign or percent sign into the cell beside it."""
+    cell = cells[index].strip()
+    before = cells[index - 1].strip() if index > 0 else ""
+    after = cells[index + 1].strip() if index + 1 < len(cells) else ""
+    if unit != "percent":
+        return "a percent" if "%" in cell or after.startswith("%") else None
+    has_currency = any(symbol in cell for symbol in CURRENCY_SYMBOLS) or before.endswith(tuple(CURRENCY_SYMBOLS))
+    return "a currency amount" if has_currency else None
 
 
 def _holds(cell: str, standalone: re.Pattern[str], negative: bool) -> bool:
