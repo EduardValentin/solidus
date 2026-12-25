@@ -311,6 +311,11 @@ def test_build_context_wires_the_real_adapters_from_the_environment(monkeypatch,
     assert context.now().tzinfo is UTC
 
 
+def test_the_instructions_say_calls_run_side_by_side():
+    assert INSTRUCTIONS.endswith("Calls for different companies run side by side; one writing call at a time holds a company.")
+    assert "one at a time within" not in INSTRUCTIONS
+
+
 @pytest.mark.anyio
 async def test_the_proposal_tool_explains_the_labels_it_returns(context_mini):
     async with Client(build_server(operations_with(collection=ContextOperations(context_mini)))) as client:
