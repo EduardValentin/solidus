@@ -2,13 +2,12 @@ from collections.abc import Mapping
 from contextlib import closing
 
 from solidus.kernel.facade import InvalidTicker, ticker_symbol
-from solidus.runs.ports.facade import Run, RunKind, RunRefused, RunStatus
+from solidus.runs.ports.facade import CONTINUABLE_STATUSES, Run, RunKind, RunRefused
 from solidus.runs.usecases.answers import event_answer, run_answer
 from solidus.runs.usecases.run_ports import end_run, require_run, RunPorts
 
 MOST_RUNS = 100
 MOST_EVENTS = 500
-CONTINUABLE_STATUSES: tuple[RunStatus, ...] = ("failed", "cancelled", "budget_reached")
 
 
 class RunService:

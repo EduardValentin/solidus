@@ -12,7 +12,16 @@ from solidus.runs.ports.agent import (
 )
 from solidus.runs.ports.errors import BadAgentDefinition, OutsideRunScope, RunRefused, UnknownAgent, UnknownRun
 from solidus.runs.ports.operations import RunKind, RunOperations, RunScopeOperations
-from solidus.runs.ports.run_store import ACTIVE_STATUSES, Run, RunEvent, RunStatus, RunStep, RunStore, StepStatus
+from solidus.runs.ports.run_store import (
+    ACTIVE_STATUSES,
+    CONTINUABLE_STATUSES,
+    Run,
+    RunEvent,
+    RunStatus,
+    RunStep,
+    RunStore,
+    StepStatus,
+)
 
 __all__ = [
     "ACTIVE_STATUSES",
@@ -23,6 +32,7 @@ __all__ = [
     "AgentRunner",
     "AgentTask",
     "BadAgentDefinition",
+    "CONTINUABLE_STATUSES",
     "Effort",
     "ModelUsage",
     "Outcome",

@@ -10,6 +10,7 @@ from psycopg.types.json import Jsonb
 
 from solidus.runs.ports.facade import (
     ACTIVE_STATUSES,
+    CONTINUABLE_STATUSES,
     ModelUsage,
     Run,
     RunEvent,
@@ -20,6 +21,7 @@ from solidus.runs.ports.facade import (
 from solidus.storage.postgres.connection import ConnectionSource
 
 ACTIVE = ", ".join(f"'{status}'" for status in ACTIVE_STATUSES)
+CONTINUABLE = ", ".join(f"'{status}'" for status in CONTINUABLE_STATUSES)
 INSERT_RUN = "INSERT INTO run (kind, company, request, budget_usd) VALUES (%s, %s, %s, %s) RETURNING *"
 ATTACH_JOB = "UPDATE run SET job_id = %s WHERE id = %s"
 RUN_BY_ID = "SELECT * FROM run WHERE id = %s"
@@ -53,7 +55,7 @@ FAIL_RUNNING_STEPS = ("UPDATE run_step SET status = 'failed', error = %s, finish
                       "WHERE run_id = %s AND status = 'running'")
 REOPEN_RUN = ("UPDATE run SET status = 'queued', budget_usd = %s, error = NULL, result = NULL, conversation = NULL, "
               "cancel_requested = false, finished_at = NULL "
-              "WHERE id = %s AND status IN ('failed', 'cancelled', 'budget_reached')")
+              f"WHERE id = %s AND status IN ({CONTINUABLE})")
 
 
 def _usage(stored: list[dict]) -> tuple[ModelUsage, ...]:

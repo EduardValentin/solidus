@@ -9,6 +9,7 @@ from solidus.runs.ports.agent import ModelUsage
 
 RunStatus = Literal["queued", "running", "completed", "failed", "cancelled", "budget_reached"]
 ACTIVE_STATUSES: tuple[RunStatus, ...] = ("queued", "running")
+CONTINUABLE_STATUSES: tuple[RunStatus, ...] = ("failed", "cancelled", "budget_reached")
 StepStatus = Literal["waiting", "running", "done", "failed"]
 
 

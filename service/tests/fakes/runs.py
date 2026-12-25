@@ -11,6 +11,7 @@ from typing import get_args
 
 from solidus.runs.ports.facade import (
     ACTIVE_STATUSES,
+    CONTINUABLE_STATUSES,
     AgentDefinition,
     AgentEvent,
     AgentResult,
@@ -119,8 +120,8 @@ class InMemoryRunStore:
                     each, status="failed", error=error, finished_at=datetime.now(UTC)))
 
     def reopen(self, run_id: int, budget_usd: float) -> None:
-        self._change(run_id, ("failed", "cancelled", "budget_reached"), status="queued", budget_usd=budget_usd,
-                     error=None, result=None, conversation=None, cancel_requested=False, finished_at=None)
+        self._change(run_id, CONTINUABLE_STATUSES, status="queued", budget_usd=budget_usd, error=None,
+                     result=None, conversation=None, cancel_requested=False, finished_at=None)
 
     def _change_step(self, run_id: int, key: str, change: Callable[[RunStep], RunStep]) -> None:
         with self._lock:
