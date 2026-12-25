@@ -35,7 +35,7 @@ export function ExplainRow({ explained, label, heading = label, headingClass, co
             <Button
               ref={control}
               variant="plain"
-              className="-my-10"
+              className="-my-5"
               aria-expanded={open}
               onClick={() => setOpen(!open)}
               onKeyDown={closeOnEscape}

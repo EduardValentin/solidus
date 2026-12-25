@@ -30,7 +30,7 @@ export function ExplainControl({ label, target }: { label: string; target: Expla
       onKeyDown={closeOnEscape}
       className="mb-14 min-w-0 rounded-panel border border-border bg-panel px-22 text-left open:pb-22 max-tablet:px-14 max-tablet:open:pb-14"
     >
-      <summary className="py-8 font-heading [details[open]>&]:mb-8">
+      <summary className="py-12 font-heading [details[open]>&]:mb-8">
         <span aria-hidden="true">ⓘ</span> Explain {label}
       </summary>
       {opened && <Content target={target} />}
