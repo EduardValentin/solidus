@@ -1,13 +1,19 @@
-import { useRef, type KeyboardEvent } from 'react'
+import { useRef, type KeyboardEvent, type ReactNode } from 'react'
 
 import type { Tab } from '../../api/panels.ts'
 import type { PageTab } from './pageTabs.ts'
 import { panelId, tabId } from './tabIds.ts'
 
-type Props = { tabs: PageTab[]; open: Tab | undefined; onChoose: (tab: Tab) => void }
+type Props = {
+  tabs: PageTab[]
+  open: Tab | undefined
+  onChoose: (tab: Tab) => void
+  /** An action of its own at the end of the bar. */
+  children: ReactNode
+}
 
 /** The tabs of the page in a bar that stays in view. The arrow keys move the focus, Enter or Space chooses. */
-export function TabBar({ tabs, open, onChoose }: Props) {
+export function TabBar({ tabs, open, onChoose, children }: Props) {
   const list = useRef<HTMLDivElement>(null)
 
   function moveFocus(event: KeyboardEvent) {
@@ -53,6 +59,7 @@ export function TabBar({ tabs, open, onChoose }: Props) {
           </button>
         ))}
       </div>
+      {children}
     </div>
   )
 }

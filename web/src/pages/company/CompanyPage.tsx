@@ -10,7 +10,10 @@ import { RunProgress } from '../../features/runs/RunProgress.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Spinner } from '../../ui/Spinner.tsx'
+import { AllDataVisit } from './allDataVisit.ts'
+import { FindFigure } from './FindFigure.tsx'
 import { Gaps } from './Gaps.tsx'
+import { keepInView } from './keepInView.ts'
 import { tabsOf } from './pageTabs.ts'
 import { PeriodSwitch } from './PeriodSwitch.tsx'
 import { RefreshAction } from './RefreshAction.tsx'
@@ -19,6 +22,7 @@ import { TabBar } from './TabBar.tsx'
 import { TabContent } from './TabContent.tsx'
 import { panelId, tabId } from './tabIds.ts'
 import { basisWords, followsSwitch } from './tabPeriods.ts'
+import { useFoundFigure } from './useFoundFigure.ts'
 import { useOpenTab } from './useOpenTab.ts'
 import { useShownRuns } from './useShownRuns.ts'
 import { usePeriodType } from './usePeriodType.ts'
@@ -40,6 +44,7 @@ function Company({ ticker }: { ticker: string }) {
   const tabs = useMemo(() => (layout.data ? tabsOf(layout.data) : []), [layout.data])
   const { open, opened, choose, barStart } = useOpenTab(tabs)
   const shown = tabs.find((tab) => tab.key === open)
+  const found = useFoundFigure(layout.data?.panels, periodType, choose)
   const { runIds, nameRun } = useShownRuns(ticker)
   const startedRunRef = useRef<number>(undefined)
 
@@ -100,22 +105,26 @@ function Company({ ticker }: { ticker: string }) {
       {layout.data ? (
         <>
           <div ref={barStart} />
-          <TabBar tabs={tabs} open={open} onChoose={choose} />
-          {tabs.map((tab) => (
-            <div
-              key={tab.key}
-              role="tabpanel"
-              id={panelId(tab.key)}
-              aria-labelledby={tabId(tab.key)}
-              hidden={tab.key !== open}
-            >
-              {opened.includes(tab.key) && (
-                <Activity mode={tab.key === open ? 'visible' : 'hidden'}>
-                  <TabContent ticker={ticker} tab={tab} layout={layout.data} periodType={periodType} />
-                </Activity>
-              )}
-            </div>
-          ))}
+          <TabBar tabs={tabs} open={open} onChoose={choose}>
+            <FindFigure ticker={ticker} tabs={tabs} onChoose={found.choose} />
+          </TabBar>
+          <AllDataVisit value={found.allData}>
+            {tabs.map((tab) => (
+              <div
+                key={tab.key}
+                role="tabpanel"
+                id={panelId(tab.key)}
+                aria-labelledby={tabId(tab.key)}
+                hidden={tab.key !== open}
+              >
+                {opened.includes(tab.key) && (
+                  <Activity mode={tab.key === open ? 'visible' : 'hidden'}>
+                    <TabContent ticker={ticker} tab={tab} layout={layout.data} periodType={periodType} />
+                  </Activity>
+                )}
+              </div>
+            ))}
+          </AllDataVisit>
         </>
       ) : layout.error ? (
         <Failure what="The panels" error={layout.error} retry={layout.refetch} />
@@ -170,27 +179,15 @@ function useArrangeLink() {
   return { arrangeLink, search, hash }
 }
 
-const OWNER_INPUTS = ['wheel', 'touchstart', 'pointerdown', 'keydown']
-
-/**
- * Brings the panel the address names, as `#panel-7`, into view, and keeps it there while the data of the
- * panels above it arrives and moves it, until the owner acts.
- */
+/** Brings the panel the address names, as `#panel-7`, into view. */
 function useScrollToPanel(ready: boolean) {
   const { hash } = useLocation()
 
   useEffect(() => {
     if (!ready || !hash.startsWith('#panel-')) return
-    const show = () => document.getElementById(hash.slice(1))?.scrollIntoView()
-    const growth = new ResizeObserver(show)
-    const acted = new AbortController()
-    const stop = () => {
-      growth.disconnect()
-      acted.abort()
-    }
-    show()
-    growth.observe(document.body)
-    OWNER_INPUTS.forEach((input) => window.addEventListener(input, stop, { signal: acted.signal, passive: true }))
-    return stop
+    return keepInView(
+      () => document.getElementById(hash.slice(1)),
+      (panel) => panel.scrollIntoView(),
+    )
   }, [ready, hash])
 }

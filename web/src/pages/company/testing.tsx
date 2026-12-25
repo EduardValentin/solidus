@@ -1,7 +1,7 @@
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 
 import type { CompanyStatus, Job } from '../../api/companies.ts'
-import type { Layout, Panel } from '../../api/panels.ts'
+import type { Layout, Panel, PanelLine } from '../../api/panels.ts'
 import { panel, panelData } from '../../panels/testing.ts'
 import { company, renderWithClient, serve } from '../../testing.tsx'
 import { CompanyPage } from './CompanyPage.tsx'
@@ -49,6 +49,19 @@ export const layoutOf = (panels: Panel[]): Layout => ({
   hidden: [],
   defaults: panels.map(({ id, level, tab }) => ({ id, level, tab })),
   more: 0,
+})
+
+export const line = (changes: Partial<PanelLine> = {}): PanelLine => ({
+  panel_id: 1,
+  tab: 'overview',
+  panel: 'Revenue',
+  label: 'Revenue',
+  kind: 'panel',
+  key: null,
+  row: null,
+  abbreviations: [],
+  annual_only: false,
+  ...changes,
 })
 
 type Answer = (method: string, url: string) => unknown

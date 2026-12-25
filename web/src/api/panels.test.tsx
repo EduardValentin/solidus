@@ -55,6 +55,15 @@ describe('panels', () => {
     expect(client.getQueryData(['layout', 'NKE'])).toEqual(layout)
   })
 
+  it('asks for the lines again after an arrangement', async () => {
+    const { result, client } = setup(() => useArrangeLayout('NKE'), layout)
+    client.setQueryData(['layout', 'NKE', 'lines'], { lines: [] })
+
+    await act(() => result.current.mutateAsync({ order: [7] }))
+
+    expect(client.getQueryState(['layout', 'NKE', 'lines'])?.isInvalidated).toBe(true)
+  })
+
   it('removes a panel and asks for the layout again', async () => {
     const { result, client, fetched } = setup(() => useRemovePanel('NKE'), { id: 7, removed: true })
     client.setQueryData(['layout', 'NKE'], layout)

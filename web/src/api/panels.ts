@@ -16,12 +16,16 @@ export type Layout = Omit<LayoutAnswer, 'panels'> & { panels: Panel[] }
 export type PanelData = Named<Schemas['PanelDataAnswer']>
 export type PanelSeries = Schemas['SeriesData']
 export type TableData = Schemas['Table']
+export type PanelLine = Schemas['PanelLine']
 export type PanelChange = { panel_id: number; level?: Level | null; title?: string | null; hidden?: boolean }
 export type Arrangement = { order?: number[]; panels?: PanelChange[]; reset?: boolean }
 
 const MOST = 200
+const MOST_LINES = 1000
 
 const layoutKey = (ticker: string) => ['layout', ticker]
+// Under the layout's key, so that what reads the layout again reads the lines again.
+const linesKey = (ticker: string) => [...layoutKey(ticker), 'lines']
 const layoutPath = (ticker: string) => `/companies/${encodeURIComponent(ticker)}/layout`
 
 // Saves of one company run in order, so a late answer cannot undo a newer one.
@@ -46,6 +50,14 @@ export function useLayout(ticker: string) {
   })
 }
 
+/** What the page names, for finding a figure: read only when asked for. */
+export function usePanelLines(ticker: string) {
+  return useQuery({
+    queryKey: linesKey(ticker),
+    queryFn: () => request<Schemas['PanelLinesAnswer']>('GET', `${layoutPath(ticker)}/lines?limit=${MOST_LINES}`),
+  })
+}
+
 /** One panel's data, kept for the session. Only a panel that follows the period switch is asked for quarters. */
 export function usePanelData(ticker: string, { id, basis }: Pick<Panel, 'id' | 'basis'>, periodType: PeriodType) {
   const asked = basis === 'switches' ? periodType : 'FY'
@@ -65,7 +77,10 @@ export function useArrangeLayout(ticker: string) {
   return useMutation({
     scope: saveScope(ticker),
     mutationFn: (arrangement: Arrangement) => request<LayoutAnswer>('PUT', layoutPath(ticker), arrangement),
-    onSuccess: (layout) => client.setQueryData(layoutKey(ticker), layout),
+    onSuccess: (layout) => {
+      client.setQueryData(layoutKey(ticker), layout)
+      client.invalidateQueries({ queryKey: linesKey(ticker) })
+    },
   })
 }
 

@@ -25,10 +25,10 @@ export function useOpenTab(tabs: PageTab[]) {
     if (above < 0) window.scrollBy(0, above)
   }, [open])
 
-  function choose(tab: Tab) {
-    if (tab === open) return
-    chosen.current = tab
-    navigate({ search, hash: tab })
+  function choose(tab: Tab, nextSearch = search) {
+    if (tab === open && nextSearch === search) return
+    if (tab !== open) chosen.current = tab
+    navigate({ search: nextSearch, hash: tab }, { replace: tab === open })
   }
 
   return { open, opened, choose, barStart }
