@@ -43,4 +43,11 @@ describe('StatusBanner', () => {
     expect(banner).toHaveTextContent('Refreshing: waiting')
     expect(banner).toHaveTextContent('Agent run: waiting')
   })
+
+  it('says that a running job without progress is working', () => {
+    const jobs = [job({ kind: 'agent_run', status: 'running' })]
+    renderWithClient(<StatusBanner onStarted={() => {}} company={{ ...calm, jobs }} />)
+
+    expect(screen.getByRole('region', { name: 'Status' })).toHaveTextContent('Agent run: working')
+  })
 })

@@ -38,7 +38,7 @@ export function StatusBanner({ company, onStarted }: { company: CompanyStatus; o
         {jobs.map((job) => (
           <p key={job.id} className="my-4 flex flex-wrap items-center gap-6 text-muted">
             <JobBadge job={job} />
-            {JOB_WORDS[job.kind] ?? job.kind}: {job.progress ?? 'waiting'}
+            {JOB_WORDS[job.kind] ?? job.kind}: {job.progress ?? (job.status === 'running' ? 'working' : 'waiting')}
           </p>
         ))}
       </div>
