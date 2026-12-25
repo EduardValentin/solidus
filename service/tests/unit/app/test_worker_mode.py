@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from fakes import InMemoryJobQueue
+from fakes import InMemoryJobQueue, InMemoryRunStore
 from solidus.app import runtime
 from solidus.app.__main__ import main
 from solidus.app.config import PLACEHOLDER_USER_AGENT
@@ -107,6 +107,21 @@ def test_the_collection_lane_takes_no_agent_run(queue):
     collection, _ = runtime.build_worker_lanes()
 
     assert not collection.work_next()
+
+
+def test_a_restarted_worker_fails_the_run_it_was_working(queue, monkeypatch):
+    runs = InMemoryRunStore()
+    monkeypatch.setattr(runtime, "build_run_store", lambda: runs)
+    run = runs.create("single_agent", "ACME", {}, 2.0)
+    job = queue.enqueue("agent_run", "ACME", {"run_id": run.id})
+    queue.claim(("agent_run",))
+    runs.start(run.id)
+
+    # The worker recovers through its first lane only
+    runtime.build_worker_lanes()[0].recover_interrupted()
+
+    for ended in (queue.get(job.id), runs.get(run.id)):
+        assert (ended.status, ended.error) == ("failed", "interrupted by a restart")
 
 
 def test_a_load_job_is_worked_while_a_run_works(queue, monkeypatch):
