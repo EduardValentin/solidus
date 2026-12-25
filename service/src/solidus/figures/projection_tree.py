@@ -39,6 +39,9 @@ MARGINS = {
     "fcf_margin_pct": "free_cash_flow",
 }
 GROWTH_RATES = {"revenue_growth_pct": "revenue", "net_income_growth_pct": "net_income"}
+MAXIMUM_MULTIPLE = 1000
+MAXIMUM_DIVIDEND = 1000000
+LARGEST_FIGURE = 1e15
 
 Dependencies = Mapping[str, tuple[str, ...]]
 
@@ -70,21 +73,16 @@ def project_tree(tree: ProjectionTree, case: CaseValues, base: Mapping[str, floa
         raise ProjectionRefused(problems)
     formulas = _formulas_in_dependency_order(tree)
     base_year = {name: float(value) for name, value in base.items() if _is_number(value)}
-    case_problems, base_problems = _case_problems(tree, case), _base_problems(formulas, base_year)
-    if case_problems:
-        raise ProjectionRefused([*case_problems, *base_problems])
-    years, gaps = _evaluated_years(formulas, _assumptions_by_year(tree, case), base_year)
-    if base_problems or gaps:
-        raise ProjectionRefused([*base_problems, *gaps])
-    dividends = sum(year.figures["dividend_per_share"] for year in years)
-    share_price = _share_price(years[-1].figures)
-    return TreeProjection(
-        scenario=case.scenario,
-        years=years,
-        dividends_per_share_total=dividends,
-        share_price=share_price,
-        yearly_return_pct=None if share_price is None else _yearly_return_pct(share_price + dividends, price),
-    )
+    case_problems = _case_problems(tree, case)
+    years, gaps = _evaluated_years({} if case_problems else formulas, _assumptions_by_year(tree, case), base_year)
+    projection = _projection(case.scenario, years, price)
+    problems = [
+        *case_problems, *_base_problems(formulas, base_year), *gaps, *_range_problems(years), *_price_problems(price),
+        *_size_problems(projection),
+    ]
+    if problems:
+        raise ProjectionRefused(problems)
+    return projection
 
 
 def _projected_years(tree: ProjectionTree) -> range:
@@ -134,8 +132,12 @@ def _formulas_in_dependency_order(tree: ProjectionTree) -> dict[str, Formula]:
 
 
 def _assumptions_by_year(tree: ProjectionTree, case: CaseValues) -> dict[int, dict[str, float]]:
+    given = {node.name: case.values.get(node.name, ()) for node in tree.nodes if node.formula is None}
     return {
-        fiscal_year: {name: float(values[place]) for name, values in case.values.items()}
+        fiscal_year: {
+            name: float(values[place]) for name, values in given.items()
+            if place < len(values) and _is_number(values[place])
+        }
         for place, fiscal_year in enumerate(_projected_years(tree))
     }
 
@@ -145,17 +147,22 @@ def _evaluated_years(
 ) -> tuple[tuple[ProjectedYear, ...], list[str]]:
     years, gaps, before = [], [], base_year
     for fiscal_year, given in assumptions.items():
-        values = dict(given)
+        figures: dict[str, float | None] = dict(given)
         for name, formula in formulas.items():
-            value = evaluate(formula, values, before)
-            if value is not None:
-                values[name] = value
-            elif _reads_only_known_figures(formula, values, before):
-                gaps.append(f"{name} has no value in FY{fiscal_year}: "
-                            "its formula divides by zero or reads a figure with no value")
-        years.append(ProjectedYear(fiscal_year, {**values, **_derived_figures(values, before)}))
+            figures[name] = evaluate(formula, _usable(figures), before)
+        values = _usable(figures)
+        gaps += [
+            f"{name} has no value in FY{fiscal_year}: its formula divides by zero or reads a figure with no value"
+            for name, formula in formulas.items()
+            if figures[name] is None and _reads_only_known_figures(formula, values, before)
+        ]
+        years.append(ProjectedYear(fiscal_year, {**figures, **_derived_figures(values, before)}))
         before = values
     return tuple(years), gaps
+
+
+def _usable(figures: Mapping[str, float | None]) -> dict[str, float]:
+    return {name: value for name, value in figures.items() if value is not None and math.isfinite(value)}
 
 
 def _derived_figures(values: Mapping[str, float], before: Mapping[str, float]) -> dict[str, float | None]:
@@ -172,13 +179,57 @@ def _ratio(figure: float | None, divisor: float | None) -> float | None:
     return None if figure is None or divisor is None or divisor == 0 else figure / divisor
 
 
-def _share_price(last_year: Mapping[str, float | None]) -> float | None:
-    eps = last_year["eps"]
-    return eps * last_year["exit_multiple"] if eps is not None and eps > 0 else None
+def _projection(scenario: str, years: tuple[ProjectedYear, ...], price: float) -> TreeProjection:
+    dividends = sum(_usable(year.figures).get("dividend_per_share", 0.0) for year in years)
+    share_price = _share_price(_usable(years[-1].figures))
+    has_return = share_price is not None and share_price + dividends >= 0 and not _price_problems(price)
+    return TreeProjection(
+        scenario=scenario,
+        years=years,
+        dividends_per_share_total=dividends,
+        share_price=share_price,
+        yearly_return_pct=_yearly_return_pct(share_price + dividends, price) if has_return else None,
+    )
+
+
+def _share_price(last_year: Mapping[str, float]) -> float | None:
+    eps, multiple = last_year.get("eps"), last_year.get("exit_multiple")
+    return None if eps is None or eps <= 0 or multiple is None else eps * multiple
 
 
 def _yearly_return_pct(received: float, price: float) -> float:
     return ((received / price) ** (1 / PROJECTED_YEARS) - 1) * 100.0
+
+
+def _range_problems(years: tuple[ProjectedYear, ...]) -> list[str]:
+    multiple = years[-1].figures.get("exit_multiple")
+    problems = [
+        f"diluted_shares must be above zero in FY{year.fiscal_year}"
+        for year in years if (shares := year.figures.get("diluted_shares")) is not None and shares <= 0
+    ]
+    if multiple is not None and not 0 < multiple <= MAXIMUM_MULTIPLE:
+        problems.append(f"exit_multiple must be above 0 and at most {MAXIMUM_MULTIPLE} in FY{years[-1].fiscal_year}")
+    return problems + [
+        f"dividend_per_share must be between 0 and {MAXIMUM_DIVIDEND} in FY{year.fiscal_year}"
+        for year in years
+        if (dividend := year.figures.get("dividend_per_share")) is not None and not 0 <= dividend <= MAXIMUM_DIVIDEND
+    ]
+
+
+def _price_problems(price: float) -> list[str]:
+    return [] if _is_number(price) and price > 0 else ["the price must be above zero"]
+
+
+def _size_problems(projection: TreeProjection) -> list[str]:
+    figures = [(name, year.fiscal_year, value) for year in projection.years for name, value in year.figures.items()]
+    last = projection.years[-1].fiscal_year
+    figures += [
+        ("share_price", last, projection.share_price), ("yearly_return_pct", last, projection.yearly_return_pct),
+    ]
+    return [
+        f"{name} is too large to show in FY{fiscal_year}; lower the values that drive it"
+        for name, fiscal_year, value in figures if value is not None and not abs(value) < LARGEST_FIGURE
+    ]
 
 
 def _reads_only_known_figures(formula: Formula, values: Mapping[str, float], before: Mapping[str, float]) -> bool:

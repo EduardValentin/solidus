@@ -29,9 +29,9 @@ def _case(tree, **changed):
     return CaseValues("base", {**values, **changed})
 
 
-def _refusal(tree, case, base=()):
+def _refusal(tree, case, base=(), *, price=50.0):
     with pytest.raises(ProjectionRefused) as refused:
-        project_tree(tree, case, dict(base), 50.0)
+        project_tree(tree, case, dict(base), price)
     return list(refused.value.reasons)
 
 
@@ -46,6 +46,10 @@ def _no_base(name):
 
 def _no_value(name, year):
     return f"{name} has no value in FY{year}: its formula divides by zero or reads a figure with no value"
+
+
+def _too_large(name, year):
+    return f"{name} is too large to show in FY{year}; lower the values that drive it"
 
 
 def _circle(path):
@@ -401,3 +405,117 @@ def test_the_return_counts_the_dividends(dividend, share_price):
     assert projection.dividends_per_share_total == dividend * 5
     assert projection.share_price == share_price
     assert projection.yearly_return_pct == pytest.approx(100.0)
+
+
+def test_a_share_count_of_zero_is_refused():
+    tree = _tree()
+
+    assert _refusal(tree, _case(tree, diluted_shares=(1.0, 0.0, 1.0, 1.0, -1.0))) == [
+        "diluted_shares must be above zero in FY2028",
+        "diluted_shares must be above zero in FY2031",
+    ]
+
+
+@pytest.mark.parametrize("multiple", [0.0, -1.0, 1000.5])
+def test_an_exit_multiple_out_of_range_is_refused(multiple):
+    tree = _tree()
+
+    assert _refusal(tree, _case(tree, exit_multiple=(1.0, 1.0, 1.0, 1.0, multiple))) == [
+        "exit_multiple must be above 0 and at most 1000 in FY2031",
+    ]
+
+
+def test_only_the_last_exit_multiple_has_a_range():
+    tree = _tree()
+
+    projection = project_tree(tree, _case(tree, exit_multiple=(0.0, -5.0, 2000.0, 1.0, 1000.0)), {}, 50.0)
+
+    assert projection.share_price == 1000.0
+
+
+@pytest.mark.parametrize("dividend", [-0.01, -1000.0, 1000000.5])
+def test_a_dividend_out_of_range_is_refused(dividend):
+    tree = _tree()
+
+    assert _refusal(tree, _case(tree, dividend_per_share=(0.0, dividend, 1000000.0, 1.0, 1.0))) == [
+        "dividend_per_share must be between 0 and 1000000 in FY2028",
+    ]
+
+
+@pytest.mark.parametrize("price", [0.0, -1.0, None, float("nan"), float("inf"), 10 ** 400])
+def test_a_price_not_above_zero_is_refused(price):
+    tree = _tree()
+
+    assert _refusal(tree, _case(tree), price=price) == ["the price must be above zero"]
+
+
+@pytest.mark.parametrize("value", [1e15, -1e15, 1e308])
+def test_a_figure_too_large_to_show_is_refused(value):
+    tree = _tree(_node("stores"))
+
+    assert _refusal(tree, _case(tree, stores=(1.0, value, 1.0, 1.0, 9.99e14))) == [_too_large("stores", 2028)]
+
+
+def test_a_derived_figure_too_large_to_show_is_refused():
+    tree = _tree()
+
+    assert _refusal(tree, _case(tree, revenue=(1.0, 1e-14, 1.0, 1.0, 1.0))) == [
+        *[_too_large(name, 2028) for name in
+          ("gross_margin_pct", "operating_margin_pct", "net_margin_pct", "fcf_margin_pct")],
+        _too_large("revenue_growth_pct", 2029),
+    ]
+
+
+def test_a_share_price_and_a_return_too_large_to_show_are_refused():
+    tree = _tree()
+    case = _case(tree, net_income=(1e13,) * 5, exit_multiple=(1000.0,) * 5, revenue=(1e13,) * 5)
+
+    assert _refusal(tree, case, price=1e-60) == [
+        _too_large("share_price", 2031), _too_large("yearly_return_pct", 2031),
+    ]
+
+
+def test_an_overflow_is_refused_once_at_its_cause():
+    huge = " * ".join(["1000000000000"] * 30)
+    tree = _tree(
+        _node("stores", huge), _node("net_income", "stores / 2"), _node("revenue", "prior(stores) + 1"),
+        _node("gross_profit", f"{huge} - {huge}"),
+    )
+
+    refusal = _refusal(tree, _case(tree), {"stores": 1.0})
+
+    assert sorted(refusal) == sorted(
+        _too_large(name, year) for name in ("stores", "gross_profit") for year in range(2027, 2032)
+    )
+
+
+def test_every_limit_is_listed_at_once_with_the_other_problems():
+    tree = _tree(
+        _node("revenue", "prior(revenue) * 2"), _node("gross_profit", "net_income / stores"), _node("stores"),
+    )
+    case = _case(
+        tree, stores=(0.0, 1.0, 1.0, 1.0, 1.0), diluted_shares=(0.0, 1.0, 1.0, 1.0, 1.0), exit_multiple=(0.0,) * 5,
+        dividend_per_share=(-1.0, 1.0, 1.0, 1.0, 1.0), free_cash_flow=(1e15, 1.0, 1.0, 1.0, 1.0),
+    )
+
+    assert _refusal(tree, case, price=0.0) == [
+        _no_base("revenue"),
+        _no_value("gross_profit", 2027),
+        "diluted_shares must be above zero in FY2027",
+        "exit_multiple must be above 0 and at most 1000 in FY2031",
+        "dividend_per_share must be between 0 and 1000000 in FY2027",
+        "the price must be above zero",
+        _too_large("free_cash_flow", 2027),
+    ]
+
+
+def test_the_limits_of_the_given_values_are_listed_with_the_problems_of_the_values():
+    tree = _tree(_node("gross_profit", "revenue / stores"), _node("stores"))
+    case = _case(tree, stores=(0.0,) * 4, diluted_shares=(0.0, None, 1.0, 1.0, 1.0))
+
+    assert _refusal(tree, case, price=0.0) == [
+        "stores has 4 values; give exactly five, one for each year from FY2027 to FY2031",
+        "diluted_shares has a value that is not a number in FY2028",
+        "diluted_shares must be above zero in FY2027",
+        "the price must be above zero",
+    ]
