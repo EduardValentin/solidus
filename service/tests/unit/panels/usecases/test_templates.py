@@ -3,10 +3,11 @@ from datetime import UTC, datetime
 
 import pytest
 
-from fakes import InMemoryPanelStore, InMemoryStorage
+from fakes import InMemoryPanelStore, InMemoryStorage, seeded_panels
+from solidus.figure_addresses.ports.facade import UnknownFigure
 from solidus.figure_addresses.usecases.facade import store_figure_sources
 from solidus.kernel.facade import Company
-from solidus.panels.ports.facade import PanelNotFound, PanelRefused, StoredPanel
+from solidus.panels.ports.facade import PanelNotFound, PanelOverride, PanelRefused, StoredPanel
 from solidus.panels.usecases.facade import PanelService, seed_standard_panels
 
 STANDARD_REASON = ("Standard is the service's own template and cannot be renamed or deleted; "
@@ -207,7 +208,152 @@ def test_the_list_is_bounded_and_says_how_many_more(service, limit, offset, retu
 @pytest.mark.parametrize("call", [
     lambda service: service.layout_template(template_id=999),
     lambda service: service.update_layout_template(template_id=999, name=""),
+    lambda service: service.choose_layout_template(ticker="ALFA", template_id=999),
 ])
 def test_a_template_that_does_not_exist_is_not_found(service, call):
     with pytest.raises(PanelNotFound, match="^no layout template 999$"):
         call(service)
+
+
+def page(service: PanelService, ticker: str = "ALFA") -> dict:
+    return service.company_layout(ticker=ticker, limit=200, offset=0)
+
+
+def keys(answer: dict) -> list[str]:
+    return [each["key"] for each in answer["panels"]]
+
+
+def ids(answer: dict) -> list[int]:
+    return [each["id"] for each in answer["panels"]]
+
+
+def own_panel(service: PanelService, ticker: str = "ALFA") -> dict:
+    return service.save_panel(ticker=ticker, panel={"key": "own", "type": "built_table", "title": "Own",
+                                                    "table": "income_statement"})
+
+
+@pytest.fixture
+def retail(store, service) -> dict:
+    """A copy of Standard with its first three panels, chosen by no company."""
+    copy = service.create_layout_template(name="Retail", copy_of=store.default_template().id)
+    for panel_id in ids(copy)[3:]:
+        store.delete_panel(panel_id)
+    return service.layout_template(template_id=copy["id"])
+
+
+def test_a_company_shows_the_panels_of_its_template_and_its_own(service, retail):
+    own_panel(service)
+    theirs = page(service, "BRAV")
+
+    answer = service.choose_layout_template(ticker="alfa", template_id=retail["id"])
+
+    assert answer == page(service)
+    assert answer["template"] == {"id": retail["id"], "name": "Retail", "is_default": False}
+    assert keys(answer) == [*keys(retail), "own"]
+    assert service.layout_template(template_id=retail["id"])["companies"] == ["ALFA"]
+    assert service.choose_layout_template(ticker="ALFA", template_id=retail["id"]) == answer
+    assert page(service, "BRAV") == theirs
+
+
+def test_choosing_the_default_follows_whatever_is_the_default_later(store, service, retail):
+    standard = store.default_template().id
+    service.choose_layout_template(ticker="ALFA", template_id=retail["id"])
+
+    service.choose_layout_template(ticker="ALFA", template_id=standard)
+    assert store.followers(standard) == store.followers(retail["id"]) == []
+
+    service.update_layout_template(template_id=retail["id"], is_default=True)
+    assert page(service)["template"]["name"] == "Retail"
+
+
+def test_choosing_another_template_drops_overrides_of_the_old_one(store, service, retail):
+    standard, inside = ids(page(service))[0], PanelOverride("ALFA", ids(retail)[0], None, "all_data")
+    theirs = PanelOverride("BRAV", standard, None, None, "Sales")
+    for override in (PanelOverride("ALFA", standard, 3, "trend", "Sales", True), inside, theirs):
+        store.save_override(override)
+    own = own_panel(service)
+
+    service.choose_layout_template(ticker="ALFA", template_id=retail["id"])
+
+    assert store.overrides("ALFA") == [inside]
+    assert store.overrides("BRAV") == [theirs]
+    assert own["id"] in ids(page(service))
+
+
+def test_a_template_that_does_not_exist_leaves_the_company_as_it_was(store, service, retail):
+    service.choose_layout_template(ticker="ALFA", template_id=retail["id"])
+
+    with pytest.raises(PanelNotFound, match="^no layout template 999$"):
+        service.choose_layout_template(ticker="ALFA", template_id=999)
+
+    assert store.followers(retail["id"]) == ["ALFA"]
+
+
+def test_a_company_that_is_not_loaded_chooses_no_template(service, retail):
+    with pytest.raises(UnknownFigure, match="^NONE is not loaded$"):
+        service.choose_layout_template(ticker="NONE", template_id=retail["id"])
+
+
+def test_a_template_panel_a_company_lacks_figures_for_is_not_available():
+    store, service = seeded_panels("ALFA")
+    template = service.create_layout_template(name="Retail", copy_of=store.default_template().id)
+    service.choose_layout_template(ticker="ALFA", template_id=template["id"])
+    numbers = dict(zip(keys(template), ids(template), strict=True))
+
+    missing, held = (service.panel_data(ticker="ALFA", panel_id=numbers[key], period_type="FY", limit=5)
+                     for key in ("revenue_by_region", "tile_revenue"))
+
+    assert (missing["unavailable"], held["unavailable"]) == ("not available for this company", None)
+    assert held["series"][0]["points"][0]["value"] == 5e6
+
+
+def test_arranging_a_template_changes_every_follower_and_no_override(store, service, retail):
+    first, second, third = ids(retail)
+    override = PanelOverride("BRAV", second, None, None, "Margin")
+    for company in ("ALFA", "BRAV"):
+        service.choose_layout_template(ticker=company, template_id=retail["id"])
+    store.save_override(override)
+    standard = service.layout_template(template_id=store.default_template().id)
+    change = {"order": [third], "panels": [{"panel_id": first, "level": "all_data", "title": "Sales"},
+                                           {"panel_id": second, "title": "Operating"}]}
+
+    answer = service.update_layout_template(template_id=retail["id"], **change)
+
+    assert ids(answer) == ids(page(service)) == ids(page(service, "BRAV")) == [third, first, second]
+    assert [(each["level"], each["title"]) for each in page(service)["panels"][1:]] == [
+        ("all_data", "Sales"), ("glance", "Operating")]
+    assert page(service, "BRAV")["panels"][2]["title"] == "Margin"
+    assert store.overrides("ALFA") == []
+    assert store.overrides("BRAV") == [override]
+    assert service.layout_template(template_id=store.default_template().id) == standard
+    assert service.update_layout_template(template_id=retail["id"], **change) == answer
+
+
+def test_every_reason_of_a_refused_template_change_is_listed(store, service, retail):
+    first, second, third = ids(retail)
+    elsewhere = ids(page(service))[0]
+    first_key, second_key, _ = keys(retail)
+
+    reasons = reasons_of(
+        service.update_layout_template, template_id=retail["id"], name="Standard", is_default=True,
+        order=[third, third, 999], panels=[
+            {"panel_id": first, "level": "huge", "title": None}, {"panel_id": second, "hidden": False},
+            {"panel_id": elsewhere, "level": "trend"}, {"panel_id": first}])
+
+    assert reasons == (
+        "a layout template named Standard exists; choose another name",
+        f"panel {first_key}: level must be one of glance, trend, all_data",
+        f"panel {first_key}: the title must have 1 to 80 characters",
+        f"panel {second_key}: a template has no hidden panels; remove it with remove_panel",
+        f"panel {elsewhere} is not in the layout template Retail",
+        f"the same panel is named twice: {first}",
+        f"the order names the same panel twice: {third}",
+        "panel 999 is not in the layout template Retail",
+    )
+    assert service.layout_template(template_id=retail["id"]) == retail
+
+
+def test_a_renamed_template_is_named_as_it_was_in_a_refusal(service, retail):
+    assert reasons_of(service.update_layout_template, template_id=retail["id"], name="Shops", order=[999]) == (
+        "panel 999 is not in the layout template Retail",)
+    assert names(service) == ["Standard", "Retail"]

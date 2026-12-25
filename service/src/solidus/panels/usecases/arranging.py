@@ -1,31 +1,53 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 
-from solidus.panels.ports.facade import Level, PanelOverride, PanelRefused, PanelStore
+from solidus.panels.ports.facade import Level, PanelOverride, PanelRefused, PanelStore, StoredPanel
 from solidus.panels.usecases.layouts import in_order, panels_on_page, PlacedPanel
 from solidus.panels.usecases.panel_rules import LEVEL_REASON, LEVELS
 from solidus.panels.usecases.validation import is_title, TITLE_REASON
 
 Page = dict[int, PlacedPanel]
+Entry = Mapping[str, object]
+NotThere = Callable[[object], str]
+HiddenReasons = Callable[[PlacedPanel, Entry], list[str]]
 
 
 def arrange(store: PanelStore, company: str, *, order: Sequence[object] | None,
-            entries: Sequence[Mapping[str, object]], reset: bool) -> None:
+            entries: Sequence[Entry], reset: bool) -> None:
     """Stores how a company's page is arranged, or nothing when any part is refused."""
     before = {each.stored.id: each for each in panels_on_page(store, company, store.template_of(company))}
     after = {number: _at_defaults(each) for number, each in before.items()} if reset else dict(before)
-    reasons = _change_panels(after, entries, company)
-    if order is not None:
-        reasons += _order_reasons(after, order, company)
+    reasons = _rearrange(after, order, entries,
+                         not_there=lambda given: f"panel {given} is not on {company}'s page",
+                         hidden_reasons=lambda panel, entry: _hidden_reasons(panel, entry, company))
     if reasons:
-        raise PanelRefused(list(dict.fromkeys(reasons)))
-    if order is not None:
-        _place_in_order(after, order)
+        raise PanelRefused(reasons)
     for number, panel in after.items():
         _save(store, before[number], panel)
 
 
-def _change_panels(page: Page, entries: Sequence[Mapping[str, object]], company: str) -> list[str]:
+def arranged_template(panels: Sequence[StoredPanel], template: str, *, order: Sequence[object] | None,
+                      entries: Sequence[Entry]) -> tuple[list[StoredPanel], list[str]]:
+    """The template's panels that change, as they become, and every reason to refuse the arrangement."""
+    page = {each.id: PlacedPanel(each) for each in panels}
+    reasons = _rearrange(page, order, entries,
+                         not_there=lambda given: f"panel {given} is not in the layout template {template}",
+                         hidden_reasons=_no_hidden_panels)
+    return [page[each.id].stored for each in panels if page[each.id].stored != each], reasons
+
+
+def _rearrange(page: Page, order: Sequence[object] | None, entries: Sequence[Entry], *, not_there: NotThere,
+               hidden_reasons: HiddenReasons) -> list[str]:
+    reasons = _change_panels(page, entries, not_there, hidden_reasons)
+    if order is not None:
+        reasons += _order_reasons(page, order, not_there)
+        if not reasons:
+            _place_in_order(page, order)
+    return list(dict.fromkeys(reasons))
+
+
+def _change_panels(page: Page, entries: Sequence[Entry], not_there: NotThere,
+                   hidden_reasons: HiddenReasons) -> list[str]:
     reasons, named = [], set()
     for entry in entries:
         given = entry.get("panel_id")
@@ -35,28 +57,38 @@ def _change_panels(page: Page, entries: Sequence[Mapping[str, object]], company:
         elif number is not None:
             named.add(number)
         if number not in page:
-            reasons.append(_not_on_page(given, company))
+            reasons.append(not_there(given))
         else:
-            reasons += _entry_reasons(page[number], entry, company)
+            reasons += _entry_reasons(page[number], entry) + hidden_reasons(page[number], entry)
             page[number] = _changed(page[number], entry)
     return reasons
 
 
-def _entry_reasons(panel: PlacedPanel, entry: Mapping[str, object], company: str) -> list[str]:
+def _entry_reasons(panel: PlacedPanel, entry: Entry) -> list[str]:
     key, reasons = panel.stored.key, []
     if entry.get("level") is not None and entry["level"] not in LEVELS:
         reasons.append(f"panel {key}: {LEVEL_REASON}")
     if "title" in entry and not is_title(entry["title"]) and (panel.is_own or entry["title"] is not None):
         reasons.append(f"panel {key}: {TITLE_REASON}")
-    hidden = entry.get("hidden", False)
-    if not isinstance(hidden, bool):
-        reasons.append(f"panel {key}: hidden must be true or false")
-    elif hidden and panel.is_own:
-        reasons.append(f"panel {key} belongs to {company} alone and cannot be hidden; remove it with remove_panel")
     return reasons
 
 
-def _changed(panel: PlacedPanel, entry: Mapping[str, object]) -> PlacedPanel:
+def _hidden_reasons(panel: PlacedPanel, entry: Entry, company: str) -> list[str]:
+    key, hidden = panel.stored.key, entry.get("hidden", False)
+    if not isinstance(hidden, bool):
+        return [f"panel {key}: hidden must be true or false"]
+    if hidden and panel.is_own:
+        return [f"panel {key} belongs to {company} alone and cannot be hidden; remove it with remove_panel"]
+    return []
+
+
+def _no_hidden_panels(panel: PlacedPanel, entry: Entry) -> list[str]:
+    if "hidden" not in entry:
+        return []
+    return [f"panel {panel.stored.key}: a template has no hidden panels; remove it with remove_panel"]
+
+
+def _changed(panel: PlacedPanel, entry: Entry) -> PlacedPanel:
     if "level" in entry:
         panel = _at_level(panel, entry["level"])
     if "title" in entry:
@@ -67,7 +99,7 @@ def _changed(panel: PlacedPanel, entry: Mapping[str, object]) -> PlacedPanel:
     return panel
 
 
-def _order_reasons(page: Page, order: Sequence[object], company: str) -> list[str]:
+def _order_reasons(page: Page, order: Sequence[object], not_there: NotThere) -> list[str]:
     reasons, named = [], set()
     for given in order:
         number = _panel_number(given)
@@ -76,7 +108,7 @@ def _order_reasons(page: Page, order: Sequence[object], company: str) -> list[st
         elif number is not None:
             named.add(number)
         if number not in page:
-            reasons.append(_not_on_page(given, company))
+            reasons.append(not_there(given))
         elif page[number].hidden:
             reasons.append(f"the order names the hidden panel {page[number].stored.key}; "
                            "restore it in the same call or leave it out")
@@ -140,7 +172,3 @@ def _save_override(store: PanelStore, override: PanelOverride) -> None:
 
 def _panel_number(given: object) -> int | None:
     return given if type(given) is int else None
-
-
-def _not_on_page(given: object, company: str) -> str:
-    return f"panel {given} is not on {company}'s page"

@@ -11,6 +11,7 @@ from solidus.panels.usecases.layouts import laid_out, panel_answer
 from solidus.panels.usecases.panel_data import panel_data, TableData
 from solidus.panels.usecases.panel_rules import GRID_COLUMNS, with_default_level
 from solidus.panels.usecases.templates import (
+    choose_template,
     create_template,
     delete_template,
     list_templates,
@@ -94,13 +95,20 @@ class PanelService:
         return self.layout_template(template_id=template.id) | {"created": created}
 
     def update_layout_template(self, *, template_id: int, name: str | None = None,
-                               is_default: bool | None = None) -> dict:
-        update_template(self._panels, template_id, name=name, is_default=is_default)
+                               is_default: bool | None = None, order: list[int] | None = None,
+                               panels: list[dict] | None = None) -> dict:
+        update_template(self._panels, template_id, name=name, is_default=is_default, order=order,
+                        entries=panels or ())
         return self.layout_template(template_id=template_id)
 
     def delete_layout_template(self, *, template_id: int) -> dict:
         returned = delete_template(self._panels, template_id)
         return {"template_id": template_id, "deleted": True, "companies_returned_to_default": returned}
+
+    def choose_layout_template(self, *, ticker: str, template_id: int) -> dict:
+        company = self._loaded(ticker)
+        choose_template(self._panels, company, template_id)
+        return self.company_layout(ticker=company, limit=MOST_PANELS, offset=0)
 
     @contextmanager
     def _reading(self, ticker: str) -> Iterator[tuple[str, StoreReader]]:

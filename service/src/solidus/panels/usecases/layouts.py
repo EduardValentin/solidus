@@ -27,7 +27,8 @@ class CompanyLayout:
 
 @dataclass(frozen=True)
 class PlacedPanel:
-    """A panel on one company's page. A template's panel has an override, blank when nothing was changed."""
+    """A panel on a company's page, where a template's panel has an override, blank when nothing was changed.
+    A panel in its owner's arrangement, a company's own or a template's, has none."""
 
     stored: StoredPanel
     override: PanelOverride | None = None

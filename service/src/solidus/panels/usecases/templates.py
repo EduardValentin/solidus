@@ -1,4 +1,4 @@
-from collections.abc import Collection
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import asdict
 
 from solidus.panels.ports.facade import (
@@ -9,6 +9,7 @@ from solidus.panels.ports.facade import (
     PanelStore,
     StoredPanel,
 )
+from solidus.panels.usecases.arranging import arranged_template
 from solidus.panels.usecases.layouts import panel_answer
 from solidus.panels.usecases.panel_rules import GRID_COLUMNS
 from solidus.panels.usecases.standard_panels import STANDARD_TEMPLATE
@@ -65,18 +66,24 @@ def create_template(store: PanelStore, name: object, copy_of: int | None) -> tup
     return created, True
 
 
-def update_template(store: PanelStore, template_id: int, *, name: object, is_default: bool | None) -> None:
+def update_template(store: PanelStore, template_id: int, *, name: object, is_default: bool | None,
+                    order: Sequence[object] | None, entries: Sequence[Mapping[str, object]]) -> None:
     """Changes what is given, or nothing when any part is refused."""
     template = existing_template(store, template_id)
     reasons = [] if name is None else _rename_reasons(store, template, name)
     if is_default is False and template.is_default:
         reasons.append(NO_DEFAULT_REASON)
+    changed, refused = arranged_template(store.panels_of_template(template_id), template.name,
+                                         order=order, entries=entries)
+    reasons += refused
     if reasons:
         raise PanelRefused(reasons)
     if name is not None and _trimmed(name) != template.name:
         store.rename_template(template_id, _trimmed(name))
     if is_default and not template.is_default:
         store.make_default(template_id)
+    for each in changed:
+        store.arrange_template_panel(each.id, place=each.place, level=each.level, title=each.description["title"])
 
 
 def delete_template(store: PanelStore, template_id: int) -> list[str]:
@@ -93,6 +100,12 @@ def delete_template(store: PanelStore, template_id: int) -> list[str]:
     returned = store.followers(template_id)
     store.delete_template(template_id)
     return returned
+
+
+def choose_template(store: PanelStore, company: str, template_id: int) -> None:
+    template = existing_template(store, template_id)
+    store.follow_template(company, None if template.is_default else template_id)
+    store.delete_overrides_outside(company, template_id)
 
 
 def existing_template(store: PanelStore, template_id: int) -> LayoutTemplate:
