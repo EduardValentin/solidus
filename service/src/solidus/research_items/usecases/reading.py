@@ -77,6 +77,10 @@ def read_research_item(ports: ResearchPorts, company: str, item: str) -> dict:
     raise ItemRefused([f"item {item} is not an item; write section:<key> or judgment:<target>"])
 
 
+def not_loaded(company: str) -> NotFound:
+    return NotFound(f"{company} is not loaded; load it with request_load first")
+
+
 def _refuse(reasons: list[str]) -> None:
     if reasons:
         raise ItemRefused(reasons)
@@ -85,7 +89,7 @@ def _refuse(reasons: list[str]) -> None:
 def _periods(ports: ResearchPorts, company: str) -> CompanyPeriods:
     with reading(ports) as reader:
         if reader.known_company(company) is None:
-            raise NotFound(f"{company} is not loaded; load it with request_load first")
+            raise not_loaded(company)
         values = reader.line_item_values(company)
     return CompanyPeriods(latest_stamp(values), quarters_of(values))
 

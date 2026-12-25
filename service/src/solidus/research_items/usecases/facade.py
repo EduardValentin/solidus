@@ -20,6 +20,7 @@ from solidus.research_items.usecases.passages import (
 from solidus.research_items.usecases.prose_rules import EXCLUDED_PHRASES, prose_findings
 from solidus.research_items.usecases.renewal import latest_stamp, needs_renewal
 from solidus.research_items.usecases.research_ports import ResearchPorts
+from solidus.research_items.usecases.saved_documents import SavedDocumentService
 from solidus.research_items.usecases.sections import store_section
 from solidus.research_items.usecases.service import ResearchService
 from solidus.research_items.usecases.signs import ResearchSignSource
@@ -46,6 +47,7 @@ __all__ = [
     "ResearchPorts",
     "ResearchService",
     "ResearchSignSource",
+    "SavedDocumentService",
     "section_entry",
     "SECTIONS",
     "STANDARD_JUDGMENTS",
