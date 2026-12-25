@@ -65,6 +65,12 @@ OPENING_SENTENCES = {
                                 "it has reported.",
     "list_projections": "Lists every company's projection with each case's yearly return, share price and status "
                         "counts.",
+    "start_run": "Starts agent work on one company and answers at once with the queued run.",
+    "run": "Shows one run: its status, result, error, tokens used and estimated price.",
+    "list_runs": "Lists runs of agent work, newest first.",
+    "list_run_kinds": "Lists the kinds of run that can be started, each with its default budget.",
+    "run_events": "Reads what a run did, as numbered events after a given number.",
+    "cancel_run": "Cancels a queued or running run.",
 }
 RESEARCH_DESCRIPTIONS = ("SAVE_SECTION", "SAVE_JUDGMENT", "CONFIRM_JUDGMENT", "READ_RESEARCH", "READ_RESEARCH_ITEM")
 
@@ -76,7 +82,7 @@ AT_MOST_60_WORDS = (
     "explain_figure", "list_explanations", "company_layout", "panel_data", "save_panel", "replace_panel",
     "remove_panel", "list_documents", "search_documents", "read_document", "save_projection_tree",
     "set_projection_values", "settle_projection", "read_projection", "read_projection_tracking",
-    "list_projections",
+    "list_projections", "start_run", "run", "list_runs", "list_run_kinds", "run_events", "cancel_run",
 )
 
 

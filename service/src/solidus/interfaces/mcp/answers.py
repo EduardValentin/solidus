@@ -9,7 +9,7 @@ from solidus.panels.ports.facade import PanelNotFound, PanelRefused
 from solidus.research_items.ports.facade import DocumentRefused, ItemRefused
 from solidus.kernel.facade import ProjectionRefused
 from solidus.projections.ports.facade import NoProjection
-from solidus.runs.ports.facade import OutsideRunScope, UnknownRun
+from solidus.runs.ports.facade import OutsideRunScope, RunRefused, UnknownRun
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +19,7 @@ Result = dict[str, Any]
 def answer(tool: str, call: Callable[[], Result]) -> Result:
     try:
         return call()
-    except (ItemRefused, DocumentRefused, PanelRefused, ProjectionRefused) as error:
+    except (ItemRefused, DocumentRefused, PanelRefused, ProjectionRefused, RunRefused) as error:
         return {"error": str(error), "reasons": list(error.reasons)}
     except (ValueError, DatabaseBusy, SecUnavailable, NotFound, LoadRefused, UnknownFigure, PanelNotFound,
             NoProjection, OutsideRunScope, UnknownRun) as error:

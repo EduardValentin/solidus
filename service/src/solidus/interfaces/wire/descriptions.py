@@ -563,3 +563,34 @@ PROJECTION_CASE_VALUES_SCHEMA = {
         {"type": "null"},
     ],
 }
+
+START_RUN = (
+    "Starts agent work on one company and answers at once with the queued run.\n"
+    "A worker does the work; follow it with run and run_events. A refusal lists every reason.")
+RUN = "Shows one run: its status, result, error, tokens used and estimated price."
+LIST_RUNS = (
+    "Lists runs of agent work, newest first.\n"
+    "Returns the runs and how many more there are.")
+LIST_RUN_KINDS = (
+    "Lists the kinds of run that can be started, each with its default budget.\n"
+    "Also returns the most any run may be given.")
+RUN_EVENTS = (
+    "Reads what a run did, as numbered events after a given number.\n"
+    "Returns the events and how many more follow them.")
+CANCEL_RUN = (
+    "Cancels a queued or running run.\n"
+    "A run that has ended is left as it is. An agent cannot call this.")
+STREAM_RUN_EVENTS = "Streams a run's events as server-sent events, and follows the run until it ends."
+RUN_ID = "The id of the run."
+RUN_KIND = "The kind of run, such as single_agent; list_run_kinds names them."
+RUN_REQUEST = (
+    "What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier "
+    "conversation, conversation."
+)
+RUN_BUDGET = "The most the run may spend, as an estimate in US dollars; null takes the kind's default."
+RUN_COMPANY_FILTER = "Keeps the runs of this ticker."
+RUN_KIND_FILTER = "Keeps the runs of this kind."
+ACTIVE_RUNS = "Keeps only queued and running runs."
+RUN_LIMIT = "How many runs to return, at most 100."
+EVENTS_AFTER = "Returns the events numbered above this."
+EVENT_LIMIT = "How many events to return, at most 500."

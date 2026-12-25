@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
 
+from solidus.agent_runtimes.claude_sdk.facade import ClaudeAgentRunner, ClaudeCodeRuntime, RunnerSettings
+from solidus.agent_runtimes.definition_files.facade import DefinitionFiles
 from solidus.app import config
 from solidus.app.diagnostics import LoggingDiagnostics
 from solidus.reports.tables.facade import TableRenderer
@@ -24,13 +26,14 @@ from solidus.storage.postgres.facade import (
     PostgresStorage,
 )
 from solidus.collection.usecases.facade import ContextOperations, load_company, ServiceContext, table_data_of
-from solidus.collection.ports.facade import CollectionOperations, Store, StoreReader
+from solidus.collection.ports.facade import CollectionOperations, Storage, Store, StoreReader
 from solidus.companies.ports.facade import CompanyOperations
 from solidus.companies.usecases.facade import CompanyPorts, CompanyService
 from solidus.explanations.ports.facade import ExplanationOperations
 from solidus.explanations.usecases.facade import ExplanationService
 from solidus.figure_addresses.ports.facade import FigureOperations, FigureSource
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
+from solidus.interfaces.wire.facade import tool_names
 from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import COLLECTION_KINDS
 from solidus.panels.ports.facade import PanelOperations
@@ -44,8 +47,8 @@ from solidus.research_items.usecases.facade import (
     ResearchSignSource,
     SavedDocumentService,
 )
-from solidus.runs.ports.facade import RunScopeOperations
-from solidus.runs.usecases.facade import RunScope
+from solidus.runs.ports.facade import RunOperations, RunScopeOperations
+from solidus.runs.usecases.facade import RunExecution, RunPorts, RunScope, RunService, SingleAgent, TaskPorts
 
 
 def build_context() -> ServiceContext:
@@ -76,6 +79,7 @@ class ServiceOperations:
     research: ResearchOperations
     projections: ProjectionOperations
     documents: DocumentOperations
+    runs: RunOperations
 
 
 def build_operations() -> ServiceOperations:
@@ -96,7 +100,28 @@ def build_operations() -> ServiceOperations:
         ResearchService(research),
         build_projection_service(projections, context.now),
         SavedDocumentService(context.storage, context.files),
+        build_run_service(context.storage),
     )
+
+
+def build_run_service(storage: Storage) -> RunService:
+    return RunService(RunPorts(build_run_store(), storage, build_job_queue(), (SingleAgent(build_definitions()),),
+                               config.run_budget_usd(), config.agent_auth()))
+
+
+def build_run_store() -> PostgresRunStore:
+    return PostgresRunStore(PooledConnections(config.database_url()))
+
+
+def build_definitions() -> DefinitionFiles:
+    return DefinitionFiles(config.agents_dir(), tool_names())
+
+
+def build_run_execution() -> RunExecution:
+    state = config.agent_state_dir()
+    settings = RunnerSettings(config.agent_models(), tool_names(), config.tools_url(), config.run_id_header(), state)
+    runner = ClaudeAgentRunner(ClaudeCodeRuntime(state), settings)
+    return RunExecution(TaskPorts(build_run_store(), runner, build_definitions()))
 
 
 def figure_sources(projections: ProjectionStore, reader: StoreReader) -> tuple[FigureSource, ...]:
@@ -122,7 +147,7 @@ def build_projection_service(store: ProjectionStore, now: Callable[[], datetime]
 
 
 def build_run_scope() -> RunScopeOperations:
-    return RunScope(PostgresRunStore(PooledConnections(config.database_url())),
+    return RunScope(build_run_store(),
                     PostgresStorage(PooledConnections(config.database_url())))
 
 
@@ -134,9 +159,11 @@ def build_worker_lanes() -> list[JobRunner]:
     context = build_context()
     queue = build_job_queue()
     load = partial(load_company, context)
+    execution = build_run_execution()
+    # Two lanes, so that a step of a run can queue a load and wait for it. Only the first lane recovers
     return [
-        JobRunner(queue, COLLECTION_KINDS, {kind: load for kind in COLLECTION_KINDS}),
-        JobRunner(queue, ("agent_run",), {}),
+        JobRunner(queue, COLLECTION_KINDS, {kind: load for kind in COLLECTION_KINDS}, execution.fail_interrupted),
+        JobRunner(queue, ("agent_run",), {"agent_run": execution.execute}),
     ]
 
 

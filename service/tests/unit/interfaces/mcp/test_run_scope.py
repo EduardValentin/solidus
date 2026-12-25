@@ -20,15 +20,16 @@ WRITES = {
     ), "ticker"),
     **dict.fromkeys((
         "compute_projections", "save_section", "save_judgment", "confirm_judgment", "save_projection_tree",
-        "set_projection_values", "settle_projection",
+        "set_projection_values", "settle_projection", "start_run",
     ), "company"),
 }
 READ_ONLY = {
     "read_statement_as_filed", "read_data", "read_table", "list_companies", "search_companies", "open_company", "job",
     "list_figures", "resolve_figure", "explain_figure", "list_explanations", "company_layout", "panel_data",
     "read_research", "read_research_item", "list_documents", "search_documents", "read_document", "read_projection",
-    "read_projection_tracking", "list_projections",
+    "read_projection_tracking", "list_projections", "run", "list_runs", "list_run_kinds", "run_events",
 }
+OWNERS_OWN = {"cancel_run"}
 EXAMPLES = {"string": "OTHER", "integer": 1, "boolean": True, "object": {}, "array": []}
 
 
@@ -38,7 +39,7 @@ class Tools:
     def __init__(self) -> None:
         self.recorded = RecordingOperations()
         self.scope = RecordingRunScope()
-        areas = ("collection", "companies", "figures", "explanations", "panels", "research", "projections", "documents")
+        areas = ("collection", "companies", "figures", "explanations", "panels", "research", "projections", "documents", "runs")
         self.operations = operations_with(**dict.fromkeys(areas, self.recorded))
 
     def call(self, name: str, arguments: dict, run: str | None = "7:agent") -> dict:
@@ -75,8 +76,8 @@ def arguments_of(name: str) -> dict:
 
 
 def test_every_tool_declares_its_scope():
-    assert not set(WRITES) & READ_ONLY
-    assert set(SCHEMAS) == set(WRITES) | READ_ONLY
+    assert not set(WRITES) & (READ_ONLY | OWNERS_OWN)
+    assert set(SCHEMAS) == set(WRITES) | READ_ONLY | OWNERS_OWN
     described = tool_registration(MCPServer("test"), run_gate(RecordingRunScope(), RUN_HEADER))
     with pytest.raises(TypeError, match="scope"):
         described("A tool with no declaration.")
@@ -140,6 +141,12 @@ def test_an_owner_only_tool_is_refused_inside_a_run():
 
     assert (inside, calls) == ({"error": "stop_everything cannot be called from inside a run"}, [])
     assert gate.call("stop_everything", OWNER_ONLY, None, {}, stop_everything) == {"stopped": True}
+
+
+@pytest.mark.parametrize("name", sorted(OWNERS_OWN))
+def test_no_agent_calls_a_tool_that_is_the_owners(tools, name):
+    assert tools.call(name, arguments_of(name)) == {"error": f"{name} cannot be called from inside a run"}
+    assert tools.recorded.calls == []
 
 
 def test_the_calling_run_is_cleared_after_the_call():

@@ -30,6 +30,21 @@ RESEARCH_ANSWERS = {
     "read_research_item": LISTED_ITEM,
 }
 
+RUN_ANSWER = {
+    "id": 1, "kind": "single_agent", "company": "MINI", "request": {}, "status": "queued", "status_label": "waiting",
+    "error": None, "result": None, "conversation": None, "budget_usd": 2.0, "estimated_usd": 0.0,
+    "estimate_note": "note", "usage": [], "cancel_requested": False, "created_at": "2026-12-25T08:00:00+00:00",
+    "started_at": None, "finished_at": None, "last_event": 0,
+}
+RUN_ANSWERS = {
+    "start_run": RUN_ANSWER,
+    "run": RUN_ANSWER,
+    "cancel_run": RUN_ANSWER,
+    "list_runs": {"runs": [], "more": 0},
+    "list_run_kinds": {"kinds": [], "budget_limit_usd": 50.0},
+    "run_events": {"events": [], "more": 0},
+}
+
 DOCUMENT_ANSWERS = {
     "list_documents": {"documents": [], "more": 0},
     "search_documents": {"passages": [], "more": "at least 1000"},
@@ -53,6 +68,8 @@ class RecordingOperations:
             return RESEARCH_ANSWERS[operation]
         if operation in TRACKING_ANSWERS:
             return TRACKING_ANSWERS[operation]
+        if operation in RUN_ANSWERS:
+            return RUN_ANSWERS[operation]
         if operation in DOCUMENT_ANSWERS:
             return DOCUMENT_ANSWERS[operation]
         if operation in PROJECTIONS:
@@ -207,6 +224,24 @@ class RecordingOperations:
         return self._call("list_projections", query=query, case=case, status=status,
                           min_return_pct=min_return_pct, limit=limit, offset=offset)
 
+    def start_run(self, *, kind, company, request, budget_usd):
+        return self._call("start_run", kind=kind, company=company, request=request, budget_usd=budget_usd)
+
+    def run(self, *, run_id):
+        return self._call("run", run_id=run_id)
+
+    def list_runs(self, *, company, kind, active, limit, offset):
+        return self._call("list_runs", company=company, kind=kind, active=active, limit=limit, offset=offset)
+
+    def list_run_kinds(self):
+        return self._call("list_run_kinds")
+
+    def run_events(self, *, run_id, after, limit):
+        return self._call("run_events", run_id=run_id, after=after, limit=limit)
+
+    def cancel_run(self, *, run_id):
+        return self._call("cancel_run", run_id=run_id)
+
 
 @dataclass(frozen=True)
 class FakeOperations:
@@ -218,6 +253,7 @@ class FakeOperations:
     research: RecordingOperations
     projections: RecordingOperations
     documents: RecordingOperations
+    runs: RecordingOperations
 
 
 def operations_with(**areas) -> FakeOperations:
@@ -225,4 +261,5 @@ def operations_with(**areas) -> FakeOperations:
                              "figures": RecordingOperations(), "explanations": RecordingOperations(),
                              "panels": RecordingOperations(), "research": RecordingOperations(),
                              "projections": RecordingOperations(),
-                             "documents": RecordingOperations(), **areas})
+                             "documents": RecordingOperations(),
+                             "runs": RecordingOperations(), **areas})

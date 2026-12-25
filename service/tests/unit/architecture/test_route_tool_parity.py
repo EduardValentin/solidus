@@ -14,13 +14,15 @@ from solidus.jobs.ports import operations as job_operations
 from solidus.panels.ports import operations as panel_operations
 from solidus.projections.ports import operations as projection_operations
 from solidus.research_items.ports import operations as research_operations
+from solidus.runs.ports import operations as run_operations
 
 OPERATION_MODULES = (collection_operations, company_operations, job_operations, figure_operations,
                      explanation_operations, panel_operations, research_operations,
-                     projection_operations)
+                     projection_operations, run_operations)
 
-NOT_CALLED_BY_A_PERSON = {"JobOperations", "RunScopeOperations"}
-ROUTES_THAT_SERVE_NO_OPERATION = {"health"}
+NOT_CALLED_BY_A_PERSON = {"JobOperations", "RunKind", "RunScopeOperations"}
+# The stream is a transport over run_events
+ROUTES_THAT_SERVE_NO_OPERATION = {"health", "stream_run_events"}
 
 
 def protocols():
@@ -61,7 +63,7 @@ def tool_arguments() -> dict[str, set[str]]:
 
 def test_every_operation_has_a_route_and_a_tool():
     names = set(operation_signatures())
-    assert len(names) == 45
+    assert len(names) == 51
     assert "JobOperations" in {protocol.__name__ for protocol in protocols()}
     assert not names & {"recover_interrupted", "work_next"}
     assert not (route_names() | set(tool_arguments())) & {"recover_interrupted", "work_next"}
