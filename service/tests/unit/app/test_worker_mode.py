@@ -35,6 +35,16 @@ def test_worker_mode_refuses_to_start_without_a_real_user_agent(monkeypatch, cap
     assert len(captured.err.strip().splitlines()) == 1
 
 
+def test_the_worker_mode_refuses_a_billed_key(monkeypatch, capsys):
+    monkeypatch.delenv("RESEARCH_AGENT_AUTH", raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-not-a-real-key")
+    assert main(["worker"]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == "" and "ANTHROPIC_API_KEY is set" in captured.err
+    assert "sk-not-a-real-key" not in captured.err
+    assert len(captured.err.strip().splitlines()) == 1
+
+
 def test_compose_starts_one_worker_of_the_service_image():
     assert COMPOSE_FILE.read_text().count('command: ["worker"]') == 1
 

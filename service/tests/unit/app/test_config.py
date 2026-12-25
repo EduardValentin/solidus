@@ -95,3 +95,43 @@ def test_the_local_hosts_are_always_allowed(monkeypatch, configured, added):
     else:
         monkeypatch.setenv("RESEARCH_ALLOWED_HOSTS", configured)
     assert config.allowed_hosts() == ("localhost", "127.0.0.1", *added)
+
+
+SECRET = "sk-not-a-real-key"
+BILLED_KEY = (
+    "RESEARCH_AGENT_AUTH is subscription and ANTHROPIC_API_KEY is set; the key would be billed in place of the "
+    "subscription, so unset ANTHROPIC_API_KEY or set RESEARCH_AGENT_AUTH to api_key"
+)
+
+
+@pytest.mark.parametrize("auth", [None, "", "subscription"])
+def test_a_key_beside_the_subscription_is_refused(monkeypatch, auth):
+    if auth is None:
+        monkeypatch.delenv("RESEARCH_AGENT_AUTH", raising=False)
+    else:
+        monkeypatch.setenv("RESEARCH_AGENT_AUTH", auth)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET)
+    with pytest.raises(config.ConfigError) as refused:
+        config.refuse_a_billed_key()
+    assert str(refused.value) == BILLED_KEY
+
+
+def test_a_key_with_api_key_auth_is_accepted(monkeypatch):
+    monkeypatch.setenv("RESEARCH_AGENT_AUTH", "api_key")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET)
+    config.refuse_a_billed_key()
+    assert config.agent_auth() == "api_key"
+
+
+def test_a_subscription_without_a_key_is_accepted(monkeypatch):
+    monkeypatch.delenv("RESEARCH_AGENT_AUTH", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    config.refuse_a_billed_key()
+    assert config.agent_auth() == "subscription"
+
+
+def test_an_unknown_agent_auth_is_refused(monkeypatch):
+    monkeypatch.setenv("RESEARCH_AGENT_AUTH", "oauth")
+    with pytest.raises(config.ConfigError) as refused:
+        config.refuse_a_billed_key()
+    assert str(refused.value) == "RESEARCH_AGENT_AUTH must be subscription or api_key"
