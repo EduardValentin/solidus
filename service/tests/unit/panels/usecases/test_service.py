@@ -58,7 +58,7 @@ def test_a_layout_names_its_template_and_grid(store, service):
     assert answer["template"] == {"id": store.default_template().id, "name": "Standard", "is_default": True}
     assert answer["grid"] == {"columns": 12}
     assert [each["key"] for each in answer["panels"]] == ["tile_operating_margin", "tile_roic"]
-    assert (answer["more"], answer["hidden"]) == (27, [])
+    assert (answer["more"], answer["hidden"], len(answer["defaults"])) == (27, [], 30)
 
 
 @pytest.mark.parametrize("limit, offset, returned, more", [(0, -1, 1, 29), (1000, 33, 0, 0)])

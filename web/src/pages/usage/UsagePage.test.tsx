@@ -109,6 +109,22 @@ describe('UsagePage', () => {
     expect(screen.getByRole('region', { name: 'Runs' })).toHaveFocus()
   })
 
+  it('shows no run twice when one starts before older ones are asked for', async () => {
+    const runs = [usageRun({ run_id: 2, company: 'LULU' }), usageRun({ run_id: 1, company: 'DECK' })]
+    open((url) => {
+      const older = url.includes('offset=50')
+      return usageReport({ runs: [runs[older ? 1 : 0]], more: !older })
+    })
+    const button = await screen.findByRole('button', { name: 'Show older runs' })
+    runs.unshift(usageRun({ run_id: 3, company: 'NKE' }))
+
+    await userEvent.click(button)
+
+    const table_ = within(await table(/^Runs/))
+    expect(await table_.findByRole('rowheader', { name: 'NKE' })).toBeVisible()
+    expect(table_.getAllByRole('rowheader', { name: 'LULU' })).toHaveLength(1)
+  })
+
   it('shows an empty list in words', async () => {
     const none = usageTotal({ runs: 0, usage: [], estimated_usd: 0 })
     open(() => usageReport({ runs: [], totals: { all: none, by_company: [], by_kind: [] } }))

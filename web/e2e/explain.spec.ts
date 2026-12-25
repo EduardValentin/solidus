@@ -77,6 +77,7 @@ const data = ({ id, type, title }: Panel): Data => ({
     unit: 'percent',
     period: 'FY2026',
     value: 15.3,
+    last_known: null,
     previous_period: 'FY2025',
     previous: 16.1,
     change_pct: null,
@@ -138,6 +139,7 @@ async function openNike(page: Page) {
     '/api/companies/NKE/panels/2/data': data(PANELS[1]),
     '/api/companies/NKE/figures/explain': EXPLANATION,
     '/api/tables/peer_links': { rows: [] },
+    '/api/runs': { runs: [], more: 0 },
   }
   await page.route('**/api/**', (route: Route) => {
     const url = new URL(route.request().url())

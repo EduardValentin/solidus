@@ -9,7 +9,7 @@ describe('Glance', () => {
     const { container } = render(<Glance title="Revenue" data={panelData()} />)
 
     expect(container).toHaveTextContent('$46.4B')
-    expect(screen.getByText('Up 0.2%')).toHaveClass('text-fine')
+    expect(screen.getByText('Up 0.2% vs FY2025')).toHaveClass('text-fine')
     expect(container.querySelectorAll('rect')).toHaveLength(3)
     expect(container.querySelector('[data-chart]')).not.toBeNull()
   })
@@ -18,7 +18,7 @@ describe('Glance', () => {
     const headline = { ...panelData().headline!, label: 'Wholesale', unit: 'percent', value: 58.4 }
     render(<Glance title="Channels" data={panelData({ headline: { ...headline, previous: 57.8, change_pct: null } })} />)
 
-    expect(screen.getByText('Wholesale, up from 57.8%')).toHaveClass('text-fine')
+    expect(screen.getByText('Wholesale, up from 57.8% in FY2025')).toHaveClass('text-fine')
   })
 
   it('shows the number of rows without a headline', () => {

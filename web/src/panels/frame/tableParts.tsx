@@ -14,7 +14,7 @@ export function ScrollRegion({ label, children }: { label: string; children: Rea
       tabIndex={0}
       className="@container my-12 max-w-full overflow-auto p-4 focus-visible:[outline-offset:calc(-1*var(--size-focus))]"
     >
-      <table className="w-full border-separate border-spacing-0 whitespace-nowrap text-right text-size-note">
+      <table className="w-full border-separate border-spacing-0 whitespace-nowrap text-right text-size-note wrap-normal">
         {children}
       </table>
     </div>

@@ -26,7 +26,7 @@ describe('BarLine', () => {
     expect(marks(container, 'point')).toHaveLength(5)
     expect(markLabels(container)).toEqual(expect.arrayContaining(['46.4', '42.9%']))
     expect(screen.getByText('Revenue ($B)')).toBeInTheDocument()
-    expect(screen.getByText('Gross margin 42.9%, from 42.7%')).toBeInTheDocument()
+    expect(screen.getByText('Gross margin 42.9%, from 42.7% in FY2025')).toBeInTheDocument()
     expect(container.querySelectorAll('.recharts-yAxis')).toHaveLength(2)
   })
 

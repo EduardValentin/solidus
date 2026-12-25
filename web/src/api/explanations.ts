@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { request, retryUnlessUnknown } from './client.ts'
+import { request } from './client.ts'
 import type { components } from './schema'
 
 type Schemas = components['schemas']
@@ -9,7 +9,7 @@ export type FigureExplanation = Schemas['ExplainedFigure']
 export type TermEntry = Schemas['ListedEntry']
 
 const MOST = 200
-const KEPT_FOR_THE_SESSION = { staleTime: Infinity, gcTime: Infinity, retry: retryUnlessUnknown }
+const KEPT_FOR_THE_SESSION = { staleTime: Infinity, gcTime: Infinity }
 
 export function useExplainFigure(
   ticker: string,

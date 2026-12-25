@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { labelStep, placeLabels, type WantedLabel } from './placeLabels.ts'
+import { alongLine, labelStep, placeLabels, type WantedLabel } from './placeLabels.ts'
 
 const plot = { left: 0, right: 300, top: 0, bottom: 200 }
 
@@ -39,6 +39,21 @@ describe('placeLabels', () => {
     expect(placed(wanted('a', { clearOf: [{ left: 90, right: 110, top: 85, bottom: 95 }] }))).toEqual({ a: 110 })
     expect(placed(wanted('a', { centres: [2, 20] }))).toEqual({ a: 20 })
     expect(placeLabels([wanted('a', { x: 299 })], plot)[0].box.right).toBe(300)
+  })
+})
+
+describe('a line between marks', () => {
+  const line = alongLine({ x: 60, y: 70 }, { x: 140, y: 100 })
+
+  it('is kept clear of: the label goes to the next place free of it', () => {
+    expect(placed(wanted('a', { clearOf: line }))).toEqual({ a: 110 })
+  })
+
+  it('leaves the place beside the mark when above and below are crossed', () => {
+    const [{ box }] = placeLabels([wanted('a', { asideOf: 100, clearOf: [{ left: 99, right: 101, top: 60, bottom: 140 }] })], plot)
+
+    expect((box.left + box.right) / 2).not.toBe(100)
+    expect((box.top + box.bottom) / 2).toBe(100)
   })
 })
 

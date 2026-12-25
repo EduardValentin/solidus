@@ -12,12 +12,6 @@ export class ApiError extends Error {
   }
 }
 
-const MOST_RETRIES = 3
-
-/** What the service does not know stays unknown, so its sentence shows at once. */
-export const retryUnlessUnknown = (failures: number, error: Error) =>
-  !(error instanceof ApiError && error.status === 404) && failures < MOST_RETRIES
-
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const response = await fetch(
     apiUrl(path),

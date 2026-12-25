@@ -1,6 +1,7 @@
 import { BarChart } from 'recharts'
 
 import type { PanelSeries, TableData } from '../../api/panels.ts'
+import { newestFirst } from '../built-table/periodOrder.ts'
 import { ChartPanel } from '../chart/ChartPanel.tsx'
 import { drawnSeries, shownAt } from '../chart/drawn.ts'
 import { withLatest } from '../chart/Legend.tsx'
@@ -48,14 +49,5 @@ function withMemberFigures(table: TableData, series: PanelSeries[]): TableData {
   return {
     ...table,
     rows: table.rows.map((row) => ({ ...row, figure: row.figure ?? figures.get(row.cells[0].text) ?? null })),
-  }
-}
-
-function newestFirst(table: TableData): TableData {
-  const turned = <T,>([name, ...years]: T[]) => [name, ...years.toReversed()]
-  return {
-    ...table,
-    columns: turned(table.columns),
-    rows: table.rows.map((row) => ({ ...row, cells: turned(row.cells) })),
   }
 }

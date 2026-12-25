@@ -93,9 +93,9 @@ async def call(server, name, arguments):
 
 
 @pytest.mark.anyio
-async def test_the_server_offers_sixty_two_tools(mini_context):
+async def test_the_server_offers_exactly_the_listed_tools(mini_context):
     names = await tool_names(tool_server(operations_with(collection=ContextOperations(mini_context))))
-    assert names == TOOLS and len(names) == 62
+    assert names == TOOLS
 
 
 @pytest.mark.anyio

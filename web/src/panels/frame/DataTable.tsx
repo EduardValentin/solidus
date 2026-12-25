@@ -1,7 +1,7 @@
 import type { PanelData } from '../../api/panels.ts'
 import { ExplainRow } from '../../features/explanations/ExplainRow.tsx'
 import { shownPeriodType } from '../../features/explanations/shownPeriodType.ts'
-import { unitWords } from '../../ui/format.ts'
+import { unitWords, withMinusSign } from '../../ui/format.ts'
 import { CELL, NEWEST, ROW_HEADING, ScrollRegion } from './tableParts.tsx'
 
 export function DataTable({ title, data }: { title: string; data: PanelData }) {
@@ -36,7 +36,7 @@ export function DataTable({ title, data }: { title: string; data: PanelData }) {
           >
             {each.points.toReversed().map((point, index) => (
               <td key={data.periods.at(-1 - index)?.label} className={`${CELL} ${index === 0 ? NEWEST : ''}`}>
-                {point.text}
+                {withMinusSign(point.text)}
               </td>
             ))}
           </ExplainRow>

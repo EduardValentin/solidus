@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
-import { answerFromTheMocks, tabTo } from './support.ts'
+import { answerFromTheMocks, sidewaysScroll, tabTo } from './support.ts'
 
 type Schemas = components['schemas']
 
@@ -60,10 +60,14 @@ const NIKE: Schemas['CompanyEntry'] = {
 test('opens usage and filters by a company', async ({ page, baseURL }) => {
   const { elsewhere, unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, {
     'GET /api/companies': () => [NIKE],
+    'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/usage': (url) => report(url.searchParams.get('company')),
   })
 
   await page.goto('/')
+  await tabTo(page, page.getByRole('link', { name: 'Runs' }))
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: 'Agent runs' })).toBeFocused()
   await tabTo(page, page.getByRole('link', { name: 'Usage' }))
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { level: 1, name: 'Usage' })).toBeFocused()
@@ -81,4 +85,17 @@ test('opens usage and filters by a company', async ({ page, baseURL }) => {
   await expect(page.getByRole('cell', { name: /cancelled/ })).toBeVisible()
   expect(elsewhere, 'requests to another origin').toEqual([])
   expect(unmocked, 'api calls without a mock').toEqual([])
+})
+
+test('the usage page does not scroll sideways at 390 px', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await answerFromTheMocks(page, new URL(baseURL!).origin, {
+    'GET /api/companies': () => [NIKE],
+    'GET /api/usage': () => ({ ...report(null), more: true }),
+  })
+
+  await page.goto('/usage')
+  await expect(page.getByRole('table', { name: /^Runs/ })).toBeVisible()
+
+  expect(await sidewaysScroll(page)).toBe(0)
 })

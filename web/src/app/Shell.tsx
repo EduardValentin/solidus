@@ -1,6 +1,8 @@
 import { useRef, type MouseEvent } from 'react'
 import { NavLink, Outlet, useHref, useLocation, useMatch } from 'react-router'
 
+import { RunsLink } from '../features/runs/RunsLink.tsx'
+
 const NAV_LINK =
   'flex items-center justify-center gap-4 rounded-control p-4 text-size-note font-label text-muted hover:bg-hover hover:text-focus aria-[current]:border aria-[current]:border-edge aria-[current]:bg-active aria-[current]:text-tab aria-[current]:shadow-[inset_0_calc(-1*var(--space-2))_var(--color-accent)] tablet:gap-9 tablet:p-9 tablet:text-size-control desktop:px-16'
 
@@ -62,10 +64,7 @@ export function Shell() {
                 {company}
               </NavLink>
             )}
-            <NavLink to="/usage" className={NAV_LINK}>
-              <TabIcon path="M2 12h5l4-9 4 18 3-9h4" />
-              Usage
-            </NavLink>
+            <RunsLink className={NAV_LINK} />
           </nav>
         </div>
       </header>

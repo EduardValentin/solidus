@@ -15,3 +15,10 @@ def time_order(period: Period) -> tuple[int, int]:
 def period_label(period: Period) -> str:
     year, quarter = period
     return f"FY{year}" if quarter is None else f"FY{year} Q{quarter}"
+
+
+def quarter_before(period: Period) -> Period:
+    year, quarter = period
+    if quarter is None:
+        return year - 1, None
+    return (year - 1, 4) if quarter == 1 else (year, quarter - 1)

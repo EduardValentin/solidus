@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { request } from './client.ts'
 import type { components } from './schema'
@@ -19,4 +19,10 @@ export function useUsage(company: string | null, offset: number) {
       return request<UsageReport>('GET', `/usage?${query}`)
     },
   })
+}
+
+/** Reads the shown pages again, as a run started since then moves every older one down. */
+export function useRereadUsage(company: string | null) {
+  const client = useQueryClient()
+  return () => client.invalidateQueries({ queryKey: ['usage', company] })
 }

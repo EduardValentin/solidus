@@ -68,6 +68,7 @@ export function panelData(changes: Partial<PanelData> = {}): PanelData {
       unit: 'USD',
       period: 'FY2026',
       value: 46_398_000_000,
+      last_known: null,
       previous_period: 'FY2025',
       previous: 46_309_000_000,
       change_pct: 0.19,

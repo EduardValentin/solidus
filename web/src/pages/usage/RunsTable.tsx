@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { RUNS_PER_PAGE, useUsage, type UsageRun } from '../../api/usage.ts'
+import { RUNS_PER_PAGE, useRereadUsage, useUsage, type UsageRun } from '../../api/usage.ts'
 import { Badge, type Tone } from '../../ui/Badge.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
@@ -25,6 +25,13 @@ export function RunsTable({ company, note }: { company: string | null; note: str
   const last = useUsage(company, (pages - 1) * RUNS_PER_PAGE)
   const more = last.data?.more ?? pages > 1
   const region = useRef<HTMLDivElement>(null)
+  const reread = useRereadUsage(company)
+
+  function showOlder() {
+    if (!last.data) return
+    reread()
+    setPages(pages + 1)
+  }
 
   useEffect(() => {
     // The button that had focus is gone with the last page.
@@ -39,7 +46,7 @@ export function RunsTable({ company, note }: { company: string | null; note: str
         ))}
       </UsageTable>
       {more && (
-        <Button onClick={() => last.data && setPages(pages + 1)}>Show older runs</Button>
+        <Button onClick={showOlder}>Show older runs</Button>
       )}
     </>
   )

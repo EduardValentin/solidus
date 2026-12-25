@@ -199,6 +199,43 @@ def test_saving_an_override_again_replaces_it(store):
     assert store.overrides(ALFA) == [second]
 
 
+def test_a_deleted_override_returns_the_panel_to_its_template(store):
+    saved = store.save_template_panel(store.default_template().id, panel(), 1)
+    theirs = PanelOverride(BRAV, saved.id, 2, "glance", None, False)
+    store.save_override(PanelOverride(ALFA, saved.id, 4, "all_data", "Renamed", True))
+    store.save_override(theirs)
+
+    store.delete_override(ALFA, saved.id)
+    store.delete_override(ALFA, saved.id)
+
+    assert store.overrides(ALFA) == []
+    assert store.overrides(BRAV) == [theirs]
+    assert store.panel(saved.id) == saved
+
+
+def test_a_panel_is_placed_and_renamed_in_its_own_row(store):
+    own = store.save_company_panel(ALFA, panel())
+    theirs = store.save_company_panel(BRAV, panel())
+
+    store.place_panel(own.id, 9)
+    store.rename_panel(own.id, "Turnover")
+
+    assert store.panel(own.id) == replace(own, place=9, description=own.description | {"title": "Turnover"})
+    assert store.panel(theirs.id) == theirs
+
+
+def test_a_template_panel_is_not_placed_or_renamed_for_one_company(store):
+    shared = store.save_template_panel(store.default_template().id, panel(), 1)
+
+    for panel_id in (shared.id, 4242):
+        with pytest.raises(PanelNotFound, match=f"no company panel {panel_id}"):
+            store.place_panel(panel_id, 9)
+        with pytest.raises(PanelNotFound, match=f"no company panel {panel_id}"):
+            store.rename_panel(panel_id, "Turnover")
+
+    assert store.panel(shared.id) == shared
+
+
 def test_an_override_of_one_company_leaves_another_alone(store):
     saved = store.save_template_panel(store.default_template().id, panel(), 1)
     enlarged = PanelOverride(ALFA, saved.id, None, "all_data", None, False)

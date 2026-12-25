@@ -1,18 +1,22 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 
 import { useCompany } from '../../api/companies.ts'
 import { ApiError } from '../../api/client.ts'
 import { useLayout } from '../../api/panels.ts'
+import type { Run } from '../../api/runs.ts'
 import { PageHeading } from '../../app/PageHeading.tsx'
+import { RunProgress } from '../../features/runs/RunProgress.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
+import { outlineStyle } from '../../ui/outlineStyle.ts'
 import { Spinner } from '../../ui/Spinner.tsx'
 import { PanelGrid } from './PanelGrid.tsx'
 import { PeersEditor } from './PeersEditor.tsx'
 import { PeriodSwitch } from './PeriodSwitch.tsx'
 import { RefreshAction } from './RefreshAction.tsx'
 import { StatusBanner } from './StatusBanner.tsx'
+import { useShownRuns } from './useShownRuns.ts'
 import { usePeriodType } from './usePeriodType.ts'
 
 export function CompanyPage() {
@@ -25,6 +29,14 @@ function Company({ ticker }: { ticker: string }) {
   const layout = useLayout(ticker)
   const [periodType, choosePeriodType] = usePeriodType()
   useScrollToPanel(layout.data !== undefined)
+  const { arrangeLink, search } = useArrangeLink()
+  const { runIds, nameRun } = useShownRuns(ticker)
+  const startedRunRef = useRef<number>(undefined)
+
+  const follow = (run: Run) => {
+    startedRunRef.current = run.id
+    nameRun(run.id)
+  }
 
   if (!company.data && company.error instanceof ApiError && company.error.status === 404) {
     return (
@@ -44,14 +56,26 @@ function Company({ ticker }: { ticker: string }) {
     <>
       <PageHeading title={company.data?.name ?? ticker} subtitle={company.data && ticker} />
       {company.data ? (
-        <StatusBanner company={company.data} />
+        <StatusBanner company={company.data} onStarted={follow} />
       ) : (
         company.error && <Failure what="The status" error={company.error} retry={company.refetch} />
       )}
       <div className="mb-16 flex flex-wrap items-start justify-between gap-16">
         <PeriodSwitch periodType={periodType} onChange={choosePeriodType} />
-        {company.data && <RefreshAction ticker={ticker} jobs={company.data.jobs} />}
+        <div className="flex flex-wrap items-start gap-9">
+          <Link
+            ref={arrangeLink}
+            to={{ pathname: `/companies/${ticker}/arrange`, search }}
+            className={`inline-flex items-center font-label hover:bg-hover hover:text-focus ${outlineStyle}`}
+          >
+            Arrange
+          </Link>
+          {company.data && <RefreshAction ticker={ticker} jobs={company.data.jobs} />}
+        </div>
       </div>
+      {runIds.map((runId) => (
+        <ShownRun key={runId} runId={runId} startedRunRef={startedRunRef} />
+      ))}
       {layout.data ? (
         <PanelGrid
           ticker={ticker}
@@ -71,6 +95,23 @@ function Company({ ticker }: { ticker: string }) {
   )
 }
 
+/** Takes the focus to the heading of the run just started, whose button is gone. */
+function ShownRun({ runId, startedRunRef }: { runId: number; startedRunRef: RefObject<number | undefined> }) {
+  const box = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (startedRunRef.current !== runId) return
+    startedRunRef.current = undefined
+    box.current?.querySelector('h2')?.focus()
+  })
+
+  return (
+    <div ref={box}>
+      <RunProgress runId={runId} />
+    </div>
+  )
+}
+
 function Failure({ what, error, retry }: { what: string; error: Error; retry: () => void }) {
   return (
     <Notice role="alert" tone="concern">
@@ -80,6 +121,20 @@ function Failure({ what, error, retry }: { what: string; error: Error; retry: ()
       <Button onClick={() => retry()}>Try again</Button>
     </Notice>
   )
+}
+
+/** The "Arrange" link. It takes the focus back when arranging ends on this page. */
+function useArrangeLink() {
+  const { search, state } = useLocation()
+  const arrangeLink = useRef<HTMLAnchorElement>(null)
+  const returned = state?.focus === 'arrange'
+
+  // Runs after the heading has taken the focus, so it keeps it.
+  useEffect(() => {
+    if (returned) arrangeLink.current?.focus()
+  }, [returned])
+
+  return { arrangeLink, search }
 }
 
 const OWNER_INPUTS = ['wheel', 'touchstart', 'pointerdown', 'keydown']
