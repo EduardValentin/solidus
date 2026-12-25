@@ -3,5 +3,10 @@
 !service/uv.lock
 !service/src
 !service/agents
+!web
+web/node_modules
+web/dist
+web/test-results
+web/playwright-report
 **/__pycache__
 **/*.pyc

@@ -1,6 +1,7 @@
 import logging
 
 import pytest
+from fastapi.testclient import TestClient
 
 from fakes import operations_with, RecordingRunScope
 from solidus.app.__main__ import main
@@ -8,7 +9,7 @@ from solidus.app.__main__ import main
 
 @pytest.fixture(autouse=True)
 def nothing_is_served(monkeypatch):
-    for name in ("ANTHROPIC_API_KEY", "RESEARCH_AGENT_AUTH", "APP_BASE_PATH"):
+    for name in ("ANTHROPIC_API_KEY", "RESEARCH_AGENT_AUTH", "APP_BASE_PATH", "RESEARCH_FRONTEND_DIR"):
         monkeypatch.delenv(name, raising=False)
 
     def served(*arguments, **options):
@@ -66,3 +67,18 @@ def test_a_failed_migration_serves_nothing(monkeypatch):
     monkeypatch.setattr("solidus.app.__main__.migrate_database", migrate_database)
     with pytest.raises(RuntimeError, match="the migration failed"):
         main(["api"])
+
+
+def test_the_api_mode_serves_the_frontend_its_setting_names(monkeypatch, tmp_path):
+    (tmp_path / "index.html").write_text("<!doctype html><p>built</p>")
+    monkeypatch.setenv("RESEARCH_FRONTEND_DIR", str(tmp_path))
+    apps = []
+    monkeypatch.setattr("solidus.app.__main__.build_operations", operations_with)
+    monkeypatch.setattr("solidus.app.__main__.build_run_scope", RecordingRunScope)
+    monkeypatch.setattr("solidus.app.__main__.migrate_database", lambda: [])
+    monkeypatch.setattr("uvicorn.run", lambda app, **options: apps.append(app))
+
+    assert main(["api"]) == 0
+
+    response = TestClient(apps[0], base_url="http://localhost").get("/")
+    assert response.text == "<!doctype html><p>built</p>"

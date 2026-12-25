@@ -15,7 +15,7 @@ SETTLED = ("the filed rows of MINI settle {} by adding up to revenue; "
 
 def missing_breakdowns(context):
     with closing(context.read_store()) as store:
-        return company_gaps(store, "MINI")["breakdowns"]
+        return company_gaps(store, "MINI", store.line_item_values("MINI"))["breakdowns"]
 
 
 def declared(context):

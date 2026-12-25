@@ -1,0 +1,56 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Link, MemoryRouter, Route, Routes } from 'react-router'
+import { describe, expect, it } from 'vitest'
+
+import { PageHeading } from './PageHeading.tsx'
+import { Shell } from './Shell.tsx'
+
+function renderShell(path = '/') {
+  render(
+    <MemoryRouter basename="/investing-research" initialEntries={[`/investing-research${path}`]}>
+      <Routes>
+        <Route element={<Shell />}>
+          <Route
+            path="/"
+            element={
+              <>
+                <PageHeading title="Companies" />
+                <Link to="/other">Elsewhere</Link>
+              </>
+            }
+          />
+          <Route path="/other" element={<PageHeading title="Elsewhere" />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('Shell', () => {
+  it('has a wordmark that skips to the content, one main and a labelled navigation', async () => {
+    renderShell()
+    const user = userEvent.setup()
+
+    expect(screen.getAllByRole('main')).toHaveLength(1)
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Companies' })).toHaveAttribute('aria-current', 'page')
+
+    const wordmark = screen.getByRole('link', { name: 'Solidus · Skip to content' })
+    expect(wordmark).toHaveAttribute('href', '/investing-research')
+    await user.click(wordmark)
+    expect(screen.getByRole('main')).toHaveFocus()
+  })
+
+  it('moves focus to the heading when the page changes', async () => {
+    renderShell()
+    const user = userEvent.setup()
+    expect(screen.getByRole('heading', { level: 1, name: 'Companies' })).toHaveFocus()
+    expect(document.title).toBe('Companies · Solidus')
+
+    await user.click(screen.getByRole('link', { name: 'Elsewhere' }))
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Elsewhere' })).toHaveFocus()
+    expect(document.title).toBe('Elsewhere · Solidus')
+  })
+})

@@ -14,10 +14,8 @@ __pycache__/
 *.pyc
 *.pyo
 
-# The architecture command's cache; regenerated, never committed.
-.architecture/
-
-# The architecture model and its current picture are tracked in this project,
-# also where a personal git ignore file excludes them.
-!docs/architecture/architecture.json
-!docs/architecture/current.md
+# The frontend: what it installs, builds and records while testing.
+web/node_modules/
+web/dist/
+web/test-results/
+web/playwright-report/

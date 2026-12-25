@@ -19,6 +19,7 @@ from fakes import (
     operations_with,
     tool_server,
 )
+from fakes.operations import COMPANY_ANSWERS
 from solidus.sources.price.source import YahooPriceSource
 from solidus.sources.sec.fetch.source import HttpSecSource
 from solidus.interfaces.wire.descriptions import INSTRUCTIONS
@@ -627,9 +628,9 @@ async def test_the_answer_of_a_statement_read_is_wrapped_as_rows(operations):
 
 @pytest.mark.anyio
 async def test_the_list_and_the_search_are_wrapped_for_a_tool(operations):
-    assert await call_raw(operations, "list_companies", {}) == {"companies": [{"row": "list_companies"}]}
+    assert await call_raw(operations, "list_companies", {}) == {"companies": COMPANY_ANSWERS["list_companies"]}
     assert await call_raw(operations, "search_companies", {"query": "m"}) == {
-        "matches": [{"row": "search_companies"}]}
+        "matches": COMPANY_ANSWERS["search_companies"]}
 
 
 @pytest.mark.anyio

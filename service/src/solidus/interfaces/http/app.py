@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from pathlib import Path
 from typing import Protocol
 from urllib.parse import urlsplit
 
@@ -9,6 +10,7 @@ from starlette.routing import Route
 from starlette.types import ASGIApp
 
 from solidus.interfaces.http.answers import Result
+from solidus.interfaces.http.static_files import mount_frontend
 from solidus.interfaces.http import (
     collection_routes,
     company_routes,
@@ -45,6 +47,7 @@ def build_app(
     *,
     tool_endpoint: MountedEndpoint | None = None,
     base_path: str = "",
+    frontend_dir: Path | None = None,
 ) -> FastAPI:
     app = FastAPI(
         title=TITLE,
@@ -84,6 +87,8 @@ def build_app(
     if tool_endpoint is not None:
         # A mount would answer the bare path with a redirect to it with a slash
         app.router.routes.append(Route(f"{base_path}{TOOL_PATH}", endpoint=tool_endpoint.handler))
+    if frontend_dir is not None:
+        mount_frontend(app, frontend_dir, base_path)
     return app
 
 

@@ -1,0 +1,95 @@
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { CompanyEntry, Job } from '../../api/companies.ts'
+import { CompanyRow } from './CompanyRow.tsx'
+import { company, renderWithClient, serve } from './testing.tsx'
+
+function renderRow(changes: Partial<CompanyEntry>) {
+  return renderWithClient(
+    <table>
+      <tbody>
+        <CompanyRow company={company(changes)} />
+      </tbody>
+    </table>,
+  )
+}
+
+const row = () => screen.getByRole('row')
+
+describe('CompanyRow', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-25T12:00:00Z'))
+  })
+
+  it('shows gaps', () => {
+    renderRow({ attention: ['2 line items have no source', 'data is more than seven days old'] })
+
+    expect(screen.getByRole('rowheader', { name: /NKE\s*NIKE, Inc\./ })).toBeVisible()
+    expect(row()).toHaveTextContent('Needs attention')
+    expect(row()).toHaveTextContent('2 line items have no source')
+    expect(row()).toHaveTextContent('data is more than seven days old')
+    expect(row()).not.toHaveTextContent('Up to date')
+  })
+
+  it('shows a waiting job with its progress', () => {
+    renderRow({ jobs: [{ status: 'running', progress: 'Collecting documents' } as Job] })
+
+    expect(row()).toHaveTextContent('Running')
+    expect(row()).toHaveTextContent('Collecting documents')
+    expect(row()).not.toHaveTextContent('Up to date')
+  })
+
+  it('shows the age of the data', () => {
+    renderRow({ depth: 'researched', refreshed_at: '2026-12-23T12:00:00Z' })
+
+    expect(row()).toHaveTextContent('Researched · 2d ago')
+    expect(row()).toHaveTextContent('Up to date')
+  })
+
+  it('shows a warning', () => {
+    renderRow({ warning: "a bank's statements do not fit the standard rows" })
+
+    expect(row()).toHaveTextContent("a bank's statements do not fit the standard rows")
+  })
+
+  it('shows no depth for a company not loaded', () => {
+    renderRow({ depth: null, loaded_at: null, attention: ['not loaded; ask for the load again'] })
+
+    expect(row()).not.toHaveTextContent(/Loaded|ago/)
+    expect(row()).not.toHaveTextContent('Up to date')
+  })
+
+  it('shows revenue with its change and bars', () => {
+    const years = [2024, 2025, 2026].map((fiscal_year) => ({ fiscal_year, value: fiscal_year === 2025 ? null : 46.4e9 }))
+    const { container } = renderRow({ revenue: { years, growth_pct: 0.2 } })
+
+    expect(row()).toHaveTextContent('$46.4B')
+    expect(row()).toHaveTextContent('Up 0.2%')
+    expect(container.querySelectorAll('rect')).toHaveLength(2)
+  })
+
+  it('shows a dash without revenue', () => {
+    const { container } = renderRow({})
+
+    expect(screen.getByRole('cell', { name: '— No revenue' })).toBeVisible()
+    expect(container.querySelector('rect')).toBeNull()
+  })
+
+  it('marks and unmarks a favourite, and says why when that fails', async () => {
+    const fetched = serve(() => new Response('{"error":"the service is busy; try again"}', { status: 503 }))
+    renderRow({ favourite: true })
+    const toggle = screen.getByRole('button', { name: 'Favourite NKE' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(toggle)
+
+    expect(fetched).toHaveBeenCalledWith(
+      '/api/companies/NKE/favourite',
+      expect.objectContaining({ method: 'PUT', body: '{"favourite":false}' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('the service is busy; try again')
+  })
+})

@@ -130,7 +130,7 @@ def test_a_source_failure_fails_the_job_leaves_no_partial_rows_and_a_retry_compl
 
 def missing_breakdowns(context):
     with closing(context.read_store()) as store:
-        return company_gaps(store, "MINI")["breakdowns"]
+        return company_gaps(store, "MINI", store.line_item_values("MINI"))["breakdowns"]
 
 
 def test_a_load_leaves_no_gap_for_a_breakdown_the_rule_settled(context_mini):
