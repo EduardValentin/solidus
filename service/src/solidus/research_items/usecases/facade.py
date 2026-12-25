@@ -9,6 +9,8 @@ from solidus.research_items.usecases.cited_figures import findings_of, reported_
 from solidus.research_items.usecases.prose_rules import EXCLUDED_PHRASES, prose_findings
 from solidus.research_items.usecases.renewal import latest_stamp, needs_renewal
 from solidus.research_items.usecases.research_ports import ResearchPorts
+from solidus.research_items.usecases.sections import store_section
+from solidus.research_items.usecases.service import ResearchService
 
 __all__ = [
     "ASKED_JUDGMENT_RENEWED_BY",
@@ -20,8 +22,10 @@ __all__ = [
     "prose_findings",
     "reported_quarters",
     "ResearchPorts",
+    "ResearchService",
     "section_entry",
     "SECTIONS",
     "STANDARD_JUDGMENTS",
+    "store_section",
     "supporting_figures",
 ]

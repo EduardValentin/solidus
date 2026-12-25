@@ -1,0 +1,58 @@
+from collections.abc import Mapping, Sequence
+
+from solidus.kernel.facade import ticker_symbol
+from solidus.research_items.ports.facade import ItemRefused, Section
+from solidus.research_items.usecases.catalogue import CALL_KEY, section_entry, SECTIONS
+from solidus.research_items.usecases.cited_figures import reported_quarters
+from solidus.research_items.usecases.research_ports import ResearchPorts
+from solidus.research_items.usecases.saving import calling_run_id, checked, latest_stamp_of, no_period
+
+VERDICT_KEY = "verdict"
+
+
+def save_section(ports: ResearchPorts, company: str, key: str, body: str) -> Section:
+    reserved = ("verdict is written only by save_verdict",) if key == VERDICT_KEY else ()
+    return _check_and_save(ports, company, key, body, {}, reserved)
+
+
+def store_section(ports: ResearchPorts, company: str, key: str, body: str,
+                  fields: Mapping[str, object]) -> Section:
+    return _check_and_save(ports, company, key, body, fields, ())
+
+
+def _check_and_save(ports: ResearchPorts, company: str, key: str, body: str, fields: Mapping[str, object],
+                    reserved: Sequence[str]) -> Section:
+    company = ticker_symbol(company)
+    entry = section_entry(key)
+    refusals = list(reserved)
+    if entry is None:
+        refusals.append(_unknown_key(key))
+    if not body.strip():
+        refusals.append("body is empty; write the section's prose")
+    stamp = latest_stamp_of(ports, company)
+    if stamp is None:
+        refusals.append(no_period(company))
+    else:
+        refusals.extend(_unreported_quarter(ports, company, key))
+    if refusals:
+        raise ItemRefused(refusals)
+    status, findings = checked(ports, company, body, entry.word_limit)
+    section = Section(company, key, entry.title, body, fields, status, findings, stamp, calling_run_id(), ports.now())
+    ports.research.save_section(section)
+    return section
+
+
+def _unknown_key(key: str) -> str:
+    keys = ", ".join(entry.key for entry in SECTIONS if entry.key != VERDICT_KEY)
+    return f"key {key} is not a section key; use one of {keys}, or calls/<quarter> such as calls/FY2026Q1"
+
+
+def _unreported_quarter(ports: ResearchPorts, company: str, key: str) -> list[str]:
+    call = CALL_KEY.fullmatch(key)
+    if call is None:
+        return []
+    quarters = reported_quarters(ports, company)
+    if call[1] in quarters:
+        return []
+    latest = quarters[0] if quarters else "none"
+    return [f"{company} has reported no quarter {call[1]}; its latest is {latest}"]

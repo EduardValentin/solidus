@@ -1,74 +1,19 @@
 from contextlib import closing
-from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import date
 
 import pytest
 
-from fakes import InMemoryResearchStore, InMemoryStorage
-from solidus.figure_addresses.usecases.facade import store_figure_sources
-from solidus.kernel.facade import (
-    Company,
-    InsiderTransaction,
-    LineItemValue,
-    ProjectionAssumptions,
-    ProjectionBase,
-    ProjectionCase,
-    ProjectionYear,
-    TextFigure,
-)
-from solidus.research_items.ports.facade import Finding
+from solidus.collection.ports.facade import DatabaseBusy
+from solidus.companies.ports.facade import NotFound
+from solidus.kernel.facade import calling_run, Company, InvalidTicker, RunCaller
+from solidus.research_items.ports.facade import Finding, ItemRefused, Stamp
 from solidus.research_items.usecases.facade import (
     findings_of,
     reported_quarters,
-    ResearchPorts,
+    ResearchService,
+    store_section,
     supporting_figures,
 )
-
-NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
-MILLION = 1_000_000.0
-
-
-def line_item(name, period_type, year, quarter, value):
-    end = date(year, 3 * quarter if quarter else 12, 28)
-    return LineItemValue(name, period_type, year, quarter, end, value, "resolved", None, "")
-
-
-def text_figure(name, period, value, unit):
-    return TextFigure(name, period, value, unit, "MINI/release.txt", "as quoted", "0" * 64)
-
-
-def projected_case(name, next_revenue):
-    year = ProjectionYear(2025, 900 * MILLION, 5 * MILLION, None, None, None, None, None, None, None)
-    return ProjectionCase(name, "proposed", ProjectionAssumptions(10, 10, 10, 10, 8, 8, 0, 0, 0, 20),
-                          ProjectionBase(year, 20.0, date(2026, 5, 29)),
-                          (replace(year, fiscal_year=2026, revenue=next_revenue),) * 5, 0.0, 30.0, 8.4, NOW)
-
-
-@pytest.fixture
-def ports():
-    storage = InMemoryStorage()
-    with closing(storage.open()) as store, store.transaction():
-        for ticker in ("MINI", "PEER"):
-            store.upsert_company(Company(ticker, "0000000002", f"{ticker} Corp", "1231"), NOW)
-        store.link_peer("MINI", "PEER")
-        store.replace_values("MINI", [
-            line_item("revenue", "FY", 2024, None, 800 * MILLION),
-            line_item("revenue", "FY", 2025, None, 900 * MILLION),
-            line_item("revenue", "Q", 2025, 4, 230 * MILLION),
-            line_item("revenue", "Q", 2026, 1, 240 * MILLION),
-            line_item("revenue", "Q", 2026, 2, None),
-            line_item("revenue", "TTM", 2026, 1, 917 * MILLION),
-        ])
-        store.replace_values("PEER", [
-            line_item("revenue", "FY", 2024, None, 500 * MILLION),
-            line_item("revenue", "FY", 2025, None, 555 * MILLION),
-        ])
-        store.replace_insider_transactions("MINI", [
-            InsiderTransaction("Jane Doe", "Director", date(2026, 3, 1), "P", "acquired", 100.0, 81.37, True)])
-        store.add_text_figure("MINI", text_figure("capex_guidance", "FY2026", 64 * MILLION, "USD"))
-        store.add_text_figure("MINI", text_figure("store_target", "by 2030", 73 * MILLION, "USD"))
-        store.replace_projection_case("MINI", projected_case("base", 1_234 * MILLION))
-    return ResearchPorts(InMemoryResearchStore(), storage, store_figure_sources, lambda: NOW)
 
 
 def findings(ports, *lines):
@@ -167,3 +112,117 @@ def test_one_check_reads_each_kind_of_record_once_per_company(ports, monkeypatch
     monkeypatch.setattr(ports.storage, "open_read_only", counting)
     supporting_figures(ports, "MINI")
     assert sorted(calls) == ["MINI", "PEER"]
+
+
+def save(ports, key="business", body="Revenue was $900 million.", company="mini"):
+    return ResearchService(ports).save_section(company=company, key=key, body=body)
+
+
+def refusals(ports, **changes):
+    with pytest.raises(ItemRefused) as refused:
+        save(ports, **changes)
+    return refused.value.reasons
+
+
+def test_a_save_answers_with_the_item_and_the_latest_period(ports):
+    assert save(ports) == {
+        "item": "section:business", "title": "Business", "status": "passed", "findings": [], "words": 4,
+        "word_limit": 300, "period_end": "2026-06-28", "annual_fiscal_year": 2025,
+    }
+    (stored,) = ports.research.sections("MINI")
+    assert (stored.body, dict(stored.fields), stored.stamp, stored.saved_at, stored.run_id) == (
+        "Revenue was $900 million.", {}, Stamp(date(2026, 6, 28), 2025), ports.now(), None)
+
+
+def test_saving_a_key_again_replaces_the_section(ports):
+    save(ports)
+    save(ports, body="It sells shoes.")
+    assert [section.body for section in ports.research.sections("MINI")] == ["It sells shoes."]
+
+
+def test_a_body_holding_a_table_is_saved_with_a_finding(ports):
+    answer = save(ports, body="It sells shoes.\n\n| a |\n| - |")
+    assert (answer["status"], answer["findings"]) == ("has_findings", [
+        {"rule": "table", "line": 3, "text": "a section holds no table; a table is shown by a panel"}])
+    (stored,) = ports.research.sections("MINI")
+    assert (stored.status, [finding.rule for finding in stored.findings]) == ("has_findings", ["table"])
+
+
+def test_a_call_section_is_saved_for_a_reported_quarter(ports):
+    answer = save(ports, key="calls/FY2025Q4")
+    assert (answer["item"], answer["title"], answer["word_limit"]) == (
+        "section:calls/FY2025Q4", "Earnings call FY2025Q4", 400)
+
+
+def test_a_quarter_the_company_has_not_reported_is_refused(ports):
+    assert refusals(ports, key="calls/FY2026Q2") == (
+        "MINI has reported no quarter FY2026Q2; its latest is FY2026Q1",)
+
+
+def test_an_unknown_key_is_refused_with_the_keys(ports):
+    assert refusals(ports, key="swot") == (
+        "key swot is not a section key; use one of explain_simply, business, customers, competitive_position, "
+        "competitors, strategy, risks, management, capital_allocation, call_trends, "
+        "or calls/<quarter> such as calls/FY2026Q1",)
+
+
+def test_the_verdict_key_is_refused(ports):
+    assert refusals(ports, key="verdict") == ("verdict is written only by save_verdict",)
+    assert ports.research.sections("MINI") == []
+
+
+def test_the_verdict_is_stored_with_its_fields(ports):
+    section = store_section(ports, "MINI", "verdict", "It sells shoes.", {"conclusion": "investable"})
+    assert (section.title, dict(section.fields)) == ("Verdict", {"conclusion": "investable"})
+    assert ports.research.sections("MINI") == [section]
+
+
+def test_a_refusal_lists_every_reason(ports):
+    with closing(ports.storage.open()) as store, store.transaction():
+        store.upsert_company(Company("NEW", "0000000003", "New Corp", "1231"), ports.now())
+    with pytest.raises(ItemRefused) as refused:
+        save(ports, company="NEW", key="swot", body=" \n")
+    assert refused.value.reasons[1:] == (
+        "body is empty; write the section's prose", "NEW has no reported period yet; refresh it first")
+    assert str(refused.value) == "; ".join(refused.value.reasons)
+    assert not isinstance(refused.value, ValueError)
+
+
+def test_an_unknown_company_is_not_found(ports):
+    with pytest.raises(NotFound, match="^NOPE is not loaded; load it with request_load first$"):
+        save(ports, company="nope", key="swot")
+
+
+def test_a_ticker_that_is_no_symbol_is_refused(ports):
+    with pytest.raises(InvalidTicker):
+        save(ports, company="not a ticker")
+
+
+def test_saving_locks_the_company_first(ports, monkeypatch):
+    open_readers = []
+    open_reader = ports.storage.open_read_only
+
+    def tracking():
+        reader = open_reader()
+        close = reader.close
+        open_readers.append(reader)
+        monkeypatch.setattr(reader, "close", lambda: open_readers.remove(reader) or close())
+        return reader
+
+    def held(section):
+        assert open_readers == []
+        raise DatabaseBusy
+
+    monkeypatch.setattr(ports.storage, "open_read_only", tracking)
+    monkeypatch.setattr(ports.research, "save_section", held)
+    with pytest.raises(DatabaseBusy):
+        save(ports)
+
+
+def test_the_calling_run_is_recorded(ports):
+    token = calling_run.set(RunCaller(run_id=7, step="write"))
+    try:
+        save(ports)
+    finally:
+        calling_run.reset(token)
+    assert [section.run_id for section in ports.research.sections("MINI")] == [7]
