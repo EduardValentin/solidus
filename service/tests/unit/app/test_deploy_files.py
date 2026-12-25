@@ -1,6 +1,9 @@
+import os
 import re
 import subprocess
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[4]
 APPLICATION = "deploy/docker-compose.application.yml"
@@ -90,3 +93,141 @@ def test_the_route_is_limited_to_the_owner_addresses():
     assert f"{middleware}:\n      ipAllowList:\n        sourceRange: [__OWNER_SOURCE_RANGES__]\n" in template
     assert f"middlewares:\n        - {middleware}\n" in template
     assert template.count("rule:") == 1
+
+
+STUB_DOCKER = """#!/bin/bash
+echo "$*" >> "$CALLS"
+case "$*" in
+  login*) cat > /dev/null ;;
+  *" exec "*) printf '%s' "$HEALTH_ANSWER" ;;
+esac
+[[ -z "$FAILING_CALL" || "$*" != *"$FAILING_CALL"* ]]
+"""
+HEALTHY = '{"status":"ok"}'
+TOKEN = "stand-in-token"
+
+
+@pytest.fixture
+def host(tmp_path):
+    root = tmp_path / "srv"
+    for folder in ("apps/investing-research", "postgres", "edge/dynamic"):
+        (root / folder).mkdir(parents=True)
+    for secret in ("apps/investing-research/.env", "postgres/investing-research.env"):
+        (root / secret).write_text("STAND_IN=stand-in-secret\n")
+    stub = tmp_path / "bin/docker"
+    stub.parent.mkdir()
+    stub.write_text(STUB_DOCKER)
+    stub.chmod(0o755)
+    return root
+
+
+def deploy(host, **changed):
+    settings = {
+        "PATH": f"{host.parent / 'bin'}:{os.environ['PATH']}",
+        "TMPDIR": str(host.parent),
+        "CALLS": str(host.parent / "calls"),
+        "FAILING_CALL": "",
+        "HEALTH_ANSWER": HEALTHY,
+        "SRV_ROOT": str(host),
+        "APP_IMAGE": "ghcr.io/owner/investing-research@sha256:" + "a" * 64,
+        "EDGE_HOSTNAME": "edge.example.net",
+        "OWNER_SOURCE_IPS": "100.64.0.1, 100.64.0.2",
+        "HOST_LABEL": "edge.example.net",
+        "GHCR_USERNAME": "owner[bot]",
+    } | changed
+    ran = subprocess.run(
+        ["bash", str(ROOT / "deploy/scripts/deploy.sh")], env=settings, input=TOKEN + "\n",
+        capture_output=True, text=True, timeout=30,
+    )
+    calls = host.parent / "calls"
+    return ran, calls.read_text().splitlines() if calls.exists() else []
+
+
+def route_of(host):
+    return host / "edge/dynamic/investing-research-test.yml"
+
+
+@pytest.mark.parametrize("secret", ["apps/investing-research/.env", "postgres/investing-research.env"])
+@pytest.mark.parametrize("state", ["missing", "empty"])
+def test_the_deploy_script_fails_without_the_secret_files(host, secret, state):
+    (host / secret).unlink()
+    if state == "empty":
+        (host / secret).touch()
+    ran, calls = deploy(host)
+    assert ran.returncode != 0
+    assert f"{secret} is missing or empty" in ran.stderr
+    assert calls == []
+
+
+def test_the_deploy_script_starts_the_stack_and_writes_the_route(host):
+    ran, calls = deploy(host)
+    assert ran.returncode == 0, ran.stderr
+    order = ["login ghcr.io", "infrastructure.yml up", "pull --quiet ghcr.io/owner/", "application.yml up", "exec -T api", "logout ghcr.io"]
+    positions = [next(place for place, call in enumerate(calls) if step in call) for step in order]
+    assert positions == sorted(positions)
+    route = route_of(host).read_text()
+    assert "sourceRange: [100.64.0.1/32, 100.64.0.2/32]" in route
+    assert "rule: Host(`edge.example.net`) && PathPrefix(`/investing-research`)" in route
+    assert "__" not in route
+    assert [path.name for path in route_of(host).parent.iterdir()] == ["investing-research-test.yml"]
+    assert (host / "documents/investing-research").is_dir()
+    assert (host / "sec-cache/investing-research").is_dir()
+
+
+def test_the_deploy_script_prints_no_value(host):
+    ran, calls = deploy(host)
+    printed = ran.stdout + ran.stderr
+    for value in (TOKEN, "stand-in-secret", "100.64.0.1", "edge.example.net", "owner"):
+        assert value not in printed
+    assert TOKEN not in "\n".join(calls)
+
+
+@pytest.mark.parametrize("answer", ["", '{"detail":"Not Found"}', HEALTHY + "x"])
+def test_a_wrong_health_answer_fails_the_deploy(host, answer):
+    ran, calls = deploy(host, HEALTH_ANSWER=answer)
+    assert ran.returncode != 0
+    assert "health check" in ran.stderr
+    assert calls[-1] == "logout ghcr.io"
+
+
+def test_an_api_that_does_not_answer_the_health_check_fails_the_deploy(host):
+    ran, _ = deploy(host, FAILING_CALL=" exec ")
+    assert ran.returncode != 0
+    assert "health check" in ran.stderr
+
+
+def test_the_health_check_asks_the_given_path(host):
+    _, calls = deploy(host, HEALTH_PATH="/api/wrong")
+    [asked] = [call for call in calls if " exec " in call]
+    assert asked.endswith("http://127.0.0.1:8321/investing-research/api/wrong")
+
+
+@pytest.mark.parametrize("step", ["login", "infrastructure.yml up", "pull", "application.yml up"])
+def test_a_step_that_fails_ends_the_deploy_before_the_route(host, step):
+    ran, _ = deploy(host, FAILING_CALL=step)
+    assert ran.returncode != 0
+    assert "deploy failed" in ran.stderr
+    assert not route_of(host).exists()
+
+
+@pytest.mark.parametrize("name, value", [
+    ("APP_IMAGE", ""),
+    ("APP_IMAGE", "ghcr.io/owner/investing-research:latest"),
+    ("EDGE_HOSTNAME", ""),
+    ("EDGE_HOSTNAME", "edge`) || Host(`other"),
+    ("OWNER_SOURCE_IPS", ""),
+    ("OWNER_SOURCE_IPS", " , "),
+    ("OWNER_SOURCE_IPS", "100.64.0.1,0.0.0.0/0"),
+    ("OWNER_SOURCE_IPS", "100.64.0.1,300.1.1.1"),
+    ("OWNER_SOURCE_IPS", "fd7a::1"),
+    ("HOST_LABEL", ""),
+    ("GHCR_USERNAME", ""),
+    ("HEALTH_PATH", "api/health"),
+])
+def test_a_value_it_cannot_use_is_refused_by_name(host, name, value):
+    ran, calls = deploy(host, **{name: value})
+    assert ran.returncode != 0
+    [line] = ran.stderr.strip().splitlines()
+    assert name in line
+    assert not value.strip(" ,") or value not in line
+    assert calls == []
