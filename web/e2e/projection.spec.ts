@@ -35,7 +35,10 @@ test('open a stored projection and change an assumption by keyboard', async ({ p
   expect(await sidewaysScroll(page)).toBe(0)
   await page.keyboard.press('Escape')
 
+  const table = page.getByRole('region', { name: 'Base case projection' })
+  expect(await table.evaluate((region) => region.scrollLeft), 'the years have scrolled').toBeGreaterThan(0)
   const labels = (await page.getByRole('rowheader', { name: /^Growth/ }).first().boundingBox())!
+  expect(labels.x, 'the labels stay in view').toBeGreaterThanOrEqual((await table.boundingBox())!.x)
   for (const year of ['FY2030', 'FY2029', 'FY2028', 'FY2027']) {
     await page.keyboard.press('Shift+Tab')
     const focused = page.getByRole('button', { name: `Growth, ${year}` })
