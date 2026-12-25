@@ -82,6 +82,28 @@ def test_a_scale_passage_is_used_only_while_the_document_holds_it(define, earlie
     assert (value.value, value.scale, value.scale_passage) == (44_000_000.0, "millions", "(Dollars in millions)")
 
 
+def test_a_row_that_states_its_own_scale_is_read_once_the_scale_passage_is_gone(define, earlier_value,
+                                                                              save_document, ports, kpi_store):
+    define(unit="USD")
+    earlier_value(scale="millions", scale_passage="(Dollars in millions)", row_label="Sales in millions")
+    save_document(LATEST, "Second quarter results\nSales in millions | 44 | 41\n", date(2026, 7, 28))
+
+    read_by_rule(ports, "MINI")
+
+    value = latest_value(kpi_store)
+    assert (value.value, value.origin, value.scale_passage) == (44_000_000.0, "rule", None)
+
+
+def test_a_percent_is_not_stored_for_a_count(define, earlier_value, save_document, ports, kpi_store):
+    define()
+    earlier_value()
+    save_document(LATEST, "Stores opened in the quarter | 5 % | 7\n", date(2026, 7, 28))
+
+    assert read_by_rule(ports, "MINI") == [
+        left('the row "Stores opened in the quarter" has a percent in cell 1, and the KPI\'s unit is count')]
+    assert len(kpi_store.values("MINI")) == 1
+
+
 @pytest.mark.parametrize("changes", [{"row_label": None, "cell_position": None}, None])
 def test_a_kpi_quoted_from_prose_is_left_with_the_reason(define, earlier_value, save_document, ports, changes):
     define()
