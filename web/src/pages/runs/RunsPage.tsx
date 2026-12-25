@@ -1,9 +1,10 @@
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 
 import { RUNS_PAGE, useRun, useRuns, type Run } from '../../api/runs.ts'
 import { PageHeading } from '../../app/PageHeading.tsx'
 import { namedRunId } from '../../features/runs/namedRunId.ts'
 import { Button } from '../../ui/Button.tsx'
+import { linkStyle } from '../../ui/linkStyle.ts'
 import { Notice } from '../../ui/Notice.tsx'
 import { Spinner } from '../../ui/Spinner.tsx'
 import { RunEntry } from './RunEntry.tsx'
@@ -11,7 +12,12 @@ import { RunEntry } from './RunEntry.tsx'
 export function RunsPage() {
   return (
     <div className="mx-auto max-w-reading">
-      <PageHeading title="Agent runs" />
+      <div className="flex flex-wrap items-center justify-between gap-9">
+        <PageHeading title="Agent runs" />
+        <Link to="/usage" className={linkStyle}>
+          Usage
+        </Link>
+      </div>
       <RunList />
     </div>
   )

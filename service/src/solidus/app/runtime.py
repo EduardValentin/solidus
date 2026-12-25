@@ -25,6 +25,7 @@ from solidus.storage.postgres.facade import (
     PostgresResearchStore,
     PostgresRunStore,
     PostgresStorage,
+    PostgresThreadStore,
 )
 from solidus.collection.usecases.facade import (
     company_document,
@@ -66,8 +67,16 @@ from solidus.research_items.usecases.facade import (
 from solidus.run_plans.engine.facade import EnginePorts, RunEngine
 from solidus.run_plans.plans.facade import CloseGapsPlan, ReadKpisPlan, SingleAgentPlan, WaitingKpi
 from solidus.run_plans.ports.facade import RunPlan
-from solidus.runs.ports.facade import RunOperations, RunScopeOperations
+from solidus.runs.ports.facade import RunOperations, RunScopeOperations, RunStore
 from solidus.runs.usecases.facade import RunPorts, RunScope, RunService
+from solidus.threads.ports.facade import ThreadOperations, ThreadStore
+from solidus.threads.usecases.facade import company_header, ThreadPorts, ThreadService
+
+
+ASSISTANT = "company-assistant"
+REPLY_BUDGET_USD = 1
+RESEARCH_PAGE = 100
+MOST_ACTIVE_RUNS = 100
 
 
 def build_context() -> ServiceContext:
@@ -100,6 +109,7 @@ class ServiceOperations:
     documents: DocumentOperations
     runs: RunOperations
     kpis: KpiOperations
+    threads: ThreadOperations
 
 
 def build_operations() -> ServiceOperations:
@@ -112,27 +122,80 @@ def build_operations() -> ServiceOperations:
     projections = PostgresProjectionStore(PooledConnections(config.database_url()))
     sources_of = partial(figure_sources, kpis, projections)
     kpi_ports = KpiPorts(kpis, context.storage, partial(company_document, context))
+    companies = CompanyService(CompanyPorts(
+        sec=context.sec, parser=context.parser, storage=context.storage, jobs=build_job_queue(),
+        signs=(ResearchSignSource(research), ProjectionSigns(projections), KpiSignSource(kpis, context.storage)),
+        now=context.now))
+    research_service = ResearchService(research)
+    run_store = build_run_store()
+    runs = build_run_service(kpi_ports, run_store)
     return ServiceOperations(
         ContextOperations(context),
-        CompanyService(CompanyPorts(sec=context.sec, parser=context.parser, storage=context.storage,
-                                    jobs=build_job_queue(),
-                                    signs=(ResearchSignSource(research), ProjectionSigns(projections),
-                                           KpiSignSource(kpis, context.storage)),
-                                    now=context.now)),
+        companies,
         FigureService(context.storage, sources_of),
         ExplanationService(context.storage, sources_of, ()),
         build_panel_service(context, sources_of),
-        ResearchService(research),
+        research_service,
         build_projection_service(projections, reported_sources_of, context.now),
         SavedDocumentService(context.storage, context.files),
-        build_run_service(kpi_ports),
+        runs,
         KpiService(kpi_ports),
+        build_thread_service(PostgresThreadStore(PooledConnections(config.database_url())), context.storage, companies,
+                             research_service, run_store, runs),
     )
 
 
-def build_run_service(kpis: KpiPorts) -> RunService:
+def build_thread_service(
+    store: ThreadStore, storage: Storage, companies: CompanyOperations, research: ResearchOperations,
+    run_store: RunStore, runs: RunOperations,
+) -> ThreadService:
+    def start_reply(company: str, text: str) -> dict:
+        return runs.start_run(kind=SingleAgentPlan.kind, company=company,
+                              request={"agent": ASSISTANT, "input": text}, budget_usd=REPLY_BUDGET_USD)
+
+    def is_loaded(company: str) -> bool:
+        with closing(storage.open_read_only()) as reader, reader.transaction():
+            known = reader.known_company(company)
+        return known is not None and known.loaded_at is not None
+
+    return ThreadService(ThreadPorts(
+        store=store,
+        start_reply=start_reply,
+        run_of=lambda run_id: runs.run(run_id=run_id),
+        runs_started_by=partial(started_runs, run_store, runs),
+        active_runs=partial(active_runs, run_store),
+        company_header=partial(reply_header, companies, research),
+        is_loaded=is_loaded,
+    ))
+
+
+def reply_header(companies: CompanyOperations, research: ResearchOperations, company: str) -> str | None:
+    # list_companies and not open_company, which queues a refresh of old data
+    entry = next((each for each in companies.list_companies() if each["ticker"] == company), None)
+    if entry is None or entry["loaded_at"] is None:
+        return None
+    items: list[dict] = []
+    more = True
+    while more:
+        page = research.read_research(company=company, include_text=False, limit=RESEARCH_PAGE, offset=len(items))
+        items += page["items"]
+        more = page["more"] > 0
+    return company_header(entry, items)
+
+
+def started_runs(store: RunStore, runs: RunOperations, run_id: int) -> list[dict]:
+    return [{"run_id": run.id, "kind": run.kind, "status_label": runs.run(run_id=run.id)["status_label"]}
+            for run in store.started_by(run_id)]
+
+
+def active_runs(store: RunStore, company: str) -> set[int]:
+    runs, _ = store.list(company, SingleAgentPlan.kind, True, MOST_ACTIVE_RUNS, 0)
+    return {run.id for run in runs}
+
+
+def build_run_service(kpis: KpiPorts, store: RunStore) -> RunService:
     plans = build_run_plans(build_definitions(), kpis.storage, kpis)
-    return RunService(RunPorts(build_run_store(), kpis.storage, build_job_queue(), tuple(plans.values()),
+    return RunService(RunPorts(store, kpis.storage, build_job_queue(), tuple(plans.values()),
                                config.run_budget_usd(), config.agent_auth()))
 
 

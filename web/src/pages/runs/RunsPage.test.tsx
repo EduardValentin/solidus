@@ -42,6 +42,7 @@ describe('RunsPage', () => {
     show()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Agent runs' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Usage' })).toHaveAttribute('href', '/usage')
     await screen.findByText('NKE · Close gaps')
     expect(entry('NKE · Close gaps')).toHaveAttribute('open')
     expect(entry('DECK · Close gaps')).not.toHaveAttribute('open')

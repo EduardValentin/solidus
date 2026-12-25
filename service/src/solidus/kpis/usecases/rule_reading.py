@@ -74,7 +74,7 @@ def _value_by_rule(ports: KpiPorts, definition: KpiDefinition, period: WrittenPe
         document = ports.read_document(definition.company, path)
     except CompanyDocumentRefused as refusal:
         return str(refusal)
-    row = row_reading(document.text, last.row_label, last.cell_position)
+    row = row_reading(document.text, last.row_label, last.cell_position, definition.unit)
     if isinstance(row, str):
         return row.replace(DOCUMENT_PLACEHOLDER, document.path)
     kept = last.scale_passage is not None and normalise(last.scale_passage) in normalise(document.text)

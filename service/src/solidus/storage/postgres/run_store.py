@@ -17,12 +17,14 @@ from solidus.runs.ports.facade import (
     RunStatus,
     RunStep,
     UnknownRun,
+    UsageRow,
 )
 from solidus.storage.postgres.connection import ConnectionSource
 
 ACTIVE = ", ".join(f"'{status}'" for status in ACTIVE_STATUSES)
 CONTINUABLE = ", ".join(f"'{status}'" for status in CONTINUABLE_STATUSES)
-INSERT_RUN = "INSERT INTO run (kind, company, request, budget_usd) VALUES (%s, %s, %s, %s) RETURNING *"
+INSERT_RUN = "INSERT INTO run (kind, company, request, budget_usd, started_by) VALUES (%s, %s, %s, %s, %s) RETURNING *"
+RUNS_STARTED_BY = "SELECT * FROM run WHERE started_by = %s ORDER BY id"
 ATTACH_JOB = "UPDATE run SET job_id = %s WHERE id = %s"
 RUN_BY_ID = "SELECT * FROM run WHERE id = %s"
 LIST_RUNS = ("SELECT *, count(*) OVER () AS matching FROM run "
@@ -30,6 +32,9 @@ LIST_RUNS = ("SELECT *, count(*) OVER () AS matching FROM run "
              "AND (%(kind)s::text IS NULL OR kind = %(kind)s) "
              f"AND (NOT %(active)s OR status IN ({ACTIVE})) "
              "ORDER BY id DESC LIMIT %(limit)s OFFSET %(offset)s")
+USAGE_ROWS = ("SELECT id AS run_id, kind, request ->> 'agent' AS agent, company, status, usage, estimated_usd, "
+              "created_at, started_at, finished_at FROM run "
+              "WHERE (%(company)s::text IS NULL OR company = %(company)s) ORDER BY id DESC")
 START_RUN = "UPDATE run SET status = 'running', started_at = now() WHERE id = %s AND status = 'queued'"
 FINISH_RUN = ("UPDATE run SET status = %s, error = %s, result = %s, conversation = %s, finished_at = now() "
               "WHERE id = %s")
@@ -103,9 +108,15 @@ class PostgresRunStore:
         with self._cursor() as cursor:
             cursor.execute(query, parameters)
 
-    def create(self, kind: str, company: str, request: Mapping[str, object], budget_usd: float) -> Run:
+    def create(self, kind: str, company: str, request: Mapping[str, object], budget_usd: float,
+               started_by: int | None = None) -> Run:
+        parameters = (kind, company, Jsonb(dict(request)), budget_usd, started_by)
         with self._cursor() as cursor:
-            return _run(cursor.execute(INSERT_RUN, (kind, company, Jsonb(dict(request)), budget_usd)).fetchone())
+            return _run(cursor.execute(INSERT_RUN, parameters).fetchone())
+
+    def started_by(self, run_id: int) -> list[Run]:
+        with self._cursor() as cursor:
+            return [_run(row) for row in cursor.execute(RUNS_STARTED_BY, (run_id,)).fetchall()]
 
     def attach_job(self, run_id: int, job_id: int) -> None:
         self._execute(ATTACH_JOB, (job_id, run_id))
@@ -122,6 +133,11 @@ class PostgresRunStore:
                 "company": company, "kind": kind, "active": active, "limit": limit, "offset": offset}).fetchall()
         more = rows[0]["matching"] - offset - len(rows) if rows else 0
         return [_run(row) for row in rows], more
+
+    def usage_rows(self, company: str | None) -> list[UsageRow]:
+        with self._cursor() as cursor:
+            rows = cursor.execute(USAGE_ROWS, {"company": company}).fetchall()
+        return [UsageRow(**{**row, "usage": _usage(row["usage"])}) for row in rows]
 
     def start(self, run_id: int) -> None:
         self._execute(START_RUN, (run_id,))

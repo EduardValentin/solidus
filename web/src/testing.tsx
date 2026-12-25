@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
+import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 
 import type { CompanyEntry } from './api/companies.ts'
@@ -46,3 +47,7 @@ export function renderHookWithClient<T>(hook: () => T, client = quietClient()) {
 
 /** Resolves once hooks have heard of a change to the query cache, which reaches them a timer later. */
 export const notified = () => new Promise<void>((resolve) => setTimeout(resolve, 5))
+
+export function renderWithRouter(ui: ReactNode, { at = '/' }: { at?: string } = {}) {
+  return renderWithClient(<MemoryRouter initialEntries={[at]}>{ui}</MemoryRouter>)
+}

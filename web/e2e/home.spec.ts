@@ -1,6 +1,7 @@
-import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
+import { answerFromTheMocks, tabTo } from './support.ts'
 
 type Schemas = components['schemas']
 
@@ -31,13 +32,10 @@ const NIKE: Schemas['CompanyEntry'] = {
   revenue: { years: [{ fiscal_year: 2026, value: 46_400_000_000 }], growth_pct: 0.2 },
 }
 
-async function answerFromTheMocks(page: Page, origin: string) {
-  const elsewhere: string[] = []
-  const unmocked: string[] = []
+test('search, load a company, see it in the list', async ({ page, baseURL }) => {
   const jobStates = [job('running', 'Collecting statements'), job('done')]
   let loaded = false
-
-  const mocks: Record<string, () => unknown> = {
+  const { elsewhere, unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, {
     'GET /api/companies': () => (loaded ? [NIKE] : []),
     'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/search': () => [{ ...MATCH, loaded }],
@@ -47,38 +45,7 @@ async function answerFromTheMocks(page: Page, origin: string) {
       loaded = state.status === 'done'
       return state
     },
-  }
-
-  await page.route('**/*', async (route: Route) => {
-    const request = route.request()
-    const url = new URL(request.url())
-    if (url.origin !== origin) {
-      elsewhere.push(url.href)
-      return route.abort()
-    }
-    if (!url.pathname.startsWith('/api/')) return route.continue()
-    const asked = `${request.method()} ${url.pathname}`
-    if (!mocks[asked]) {
-      unmocked.push(asked)
-      return route.abort()
-    }
-    return route.fulfill({ json: mocks[asked]() })
   })
-
-  return { elsewhere, unmocked }
-}
-
-async function tabTo(page: Page, target: Locator) {
-  await expect(target).toBeVisible()
-  for (let presses = 0; presses < 20; presses++) {
-    await page.keyboard.press('Tab')
-    if (await target.evaluate((element) => element === document.activeElement)) return
-  }
-  throw new Error(`Tab never reached ${target}`)
-}
-
-test('search, load a company, see it in the list', async ({ page, baseURL }) => {
-  const { elsewhere, unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin)
 
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1, name: 'Companies' })).toBeFocused()

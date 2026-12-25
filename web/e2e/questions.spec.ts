@@ -1,0 +1,131 @@
+import { expect, test, type Page, type Route } from '@playwright/test'
+
+import type { components } from '../src/api/schema'
+
+type Schemas = components['schemas']
+type Message = Schemas['ThreadMessage']
+type State = Message['reply']['state']
+
+const NIKE: Schemas['CompanyEntry'] = {
+  ticker: 'NKE',
+  name: 'NIKE, Inc.',
+  favourite: false,
+  depth: 'loaded',
+  loaded_at: '2026-12-25T12:00:00Z',
+  refreshed_at: null,
+  warning: null,
+  jobs: [],
+  attention: [],
+  revenue: { years: [{ fiscal_year: 2026, value: 46_400_000_000 }], growth_pct: 0.2 },
+}
+
+const message = (id: number, text: string, state: State, answer: string | null): Message => ({
+  id,
+  text,
+  sent_at: `2026-12-${String(id).padStart(2, '0')}T12:00:00+00:00`,
+  reply: { run_id: 100 + id, state, text: answer, error: null, started_runs: [] },
+})
+
+const group = (...messages: Message[]): Schemas['QuestionGroup'] => {
+  const newest = messages[messages.length - 1]
+  return {
+    question_id: messages[0].id,
+    question: messages[0].text,
+    last_activity: newest.sent_at,
+    follow_ups: messages.length - 1,
+    state: newest.reply.state,
+    can_follow_up: messages.some((each) => each.reply.state === 'done'),
+    messages,
+  }
+}
+
+async function answerFromTheMocks(page: Page, origin: string) {
+  const elsewhere: string[] = []
+  const unmocked: string[] = []
+  const sent: Schemas['MessageSend'][] = []
+  const older = [message(1, 'Who runs the company?', 'done', 'Elliott Hill runs it (management).')]
+  const groups = [older, [message(2, 'What is the dividend?', 'done', 'It pays $1.57 per share (metrics, FY2026).')]]
+  let writing: Message | null = null
+
+  const thread = (): Schemas['Thread'] => {
+    const answered = writing
+    const listed = [...groups].sort((a, b) => b[b.length - 1].id - a[a.length - 1].id)
+    const shown: Schemas['Thread'] = {
+      company: 'NKE',
+      working: answered && {
+        question_id: listed[0][0].id,
+        message_id: answered.id,
+        run_id: answered.reply.run_id,
+      },
+      groups: listed.map((messages) => group(...structuredClone(messages))),
+      more: 0,
+    }
+    // The reply ends after the page has been told once that it is being written.
+    if (answered) {
+      answered.reply.state = 'done'
+      answered.reply.text = answered.id === 3 ? 'Revenue was $46.4 billion (metrics, FY2026).' : 'It was $46.3 billion (metrics, FY2025).'
+      writing = null
+    }
+    return shown
+  }
+
+  const send = (asked: Schemas['MessageSend']): Schemas['SentMessage'] => {
+    sent.push(asked)
+    const id = 2 + sent.length
+    writing = message(id, asked.text, 'working', null)
+    const followed = groups.find((messages) => messages[0].id === asked.follow_up_to)
+    if (followed) followed.push(writing)
+    else groups.push([writing])
+    return { message: structuredClone(writing), question_id: asked.follow_up_to ?? id, run_id: writing.reply.run_id }
+  }
+
+  const mocks: Record<string, (body: unknown) => unknown> = {
+    'GET /api/companies': () => [NIKE],
+    'GET /api/runs': () => ({ runs: [], more: 0 }),
+    'GET /api/companies/NKE/thread': thread,
+    'POST /api/companies/NKE/thread': (body) => send(body as Schemas['MessageSend']),
+  }
+
+  await page.route('**/*', async (route: Route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.origin !== origin) {
+      elsewhere.push(url.href)
+      return route.abort()
+    }
+    if (!url.pathname.startsWith('/api/')) return route.continue()
+    const asked = `${request.method()} ${url.pathname}`
+    if (!mocks[asked]) {
+      unmocked.push(asked)
+      return route.abort()
+    }
+    return route.fulfill({ json: mocks[asked](request.postDataJSON()) })
+  })
+
+  return { elsewhere, unmocked, sent }
+}
+
+test('asks a question, reads the reply and follows up on an older one', async ({ page, baseURL }) => {
+  const { elsewhere, unmocked, sent } = await answerFromTheMocks(page, new URL(baseURL!).origin)
+
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Questions' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'NKE questions' })).toBeFocused()
+
+  await page.getByRole('textbox', { name: 'Ask a new question about NIKE, Inc.' }).fill('What was revenue?')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.getByText('Revenue was $46.4 billion (metrics, FY2026).')).toBeVisible()
+
+  const older = page.locator('#question-1')
+  await older.locator('summary').click()
+  await older.getByRole('textbox', { name: /Ask a follow-up to this question/ }).fill('And the year before?')
+  await older.getByRole('button', { name: 'Send follow-up' }).click()
+
+  await expect(older.getByRole('heading', { name: 'And the year before?' })).toBeFocused()
+  await expect(older.getByText('It was $46.3 billion (metrics, FY2025).')).toBeVisible()
+  await expect(page.locator('details').first()).toHaveAttribute('id', 'question-1')
+
+  expect(sent).toEqual([{ text: 'What was revenue?' }, { text: 'And the year before?', follow_up_to: 1 }])
+  expect(elsewhere, 'requests to another origin').toEqual([])
+  expect(unmocked, 'api calls without a mock').toEqual([])
+})

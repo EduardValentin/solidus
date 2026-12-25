@@ -44,6 +44,9 @@ RUN_ANSWERS = {
     "list_runs": {"runs": [], "more": 0},
     "list_run_kinds": {"kinds": [], "budget_limit_usd": 50.0},
     "run_events": {"events": [], "more": 0},
+    "read_usage": {"company": None, "runs": [], "more": False, "estimate_note": "note",
+                   "totals": {"all": {"runs": 0, "usage": [], "estimated_usd": 0.0}, "by_company": [],
+                              "by_kind": []}},
 }
 
 DOCUMENT_ANSWERS = {
@@ -66,6 +69,15 @@ KPI_ANSWERS = {
     },
 }
 
+
+REPLY_ANSWER = {"run_id": 1, "state": "waiting", "text": None, "error": None, "started_runs": []}
+SENT_ANSWER = {"message": {"id": 1, "text": "Why?", "sent_at": "2026-12-25T08:00:00+00:00", "reply": REPLY_ANSWER},
+               "question_id": 1, "run_id": 1}
+THREAD_ANSWERS = {
+    "send_message": SENT_ANSWER,
+    "retry_message": SENT_ANSWER,
+    "thread": {"company": "MINI", "working": None, "groups": [], "more": 0},
+}
 
 JOB_ANSWER = {
     "id": 1, "kind": "load_company", "company": "MINI", "status": "queued", "progress": None, "error": None,
@@ -108,6 +120,8 @@ class RecordingOperations:
             return TRACKING_ANSWERS[operation]
         if operation in RUN_ANSWERS:
             return RUN_ANSWERS[operation]
+        if operation in THREAD_ANSWERS:
+            return THREAD_ANSWERS[operation]
         if operation in KPI_ANSWERS:
             return KPI_ANSWERS[operation]
         if operation in DOCUMENT_ANSWERS:
@@ -300,8 +314,20 @@ class RecordingOperations:
     def cancel_run(self, *, run_id):
         return self._call("cancel_run", run_id=run_id)
 
+    def read_usage(self, *, company, limit, offset):
+        return self._call("read_usage", company=company, limit=limit, offset=offset)
+
     def continue_run(self, *, run_id, budget_usd):
         return self._call("continue_run", run_id=run_id, budget_usd=budget_usd)
+
+    def send_message(self, *, company, text, follow_up_to):
+        return self._call("send_message", company=company, text=text, follow_up_to=follow_up_to)
+
+    def retry_message(self, *, company, message_id):
+        return self._call("retry_message", company=company, message_id=message_id)
+
+    def thread(self, *, company, search, limit, offset):
+        return self._call("thread", company=company, search=search, limit=limit, offset=offset)
 
 
 @dataclass(frozen=True)
@@ -316,6 +342,7 @@ class FakeOperations:
     documents: RecordingOperations
     runs: RecordingOperations
     kpis: RecordingOperations
+    threads: RecordingOperations
 
 
 def operations_with(**areas) -> FakeOperations:
@@ -324,4 +351,5 @@ def operations_with(**areas) -> FakeOperations:
                              "panels": RecordingOperations(), "research": RecordingOperations(),
                              "projections": RecordingOperations(),
                              "documents": RecordingOperations(),
-                             "runs": RecordingOperations(), "kpis": RecordingOperations(), **areas})
+                             "runs": RecordingOperations(), "kpis": RecordingOperations(),
+                             "threads": RecordingOperations(), **areas})

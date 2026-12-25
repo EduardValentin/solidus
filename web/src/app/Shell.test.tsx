@@ -38,6 +38,8 @@ describe('Shell', () => {
     expect(screen.getAllByRole('main')).toHaveLength(1)
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeVisible()
     expect(screen.getByRole('link', { name: 'Companies' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Runs' })).toHaveAttribute('href', '/investing-research/runs')
+    expect(screen.queryByRole('link', { name: 'Usage' })).toBeNull()
 
     const wordmark = screen.getByRole('link', { name: 'Solidus · Skip to content' })
     expect(wordmark).toHaveAttribute('href', '/investing-research')

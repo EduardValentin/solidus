@@ -8,6 +8,7 @@ from solidus.kpis.ports.facade import KpiOperations
 from solidus.panels.ports.facade import PanelOperations
 from solidus.research_items.ports.facade import DocumentOperations, ResearchOperations
 from solidus.runs.ports.facade import RunOperations
+from solidus.threads.ports.facade import ThreadOperations
 from solidus.projections.ports.facade import ProjectionOperations
 
 
@@ -41,3 +42,6 @@ class Operations(Protocol):
 
     @property
     def kpis(self) -> KpiOperations: ...
+
+    @property
+    def threads(self) -> ThreadOperations: ...

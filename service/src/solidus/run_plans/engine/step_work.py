@@ -4,10 +4,10 @@ from functools import partial
 
 from solidus.run_plans.engine.agent_tasks import run_agent_task, TaskRequest
 from solidus.run_plans.engine.engine_ports import EnginePorts
-from solidus.run_plans.engine.spend import RunSpend, summed
+from solidus.run_plans.engine.spend import RunSpend
 from solidus.run_plans.ports.facade import AgentStep, ServiceStep, Step
 from solidus.runs.ports.facade import ModelUsage, Outcome, Run, RunStep
-from solidus.runs.usecases.facade import require_run
+from solidus.runs.usecases.facade import require_run, summed
 
 
 @dataclass(frozen=True)

@@ -596,6 +596,11 @@ REPORT_FINDINGS = (
     "can call it. Returns how many findings were recorded.")
 STREAM_RUN_EVENTS = "Streams a run's events as server-sent events, and follows the run until it ends."
 FINDINGS = "What is wrong, one sentence for each finding: at most 50, each of at most 500 characters."
+READ_USAGE = (
+    "Lists agent runs with the tokens and the estimated price of each, and totals per company and per kind of work.\n"
+    "Totals cover every matching run, not only the page. A refusal lists every reason.")
+USAGE_COMPANY_FILTER = "Keeps the runs and totals of this ticker."
+USAGE_LIMIT = "How many runs to return, from 1 to 100."
 RUN_ID = "The id of the run."
 RUN_KIND = "The kind of run, such as single_agent; list_run_kinds names them."
 RUN_REQUEST = (
@@ -642,3 +647,18 @@ KPI_PASSAGE = "The words of the document that hold the number, quoted exactly."
 KPI_SCALE_PASSAGE = "The words that state the scale, such as (in millions), when the passage itself does not."
 KPI_LIMIT = "How many KPIs to return, from 1 to 200."
 KPI_OFFSET = "How many KPIs to skip before the first one returned."
+SEND_MESSAGE = (
+    "Sends the owner's question or follow-up about a company and answers at once with the run that writes the reply.\n"
+    "Read the reply with thread. Refused while another reply is being written; a refusal lists every reason.")
+RETRY_MESSAGE = (
+    "Sends a message again whose reply failed, was cancelled or reached its budget.\n"
+    "It keeps its place in its group and answers at once with the run. A refusal lists every reason.")
+THREAD = (
+    "Shows a company's questions, latest activity first, each with its replies, its follow-ups and their state.\n"
+    "working names the reply being written; more counts the further questions.")
+MESSAGE_TEXT = "The question or request in the owner's words, at most 4000 characters."
+FOLLOW_UP_TO = "The id of any message of the company that this one follows up on; null asks a new question."
+MESSAGE_ID = "The id of the message, as thread gives it."
+THREAD_SEARCH = "Keeps the questions in which any message or reply holds this text, whatever its case and spacing."
+THREAD_LIMIT = "How many questions to return, from 1 to 50."
+THREAD_OFFSET = "How many questions to skip before the first one returned."
