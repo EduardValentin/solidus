@@ -81,6 +81,12 @@ class HiddenPanel(BaseModel):
     id: int
     key: str
     title: str | None
+    level: Level
+
+
+class DefaultPanel(BaseModel):
+    id: int
+    level: Level
 
 
 class LayoutAnswer(BaseModel):
@@ -89,6 +95,7 @@ class LayoutAnswer(BaseModel):
     grid: Grid
     panels: list[PanelAnswer | BrokenPanelAnswer]
     hidden: list[HiddenPanel]
+    defaults: list[DefaultPanel]
     more: int
 
 

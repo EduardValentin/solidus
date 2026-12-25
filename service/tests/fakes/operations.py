@@ -219,8 +219,8 @@ class RecordingOperations:
     def remove_panel(self, *, ticker, panel_id):
         return self._call("remove_panel", ticker=ticker, panel_id=panel_id)
 
-    def arrange_layout(self, *, ticker, panels):
-        return self._call("arrange_layout", ticker=ticker, panels=panels)
+    def arrange_layout(self, *, ticker, order=None, panels=None, reset=False):
+        return self._call("arrange_layout", ticker=ticker, order=order, panels=panels, reset=reset)
 
     def save_section(self, *, company, key, body):
         return self._call("save_section", company=company, key=key, body=body)
