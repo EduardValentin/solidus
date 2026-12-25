@@ -41,7 +41,7 @@ def build_server(operations: Operations, run_scope: RunScopeOperations, run_head
     research_tools.register(server, operations.research, gate)
     projection_tools.register(server, operations.projections, gate)
     document_tools.register(server, operations.documents, gate)
-    run_tools.register(server, operations.runs, gate)
+    run_tools.register(server, operations.runs, run_scope, gate)
     return server
 
 

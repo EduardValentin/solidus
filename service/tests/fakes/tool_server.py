@@ -14,6 +14,7 @@ class RecordingRunScope:
     def __init__(self, refusal: Exception | None = None) -> None:
         self.refusal = refusal
         self.asked: list[dict] = []
+        self.reported: list[dict] = []
         self.while_asked: Callable[[], None] = lambda: None
 
     def allow_write(self, *, run_id: int, step: str, company: str) -> None:
@@ -21,6 +22,10 @@ class RecordingRunScope:
         self.while_asked()
         if self.refusal is not None:
             raise self.refusal
+
+    def report_findings(self, *, run_id: int, step: str, findings: list[str]) -> dict:
+        self.reported.append({"run_id": run_id, "step": step, "findings": findings})
+        return {"recorded": len(findings)}
 
 
 def tool_server(operations: Operations) -> MCPServer:

@@ -580,7 +580,12 @@ RUN_EVENTS = (
 CANCEL_RUN = (
     "Cancels a queued or running run.\n"
     "A run that has ended is left as it is. An agent cannot call this.")
+REPORT_FINDINGS = (
+    "Records what a reviewer found on the step that calls it, replacing what the step reported before.\n"
+    "Call it once, at the end of a review, also with an empty list when nothing is wrong. Only an agent inside a run "
+    "can call it. Returns how many findings were recorded.")
 STREAM_RUN_EVENTS = "Streams a run's events as server-sent events, and follows the run until it ends."
+FINDINGS = "What is wrong, one sentence for each finding: at most 50, each of at most 500 characters."
 RUN_ID = "The id of the run."
 RUN_KIND = "The kind of run, such as single_agent; list_run_kinds names them."
 RUN_REQUEST = (

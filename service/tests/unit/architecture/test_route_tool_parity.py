@@ -6,6 +6,7 @@ from mcp import Client
 
 from fakes import operations_with, tool_server
 from solidus.interfaces.http.app import build_app
+from solidus.interfaces.wire.tool_names import TOOL_ONLY
 from solidus.collection.ports import operations as collection_operations
 from solidus.companies.ports import operations as company_operations
 from solidus.explanations.ports import operations as explanation_operations
@@ -68,7 +69,9 @@ def test_every_operation_has_a_route_and_a_tool():
     assert not names & {"recover_interrupted", "work_next"}
     assert not (route_names() | set(tool_arguments())) & {"recover_interrupted", "work_next"}
     assert route_names() == names
-    assert set(tool_arguments()) == names
+    assert TOOL_ONLY == {"report_findings"}
+    assert not route_names() & TOOL_ONLY
+    assert set(tool_arguments()) == names | TOOL_ONLY
 
 
 def test_no_projection_operation_takes_a_status():

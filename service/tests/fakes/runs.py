@@ -19,6 +19,7 @@ from solidus.runs.ports.facade import (
     Outcome,
     Run,
     RunEvent,
+    RunScopeOperations,
     RunStatus,
     RunStep,
     UnknownAgent,
@@ -175,15 +176,24 @@ class WaitForCancel:
     pass
 
 
-AgentAction = Say | Call | Spend | Fail | WaitForCancel
+@dataclass(frozen=True)
+class Report:
+    """The agent calls `report_findings` from its step."""
+
+    findings: tuple[str, ...] = ()
+
+
+AgentAction = Say | Call | Spend | Fail | WaitForCancel | Report
 
 
 class FakeAgentRunner:
     """Plays its script once for every task; an agent named in `scripts` plays its own."""
 
-    def __init__(self, *script: AgentAction, scripts: Mapping[str, Sequence[AgentAction]] | None = None) -> None:
+    def __init__(self, *script: AgentAction, scripts: Mapping[str, Sequence[AgentAction]] | None = None,
+                 run_scope: RunScopeOperations | None = None) -> None:
         self.script = script
         self.scripts = dict(scripts or {})
+        self.run_scope = run_scope
         self.tasks: list[AgentTask] = []
         self.offered: frozenset[str] = frozenset()
         self.carried: list[str] = []
@@ -219,6 +229,8 @@ class FakeAgentRunner:
                     on_event(AgentEvent("usage", usage=tuple(usage.values()), estimated_usd=usd))
                     if usd >= task.budget_usd:
                         return ended("budget_reached")
+                case Report(findings=findings):
+                    self.run_scope.report_findings(run_id=task.run_id, step=task.step, findings=list(findings))
                 case Fail(reason=reason):
                     return ended("failed", reason)
         return ended("completed")

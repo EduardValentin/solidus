@@ -15,6 +15,10 @@ class Ended:
     conversation: str | None = None
 
 
+def ended_unreported(key: str) -> str:
+    return f"step {key} ended without calling report_findings"
+
+
 class StepWork:
     """Works one step of a run and stores how it ended. The steps of a run call it from several threads."""
 
@@ -27,6 +31,8 @@ class StepWork:
     def work(self, step: Step) -> None:
         ended = self._ask_agent(step) if isinstance(step, AgentStep) else self._act(step)
         [stored] = [each for each in self._runs.steps(self._run.id) if each.key == step.key]
+        if isinstance(step, AgentStep) and step.must_report and ended.outcome == "completed" and not stored.reported:
+            ended = replace(ended, outcome="failed", error=ended_unreported(step.key))
         usage, estimated_usd = self._spend.of(step.key)
         self._runs.finish_step(self._run.id, step.key, replace(
             stored,

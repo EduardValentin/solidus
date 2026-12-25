@@ -4,7 +4,7 @@ from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 
 from solidus.run_plans.engine.spend import RunSpend
-from solidus.run_plans.engine.step_work import StepWork
+from solidus.run_plans.engine.step_work import ended_unreported, StepWork
 from solidus.run_plans.engine.steps import AgentStep, RunPlan, Step, StepResult
 from solidus.runs.ports.facade import AgentResult, Run, RunStatus, RunStep
 from solidus.runs.usecases.facade import require_run, TaskPorts
@@ -71,7 +71,7 @@ class PlanExecution:
                 break
             self._wait_for_a_step()
         if failed is not None:
-            return "failed", f"step {failed.key} failed: {failed.error}"
+            return "failed", _run_error(failed)
         if cancelled and left:
             return "cancelled", None
         return "budget_reached" if at_budget else "completed", None
@@ -122,6 +122,12 @@ class PlanExecution:
         wait(self._working.values(), return_when=FIRST_COMPLETED)
         for key in [key for key, future in self._working.items() if future.done()]:
             self._working.pop(key).result()
+
+
+def _run_error(failed: RunStep) -> str:
+    if failed.error == ended_unreported(failed.key):
+        return failed.error
+    return f"step {failed.key} failed: {failed.error}"
 
 
 def _done(stored: Iterable[RunStep]) -> dict[str, StepResult]:

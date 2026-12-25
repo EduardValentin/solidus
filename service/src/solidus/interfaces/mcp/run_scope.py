@@ -15,10 +15,12 @@ class ToolScope:
 
     company_parameter: str | None = None
     owner_only: bool = False
+    agents_only: bool = False
 
 
 READS = ToolScope()
 OWNER_ONLY = ToolScope(owner_only=True)
+FROM_A_RUN = ToolScope(agents_only=True)
 
 
 def writes(parameter: str) -> ToolScope:
@@ -41,6 +43,8 @@ class RunGate:
                  arguments: Mapping[str, object], tool: Callable[..., Result]) -> Result:
         caller = self._caller(headers)
         if caller is None:
+            if scope.agents_only:
+                raise OutsideRunScope(f"{name} can only be called by an agent inside a run")
             return tool(**arguments)
         if scope.owner_only:
             raise OutsideRunScope(f"{name} cannot be called from inside a run")

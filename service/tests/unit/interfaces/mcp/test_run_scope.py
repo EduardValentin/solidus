@@ -8,7 +8,7 @@ from fakes import operations_with, RecordingOperations, RecordingRunScope, tool_
 from fakes.tool_server import RUN_HEADER
 from solidus.interfaces.http.facade import build_app, TOOL_PATH
 from solidus.interfaces.mcp.registration import tool_registration
-from solidus.interfaces.mcp.run_scope import OWNER_ONLY, READS, run_gate, writes
+from solidus.interfaces.mcp.run_scope import FROM_A_RUN, OWNER_ONLY, READS, run_gate, writes
 from solidus.kernel.facade import calling_run, RunCaller
 from solidus.runs.ports.facade import OutsideRunScope, UnknownRun
 
@@ -30,6 +30,7 @@ READ_ONLY = {
     "read_projection_tracking", "list_projections", "run", "list_runs", "list_run_kinds", "run_events",
 }
 OWNERS_OWN = {"cancel_run"}
+AN_AGENTS_OWN = {"report_findings"}
 EXAMPLES = {"string": "OTHER", "integer": 1, "boolean": True, "object": {}, "array": []}
 
 
@@ -76,8 +77,8 @@ def arguments_of(name: str) -> dict:
 
 
 def test_every_tool_declares_its_scope():
-    assert not set(WRITES) & (READ_ONLY | OWNERS_OWN)
-    assert set(SCHEMAS) == set(WRITES) | READ_ONLY | OWNERS_OWN
+    assert not set(WRITES) & (READ_ONLY | OWNERS_OWN | AN_AGENTS_OWN)
+    assert set(SCHEMAS) == set(WRITES) | READ_ONLY | OWNERS_OWN | AN_AGENTS_OWN
     described = tool_registration(MCPServer("test"), run_gate(RecordingRunScope(), RUN_HEADER))
     with pytest.raises(TypeError, match="scope"):
         described("A tool with no declaration.")
@@ -147,6 +148,26 @@ def test_an_owner_only_tool_is_refused_inside_a_run():
 def test_no_agent_calls_a_tool_that_is_the_owners(tools, name):
     assert tools.call(name, arguments_of(name)) == {"error": f"{name} cannot be called from inside a run"}
     assert tools.recorded.calls == []
+
+
+def test_report_findings_outside_a_run_is_refused(tools):
+    assert tools.call("report_findings", {"findings": ["Too long."]}, run=None) == {
+        "error": "report_findings can only be called by an agent inside a run"}
+    assert tools.scope.reported == []
+
+
+def test_findings_are_reported_for_the_calling_step(tools):
+    assert tools.call("report_findings", {"findings": ["Too long."]}, run="7:review.business.0.checker") == {
+        "recorded": 1}
+    assert tools.scope.reported == [{"run_id": 7, "step": "review.business.0.checker", "findings": ["Too long."]}]
+    assert tools.scope.asked == []
+
+
+def test_a_tool_for_agents_only_is_refused_outside_a_run():
+    gate = run_gate(RecordingRunScope(), RUN_HEADER)
+
+    assert gate.call("hand_over", FROM_A_RUN, None, {}, lambda: {"handed": True}) == {
+        "error": "hand_over can only be called by an agent inside a run"}
 
 
 def test_the_calling_run_is_cleared_after_the_call():

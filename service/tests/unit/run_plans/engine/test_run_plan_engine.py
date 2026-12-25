@@ -14,6 +14,7 @@ from fakes import (
     InMemoryJobQueue,
     InMemoryRunStore,
     InMemoryStorage,
+    Report,
     Say,
     Spend,
     WaitForCancel,
@@ -30,7 +31,7 @@ from solidus.run_plans.engine.facade import (
     StepResult,
 )
 from solidus.runs.ports.facade import AgentDefinition, AgentEvent, AgentResult, ModelUsage, Run, RunStep
-from solidus.runs.usecases.facade import RunPorts, RunService
+from solidus.runs.usecases.facade import RunPorts, RunScope, RunService
 
 NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
 AGENTS = tuple(AgentDefinition(name, "Works.", "You work.", (), "small", "low", False)
@@ -423,3 +424,53 @@ class TestStopping:
         both = {ModelUsage("small-model", 20, 40, 60, 80), LARGE}
         assert (seen[0].status, set(seen[0].usage), seen[0].estimated_usd) == ("running", both, 0.5)
         assert (set(run.usage), run.estimated_usd) == (both, 1.0)
+
+
+class TestFindings:
+    def test_reported_findings_reach_the_plan(self, world):
+        def steps(request, done):
+            if "check" not in done:
+                return [AgentStep("check", "checker", "Check.", must_report=True)]
+            fix = AgentStep("fix", "writer", "\n".join(done["check"].findings), after=("check",))
+            return [] if "fix" in done else [fix]
+
+        world.runner = FakeAgentRunner(scripts={"checker": [Report(("Too long.", "Too vague."))]},
+                                       run_scope=RunScope(world.runs, world.storage))
+        world.plan = Plan(steps)
+        world.start()
+
+        run, _ = world.work()
+
+        assert run.status == "completed"
+        assert [(task.agent, task.input) for task in world.runner.tasks] == [
+            ("checker", "Check."), ("writer", "Too long.\nToo vague.")]
+        assert ("findings", {"findings": ["Too long.", "Too vague."]}) in world.events("check")
+
+    def test_a_reviewer_that_reports_nothing_fails_its_step(self, world):
+        world.runner = FakeAgentRunner(Say("Looks good."))
+        world.plan = fixed(AgentStep("check", "checker", "Check.", must_report=True))
+        world.start()
+
+        run, job = world.work()
+
+        assert (run.status, run.error) == ("failed", "step check ended without calling report_findings")
+        assert (job.status, job.error) == ("failed", run.error)
+        assert (world.steps()["check"].status, world.steps()["check"].error) == ("failed", run.error)
+
+    def test_a_reviewer_that_reports_no_finding_is_done(self, world):
+        world.runner = FakeAgentRunner(Report(), run_scope=RunScope(world.runs, world.storage))
+        world.plan = fixed(AgentStep("check", "checker", "Check.", must_report=True))
+        world.start()
+
+        run, _ = world.work()
+
+        assert (run.status, world.statuses()) == ("completed", {"check": "done"})
+
+    def test_a_reviewer_that_fails_keeps_its_own_reason(self, world):
+        world.runner = FakeAgentRunner(Fail("the limit is reached"))
+        world.plan = fixed(AgentStep("check", "checker", "Check.", must_report=True))
+        world.start()
+
+        run, _ = world.work()
+
+        assert run.error == "step check failed: the limit is reached"

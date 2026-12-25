@@ -30,6 +30,7 @@ from solidus.runs.ports.facade import (
     ModelUsage,
     OutsideRunScope,
     RunRefused,
+    RunStep,
     UnknownRun,
 )
 from solidus.runs.usecases.facade import RunExecution, RunPorts, RunScope, RunService, SingleAgent, TaskPorts
@@ -463,3 +464,47 @@ class TestWriting:
     def test_a_write_from_an_unknown_run_is_refused(self, world):
         with pytest.raises(UnknownRun, match="no run 9"):
             self.allow(world, 9, "ACME")
+
+
+class TestReportingFindings:
+    @pytest.fixture
+    def run_id(self, world) -> int:
+        run_id = world.start()["id"]
+        world.runs.start(run_id)
+        world.runs.add_steps(run_id, [RunStep(run_id, key, position, key, "checker")
+                                      for position, key in enumerate(("review.0", "review.1"))])
+        return run_id
+
+    def report(self, world, run_id: int, findings: list[str], step: str = "review.0") -> dict:
+        return RunScope(world.runs, world.storage).report_findings(run_id=run_id, step=step, findings=findings)
+
+    def test_findings_are_recorded_on_the_calling_step(self, world, run_id):
+        assert self.report(world, run_id, ["Too long.", "x" * 500], "review.1") == {"recorded": 2}
+
+        other, step = world.runs.steps(run_id)
+        assert (step.findings, step.reported) == (("Too long.", "x" * 500), True)
+        assert (other.findings, other.reported) == ((), False)
+        [event] = world.runs.events(run_id, 0, 10)[0]
+        assert (event.step, event.kind, event.payload) == (
+            "review.1", "findings", {"findings": ["Too long.", "x" * 500]})
+
+    def test_reporting_again_replaces_the_findings(self, world, run_id):
+        self.report(world, run_id, ["Too long.", "Too vague."])
+
+        assert self.report(world, run_id, []) == {"recorded": 0}
+        assert (world.runs.steps(run_id)[0].findings, world.runs.steps(run_id)[0].reported) == ((), True)
+
+    @pytest.mark.parametrize("findings", [["Too long."] * 51, ["x" * 501], ["Too long.", " "], "Too long.", [3]])
+    def test_findings_that_are_no_short_list_of_sentences_are_refused(self, world, run_id, findings):
+        with pytest.raises(RunRefused) as refused:
+            self.report(world, run_id, findings)
+
+        assert refused.value.reasons == (
+            "findings must be a list of at most 50 sentences, each of at most 500 characters",)
+        assert not world.runs.steps(run_id)[0].reported
+
+    def test_a_run_that_ended_takes_no_findings(self, world, run_id):
+        world.runs.finish(run_id, "cancelled", None, None, None)
+
+        with pytest.raises(OutsideRunScope, match="run 1 is not running, so its tools no longer write"):
+            self.report(world, run_id, ["Too long."])
