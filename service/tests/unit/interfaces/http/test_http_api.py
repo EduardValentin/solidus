@@ -363,6 +363,18 @@ def test_api_mode_loads_fastapi():
     assert run_mode_and_report_loaded("api", "fastapi") == "2 True"
 
 
+def test_api_mode_serves_the_tools(monkeypatch):
+    served_apps = []
+    monkeypatch.setattr("solidus.app.__main__.build_operations", operations_with)
+    monkeypatch.setattr("uvicorn.run", lambda app, **options: served_apps.append(app))
+    assert main(["api"]) == 0
+    [app] = served_apps
+    with TestClient(app, base_url="http://localhost") as served:
+        response = served.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+                               headers={"Accept": "application/json, text/event-stream"})
+    assert response.status_code == 200 and response.json()["result"]["tools"]
+
+
 def test_api_mode_refuses_to_start_without_a_real_user_agent(monkeypatch, capsys):
     monkeypatch.setenv("SR_SEC_USER_AGENT", PLACEHOLDER_USER_AGENT)
     assert main(["api"]) == 2
