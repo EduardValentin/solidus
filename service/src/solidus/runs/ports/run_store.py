@@ -80,7 +80,7 @@ class RunStore(Protocol):
 
     def finish(self, run_id: int, status: RunStatus, error: str | None, result: str | None,
                conversation: str | None) -> None:
-        """Changes nothing once the run has ended."""
+        """Ends the run and stores its `run_finished` event as one change; does nothing once the run has ended."""
 
     def set_usage(self, run_id: int, usage: Sequence[ModelUsage], estimated_usd: float) -> None: ...
 

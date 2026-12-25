@@ -61,6 +61,17 @@ def test_a_finished_run_is_not_changed_again(run_store):
     assert run_store.get(run.id) == finished
 
 
+def test_a_run_ended_twice_stores_one_run_finished_event(run_store):
+    run = create(run_store)
+
+    run_store.finish(run.id, "cancelled", None, None, None)
+    run_store.finish(run.id, "failed", "too late", None, None)
+
+    events, _ = run_store.events(run.id, 0, 10)
+    assert [(event.step, event.kind, dict(event.payload)) for event in events] == [
+        (None, "run_finished", {"outcome": "cancelled", "error": None})]
+
+
 def test_a_cancel_request_is_remembered(run_store):
     run = create(run_store)
 

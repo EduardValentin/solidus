@@ -4,7 +4,7 @@ from contextlib import closing
 from solidus.kernel.facade import InvalidTicker, ticker_symbol
 from solidus.runs.ports.facade import CONTINUABLE_STATUSES, Run, RunKind, RunRefused
 from solidus.runs.usecases.answers import event_answer, run_answer
-from solidus.runs.usecases.run_ports import end_run, require_run, RunPorts
+from solidus.runs.usecases.run_ports import require_run, RunPorts
 
 MOST_RUNS = 100
 MOST_EVENTS = 500
@@ -52,7 +52,7 @@ class RunService:
         self._runs.request_cancel(run_id)
         # Read after the request: a worker that starts the run from here on finds it cancelled
         if require_run(self._runs, run_id).status == "queued":
-            end_run(self._runs, run_id, "cancelled")
+            self._runs.finish(run_id, "cancelled", None, None, None)
         return self.run(run_id=run_id)
 
     def continue_run(self, *, run_id: int, budget_usd: float | None) -> dict:

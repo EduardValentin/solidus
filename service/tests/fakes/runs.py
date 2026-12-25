@@ -66,8 +66,13 @@ class InMemoryRunStore:
 
     def finish(self, run_id: int, status: RunStatus, error: str | None, result: str | None,
                conversation: str | None) -> None:
-        self._change(run_id, ACTIVE_STATUSES, status=status, error=error, result=result, conversation=conversation,
-                     finished_at=datetime.now(UTC))
+        with self._lock:
+            run = self._runs.get(run_id)
+            if run is None or run.status not in ACTIVE_STATUSES:
+                return
+            self._add(run_id, None, "run_finished", {"outcome": status, "error": error})
+            self._runs[run_id] = replace(run, status=status, error=error, result=result, conversation=conversation,
+                                         finished_at=datetime.now(UTC))
 
     def set_usage(self, run_id: int, usage: Sequence[ModelUsage], estimated_usd: float) -> None:
         self._change(run_id, ANY_STATUS,
@@ -80,10 +85,13 @@ class InMemoryRunStore:
         with self._lock:
             if run_id not in self._runs:
                 raise UnknownRun(run_id)
-            events = self._events[run_id]
-            event = RunEvent(run_id, len(events) + 1, datetime.now(UTC), step, kind, deepcopy(dict(payload)))
-            events.append(event)
-            return event
+            return self._add(run_id, step, kind, payload)
+
+    def _add(self, run_id: int, step: str | None, kind: str, payload: Mapping[str, object]) -> RunEvent:
+        events = self._events[run_id]
+        event = RunEvent(run_id, len(events) + 1, datetime.now(UTC), step, kind, deepcopy(dict(payload)))
+        events.append(event)
+        return event
 
     def events(self, run_id: int, after: int, limit: int) -> tuple[list[RunEvent], int]:
         later = [event for event in self._events.get(run_id, []) if event.seq > after]

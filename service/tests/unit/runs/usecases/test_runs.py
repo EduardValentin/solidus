@@ -541,7 +541,8 @@ class TestContinuing:
         job = world.jobs.get(world.runs.get(run_id).job_id)
         assert job.id != first_job
         assert (job.kind, job.company, job.payload, job.status) == ("agent_run", "ACME", {"run_id": run_id}, "queued")
-        [event] = world.runs.events(run_id, 0, 10)[0]
+        [ended, event] = world.runs.events(run_id, 0, 10)[0]
+        assert ended.kind == "run_finished"
         assert (event.step, event.kind, event.payload) == (None, "run_continued", {"budget_usd": 2})
 
     def test_a_further_amount_is_added_to_what_the_run_used(self, world):

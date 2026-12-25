@@ -6,7 +6,7 @@ from solidus.run_plans.engine.engine_ports import EnginePorts
 from solidus.run_plans.engine.execution import PlanExecution
 from solidus.run_plans.ports.facade import RunPlan
 from solidus.runs.ports.facade import ACTIVE_STATUSES
-from solidus.runs.usecases.facade import end_run, require_run
+from solidus.runs.usecases.facade import require_run
 
 
 class RunEngine:
@@ -28,7 +28,7 @@ class RunEngine:
         except Exception as error:
             self._fail(run_id, f"internal error: {type(error).__name__}: {error}")
             raise
-        end_run(self._runs, run_id, ending.status, ending.error, ending.result, ending.conversation)
+        self._runs.finish(run_id, ending.status, ending.error, ending.result, ending.conversation)
         if ending.status == "failed":
             raise JobFailed(ending.error)
 
@@ -42,4 +42,4 @@ class RunEngine:
 
     def _fail(self, run_id: int, error: str) -> None:
         self._runs.fail_running_steps(run_id, error)
-        end_run(self._runs, run_id, "failed", error)
+        self._runs.finish(run_id, "failed", error, None, None)

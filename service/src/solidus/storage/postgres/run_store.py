@@ -32,10 +32,11 @@ LIST_RUNS = ("SELECT *, count(*) OVER () AS matching FROM run "
              "ORDER BY id DESC LIMIT %(limit)s OFFSET %(offset)s")
 START_RUN = "UPDATE run SET status = 'running', started_at = now() WHERE id = %s AND status = 'queued'"
 FINISH_RUN = ("UPDATE run SET status = %s, error = %s, result = %s, conversation = %s, finished_at = now() "
-              f"WHERE id = %s AND status IN ({ACTIVE})")
+              "WHERE id = %s")
 SET_USAGE = "UPDATE run SET usage = %s, estimated_usd = %s WHERE id = %s"
 REQUEST_CANCEL = f"UPDATE run SET cancel_requested = true WHERE id = %s AND status IN ({ACTIVE})"
 LOCK_RUN = "SELECT id FROM run WHERE id = %s FOR UPDATE"
+LOCK_ACTIVE_RUN = f"SELECT id FROM run WHERE id = %s AND status IN ({ACTIVE}) FOR UPDATE"
 INSERT_EVENT = ("INSERT INTO run_event (run_id, seq, step, kind, payload) "
                 "SELECT %(run_id)s, coalesce(max(seq), 0) + 1, %(step)s, %(kind)s, %(payload)s "
                 "FROM run_event WHERE run_id = %(run_id)s RETURNING *")
@@ -126,7 +127,13 @@ class PostgresRunStore:
 
     def finish(self, run_id: int, status: RunStatus, error: str | None, result: str | None,
                conversation: str | None) -> None:
-        self._execute(FINISH_RUN, (status, error, result, conversation, run_id))
+        with self._cursor() as cursor, cursor.connection.transaction():
+            # The lock is taken only on a run still active, so of two that end it the second finds nothing
+            if cursor.execute(LOCK_ACTIVE_RUN, (run_id,)).fetchone() is None:
+                return
+            cursor.execute(INSERT_EVENT, {"run_id": run_id, "step": None, "kind": "run_finished",
+                                          "payload": Jsonb({"outcome": status, "error": error})})
+            cursor.execute(FINISH_RUN, (status, error, result, conversation, run_id))
 
     def set_usage(self, run_id: int, usage: Sequence[ModelUsage], estimated_usd: float) -> None:
         self._execute(SET_USAGE, (_usage_json(usage), estimated_usd, run_id))

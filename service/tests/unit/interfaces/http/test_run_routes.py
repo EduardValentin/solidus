@@ -48,7 +48,6 @@ def started_run(client) -> int:
 
 
 def end(runs, run_id) -> None:
-    runs.add_event(run_id, None, "run_finished", {"outcome": "completed", "error": None})
     runs.finish(run_id, "completed", None, "done", None)
 
 
