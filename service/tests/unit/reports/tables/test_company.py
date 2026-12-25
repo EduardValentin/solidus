@@ -14,7 +14,7 @@ from solidus.reports.tables.company import (
     returns,
     unresolved_line_items,
 )
-from solidus.reports.tables.model import render
+from solidus.reports.tables.model import render, RowFigure
 from solidus.kernel.facade import CompanyData
 from solidus.kernel.records import LineItemValue, MetricValue
 
@@ -331,3 +331,18 @@ def test_a_computed_row_with_no_value_in_one_column_names_the_years_it_is_comput
     assert table.columns[1:] == ("FY2023", "FY2024", "FY2025")
     assert table.notes == ("Other liabilities (FY2023 to FY2024) is computed from lines the company reports: "
                            "Accrued liabilities + Income taxes payable.",)
+
+
+def test_each_row_names_its_figure():
+    table = income_statement(data(
+        [fy("revenue", 2026, MILLION), fy("research_development", 2026, None, "not_reported"),
+         fy("general_admin", 2026, MILLION)],
+        [fy_metric("revenue_growth_pct", 2026, 20.0)],
+    ))
+
+    assert len(table.row_figures) == len(table.rows)
+    named = dict(zip([row[0].text for row in table.rows], table.row_figures))
+    assert named["Revenue"] == RowFigure("line_item", "revenue")
+    assert named["Revenue growth against the prior year"] == RowFigure("metric", "revenue_growth_pct")
+    assert named["General and administrative"] == RowFigure("line_item", "general_admin")
+    assert "Research and development" not in named

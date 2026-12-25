@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from solidus.figures.facade import GROWTH_FIGURES, is_split_restatement
-from solidus.reports.tables.model import BuiltTable, Cell, figure_cell
+from solidus.reports.tables.model import BuiltTable, Cell, figure_cell, RowFigure
 from solidus.kernel.facade import (
     CompanyData,
     concepts,
@@ -168,6 +168,7 @@ def _table(data: CompanyData, name: str, title: str, row_keys: Sequence[str], co
     metrics = {(m.metric, (m.period_type, m.fiscal_year, m.fiscal_quarter)): m for m in data.metrics}
 
     rows: list[tuple[Cell, ...]] = []
+    row_figures: list[RowFigure] = []
     left_out: list[str] = []
     computed_notes: list[str] = []
     split_restated = False
@@ -178,6 +179,7 @@ def _table(data: CompanyData, name: str, title: str, row_keys: Sequence[str], co
             cells = tuple(figure_cell(m.value if (m := metrics.get((metric, c.period))) else None, unit)
                           for c in columns)
             rows.append((Cell(METRIC_NAMES[metric]), *cells))
+            row_figures.append(RowFigure("metric", metric))
             continue
         unit = REGISTRY[key].unit
         found = [values.get((key, c.period)) for c in columns]
@@ -189,6 +191,7 @@ def _table(data: CompanyData, name: str, title: str, row_keys: Sequence[str], co
         split_restated = split_restated or any(v is not None and _is_split_restatement(v) for v in found)
         label = f"{LINE_ITEM_NAMES[key]} (computed)" if computed else LINE_ITEM_NAMES[key]
         rows.append((Cell(label), *(line_cell(v, unit) for v in found)))
+        row_figures.append(RowFigure("line_item", key))
 
     notes = [
         *([f"Not reported by the company: {', '.join(left_out)}."] if left_out else []),
@@ -197,7 +200,8 @@ def _table(data: CompanyData, name: str, title: str, row_keys: Sequence[str], co
         *zero_counted_notes((metrics.get((key[len(METRIC_PREFIX):], column.period)), column.heading)
                             for key in row_keys if key.startswith(METRIC_PREFIX) for column in columns),
     ]
-    return BuiltTable(name, title, ("", *(c.heading for c in columns)), tuple(rows), tuple(notes))
+    return BuiltTable(name, title, ("", *(c.heading for c in columns)), tuple(rows), tuple(notes),
+                      tuple(row_figures))
 
 
 def _money_title(name: str, row_keys: Sequence[str]) -> str:
