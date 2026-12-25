@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Mapping, Sequence
+import time
+from collections.abc import Callable, Mapping, Sequence
 from copy import deepcopy
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from itertools import count
 from typing import get_args
@@ -11,7 +12,11 @@ from typing import get_args
 from solidus.runs.ports.facade import (
     ACTIVE_STATUSES,
     AgentDefinition,
+    AgentEvent,
+    AgentResult,
+    AgentTask,
     ModelUsage,
+    Outcome,
     Run,
     RunEvent,
     RunStatus,
@@ -98,3 +103,98 @@ class FakeAgentDefinitions:
 
     def names(self) -> tuple[str, ...]:
         return tuple(sorted(self._definitions))
+
+
+@dataclass(frozen=True)
+class Say:
+    text: str
+
+
+@dataclass(frozen=True)
+class Call:
+    tool: str
+    arguments: str = "{}"
+    answer: str = "done"
+
+
+@dataclass(frozen=True)
+class Spend:
+    usage: ModelUsage
+    usd: float
+
+
+@dataclass(frozen=True)
+class Fail:
+    reason: str
+
+
+@dataclass(frozen=True)
+class WaitForCancel:
+    pass
+
+
+AgentAction = Say | Call | Spend | Fail | WaitForCancel
+
+
+class FakeAgentRunner:
+    """Plays its script once for every task."""
+
+    def __init__(self, *script: AgentAction) -> None:
+        self.script = script
+        self.tasks: list[AgentTask] = []
+        self.offered: frozenset[str] = frozenset()
+        self.carried: list[str] = []
+        self._conversations = 0
+
+    def run(self, task: AgentTask, on_event: Callable[[AgentEvent], None],
+            cancelled: Callable[[], bool]) -> AgentResult:
+        self.tasks.append(task)
+        self.offered = frozenset(task.tools) | ({"web_search"} if task.web_search else set())
+        conversation = self._conversation(task.conversation)
+        text, usage, usd = "", {}, 0.0
+
+        def ended(outcome: Outcome, error: str | None = None) -> AgentResult:
+            return AgentResult(text, outcome, error, tuple(usage.values()), usd, conversation)
+
+        for action in self.script:
+            while isinstance(action, WaitForCancel) and not cancelled():
+                time.sleep(0.001)
+            if cancelled():
+                return ended("cancelled")
+            match action:
+                case Say(text=said):
+                    text = said
+                    on_event(AgentEvent("text", said))
+                case Call():
+                    self._call(task, action, on_event)
+                case Spend(usage=spent):
+                    usage[spent.model] = _added(usage.get(spent.model), spent)
+                    usd += action.usd
+                    on_event(AgentEvent("usage", usage=tuple(usage.values()), estimated_usd=usd))
+                    if usd >= task.budget_usd:
+                        return ended("budget_reached")
+                case Fail(reason=reason):
+                    return ended("failed", reason)
+        return ended("completed")
+
+    def _call(self, task: AgentTask, call: Call, on_event: Callable[[AgentEvent], None]) -> None:
+        offered = call.tool in self.offered
+        on_event(AgentEvent("tool_call", call.arguments, call.tool))
+        if offered:
+            self.carried.append(f"{task.run_id}:{task.step}")
+        on_event(AgentEvent("tool_result", call.answer if offered else "no such tool", call.tool, failed=not offered))
+
+    def _conversation(self, asked: str | None) -> str:
+        known = {f"conversation-{number}" for number in range(1, self._conversations + 1)}
+        if asked in known:
+            return asked
+        self._conversations += 1
+        return f"conversation-{self._conversations}"
+
+
+def _added(before: ModelUsage | None, more: ModelUsage) -> ModelUsage:
+    if before is None:
+        return more
+    return ModelUsage(more.model, before.input_tokens + more.input_tokens, before.output_tokens + more.output_tokens,
+                      before.cache_read_tokens + more.cache_read_tokens,
+                      before.cache_write_tokens + more.cache_write_tokens)
