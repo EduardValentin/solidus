@@ -1,8 +1,8 @@
 import { useState } from 'react'
 
-import type { Arrangement, Layout, Level, PanelChange } from '../../api/panels.ts'
+import type { Arrangement, Layout, Level, PanelChange, Tab } from '../../api/panels.ts'
 
-export type DraftPanel = { id: number; title: string; level: Level; own: boolean }
+export type DraftPanel = { id: number; title: string; level: Level; tab: Tab; own: boolean }
 export type ArrangementChanges = { arrangement: Arrangement | null; removed: number[] }
 export type ArrangementDraft = ReturnType<typeof useArrangementDraft>
 
@@ -18,7 +18,9 @@ export function useArrangementDraft(layout: Layout) {
   return {
     shown: draft.shown,
     hidden: draft.hidden,
-    move: (id: number, to: number) => setDraft((now) => moved(now, id, to)),
+    /** `to` counts among the panels of the same tab. */
+    move: (id: number, to: number) => setDraft((now) => movedWithinTab(now, id, to)),
+    moveToTab: (id: number, tab: Tab) => setDraft((now) => movedToTab(now, id, tab)),
     setLevel: (id: number, level: Level) => setDraft((now) => changed(now, id, { level })),
     rename: (id: number, title: string) => setDraft((now) => changed(now, id, { title })),
     hide: (id: number) =>
@@ -37,22 +39,44 @@ export function useArrangementDraft(layout: Layout) {
   }
 }
 
+export const onTab = <T extends { tab: Tab }>(panels: T[], tab: Tab) => panels.filter((panel) => panel.tab === tab)
+
 const only = (panels: DraftPanel[], id: number) => panels.filter((panel) => panel.id === id)
 const without = (panels: DraftPanel[], id: number) => panels.filter((panel) => panel.id !== id)
 
 function draftOf(layout: Layout): Draft {
   return {
-    shown: layout.panels.map(({ id, title, level, origin }) => ({ id, title, level, own: origin === 'company' })),
-    hidden: layout.hidden.map(({ id, key, title, level }) => ({ id, title: title ?? key, level, own: false })),
+    shown: layout.panels.map(({ id, title, level, tab, origin }) => ({
+      id,
+      title,
+      level,
+      tab,
+      own: origin === 'company',
+    })),
+    hidden: layout.hidden.map(({ id, key, title, level, tab }) => ({
+      id,
+      title: title ?? key,
+      level,
+      tab,
+      own: false,
+    })),
     removed: [],
     reset: false,
   }
 }
 
-function moved(draft: Draft, id: number, to: number): Draft {
-  const shown = without(draft.shown, id)
-  shown.splice(to, 0, ...only(draft.shown, id))
-  return { ...draft, shown }
+/** The panels of the other tabs keep their places in the whole order. */
+function movedWithinTab(draft: Draft, id: number, to: number): Draft {
+  const [panel] = only(draft.shown, id)
+  const reordered = without(onTab(draft.shown, panel.tab), id)
+  reordered.splice(to, 0, panel)
+  let next = 0
+  return { ...draft, shown: draft.shown.map((each) => (each.tab === panel.tab ? reordered[next++] : each)) }
+}
+
+function movedToTab(draft: Draft, id: number, tab: Tab): Draft {
+  const [panel] = only(draft.shown, id)
+  return { ...draft, shown: [...without(draft.shown, id), { ...panel, tab }] }
 }
 
 function changed(draft: Draft, id: number, change: Partial<DraftPanel>): Draft {
@@ -62,7 +86,7 @@ function changed(draft: Draft, id: number, change: Partial<DraftPanel>): Draft {
 
 function atDefaults(draft: Draft, defaults: Defaults): Draft {
   const arrange = (panels: DraftPanel[]) =>
-    defaults.flatMap(({ id, level }) => only(panels, id).map((panel) => ({ ...panel, level })))
+    defaults.flatMap(({ id, level, tab }) => only(panels, id).map((panel) => ({ ...panel, level, tab })))
   return { ...draft, shown: arrange(draft.shown), hidden: arrange(draft.hidden), reset: true }
 }
 
@@ -72,7 +96,7 @@ function changesBetween(saved: Draft, draft: Draft, defaults: Defaults): Arrange
   const startOrder = (draft.reset ? defaults : saved.shown).map(({ id }) => id)
 
   const order = draft.shown.map(({ id }) => id)
-  const orderChanged = String(order) !== String(startOrder.filter((id) => order.includes(id)))
+  const orderChanged = differsWithinATab(start, startOrder, draft.shown)
   const panels = [
     ...draft.shown.flatMap((panel) => panelChange(start, panel, false)),
     ...draft.hidden.flatMap((panel) => panelChange(start, panel, true)),
@@ -86,6 +110,19 @@ function changesBetween(saved: Draft, draft: Draft, defaults: Defaults): Arrange
   return { arrangement: Object.keys(arrangement).length > 0 ? arrangement : null, removed: draft.removed }
 }
 
+/** Whether some tab reads otherwise than the service would leave it unasked: a panel new on a tab goes last. */
+function differsWithinATab(start: Draft, startOrder: number[], shown: DraftPanel[]): boolean {
+  const before = new Map([...start.shown, ...start.hidden].map((panel) => [panel.id, panel.tab]))
+  const tabs = new Map(shown.map((panel) => [panel.id, panel.tab]))
+  const kept = startOrder.filter((id) => tabs.has(id))
+  const changedTab = (id: number) => tabs.get(id) !== before.get(id)
+  const unasked = [...kept.filter((id) => !changedTab(id)), ...kept.filter(changedTab)]
+  return [...new Set(tabs.values())].some((tab) => {
+    const asked = onTab(shown, tab).map(({ id }) => id)
+    return String(asked) !== String(unasked.filter((id) => tabs.get(id) === tab))
+  })
+}
+
 function panelChange(start: Draft, panel: DraftPanel, hidden: boolean): PanelChange[] {
   const [wasHidden] = only(start.hidden, panel.id)
   const was = wasHidden ?? only(start.shown, panel.id)[0]
@@ -93,6 +130,7 @@ function panelChange(start: Draft, panel: DraftPanel, hidden: boolean): PanelCha
     panel_id: panel.id,
     ...(panel.level !== was.level && { level: panel.level }),
     ...(panel.title !== was.title && { title: panel.title }),
+    ...(panel.tab !== was.tab && { tab: panel.tab }),
     ...(hidden !== Boolean(wasHidden) && { hidden }),
   }
   return Object.keys(change).length > 1 ? [change] : []

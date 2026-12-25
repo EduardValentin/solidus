@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
 
 import { ApiError } from '../../api/client.ts'
-import { type Layout, type Level } from '../../api/panels.ts'
+import { type Layout, type Level, type Tab } from '../../api/panels.ts'
 import { LEVELS, levelIndex } from '../../panels/frame/levels.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
+import { Select } from '../../ui/Select.tsx'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
+import { tabNamed, tabsOf } from '../company/pageTabs.ts'
 import { HiddenPanels } from './HiddenPanels.tsx'
 import { PanelEditor } from './PanelEditor.tsx'
 import { PanelList } from './PanelList.tsx'
-import { useArrangementDraft, type DraftPanel } from './useArrangementDraft.ts'
+import { TabOptions } from './TabOptions.tsx'
+import { onTab, useArrangementDraft, type DraftPanel } from './useArrangementDraft.ts'
 import { useSaveArrangement } from './useSaveArrangement.ts'
 
 /**
@@ -21,23 +25,28 @@ export function Arranging({ ticker, layout }: { ticker: string; layout: Layout }
   const save = useSaveArrangement(ticker)
   const [picked, setPicked] = useState<number | null>(null)
   const [announced, announce] = useState('')
+  const { hash } = useLocation()
+  const [tab, setTab] = useState<Tab>(() => tabNamed(tabsOf(layout), hash)?.key ?? layout.tabs[0].key)
   const rest = useRef<HTMLDivElement>(null)
   // The row whose handle takes the focus once the draft is drawn, or the first Restore past the last row.
+  // With neither on the page, the focus goes to the tab chooser.
   const focusRow = useRef<number | null>(null)
-  const selected = draft.shown.find((panel) => panel.id === picked) ?? draft.shown[0]
+  const rows = onTab(draft.shown, tab)
+  const selected = rows.find((panel) => panel.id === picked) ?? rows[0]
 
   useEffect(() => {
     if (focusRow.current === null) return
     const handles = rest.current!.querySelectorAll<HTMLElement>('[data-control="handle"]')
     const restore = rest.current!.querySelector<HTMLElement>('[data-control="restore"]')
-    const target = handles[focusRow.current] ?? handles[handles.length - 1] ?? restore
+    const chooser = rest.current!.querySelector<HTMLElement>('[data-control="tab"]')
+    const target = handles[focusRow.current] ?? handles[handles.length - 1] ?? restore ?? chooser
     focusRow.current = null
     target?.focus()
   })
 
   function takeOff(panel: DraftPanel, how: 'hide' | 'remove') {
-    const index = draft.shown.indexOf(panel)
-    const next = draft.shown[index + 1] ?? draft.shown[index - 1]
+    const index = rows.indexOf(panel)
+    const next = rows[index + 1] ?? rows[index - 1]
     draft[how](panel.id)
     setPicked(next?.id ?? null)
     focusRow.current = index
@@ -45,10 +54,19 @@ export function Arranging({ ticker, layout }: { ticker: string; layout: Layout }
   }
 
   function restore(id: number) {
+    const panel = draft.hidden.find((each) => each.id === id)!
     draft.restore(id)
+    setTab(panel.tab)
     setPicked(id)
-    focusRow.current = draft.shown.length
-    announce(`${draft.hidden.find((panel) => panel.id === id)!.title} restored`)
+    focusRow.current = onTab(draft.shown, panel.tab).length
+    announce(`${panel.title} restored`)
+  }
+
+  function moveToTab(panel: DraftPanel, to: Tab) {
+    draft.moveToTab(panel.id, to)
+    setTab(to)
+    setPicked(panel.id)
+    announce(`${panel.title} moved to ${layout.tabs.find((each) => each.key === to)!.label}`)
   }
 
   function rename(panel: DraftPanel, title: string) {
@@ -63,14 +81,14 @@ export function Arranging({ ticker, layout }: { ticker: string; layout: Layout }
 
   function reset() {
     draft.reset()
-    announce('Default order and detail levels restored')
+    announce('Default tabs, order and detail levels restored')
   }
 
   return (
     <>
       <div className="flex gap-9">
         <Button onClick={reset}>Reset</Button>
-        <Button disabled={save.saving} onClick={() => save.done(draft.changes(), draft.markSaved)}>
+        <Button disabled={save.saving} onClick={() => save.done(draft.changes(), draft.markSaved, tab)}>
           Done
         </Button>
       </div>
@@ -79,8 +97,17 @@ export function Arranging({ ticker, layout }: { ticker: string; layout: Layout }
         <Notice>
           Drag a handle to move a panel. On touch, hold first. Use ↑ and ↓ to move one place. Select a handle to edit.
         </Notice>
+        <Select
+          label="Arrange tab"
+          data-control="tab"
+          value={tab}
+          onChange={(event) => setTab(event.target.value as Tab)}
+        >
+          <TabOptions tabs={layout.tabs} />
+        </Select>
+        {rows.length === 0 && <Notice>No panel is on this tab.</Notice>}
         <PanelList
-          panels={draft.shown}
+          panels={rows}
           selected={selected?.id ?? null}
           onSelect={setPicked}
           onMove={draft.move}
@@ -90,6 +117,8 @@ export function Arranging({ ticker, layout }: { ticker: string; layout: Layout }
           <PanelEditor
             key={selected.id}
             panel={selected}
+            tabs={layout.tabs}
+            onTab={(to) => moveToTab(selected, to)}
             onRename={(title) => rename(selected, title)}
             onLevel={(level) => setLevel(selected, level)}
             onHide={() => takeOff(selected, 'hide')}

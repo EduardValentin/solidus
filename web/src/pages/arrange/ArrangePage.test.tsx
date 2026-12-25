@@ -1,10 +1,10 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
 import { LEVELS } from '../../panels/frame/levels.ts'
 import { openArrange } from './openArrange.tsx'
-import { layout } from './testing.ts'
+import { layout, tabbedLayout } from './testing.ts'
 
 const button = (name: string) => screen.getByRole('button', { name })
 const ready = () => screen.findByRole('button', { name: 'Done' })
@@ -59,7 +59,7 @@ describe('ArrangePage', () => {
     expect(screen.getByText('Cash · All data')).toBeInTheDocument()
 
     await userEvent.click(button('Reset'))
-    expect(screen.getByText('Default order and detail levels restored')).toBeInTheDocument()
+    expect(screen.getByText('Default tabs, order and detail levels restored')).toBeInTheDocument()
   })
 
   it('Done sends a changed title and level', async () => {
@@ -114,7 +114,7 @@ describe('ArrangePage', () => {
     await userEvent.click(button('Move Returns up'))
     await userEvent.click(button('Done'))
 
-    expect(await screen.findByTestId('company')).toHaveTextContent('?period=quarterly {"focus":"arrange"}')
+    expect(await screen.findByTestId('company')).toHaveTextContent('?period=quarterly#overview {"focus":"arrange"}')
     expect(writes()).toEqual([
       ['PUT', '/companies/NKE/layout', { order: [2, 3, 1] }],
       ['DELETE', '/companies/NKE/panels/9', undefined],
@@ -237,5 +237,90 @@ describe('ArrangePage', () => {
     answer()
     expect(await ready()).toBeEnabled()
     expect(button('Move Free cash flow')).toBeVisible()
+  })
+})
+
+describe('ArrangePage with tabs', () => {
+  const open = (hash = '') =>
+    openArrange((method) => (method === 'DELETE' ? undefined : tabbedLayout()), `/companies/NKE/arrange${hash}`)
+  const arrangeTab = () => screen.getByRole('combobox', { name: 'Arrange tab' })
+  const moveTo = () => screen.getByRole('combobox', { name: 'Move to tab' })
+  const rows = () => screen.queryAllByRole('button', { name: /^Move .*(?<! up| down)$/ })
+  const titles = () => rows().map((handle) => handle.getAttribute('aria-label')!.replace('Move ', ''))
+
+  it('offers all seven tabs and starts on the one the address names', async () => {
+    open('#cash-debt')
+    await ready()
+
+    expect(within(arrangeTab()).getAllByRole('option')).toHaveLength(7)
+    expect(arrangeTab()).toHaveValue('cash-debt')
+    expect(titles()).toEqual(['Returns'])
+  })
+
+  it('starts on the first tab with panels when the address names none', async () => {
+    open('#tab-nowhere')
+    await ready()
+
+    expect(arrangeTab()).toHaveValue('overview')
+    expect(titles()).toEqual(['Free cash flow', 'Revenue', 'Stores'])
+  })
+
+  it('counts positions and moves within the tab', async () => {
+    const { writes } = open()
+    await ready()
+
+    expect(button('Move Stores down')).toBeDisabled()
+    await userEvent.click(button('Move Stores up'))
+    expect(screen.getByText('Stores, position 2 of 3')).toBeInTheDocument()
+    await userEvent.click(button('Done'))
+
+    expect(await screen.findByTestId('company')).toBeInTheDocument()
+    expect(writes()).toEqual([['PUT', '/companies/NKE/layout', { order: [2, 9, 3, 1] }]])
+  })
+
+  it('moves the selected panel to another tab, follows it there and returns to that tab', async () => {
+    const { writes } = open()
+    await ready()
+
+    await userEvent.selectOptions(moveTo(), 'cash-debt')
+
+    expect(arrangeTab()).toHaveValue('cash-debt')
+    expect(titles()).toEqual(['Returns', 'Free cash flow'])
+    expect(button('Move Free cash flow')).toHaveAttribute('aria-pressed', 'true')
+    expect(moveTo()).toHaveFocus()
+    expect(screen.getByText('Free cash flow moved to Cash & debt')).toBeInTheDocument()
+
+    await userEvent.click(button('Done'))
+    expect(await screen.findByTestId('company')).toHaveTextContent('#cash-debt')
+    expect(writes()).toEqual([['PUT', '/companies/NKE/layout', { panels: [{ panel_id: 2, tab: 'cash-debt' }] }]])
+  })
+
+  it('says a tab is empty and gives the focus to the tab chooser when nothing else is left', async () => {
+    open()
+    await ready()
+    await userEvent.selectOptions(arrangeTab(), 'insiders')
+    expect(screen.getByText('No panel is on this tab.')).toBeVisible()
+
+    await userEvent.selectOptions(arrangeTab(), 'overview')
+    await userEvent.click(button('Move Stores'))
+    await userEvent.click(button('Delete'))
+    await userEvent.click(button('Delete the panel'))
+    expect(button('Move Revenue')).toHaveFocus()
+  })
+
+  it('restores a hidden panel to its own tab and follows it there', async () => {
+    const { writes } = open()
+    await ready()
+
+    await userEvent.click(button('Restore balance'))
+
+    expect(arrangeTab()).toHaveValue('cash-debt')
+    expect(titles()).toEqual(['Returns', 'balance'])
+    expect(button('Move balance')).toHaveFocus()
+    await userEvent.click(button('Done'))
+    expect(await screen.findByTestId('company')).toHaveTextContent('#cash-debt')
+    expect(writes()).toEqual([
+      ['PUT', '/companies/NKE/layout', { order: [2, 1, 3, 9, 4], panels: [{ panel_id: 4, hidden: false }] }],
+    ])
   })
 })

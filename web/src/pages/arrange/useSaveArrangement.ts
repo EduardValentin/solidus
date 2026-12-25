@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
-import { useArrangeLayout, useRemovePanel } from '../../api/panels.ts'
+import { useArrangeLayout, useRemovePanel, type Tab } from '../../api/panels.ts'
 import type { ArrangementChanges } from './useArrangementDraft.ts'
 
 /**
  * What "Done" does: one save of what changed, then one deletion for each of the company's own panels, then
- * back to the company's page. `onArranged` is called once the save is stored, also when a deletion then fails.
+ * back to the company's page on the given tab. `onArranged` is called once the save is stored, also when a deletion then fails.
  * A repeated "Done" deletes nothing a second time.
  */
 export function useSaveArrangement(ticker: string) {
@@ -18,7 +18,7 @@ export function useSaveArrangement(ticker: string) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<Error | null>(null)
 
-  async function done({ arrangement, removed }: ArrangementChanges, onArranged: () => void) {
+  async function done({ arrangement, removed }: ArrangementChanges, onArranged: () => void, tab: Tab) {
     setSaving(true)
     setError(null)
     try {
@@ -35,7 +35,8 @@ export function useSaveArrangement(ticker: string) {
       setSaving(false)
       return
     }
-    navigate({ pathname: `/companies/${ticker}`, search }, { replace: true, state: { focus: 'arrange' } })
+    const company = { pathname: `/companies/${ticker}`, search, hash: tab }
+    navigate(company, { replace: true, state: { focus: 'arrange' } })
   }
 
   return { done, saving, error }

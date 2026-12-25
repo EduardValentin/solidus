@@ -17,7 +17,13 @@ export type PanelData = Named<Schemas['PanelDataAnswer']>
 export type PanelSeries = Schemas['SeriesData']
 export type TableData = Schemas['Table']
 export type PanelLine = Schemas['PanelLine']
-export type PanelChange = { panel_id: number; level?: Level | null; title?: string | null; hidden?: boolean }
+export type PanelChange = {
+  panel_id: number
+  level?: Level | null
+  title?: string | null
+  tab?: Tab | null
+  hidden?: boolean
+}
 export type Arrangement = { order?: number[]; panels?: PanelChange[]; reset?: boolean }
 
 const MOST = 200

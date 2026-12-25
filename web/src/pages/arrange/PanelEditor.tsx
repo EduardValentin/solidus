@@ -1,23 +1,27 @@
 import { useState, type FormEvent } from 'react'
 
-import type { Level } from '../../api/panels.ts'
+import type { Layout, Level, Tab } from '../../api/panels.ts'
 import { DetailSlider } from '../../panels/frame/DetailSlider.tsx'
 import { boxStyle } from '../../ui/boxStyle.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
+import { Select } from '../../ui/Select.tsx'
 import { TextField } from '../../ui/TextField.tsx'
+import { TabOptions } from './TabOptions.tsx'
 import type { DraftPanel } from './useArrangementDraft.ts'
 
 type Props = {
   panel: DraftPanel
+  tabs: Layout['tabs']
   onRename: (title: string) => void
   onLevel: (level: Level) => void
+  onTab: (tab: Tab) => void
   onHide: () => void
   onDelete: () => void
 }
 
-/** The selected panel's title, level of detail, and the way off the page. Give it the panel's id as its key. */
-export function PanelEditor({ panel, onRename, onLevel, onHide, onDelete }: Props) {
+/** The selected panel's tab, title, level of detail, and the way off the page. Give it the panel's id as its key. */
+export function PanelEditor({ panel, tabs, onRename, onLevel, onTab, onHide, onDelete }: Props) {
   const [text, setText] = useState(panel.title)
   const [asking, setAsking] = useState(false)
 
@@ -34,15 +38,20 @@ export function PanelEditor({ panel, onRename, onLevel, onHide, onDelete }: Prop
         Picked up · {panel.title}
       </h2>
       <div className="flex flex-wrap items-center gap-9">
-        <form className="flex flex-wrap items-center gap-9" onSubmit={rename}>
-          <TextField label="Title" value={text} onChange={(event) => setText(event.target.value)} />
-          <Button type="submit">Rename</Button>
-        </form>
+        <Select label="Move to tab" value={panel.tab} onChange={(event) => onTab(event.target.value as Tab)}>
+          <TabOptions tabs={tabs} />
+        </Select>
         {panel.own ? (
           <Button onClick={() => setAsking(true)}>Delete</Button>
         ) : (
           <Button onClick={onHide}>Hide</Button>
         )}
+      </div>
+      <div className="mt-14 flex flex-wrap items-center gap-9">
+        <form className="flex flex-wrap items-center gap-9" onSubmit={rename}>
+          <TextField label="Title" value={text} onChange={(event) => setText(event.target.value)} />
+          <Button type="submit">Rename</Button>
+        </form>
       </div>
       <div className="mt-14 flex flex-wrap items-center justify-between gap-9">
         Detail
