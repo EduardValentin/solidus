@@ -31,6 +31,7 @@ services:
     command: ["worker"]
     volumes: ["./.raw:/data"]
     environment:
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
       RESEARCH_DATABASE_URL: postgresql://research:research@postgres:5432/research
       RESEARCH_DOCUMENTS_DIR: /data/documents
       RESEARCH_SEC_CACHE_DIR: /data/sec

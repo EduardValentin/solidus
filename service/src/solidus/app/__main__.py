@@ -3,7 +3,15 @@ import signal
 import sys
 import threading
 
-from solidus.app.config import allowed_hosts, api_host, base_path, ConfigError, refuse_a_billed_key
+from solidus.app.config import (
+    agent_runtime,
+    allowed_hosts,
+    api_host,
+    base_path,
+    ConfigError,
+    refuse_a_billed_key,
+    refuse_a_missing_credential,
+)
 from solidus.app.runtime import build_operations, build_worker_lanes, migrate_database
 
 MODES = ("api", "worker", "migrate")
@@ -59,7 +67,9 @@ def _serve_worker() -> int:
     from solidus.interfaces.worker.facade import run_worker
 
     try:
+        agent_runtime()
         refuse_a_billed_key()
+        refuse_a_missing_credential()
         lanes = build_worker_lanes()
     except (ConfigError, ValueError) as error:
         return _refuse(error)

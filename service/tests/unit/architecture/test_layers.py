@@ -47,6 +47,7 @@ ALLOWED = {
         "projections.usecases",
     },
     "runs.ports": {"kernel", "runs.ports"},
+    "agent_runtimes.claude_sdk": {"kernel", "runs.ports", "agent_runtimes.claude_sdk"},
     "agent_runtimes.definition_files": {"kernel", "runs.ports", "agent_runtimes.definition_files"},
     "interfaces.wire": {"kernel", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "interfaces.wire"},
     "interfaces.http": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "interfaces.wire", "interfaces.http"},
@@ -119,6 +120,21 @@ def test_only_the_startup_code_reads_the_configuration():
         if module in STARTUP_MODULES
     ]
     assert breaks == []
+
+
+def _sdk_importers() -> list[str]:
+    return [
+        str(path.relative_to(PACKAGE))
+        for path in sorted(PACKAGE.rglob("*.py"))
+        for node in ast.walk(ast.parse(path.read_text()))
+        if any(name.split(".")[0] == "claude_agent_sdk" for name in (
+            [alias.name for alias in node.names] if isinstance(node, ast.Import)
+            else [node.module or ""] if isinstance(node, ast.ImportFrom) else []))
+    ]
+
+
+def test_only_the_claude_adapter_imports_the_sdk():
+    assert _sdk_importers() == ["agent_runtimes/claude_sdk/sdk.py"]
 
 
 def _raw_table_users() -> list[str]:
