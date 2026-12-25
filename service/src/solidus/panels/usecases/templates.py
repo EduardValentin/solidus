@@ -47,7 +47,7 @@ def show_template(store: PanelStore, loaded: Collection[str], template_id: int) 
 
 def create_template(store: PanelStore, name: object, copy_of: int | None) -> tuple[LayoutTemplate, bool]:
     """The template of that name, and whether this call created it."""
-    trimmed = _trimmed(name)
+    trimmed = trimmed_name(name)
     reasons = [] if trimmed else [NAME_REASON]
     if trimmed and (existing := store.template_named(trimmed)) is not None:
         return existing, False
@@ -78,8 +78,8 @@ def update_template(store: PanelStore, template_id: int, *, name: object, is_def
     reasons += refused
     if reasons:
         raise PanelRefused(reasons)
-    if name is not None and _trimmed(name) != template.name:
-        store.rename_template(template_id, _trimmed(name))
+    if name is not None and trimmed_name(name) != template.name:
+        store.rename_template(template_id, trimmed_name(name))
     if is_default and not template.is_default:
         store.make_default(template_id)
     for each in changed:
@@ -124,7 +124,7 @@ def _companies_on(store: PanelStore, template: LayoutTemplate, loaded: Collectio
 
 
 def _rename_reasons(store: PanelStore, template: LayoutTemplate, name: object) -> list[str]:
-    trimmed = _trimmed(name)
+    trimmed = trimmed_name(name)
     if trimmed == template.name:
         return []
     if template.name == STANDARD_TEMPLATE:
@@ -132,8 +132,12 @@ def _rename_reasons(store: PanelStore, template: LayoutTemplate, name: object) -
     if trimmed is None:
         return [NAME_REASON]
     if store.template_named(trimmed) is not None:
-        return [f"a layout template named {trimmed} exists; choose another name"]
+        return [name_taken_reason(trimmed)]
     return []
+
+
+def name_taken_reason(name: str) -> str:
+    return f"a layout template named {name} exists; choose another name"
 
 
 def _in_order(store: PanelStore, template_id: int) -> list[StoredPanel]:
@@ -150,7 +154,7 @@ def _descriptions(panels: list[StoredPanel]) -> tuple[list[PanelDescription], li
     return described, reasons
 
 
-def _trimmed(name: object) -> str | None:
+def trimmed_name(name: object) -> str | None:
     """The name without the spaces around it, or nothing when it is no name."""
     trimmed = name.strip() if isinstance(name, str) else ""
     return trimmed if 1 <= len(trimmed) <= LONGEST_NAME else None

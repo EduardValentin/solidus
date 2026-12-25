@@ -76,8 +76,8 @@ def described_template_panel(payload: Mapping[str, object]) -> PanelDescription:
     shared_reasons = [
         f"series {series.key}: a template panel may name a line item, a metric or every member of a breakdown "
         f"such as segments/*, and {figure.source} {figure.name} is none of these"
-        for series, figure in _named_figures(panel)
-        if not _every_company_may_have(figure)
+        for series, figure in named_figures(panel)
+        if not every_company_may_have(figure)
     ]
     return _accepted(panel, [*reader.reasons, *shared_reasons, *_unit_reasons(panel, {})])
 
@@ -86,7 +86,7 @@ def described_company_panel(payload: Mapping[str, object], company: str,
                             sources: Sequence[FigureSource]) -> PanelDescription:
     reader = _PayloadReader()
     panel = reader.panel(payload)
-    named = list(_named_figures(panel))
+    named = list(named_figures(panel))
     stored = addresses(sources, company) if named else []
     held = {(each.address.source, each.address.name, each.address.period_type) for each in stored}
     unknown_reasons = [
@@ -104,14 +104,14 @@ def _accepted(panel: PanelDescription, reasons: Sequence[str]) -> PanelDescripti
     return panel
 
 
-def _named_figures(panel: PanelDescription) -> Iterator[tuple[SeriesSpec, FigureName]]:
+def named_figures(panel: PanelDescription) -> Iterator[tuple[SeriesSpec, FigureName]]:
     for series in panel.series:
         if series.figure is not None:
             yield series, series.figure
         yield from ((series, figure) for figure in series.inputs.values())
 
 
-def _every_company_may_have(figure: FigureName) -> bool:
+def every_company_may_have(figure: FigureName) -> bool:
     match figure.source:
         case "line_item":
             return figure.name in REGISTRY

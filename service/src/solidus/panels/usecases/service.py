@@ -10,6 +10,7 @@ from solidus.panels.usecases.arranging import arrange
 from solidus.panels.usecases.layouts import laid_out, panel_answer
 from solidus.panels.usecases.panel_data import panel_data, TableData
 from solidus.panels.usecases.panel_rules import GRID_COLUMNS, with_default_level
+from solidus.panels.usecases.save_as_template import save_as_template
 from solidus.panels.usecases.templates import (
     choose_template,
     create_template,
@@ -109,6 +110,11 @@ class PanelService:
         company = self._loaded(ticker)
         choose_template(self._panels, company, template_id)
         return self.company_layout(ticker=company, limit=MOST_PANELS, offset=0)
+
+    def save_layout_as_template(self, *, ticker: str, name: str) -> dict:
+        saved = save_as_template(self._panels, self._loaded(ticker), name)
+        return (self.layout_template(template_id=saved.template.id)
+                | {"not_copied": [asdict(each) for each in saved.not_copied]})
 
     @contextmanager
     def _reading(self, ticker: str) -> Iterator[tuple[str, StoreReader]]:
