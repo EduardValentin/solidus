@@ -419,7 +419,7 @@ class TestRevenue:
         revenue = world.service.list_companies()[0]["revenue"]
 
         assert revenue == {"years": [{"fiscal_year": year, "value": year * 1.0} for year in range(2021, 2026)],
-                           "growth_pct": 0.2, "last_known": None}
+                           "growth_pct": 0.2, "compared_with": 2024, "last_known": None}
         assert world.service.open_company(ticker="MINI")["revenue"] == revenue
 
     def test_the_years_run_to_the_latest_one_and_name_the_last_revenue_known(self, world):
@@ -430,7 +430,8 @@ class TestRevenue:
 
         assert revenue == {"years": [{"fiscal_year": 2022, "value": 1.0}, {"fiscal_year": 2023, "value": None},
                                      {"fiscal_year": 2024, "value": 3.0}, {"fiscal_year": 2025, "value": None}],
-                           "last_known": {"fiscal_year": 2024, "value": 3.0}, "growth_pct": None}
+                           "last_known": {"fiscal_year": 2024, "value": 3.0}, "growth_pct": None,
+                           "compared_with": None}
 
     def test_a_company_without_revenue_has_none(self, world):
         world.store_loaded(MINI)

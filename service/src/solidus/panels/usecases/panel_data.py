@@ -16,7 +16,13 @@ from solidus.kernel.facade import (
     short_label,
 )
 from solidus.panels.ports.facade import FigureName, PanelDescription, PanelRefused, SeriesSpec, StoredPanel
-from solidus.panels.usecases.headline import breakdown_summary, headline_of, leads, table_headline
+from solidus.panels.usecases.headline import (
+    breakdown_summary,
+    compared_with,
+    headline_of,
+    leads,
+    table_headline,
+)
 from solidus.panels.usecases.panel_rules import (
     BUILT_TABLE,
     EVERY_MEMBER,
@@ -229,7 +235,8 @@ def _headline(panel: PanelDescription, every: Sequence[_DrawnSeries], figures: _
     lead = next(each for each in every if leads(panel.type, each.spec))
     return headline_of(lead.label, unit_after(lead.spec.transform, lead.unit),
                        {period: point.value for period, point in lead.points.items()},
-                       company_latest=_latest_period(reader, company, figures.period_of(lead.spec)))
+                       company_latest=_latest_period(reader, company, figures.period_of(lead.spec)),
+                       earlier=compared_with(lead.spec))
 
 
 def _with_values(series: _DrawnSeries, periods: Sequence[Period], values: Sequence[float | None]) -> _DrawnSeries:

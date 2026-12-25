@@ -23,6 +23,7 @@ class RevenueYear(BaseModel):
 class Revenue(BaseModel):
     years: list[RevenueYear]
     last_known: RevenueYear | None
+    compared_with: int | None
     growth_pct: float | None
 
 

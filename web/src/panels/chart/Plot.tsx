@@ -20,6 +20,7 @@ import { Hatches, hatched } from './Hatches.tsx'
 import { dashOf } from './marks.ts'
 import { MarkLabels } from './MarkLabels.tsx'
 import { labelStep } from './placeLabels.ts'
+import { sliverScale } from './sliverScale.ts'
 
 type Period = PanelData['periods'][number]
 type Props = { periods: Period[]; drawn: Drawn[]; stacked?: boolean }
@@ -63,8 +64,8 @@ export function PlotContents({ periods, drawn, stacked = false }: Props) {
         height={26}
         tick={<PeriodTick periods={periods} />}
       />
-      {valueAxis('left', drawn)}
-      {right.length > 0 && valueAxis('right', drawn)}
+      {valueAxis('left', drawn, stacked)}
+      {right.length > 0 && valueAxis('right', drawn, stacked)}
       {signed && <ReferenceLine yAxisId="left" y={0} stroke="var(--color-axis)" />}
       {drawn
         .filter((each) => each.shape === 'bar')
@@ -99,13 +100,14 @@ export function PlotContents({ periods, drawn, stacked = false }: Props) {
   )
 }
 
-function valueAxis(side: Side, drawn: Drawn[]) {
+function valueAxis(side: Side, drawn: Drawn[], stacked: boolean) {
   const own = drawn.filter((each) => each.side === side)
   const unit = own[0]?.unit ?? ''
   const values = own.flatMap((each) => each.values.filter((value) => value !== null))
   const bars = own.some((each) => each.shape === 'bar')
   const lowest = Math.min(...values) < 0 ? 'auto' : 0
   const highest = Math.max(...values) > 0 ? 'auto' : 0
+  const sliver = bars ? sliverScale(own, stacked) : null
   const color = side === 'right' && own.length === 1 ? own[0].mark.latest : 'var(--color-axis)'
 
   return (
@@ -114,7 +116,8 @@ function valueAxis(side: Side, drawn: Drawn[]) {
       yAxisId={side}
       orientation={side}
       width={AXIS_WIDTH}
-      domain={bars ? [lowest, highest] : ['auto', 'auto']}
+      domain={sliver?.domain ?? (bars ? [lowest, highest] : ['auto', 'auto'])}
+      ticks={sliver?.ticks}
       allowDecimals={unit !== 'percent'}
       axisLine={false}
       tickLine={false}

@@ -156,6 +156,7 @@ class Member(BaseModel):
     label: str
     text: str
     growth_pct: float | None
+    compared_with: str | None
 
 
 class PanelDataAnswer(BaseModel):

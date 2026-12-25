@@ -28,7 +28,7 @@ const NIKE: Schemas['CompanyEntry'] = {
   warning: null,
   jobs: [],
   attention: [],
-  revenue: { years: [{ fiscal_year: 2026, value: 46_400_000_000 }], growth_pct: 0.2 },
+  revenue: { years: [{ fiscal_year: 2026, value: 46_400_000_000 }], growth_pct: 0.2, compared_with: 2025, last_known: null },
 }
 
 async function answerFromTheMocks(page: Page, origin: string) {

@@ -47,9 +47,9 @@ describe('Bar', () => {
 
   it('shows the members beside a stacked breakdown', () => {
     const members = [
-      { label: 'Wholesale', text: '28,058', growth_pct: 4.9 },
-      { label: 'Direct', text: '18,197', growth_pct: -6.6 },
-      { label: 'Other', text: '143', growth_pct: null },
+      { label: 'Wholesale', text: '28,058', growth_pct: 4.9, compared_with: 'FY2025' },
+      { label: 'Direct', text: '18,197', growth_pct: -6.6, compared_with: 'FY2025' },
+      { label: 'Other', text: '143', growth_pct: null, compared_with: null },
     ]
     const table = {
       name: 'revenue_by_channel',
@@ -62,6 +62,7 @@ describe('Bar', () => {
     const { rerender } = render(<Bar data={breakdown} level="trend" stacked />)
 
     expect(screen.getByRole('columnheader', { name: 'FY2026 (USD millions)' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'vs FY2025' })).toBeInTheDocument()
     expect(screen.getByRole('row', { name: 'Wholesale 28,058 +4.9%' })).toBeInTheDocument()
     expect(screen.getByRole('row', { name: 'Direct 18,197 −6.6%' })).toBeInTheDocument()
     expect(screen.getByRole('row', { name: 'Other 143 —' })).toBeInTheDocument()

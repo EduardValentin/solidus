@@ -182,6 +182,27 @@ def test_a_change_across_or_below_zero_has_no_percentage(storage, value, previou
     assert (headline["previous"], headline["change_pct"]) == (previous, None)
 
 
+@pytest.mark.parametrize(("source", "name", "previous_period", "previous"), [
+    ("line_item", "revenue", "FY2025 Q2", 1.0),
+    ("line_item", "cash", "FY2026 Q1", 2.0),
+])
+def test_a_quarterly_flow_is_compared_a_year_back_and_a_balance_one_quarter_back(
+        storage, source, name, previous_period, previous):
+    store(storage, quarterly(name, {(2025, 2): 1.0, (2026, 1): 2.0, (2026, 2): 3.0}))
+
+    headline = data_of(storage, panel("figure", series(name, source=source)), period_type="Q")["headline"]
+
+    assert (headline["previous_period"], headline["previous"]) == (previous_period, previous)
+
+
+def test_the_first_quarter_of_a_balance_is_compared_with_the_year_before_it(storage):
+    store(storage, quarterly("cash", {(2025, 4): 1.0, (2026, 1): 2.0}))
+
+    headline = data_of(storage, panel("figure", series("cash")), period_type="Q")["headline"]
+
+    assert headline["previous_period"] == "FY2025 Q4"
+
+
 @pytest.mark.parametrize("earlier", [{}, {2025: None}, {2024: 90.0}])
 def test_a_value_with_none_a_year_earlier_has_no_change(storage, earlier):
     store(storage, annual("revenue", earlier | {2026: 100.0}))

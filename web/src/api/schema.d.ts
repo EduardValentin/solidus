@@ -608,7 +608,7 @@ export interface paths {
         /**
          * Computes one panel's data for a company from stored figures.
          * @description Computes one panel's data for a company from stored figures.
-         *     Use it to read what a panel shows. Returns periods, series with points (missing ones say why), the headline with its change over a year, a breakdown's members, a built table, and why nothing is available.
+         *     Use it to read what a panel shows. Returns periods, series with points (missing ones say why), the headline of the company's latest period (with no value there, the last one known) with its change over a year, a breakdown's members, a built table, and why nothing is available.
          */
         get: operations["panel_data_api_companies__ticker__panels__id__data_get"];
         put?: never;
@@ -1639,7 +1639,8 @@ export interface components {
             /** Period */
             period: string;
             /** Value */
-            value: number;
+            value: number | null;
+            last_known: components["schemas"]["LastKnown"] | null;
             /** Previous Period */
             previous_period: string | null;
             /** Previous */
@@ -1818,6 +1819,13 @@ export interface components {
             /** Not Read */
             not_read: components["schemas"]["UnreadKpi"][];
         };
+        /** LastKnown */
+        LastKnown: {
+            /** Period */
+            period: string;
+            /** Value */
+            value: number;
+        };
         /** LatestKpiValue */
         LatestKpiValue: {
             /** Period */
@@ -1850,6 +1858,8 @@ export interface components {
         LineItemGap: {
             /** Line Item */
             line_item: string;
+            /** Label */
+            label: string;
             /** Problem */
             problem: string;
             /** Fiscal Years */
@@ -1967,6 +1977,8 @@ export interface components {
             text: string;
             /** Growth Pct */
             growth_pct: number | null;
+            /** Compared With */
+            compared_with: string | null;
         };
         /** MessageSend */
         MessageSend: {
@@ -2418,6 +2430,9 @@ export interface components {
         Revenue: {
             /** Years */
             years: components["schemas"]["RevenueYear"][];
+            last_known: components["schemas"]["RevenueYear"] | null;
+            /** Compared With */
+            compared_with: number | null;
             /** Growth Pct */
             growth_pct: number | null;
         };

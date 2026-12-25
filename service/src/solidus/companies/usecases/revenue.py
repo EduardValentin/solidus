@@ -14,10 +14,11 @@ def recent_revenue(values: Sequence[LineItemValue], metrics: Sequence[MetricValu
     latest = max(each.fiscal_year for each in values if each.period_type == "FY")
     known = max(with_amount)
     first = max(min(stored), latest - SHOWN_YEARS + 1)
+    growth = next((each.value for each in metrics
+                   if (each.metric, each.period_type, each.fiscal_year) == ("revenue_growth_pct", "FY", latest)), None)
     return {
         "years": [{"fiscal_year": year, "value": stored.get(year)} for year in range(first, latest + 1)],
         "last_known": None if known == latest else {"fiscal_year": known, "value": stored[known]},
-        "growth_pct": next((each.value for each in metrics
-                            if (each.metric, each.period_type, each.fiscal_year)
-                            == ("revenue_growth_pct", "FY", latest)), None),
+        "growth_pct": growth,
+        "compared_with": None if growth is None else latest - 1,
     }
