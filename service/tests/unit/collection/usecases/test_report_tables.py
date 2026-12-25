@@ -8,7 +8,7 @@ from solidus.reports.tables.presented import statement_as_presented
 from solidus.kernel.records import Breakdown, BreakdownMember
 from solidus.collection.usecases.collect_company import collect_company
 from solidus.collection.usecases.read import read_data
-from solidus.collection.usecases.report_tables import read_table, report_data
+from solidus.collection.usecases.report_tables import read_table, report_data, table_data_of
 from solidus.collection.usecases.derivation import save_breakdown
 
 REVENUE_BY_TABLES = {name for name in TABLE_NAMES if name.startswith("revenue_by_")}
@@ -30,6 +30,15 @@ def test_a_quarter_table_takes_its_quarter_from_the_spec(collected_mini):
     answer = read_table(collected_mini, company="MINI", table=f"quarter_results FY{year}Q{number}")
 
     assert answer["markdown"].startswith(f"**FY{year} Q{number} results (")
+
+
+def test_a_table_is_read_as_data(collected_mini):
+    answer = table_data_of(collected_mini, "mini", "income_statement")
+
+    assert answer["name"] == "income_statement"
+    assert answer["rows"][0]["figure"] == {"source": "line_item", "name": "revenue"}
+    markdown = read_table(collected_mini, company="MINI", table="income_statement")["markdown"]
+    assert _row(markdown, "Revenue") == [cell["text"] for cell in answer["rows"][0]["cells"]]
 
 
 def _row(markdown: str, label: str) -> list[str]:
@@ -99,6 +108,7 @@ def test_a_stored_breakdown_that_adds_up_in_no_year_is_refused_with_the_check_to
     with closing(collected_mini.store()) as store:
         save_breakdown(store, "MINI", Breakdown("segments", "revenue", (BreakdownMember("Widgets", ("mini:Nothing",)),),
                                               None, None))
+    collect_company(collected_mini, ticker="MINI")
 
     with pytest.raises(ValueError, match=(
             "^the segments breakdown is stored but does not add up in any year; read the checks table$")):

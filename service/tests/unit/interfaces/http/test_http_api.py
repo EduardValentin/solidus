@@ -30,8 +30,10 @@ from solidus.collection.ports.operations import DEFAULT_ROWS
 from solidus.collection.ports.errors import DatabaseBusy, UnknownTable
 from solidus.collection.ports.sources import SecUnavailable, WebPage
 from solidus.companies.ports.facade import LoadRefused, NotFound
+from solidus.explanations.ports.facade import DEFAULT_ENTRIES
 from solidus.figure_addresses.ports.facade import UnknownFigure
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
+from solidus.research_items.ports.facade import ItemRefused
 from solidus.kernel.facade import BreakdownFigure, Company, LineItemValue, ProjectionRefused
 from solidus.projections.ports.facade import NoProjection
 
@@ -49,6 +51,7 @@ ROUTES = {
     ("get", "/api/companies/{ticker}/statements/{statement}/{fiscal_year}/as-filed"),
     ("post", "/api/companies/{ticker}/mappings"),
     ("post", "/api/companies/{ticker}/not-reported"),
+    ("post", "/api/companies/{ticker}/no-breakdown"),
     ("post", "/api/companies/{ticker}/text-figures"),
     ("get", "/api/tables/{table}"),
     ("post", "/api/companies/{ticker}/breakdowns"),
@@ -66,6 +69,18 @@ ROUTES = {
     ("get", "/api/jobs/{id}"),
     ("get", "/api/companies/{ticker}/figures"),
     ("post", "/api/figures/resolve"),
+    ("get", "/api/companies/{ticker}/figures/explain"),
+    ("get", "/api/explanations"),
+    ("get", "/api/companies/{ticker}/layout"),
+    ("get", "/api/companies/{ticker}/panels/{id}/data"),
+    ("post", "/api/companies/{ticker}/panels"),
+    ("put", "/api/companies/{ticker}/panels/{id}"),
+    ("delete", "/api/companies/{ticker}/panels/{id}"),
+    ("put", "/api/companies/{ticker}/sections"),
+    ("put", "/api/companies/{ticker}/judgments"),
+    ("post", "/api/companies/{ticker}/judgments/confirm"),
+    ("get", "/api/companies/{ticker}/research"),
+    ("get", "/api/companies/{ticker}/research/item"),
     ("put", "/api/companies/{ticker}/projection"),
     ("put", "/api/companies/{ticker}/projection/cases/{case}/values"),
     ("post", "/api/companies/{ticker}/projection/settle"),
@@ -210,6 +225,9 @@ def test_an_integer_column_filter_from_the_query_string_matches(collected_client
 
 def test_collect_company_matches_the_mcp_tool(context_mini, client):
     over_http = client.post(f"{COMPANY}/collect").json()
+    assert over_http["chosen_breakdowns"] == ["segments"]
+    with closing(context_mini.store()) as store:
+        store.replace_breakdowns("MINI", "segments", [])
     assert over_http == mcp_call(context_mini, "collect_company", {"ticker": "MINI"})
 
 
@@ -239,6 +257,14 @@ def test_declare_not_reported_is_listed_described_and_answers_like_the_use_case(
     accepted = collected_client.post(f"{COMPANY}/not-reported", json={
         "line_item": "research_development", "fiscal_year_from": 2025})
     assert accepted.json() == {"accepted": True, "reasons": [], "fiscal_years": [2025]}
+
+
+def test_a_refused_no_breakdown_declaration_lists_every_reason(collected_mini, collected_client):
+    refused = collected_client.post(f"{COMPANY}/no-breakdown", json={"name": "segments"})
+
+    assert refused.status_code == 200
+    assert refused.json() == mcp_call(collected_mini, "declare_no_breakdown", {"ticker": "MINI", "name": "segments"})
+    assert (refused.json()["accepted"], len(refused.json()["reasons"])) == (False, 2)
 
 
 def test_table_read_matches_the_mcp_tool(collected_mini, collected_client):
@@ -339,10 +365,13 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
     for path, operations in document["paths"].items():
         for method, operation in operations.items():
             assert operation.get("summary", "").strip(), f"{method} {path}"
-    bodies = [operation["requestBody"]["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]
-              for operations in document["paths"].values() for operation in operations.values()
-              if "requestBody" in operation]
-    assert len(bodies) == 10
+    requests = [operation["requestBody"] for operations in document["paths"].values()
+                for operation in operations.values() if "requestBody" in operation]
+    schemas = [request["content"]["application/json"]["schema"] for request in requests]
+    bodies = [schema["$ref"].rsplit("/", 1)[1] for schema in schemas if "$ref" in schema]
+    assert len(bodies) == 14
+    plain_objects = [schema for schema in schemas if "$ref" not in schema]
+    assert len(plain_objects) == 2 and all(schema["description"].strip() for schema in plain_objects)
     for body in bodies:
         for field, schema in document["components"]["schemas"][body]["properties"].items():
             assert schema.get("description", "").strip(), f"{body}.{field}"
@@ -360,16 +389,24 @@ def run_mode_and_report_loaded(mode, module):
     return finished.stdout.strip()
 
 
-def test_api_mode_does_not_load_the_mcp_sdk():
-    assert run_mode_and_report_loaded("api", "mcp") == "2 False"
+def test_api_mode_loads_the_tool_package():
+    assert run_mode_and_report_loaded("api", "solidus.interfaces.mcp") == "2 True"
 
 
 def test_api_mode_loads_fastapi():
     assert run_mode_and_report_loaded("api", "fastapi") == "2 True"
 
 
-def test_mcp_mode_does_not_load_fastapi():
-    assert run_mode_and_report_loaded("mcp", "fastapi") == "2 False"
+def test_api_mode_serves_the_tools(monkeypatch):
+    served_apps = []
+    monkeypatch.setattr("solidus.app.__main__.build_operations", operations_with)
+    monkeypatch.setattr("uvicorn.run", lambda app, **options: served_apps.append(app))
+    assert main(["api"]) == 0
+    [app] = served_apps
+    with TestClient(app, base_url="http://localhost") as served:
+        response = served.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+                               headers={"Accept": "application/json, text/event-stream"})
+    assert response.status_code == 200 and response.json()["result"]["tools"]
 
 
 def test_api_mode_refuses_to_start_without_a_real_user_agent(monkeypatch, capsys):
@@ -536,6 +573,9 @@ STUB_FIGURE = {"name": "revenue", "period": "FY2025", "number_as_written": "1,00
                "unit": "USD", "document": DOCUMENT, "passage": PASSAGE}
 STUB_RESOLVE = {"company": "MINI", "source": "breakdown", "name": "segments/Europe, Middle East and Africa",
                 "period_type": "FY"}
+STUB_SECTION = {"key": "business", "body": "Sells shoes."}
+STUB_JUDGMENT = {"target": "panel:7", "level": "fine", "text": "Steady.",
+                 "sources": [{"kind": "table", "ref": "balance_sheet", "note": ""}]}
 STUB_NODES = [{"name": "revenue", "label": "Revenue", "unit": "USD"}]
 STUB_ENTRIES = [{"node": "revenue", "fiscal_year": 2027, "value": 1.0}]
 STUB_ROUTES = [
@@ -551,6 +591,8 @@ STUB_ROUTES = [
     ("post", f"{COMPANY}/not-reported", {"json": {"line_item": "revenue", "fiscal_year_to": 2022}},
      "declare_not_reported", {**STUB_COMPANY, "line_item": "revenue", "fiscal_year_from": None,
                               "fiscal_year_to": 2022}),
+    ("post", f"{COMPANY}/no-breakdown", {"json": {"name": "channels"}}, "declare_no_breakdown",
+     {**STUB_COMPANY, "name": "channels"}),
     ("post", f"{COMPANY}/text-figures", {"json": STUB_FIGURE}, "record_text_figure",
      {**STUB_COMPANY, **STUB_FIGURE, "scale_passage": None}),
     ("get", "/api/tables/income_statement",
@@ -585,6 +627,20 @@ STUB_ROUTES = [
     ("get", "/api/jobs/7", {}, "job", {"job_id": 7}),
     ("get", f"{COMPANY}/figures", {}, "list_figures", STUB_COMPANY),
     ("post", "/api/figures/resolve", {"json": STUB_RESOLVE}, "resolve_figure", STUB_RESOLVE),
+    ("get", f"{COMPANY}/figures/explain", {"params": {"source": "metric", "name": "roic_pct"}}, "explain_figure",
+     {**STUB_COMPANY, "source": "metric", "name": "roic_pct", "period_type": "FY"}),
+    ("get", "/api/explanations", {"params": {"kind": "status"}}, "list_explanations",
+     {"kind": "status", "limit": DEFAULT_ENTRIES, "offset": 0}),
+    ("put", f"{COMPANY}/sections", {"json": STUB_SECTION}, "save_section", {"company": "MINI", **STUB_SECTION}),
+    ("put", f"{COMPANY}/judgments", {"json": STUB_JUDGMENT}, "save_judgment", {"company": "MINI", **STUB_JUDGMENT}),
+    ("post", f"{COMPANY}/judgments/confirm", {"json": {"target": "panel:7"}}, "confirm_judgment",
+     {"company": "MINI", "target": "panel:7"}),
+    ("get", f"{COMPANY}/research", {}, "read_research",
+     {"company": "MINI", "include_text": False, "limit": 50, "offset": 0}),
+    ("get", f"{COMPANY}/research", {"params": {"include_text": True, "limit": 3, "offset": 2}}, "read_research",
+     {"company": "MINI", "include_text": True, "limit": 3, "offset": 2}),
+    ("get", f"{COMPANY}/research/item", {"params": {"item": "section:business"}}, "read_research_item",
+     {"company": "MINI", "item": "section:business"}),
     ("put", f"{COMPANY}/projection", {"json": {"nodes": STUB_NODES}}, "save_projection_tree",
      {"company": "MINI", "nodes": STUB_NODES, "base_fiscal_year": None, "values": None}),
     ("put", f"{COMPANY}/projection/cases/base/values", {"json": {"values": STUB_ENTRIES}}, "set_projection_values",
@@ -600,7 +656,8 @@ def operations():
 @pytest.fixture
 def stub_client(operations):
     return TestClient(build_app(operations_with(collection=operations, companies=operations, figures=operations,
-                                              projections=operations),
+                                                explanations=operations, research=operations,
+                                                projections=operations),
                                 allowed_hosts=TEST_HOSTS))
 
 
@@ -629,6 +686,8 @@ def test_the_answer_of_an_operation_is_the_response_body(stub_client):
     (UnknownFigure("ZZZZ is not loaded"), 404, {"error": "ZZZZ is not loaded"}),
     (LoadRefused("TSM files no US GAAP annual report"), 422, {"error": "TSM files no US GAAP annual report"}),
     (SecUnavailable(503, "https://data.sec.gov/x"), 503, {"error": str(SecUnavailable(503, "https://data.sec.gov/x"))}),
+    (ItemRefused(["a is wrong", "b is wrong"]), 422,
+     {"error": "a is wrong; b is wrong", "reasons": ["a is wrong", "b is wrong"]}),
     (RuntimeError("disk on fire"), 500, {"error": "internal error: RuntimeError: disk on fire"}),
     (NoProjection("MINI has no projection"), 404, {"error": "MINI has no projection"}),
     (ProjectionRefused(["one", "two"]), 422, {"error": "one; two", "reasons": ["one", "two"]}),

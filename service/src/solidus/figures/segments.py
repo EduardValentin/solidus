@@ -7,6 +7,7 @@ SEGMENT_AXES = (
     "srt:StatementGeographicalAxis",
     "srt:ProductOrServiceAxis",
     "srt:MajorCustomersAxis",
+    "us-gaap:ContractWithCustomerSalesChannelAxis",
 )
 MEMBER_SUFFIX = " [Member]"
 

@@ -21,6 +21,8 @@ class CollectionOperations(Protocol):
         fiscal_year_from: int | None, fiscal_year_to: int | None,
     ) -> dict: ...
 
+    def declare_no_breakdown(self, *, ticker: str, name: str) -> dict: ...
+
     def record_text_figure(
         self, *, ticker: str, name: str, period: str, number_as_written: str, scale: str,
         unit: str, document: str, passage: str, scale_passage: str | None,

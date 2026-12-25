@@ -21,7 +21,7 @@ from solidus.kernel.facade import (
 INSTRUCTIONS = (
     "Collects US-listed companies' SEC filings, prices and documents into one database that holds every company. "
     "The collecting tools return a receipt, never the data; read the data back with read_data. "
-    "Calls run one at a time within one running service."
+    "Calls for different companies run side by side; one writing call at a time holds a company."
 )
 
 TABLE_CONTENTS = (
@@ -35,6 +35,7 @@ TABLE_CONTENTS = (
     "filed_statement: statements as the company presented them",
     "mappings: saved sources for line items",
     "declarations: line items declared not reported with declare_not_reported, with the fiscal years each covers",
+    "no_breakdown_declarations: breakdown names declared with declare_no_breakdown as not reported",
     "breakdowns: saved breakdowns of revenue by segment, region, product or channel, with their members and the "
     "fiscal years each covers",
     "breakdown_figures: each breakdown member's amount, share of the total and growth against the prior year, "
@@ -59,6 +60,8 @@ COLLECT_COMPANY = (
     "Collects a company's reported financial statements from the SEC for its most recent fiscal years and stores "
     "them in the database.\n"
     "Only companies that file annual reports on form 10-K with the SEC can be collected.\n"
+    "It also saves each revenue breakdown that one axis of the filed rows settles by adding up to revenue, and "
+    "names them in chosen_breakdowns.\n"
     "Returns a receipt with the company, the periods found, each line item's status, the failed checks and the "
     "sources used, or a status of failed with the reason."
 )
@@ -103,6 +106,12 @@ DECLARE_NOT_REPORTED = (
     "Returns whether it was accepted and the fiscal years now not reported. A refused declaration stores nothing "
     "and returns the reasons."
 )
+DECLARE_NO_BREAKDOWN = (
+    "Declares that a company reports no revenue breakdown of one kind (segments, regions, products or channels), "
+    "so open_company stops listing it as a gap.\n"
+    "Use it only when the latest annual report has no rows for that kind or none of them add up to revenue.\n"
+    "Returns whether it was accepted, or every reason it was refused."
+)
 RECORD_TEXT_FIGURE = (
     "Records a figure quoted from a saved document, such as guidance in a press release, after checking that the "
     "passage, the number and its scale appear in the document.\n"
@@ -115,6 +124,8 @@ RECORD_TEXT_FIGURE = (
 PROPOSE_BREAKDOWN = (
     "Tests a proposed breakdown of a company's revenue by segment, region, product or sales channel and, if it "
     "adds up, saves it and recomputes the company's figures.\n"
+    "A collection saves a breakdown by itself when one axis adds up; propose one only for a name open_company "
+    "still lists as a gap, or to replace one.\n"
     "A breakdown says which rows of the segments table make up one table. Read the segments rows of the latest "
     "annual report with read_data first: the segments table also holds quarterly reports' rows, so narrow it to "
     "the accession of the latest 10-K in the filings table. Each row's dimensions is a list of entries of the form "
@@ -247,6 +258,7 @@ QUERY_FILTERS = (
 )
 LIMIT = f"The most rows to return, from 1 to {MAXIMUM_ROWS}; larger values return {MAXIMUM_ROWS}."
 OFFSET = "How many matching rows to skip before the first one returned."
+DECLARED_BREAKDOWN_NAME = f"Which breakdown the company does not report: one of {', '.join(BREAKDOWN_NAMES)}."
 BREAKDOWN_NAME = (
     f"Which breakdown: one of {', '.join(BREAKDOWN_NAMES)}. Each fills its own table: segments fills "
     "revenue_by_segment, regions revenue_by_region, products revenue_by_product and channels revenue_by_channel."
@@ -374,6 +386,84 @@ FIGURE_NAME = (
     "segments/North America. A projection figure is written <case>/<figure>, such as base/revenue.")
 FIGURE_PERIOD_TYPE = (
     "The kind of period the figure covers: FY for a fiscal year, Q for a quarter, TTM for the trailing twelve months.")
+EXPLAIN_FIGURE = (
+    "Explains one figure of a company: what it means, how it was worked out, and where its latest value sits in the "
+    "company's history and among its peers.\n"
+    "Returns its label, unit and stored explanation, a metric's worked formula, the history and each linked peer's "
+    "value.")
+LIST_EXPLANATIONS = (
+    "Lists the stored explanations of one kind, such as panel types or statuses.\n"
+    "Returns each entry's key, label and texts, and how many more there are after this part.")
+EXPLANATION_KIND = "One of line_item, metric, breakdown, source, panel_type, judgment_level or status."
+EXPLANATION_LIMIT = "How many entries to return, from 1 to 200."
+EXPLANATION_OFFSET = "How many entries to skip."
+COMPANY_LAYOUT = (
+    "Shows a company's page: its layout template and every panel on it, in place.\n"
+    "Use it to find panel ids or see what a page holds. Returns template, grid, panels (broken ones say why), "
+    "hidden panels and how many more follow.")
+PANEL_DATA = (
+    "Computes one panel's data for a company from stored figures.\n"
+    "Use it to read what a panel shows. Returns periods, series with points (missing ones say why), a built table, "
+    "and why nothing is available.")
+SAVE_PANEL = (
+    "Saves a panel on a company's page, replacing the company's panel with the same key.\n"
+    "Use it to add a table or chart. Returns the stored description; a refusal lists every reason and what "
+    "would pass.")
+REPLACE_PANEL = (
+    "Replaces one panel, of a company or of a layout template, by its id.\n"
+    "Use it to change a panel on a page; a template panel changes for every company following it. Owner and key "
+    "stay. Returns the stored description, or every reason for refusing.")
+REMOVE_PANEL = (
+    "Removes one panel by its id.\n"
+    "Use it to take a panel off a page; a template panel goes for every company following it. Returns the id and "
+    "removed true, also when it was already gone.")
+PANEL = (
+    "The panel: key, type (line, bar, bar_line, table, figure, assumption_actual or built_table), title, optional "
+    "position (x, y, w, h), and series, each with a key and a figure (source, name) or a formula with inputs, label "
+    "and unit. A built_table takes table and argument instead of series."
+)
+PANEL_ID = "The panel's id, as company_layout gives it."
+PANEL_PERIOD_TYPE = "FY for fiscal years, Q for quarters or TTM. A series that pins its own period type ignores it."
+PANEL_PERIODS = "The most periods to return, the latest ones, from 1 to 200."
+LAYOUT_LIMIT = "The most panels to return, from 1 to 200."
+LAYOUT_OFFSET = "How many panels to skip before the first one returned."
+SAVE_SECTION = (
+    "Saves one research section of a company, replacing the one under that key, and checks it.\n"
+    "Returns the status, passed or has_findings, and every finding with its rule, line and sentence. A table, a "
+    "heading, too many words or a figure the service does not store is a finding.")
+SAVE_JUDGMENT = (
+    "Saves a judgment on one target of a company, replacing the one there, and checks its text.\n"
+    "Needs at least one source the service can find. The text holds at most 80 words. Returns the status, passed "
+    "or has_findings, and every finding.")
+CONFIRM_JUDGMENT = (
+    "Confirms that a judgment still holds, stamping it with the company's latest period.\n"
+    "Its text, level and sources stay as they were, and confirming again changes nothing. Returns the judgment "
+    "with confirmed_at.")
+READ_RESEARCH = (
+    "Lists every research item of a company, saved or not, with its state and whether it needs renewal.\n"
+    "Returns the latest period, the items in the catalogue's order, at most limit, and more, how many follow. "
+    "include_text adds each item's text, sources, findings and fields.")
+READ_RESEARCH_ITEM = (
+    "Shows one research item with its text, sources, findings and fields.\n"
+    "Name it as read_research does. A catalogue item not yet saved answers as missing.")
+SECTION_KEY = "The section's key, such as business or calls/FY2026Q1; a refused key lists the allowed ones."
+SECTION_BODY = "The section's whole prose, without tables or headings."
+JUDGMENT_TARGET = (
+    "What is judged: statement:<key>, such as statement:balance_sheet, line:<source>:<name>, such as "
+    "line:line_item:revenue, panel:<id> or kpi:<name>."
+)
+JUDGMENT_LEVEL = "The judgment's level: fine, watch or concern."
+JUDGMENT_TEXT = "The judgment in at most 80 words."
+JUDGMENT_SOURCES = "What the judgment rests on, at least one."
+SOURCE_KIND = "figure, document or table."
+SOURCE_REF = (
+    "For a figure <source>:<name>:<period type>, such as line_item:revenue:FY; for a document a saved "
+    "document's path; for a table its name."
+)
+SOURCE_NOTE = "Where in it, such as note 7, long-term debt; may be empty."
+INCLUDE_TEXT = "true to add each item's text, sources, findings and fields."
+RESEARCH_LIMIT = "The most items to return, from 1 to 100."
+RESEARCH_ITEM = "The item, written section:<key> or judgment:<target>."
 SAVE_PROJECTION_TREE = (
     "Stores a company's projection tree, with values for its cases.\n"
     "The tree replaces the stored one and every valued case is recalculated. Returns the projection as "

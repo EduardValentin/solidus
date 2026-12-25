@@ -1,0 +1,32 @@
+from contextlib import closing
+
+import pytest
+
+from port_contracts.research_store import *  # noqa: F401,F403
+from port_contracts.research_store import ALFA, COMPANIES, SECTION
+from postgres.conftest import OneConnection
+from solidus.collection.ports.facade import DatabaseBusy
+from solidus.storage.postgres.connection import PooledConnections
+from solidus.storage.postgres.research_store import PostgresResearchStore
+
+pytestmark = pytest.mark.postgres
+
+
+@pytest.fixture
+def research_store(connection):
+    for ticker in COMPANIES:
+        connection.execute("INSERT INTO company (ticker, cik, name, fiscal_year_end) VALUES (%s, '1', %s, '--05-31')",
+                           (ticker, ticker))
+    return PostgresResearchStore(OneConnection(connection))
+
+
+def test_a_save_while_the_company_is_held_is_refused_as_busy(committing_storage, database_url, monkeypatch):
+    monkeypatch.setattr("solidus.storage.postgres.company_lock.COMPANY_LOCK_TIMEOUT_SECONDS", 0.2)
+    connections = PooledConnections(database_url)
+    try:
+        with closing(committing_storage.open()) as holder, holder.transaction():
+            holder.lock_company(ALFA)
+            with pytest.raises(DatabaseBusy):
+                PostgresResearchStore(connections).save_section(SECTION)
+    finally:
+        connections.close()

@@ -166,6 +166,10 @@ def derive_company(context: ServiceContext, *, ticker: str, extra: Corrections =
     return derive_or_fail(context, ticker_symbol(ticker), Sources(context.now), extra)
 
 
+def with_breakdowns(derived: DerivedCompany, breakdowns: Sequence[Breakdown]) -> DerivedCompany:
+    return _derive(derived.fetched, derived.saved, Corrections(breakdowns=breakdowns))
+
+
 def write_derived(
     context: ServiceContext, derived: DerivedCompany, *, save: Corrections = Corrections(),
     refusal: Refusal | None = None,

@@ -8,6 +8,7 @@ from solidus.figures.annual import (
     UnknownFiscalYear,
 )
 from solidus.figures.annual_values import AnnualValues
+from solidus.figures.breakdown_candidates import breakdown_candidate, BREAKDOWN_AXES
 from solidus.figures.breakdowns import (
     AnnualReportSegments,
     apply_breakdowns,
@@ -39,6 +40,7 @@ from solidus.figures.filed_statements import (
 )
 from solidus.figures.formulas import evaluate, Formula, FormulaError, names, parse
 from solidus.figures.growth import GROWTH_FIGURES, growth_metrics
+from solidus.figures.history_place import place, Place
 from solidus.figures.mapping import resolve
 from solidus.figures.metrics import compute_metrics
 from solidus.figures.not_reported import (
@@ -49,6 +51,7 @@ from solidus.figures.not_reported import (
     with_absences,
     with_unsourced_balance_sheet_lines,
 )
+from solidus.figures.panel_series import index_100, share_of_total, yoy_growth
 from solidus.figures.projection_tree import project_tree, tree_problems
 from solidus.figures.projections import project, read_assumptions, unshowable_figures
 from solidus.figures.quarterly import quarterly_values, trailing_twelve_months
@@ -69,6 +72,8 @@ __all__ = [
     "apply_declarations",
     "assigned_line_item",
     "BalanceYear",
+    "BREAKDOWN_AXES",
+    "breakdown_candidate",
     "breakdown_figures",
     "BREAKDOWN_LINE_ITEMS",
     "build_filed_statements",
@@ -92,6 +97,7 @@ __all__ = [
     "growth_metrics",
     "identity_arithmetic",
     "IdentityArithmetic",
+    "index_100",
     "is_split_restatement",
     "ITEM_AGREEMENT_PREFIX",
     "latest_filed_value",
@@ -100,6 +106,8 @@ __all__ = [
     "names",
     "NOT_REPORTED",
     "parse",
+    "place",
+    "Place",
     "project",
     "project_tree",
     "ProposedSource",
@@ -110,6 +118,7 @@ __all__ = [
     "risk_changes",
     "run_checks",
     "segment_figures",
+    "share_of_total",
     "split_adjusted",
     "trailing_twelve_months",
     "tree_problems",
@@ -118,4 +127,5 @@ __all__ = [
     "unshowable_figures",
     "with_absences",
     "with_unsourced_balance_sheet_lines",
+    "yoy_growth",
 ]

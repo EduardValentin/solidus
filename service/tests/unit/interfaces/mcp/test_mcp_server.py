@@ -1,14 +1,22 @@
 import logging
+import threading
 from contextlib import closing
 from datetime import UTC, date, datetime
 
+import anyio
 import pytest
 from fastapi.testclient import TestClient
 from mcp import Client
 
-from fakes import FakeSecSource, InMemoryJobQueue, InMemoryStorage, RecordingOperations, operations_with
-from solidus.app.__main__ import main
-from solidus.app.config import PLACEHOLDER_USER_AGENT
+from fakes import (
+    FakeSecSource,
+    InMemoryJobQueue,
+    InMemoryProjectionStore,
+    InMemoryResearchStore,
+    InMemoryStorage,
+    RecordingOperations,
+    operations_with,
+)
 from solidus.sources.price.source import YahooPriceSource
 from solidus.sources.sec.fetch.source import HttpSecSource
 from solidus.interfaces.wire.descriptions import INSTRUCTIONS
@@ -16,7 +24,6 @@ from solidus.companies.usecases.facade import CompanyPorts, CompanyService
 from solidus.interfaces.http.app import build_app
 from solidus.interfaces.mcp.server import build_server
 from solidus.sources.sec.parse.facade import SecParser
-from solidus.interfaces.mcp.answers import output_lock
 from solidus.storage.postgres.company_store import PostgresStorage
 from solidus.collection.usecases import prices, read
 from solidus.collection.usecases.service import ContextOperations
@@ -26,9 +33,11 @@ from solidus.collection.ports.operations import DEFAULT_ROWS
 from solidus.collection.ports.errors import DatabaseBusy, UnknownTable
 from solidus.collection.ports.sources import SecUnavailable, WebPage
 from solidus.companies.ports.facade import LoadRefused, NotFound
+from solidus.explanations.ports.facade import DEFAULT_ENTRIES
 from solidus.figure_addresses.ports.facade import UnknownFigure
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
-from solidus.kernel.facade import BreakdownFigure, Company, LineItemValue, ProjectionRefused
+from solidus.research_items.ports.facade import ItemRefused
+from solidus.kernel.facade import BreakdownFigure, Company, LineItemValue, PROJECTION_CASES, ProjectionRefused, REQUIRED_NODES
 from solidus.projections.ports.facade import NoProjection
 from solidus.projections.usecases.facade import ProjectionService
 from solidus.collection.ports.company_store import READABLE_TABLES
@@ -38,10 +47,13 @@ from solidus.app.runtime import build_context, build_operations
 DOCUMENT = "MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
 TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statement_as_filed",
-         "propose_mapping", "declare_not_reported", "record_text_figure", "read_data",
+         "propose_mapping", "declare_not_reported", "declare_no_breakdown", "record_text_figure", "read_data",
          "propose_breakdown", "read_table", "save_web_document", "compute_projections",
          "list_companies", "search_companies", "request_load", "request_refresh", "open_company",
          "set_favourite", "add_peer", "remove_peer", "job", "list_figures", "resolve_figure",
+         "explain_figure", "list_explanations",
+         "company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel",
+         "save_section", "save_judgment", "confirm_judgment", "read_research", "read_research_item",
          "save_projection_tree", "set_projection_values", "settle_projection", "read_projection"}
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
@@ -73,9 +85,9 @@ async def call(server, name, arguments):
 
 
 @pytest.mark.anyio
-async def test_the_server_offers_twenty_seven_tools(mini_context):
+async def test_the_server_offers_forty_tools(mini_context):
     names = await tool_names(build_server(operations_with(collection=ContextOperations(mini_context))))
-    assert names == TOOLS and len(names) == 27
+    assert names == TOOLS and len(names) == 40
 
 
 @pytest.mark.anyio
@@ -137,6 +149,20 @@ async def test_the_new_tools_say_what_they_need_and_what_comes_back(context_mini
     assert "confirms every figure" not in INSTRUCTIONS
     members = tools["propose_breakdown"].input_schema["properties"]["members"]
     assert members["type"] == "array" and set(members["items"]["properties"]) == {"name", "tags"}
+
+
+@pytest.mark.anyio
+async def test_the_collection_tool_says_it_chooses_breakdowns(context_mini):
+    async with Client(build_server(operations_with(collection=ContextOperations(context_mini)))) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+    assert (
+        "It also saves each revenue breakdown that one axis of the filed rows settles by adding up to revenue, "
+        "and names them in chosen_breakdowns."
+    ) in tools["collect_company"].description
+    assert (
+        "A collection saves a breakdown by itself when one axis adds up; propose one only for a name open_company "
+        "still lists as a gap, or to replace one."
+    ) in tools["propose_breakdown"].description
 
 
 @pytest.mark.anyio
@@ -273,18 +299,6 @@ async def test_read_data_returns_at_most_a_thousand_rows(context_mini, monkeypat
 
 
 @pytest.mark.anyio
-async def test_printing_during_a_call_never_reaches_standard_output(context_mini, monkeypatch, capsys):
-    def noisy(*_, **__):
-        print("a library talking")
-        return {"status": "complete", "as_of": "2026-11-18", "source": "noisy"}
-
-    monkeypatch.setattr(prices, "collect_price", noisy)
-    await call(build_server(operations_with(collection=ContextOperations(context_mini))), "collect_price", {"ticker": "MINI"})
-    captured = capsys.readouterr()
-    assert captured.out == "" and "a library talking" in captured.err
-
-
-@pytest.mark.anyio
 async def test_every_tool_and_argument_is_described(context_mini):
     async with Client(build_server(operations_with(collection=ContextOperations(context_mini)))) as client:
         tools = (await client.list_tools()).tools
@@ -313,6 +327,71 @@ def test_build_operations_wires_every_area(monkeypatch, tmp_path):
     assert isinstance(operations.projections, ProjectionService)
 
 
+def test_build_operations_shows_saved_research_in_open_company(monkeypatch, tmp_path):
+    def revenue(period_type, year, quarter, period_end):
+        return LineItemValue("revenue", period_type, year, quarter, period_end, 900.0, "resolved", None, "")
+
+    def depth_and_waiting():
+        opened = operations.companies.open_company(ticker="MINI")
+        return opened["depth"], opened["waiting"]
+
+    annual = revenue("FY", 2025, None, date(2025, 12, 31))
+    storage, research, jobs = InMemoryStorage(), InMemoryResearchStore(), InMemoryJobQueue()
+    with closing(storage.open()) as store, store.transaction():
+        store.upsert_company(Company("MINI", "0000000002", "Mini Corp", "1231"), datetime.now(UTC))
+        store.mark_loaded("MINI", datetime.now(UTC))
+        store.replace_values("MINI", [annual])
+    monkeypatch.setenv("RESEARCH_DATABASE_URL", "postgresql://nobody@127.0.0.1:1/nothing")
+    monkeypatch.setenv("SR_SEC_USER_AGENT", "Research Bot research@example.org")
+    monkeypatch.setenv("RESEARCH_DOCUMENTS_DIR", str(tmp_path / "documents"))
+    monkeypatch.setenv("RESEARCH_SEC_CACHE_DIR", str(tmp_path / "sec"))
+    monkeypatch.setattr("solidus.app.runtime.PostgresStorage", lambda connections: storage)
+    monkeypatch.setattr("solidus.app.runtime.PostgresResearchStore", lambda connections: research)
+    monkeypatch.setattr("solidus.app.runtime.PostgresProjectionStore", lambda connections: InMemoryProjectionStore())
+    monkeypatch.setattr("solidus.app.runtime.PostgresJobQueue", lambda connections: jobs)
+    operations = build_operations()
+
+    assert depth_and_waiting() == ("loaded", [])
+
+    operations.research.save_section(company="MINI", key="call_trends", body="Guidance rose.")
+    assert depth_and_waiting() == ("researched", [])
+
+    with closing(storage.open()) as store, store.transaction():
+        store.replace_values("MINI", [annual, revenue("Q", 2026, 1, date(2026, 3, 31))])
+    assert depth_and_waiting() == ("researched", ["1 research items need renewal"])
+
+
+def test_build_operations_shows_a_settled_projection_as_depth_figure_and_explanation(monkeypatch, tmp_path):
+    storage, projections = InMemoryStorage(), InMemoryProjectionStore()
+    with closing(storage.open()) as store, store.transaction():
+        store.upsert_company(Company("MINI", "0000000002", "Mini Corp", "1231"), datetime.now(UTC))
+        store.mark_loaded("MINI", datetime.now(UTC))
+        store.replace_values("MINI", [
+            LineItemValue("revenue", "FY", 2025, None, date(2025, 12, 31), 900.0, "resolved", None, "")])
+        store.set_price("MINI", date(2026, 12, 18), 50.0, "test")
+    monkeypatch.setenv("RESEARCH_DATABASE_URL", "postgresql://nobody@127.0.0.1:1/nothing")
+    monkeypatch.setenv("SR_SEC_USER_AGENT", "Research Bot research@example.org")
+    monkeypatch.setenv("RESEARCH_DOCUMENTS_DIR", str(tmp_path / "documents"))
+    monkeypatch.setenv("RESEARCH_SEC_CACHE_DIR", str(tmp_path / "sec"))
+    monkeypatch.setattr("solidus.app.runtime.PostgresStorage", lambda connections: storage)
+    monkeypatch.setattr("solidus.app.runtime.PostgresResearchStore", lambda connections: InMemoryResearchStore())
+    monkeypatch.setattr("solidus.app.runtime.PostgresProjectionStore", lambda connections: projections)
+    monkeypatch.setattr("solidus.app.runtime.PostgresJobQueue", lambda connections: InMemoryJobQueue())
+    operations = build_operations()
+    nodes = [{"name": name, "label": name, "unit": "count"} for name in REQUIRED_NODES]
+    entries = [{"node": name, "fiscal_year": year, "value": 10.0} for name in REQUIRED_NODES for year in range(2026, 2031)]
+    address = {"source": "projection", "name": "base/revenue", "period_type": "FY"}
+
+    operations.projections.save_projection_tree(
+        company="MINI", nodes=nodes, base_fiscal_year=None, values={case: entries for case in PROJECTION_CASES})
+    operations.projections.settle_projection(company="MINI")
+
+    assert operations.companies.open_company(ticker="MINI")["depth"] == "projected"
+    points = operations.figures.resolve_figure(company="MINI", **address)["points"]
+    assert [(point["value"], point["status"]) for point in points] == [(10.0, "projected")] * 5
+    assert operations.explanations.explain_figure(ticker="MINI", **address)["entry"] is not None
+
+
 def test_build_context_wires_the_real_adapters_from_the_environment(monkeypatch, tmp_path):
     monkeypatch.setenv("RESEARCH_DATABASE_URL", "postgresql://nobody@127.0.0.1:1/nothing")
     monkeypatch.setenv("RESEARCH_DOCUMENTS_DIR", str(tmp_path / "documents"))
@@ -328,26 +407,9 @@ def test_build_context_wires_the_real_adapters_from_the_environment(monkeypatch,
     assert context.now().tzinfo is UTC
 
 
-def test_mcp_mode_refuses_to_start_without_a_real_user_agent(monkeypatch, capsys):
-    monkeypatch.setenv("SR_SEC_USER_AGENT", PLACEHOLDER_USER_AGENT)
-    assert main(["mcp"]) == 2
-    captured = capsys.readouterr()
-    assert captured.out == "" and "SR_SEC_USER_AGENT" in captured.err
-    assert len(captured.err.strip().splitlines()) == 1
-
-
-def test_mcp_mode_refuses_to_start_without_a_database_address(monkeypatch, capsys):
-    def served(*arguments, **options):
-        raise AssertionError("served without RESEARCH_DATABASE_URL")
-
-    monkeypatch.setattr("mcp.server.MCPServer.run", served)
-    monkeypatch.setenv("SR_SEC_USER_AGENT", "Research Bot research@example.org")
-    monkeypatch.delenv("RESEARCH_DATABASE_URL", raising=False)
-    assert main(["mcp"]) == 2
-    captured = capsys.readouterr()
-    assert captured.out == "" and "RESEARCH_DATABASE_URL" in captured.err
-    assert len(captured.err.strip().splitlines()) == 1
-
+def test_the_instructions_say_calls_run_side_by_side():
+    assert INSTRUCTIONS.endswith("Calls for different companies run side by side; one writing call at a time holds a company.")
+    assert "one at a time within" not in INSTRUCTIONS
 
 
 @pytest.mark.anyio
@@ -381,6 +443,8 @@ STUB_FIGURE = {"name": "revenue", "period": "FY2025", "number_as_written": "1,00
                "unit": "USD", "document": DOCUMENT, "passage": PASSAGE}
 STUB_RESOLVE = {"company": "MINI", "source": "breakdown", "name": "segments/Europe, Middle East and Africa",
                 "period_type": "FY"}
+STUB_JUDGMENT = {"company": "MINI", "target": "panel:7", "level": "fine", "text": "Steady.",
+                 "sources": [{"kind": "table", "ref": "balance_sheet"}]}
 STUB_NODES = [{"name": "revenue", "label": "Revenue", "unit": "USD"}]
 STUB_ENTRIES = [{"node": "revenue", "fiscal_year": 2027, "value": 1.0}]
 STUB_TOOLS = [
@@ -395,6 +459,7 @@ STUB_TOOLS = [
       "fiscal_year_to": None}),
     ("declare_not_reported", {**STUB_COMPANY, "line_item": "revenue", "fiscal_year_to": 2022},
      {**STUB_COMPANY, "line_item": "revenue", "fiscal_year_from": None, "fiscal_year_to": 2022}),
+    ("declare_no_breakdown", {**STUB_COMPANY, "name": "channels"}, {**STUB_COMPANY, "name": "channels"}),
     ("record_text_figure", {**STUB_COMPANY, **STUB_FIGURE}, {**STUB_COMPANY, **STUB_FIGURE, "scale_passage": None}),
     ("read_data", {"table": "income_statement", "ticker": "MINI",
                    "filters": {"fiscal_year": 2025}, "limit": 3, "offset": 1},
@@ -422,6 +487,16 @@ STUB_TOOLS = [
     ("job", {"job_id": 7}, {"job_id": 7}),
     ("list_figures", STUB_COMPANY, STUB_COMPANY),
     ("resolve_figure", STUB_RESOLVE, STUB_RESOLVE),
+    ("explain_figure", {**STUB_COMPANY, "source": "metric", "name": "roic_pct"},
+     {**STUB_COMPANY, "source": "metric", "name": "roic_pct", "period_type": "FY"}),
+    ("list_explanations", {"kind": "status"}, {"kind": "status", "limit": DEFAULT_ENTRIES, "offset": 0}),
+    ("save_section", {"company": "MINI", "key": "business", "body": "Sells shoes."},
+     {"company": "MINI", "key": "business", "body": "Sells shoes."}),
+    ("save_judgment", STUB_JUDGMENT, STUB_JUDGMENT),
+    ("confirm_judgment", {"company": "MINI", "target": "panel:7"}, {"company": "MINI", "target": "panel:7"}),
+    ("read_research", {"company": "MINI"}, {"company": "MINI", "include_text": False, "limit": 50, "offset": 0}),
+    ("read_research_item", {"company": "MINI", "item": "section:business"},
+     {"company": "MINI", "item": "section:business"}),
     ("save_projection_tree", {"company": "MINI", "nodes": STUB_NODES},
      {"company": "MINI", "nodes": STUB_NODES, "base_fiscal_year": None, "values": None}),
     ("set_projection_values", {"company": "MINI", "case": "base", "values": STUB_ENTRIES},
@@ -438,7 +513,8 @@ def operations():
 
 async def call_raw(operations, name, arguments):
     async with Client(build_server(operations_with(collection=operations, companies=operations, figures=operations,
-                                            projections=operations))) as client:
+                                              explanations=operations, research=operations,
+                                                projections=operations))) as client:
         return (await client.call_tool(name, arguments)).structured_content
 
 
@@ -489,6 +565,8 @@ async def test_the_answer_of_an_operation_is_the_tool_result(operations):
     (UnknownFigure("ZZZZ is not loaded"), {"error": "ZZZZ is not loaded"}),
     (LoadRefused("TSM files no US GAAP annual report"), {"error": "TSM files no US GAAP annual report"}),
     (SecUnavailable(503, "https://data.sec.gov/x"), {"error": str(SecUnavailable(503, "https://data.sec.gov/x"))}),
+    (ItemRefused(["a is wrong", "b is wrong"]),
+     {"error": "a is wrong; b is wrong", "reasons": ["a is wrong", "b is wrong"]}),
     (RuntimeError("disk on fire"), {"error": "internal error: RuntimeError: disk on fire"}),
     (NoProjection("MINI has no projection"), {"error": "MINI has no projection"}),
     (ProjectionRefused(["one", "two"]), {"error": "one; two", "reasons": ["one", "two"]}),
@@ -500,12 +578,18 @@ async def test_every_error_class_has_its_answer(operations, tool, arguments, pas
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("tool, arguments, passed", STUB_TOOLS)
-async def test_the_lock_is_held_during_every_operation(operations, tool, arguments, passed):
-    held = []
-    operations.while_running = lambda name: held.append((name, output_lock.locked()))
-    await call_raw(operations, tool, arguments)
-    assert held == [(tool, True)]
+async def test_two_tool_calls_run_side_by_side(operations):
+    both_inside = threading.Barrier(2, timeout=5)
+    operations.while_running = lambda operation: both_inside.wait()
+    answers = []
+
+    async def collect(ticker):
+        answers.append(await call_raw(operations, "collect_company", {"ticker": ticker}))
+
+    async with anyio.create_task_group() as calls:
+        calls.start_soon(collect, "MINI")
+        calls.start_soon(collect, "COST")
+    assert answers == [{"operation": "collect_company"}] * 2
 
 
 @pytest.mark.anyio

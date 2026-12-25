@@ -1,12 +1,27 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from fakes.explanation_service import explained_figure, explanation_list
+
 LISTS = {"read_statement_as_filed", "list_companies", "search_companies", "list_figures"}
 PROJECTIONS = {"save_projection_tree", "set_projection_values", "settle_projection", "read_projection"}
 PROJECTION_ANSWER = {
     "company": "MINI", "base_fiscal_year": 2026, "fiscal_years": [2027, 2028, 2029, 2030, 2031], "state": "proposed",
     "settled_at": None, "changed_at": "2026-12-21T08:00:00+00:00", "price": None, "price_as_of": None, "nodes": [],
     "derived": [], "base_year": {}, "cases": [], "warnings": [],
+}
+
+SAVED_ITEM = {"item": "section:business", "title": "Business", "status": "passed", "findings": [], "words": 1,
+              "word_limit": 300, "period_end": "2025-12-28", "annual_fiscal_year": 2025}
+LISTED_ITEM = {"item": "section:business", "kind": "section", "title": "Business", "state": "missing", "level": None,
+               "shown_with": None, "renewed_by": "annual_report", "needs_renewal": False, "rests_on": None,
+               "findings_count": 0, "words": None, "saved_at": None, "run_id": None}
+RESEARCH_ANSWERS = {
+    "save_section": SAVED_ITEM,
+    "save_judgment": {**SAVED_ITEM, "level": "watch"},
+    "confirm_judgment": {**SAVED_ITEM, "level": "watch", "confirmed_at": "2026-12-06T12:00:00+00:00"},
+    "read_research": {"latest": None, "items": [], "more": 0},
+    "read_research_item": LISTED_ITEM,
 }
 
 
@@ -21,6 +36,8 @@ class RecordingOperations:
         self.while_running(operation)
         if self.failure is not None:
             raise self.failure
+        if operation in RESEARCH_ANSWERS:
+            return RESEARCH_ANSWERS[operation]
         if operation in PROJECTIONS:
             return PROJECTION_ANSWER
         return [{"row": operation}] if operation in LISTS else {"operation": operation}
@@ -45,6 +62,9 @@ class RecordingOperations:
     def declare_not_reported(self, *, ticker, line_item, fiscal_year_from, fiscal_year_to):
         return self._call("declare_not_reported", ticker=ticker, line_item=line_item,
                           fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to)
+
+    def declare_no_breakdown(self, *, ticker, name):
+        return self._call("declare_no_breakdown", ticker=ticker, name=name)
 
     def record_text_figure(self, *, ticker, name, period, number_as_written, scale, unit, document,
                            passage, scale_passage):
@@ -102,6 +122,44 @@ class RecordingOperations:
     def resolve_figure(self, *, company, source, name, period_type):
         return self._call("resolve_figure", company=company, source=source, name=name, period_type=period_type)
 
+    def explain_figure(self, *, ticker, source, name, period_type):
+        self._call("explain_figure", ticker=ticker, source=source, name=name, period_type=period_type)
+        return explained_figure(ticker, source, name, period_type)
+
+    def list_explanations(self, *, kind, limit, offset):
+        self._call("list_explanations", kind=kind, limit=limit, offset=offset)
+        return explanation_list(kind)
+
+    def company_layout(self, *, ticker, limit, offset):
+        return self._call("company_layout", ticker=ticker, limit=limit, offset=offset)
+
+    def panel_data(self, *, ticker, panel_id, period_type, limit):
+        return self._call("panel_data", ticker=ticker, panel_id=panel_id, period_type=period_type, limit=limit)
+
+    def save_panel(self, *, ticker, panel):
+        return self._call("save_panel", ticker=ticker, panel=panel)
+
+    def replace_panel(self, *, ticker, panel_id, panel):
+        return self._call("replace_panel", ticker=ticker, panel_id=panel_id, panel=panel)
+
+    def remove_panel(self, *, ticker, panel_id):
+        return self._call("remove_panel", ticker=ticker, panel_id=panel_id)
+
+    def save_section(self, *, company, key, body):
+        return self._call("save_section", company=company, key=key, body=body)
+
+    def save_judgment(self, *, company, target, level, text, sources):
+        return self._call("save_judgment", company=company, target=target, level=level, text=text, sources=sources)
+
+    def confirm_judgment(self, *, company, target):
+        return self._call("confirm_judgment", company=company, target=target)
+
+    def read_research(self, *, company, include_text, limit, offset):
+        return self._call("read_research", company=company, include_text=include_text, limit=limit, offset=offset)
+
+    def read_research_item(self, *, company, item):
+        return self._call("read_research_item", company=company, item=item)
+
     def save_projection_tree(self, *, company, nodes, base_fiscal_year, values):
         return self._call("save_projection_tree", company=company, nodes=nodes, base_fiscal_year=base_fiscal_year,
                           values=values)
@@ -121,10 +179,14 @@ class FakeOperations:
     collection: RecordingOperations
     companies: RecordingOperations
     figures: RecordingOperations
+    explanations: RecordingOperations
+    panels: RecordingOperations
+    research: RecordingOperations
     projections: RecordingOperations
 
 
 def operations_with(**areas) -> FakeOperations:
     return FakeOperations(**{"collection": RecordingOperations(), "companies": RecordingOperations(),
-                             "figures": RecordingOperations(),
+                             "figures": RecordingOperations(), "explanations": RecordingOperations(),
+                             "panels": RecordingOperations(), "research": RecordingOperations(),
                              "projections": RecordingOperations(), **areas})

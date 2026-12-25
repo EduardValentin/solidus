@@ -30,6 +30,8 @@ def test_no_route_and_no_tool_names_a_subject():
 
 
 OPENING_SENTENCES = {
+    "declare_no_breakdown": "Declares that a company reports no revenue breakdown of one kind (segments, regions, "
+                            "products or channels), so open_company stops listing it as a gap.",
     "list_companies": "Lists every company the service knows, with its depth, its data age and the jobs waiting for it.",
     "search_companies": "Searches the SEC's list of companies by ticker and by name.",
     "request_load": "Asks for a company to be loaded and answers at once with the job that loads it.",
@@ -41,11 +43,30 @@ OPENING_SENTENCES = {
     "job": "Shows one job: its kind, company, status, progress and error.",
     "list_figures": "Lists every figure a company has, each with its address, its label and its unit, and no values.",
     "resolve_figure": "Shows one figure of a company by its address: its label, its unit and its value for each period, each with a status.",
+    "explain_figure": "Explains one figure of a company: what it means, how it was worked out, and where its latest value sits in the company's history and among its peers.",
+    "list_explanations": "Lists the stored explanations of one kind, such as panel types or statuses.",
+    "company_layout": "Shows a company's page: its layout template and every panel on it, in place.",
+    "panel_data": "Computes one panel's data for a company from stored figures.",
+    "save_panel": "Saves a panel on a company's page, replacing the company's panel with the same key.",
+    "replace_panel": "Replaces one panel, of a company or of a layout template, by its id.",
+    "remove_panel": "Removes one panel by its id.",
+    "save_section": "Saves one research section of a company, replacing the one under that key, and checks it.",
+    "save_judgment": "Saves a judgment on one target of a company, replacing the one there, and checks its text.",
+    "confirm_judgment": "Confirms that a judgment still holds, stamping it with the company's latest period.",
+    "read_research": "Lists every research item of a company, saved or not, with its state and whether it needs renewal.",
+    "read_research_item": "Shows one research item with its text, sources, findings and fields.",
     "save_projection_tree": "Stores a company's projection tree, with values for its cases.",
     "set_projection_values": "Changes values of one projection case and recalculates every valued case.",
     "settle_projection": "Marks a company's projection as settled by the owner.",
     "read_projection": "Shows a company's projection: its tree, its three cases and its state.",
 }
+RESEARCH_DESCRIPTIONS = ("SAVE_SECTION", "SAVE_JUDGMENT", "CONFIRM_JUDGMENT", "READ_RESEARCH", "READ_RESEARCH_ITEM")
+
+
+def test_each_research_description_is_at_most_sixty_words():
+    assert [name for name in RESEARCH_DESCRIPTIONS if len(getattr(descriptions, name).split()) > 60] == []
+
+AT_MOST_60_WORDS = {"explain_figure", "list_explanations", "company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel"}
 
 AT_MOST_60_WORDS = ("save_projection_tree", "set_projection_values", "settle_projection", "read_projection")
 
@@ -72,3 +93,24 @@ def test_each_company_operation_opens_with_its_sentence_as_a_tool_and_as_a_route
     for name, sentence in OPENING_SENTENCES.items():
         assert tools[name].split("\n", 1)[0] == sentence, name
         assert routes[name].split("\n", 1)[0] == sentence, name
+
+
+def test_new_tool_descriptions_are_at_most_60_words():
+    async def listing():
+        async with Client(build_server(operations_with())) as client:
+            return {tool.name: tool.description for tool in (await client.list_tools()).tools}
+
+    tools = asyncio.run(listing())
+    assert {name: len(tools[name].split()) for name in AT_MOST_60_WORDS if len(tools[name].split()) > 60} == {}
+
+
+def test_the_no_breakdown_declaration_is_described_once_and_in_at_most_60_words():
+    async def listing():
+        async with Client(build_server(operations_with())) as client:
+            return {tool.name: tool.description for tool in (await client.list_tools()).tools}
+
+    document = TestClient(build_app(operations_with(), allowed_hosts=("testserver",))).get("/openapi.json").json()
+    route = document["paths"]["/api/companies/{ticker}/no-breakdown"]["post"]["description"]
+
+    assert asyncio.run(listing())["declare_no_breakdown"] == route == descriptions.DECLARE_NO_BREAKDOWN
+    assert len(route.split()) <= 60

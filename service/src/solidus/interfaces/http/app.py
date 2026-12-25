@@ -1,22 +1,48 @@
-from collections.abc import Awaitable, Callable, Collection
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from typing import Protocol
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
+from starlette.routing import Route
+from starlette.types import ASGIApp
 
 from solidus.interfaces.http.answers import Result
-from solidus.interfaces.http import collection_routes, company_routes, figure_routes, projection_routes
+from solidus.interfaces.http import (
+    collection_routes,
+    company_routes,
+    explanation_routes,
+    figure_routes,
+    panel_routes,
+    projection_routes,
+    research_routes,
+)
 from solidus.interfaces.wire.facade import Operations
 
 TITLE = "research-data"
 API_PREFIX = "/api"
+TOOL_PATH = "/mcp"
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 FOREIGN_HOST = "this service only answers on localhost"
 FOREIGN_ORIGIN = "requests from other websites are not accepted"
 
 
-def build_app(operations: Operations, allowed_hosts: Collection[str] = LOCAL_HOSTS) -> FastAPI:
-    app = FastAPI(title=TITLE)
+class MountedEndpoint(Protocol):
+    @property
+    def handler(self) -> ASGIApp: ...
+
+    @property
+    def lifespan(self) -> Callable[[], AbstractAsyncContextManager[None]]: ...
+
+
+def build_app(
+    operations: Operations,
+    allowed_hosts: Collection[str] = LOCAL_HOSTS,
+    *,
+    tool_endpoint: MountedEndpoint | None = None,
+) -> FastAPI:
+    app = FastAPI(title=TITLE, lifespan=None if tool_endpoint is None else _running(tool_endpoint))
 
     @app.middleware("http")
     async def answer_local_requests_only(
@@ -36,8 +62,23 @@ def build_app(operations: Operations, allowed_hosts: Collection[str] = LOCAL_HOS
     app.include_router(collection_routes.build_router(operations.collection), prefix=API_PREFIX)
     app.include_router(company_routes.build_router(operations.companies), prefix=API_PREFIX)
     app.include_router(figure_routes.build_router(operations.figures), prefix=API_PREFIX)
+    app.include_router(explanation_routes.build_router(operations.explanations), prefix=API_PREFIX)
+    app.include_router(panel_routes.build_router(operations.panels), prefix=API_PREFIX)
+    app.include_router(research_routes.build_router(operations.research), prefix=API_PREFIX)
     app.include_router(projection_routes.build_router(operations.projections), prefix=API_PREFIX)
+    if tool_endpoint is not None:
+        # A mount would answer the bare path with a redirect to it with a slash
+        app.router.routes.append(Route(TOOL_PATH, endpoint=tool_endpoint.handler))
     return app
+
+
+def _running(endpoint: MountedEndpoint) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        async with endpoint.lifespan():
+            yield
+
+    return lifespan
 
 
 def _hostname(url: str) -> str | None:

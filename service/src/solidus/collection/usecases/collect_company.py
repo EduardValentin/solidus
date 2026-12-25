@@ -1,10 +1,12 @@
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
+from functools import partial
 
+from solidus.collection.usecases.chosen_breakdowns import candidate_breakdowns
 from solidus.collection.usecases.corrections import Corrections
 from solidus.figures.facade import NOT_REPORTED
-from solidus.kernel.facade import CheckResult, InvalidTicker, LineItemValue, REGISTRY, ticker_symbol
+from solidus.kernel.facade import Breakdown, CheckResult, InvalidTicker, LineItemValue, REGISTRY, ticker_symbol
 from solidus.collection.ports.facade import DatabaseBusy
 from solidus.collection.usecases.context import ServiceContext
 from solidus.collection.usecases.derivation import (
@@ -13,7 +15,9 @@ from solidus.collection.usecases.derivation import (
     DerivedCompany,
     QUARTERS_SHOWN,
     Sources,
+    with_breakdowns,
     write_derived,
+    WriteRefused,
 )
 
 GAP_STATUSES = ("mismatch", "unmapped")
@@ -38,6 +42,7 @@ class Receipt:
     reason: str | None
     checks_summary: dict[str, int] = field(default_factory=dict)
     skipped_filings: list[str] = field(default_factory=list)
+    chosen_breakdowns: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {**asdict(self), "checks": [_check_entry(check) for check in self.checks]}
@@ -54,13 +59,35 @@ def collect_company(context: ServiceContext, *, ticker: str) -> Receipt:
     except InvalidTicker as error:
         return _failed(sources, str(error))
     try:
-        collection = write_derived(context, derive_or_fail(context, ticker, sources, Corrections()))
+        derived = derive_or_fail(context, ticker, sources, Corrections())
+        collection, chosen = _write_with_candidates(context, derived)
     except (CollectionFailed, DatabaseBusy) as failure:
         return _failed(sources, str(failure))
     except Exception as error:
         context.diagnostics.exception("storing %s failed", ticker)
         return _failed(sources, f"could not store the figures: {type(error).__name__}: {error}")
-    return _receipt(collection, sources)
+    return _receipt(collection, sources, chosen)
+
+
+def _write_with_candidates(context: ServiceContext, derived: DerivedCompany) -> tuple[DerivedCompany, list[str]]:
+    candidates = candidate_breakdowns(derived)
+    if not candidates:
+        return write_derived(context, derived), []
+    try:
+        stored = write_derived(context, with_breakdowns(derived, candidates), save=Corrections(breakdowns=candidates),
+                               refusal=partial(_reasons_to_refuse, candidates))
+    except WriteRefused:
+        return write_derived(context, derived), []
+    return stored, [candidate.name for candidate in candidates]
+
+
+def _reasons_to_refuse(candidates: Sequence[Breakdown], derived: DerivedCompany) -> list[str]:
+    saved = {breakdown.name for breakdown in derived.saved.breakdowns}
+    clashes = [f"a breakdown named {candidate.name} was saved while this collection ran"
+               for candidate in candidates if candidate.name in saved]
+    failures = [sentence for candidate in candidates
+                for sentence in derived.breakdown_failures.get(candidate.name, {}).values()]
+    return [*clashes, *failures]
 
 
 def _failed(sources: Sources, reason: str) -> Receipt:
@@ -90,7 +117,7 @@ def _status_detail(status: str, years: Sequence[int]) -> str:
     return ""
 
 
-def _receipt(collection: DerivedCompany, sources: Sources) -> Receipt:
+def _receipt(collection: DerivedCompany, sources: Sources, chosen_breakdowns: Sequence[str] = ()) -> Receipt:
     company = collection.company
     annual_values = [v for v in collection.values if v.period_type == "FY"]
     quarter_labels = sorted({(v.fiscal_year, v.fiscal_quarter) for v in collection.values if v.period_type == "Q"})
@@ -122,4 +149,5 @@ def _receipt(collection: DerivedCompany, sources: Sources) -> Receipt:
         reason=None,
         checks_summary=dict(Counter(check.status for check in checks)),
         skipped_filings=list(collection.skipped),
+        chosen_breakdowns=list(chosen_breakdowns),
     )

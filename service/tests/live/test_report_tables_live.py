@@ -23,8 +23,10 @@ pytestmark = pytest.mark.live
 FULL_WINDOW_YEARS = 10
 REVENUE_CONCEPT = "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax"
 BUSINESS_SEGMENTS_AXIS = "us-gaap:StatementBusinessSegmentsAxis"
+SALES_CHANNEL_AXIS = "us-gaap:ContractWithCustomerSalesChannelAxis"
 CORPORATE_MEMBER = "us-gaap:CorporateNonSegmentMember"
-UNSTORED_BREAKDOWNS = {"revenue_by_region", "revenue_by_product", "revenue_by_channel"}
+BREAKDOWN_OF_TABLE = {"revenue_by_segment": "segments", "revenue_by_region": "regions",
+                      "revenue_by_product": "products", "revenue_by_channel": "channels"}
 SHARED_TABLES = tuple(name for name in TABLE_NAMES if not name.startswith("revenue_by_"))
 PROJECTION_TABLES = ("projection_assumptions", PROJECTION_CASE_TABLE, "projection_summary")
 PROJECTED_CASE = "base"
@@ -78,7 +80,7 @@ def nike_segment_members(context: ServiceContext) -> list[dict]:
         if axes == [BUSINESS_SEGMENTS_AXIS]:
             [(_, tag, label)] = dimensions
             members.append({"name": label, "tags": [tag]})
-        elif any(tag == CORPORATE_MEMBER for _, tag, _ in dimensions):
+        elif SALES_CHANNEL_AXIS not in axes and any(tag == CORPORATE_MEMBER for _, tag, _ in dimensions):
             members.append({"name": "Corporate", "tags": [tag for _, tag, _ in dimensions]})
     return members
 
@@ -159,10 +161,12 @@ def test_nike_segments_add_up_and_every_table_builds(full_window_context):
                           filters={"line_item": "revenue", "fiscal_year": latest_year})
     assert sum(proposal.values[latest_year].values()) == pytest.approx(revenue["value"], rel=1e-3)
 
+    saved = {row["name"] for row in read_data(context, table="breakdowns", ticker="NKE")}
+    assert {"segments", "products", "channels"} <= saved
     assert store_projection_cases(context, "NKE") == []
     for name in TABLE_NAMES:
         spec = table_spec(context, "NKE", name)
-        if name in UNSTORED_BREAKDOWNS:
+        if name in BREAKDOWN_OF_TABLE and BREAKDOWN_OF_TABLE[name] not in saved:
             with pytest.raises(ValueError, match="no breakdown named"):
                 read_table(context, company="NKE", table=spec)
             continue

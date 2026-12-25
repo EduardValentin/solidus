@@ -9,6 +9,7 @@ from solidus.kernel.facade import TABLE_NAMES
 from fakes import operations_with
 from solidus.interfaces.mcp.server import build_server
 from solidus.collection.usecases.service import ContextOperations
+from solidus.research_items.usecases.facade import EXCLUDED_PHRASES
 
 RETIRED_WITH_THE_GIT_FLOW = {"place_tables", "check_report", "update_index"}
 REPO = Path(__file__).parents[4]
@@ -31,9 +32,6 @@ VERDICT_PRINCIPLES = (
     "The management team is as important as the fundamentals. A good company with a bad management team is uninvestable.",
     "We make no assumptions from technicals or price. Assumptions and judgments rest on long-term fundamentals, "
     "management competence and business facts.")
-EXCLUDED_BY_THE_ANTI_GOALS = ("position size", "sell trigger", "watch list", "buy zone", "margin of safety",
-                              "conviction", "consensus", "reverse DCF", "probability", "price target",
-                              "analyst estimate")
 ALLOWED_BUILT_IN_TOOLS = {"Read", "Write", "Edit", "Grep", "Glob", "WebSearch"}
 WEB_SEARCHERS = {"business-analyst", "management-analyst", "competitor-analyst", "call-analyst"}
 REMOVED = ("scripts/stock-research", "THESIS.md", "swor.md", "valuation.md", "market-expectations", "run_phase",
@@ -138,7 +136,7 @@ def collapsed(text: str) -> str:
 
 def anti_goal_words_in(path: Path) -> list[str]:
     text = path.read_text().lower()
-    return [word for word in EXCLUDED_BY_THE_ANTI_GOALS if word.lower() in text]
+    return [word for word in EXCLUDED_PHRASES if word.lower() in text]
 
 
 def verdict_files(agents_directory=AGENTS) -> list[Path]:

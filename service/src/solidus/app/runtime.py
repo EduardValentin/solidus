@@ -1,4 +1,4 @@
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -17,19 +17,27 @@ from solidus.storage.postgres.facade import (
     migrate,
     PooledConnections,
     PostgresJobQueue,
+    PostgresPanelStore,
     PostgresProjectionStore,
+    PostgresResearchStore,
     PostgresStorage,
 )
-from solidus.collection.usecases.facade import ContextOperations, load_company, ServiceContext
-from solidus.collection.ports.facade import CollectionOperations, Store
+from solidus.collection.usecases.facade import ContextOperations, load_company, ServiceContext, table_data_of
+from solidus.collection.ports.facade import CollectionOperations, Store, StoreReader
 from solidus.companies.ports.facade import CompanyOperations
 from solidus.companies.usecases.facade import CompanyPorts, CompanyService
-from solidus.figure_addresses.ports.facade import FigureOperations
+from solidus.explanations.ports.facade import ExplanationOperations
+from solidus.explanations.usecases.facade import ExplanationService
+from solidus.figure_addresses.ports.facade import FigureOperations, FigureSource
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
 from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import COLLECTION_KINDS
+from solidus.panels.ports.facade import PanelOperations
+from solidus.panels.usecases.facade import PanelService, seed_standard_panels
 from solidus.projections.ports.facade import ProjectionOperations, ProjectionStore
 from solidus.projections.usecases.facade import ProjectionFigureSource, ProjectionService, ProjectionSigns
+from solidus.research_items.ports.facade import ResearchOperations
+from solidus.research_items.usecases.facade import ResearchPorts, ResearchService, ResearchSignSource
 
 
 def build_context() -> ServiceContext:
@@ -55,19 +63,45 @@ class ServiceOperations:
     collection: CollectionOperations
     companies: CompanyOperations
     figures: FigureOperations
+    explanations: ExplanationOperations
+    panels: PanelOperations
+    research: ResearchOperations
     projections: ProjectionOperations
 
 
 def build_operations() -> ServiceOperations:
     context = build_context()
+    research = ResearchPorts(PostgresResearchStore(PooledConnections(config.database_url())), context.storage,
+                             store_figure_sources, context.now)
     projections = PostgresProjectionStore(PooledConnections(config.database_url()))
+    sources_of = partial(figure_sources, projections)
     return ServiceOperations(
         ContextOperations(context),
         CompanyService(CompanyPorts(sec=context.sec, parser=context.parser, storage=context.storage,
-                                    jobs=build_job_queue(), signs=(ProjectionSigns(projections),), now=context.now)),
-        FigureService(context.storage, lambda reader: (*store_figure_sources(reader),
-                                                       ProjectionFigureSource(projections))),
+                                    jobs=build_job_queue(),
+                                    signs=(ResearchSignSource(research), ProjectionSigns(projections)),
+                                    now=context.now)),
+        FigureService(context.storage, sources_of),
+        ExplanationService(context.storage, sources_of, ()),
+        build_panel_service(context, sources_of),
+        ResearchService(research),
         build_projection_service(projections, context.now),
+    )
+
+
+def figure_sources(projections: ProjectionStore, reader: StoreReader) -> tuple[FigureSource, ...]:
+    return *store_figure_sources(reader), ProjectionFigureSource(projections)
+
+
+def build_panel_service(
+    context: ServiceContext, sources_of: Callable[[StoreReader], Sequence[FigureSource]],
+) -> PanelService:
+    # A panel's data holds a reading connection while it takes others, so one shared pool could run dry
+    return PanelService(
+        PostgresPanelStore(PooledConnections(config.database_url())),
+        PostgresStorage(PooledConnections(config.database_url())),
+        sources_of,
+        partial(table_data_of, context),
     )
 
 
@@ -103,4 +137,7 @@ def open_store() -> Iterator[Store]:
 
 def migrate_database() -> list[str]:
     with connect(config.database_url()) as connection:
-        return migrate(connection)
+        applied = migrate(connection)
+    with closing(PooledConnections(config.database_url())) as connections:
+        seed_standard_panels(PostgresPanelStore(connections))
+    return applied
