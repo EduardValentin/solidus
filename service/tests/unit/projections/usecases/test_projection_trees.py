@@ -15,6 +15,7 @@ from solidus.kernel.facade import (
     Split,
     TextFigure,
 )
+from solidus.projections.ports.facade import NoProjection
 from solidus.projections.usecases.base_year import (
     base_values,
     choose_base_year,
@@ -195,6 +196,9 @@ class Desk:
             company="mini", nodes=given_nodes() if nodes is None else nodes, base_fiscal_year=base_fiscal_year,
             values=values)
 
+    def set(self, values, case="base"):
+        return self.service.set_projection_values(company="mini", case=case, values=values)
+
     def refused(self, act):
         before = self.store.stored("MINI")
         with pytest.raises(ProjectionRefused) as refusal:
@@ -204,6 +208,9 @@ class Desk:
 
     def save_refused(self, nodes=None, **given):
         return self.refused(lambda: self.save(nodes, **given))
+
+    def set_refused(self, values, case="base"):
+        return self.refused(lambda: self.set(values, case))
 
 
 @pytest.fixture
@@ -447,3 +454,97 @@ def test_a_base_year_that_is_no_whole_number_is_refused_with_the_other_faults(de
         "node 1 is not an object; give it name, label, unit",
         "base_fiscal_year is not a whole number",
     ]
+
+
+@pytest.fixture
+def valued(desk):
+    desk.save(values={case: every_value() for case in ALL_CASES})
+    return desk
+
+
+def test_changing_a_value_recalculates_the_case(valued):
+    before = valued.service.read_projection(company="MINI")
+
+    after = valued.set(entries([2031], net_income=200.0))
+
+    assert case_of(after)["values"]["net_income"] == [160.0, 160.0, 160.0, 160.0, 200.0]
+    assert (case_of(before)["share_price"], case_of(after)["share_price"]) == (32.0, 40.0)
+    assert case_of(after)["yearly_return_pct"] > case_of(before)["yearly_return_pct"]
+    assert after["changed_at"] > before["changed_at"]
+    assert [case_of(after, case) for case in ("bull", "bear")] == [case_of(before, case) for case in ("bull", "bear")]
+    assert valued.service.read_projection(company="MINI") == after
+
+
+def test_a_value_for_a_year_in_the_middle_changes_only_that_year(valued):
+    after = valued.set(entries([2029], revenue=1500.0))
+
+    assert case_of(after)["values"]["revenue"] == [1100.0, 1100.0, 1500.0, 1100.0, 1100.0]
+
+
+def test_a_value_for_a_computed_node_or_a_year_outside_is_refused(desk):
+    kept = {name: value for name, value in ASSUMED.items() if name != "gross_profit"}
+    desk.save(given_nodes(given_node("gross_profit", formula="revenue / 2")), values={"base": entries(**kept)})
+
+    assert desk.set_refused(entries([2027], gross_profit=5.0, stores=3.0)) == [
+        "gross_profit is computed by a formula; set the assumptions it depends on instead",
+        "stores is not a node of the tree",
+    ]
+    assert desk.set_refused([*entries([2026, 2040], revenue=5.0), *entries([2040], net_income=5.0)]) == [
+        "FY2026 is not a projected year; use FY2027 to FY2031",
+        "FY2040 is not a projected year; use FY2027 to FY2031",
+    ]
+
+
+def test_one_entry_is_enough_once_a_case_has_values(desk):
+    desk.save()
+    assert desk.set_refused(entries([2027], **ASSUMED)) == [
+        f"{name} has no values in the base case; give its five values" for name in ASSUMED]
+
+    desk.set(every_value())
+
+    assert case_of(desk.set(entries([2027], revenue=1200.0)))["values"]["revenue"] == [1200.0, *[1100.0] * 4]
+
+
+def test_every_write_recalculates_all_cases_on_one_price(valued):
+    store = valued.storage.open()
+    store.set_price("MINI", date(2026, 12, 21), 25.0, "test")
+    store.replace_values("MINI", (*ANNUAL_VALUES, annual("revenue", 1050.0)))
+    before = valued.service.read_projection(company="MINI")
+
+    after = valued.set(entries([2027], net_income=150.0), "bear")
+
+    assert (before["price"], after["price"], after["price_as_of"]) == (50.0, 25.0, "2026-12-21")
+    assert case_of(after, "bull")["yearly_return_pct"] == case_of(after, "bear")["yearly_return_pct"]
+    assert case_of(after, "bull")["yearly_return_pct"] > case_of(before, "bull")["yearly_return_pct"]
+
+
+def test_setting_a_value_leaves_every_node_as_it_was_saved(desk):
+    nodes = given_nodes(MARGIN, given_node("diluted_shares", better="lower"))
+    saved = desk.save(nodes, values={"base": every_value(gross_margin=41.0)})
+
+    assert desk.set(entries([2027], revenue=1200.0))["nodes"] == saved["nodes"]
+    kept = {node["name"]: node for node in saved["nodes"]}
+    assert (kept["revenue"]["reported"], kept["gross_margin"]["base_value"]) == (REVENUE, 41.0)
+    assert kept["diluted_shares"]["better"] == "lower"
+
+
+def test_a_refused_value_in_one_of_several_cases_names_the_case(valued):
+    assert valued.set_refused(entries([2028], diluted_shares=0.0)) == [
+        "base case: diluted_shares must be above zero in FY2028"]
+
+
+def test_a_share_split_and_a_year_outside_are_refused_together(valued):
+    store = valued.storage.open()
+    store.replace_splits("MINI", [Split(date(2027, 6, 1), 2.0)])
+    assert valued.set_refused(entries([2032], revenue=1.0)) == [
+        SPLIT_REFUSAL, "FY2032 is not a projected year; use FY2027 to FY2031"]
+
+
+def test_an_unknown_case_is_refused_before_anything_else(desk):
+    assert desk.set_refused("nothing", "best") == ["best is not a case; use one of bull, base, bear"]
+    assert desk.set_refused("nothing") == ["the values of the base case are not a list; give one entry for each value"]
+
+
+def test_values_without_a_projection_are_refused(desk):
+    with pytest.raises(NoProjection, match="^MINI has no projection$"):
+        desk.set(every_value())

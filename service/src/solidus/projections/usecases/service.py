@@ -8,13 +8,16 @@ from solidus.projections.ports.facade import NoProjection, ProjectionStore, Repo
 from solidus.projections.usecases.base_year import base_values, read_company, tracked_series
 from solidus.projections.usecases.given import (
     base_year_problems,
+    case_problems,
+    entry_problems,
     node_problems,
+    read_entries,
     read_nodes,
     read_values,
     values_problems,
 )
 from solidus.projections.usecases.reading import projection_answer
-from solidus.projections.usecases.saving import refuse_any, saved_tree
+from solidus.projections.usecases.saving import refuse_any, saved_tree, with_case_values
 
 MAXIMUM_NODES = 60
 
@@ -40,6 +43,16 @@ class ProjectionService:
                 read_company(self._storage, ticker), self._figures, self._now())
             writer.replace(saved)
         return projection_answer(saved)
+
+    def set_projection_values(self, *, company: str, case: str, values: list[dict]) -> dict:
+        ticker = ticker_symbol(company)
+        refuse_any(case_problems(case) or entry_problems(case, values))
+        with self._store.writing(ticker) as writer:
+            held = _required(ticker, writer.stored())
+            changed = with_case_values(
+                held, case, read_entries(values), read_company(self._storage, ticker), self._figures, self._now())
+            writer.replace(changed)
+        return projection_answer(changed)
 
     def read_projection(self, *, company: str) -> dict:
         ticker = ticker_symbol(company)
