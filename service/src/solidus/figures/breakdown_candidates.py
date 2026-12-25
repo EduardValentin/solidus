@@ -24,6 +24,16 @@ def _labels_on_axis(report: AnnualReportSegments, axis: str) -> dict[str, str]:
     return labels
 
 
+def _start_of_run(breakdown: Breakdown, reports: Sequence[AnnualReportSegments]) -> int | None:
+    failures = reconciliation_failures(breakdown, breakdown_figures(breakdown, reports), reports)
+    start = None
+    for year in sorted((report.fiscal_year for report in reports), reverse=True):
+        if year in failures or (start is not None and year != start - 1):
+            break
+        start = year
+    return start
+
+
 def breakdown_candidate(name: str, reports: Sequence[AnnualReportSegments]) -> Breakdown | None:
     if not reports:
         return None
@@ -31,11 +41,11 @@ def breakdown_candidate(name: str, reports: Sequence[AnnualReportSegments]) -> B
     labels = _labels_on_axis(latest, BREAKDOWN_AXES[name])
     if len(labels) < MINIMUM_MEMBERS or "" in labels.values() or len(set(labels.values())) < len(labels):
         return None
-    candidate = Breakdown(name, "revenue", tuple(BreakdownMember(label, (tag,)) for tag, label in labels.items()),
-                          latest.fiscal_year, None)
-    figures = breakdown_figures(candidate, [latest])
-    if reconciliation_failures(candidate, figures, [latest]):
+    members = tuple(BreakdownMember(label, (tag,)) for tag, label in labels.items())
+    every_year = Breakdown(name, "revenue", members, None, None)
+    start = _start_of_run(every_year, reports)
+    if start is None:
         return None
-    values = {figure.member: figure.value for figure in figures}
-    members = sorted(candidate.members, key=lambda member: (-values[member.name], member.tags))
-    return Breakdown(name, "revenue", tuple(members), latest.fiscal_year, None)
+    values = {figure.member: figure.value for figure in breakdown_figures(every_year, [latest])}
+    ordered = sorted(members, key=lambda member: (-values[member.name], member.tags))
+    return Breakdown(name, "revenue", tuple(ordered), start, None)

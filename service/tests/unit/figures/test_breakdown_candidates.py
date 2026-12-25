@@ -84,3 +84,26 @@ def test_a_name_with_no_rows_on_its_axis_gives_none():
 
 def test_no_reports_give_none():
     assert breakdown_candidate("segments", []) is None
+
+
+def years(breakdown):
+    return breakdown.fiscal_year_from, breakdown.fiscal_year_to
+
+
+def test_the_range_starts_where_the_unbroken_run_starts():
+    reports = [split(2023, total=2000.0), split(2024), split(2025), split(2026)]
+
+    assert years(breakdown_candidate("segments", reports)) == (2024, None)
+
+
+def test_a_gap_in_the_years_ends_the_run():
+    assert years(breakdown_candidate("segments", [split(2023), split(2025), split(2026)])) == (2025, None)
+
+
+def test_a_single_year_is_accepted():
+    assert years(breakdown_candidate("segments", [split(2025, total=2000.0), split(2026)])) == (2026, None)
+
+
+def test_the_sum_may_differ_by_the_tolerance_and_no_more():
+    assert breakdown_candidate("segments", [split(total=1001.0)]) is not None
+    assert breakdown_candidate("segments", [split(total=1001.1)]) is None
