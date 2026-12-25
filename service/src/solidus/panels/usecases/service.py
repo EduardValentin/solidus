@@ -6,6 +6,7 @@ from solidus.collection.ports.facade import Storage, StoreReader
 from solidus.figure_addresses.ports.facade import FigureSource, UnknownFigure
 from solidus.kernel.facade import ticker_symbol
 from solidus.panels.ports.facade import PanelNotFound, PanelStore, StoredPanel
+from solidus.panels.usecases.arranging import arrange
 from solidus.panels.usecases.layouts import laid_out, panel_answer
 from solidus.panels.usecases.panel_data import panel_data, TableData
 from solidus.panels.usecases.panel_rules import GRID_COLUMNS, with_default_level
@@ -60,6 +61,11 @@ class PanelService:
             else:
                 described = described_company_panel(payload, company, self._sources_of(reader))
         return _written(self._panels.replace_panel(panel_id, described))
+
+    def arrange_layout(self, *, ticker: str, panels: list[dict]) -> dict:
+        company = self._loaded(ticker)
+        arrange(self._panels, company, panels)
+        return self.company_layout(ticker=company, limit=MOST_PANELS, offset=0)
 
     def remove_panel(self, *, ticker: str, panel_id: int) -> dict:
         company = self._loaded(ticker)

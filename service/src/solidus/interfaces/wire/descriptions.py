@@ -417,6 +417,11 @@ REMOVE_PANEL = (
     "Removes one panel by its id.\n"
     "Use it to take a panel off a page; a template panel goes for every company following it. Returns the id and "
     "removed true, also when it was already gone.")
+ARRANGE_LAYOUT = (
+    "Stores how one company's page is arranged: the level of detail of its panels.\n"
+    "Use it to keep the level chosen for a panel. Panels not named stay as they are. Returns the layout, or "
+    "every reason for refusing.")
+ARRANGEMENT = "The panels to change, each with panel_id (from company_layout) and level (glance, trend or all_data)."
 PANEL = (
     "The panel: key, type (line, bar, bar_line, table, figure, assumption_actual or built_table), title, optional "
     "level (glance, trend or all_data), and series, each with a key and a figure (source, name) or a formula with "

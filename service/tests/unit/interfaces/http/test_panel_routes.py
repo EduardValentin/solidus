@@ -27,6 +27,8 @@ def as_json(answer: dict) -> dict:
     ("post", PANELS, {"json": PAYLOAD}, "save_panel", {"ticker": "ALFA", "panel": PAYLOAD}),
     ("put", f"{PANELS}/7", {"json": PAYLOAD}, "replace_panel", {"ticker": "ALFA", "panel_id": 7, "panel": PAYLOAD}),
     ("delete", f"{PANELS}/7", {}, "remove_panel", {"ticker": "ALFA", "panel_id": 7}),
+    ("put", "/api/companies/ALFA/layout", {"json": {"panels": [{"panel_id": 7, "level": "trend"}]}},
+     "arrange_layout", {"ticker": "ALFA", "panels": [{"panel_id": 7, "level": "trend"}]}),
 ])
 def test_a_route_passes_its_arguments_and_answers_a_missing_panel_with_404(
         method, path, options, operation, arguments):
@@ -50,6 +52,30 @@ def test_a_refused_panel_is_a_422_with_every_reason():
     assert response.json() == {"error": "; ".join(reasons), "reasons": reasons}
 
 
+def test_an_arrangement_answers_with_the_layout():
+    _, service = seeded_panels("ALFA")
+    client = client_of(service)
+    first = client.get("/api/companies/ALFA/layout").json()["panels"][0]
+
+    response = client.put("/api/companies/ALFA/layout",
+                          json={"panels": [{"panel_id": first["id"], "level": "all_data"}]})
+
+    assert response.status_code == 200
+    assert response.json() == client.get("/api/companies/ALFA/layout").json()
+    assert response.json()["panels"][0]["level"] == "all_data"
+
+
+def test_a_refused_arrangement_is_a_422_with_every_reason():
+    _, service = seeded_panels("ALFA")
+    entries = [{"panel_id": 1, "level": "huge"}, {"panel_id": 999, "level": "trend"}]
+
+    response = client_of(service).put("/api/companies/ALFA/layout", json={"panels": entries})
+
+    reasons = ["panel tile_revenue: level must be one of glance, trend, all_data", "panel 999 is not on ALFA's page"]
+    assert response.status_code == 422
+    assert response.json() == {"error": "; ".join(reasons), "reasons": reasons}
+
+
 def test_each_route_declares_its_answer():
     document = client_of(RecordingOperations()).get("/openapi.json").json()
     declared = {
@@ -59,9 +85,9 @@ def test_each_route_declares_its_answer():
     }
 
     assert {name: declared[name]["$ref"].rsplit("/", 1)[1] for name in
-            ("company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel")} == {
+            ("company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel", "arrange_layout")} == {
         "company_layout": "LayoutAnswer", "panel_data": "PanelDataAnswer", "save_panel": "PanelAnswer",
-        "replace_panel": "PanelAnswer", "remove_panel": "RemovedAnswer",
+        "replace_panel": "PanelAnswer", "remove_panel": "RemovedAnswer", "arrange_layout": "LayoutAnswer",
     }
 
 

@@ -12,6 +12,7 @@ COMPANY_PATH = "/companies/{ticker}"
 Company = Annotated[str, Path(description=descriptions.COMPANY)]
 PanelNumber = Annotated[int, Path(alias="id", description=descriptions.PANEL_ID)]
 Panel = Annotated[dict, Body(description=descriptions.PANEL)]
+Arrangement = Annotated[list[dict], Body(embed=True, description=descriptions.ARRANGEMENT)]
 
 
 def build_router(operations: PanelOperations) -> APIRouter:
@@ -24,6 +25,10 @@ def build_router(operations: PanelOperations) -> APIRouter:
         offset: Annotated[int, Query(description=descriptions.LAYOUT_OFFSET)] = 0,
     ) -> Result:
         return answer("company_layout", lambda: operations.company_layout(ticker=ticker, limit=limit, offset=offset))
+
+    @router.put(f"{COMPANY_PATH}/layout", response_model=LayoutAnswer, **described(descriptions.ARRANGE_LAYOUT))
+    def arrange_layout(ticker: Company, panels: Arrangement) -> Result:
+        return answer("arrange_layout", lambda: operations.arrange_layout(ticker=ticker, panels=panels))
 
     @router.get(f"{COMPANY_PATH}/panels/{{id}}/data", response_model=PanelDataAnswer,
                 **described(descriptions.PANEL_DATA))
