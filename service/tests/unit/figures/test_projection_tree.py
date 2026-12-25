@@ -1,7 +1,14 @@
 import pytest
 
-from solidus.figures.facade import tree_problems
-from solidus.kernel.facade import FigureAddress, ProjectionNode, ProjectionTree, REQUIRED_NODES
+from solidus.figures.facade import project_tree, tree_problems
+from solidus.kernel.facade import (
+    CaseValues,
+    FigureAddress,
+    ProjectionNode,
+    ProjectionRefused,
+    ProjectionTree,
+    REQUIRED_NODES,
+)
 
 
 def _node(name, formula=None, **fields):
@@ -14,6 +21,17 @@ REQUIRED = tuple(_node(name) for name in REQUIRED_NODES)
 def _tree(*nodes):
     replaced = {node.name for node in nodes}
     return ProjectionTree("NKE", 2026, (*nodes, *(node for node in REQUIRED if node.name not in replaced)))
+
+
+def _case(tree, **changed):
+    values = {node.name: (1.0,) * 5 for node in tree.nodes if node.formula is None}
+    return CaseValues("base", {**values, **changed})
+
+
+def _refusal(tree, case, base=()):
+    with pytest.raises(ProjectionRefused) as refused:
+        project_tree(tree, case, dict(base), 50.0)
+    return list(refused.value.reasons)
 
 
 def _circle(path):
@@ -162,4 +180,64 @@ def test_every_problem_of_a_tree_is_listed_at_once():
         "eps is a name the service computes; choose another name",
         'the formula of eps does not parse: expected a number, a name, "-" or "(" at position 4',
         _circle("a → b → a"),
+    ]
+
+
+def test_a_broken_tree_is_refused_before_its_values_are_read():
+    tree = _tree(_node("revenue", "restaurants"))
+
+    assert _refusal(tree, CaseValues("best", {})) == [
+        "the formula of revenue names restaurants, which is not a node of the tree",
+    ]
+
+
+def test_missing_values_are_refused_and_named():
+    tree = _tree(_node("restaurants"), _node("revenue", "restaurants"))
+    values = {name: given for name, given in _case(tree).values.items() if name not in ("restaurants", "net_income")}
+
+    assert _refusal(tree, CaseValues("bull", values)) == [
+        "restaurants has no values in the bull case; give its five values",
+        "net_income has no values in the bull case; give its five values",
+    ]
+
+
+def test_a_value_for_a_computed_node_is_refused():
+    tree = _tree(_node("revenue", "net_income * 10"))
+
+    assert _refusal(tree, _case(tree, revenue=(1.0,) * 5)) == [
+        "revenue is computed by a formula; set the assumptions it depends on instead",
+    ]
+
+
+@pytest.mark.parametrize("count", [0, 4, 6])
+def test_a_case_with_four_values_is_refused(count):
+    tree = _tree()
+
+    assert _refusal(tree, _case(tree, revenue=(1.0,) * count)) == [
+        f"revenue has {count} values; give exactly five, one for each year from FY2027 to FY2031",
+    ]
+
+
+@pytest.mark.parametrize("value", [None, True, "5", float("nan"), float("inf"), float("-inf"), 10 ** 400])
+def test_a_value_that_is_not_a_finite_number_is_refused_with_its_year(value):
+    tree = _tree()
+
+    assert _refusal(tree, _case(tree, revenue=(1, 1.0, value, 1.0, 1.0))) == [
+        "revenue has a value that is not a number in FY2029",
+    ]
+
+
+def test_every_problem_of_the_values_is_listed_at_once():
+    tree = _tree(_node("revenue", "net_income * 10"))
+    given = _case(tree, revenue=(1.0,) * 5, net_income=(None, 1.0, 1.0, True), stores=(1.0,) * 5).values
+    values = {name: numbers for name, numbers in given.items() if name != "gross_profit"}
+
+    assert _refusal(tree, CaseValues("best", values)) == [
+        "best is not a case; use one of bull, base, bear",
+        "revenue is computed by a formula; set the assumptions it depends on instead",
+        "gross_profit has no values in the best case; give its five values",
+        "net_income has 4 values; give exactly five, one for each year from FY2027 to FY2031",
+        "net_income has a value that is not a number in FY2027",
+        "net_income has a value that is not a number in FY2030",
+        "stores is not a node of the tree",
     ]

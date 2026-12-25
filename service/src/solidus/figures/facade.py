@@ -48,7 +48,7 @@ from solidus.figures.not_reported import (
     with_absences,
     with_unsourced_balance_sheet_lines,
 )
-from solidus.figures.projection_tree import tree_problems
+from solidus.figures.projection_tree import project_tree, tree_problems
 from solidus.figures.projections import project, read_assumptions, unshowable_figures
 from solidus.figures.quarterly import quarterly_values, trailing_twelve_months
 from solidus.figures.risk_changes import risk_changes
@@ -99,6 +99,7 @@ __all__ = [
     "NOT_REPORTED",
     "parse",
     "project",
+    "project_tree",
     "ProposedSource",
     "quarterly_absences",
     "quarterly_values",
