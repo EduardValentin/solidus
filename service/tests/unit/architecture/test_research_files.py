@@ -25,7 +25,8 @@ SERVICE_AGENT_NAMES = {"data-collector", "kpi-reader", "company-assistant",
                        "call-trend-analyst", "judgment-analyst",
                        "prose-reviewer", "fact-checker"}
 REVIEWERS = ("prose-reviewer", "fact-checker")
-ASSISTANT_WRITING_TOOLS = frozenset({"start_run"})
+ASSISTANT_WRITING_TOOLS = frozenset({"start_run", "save_panel", "replace_panel", "remove_panel", "define_kpi",
+                                     "record_kpi_value"})
 TOOL_LIMIT = 12
 MAY_LIST_MORE_THAN_TWELVE_TOOLS = frozenset({"company-assistant"})
 SERVICE_WEB_SEARCHERS = frozenset({"business-analyst", "management-analyst", "call-analyst"})
@@ -250,6 +251,13 @@ def test_the_assistant_writes_only_its_allowed_tools():
     tools = set(DefinitionFiles(SERVICE_AGENTS, tool_names()).get("company-assistant").tools)
     writing = tools & (set(WRITES) | OWNERS_OWN)
     assert writing <= ASSISTANT_WRITING_TOOLS, f"writing tools the assistant may not hold: {writing}"
+
+
+def test_the_assistant_has_the_panel_and_kpi_tools_and_no_research_write():
+    tools = set(DefinitionFiles(SERVICE_AGENTS, tool_names()).get("company-assistant").tools)
+    assert {"save_panel", "replace_panel", "remove_panel", "company_layout", "define_kpi", "record_kpi_value",
+            "list_kpis"} <= tools
+    assert not tools & {"save_section", "save_judgment", "confirm_judgment"}
 
 
 def test_a_reviewer_writes_nothing_but_its_findings():

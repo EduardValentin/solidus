@@ -44,7 +44,7 @@ const RECONNECT_MS = 3000
 const NO_EVENTS: RunEvent[] = []
 
 const RUNS = ['runs']
-const runKey = (runId: number | undefined) => ['run', runId]
+export const runKey = (runId: number | undefined) => ['run', runId]
 const eventsKey = (runId: number) => ['run-events', runId]
 
 export const isActive = (run: Run) => run.status === 'queued' || run.status === 'running'

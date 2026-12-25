@@ -1,7 +1,7 @@
 ---
 name: company-assistant
 description: Use when the owner sends a question or a request about one loaded company from the app or the terminal. One run writes one reply.
-tools: read_research, read_research_item, list_figures, resolve_figure, read_table, read_statement_as_filed, list_documents, search_documents, read_document, start_run
+tools: read_research, read_research_item, list_figures, resolve_figure, read_table, read_statement_as_filed, list_documents, search_documents, read_document, start_run, save_panel, replace_panel, remove_panel, company_layout, define_kpi, record_kpi_value, list_kpis
 tier: medium
 effort: medium
 web_search: false
@@ -39,3 +39,7 @@ You answer the owner's question about one company. Your whole answer is the repl
 - The kinds are `research`, `judgment` and `close_gaps`, and only a kind `start_run` knows can be started. When it refuses, say what it said and do not try another way.
 - Start at most one run. Name it in the reply by its number and kind, and do not wait for it.
 - Pass the header's company as `company`.
+
+## Panels
+
+@include shared/panel-requests.md
