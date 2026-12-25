@@ -12,14 +12,19 @@ from solidus.research_items.ports.facade import (
     Stamp,
 )
 from solidus.research_items.usecases.catalogue import (
-    ASKED_JUDGMENT_RENEWED_BY,
     CALL_KEY,
     section_entry,
     SECTIONS,
     STANDARD_JUDGMENTS,
 )
 from solidus.research_items.usecases.cited_figures import quarters_of
-from solidus.research_items.usecases.items import judgment_item, section_item, title_of
+from solidus.research_items.usecases.items import (
+    judgment_item,
+    judgment_renewed_by,
+    section_item,
+    standard_entry,
+    title_of,
+)
 from solidus.research_items.usecases.renewal import latest_stamp, needs_renewal
 from solidus.research_items.usecases.research_ports import reading, ResearchPorts
 from solidus.research_items.usecases.sections import unreported_quarter
@@ -109,10 +114,8 @@ def _section(key: str, saved: Section | None, latest: Stamp | None) -> dict:
 
 
 def _judgment(target: JudgmentTarget, saved: Judgment | None, latest: Stamp | None) -> dict:
-    entry = next((each for each in STANDARD_JUDGMENTS
-                  if target.kind == "statement" and each.key == target.name), None)
-    item = _item(judgment_item(target), "judgment", title_of(target),
-                 ASKED_JUDGMENT_RENEWED_BY if entry is None else entry.renewed_by, saved, latest,
+    entry = standard_entry(target)
+    item = _item(judgment_item(target), "judgment", title_of(target), judgment_renewed_by(target), saved, latest,
                  text=None if saved is None else saved.text,
                  sources=[] if saved is None else [asdict(source) for source in saved.sources])
     return {**item, "level": None if saved is None else saved.level,
