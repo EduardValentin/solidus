@@ -4,6 +4,7 @@ from solidus.collection.ports.facade import CollectionOperations
 from solidus.companies.ports.facade import CompanyOperations
 from solidus.explanations.ports.facade import ExplanationOperations
 from solidus.figure_addresses.ports.facade import FigureOperations
+from solidus.kpis.ports.facade import KpiOperations
 from solidus.panels.ports.facade import PanelOperations
 from solidus.research_items.ports.facade import DocumentOperations, ResearchOperations
 from solidus.runs.ports.facade import RunOperations
@@ -37,3 +38,6 @@ class Operations(Protocol):
 
     @property
     def runs(self) -> RunOperations: ...
+
+    @property
+    def kpis(self) -> KpiOperations: ...

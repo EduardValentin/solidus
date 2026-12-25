@@ -380,7 +380,7 @@ RESOLVE_FIGURE = (
     "value and status. Values are the stored numbers, not scaled. A company, source or name that does not exist is "
     "refused with a sentence that says which.")
 FIGURE_SOURCE = (
-    "Where the figure comes from: line_item, metric, breakdown, text_figure or projection.")
+    "Where the figure comes from: line_item, metric, breakdown, text_figure, kpi or projection.")
 FIGURE_NAME = (
     "The figure's name, as list_figures shows it. A breakdown member is written <breakdown>/<member>, such as "
     "segments/North America. A projection figure is written <case>/<figure>, such as base/revenue.")
@@ -594,3 +594,30 @@ ACTIVE_RUNS = "Keeps only queued and running runs."
 RUN_LIMIT = "How many runs to return, at most 100."
 EVENTS_AFTER = "Returns the events numbered above this."
 EVENT_LIMIT = "How many events to return, at most 500."
+DEFINE_KPI = (
+    "Defines a KPI to track for one company, replacing the one of that name; no value is stored.\n"
+    "Use it for a number only this company reports. Returns the definition; a refusal lists every reason. Unit and "
+    "period type cannot change once values exist.")
+RECORD_KPI_VALUE = (
+    "Records a KPI's value for one period, only if the quoted passage of a saved document holds that number.\n"
+    "Use it after define_kpi; recording a period again replaces it. Returns the period, value and origin, or why "
+    "nothing was stored.")
+LIST_KPIS = (
+    "Lists a company's KPIs, each with its latest value and the period still waiting to be read.\n"
+    "Use it to see what is tracked. Returns each definition, its count of values, and how many more KPIs follow.")
+KPI_NAME = "The KPI's name: lower-case letters, digits and underscores, such as stores_opened."
+KPI_LABEL = "The name a reader sees, such as Stores opened."
+KPI_MEANING = "One sentence of at most 40 words that says what the KPI counts."
+KPI_UNIT = "USD, USD per share, percent or count."
+KPI_PERIOD_TYPE = "FY for a figure reported each fiscal year, Q for one reported each quarter."
+KPI_WHERE_REPORTED = (
+    "The kind of document that reports it: press_release, annual_report_business, "
+    "annual_report_management_discussion, annual_report_notes or web.")
+KPI_PERIOD = "The period the value covers, written FY2026 for an annual KPI or FY2026 Q4 for a quarterly one."
+KPI_NUMBER = "The number as the passage writes it, such as 1,234 or (5.2)."
+KPI_SCALE = "units, thousands, millions or billions."
+KPI_DOCUMENT = "The saved document's path, as list_documents gives it."
+KPI_PASSAGE = "The words of the document that hold the number, quoted exactly."
+KPI_SCALE_PASSAGE = "The words that state the scale, such as (in millions), when the passage itself does not."
+KPI_LIMIT = "How many KPIs to return, from 1 to 200."
+KPI_OFFSET = "How many KPIs to skip before the first one returned."

@@ -2,10 +2,17 @@ from collections.abc import Iterator
 
 from solidus.collection.ports.facade import StoreReader
 from solidus.figure_addresses.usecases.figure_series import RESOLVED, series_by_address, without_points
-from solidus.figure_addresses.usecases.text_figure_periods import text_figure_period, TextFigurePeriod
-from solidus.kernel.facade import FigureAddress, FigurePoint, FigureSeries, FigureSourceName, TextFigure
+from solidus.kernel.facade import (
+    FigureAddress,
+    FigurePoint,
+    FigureSeries,
+    FigureSourceName,
+    TextFigure,
+    written_period,
+    WrittenPeriod,
+)
 
-AddressedTextFigure = tuple[FigureAddress, TextFigurePeriod, TextFigure]
+AddressedTextFigure = tuple[FigureAddress, WrittenPeriod, TextFigure]
 
 
 class TextFigureSource:
@@ -32,7 +39,7 @@ class TextFigureSource:
 
     def _addressed_figures(self, company: str) -> Iterator[AddressedTextFigure]:
         for figure in self._reader.text_figures(company):
-            period = text_figure_period(figure.period)
+            period = written_period(figure.period)
             if period is None:
                 continue
             yield FigureAddress(company, self.name, figure.name, period.period_type), period, figure

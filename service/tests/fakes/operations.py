@@ -52,6 +52,14 @@ DOCUMENT_ANSWERS = {
                       "lines": [{"line": 1, "text": "Debt.", "cut": False}], "left_out": 0},
 }
 
+KPI_DEFINITION = {"company": "MINI", "name": "stores", "label": "Stores", "meaning": "Counts stores.",
+                  "unit": "count", "period_type": "Q", "where_reported": "press_release"}
+KPI_ANSWERS = {
+    "define_kpi": KPI_DEFINITION,
+    "record_kpi_value": {"stored": True, "period": "FY2026 Q4", "value": 12.0, "origin": "agent"},
+    "list_kpis": {"kpis": [], "more": 0},
+}
+
 
 class RecordingOperations:
     def __init__(self) -> None:
@@ -70,6 +78,8 @@ class RecordingOperations:
             return TRACKING_ANSWERS[operation]
         if operation in RUN_ANSWERS:
             return RUN_ANSWERS[operation]
+        if operation in KPI_ANSWERS:
+            return KPI_ANSWERS[operation]
         if operation in DOCUMENT_ANSWERS:
             return DOCUMENT_ANSWERS[operation]
         if operation in PROJECTIONS:
@@ -194,6 +204,18 @@ class RecordingOperations:
     def read_research_item(self, *, company, item):
         return self._call("read_research_item", company=company, item=item)
 
+    def define_kpi(self, *, company, name, label, meaning, unit, period_type, where_reported):
+        return self._call("define_kpi", company=company, name=name, label=label, meaning=meaning, unit=unit,
+                          period_type=period_type, where_reported=where_reported)
+
+    def record_kpi_value(self, *, company, name, period, number_as_written, scale, document, passage, scale_passage):
+        return self._call("record_kpi_value", company=company, name=name, period=period,
+                          number_as_written=number_as_written, scale=scale, document=document, passage=passage,
+                          scale_passage=scale_passage)
+
+    def list_kpis(self, *, company, limit, offset):
+        return self._call("list_kpis", company=company, limit=limit, offset=offset)
+
     def list_documents(self, *, company, kind, limit, offset):
         return self._call("list_documents", company=company, kind=kind, limit=limit, offset=offset)
 
@@ -254,6 +276,7 @@ class FakeOperations:
     projections: RecordingOperations
     documents: RecordingOperations
     runs: RecordingOperations
+    kpis: RecordingOperations
 
 
 def operations_with(**areas) -> FakeOperations:
@@ -262,4 +285,4 @@ def operations_with(**areas) -> FakeOperations:
                              "panels": RecordingOperations(), "research": RecordingOperations(),
                              "projections": RecordingOperations(),
                              "documents": RecordingOperations(),
-                             "runs": RecordingOperations(), **areas})
+                             "runs": RecordingOperations(), "kpis": RecordingOperations(), **areas})

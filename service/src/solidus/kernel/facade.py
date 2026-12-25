@@ -3,6 +3,7 @@ from solidus.kernel.expressions import concepts, evaluate, ExpressionError, pars
 from solidus.kernel.figure_names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS, short_label
 from solidus.kernel.figures import FigureAddress, FigurePoint, FigureSeries, FigureSourceName, PERIOD_TYPES, PeriodType
 from solidus.kernel.jobs import COLLECTION_KINDS, Job, JobFailed, JobKind, JobStatus, WAITING_STATUSES
+from solidus.kernel.kpis import KPI_DOCUMENT_KINDS, KPI_PERIOD_TYPES, KpiDefinition, KpiOrigin, KpiValue
 from solidus.kernel.line_items import (
     COVER_STATEMENT,
     DECLARABLE_STATEMENTS,
@@ -50,6 +51,7 @@ from solidus.kernel.records import (
     CheckResult,
     CollectedCompany,
     Company,
+    CompanyDocument,
     Fact,
     FiledRow,
     Filing,
@@ -82,6 +84,7 @@ from solidus.kernel.run_caller import calling_run, RunCaller
 from solidus.kernel.stored_projections import StoredProjection
 from solidus.kernel.table_names import PROJECTION_CASE_TABLE, QUARTER_TABLE, TABLE_NAMES
 from solidus.kernel.tickers import InvalidTicker, ticker_symbol
+from solidus.kernel.written_periods import written_period, WrittenPeriod
 from solidus.kernel.year_range import YearRange
 
 __all__ = [
@@ -101,6 +104,7 @@ __all__ = [
     "COLLECTION_KINDS",
     "Company",
     "CompanyData",
+    "CompanyDocument",
     "concepts",
     "COVER_STATEMENT",
     "CURRENCY_SYMBOLS",
@@ -127,6 +131,11 @@ __all__ = [
     "JobFailed",
     "JobKind",
     "JobStatus",
+    "KPI_DOCUMENT_KINDS",
+    "KPI_PERIOD_TYPES",
+    "KpiDefinition",
+    "KpiOrigin",
+    "KpiValue",
     "LINE_ITEM_NAMES",
     "LineItem",
     "LineItemMapping",
@@ -182,5 +191,7 @@ __all__ = [
     "UNRESOLVED_PROBLEMS",
     "WAITING_STATUSES",
     "ticker_symbol",
+    "written_period",
+    "WrittenPeriod",
     "YearRange",
 ]
