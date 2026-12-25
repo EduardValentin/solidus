@@ -22,35 +22,43 @@ def leads(panel_type: str, spec: SeriesSpec) -> bool:
 
 
 def headline_of(label: str, unit: str | None, values: Mapping[Period, float | None],
-                headings: Mapping[Period, str] | None = None) -> dict | None:
-    periods = sorted(values, key=time_order)
-    latest = next((period for period in reversed(periods) if values[period] is not None), None)
-    if latest is None:
+                headings: Mapping[Period, str] | None = None, company_latest: Period | None = None) -> dict | None:
+    """The figure in the company's latest period, never an older one; without a value there, the last one known."""
+    if not values:
         return None
-    earlier = year_before(latest)
-    previous = values.get(earlier)
+    periods = set(values) | ({company_latest} if company_latest else set())
+    periods = sorted(periods, key=time_order)
+    latest = periods[-1]
+    value = values.get(latest)
+    previous = None if value is None else values.get(year_before(latest))
 
     def named(period: Period) -> str:
-        return period_label(period) if headings is None else headings[period]
+        return period_label(period) if headings is None or period not in headings else headings[period]
 
+    known = next((period for period in reversed(periods) if values.get(period) is not None), None)
     return {
         "label": label,
         "unit": unit,
         "period": named(latest),
-        "value": values[latest],
-        "previous_period": None if previous is None else named(earlier),
+        "value": value,
+        "last_known": None if value is not None or known is None
+        else {"period": named(known), "value": values[known]},
+        "previous_period": None if previous is None else named(year_before(latest)),
         "previous": previous,
-        "change_pct": None if unit == "percent" else _change_pct(values[latest], previous),
-        "history": [values[period] for period in periods[-PERIODS_OF_HISTORY:]],
+        "change_pct": None if unit == "percent" or value is None else _change_pct(value, previous),
+        "history": [values.get(period) for period in periods[-PERIODS_OF_HISTORY:]],
     }
 
 
 def _change_pct(value: float, previous: float | None) -> float | None:
+    """No percentage across zero: it would say nothing about the size of the change."""
+    if value <= 0:
+        return None
     [change] = yoy_growth([value], [previous])
     return change if change is not None and math.isfinite(change) else None
 
 
-def breakdown_summary(figures: Sequence[BreakdownFigure]) -> dict:
+def breakdown_summary(figures: Sequence[BreakdownFigure], company_latest: Period | None) -> dict:
     years = [figure.fiscal_year for figure in figures if figure.value is not None]
     if not years:
         return {"headline": None, "members": None}
@@ -58,23 +66,25 @@ def breakdown_summary(figures: Sequence[BreakdownFigure]) -> dict:
     largest = max((figure for figure in latest if figure.value is not None), key=lambda each: each.value).member
     shares = {(figure.fiscal_year, None): figure.share_pct for figure in figures if figure.member == largest}
     return {
-        "headline": headline_of(largest, "percent", shares),
+        "headline": headline_of(largest, "percent", shares, company_latest=company_latest),
         "members": [{"label": figure.member, "text": figure_text(figure.value, "USD"), "growth_pct": figure.growth_pct}
                     for figure in latest],
     }
 
 
-def table_headline(table: Mapping) -> dict | None:
+def table_headline(table: Mapping, company_latest: Period | None) -> dict | None:
     headings = [heading.partition(", ended ")[0] for heading in table["columns"][1:]]
     periods = [_period_of(heading) for heading in headings]
     if None in periods or len(set(periods)) < len(periods):
         return None
+    if not all(written_period(heading) and period[1] is None for heading, period in zip(headings, periods)):
+        company_latest = None
     for row in table["rows"]:
         name, *cells = row["cells"]
         unit = next((cell["unit"] for cell in cells if cell["value"] is not None), None)
         if unit is not None:
             values = {period: cell["value"] for period, cell in zip(periods, cells, strict=True)}
-            return headline_of(name["text"].strip(), unit, values, dict(zip(periods, headings)))
+            return headline_of(name["text"].strip(), unit, values, dict(zip(periods, headings)), company_latest)
     return None
 
 

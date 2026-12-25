@@ -22,6 +22,7 @@ class RevenueYear(BaseModel):
 
 class Revenue(BaseModel):
     years: list[RevenueYear]
+    last_known: RevenueYear | None
     growth_pct: float | None
 
 
@@ -40,6 +41,7 @@ class CompanyEntry(BaseModel):
 
 class LineItemGap(BaseModel):
     line_item: str
+    label: str
     problem: str
     fiscal_years: list[int]
 

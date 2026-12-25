@@ -31,7 +31,7 @@ def with_two_items(storage):
 def test_the_first_series_leads(with_two_items, panel_type):
     headline = data_of(with_two_items, panel(panel_type, series("capex"), series()))["headline"]
 
-    assert headline == {"label": "Capital expenditures", "unit": "USD", "period": "FY2026", "value": 5.0,
+    assert headline == {"label": "Capital expenditures", "unit": "USD", "period": "FY2026", "value": 5.0, "last_known": None,
                         "previous_period": "FY2025", "previous": 10.0, "change_pct": -50.0, "history": [10.0, 5.0]}
 
 
@@ -59,7 +59,7 @@ def test_the_share_of_the_largest_member_leads_a_breakdown(storage):
 
     headline = data_of(storage, panel("bar", BY_SEGMENT), table_data=lambda company, spec: table([]))["headline"]
 
-    assert headline == {"label": "North America", "unit": "percent", "period": "FY2026", "value": 67.0,
+    assert headline == {"label": "North America", "unit": "percent", "period": "FY2026", "value": 67.0, "last_known": None,
                         "previous_period": "FY2025", "previous": 40.0, "change_pct": None, "history": [40.0, 67.0]}
 
 
@@ -67,7 +67,7 @@ def test_the_first_row_with_a_value_leads_a_built_table(storage):
     built = table(["FY2025", "FY2026"], ("Assets", [None, None]), ("Cash", [20.0, 30.0]), ("Debt", [1.0, 2.0]))
 
     assert headline_of_table(storage, built) == {
-        "label": "Cash", "unit": "USD", "period": "FY2026", "value": 30.0,
+        "label": "Cash", "unit": "USD", "period": "FY2026", "value": 30.0, "last_known": None,
         "previous_period": "FY2025", "previous": 20.0, "change_pct": 50.0, "history": [20.0, 30.0]}
 
 
@@ -118,13 +118,68 @@ def test_a_missing_leading_series_leaves_no_headline(with_two_items):
     assert data_of(with_two_items, panel("line", series("inventory"), series()))["headline"] is None
 
 
-def test_the_latest_value_leads_when_the_latest_period_has_none(storage):
+def test_a_figure_with_no_value_in_the_latest_period_shows_the_last_one_known(storage):
     store(storage, annual("revenue", {2023: 80.0, 2024: 100.0, 2025: None}))
 
     headline = data_of(storage, panel("figure", series()))["headline"]
 
-    assert (headline["period"], headline["value"], headline["change_pct"]) == ("FY2024", 100.0, 25.0)
-    assert headline["history"] == [80.0, 100.0, None]
+    assert headline == {"label": "Revenue", "unit": "USD", "period": "FY2025", "value": None,
+                        "last_known": {"period": "FY2024", "value": 100.0}, "previous_period": None,
+                        "previous": None, "change_pct": None, "history": [80.0, 100.0, None]}
+
+
+def test_the_latest_period_is_the_companys_even_where_the_figure_stops_earlier(storage):
+    store(storage, annual("revenue", {2023: 80.0, 2024: 100.0}), annual("capex", {2024: 1.0, 2025: 2.0}))
+
+    headline = data_of(storage, panel("figure", series()))["headline"]
+
+    assert (headline["period"], headline["value"], headline["history"]) == ("FY2025", None, [80.0, 100.0, None])
+    assert headline["last_known"] == {"period": "FY2024", "value": 100.0}
+
+
+def test_a_quarterly_headline_is_the_companys_latest_quarter(storage):
+    store(storage, quarterly("revenue", {(2026, 1): 80.0, (2026, 2): None}))
+
+    headline = data_of(storage, panel("figure", series()), period_type="Q")["headline"]
+
+    assert (headline["period"], headline["value"]) == ("FY2026 Q2", None)
+    assert headline["last_known"] == {"period": "FY2026 Q1", "value": 80.0}
+
+
+def test_a_figure_never_known_still_names_the_period_without_it(storage):
+    store(storage, annual("revenue", {2026: None}))
+
+    headline = data_of(storage, panel("figure", series()))["headline"]
+
+    assert (headline["period"], headline["value"], headline["last_known"]) == ("FY2026", None, None)
+
+
+def test_a_breakdown_that_stops_early_has_no_current_share(storage):
+    store(storage, annual("revenue", {2024: 100.0, 2025: 110.0}), breakdowns=members(
+        "segments", {"Europe": {2024: 100.0}}, shares={"Europe": {2024: 100.0}}))
+
+    headline = data_of(storage, panel("bar", BY_SEGMENT), table_data=lambda company, spec: table([]))["headline"]
+
+    assert (headline["period"], headline["value"]) == ("FY2025", None)
+    assert headline["last_known"] == {"period": "FY2024", "value": 100.0}
+
+
+def test_a_built_table_that_stops_before_the_companys_latest_year_has_no_current_value(storage):
+    store(storage, annual("revenue", {2025: 100.0, 2026: 110.0}))
+
+    headline = headline_of_table(storage, table(["FY2024", "FY2025"], ("Members", [20.0, 30.0])))
+
+    assert (headline["period"], headline["value"]) == ("FY2026", None)
+    assert headline["last_known"] == {"period": "FY2025", "value": 30.0}
+
+
+@pytest.mark.parametrize(("value", "previous"), [(-64.0, 15.0), (0.0, 15.0), (15.0, -64.0), (-32.0, -64.0)])
+def test_a_change_across_or_below_zero_has_no_percentage(storage, value, previous):
+    store(storage, annual("revenue", {2025: previous, 2026: value}))
+
+    headline = data_of(storage, panel("figure", series()))["headline"]
+
+    assert (headline["previous"], headline["change_pct"]) == (previous, None)
 
 
 @pytest.mark.parametrize("earlier", [{}, {2025: None}, {2024: 90.0}])

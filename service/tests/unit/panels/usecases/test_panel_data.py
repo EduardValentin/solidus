@@ -38,7 +38,7 @@ def test_a_panel_answers_with_its_figures(storage):
              "points": [{"value": None, "status": "unmapped", "text": "—"},
                         {"value": None, "status": "not_reported", "text": "not reported"}]},
         ],
-        "headline": {"label": "Revenue", "unit": "USD", "period": "FY2026", "value": 1_000e6,
+        "headline": {"label": "Revenue", "unit": "USD", "period": "FY2026", "value": 1_000e6, "last_known": None,
                      "previous_period": "FY2025", "previous": 900e6, "change_pct": pytest.approx(100 / 9),
                      "history": [900e6, 1_000e6]},
         "members": None, "table": None, "unavailable": None,
@@ -50,11 +50,23 @@ def test_a_series_whose_figure_is_gone_is_returned_as_missing_with_the_reason(st
 
     answer = data_of(storage, panel("table", series(), series("capex"), formula("revenue - capex", "revenue", "capex")))
 
-    reason = "MINI has no line_item figure named capex with period type FY"
+    reason = "MINI has no annual figure for this."
     assert [each["missing"] for each in answer["series"]] == [None, reason, reason]
     assert values_of(answer["series"][0]) == [1_000.0]
     assert answer["series"][1]["points"] == [{"value": None, "status": "unmapped", "text": "—"}]
     assert answer["unavailable"] is None
+
+
+def test_a_missing_series_is_named_in_words(storage):
+    store(storage, annual("revenue", {2026: 1_000.0}))
+    by_channel = {"key": "channels", "figure": {"source": "breakdown", "name": "channels/*"}}
+
+    answer = data_of(storage, panel("line", series("capex"), series("roic_pct", source="metric")))
+    breakdown = data_of(storage, panel("bar", by_channel))
+
+    assert [each["label"] for each in answer["series"]] == ["Capital expenditures", "Return on invested capital"]
+    assert [(each["label"], each["missing"]) for each in breakdown["series"]] == [
+        ("Channels", "MINI has no revenue breakdown by sales channel.")]
 
 
 def test_a_formula_is_computed_per_period(storage):
@@ -97,7 +109,7 @@ def test_every_member_of_a_breakdown_becomes_a_series(storage):
     assert [(each["unit"], values_of(each)) for each in shares["series"]] == [
         ("percent", [40.0, 25.0]), ("percent", [60.0, 75.0])]
     assert [each["missing"] for each in quarters["series"]] == [
-        "MINI has no breakdown figure named segments/* with period type Q"]
+        "MINI has no quarterly revenue breakdown by segment."]
 
 
 BY_SEGMENT = {"key": "segments", "figure": {"source": "breakdown", "name": "segments/*"}}

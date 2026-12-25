@@ -298,9 +298,9 @@ class TestStatus:
         gaps = world.service.open_company(ticker="MINI")["gaps"]
 
         assert gaps["line_items"] == [
-            {"line_item": "revenue", "problem": "no source found", "fiscal_years": [2024, 2025]},
-            {"line_item": "cost_of_revenue", "problem": "differs from the filed statement", "fiscal_years": [2025]},
-            {"line_item": "operating_income", "problem": "differs from the filed statement; no source found",
+            {"line_item": "revenue", "label": "Revenue", "problem": "no source found", "fiscal_years": [2024, 2025]},
+            {"line_item": "cost_of_revenue", "label": "Cost of revenue", "problem": "differs from the filed statement", "fiscal_years": [2025]},
+            {"line_item": "operating_income", "label": "Operating income", "problem": "differs from the filed statement; no source found",
              "fiscal_years": [2024, 2025]},
         ]
         assert gaps["breakdowns"] == ["segments", "regions", "channels"]
@@ -419,17 +419,18 @@ class TestRevenue:
         revenue = world.service.list_companies()[0]["revenue"]
 
         assert revenue == {"years": [{"fiscal_year": year, "value": year * 1.0} for year in range(2021, 2026)],
-                           "growth_pct": 0.2}
+                           "growth_pct": 0.2, "last_known": None}
         assert world.service.open_company(ticker="MINI")["revenue"] == revenue
 
-    def test_a_year_without_revenue_has_no_amount(self, world):
+    def test_the_years_run_to_the_latest_one_and_name_the_last_revenue_known(self, world):
         world.store_loaded(MINI)
-        _store(world, [_revenue(2022, 1.0), _revenue(2024, 3.0), _revenue(2025, None)], (_growth(2025, 4.0),))
+        _store(world, [_revenue(2022, 1.0), _revenue(2024, 3.0), _revenue(2025, None)], ())
 
         revenue = world.service.list_companies()[0]["revenue"]
 
         assert revenue == {"years": [{"fiscal_year": 2022, "value": 1.0}, {"fiscal_year": 2023, "value": None},
-                                     {"fiscal_year": 2024, "value": 3.0}], "growth_pct": None}
+                                     {"fiscal_year": 2024, "value": 3.0}, {"fiscal_year": 2025, "value": None}],
+                           "last_known": {"fiscal_year": 2024, "value": 3.0}, "growth_pct": None}
 
     def test_a_company_without_revenue_has_none(self, world):
         world.store_loaded(MINI)

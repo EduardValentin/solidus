@@ -6,7 +6,15 @@ from solidus.collection.ports.facade import StoreReader
 from solidus.figure_addresses.ports.facade import FigureSource, UnknownFigure
 from solidus.figure_addresses.usecases.facade import addresses, resolve
 from solidus.figures.facade import evaluate, index_100, parse, share_of_total, yoy_growth
-from solidus.kernel.facade import FigureAddress, FigurePoint, FigureSeries, PERIOD_TYPES
+from solidus.kernel.facade import (
+    FigureAddress,
+    FigurePoint,
+    FigureSeries,
+    LINE_ITEM_NAMES,
+    METRIC_NAMES,
+    PERIOD_TYPES,
+    short_label,
+)
 from solidus.panels.ports.facade import FigureName, PanelDescription, PanelRefused, SeriesSpec, StoredPanel
 from solidus.panels.usecases.headline import breakdown_summary, headline_of, leads, table_headline
 from solidus.panels.usecases.panel_rules import (
@@ -25,6 +33,7 @@ from solidus.panels.usecases.validation import described_stored_panel
 from solidus.reports.tables.facade import figure_text
 
 MOST_PERIODS = 200
+PERIOD_WORDS = {"FY": "annual", "Q": "quarterly", "TTM": "trailing twelve month"}
 NOT_AVAILABLE = "not available for this company"
 
 TableData = Callable[[str, str], dict]
@@ -65,7 +74,7 @@ def panel_data(stored: StoredPanel, *, company: str, reader: StoreReader, source
         return answer | {"unavailable": str(refused)}
     if panel.type == BUILT_TABLE:
         return answer | _table_answer(panel, company, reader, table_data)
-    answer |= _series_answer(panel, _FigureReader(company, sources, period_type), limit)
+    answer |= _series_answer(panel, _FigureReader(company, sources, period_type), reader, company, limit)
     if is_bar_over_a_breakdown(panel) and answer["series"][0]["missing"] is None:
         answer |= _breakdown_answer(panel, company, reader, table_data)
     return answer
@@ -81,26 +90,29 @@ def _table_answer(panel: PanelDescription, company: str, reader: StoreReader, ta
         table = table_data(company, panel.table if argument is None else f"{panel.table} {argument}")
     except ValueError as cannot_build:
         return {"unavailable": str(cannot_build)}
-    return {"headline": table_headline(table), "table": table}
+    return {"headline": table_headline(table, _latest_period(reader, company, "FY")), "table": table}
 
 
 def _breakdown_answer(panel: PanelDescription, company: str, reader: StoreReader, table_data: TableData) -> dict:
     breakdown = panel.series[0].figure.name.removesuffix(EVERY_MEMBER)
-    summary = breakdown_summary([row for row in reader.breakdown_figures(company) if row.breakdown == breakdown])
+    summary = breakdown_summary([row for row in reader.breakdown_figures(company) if row.breakdown == breakdown],
+                                _latest_period(reader, company, "FY"))
     try:
         return summary | {"table": table_data(company, f"revenue_by_{breakdown.removesuffix('s')}")}
     except ValueError:
         return summary
 
 
+def _latest_period(reader: StoreReader, company: str, period_type: str) -> Period | None:
+    periods = [(row.fiscal_year, row.fiscal_quarter)
+               for row in (*reader.line_item_values(company), *reader.metrics(company))
+               if row.period_type == period_type]
+    return max(periods, key=time_order, default=None)
+
+
 def _latest_quarter(reader: StoreReader, company: str) -> str | None:
-    quarters = [(row.fiscal_year, row.fiscal_quarter)
-                for row in (*reader.line_item_values(company), *reader.metrics(company))
-                if row.period_type == "Q"]
-    if not quarters:
-        return None
-    year, quarter = max(quarters)
-    return f"FY{year}Q{quarter}"
+    latest = _latest_period(reader, company, "Q")
+    return None if latest is None else f"FY{latest[0]}Q{latest[1]}"
 
 
 class _FigureReader:
@@ -117,21 +129,21 @@ class _FigureReader:
                 return self._members(spec)
             figure = self._resolve(spec.figure, spec)
             return [_DrawnSeries(spec, spec.label or figure.label, figure.unit, _by_period(figure))]
-        except UnknownFigure as unknown:
-            name = spec.figure.name if spec.figure else spec.key
-            return [_DrawnSeries(spec, spec.label or name, spec.unit, missing=str(unknown))]
+        except UnknownFigure:
+            return [_DrawnSeries(spec, spec.label or _plain_label(spec), spec.unit,
+                                 missing=_missing_words(self._company, spec, self.period_of(spec)))]
 
     def _resolve(self, figure: FigureName, spec: SeriesSpec) -> FigureSeries:
-        return resolve(self._sources, FigureAddress(self._company, figure.source, figure.name, self._period_of(spec)))
+        return resolve(self._sources, FigureAddress(self._company, figure.source, figure.name, self.period_of(spec)))
 
-    def _period_of(self, spec: SeriesSpec) -> str:
+    def period_of(self, spec: SeriesSpec) -> str:
         return spec.period_type or self._period_type
 
     def _members(self, spec: SeriesSpec) -> list[_DrawnSeries]:
         prefix = spec.figure.name.removesuffix("*")
         own_sources = [source for source in self._sources if source.name == spec.figure.source]
         names = [each.address.name for each in addresses(own_sources, self._company)
-                 if each.address.name.startswith(prefix) and each.address.period_type == self._period_of(spec)]
+                 if each.address.name.startswith(prefix) and each.address.period_type == self.period_of(spec)]
         if not names:
             self._resolve(spec.figure, spec)
         return [self._member(spec, FigureName(spec.figure.source, name), name.removeprefix(prefix)) for name in names]
@@ -149,6 +161,23 @@ class _FigureReader:
             value = evaluate(formula, _values_at(period, inputs), _values_at(year_before(period), inputs))
             points[period] = _computed_point(period, value, inputs.values())
         return _DrawnSeries(spec, spec.label, spec.unit, points)
+
+
+def _plain_label(spec: SeriesSpec) -> str:
+    if is_every_member(spec.figure):
+        return spec.figure.name.removesuffix(EVERY_MEMBER).capitalize()
+    name = spec.figure.name if spec.figure else spec.key
+    known = {"line_item": LINE_ITEM_NAMES, "metric": METRIC_NAMES}.get(spec.figure.source if spec.figure else "", {})
+    return short_label(known[name]) if name in known else name.replace("_", " ").capitalize()
+
+
+def _missing_words(company: str, spec: SeriesSpec, period_type: str) -> str:
+    if is_every_member(spec.figure):
+        breakdown = spec.figure.name.removesuffix(EVERY_MEMBER)
+        kind = "sales channel" if breakdown == "channels" else breakdown.removesuffix("s")
+        yearly = "" if period_type == "FY" else f"{PERIOD_WORDS[period_type]} "
+        return f"{company} has no {yearly}revenue breakdown by {kind}."
+    return f"{company} has no {PERIOD_WORDS[period_type]} figure for this."
 
 
 def _by_period(series: FigureSeries) -> Points:
@@ -178,7 +207,8 @@ def _computed_point(period: Period, value: float | None, every: Sequence[Points]
     return FigurePoint(*period, _period_end(period, every), value, "unmapped" if value is None else "computed")
 
 
-def _series_answer(panel: PanelDescription, figures: _FigureReader, limit: int) -> dict:
+def _series_answer(panel: PanelDescription, figures: _FigureReader, reader: StoreReader, company: str,
+                   limit: int) -> dict:
     every = [drawn for spec in panel.series for drawn in figures.drawn(spec)]
     periods = _periods_of([each.points for each in every])
     shown = periods[-min(max(limit, 1), MOST_PERIODS):]
@@ -189,15 +219,17 @@ def _series_answer(panel: PanelDescription, figures: _FigureReader, limit: int) 
         "periods": [_period_answer(period, [each.points for each in every]) for period in shown],
         "more_periods": len(periods) - len(shown),
         "series": [_drawn_answer(each, shown) for each in every],
-        "headline": None if is_bar_over_a_breakdown(panel) else _headline(panel, every),
+        "headline": None if is_bar_over_a_breakdown(panel) else _headline(panel, every, figures, reader, company),
         "unavailable": NOT_AVAILABLE if all(each.missing for each in every) else None,
     }
 
 
-def _headline(panel: PanelDescription, every: Sequence[_DrawnSeries]) -> dict | None:
+def _headline(panel: PanelDescription, every: Sequence[_DrawnSeries], figures: _FigureReader, reader: StoreReader,
+              company: str) -> dict | None:
     lead = next(each for each in every if leads(panel.type, each.spec))
     return headline_of(lead.label, unit_after(lead.spec.transform, lead.unit),
-                       {period: point.value for period, point in lead.points.items()})
+                       {period: point.value for period, point in lead.points.items()},
+                       company_latest=_latest_period(reader, company, figures.period_of(lead.spec)))
 
 
 def _with_values(series: _DrawnSeries, periods: Sequence[Period], values: Sequence[float | None]) -> _DrawnSeries:
