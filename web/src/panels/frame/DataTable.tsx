@@ -1,4 +1,5 @@
 import type { PanelData } from '../../api/panels.ts'
+import { withMinusSign } from '../../ui/format.ts'
 import { CELL, NEWEST, ROW_HEADING, ScrollRegion } from './tableParts.tsx'
 
 const UNIT_WORDS: Record<string, string> = { USD: 'USD millions', shares: 'Shares millions', percent: '%' }
@@ -32,7 +33,7 @@ export function DataTable({ title, data }: { title: string; data: PanelData }) {
             </th>
             {each.points.toReversed().map((point, index) => (
               <td key={data.periods.at(-1 - index)?.label} className={`${CELL} ${index === 0 ? NEWEST : ''}`}>
-                {point.text}
+                {withMinusSign(point.text)}
               </td>
             ))}
           </tr>

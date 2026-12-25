@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 
-import { request, retryUnlessUnknown } from './client.ts'
+import { request } from './client.ts'
 import type { components } from './schema'
 
 export type CompanyEntry = components['schemas']['CompanyEntry']
@@ -46,7 +46,6 @@ export function useCompany(ticker: string) {
     queryKey: ['company', ticker],
     queryFn: () => request<CompanyStatus>('GET', `/companies/${encodeURIComponent(ticker)}`),
     refetchInterval: (query) => (query.state.data?.jobs.some(isWaiting) ? JOB_POLL_MS : false),
-    retry: retryUnlessUnknown,
   })
   const collecting = company.data?.jobs.some(isCollecting) ?? false
   const wasCollecting = useRef(false)
@@ -74,7 +73,8 @@ export function useRequestLoad() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (ticker: string) => request<Job>('POST', `/companies/${encodeURIComponent(ticker)}/load`),
-    onSuccess: () => client.invalidateQueries({ queryKey: COMPANIES }),
+    // Not waited for: the job is polled while the list is still being read.
+    onSuccess: () => void client.invalidateQueries({ queryKey: COMPANIES }),
   })
 }
 

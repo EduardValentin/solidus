@@ -18,7 +18,7 @@ const COMPANY = {
 }
 
 const gaps = (closed: boolean) => ({
-  line_items: closed ? [] : [{ line_item: 'operating_income', problem: 'unmapped', fiscal_years: [2026] }],
+  line_items: closed ? [] : [{ line_item: 'operating_income', label: 'Operating income', problem: 'unmapped', fiscal_years: [2026] }],
   breakdowns: ['channels'],
 })
 
@@ -158,7 +158,9 @@ test('start closing gaps, see a step work and end, see the banner shrink', async
   await page.goto('/companies/NKE')
   await expect(page.getByRole('heading', { level: 1, name: 'NIKE, Inc.' })).toBeFocused()
   const banner = page.getByRole('region', { name: 'Status' })
-  const closed = banner.getByText('Gap in operating income: unmapped (FY2026)')
+  await tabTo(page, banner.locator('summary', { hasText: '1 line item and 1 revenue breakdown have gaps.' }))
+  await page.keyboard.press('Enter')
+  const closed = banner.getByText('Operating income: unmapped (FY2026)')
   await expect(closed).toBeVisible()
 
   await tabTo(page, page.getByRole('button', { name: 'Close gaps' }))
@@ -182,7 +184,7 @@ test('start closing gaps, see a step work and end, see the banner shrink', async
   await expect(view.getByText('Closed operating income. Still open: channels.')).toBeVisible()
   await expect(view.getByRole('button', { name: 'Stop run' })).toBeHidden()
   await expect(closed).toBeHidden()
-  await expect(banner.getByText('Gap: no revenue breakdown by channels')).toBeVisible()
+  await expect(banner.getByText('No revenue breakdown by sales channel')).toBeVisible()
   await expect(banner).toContainText('Closing was last tried on 25 Dec 2026: Closed operating income.')
   await expect(marked).toBeHidden()
   // The browser connects again by itself to the same address. Interception hides its Last-Event-ID header.

@@ -2,7 +2,7 @@ import { DefaultZIndexes, usePlotArea, useXAxisScale, useYAxisScale, ZIndexLayer
 
 import { barBoxes } from './barBoxes.ts'
 import type { Drawn } from './drawn.ts'
-import { labelStep, overlap, placeLabels, type Box, type WantedLabel } from './placeLabels.ts'
+import { alongLine, labelStep, overlap, placeLabels, type Box, type WantedLabel } from './placeLabels.ts'
 
 const FROM_BAR = 10
 const FROM_POINT = 15
@@ -23,12 +23,17 @@ export function MarkLabels({ periods, drawn, stacked }: { periods: string[]; dra
   const bars = drawn.filter((each) => each.shape === 'bar')
   const boxes = barBoxes(bars, stacked, { x, y: (value) => scales.left?.(value) ?? 0, slot })
   const allBars = boxes.flat().filter((box) => box !== null)
-  const points = drawn
+  const marked = drawn
     .filter((each) => each.shape !== 'bar')
-    .flatMap(({ side, values }) =>
-      values.map((value, period) => (value === null ? null : pointBox(x(period), scales[side]?.(value) ?? 0))),
-    )
-    .filter((box) => box !== null)
+    .map(({ shape, side, values }) => ({
+      shape,
+      at: values.map((value, period) => (value === null ? null : { x: x(period), y: scales[side]?.(value) ?? 0 })),
+    }))
+  const points = marked.flatMap(({ at }) => at.flatMap((point) => (point ? [pointBox(point.x, point.y)] : [])))
+  const lines = marked
+    .filter(({ shape }) => shape === 'line')
+    .flatMap(({ at }) => at.slice(1).flatMap((to, index) => (to && at[index] ? alongLine(at[index], to) : [])))
+  const drawnLines = [...points, ...lines]
 
   const texts = drawn.flatMap(({ values, scale }) => values.filter((value) => value !== null).map(scale.label))
   const step = labelStep(texts, slot)
@@ -42,7 +47,7 @@ export function MarkLabels({ periods, drawn, stacked }: { periods: string[]; dra
       if (each.shape !== 'bar') {
         const y = scales[each.side]?.(value) ?? 0
         const centres = [y - FROM_POINT, y + FROM_POINT]
-        return [{ ...label, x: x(period), centres, clearOf: points, color: each.mark.latest }]
+        return [{ ...label, x: x(period), centres, asideOf: y, clearOf: drawnLines, color: each.mark.latest }]
       }
       const own = boxes[bars.indexOf(each)][period]!
       return [
@@ -50,7 +55,7 @@ export function MarkLabels({ periods, drawn, stacked }: { periods: string[]; dra
           ...label,
           x: (own.left + own.right) / 2,
           centres: stacked ? insideSegment(own) : besideBar(own, value < 0),
-          clearOf: stacked ? points : [...points, ...allBars.filter((box) => box !== own)],
+          clearOf: stacked ? drawnLines : [...drawnLines, ...allBars.filter((box) => box !== own)],
           color: `var(--color-${stacked || latest ? 'focus' : 'label'})`,
         },
       ]
@@ -108,8 +113,9 @@ const isTall = (box: Box) => box.bottom - box.top >= LEAST_BACKED_BAR
 const insideSegment = (box: Box) => (isTall(box) ? [(box.top + box.bottom) / 2] : [])
 
 function besideBar(box: Box, negative: boolean) {
-  const [beyond, within] = negative
-    ? [box.bottom + FROM_BAR, box.bottom - FROM_BAR]
-    : [box.top - FROM_BAR, box.top + FROM_BAR]
-  return isTall(box) ? [beyond, within] : [beyond]
+  const outwards = negative ? 1 : -1
+  const end = negative ? box.bottom : box.top
+  const beyond = end + outwards * FROM_BAR
+  const further = beyond + outwards * FROM_BAR * 2
+  return isTall(box) ? [beyond, end - outwards * FROM_BAR, further] : [beyond, further]
 }

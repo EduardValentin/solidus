@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
-import { answerFromTheMocks, tabTo } from './support.ts'
+import { answerFromTheMocks, sidewaysScroll, tabTo } from './support.ts'
 
 type Schemas = components['schemas']
 
@@ -29,7 +29,7 @@ const NIKE: Schemas['CompanyEntry'] = {
   warning: null,
   jobs: [],
   attention: [],
-  revenue: { years: [{ fiscal_year: 2026, value: 46_400_000_000 }], growth_pct: 0.2 },
+  revenue: { years: [{ fiscal_year: 2026, value: 46_400_000_000 }], growth_pct: 0.2, compared_with: 2025, last_known: null },
 }
 
 test('search, load a company, see it in the list', async ({ page, baseURL }) => {
@@ -69,4 +69,15 @@ test('search, load a company, see it in the list', async ({ page, baseURL }) => 
   expect(interLoaded, 'document.fonts holds a loaded Inter').toBe(true)
   expect(elsewhere, 'requests to another origin').toEqual([])
   expect(unmocked, 'api calls without a mock').toEqual([])
+})
+
+test('the companies list does not scroll sideways at 390 px', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const long = { ...NIKE, ticker: 'BRK.B', name: 'Berkshire Hathaway Incorporated and Consolidated Subsidiaries' }
+  await answerFromTheMocks(page, new URL(baseURL!).origin, { 'GET /api/companies': () => [NIKE, long] })
+
+  await page.goto('/')
+  await expect(page.getByRole('rowheader', { name: /BRK\.B/ })).toBeVisible()
+
+  expect(await sidewaysScroll(page)).toBe(0)
 })

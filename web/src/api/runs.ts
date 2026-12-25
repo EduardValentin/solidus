@@ -9,7 +9,7 @@ import {
 import { useEffect, useState } from 'react'
 
 import { apiUrl } from '../app/basePath.ts'
-import { ApiError, request, retryUnlessUnknown } from './client.ts'
+import { ApiError, request } from './client.ts'
 import type { components } from './schema'
 
 type Schemas = components['schemas']
@@ -56,7 +56,6 @@ export function useRun(runId: number | undefined) {
     queryKey: runKey(runId),
     queryFn: () => request<Run>('GET', `/runs/${runId}`),
     enabled: runId !== undefined,
-    retry: retryUnlessUnknown,
   })
 }
 

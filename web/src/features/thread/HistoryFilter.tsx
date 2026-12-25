@@ -7,7 +7,7 @@ export function HistoryFilter({ value, onChange }: { value: string; onChange: (v
       <TextField
         label="Filter"
         type="search"
-        placeholder="Search questions and answers"
+        placeholder="Questions and answers"
         className="w-search max-w-full"
         value={value}
         onChange={(event) => onChange(event.target.value)}

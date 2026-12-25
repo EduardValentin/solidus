@@ -13,9 +13,11 @@ export function Glance({ title, data }: { title: string; data: PanelData }) {
   return (
     <>
       <Headline title={title} headline={headline} />
-      <div data-chart className="my-auto flex justify-center pb-10">
-        <MiniBars values={headline.history} className="w-full max-w-spark" />
-      </div>
+      {headline.history.some((value) => value !== null) && (
+        <div data-chart className="my-auto flex justify-center pb-10">
+          <MiniBars values={headline.history} className="w-full max-w-spark" />
+        </div>
+      )}
     </>
   )
 }
