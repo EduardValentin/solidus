@@ -34,7 +34,7 @@ export function AddCompany() {
 
   return (
     <details className={`${boxStyle} not-open:py-0`}>
-      <summary className="py-8 font-heading">Add a company</summary>
+      <summary className="py-12 font-heading">Add a company</summary>
       <div className="mt-8">
         <TextField
           label="Search SEC companies"
