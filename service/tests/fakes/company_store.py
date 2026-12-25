@@ -98,6 +98,7 @@ class _Database:
     checks: dict[str, list[CheckResult]] = field(default_factory=dict)
     mappings: dict[str, list[LineItemMapping]] = field(default_factory=dict)
     declarations: dict[str, list[NotReportedDeclaration]] = field(default_factory=dict)
+    no_breakdown_declarations: dict[str, list[str]] = field(default_factory=dict)
     breakdowns: dict[str, list[Breakdown]] = field(default_factory=dict)
     breakdown_figures: dict[str, list[BreakdownFigure]] = field(default_factory=dict)
     insider_transactions: dict[str, list[InsiderTransaction]] = field(default_factory=dict)
@@ -143,6 +144,9 @@ class InMemoryReader:
 
     def declarations(self, ticker: str) -> list[NotReportedDeclaration]:
         return list(self._database.declarations.get(ticker, []))
+
+    def no_breakdown_declarations(self, ticker: str) -> list[str]:
+        return sorted(self._database.no_breakdown_declarations.get(ticker, []))
 
     def breakdowns(self, ticker: str) -> list[Breakdown]:
         return list(self._database.breakdowns.get(ticker, []))
@@ -351,6 +355,11 @@ class InMemoryStore(InMemoryReader):
         if all(key(each) != key(declaration) for each in saved):
             saved.append(declaration)
 
+    def add_no_breakdown_declaration(self, ticker: str, name: str) -> None:
+        saved = self._database.no_breakdown_declarations.setdefault(ticker, [])
+        if name not in saved:
+            saved.append(name)
+
     def replace_breakdowns(self, ticker: str, name: str, breakdowns: Sequence[Breakdown]) -> None:
         saved = self._database.breakdowns.get(ticker, [])
         self._database.breakdowns[ticker] = _replaced(saved, breakdowns, lambda each: each.name == name)
@@ -493,6 +502,8 @@ _ROW_BUILDERS: Mapping[str, Callable[[_Database], list[dict]]] = {
         {"ticker": ticker, "line_item": each.line_item, "fiscal_year_from": each.fiscal_year_from,
          "fiscal_year_to": each.fiscal_year_to}
         for ticker, each in _each(d.declarations)],
+    "no_breakdown_declarations": lambda d: [
+        {"ticker": ticker, "name": name} for ticker, name in _each(d.no_breakdown_declarations)],
     "breakdowns": lambda d: [
         {"ticker": ticker, "name": b.name, "line_item": b.line_item,
          "members": [{"name": member.name, "tags": list(member.tags)} for member in b.members],

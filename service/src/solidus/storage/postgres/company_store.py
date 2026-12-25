@@ -54,6 +54,7 @@ RELATIONS: Mapping[str, str] = MappingProxyType({
     "filed_statement": "filed_row",
     "mappings": "mapping",
     "declarations": "not_reported_declaration",
+    "no_breakdown_declarations": "no_breakdown_declaration",
     "breakdowns": "breakdown",
     "breakdown_figures": "breakdown_figure",
     "checks": "check_result",
@@ -67,7 +68,7 @@ RELATIONS: Mapping[str, str] = MappingProxyType({
     "projections": "projection_case",
     "projection_years": "projection_year",
 })
-UNNUMBERED = frozenset({"company", "peer_link", "price"})
+UNNUMBERED = frozenset({"company", "peer_link", "no_breakdown_declaration", "price"})
 UNREADABLE_FILTER_VALUE = (
     errors.InvalidTextRepresentation,
     errors.InvalidDatetimeFormat,
@@ -289,6 +290,11 @@ class PostgresReader:
             "SELECT line_item, fiscal_year_from, fiscal_year_to "
             "FROM not_reported_declaration WHERE ticker = %s ORDER BY id", (ticker,))
         return [NotReportedDeclaration(*row) for row in cursor]
+
+    def no_breakdown_declarations(self, ticker: str) -> list[str]:
+        cursor = self._connection.execute(
+            "SELECT name FROM no_breakdown_declaration WHERE ticker = %s ORDER BY name", (ticker,))
+        return [name for (name,) in cursor]
 
     def breakdowns(self, ticker: str) -> list[Breakdown]:
         with self._connection.cursor(row_factory=dict_row) as cursor:
@@ -520,6 +526,11 @@ class PostgresStore(PostgresReader):
                 f"{_insert('not_reported_declaration', ('ticker', 'line_item', 'fiscal_year_from', 'fiscal_year_to'))}"
                 " ON CONFLICT DO NOTHING",
                 (ticker, declaration.line_item, declaration.fiscal_year_from, declaration.fiscal_year_to))
+
+    def add_no_breakdown_declaration(self, ticker: str, name: str) -> None:
+        with self.transaction():
+            self._connection.execute(
+                f"{_insert('no_breakdown_declaration', ('ticker', 'name'))} ON CONFLICT DO NOTHING", (ticker, name))
 
     def replace_breakdowns(self, ticker: str, name: str, breakdowns: Sequence[Breakdown]) -> None:
         with self.transaction():
