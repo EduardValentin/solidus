@@ -4,6 +4,7 @@ from solidus.research_items.ports.facade import Judgment, Section
 from solidus.research_items.usecases.catalogue import JUDGMENT_WORD_LIMIT, section_entry
 from solidus.research_items.usecases.items import judgment_item, section_item, title_of
 from solidus.research_items.usecases.judgments import confirm_judgment, save_judgment
+from solidus.research_items.usecases.panel_references import word_count
 from solidus.research_items.usecases.reading import read_research, read_research_item
 from solidus.research_items.usecases.research_ports import ResearchPorts
 from solidus.research_items.usecases.sections import save_section
@@ -48,7 +49,7 @@ def _saved_answer(item: str, title: str, saved: Section | Judgment, text: str, w
         "title": title,
         "status": saved.status,
         "findings": [asdict(finding) for finding in saved.findings],
-        "words": len(text.split()),
+        "words": word_count(text),
         "word_limit": word_limit,
         "period_end": saved.stamp.period_end.isoformat(),
         "annual_fiscal_year": saved.stamp.annual_fiscal_year,

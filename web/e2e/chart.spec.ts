@@ -265,6 +265,26 @@ test('series, range and exact values work by keyboard', async ({ page, baseURL }
   await expect(rangeOf(panel)).toBeFocused()
 })
 
+test('the range opens again at once after Escape', async ({ page, baseURL }) => {
+  await openCompany(page, baseURL!)
+  const panel = region(page, 'Revenue and margin')
+  const dialog = panel.getByRole('dialog', { name: 'Chart range' })
+  await rangeOf(panel).click()
+  await expect(dialog).toBeVisible()
+
+  // The press comes before the browser sends the dialog's close event, which it queues as a task of its own.
+  await rangeOf(panel).evaluate(async (button: HTMLButtonElement) => {
+    button.parentElement!.querySelector('dialog')!.requestClose()
+    await Promise.resolve()
+    button.click()
+  })
+
+  await expect(dialog.getByRole('button', { name: '3 years' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(rangeOf(panel)).toBeFocused()
+})
+
 async function drag(page: Page, plot: Locator, across: number) {
   await plot.scrollIntoViewIfNeeded()
   const box = (await plot.boundingBox())!

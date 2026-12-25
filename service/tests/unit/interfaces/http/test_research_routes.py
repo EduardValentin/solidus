@@ -31,7 +31,7 @@ def client():
         store.replace_values("MINI", [
             LineItemValue("revenue", "FY", 2025, None, date(2025, 12, 28), 900_000_000.0, "resolved", None, "")])
     return client_of(ResearchService(
-        ResearchPorts(InMemoryResearchStore(), storage, store_figure_sources, lambda: NOW)))
+        ResearchPorts(InMemoryResearchStore(), storage, store_figure_sources, lambda: NOW, lambda company: ())))
 
 
 def test_a_refused_save_is_a_422_with_every_reason():

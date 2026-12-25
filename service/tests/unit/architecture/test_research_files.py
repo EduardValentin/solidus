@@ -541,7 +541,7 @@ WEB_WRITER = (*READS_AND_SAVES_SECTIONS, "record_text_figure", "save_web_documen
      "medium", "medium", False),
     ("judgment-analyst", ("read_research", "read_research_item", "save_judgment", "confirm_judgment", "list_figures",
                           "resolve_figure", "read_table", "read_statement_as_filed", "explain_figure",
-                          "search_documents", "read_document"), "large", "high", False),
+                          "search_documents", "read_document", "panel_data"), "large", "high", False),
     ("prose-reviewer", ("read_research", "read_research_item", "report_findings"), "medium", "medium", False),
     ("fact-checker", ("read_research", "read_research_item", "list_figures", "resolve_figure", "read_table",
                       "read_statement_as_filed", "list_documents", "search_documents", "read_document",
