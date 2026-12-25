@@ -1,5 +1,6 @@
 import asyncio
 import re
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -20,7 +21,8 @@ SKILLS = REPO / ".agents" / "skills"
 AGENTS = REPO / ".claude" / "agents"
 SERVICE_AGENTS = REPO / "service" / "agents"
 SERVICE_AGENT_NAMES = {"data-collector", "kpi-reader", "company-assistant",
-                       "business-analyst", "competitor-analyst", "management-analyst"}
+                       "business-analyst", "competitor-analyst", "management-analyst", "call-analyst",
+                       "call-trend-analyst"}
 ASSISTANT_WRITING_TOOLS = frozenset({"start_run"})
 TOOL_LIMIT = 12
 MAY_LIST_MORE_THAN_TWELVE_TOOLS = frozenset({"company-assistant"})
@@ -47,8 +49,7 @@ VERDICT_PRINCIPLES = (
     "The management team is as important as the fundamentals. A good company with a bad management team is uninvestable.",
     "We make no assumptions from technicals or price. Assumptions and judgments rest on long-term fundamentals, "
     "management competence and business facts.")
-ALLOWED_BUILT_IN_TOOLS = {"Read", "Write", "Edit", "Grep", "Glob", "WebSearch"}
-WEB_SEARCHERS = {"call-analyst"}
+ALLOWED_BUILT_IN_TOOLS = {"Read", "Write", "Edit", "Grep", "Glob"}
 REMOVED = ("scripts/stock-research", "THESIS.md", "swor.md", "valuation.md", "market-expectations", "run_phase",
            "skill-python", "financials.json", "verdict.json", "projections.json", "cross-call-themes",
            "business-and-moat", "upsert_ticker", "update_index.py", "worker-return-contract")
@@ -60,6 +61,7 @@ REFERENCE_MENTION = re.compile(r"\breferences/[\w.-]+\.md\b")
 FULL_PATH_MENTION = re.compile(r"\.agents/skills/[\w./-]+\.md\b")
 RETURNED_LINE_NAME = re.compile(r"`([A-Z][\w ]*:)`")
 BRIEF_ROW = re.compile(r"^\| `([^`]+)` \|", re.M)
+WRITTEN_SECTIONS = re.compile(r"^Sections you write: (.+)$", re.M)
 INCLUDE_TARGET = re.compile(r"^@include[ \t]+(\S+)", re.M)
 VERDICT_READERS = (VERDICT_SKILL / "SKILL.md", VERDICT_SKILL / "references" / "settling-assumptions.md")
 VERDICT_WRITERS = ("projection-analyst", "verdict-analyst")
@@ -124,9 +126,8 @@ def dispatching_agents(directory) -> list[str]:
     return [path.name for path in agent_files(directory) if "Agent" in tools_of(path)]
 
 
-def web_searchers_outside_the_list(directory) -> list[str]:
-    return [path.name for path in agent_files(directory)
-            if "WebSearch" in tools_of(path) and path.stem not in WEB_SEARCHERS]
+def web_searchers(directory) -> list[str]:
+    return [path.name for path in agent_files(directory) if "WebSearch" in tools_of(path)]
 
 
 def web_fetchers(directory) -> list[str]:
@@ -210,10 +211,10 @@ def test_every_skill_agent_and_reference_file_is_at_most_600_words():
     assert not too_long, f"files over {WORD_LIMIT} words: {too_long}"
 
 
-def test_the_seven_claude_code_agents_exist_and_are_named_after_their_files():
+def test_the_five_claude_code_agents_exist_and_are_named_after_their_files():
     present = {path.stem for path in agent_files()}
     problems = [f".claude/agents/{name}.md is missing" for name in sorted(CLAUDE_CODE_AGENTS - present)]
-    problems += [f"{relative(path)} is not one of the seven agents" for path in agent_files()
+    problems += [f"{relative(path)} is not one of the five agents" for path in agent_files()
                  if path.stem not in CLAUDE_CODE_AGENTS]
     for path in agent_files():
         fields = front_matter(path)
@@ -291,6 +292,13 @@ def test_every_section_key_but_the_verdict_has_a_brief():
     assert briefed_keys("section-briefs.md") == wanted
 
 
+def test_every_section_key_but_the_verdict_has_exactly_one_writer():
+    writers = Counter(key.strip() for path in agent_files(SERVICE_AGENTS)
+                      for keys in WRITTEN_SECTIONS.findall(path.read_text()) for key in keys.split(","))
+    wanted = {entry.key for entry in SECTIONS if entry.key != "verdict"} | {"calls/<quarter>"}
+    assert writers == dict.fromkeys(wanted, 1)
+
+
 def test_every_standard_judgment_has_a_brief():
     assert briefed_keys("judgment-briefs.md") == {entry.key for entry in STANDARD_JUDGMENTS}
 
@@ -309,8 +317,8 @@ def test_no_agent_can_dispatch_another_agent():
     assert not dispatchers, f"agents that list the Agent tool: {dispatchers}"
 
 
-def test_only_the_call_analyst_may_search_the_web():
-    searchers, fetchers = web_searchers_outside_the_list(AGENTS), web_fetchers(AGENTS)
+def test_no_claude_code_agent_may_search_or_fetch_the_web():
+    searchers, fetchers = web_searchers(AGENTS), web_fetchers(AGENTS)
     assert not searchers, f"agents that may not list WebSearch: {searchers}"
     assert not fetchers, f"agents that may not list WebFetch: {fetchers}"
 
@@ -467,10 +475,9 @@ def test_a_flow_style_list_cannot_hide_an_entry(tmp_path):
     assert len(disallowed_tools(tmp_path, OFFERED)) == 1
 
 
-def test_a_second_agent_with_web_search_is_reported(tmp_path):
+def test_web_search_is_reported_for_every_agent(tmp_path):
     write_agent(tmp_path, "fact-checker", "Read, WebSearch")
-    write_agent(tmp_path, "call-analyst", "Read, WebSearch")
-    assert web_searchers_outside_the_list(tmp_path) == ["fact-checker.md"]
+    assert web_searchers(tmp_path) == ["fact-checker.md"]
 
 
 def test_web_fetch_is_reported_for_every_agent(tmp_path):
@@ -479,10 +486,10 @@ def test_web_fetch_is_reported_for_every_agent(tmp_path):
 
 
 def test_a_correct_agent_file_passes_all_three_guards(tmp_path):
-    write_agent(tmp_path, "call-analyst", "Read, Write, Edit, Grep, Glob, WebSearch, mcp__research-data__read_data")
+    write_agent(tmp_path, "call-analyst", "Read, Write, Edit, Grep, Glob, mcp__research-data__read_data")
     assert disallowed_tools(tmp_path, OFFERED) == []
     assert dispatching_agents(tmp_path) == []
-    assert web_searchers_outside_the_list(tmp_path) == []
+    assert web_searchers(tmp_path) == []
     assert web_fetchers(tmp_path) == []
 
 
