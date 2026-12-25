@@ -1,4 +1,4 @@
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -76,6 +76,7 @@ from solidus.threads.usecases.facade import company_header, ThreadPorts, ThreadS
 ASSISTANT = "company-assistant"
 REPLY_BUDGET_USD = 1
 RESEARCH_PAGE = 100
+PANEL_PAGE = 100
 MOST_ACTIVE_RUNS = 100
 
 
@@ -117,10 +118,11 @@ def build_operations() -> ServiceOperations:
     # Its own pool: the KPI figure source reads it while a reading connection is held
     kpis = PostgresKpiStore(PooledConnections(config.database_url()))
     reported_sources_of = partial(reported_figure_sources, kpis)
-    research = ResearchPorts(PostgresResearchStore(PooledConnections(config.database_url())), context.storage,
-                             reported_sources_of, context.now)
     projections = PostgresProjectionStore(PooledConnections(config.database_url()))
     sources_of = partial(figure_sources, kpis, projections)
+    panels = build_panel_service(context, sources_of)
+    research = ResearchPorts(PostgresResearchStore(PooledConnections(config.database_url())), context.storage,
+                             reported_sources_of, context.now, partial(page_panel_ids, panels))
     kpi_ports = KpiPorts(kpis, context.storage, partial(company_document, context))
     companies = CompanyService(CompanyPorts(
         sec=context.sec, parser=context.parser, storage=context.storage, jobs=build_job_queue(),
@@ -134,7 +136,7 @@ def build_operations() -> ServiceOperations:
         companies,
         FigureService(context.storage, sources_of),
         ExplanationService(context.storage, sources_of, (KpiMeanings(kpis.definition),)),
-        build_panel_service(context, sources_of),
+        panels,
         research_service,
         build_projection_service(projections, reported_sources_of, context.now),
         SavedDocumentService(context.storage, context.files),
@@ -191,6 +193,17 @@ def started_runs(store: RunStore, runs: RunOperations, run_id: int) -> list[dict
 def active_runs(store: RunStore, company: str) -> set[int]:
     runs, _ = store.list(company, SingleAgentPlan.kind, True, MOST_ACTIVE_RUNS, 0)
     return {run.id for run in runs}
+
+
+def page_panel_ids(panels: PanelOperations, company: str) -> Collection[int]:
+    ids: list[int] = []
+    shown = 0
+    while True:
+        page = panels.company_layout(ticker=company, limit=PANEL_PAGE, offset=shown)
+        ids += [panel["id"] for panel in page["panels"]]
+        shown += len(page["panels"])
+        if not page["more"]:
+            return {*ids, *(panel["id"] for panel in page["hidden"])}
 
 
 def build_run_service(kpis: KpiPorts, store: RunStore) -> RunService:

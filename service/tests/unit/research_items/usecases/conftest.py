@@ -62,4 +62,5 @@ def ports():
         store.add_text_figure("MINI", text_figure("capex_guidance", "FY2026", 64 * MILLION, "USD"))
         store.add_text_figure("MINI", text_figure("store_target", "by 2030", 73 * MILLION, "USD"))
         store.replace_projection_case("MINI", projected_case("base", 1_234 * MILLION))
-    return ResearchPorts(InMemoryResearchStore(), storage, store_figure_sources, lambda: NOW)
+    return ResearchPorts(InMemoryResearchStore(), storage, store_figure_sources, lambda: NOW,
+                         lambda company: {12, 14})
