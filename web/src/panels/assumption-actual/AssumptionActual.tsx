@@ -2,9 +2,9 @@ import { LineChart } from 'recharts'
 
 import type { PanelData } from '../../api/panels.ts'
 import { ChartPanel } from '../chart/ChartPanel.tsx'
-import { drawnSeries, shownAt } from '../chart/drawn.ts'
 import { ASSUMED_MARK, lineMark } from '../chart/marks.ts'
 import { chartProps, PlotContents } from '../chart/Plot.tsx'
+import { useChart } from '../chart/useChart.ts'
 import { DataTable } from '../frame/DataTable.tsx'
 import type { PanelProps } from '../registry.ts'
 
@@ -12,20 +12,18 @@ const isAssumed = (each: { role: string | null }) => each.role === 'assumed'
 
 export function AssumptionActual({ data: answer, level }: PanelProps) {
   const data = namedByRole(answer)
-  const shown = shownAt(level, data)
-  const drawn = drawnSeries(shown.series, (each) =>
+  const chart = useChart(data, (each) =>
     isAssumed(each)
       ? { shape: 'diamond', side: 'left', mark: ASSUMED_MARK }
       : { shape: 'line', side: 'left', mark: lineMark(0) },
   )
-  const plot = { periods: shown.periods, drawn }
+  const plot = { periods: chart.shown.periods, drawn: chart.drawn }
 
   return (
     <ChartPanel
       data={data}
-      shown={shown}
       level={level}
-      drawn={drawn}
+      chart={chart}
       beside={
         level === 'trend' && <DataTable title={`${data.title}, two latest years`} data={twoLatestYears(data)} />
       }

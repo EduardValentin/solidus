@@ -1,0 +1,46 @@
+import type { PanelData } from '../../api/panels.ts'
+import { shownPeriodType } from '../../features/explanations/shownPeriodType.ts'
+import { periodsIn, type ChartRange } from './chartRange.ts'
+import { chartViewKey, chooseRange, showAllSeries, toggleSeries, useChartView } from './chartViews.ts'
+import { legendEntries, type Drawn, type LegendEntry, type LookOf } from './drawn.ts'
+
+const QUARTERS_IN_A_YEAR = 4
+
+export type Chart = {
+  legend: LegendEntry[]
+  drawn: Drawn[]
+  /** The periods of the range, and in them every series that is not turned off. */
+  shown: Pick<PanelData, 'periods' | 'series'>
+  range: ChartRange
+  toggle: (seriesKey: string) => void
+  showAll: () => void
+  chooseRange: (range: ChartRange) => void
+}
+
+/** What a chart of any type draws: its series that are on, over the range chosen, and the ways to change both. */
+export function useChart(data: PanelData, look: LookOf): Chart {
+  const key = chartViewKey(data)
+  const { off, range } = useChartView(key)
+  const perYear = shownPeriodType(data) === 'Q' ? QUARTERS_IN_A_YEAR : 1
+  const [first, last] = periodsIn(range, data.periods, perYear)
+  const inRange = <T>(byPeriod: T[]) => byPeriod.slice(first, last + 1)
+
+  const legend = legendEntries(data.series, look, off, inRange)
+  const turnedOff = legend.filter((each) => !each.on).map((each) => each.seriesKey)
+  const seriesKeys = legend.map((each) => each.seriesKey)
+
+  return {
+    legend,
+    drawn: legend.filter((each) => each.on),
+    shown: {
+      periods: inRange(data.periods),
+      series: data.series
+        .filter((each) => !turnedOff.includes(each.key))
+        .map((each) => ({ ...each, points: inRange(each.points) })),
+    },
+    range,
+    toggle: (seriesKey) => toggleSeries(key, seriesKey, seriesKeys),
+    showAll: () => showAllSeries(key),
+    chooseRange: (next) => chooseRange(key, next),
+  }
+}

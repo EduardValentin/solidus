@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
-import { marks, markLabels, periodTicks } from '../chart/testing.ts'
-import { absent, panelData, series, years } from '../testing.ts'
+import { marks, markLabels, periodTicks, valueAxes } from '../chart/testing.ts'
+import { absent, panelData, quarters, series, years } from '../testing.ts'
 import { Line } from './Line.tsx'
 
 const roic = series([18, 19, 20, 21, 22, 23, 24], { key: 'roic', label: 'ROIC', unit: 'percent' })
@@ -21,10 +22,10 @@ describe('Line', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
-  it('draws every period and the exact values at all data', () => {
+  it('draws the same range at all data, and the exact values of every period', () => {
     const { container } = render(<Line data={data} level="all_data" stacked={false} />)
 
-    expect(marks(container, 'point')).toHaveLength(14)
+    expect(marks(container, 'point')).toHaveLength(10)
     expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(
       ['%', 'FY2026', 'FY2025', 'FY2024', 'FY2023', 'FY2022', 'FY2021', 'FY2020'],
     )
@@ -54,5 +55,42 @@ describe('Line', () => {
 
     expect(container.querySelectorAll('.recharts-yAxis')).toHaveLength(2)
     expect(screen.getByText('EPS ($)')).toBeInTheDocument()
+  })
+
+  it('draws the latest twenty of forty quarters', () => {
+    const values = Array.from({ length: 40 }, (_, index) => index + 1)
+    const quarterly = { ...data, period_type: 'Q', periods: quarters(40), series: [{ ...roic, ...series(values) }] }
+    const { container } = render(<Line data={quarterly} level="trend" stacked={false} />)
+
+    expect(marks(container, 'point')).toHaveLength(20)
+  })
+
+  it('keeps the colour of a series and gives a lone axis the left side when the first is off', async () => {
+    const eps = series([1, 2, 3, 4, 5, 6, 7], { key: 'eps', label: 'EPS', unit: 'USD per share' })
+    const { container } = render(<Line data={{ ...data, series: [roic, eps] }} level="trend" stacked={false} />)
+    const colours = () => new Set(marks(container, 'point').map((point) => point.getAttribute('fill')))
+
+    await userEvent.click(screen.getByRole('button', { name: 'ROIC (%)' }))
+
+    expect(colours()).toEqual(new Set(['var(--color-latest-two)']))
+    expect(valueAxes(container)).toEqual(['left'])
+  })
+
+  it('keeps the axes and says what is missing when the range holds no value', () => {
+    const old = absent(roic, [2, 3, 4, 5, 6])
+    const { container } = render(<Line data={{ ...data, series: [old] }} level="trend" stacked={false} />)
+
+    expect(periodTicks(container)).toHaveLength(5)
+    expect(valueAxes(container)).toEqual(['left'])
+    expect(container.innerHTML).not.toMatch(/NaN|Infinity/)
+    expect(screen.getByText('ROIC: not reported')).toBeInTheDocument()
+  })
+
+  it('says nothing about the gaps of a series that is off', async () => {
+    render(<Line data={{ ...data, series: [absent(roic, [4]), roe] }} level="trend" stacked={false} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'ROIC (%)' }))
+
+    expect(screen.queryByText(/not reported/)).toBeNull()
   })
 })

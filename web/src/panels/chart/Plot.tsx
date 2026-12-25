@@ -115,6 +115,7 @@ function valueAxis(side: Side, drawn: Drawn[], stacked: boolean) {
   const bars = own.some((each) => each.shape === 'bar')
   const lowest = Math.min(...values) < 0 ? 'auto' : 0
   const highest = Math.max(...values) > 0 ? 'auto' : 0
+  const flatOrEmpty = values.every((value) => value === 0)
   const sliver = bars ? sliverScale(own, stacked) : null
   const color = side === 'right' && own.length === 1 ? own[0].mark.latest : 'var(--color-axis)'
 
@@ -124,8 +125,9 @@ function valueAxis(side: Side, drawn: Drawn[], stacked: boolean) {
       yAxisId={side}
       orientation={side}
       width={AXIS_WIDTH}
-      domain={sliver?.domain ?? (bars ? [lowest, highest] : ['auto', 'auto'])}
-      ticks={sliver?.ticks}
+      domain={flatOrEmpty ? [0, 1] : (sliver?.domain ?? (bars ? [lowest, highest] : ['auto', 'auto']))}
+      allowDataOverflow={flatOrEmpty}
+      ticks={flatOrEmpty ? [0] : sliver?.ticks}
       allowDecimals={unit !== 'percent'}
       axisLine={false}
       tickLine={false}
