@@ -2,9 +2,20 @@ import math
 import re
 from collections import Counter, deque
 from collections.abc import Mapping
+from graphlib import TopologicalSorter
 from typing import get_args
 
-from solidus.figures.formulas import Formula, FormulaError, Name, names, Negation, Operation, parse
+from solidus.figures.formulas import (
+    evaluate,
+    Formula,
+    FormulaError,
+    Name,
+    names,
+    Negation,
+    Operation,
+    parse,
+    Prior,
+)
 from solidus.kernel.facade import (
     Better,
     CaseValues,
@@ -47,17 +58,21 @@ def tree_problems(tree: ProjectionTree) -> list[str]:
 
 
 def project_tree(tree: ProjectionTree, case: CaseValues, base: Mapping[str, float], price: float) -> TreeProjection:
-    problems = tree_problems(tree) or _case_problems(tree, case)
+    problems = tree_problems(tree)
     if problems:
         raise ProjectionRefused(problems)
-    years = tuple(
-        ProjectedYear(fiscal_year, {name: float(values[place]) for name, values in case.values.items()})
-        for place, fiscal_year in enumerate(_projected_years(tree))
-    )
+    formulas = _formulas_in_dependency_order(tree)
+    base_year = {name: float(value) for name, value in base.items() if _is_number(value)}
+    case_problems, base_problems = _case_problems(tree, case), _base_problems(formulas, base_year)
+    if case_problems:
+        raise ProjectionRefused([*case_problems, *base_problems])
+    years, gaps = _evaluated_years(formulas, _assumptions_by_year(tree, case), base_year)
+    if base_problems or gaps:
+        raise ProjectionRefused([*base_problems, *gaps])
     return TreeProjection(
         scenario=case.scenario,
         years=years,
-        dividends_per_share_total=sum(year.figures.get("dividend_per_share", 0.0) for year in years),
+        dividends_per_share_total=sum(year.figures["dividend_per_share"] for year in years),
         share_price=None,
         yearly_return_pct=None,
     )
@@ -92,6 +107,51 @@ def _value_problems(name: str, values: tuple[float, ...], years: range) -> list[
         f"{name} has a value that is not a number in FY{fiscal_year}"
         for fiscal_year, value in zip(years, values) if not _is_number(value)
     ]
+
+
+def _base_problems(formulas: Mapping[str, Formula], base_year: Mapping[str, float]) -> list[str]:
+    read = dict.fromkeys(name for formula in formulas.values() for name in _names_read(formula, Prior))
+    return [
+        f"prior({name}) needs the base year's value of {name}, and the base holds none; "
+        f"link {name} to a reported figure or give it a base value"
+        for name in read if name not in base_year
+    ]
+
+
+def _formulas_in_dependency_order(tree: ProjectionTree) -> dict[str, Formula]:
+    formulas = {node.name: parse(node.formula) for node in tree.nodes if node.formula is not None}
+    order = TopologicalSorter(_same_year_dependencies(tree)).static_order()
+    return {name: formulas[name] for name in order if name in formulas}
+
+
+def _assumptions_by_year(tree: ProjectionTree, case: CaseValues) -> dict[int, dict[str, float]]:
+    return {
+        fiscal_year: {name: float(values[place]) for name, values in case.values.items()}
+        for place, fiscal_year in enumerate(_projected_years(tree))
+    }
+
+
+def _evaluated_years(
+    formulas: Mapping[str, Formula], assumptions: Mapping[int, Mapping[str, float]], base_year: Mapping[str, float],
+) -> tuple[tuple[ProjectedYear, ...], list[str]]:
+    years, gaps, before = [], [], base_year
+    for fiscal_year, given in assumptions.items():
+        values = dict(given)
+        for name, formula in formulas.items():
+            value = evaluate(formula, values, before)
+            if value is not None:
+                values[name] = value
+            elif _reads_only_known_figures(formula, values, before):
+                gaps.append(f"{name} has no value in FY{fiscal_year}: "
+                            "its formula divides by zero or reads a figure with no value")
+        years.append(ProjectedYear(fiscal_year, values))
+        before = values
+    return tuple(years), gaps
+
+
+def _reads_only_known_figures(formula: Formula, values: Mapping[str, float], before: Mapping[str, float]) -> bool:
+    return (all(name in values for name in _names_read(formula, Name))
+            and all(name in before for name in _names_read(formula, Prior)))
 
 
 def _is_number(value: object) -> bool:
@@ -158,19 +218,19 @@ def _names_read_this_year(text: str | None) -> tuple[str, ...]:
     if text is None:
         return ()
     try:
-        return _same_year_names(parse(text))
+        return _names_read(parse(text), Name)
     except FormulaError:
         return ()
 
 
-def _same_year_names(formula: Formula) -> tuple[str, ...]:
+def _names_read(formula: Formula, kind: type[Name] | type[Prior]) -> tuple[str, ...]:
     match formula:
-        case Name(name):
-            return (name,)
+        case Name(name) | Prior(name):
+            return (name,) if isinstance(formula, kind) else ()
         case Negation(operand):
-            return _same_year_names(operand)
+            return _names_read(operand, kind)
         case Operation(_, left, right):
-            return (*_same_year_names(left), *_same_year_names(right))
+            return (*_names_read(left, kind), *_names_read(right, kind))
     return ()
 
 

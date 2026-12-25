@@ -34,6 +34,19 @@ def _refusal(tree, case, base=()):
     return list(refused.value.reasons)
 
 
+def _figure(projection, name):
+    return [year.figures[name] for year in projection.years]
+
+
+def _no_base(name):
+    return (f"prior({name}) needs the base year's value of {name}, and the base holds none; "
+            f"link {name} to a reported figure or give it a base value")
+
+
+def _no_value(name, year):
+    return f"{name} has no value in FY{year}: its formula divides by zero or reads a figure with no value"
+
+
 def _circle(path):
     return f"these nodes depend on each other in a circle: {path}; make one of them an assumption"
 
@@ -240,4 +253,92 @@ def test_every_problem_of_the_values_is_listed_at_once():
         "net_income has a value that is not a number in FY2027",
         "net_income has a value that is not a number in FY2030",
         "stores is not a node of the tree",
+    ]
+
+
+def test_a_missing_base_value_is_listed_with_the_problems_of_the_values():
+    tree = _tree(_node("revenue", "prior(revenue) * 2"))
+
+    assert _refusal(tree, _case(tree, stores=(1.0,) * 5)) == [
+        "stores is not a node of the tree",
+        _no_base("revenue"),
+    ]
+
+
+def test_revenue_from_restaurants_times_sales_per_restaurant():
+    tree = _tree(
+        _node("revenue", "restaurants * sales_per_restaurant"), _node("restaurants"), _node("sales_per_restaurant"),
+    )
+    case = _case(tree, restaurants=(100, 110, 120, 130, 140), sales_per_restaurant=(2.0,) * 5)
+
+    projection = project_tree(tree, case, {}, 50.0)
+
+    assert projection.scenario == "base"
+    assert [year.fiscal_year for year in projection.years] == [2027, 2028, 2029, 2030, 2031]
+    assert _figure(projection, "revenue") == [200.0, 220.0, 240.0, 260.0, 280.0]
+    assert _figure(projection, "restaurants") == [100.0, 110.0, 120.0, 130.0, 140.0]
+
+
+def test_a_node_is_calculated_after_the_nodes_it_reads():
+    tree = _tree(
+        _node("net_income", "operating_profit - 1"), _node("operating_profit", "revenue / 2"),
+        _node("revenue", "restaurants * 10"), _node("restaurants"),
+    )
+
+    projection = project_tree(tree, _case(tree, restaurants=(1, 2, 3, 4, 5)), {}, 50.0)
+
+    assert _figure(projection, "net_income") == [4.0, 9.0, 14.0, 19.0, 24.0]
+
+
+def test_prior_reads_the_base_year_in_the_first_year():
+    tree = _tree(_node("revenue", "prior(revenue) * 2"), _node("gross_profit", "prior(net_income)"))
+    case = _case(tree, net_income=(1.0, 2.0, 3.0, 4.0, 5.0))
+
+    projection = project_tree(tree, case, {"revenue": 100, "net_income": 7.0}, 50.0)
+
+    assert _figure(projection, "revenue") == [200.0, 400.0, 800.0, 1600.0, 3200.0]
+    assert _figure(projection, "gross_profit") == [7.0, 1.0, 2.0, 3.0, 4.0]
+
+
+def test_prior_over_a_name_missing_from_the_base_is_refused():
+    tree = _tree(_node("revenue", "prior(net_income) + prior(revenue)"), _node("gross_profit", "prior(revenue)"))
+
+    assert _refusal(tree, _case(tree), {"net_income": 1.0}) == [_no_base("revenue")]
+
+
+@pytest.mark.parametrize("value", [None, float("nan"), float("inf"), 10 ** 400])
+def test_a_base_value_that_is_not_a_finite_number_counts_as_none(value):
+    tree = _tree(_node("revenue", "prior(revenue) * 2"))
+
+    assert _refusal(tree, _case(tree), {"revenue": value}) == [_no_base("revenue")]
+
+
+def test_a_division_by_zero_is_refused_with_its_year():
+    tree = _tree(_node("revenue", "net_income / restaurants"), _node("restaurants"))
+
+    assert _refusal(tree, _case(tree, restaurants=(1.0, 1.0, 0.0, 1.0, 0.0))) == [
+        _no_value("revenue", 2029),
+        _no_value("revenue", 2031),
+    ]
+
+
+def test_a_node_with_no_value_is_named_once_at_its_cause():
+    tree = _tree(
+        _node("revenue", "net_income / restaurants"), _node("restaurants"),
+        _node("gross_profit", "revenue / 2"), _node("operating_profit", "prior(gross_profit) + 1"),
+    )
+
+    assert _refusal(tree, _case(tree, restaurants=(1.0, 0.0, 1.0, 1.0, 1.0)), {"gross_profit": 1.0}) == [
+        _no_value("revenue", 2028),
+    ]
+
+
+def test_a_missing_base_value_is_listed_with_a_division_by_zero_elsewhere():
+    tree = _tree(
+        _node("revenue", "prior(revenue) * 2"), _node("gross_profit", "net_income / restaurants"), _node("restaurants"),
+    )
+
+    assert _refusal(tree, _case(tree, restaurants=(0.0, 1.0, 1.0, 1.0, 1.0))) == [
+        _no_base("revenue"),
+        _no_value("gross_profit", 2027),
     ]
