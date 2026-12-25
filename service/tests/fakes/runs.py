@@ -39,10 +39,11 @@ class InMemoryRunStore:
         self._steps: dict[int, dict[str, RunStep]] = {}
         self._lock = threading.Lock()
 
-    def create(self, kind: str, company: str, request: Mapping[str, object], budget_usd: float) -> Run:
+    def create(self, kind: str, company: str, request: Mapping[str, object], budget_usd: float,
+               started_by: int | None = None) -> Run:
         with self._lock:
             run = Run(next(self._ids), kind, company, deepcopy(dict(request)), "queued", None, None, None,
-                      budget_usd, 0.0, (), False, None, datetime.now(UTC), None, None)
+                      budget_usd, 0.0, (), False, None, datetime.now(UTC), None, None, started_by)
             self._runs[run.id] = run
             self._events[run.id] = []
             return run
@@ -60,6 +61,9 @@ class InMemoryRunStore:
                     and (not active or run.status in ACTIVE_STATUSES)]
         page = matching[offset:offset + limit]
         return page, max(len(matching) - offset - len(page), 0)
+
+    def started_by(self, run_id: int) -> list[Run]:
+        return [run for _, run in sorted(self._runs.items()) if run.started_by == run_id]
 
     def start(self, run_id: int) -> None:
         self._change(run_id, ("queued",), status="running", started_at=datetime.now(UTC))

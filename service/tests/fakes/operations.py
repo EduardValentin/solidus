@@ -67,6 +67,15 @@ KPI_ANSWERS = {
 }
 
 
+REPLY_ANSWER = {"run_id": 1, "state": "waiting", "text": None, "error": None, "started_runs": []}
+SENT_ANSWER = {"message": {"id": 1, "text": "Why?", "sent_at": "2026-12-25T08:00:00+00:00", "reply": REPLY_ANSWER},
+               "question_id": 1, "run_id": 1}
+THREAD_ANSWERS = {
+    "send_message": SENT_ANSWER,
+    "retry_message": SENT_ANSWER,
+    "thread": {"company": "MINI", "working": None, "groups": [], "more": 0},
+}
+
 JOB_ANSWER = {
     "id": 1, "kind": "load_company", "company": "MINI", "status": "queued", "progress": None, "error": None,
     "created_at": "2026-12-25T08:00:00+00:00", "started_at": None, "finished_at": None,
@@ -108,6 +117,8 @@ class RecordingOperations:
             return TRACKING_ANSWERS[operation]
         if operation in RUN_ANSWERS:
             return RUN_ANSWERS[operation]
+        if operation in THREAD_ANSWERS:
+            return THREAD_ANSWERS[operation]
         if operation in KPI_ANSWERS:
             return KPI_ANSWERS[operation]
         if operation in DOCUMENT_ANSWERS:
@@ -303,6 +314,15 @@ class RecordingOperations:
     def continue_run(self, *, run_id, budget_usd):
         return self._call("continue_run", run_id=run_id, budget_usd=budget_usd)
 
+    def send_message(self, *, company, text, follow_up_to):
+        return self._call("send_message", company=company, text=text, follow_up_to=follow_up_to)
+
+    def retry_message(self, *, company, message_id):
+        return self._call("retry_message", company=company, message_id=message_id)
+
+    def thread(self, *, company, search, limit, offset):
+        return self._call("thread", company=company, search=search, limit=limit, offset=offset)
+
 
 @dataclass(frozen=True)
 class FakeOperations:
@@ -316,6 +336,7 @@ class FakeOperations:
     documents: RecordingOperations
     runs: RecordingOperations
     kpis: RecordingOperations
+    threads: RecordingOperations
 
 
 def operations_with(**areas) -> FakeOperations:
@@ -324,4 +345,5 @@ def operations_with(**areas) -> FakeOperations:
                              "panels": RecordingOperations(), "research": RecordingOperations(),
                              "projections": RecordingOperations(),
                              "documents": RecordingOperations(),
-                             "runs": RecordingOperations(), "kpis": RecordingOperations(), **areas})
+                             "runs": RecordingOperations(), "kpis": RecordingOperations(),
+                             "threads": RecordingOperations(), **areas})
