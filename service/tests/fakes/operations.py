@@ -40,6 +40,9 @@ class RecordingOperations:
         return self._call("declare_not_reported", ticker=ticker, line_item=line_item,
                           fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to)
 
+    def declare_no_breakdown(self, *, ticker, name):
+        return self._call("declare_no_breakdown", ticker=ticker, name=name)
+
     def record_text_figure(self, *, ticker, name, period, number_as_written, scale, unit, document,
                            passage, scale_passage):
         return self._call("record_text_figure", ticker=ticker, name=name, period=period,
@@ -104,6 +107,21 @@ class RecordingOperations:
         self._call("list_explanations", kind=kind, limit=limit, offset=offset)
         return explanation_list(kind)
 
+    def company_layout(self, *, ticker, limit, offset):
+        return self._call("company_layout", ticker=ticker, limit=limit, offset=offset)
+
+    def panel_data(self, *, ticker, panel_id, period_type, limit):
+        return self._call("panel_data", ticker=ticker, panel_id=panel_id, period_type=period_type, limit=limit)
+
+    def save_panel(self, *, ticker, panel):
+        return self._call("save_panel", ticker=ticker, panel=panel)
+
+    def replace_panel(self, *, ticker, panel_id, panel):
+        return self._call("replace_panel", ticker=ticker, panel_id=panel_id, panel=panel)
+
+    def remove_panel(self, *, ticker, panel_id):
+        return self._call("remove_panel", ticker=ticker, panel_id=panel_id)
+
 
 @dataclass(frozen=True)
 class FakeOperations:
@@ -111,8 +129,10 @@ class FakeOperations:
     companies: RecordingOperations
     figures: RecordingOperations
     explanations: RecordingOperations
+    panels: RecordingOperations
 
 
 def operations_with(**areas) -> FakeOperations:
     return FakeOperations(**{"collection": RecordingOperations(), "companies": RecordingOperations(),
-                             "figures": RecordingOperations(), "explanations": RecordingOperations(), **areas})
+                             "figures": RecordingOperations(), "explanations": RecordingOperations(),
+                             "panels": RecordingOperations(), **areas})

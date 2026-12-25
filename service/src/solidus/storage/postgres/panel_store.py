@@ -1,0 +1,128 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+from psycopg import Cursor
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+from solidus.panels.ports.facade import (
+    description_fields,
+    GridPosition,
+    LayoutTemplate,
+    PanelDescription,
+    PanelNotFound,
+    PanelOverride,
+    StoredPanel,
+)
+from solidus.storage.postgres.connection import ConnectionSource
+
+DEFAULT_TEMPLATE = "SELECT * FROM layout_template WHERE is_default"
+TEMPLATE_NAMED = "SELECT * FROM layout_template WHERE name = %s"
+TEMPLATE_OF_COMPANY = ("SELECT layout_template.* FROM company_layout JOIN layout_template "
+                       "ON layout_template.id = company_layout.template_id WHERE company_layout.company = %s")
+PANELS_OF_TEMPLATE = "SELECT * FROM panel WHERE template_id = %s ORDER BY id"
+PANELS_OF_COMPANY = "SELECT * FROM panel WHERE company = %s ORDER BY id"
+PANEL_BY_ID = "SELECT * FROM panel WHERE id = %s"
+OVERRIDES_OF_COMPANY = "SELECT * FROM panel_override WHERE company = %s ORDER BY panel_id"
+INSERT_PANEL = ("INSERT INTO panel (template_id, company, key, type, title, x, y, w, h, description) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)")
+REPLACE_ON_CONFLICT = (" DO UPDATE SET type = EXCLUDED.type, title = EXCLUDED.title, x = EXCLUDED.x, y = EXCLUDED.y, "
+                       "w = EXCLUDED.w, h = EXCLUDED.h, description = EXCLUDED.description RETURNING *")
+SAVE_COMPANY_PANEL = f"{INSERT_PANEL} ON CONFLICT (company, key){REPLACE_ON_CONFLICT}"
+SAVE_TEMPLATE_PANEL = f"{INSERT_PANEL} ON CONFLICT (template_id, key){REPLACE_ON_CONFLICT}"
+REPLACE_PANEL = ("UPDATE panel SET type = %s, title = %s, x = %s, y = %s, w = %s, h = %s, description = %s "
+                 "WHERE id = %s RETURNING *")
+DELETE_PANEL = "DELETE FROM panel WHERE id = %s"
+SEEDED_KEYS = "SELECT key FROM seeded_panel"
+MARK_SEEDED = "INSERT INTO seeded_panel (key) VALUES (%s) ON CONFLICT DO NOTHING"
+
+
+def _template(row: dict | None) -> LayoutTemplate | None:
+    return None if row is None else LayoutTemplate(**row)
+
+
+def _panel(row: dict | None) -> StoredPanel | None:
+    if row is None:
+        return None
+    description = {"type": row["type"], "title": row["title"], **row["description"]}
+    position = GridPosition(row["x"], row["y"], row["w"], row["h"])
+    return StoredPanel(row["id"], row["template_id"], row["company"], row["key"], position, description)
+
+
+def _override(row: dict) -> PanelOverride:
+    position = None if row["x"] is None else GridPosition(row["x"], row["y"], row["w"], row["h"])
+    return PanelOverride(row["company"], row["panel_id"], position, row["title"], row["hidden"])
+
+
+def _columns(panel: PanelDescription) -> tuple:
+    description = description_fields(panel)
+    at = panel.position
+    return description.pop("type"), description.pop("title"), at.x, at.y, at.w, at.h, Jsonb(description)
+
+
+class PostgresPanelStore:
+    def __init__(self, connections: ConnectionSource) -> None:
+        self._connections = connections
+
+    @contextmanager
+    def _cursor(self) -> Iterator[Cursor[dict]]:
+        connection = self._connections.checkout()
+        try:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                yield cursor
+        finally:
+            self._connections.give_back(connection)
+
+    def _one(self, query: str, parameters: tuple = ()) -> dict | None:
+        with self._cursor() as cursor:
+            return cursor.execute(query, parameters).fetchone()
+
+    def _all(self, query: str, parameters: tuple = ()) -> list[dict]:
+        with self._cursor() as cursor:
+            return cursor.execute(query, parameters).fetchall()
+
+    def _run(self, query: str, parameters: tuple) -> None:
+        with self._cursor() as cursor:
+            cursor.execute(query, parameters)
+
+    def default_template(self) -> LayoutTemplate:
+        return _template(self._one(DEFAULT_TEMPLATE))
+
+    def template_named(self, name: str) -> LayoutTemplate | None:
+        return _template(self._one(TEMPLATE_NAMED, (name,)))
+
+    def template_of(self, company: str) -> LayoutTemplate:
+        return _template(self._one(TEMPLATE_OF_COMPANY, (company,))) or self.default_template()
+
+    def panels_of_template(self, template_id: int) -> list[StoredPanel]:
+        return [_panel(row) for row in self._all(PANELS_OF_TEMPLATE, (template_id,))]
+
+    def panels_of_company(self, company: str) -> list[StoredPanel]:
+        return [_panel(row) for row in self._all(PANELS_OF_COMPANY, (company,))]
+
+    def panel(self, panel_id: int) -> StoredPanel | None:
+        return _panel(self._one(PANEL_BY_ID, (panel_id,)))
+
+    def overrides(self, company: str) -> list[PanelOverride]:
+        return [_override(row) for row in self._all(OVERRIDES_OF_COMPANY, (company,))]
+
+    def save_company_panel(self, company: str, panel: PanelDescription) -> StoredPanel:
+        return _panel(self._one(SAVE_COMPANY_PANEL, (None, company, panel.key, *_columns(panel))))
+
+    def save_template_panel(self, template_id: int, panel: PanelDescription) -> StoredPanel:
+        return _panel(self._one(SAVE_TEMPLATE_PANEL, (template_id, None, panel.key, *_columns(panel))))
+
+    def replace_panel(self, panel_id: int, panel: PanelDescription) -> StoredPanel:
+        replaced = _panel(self._one(REPLACE_PANEL, (*_columns(panel), panel_id)))
+        if replaced is None:
+            raise PanelNotFound(f"no panel {panel_id}")
+        return replaced
+
+    def delete_panel(self, panel_id: int) -> None:
+        self._run(DELETE_PANEL, (panel_id,))
+
+    def seeded_keys(self) -> set[str]:
+        return {row["key"] for row in self._all(SEEDED_KEYS)}
+
+    def mark_seeded(self, key: str) -> None:
+        self._run(MARK_SEEDED, (key,))

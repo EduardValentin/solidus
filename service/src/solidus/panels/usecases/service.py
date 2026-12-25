@@ -1,0 +1,111 @@
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import closing, contextmanager
+from dataclasses import asdict, replace
+
+from solidus.collection.ports.facade import Storage, StoreReader
+from solidus.figure_addresses.ports.facade import FigureSource, UnknownFigure
+from solidus.kernel.facade import ticker_symbol
+from solidus.panels.ports.facade import GridPosition, PanelDescription, PanelNotFound, PanelStore, StoredPanel
+from solidus.panels.usecases.grid import below, GRID_COLUMNS
+from solidus.panels.usecases.layouts import COMPANY, laid_out, panel_answer, TEMPLATE
+from solidus.panels.usecases.panel_data import panel_data, TableData
+from solidus.panels.usecases.panel_rules import PANEL_RULES
+from solidus.panels.usecases.validation import described_company_panel, described_template_panel
+
+MOST_PANELS = 200
+
+
+class PanelService:
+    def __init__(self, panels: PanelStore, storage: Storage,
+                 sources_of: Callable[[StoreReader], Sequence[FigureSource]], table_data: TableData) -> None:
+        self._panels = panels
+        self._storage = storage
+        self._sources_of = sources_of
+        self._table_data = table_data
+
+    def company_layout(self, *, ticker: str, limit: int, offset: int) -> dict:
+        ticker = self._loaded(ticker)
+        page = laid_out(self._panels, ticker)
+        start = max(offset, 0)
+        shown = page.panels[start:start + min(max(limit, 1), MOST_PANELS)]
+        return {
+            "company": ticker,
+            "template": asdict(page.template),
+            "grid": {"columns": GRID_COLUMNS, "limits": _size_limits()},
+            "panels": list(shown),
+            "hidden": list(page.hidden),
+            "more": max(len(page.panels) - start - len(shown), 0),
+        }
+
+    def panel_data(self, *, ticker: str, panel_id: int, period_type: str, limit: int) -> dict:
+        with self._reading(ticker) as (company, reader):
+            stored = self._on_page(company, panel_id)
+            titles = {each.panel_id: each.title for each in self._panels.overrides(company)}
+            return panel_data(stored, company=company, reader=reader, sources=self._sources_of(reader),
+                              table_data=self._table_data, period_type=period_type, limit=limit,
+                              title=titles.get(panel_id))
+
+    def save_panel(self, *, ticker: str, panel: dict) -> dict:
+        with self._reading(ticker) as (company, reader):
+            described = described_company_panel(panel, company, self._sources_of(reader))
+        existing = next((each for each in self._panels.panels_of_company(company) if each.key == described.key), None)
+        if described.position is None:
+            position = existing.position if existing else self._below_the_page(company, described)
+            described = replace(described, position=position)
+        return _written(self._panels.save_company_panel(company, described))
+
+    def replace_panel(self, *, ticker: str, panel_id: int, panel: dict) -> dict:
+        with self._reading(ticker) as (company, reader):
+            stored = self._on_page(company, panel_id)
+            payload = {**panel, "key": stored.key}
+            if stored.company is None:
+                described = described_template_panel(payload)
+            else:
+                described = described_company_panel(payload, company, self._sources_of(reader))
+        if described.position is None:
+            described = replace(described, position=stored.position)
+        return _written(self._panels.replace_panel(panel_id, described))
+
+    def remove_panel(self, *, ticker: str, panel_id: int) -> dict:
+        company = self._loaded(ticker)
+        if self._panels.panel(panel_id) is not None:
+            self._on_page(company, panel_id)
+            self._panels.delete_panel(panel_id)
+        return {"panel_id": panel_id, "removed": True}
+
+    @contextmanager
+    def _reading(self, ticker: str) -> Iterator[tuple[str, StoreReader]]:
+        company = ticker_symbol(ticker)
+        with closing(self._storage.open_read_only()) as reader, reader.transaction():
+            if reader.known_company(company) is None:
+                raise UnknownFigure(f"{company} is not loaded")
+            yield company, reader
+
+    def _loaded(self, ticker: str) -> str:
+        with self._reading(ticker) as (company, _):
+            return company
+
+    def _on_page(self, company: str, panel_id: int) -> StoredPanel:
+        stored = self._panels.panel(panel_id)
+        if stored is None:
+            raise PanelNotFound(f"no panel {panel_id}")
+        if stored.company != company and stored.template_id != self._panels.template_of(company).id:
+            raise PanelNotFound(f"panel {panel_id} is not on {company}'s page")
+        return stored
+
+    def _below_the_page(self, company: str, panel: PanelDescription) -> GridPosition:
+        size = PANEL_RULES[panel.type].default
+        positions = [GridPosition(**each["position"]) for each in laid_out(self._panels, company).panels]
+        return below(positions, size.w, size.h)
+
+
+def _written(stored: StoredPanel) -> dict:
+    origin = TEMPLATE if stored.company is None else COMPANY
+    return panel_answer(stored, origin=origin, position=stored.position, title=stored.description["title"])
+
+
+def _size_limits() -> dict:
+    return {
+        panel_type: {"smallest": asdict(rule.smallest), "largest": asdict(rule.largest)}
+        for panel_type, rule in PANEL_RULES.items()
+    }
