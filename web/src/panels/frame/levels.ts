@@ -7,3 +7,9 @@ export const LEVELS: { level: Level; name: string; icon: string }[] = [
 ]
 
 export const levelIndex = (level: Level) => LEVELS.findIndex((each) => each.level === level)
+
+const LATEST_PERIODS = 5
+
+/** The part of a list by period that a level draws: all of it at All data, else the latest five. */
+export const periodsAt = <T>(level: Level, byPeriod: T[]) =>
+  level === 'all_data' ? byPeriod : byPeriod.slice(-LATEST_PERIODS)

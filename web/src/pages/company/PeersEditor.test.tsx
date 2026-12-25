@@ -62,7 +62,7 @@ describe('PeersEditor', () => {
   })
 
   it("reads the panels again when the peer's load ends", async () => {
-    let state = job({ kind: 'load', company: 'DECK', status: 'running', progress: 'Collecting statements' })
+    let state = job({ kind: 'load_company', company: 'DECK', status: 'running', progress: 'Collecting statements' })
     let linked = false
     const { client, asked } = openCompany((method, url) => {
       if (url.includes('/companies/search')) return [DECK]

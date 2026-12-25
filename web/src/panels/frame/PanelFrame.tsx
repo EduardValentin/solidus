@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 
 import type { Level, PanelData } from '../../api/panels.ts'
 import { DetailSlider } from './DetailSlider.tsx'
+import { periodsAt } from './levels.ts'
 import { PanelBody, type BodyProps } from './PanelBody.tsx'
 import { useLevelDrag } from './useLevelDrag.ts'
 
@@ -44,7 +45,7 @@ export function PanelFrame({ controls, onLevel, saveError, hero = false, ...body
       <div
         className={`mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6 text-size-caption text-muted ${hero ? 'bg-hero' : 'bg-panel'} ${pinned}`}
       >
-        <span>{data && periodsWords(data.periods)}</span>
+        <span>{data && periodsWords(periodsAt(level, data.periods))}</span>
         <DetailSlider title={panel.title} level={level} onLevel={choose} />
         {saveError && (
           <p role="alert" className="w-full text-concern">

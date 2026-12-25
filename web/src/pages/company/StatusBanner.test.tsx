@@ -14,7 +14,7 @@ describe('StatusBanner', () => {
           waiting: ['FY2026 Q2 filed, 3 KPIs not yet read'],
           jobs: [job({ status: 'running', progress: 'Collecting documents' })],
           gaps: {
-            line_items: [{ line_item: 'operating_income', problem: 'no source', fiscal_years: [2025, 2026] }],
+            line_items: [{ line_item: 'operating_income', problem: 'no source', fiscal_years: [2017, 2018, 2019, 2026] }],
             breakdowns: ['regions'],
           },
         }}
@@ -23,10 +23,21 @@ describe('StatusBanner', () => {
     const banner = screen.getByRole('region', { name: 'Status' })
 
     expect(banner).toHaveTextContent('Gaps')
-    expect(banner).toHaveTextContent('Gap in operating income: no source (FY2025, FY2026)')
+    expect(banner).toHaveTextContent('Gap in operating income: no source (FY2017 – FY2019, FY2026)')
     expect(banner).toHaveTextContent('Gap: no revenue breakdown by regions')
     expect(banner).toHaveTextContent('FY2026 Q2 filed, 3 KPIs not yet read')
     expect(banner).toHaveTextContent('Refreshing: Collecting documents')
+    expect(banner.lastElementChild).toHaveTextContent('Refreshing: ')
     expect(banner).toHaveTextContent('A bank does not fit the standard rows.')
+  })
+
+  it('names each kind of waiting job', () => {
+    const kinds = ['load_company', 'refresh_company', 'agent_run']
+    render(<StatusBanner company={{ ...calm, jobs: kinds.map((kind, id) => job({ id, kind })) }} />)
+    const banner = screen.getByRole('region', { name: 'Status' })
+
+    expect(banner).toHaveTextContent('Loading: waiting')
+    expect(banner).toHaveTextContent('Refreshing: waiting')
+    expect(banner).toHaveTextContent('Agent run: waiting')
   })
 })

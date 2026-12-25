@@ -29,6 +29,24 @@ describe('PanelFrame', () => {
     expect(screen.getByText('FY2024 – FY2026')).toBeInTheDocument()
   })
 
+  it('names the periods the level draws', () => {
+    const years = [2020, 2021, 2022, 2023, 2024, 2025, 2026]
+    const periods = years.map((year) => ({
+      fiscal_year: year,
+      fiscal_quarter: null,
+      period_end: null,
+      label: `FY${year}`,
+    }))
+    const data = panelData({ periods })
+
+    const { unmount } = draw({ data, level: 'glance' })
+    expect(screen.getByText('FY2022 – FY2026')).toBeInTheDocument()
+    unmount()
+
+    draw({ data, level: 'all_data' })
+    expect(screen.getByText('FY2020 – FY2026')).toBeInTheDocument()
+  })
+
   it('shows loading', () => {
     draw({ data: undefined })
 

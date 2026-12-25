@@ -1,8 +1,7 @@
 import type { PanelData, PanelSeries } from '../../api/panels.ts'
 import { markScale } from '../../ui/format.ts'
+import { periodsAt } from '../frame/levels.ts'
 import type { Mark } from './marks.ts'
-
-const LATEST_PERIODS = 5
 
 export type Side = 'left' | 'right'
 export type Shape = 'bar' | 'line' | 'diamond'
@@ -23,11 +22,10 @@ type Look = { shape: Shape; side: Side; mark: Mark }
 
 /** The periods a level shows: the latest five at Trend, all of them at All data. */
 export function shownAt(level: 'trend' | 'all_data', data: PanelData): PanelData {
-  if (level === 'all_data') return data
   return {
     ...data,
-    periods: data.periods.slice(-LATEST_PERIODS),
-    series: data.series.map((each) => ({ ...each, points: each.points.slice(-LATEST_PERIODS) })),
+    periods: periodsAt(level, data.periods),
+    series: data.series.map((each) => ({ ...each, points: periodsAt(level, each.points) })),
   }
 }
 

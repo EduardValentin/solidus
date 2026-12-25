@@ -8,7 +8,7 @@ const MATCH: Schemas['SearchMatch'] = { ticker: 'NKE', name: 'NIKE, Inc.', loade
 
 const job = (status: string, progress: string | null = null): Schemas['JobAnswer'] => ({
   id: 7,
-  kind: 'load',
+  kind: 'load_company',
   company: 'NKE',
   status,
   progress,

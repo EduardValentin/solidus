@@ -9,7 +9,7 @@ export const calm: CompanyStatus = { ...company(), gaps: { line_items: [], break
 
 export const job = (changes: Partial<Job> = {}): Job => ({
   id: 7,
-  kind: 'refresh',
+  kind: 'refresh_company',
   company: 'NKE',
   status: 'queued',
   progress: null,
