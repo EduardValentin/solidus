@@ -29,7 +29,7 @@ ALLOWED = {
     "explanations.ports": {"kernel", "explanations.ports"},
     "explanations.usecases": {
         "kernel", "figures", "collection.ports", "figure_addresses.ports", "figure_addresses.usecases",
-        "explanations.ports", "explanations.usecases",
+        "reports.tables", "explanations.ports", "explanations.usecases",
     },
     "companies.ports": {"kernel", "companies.ports"},
     "companies.usecases": {"kernel", "companies.ports", "collection.ports", "jobs.ports", "companies.usecases"},

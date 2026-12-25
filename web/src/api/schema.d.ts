@@ -1537,6 +1537,8 @@ export interface components {
             inputs: components["schemas"]["FormulaInput"][];
             /** Result */
             result: number;
+            /** Result Text */
+            result_text: string;
         };
         /** FormulaInput */
         FormulaInput: {
@@ -1552,6 +1554,8 @@ export interface components {
             status: string;
             /** Counted As Zero */
             counted_as_zero: boolean;
+            /** Text */
+            text: string;
         };
         /** FoundPassage */
         FoundPassage: {
@@ -1622,6 +1626,8 @@ export interface components {
             latest: components["schemas"]["YearValue"];
             /** Median */
             median: number;
+            /** Median Text */
+            median_text: string;
             /** Position */
             position: string;
         };
@@ -2061,6 +2067,8 @@ export interface components {
             value: number | null;
             /** Fiscal Year */
             fiscal_year: number | null;
+            /** Text */
+            text: string | null;
             /** Missing */
             missing: string | null;
         };
@@ -2851,6 +2859,8 @@ export interface components {
             value: number;
             /** Fiscal Year */
             fiscal_year: number;
+            /** Text */
+            text: string;
         };
     };
     responses: never;
