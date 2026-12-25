@@ -25,7 +25,7 @@ TITLE = "research-data"
 API_PREFIX = "/api"
 TOOL_PATH = "/mcp"
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
-FOREIGN_HOST = "this service only answers on localhost"
+FOREIGN_HOST = "this service does not answer on this host"
 FOREIGN_ORIGIN = "requests from other websites are not accepted"
 
 

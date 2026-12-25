@@ -33,6 +33,11 @@ def base_path() -> str:
     return value
 
 
+def allowed_hosts() -> tuple[str, ...]:
+    configured = os.environ.get("RESEARCH_ALLOWED_HOSTS", "").split(",")
+    return "localhost", "127.0.0.1", *(host.strip().lower() for host in configured if host.strip())
+
+
 def database_url() -> str:
     value = os.environ.get("RESEARCH_DATABASE_URL", "").strip()
     if not value:

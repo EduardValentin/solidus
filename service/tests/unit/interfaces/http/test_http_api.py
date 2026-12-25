@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from mcp import Client
 
 from fakes import FakeSecSource, InMemoryJobQueue, InMemoryStorage, RecordingOperations, operations_with
+from solidus.app import config
 from solidus.app.__main__ import main
 from solidus.app.config import PLACEHOLDER_USER_AGENT
 from solidus.interfaces.http.app import build_app
@@ -481,8 +482,23 @@ def test_the_default_hosts_are_localhost_only(context_mini):
 
 def test_a_request_for_another_host_is_a_400(client):
     response = client.get("/api/health", headers={"Host": "evil.example"})
-    assert response.status_code == 400 and response.json() == {"error": "this service only answers on localhost"}
+    assert response.status_code == 400 and response.json() == {"error": "this service does not answer on this host"}
     assert client.get("/api/tables/companies?ticker=MINI", headers={"Host": "evil.example:8321"}).status_code == 400
+
+
+def test_a_host_not_allowed_is_refused():
+    app = build_app(operations_with(), allowed_hosts=("localhost", "test.example", "api"))
+    response = TestClient(app, base_url="http://other.example").get("/api/health")
+    assert response.status_code == 400 and response.json() == {"error": "this service does not answer on this host"}
+
+
+@pytest.mark.parametrize("host", ["test.example", "TEST.Example:443", "api:8321"])
+def test_a_configured_host_is_answered(monkeypatch, host):
+    monkeypatch.setenv("RESEARCH_ALLOWED_HOSTS", " Test.Example , api,")
+    app = build_app(operations_with(), config.allowed_hosts())
+    assert TestClient(app).get("/api/health", headers={"Host": host}).status_code == 200
+    origin = TestClient(app, base_url="http://localhost").get("/api/health", headers={"Origin": f"https://{host}"})
+    assert origin.status_code == 200
 
 
 def test_a_request_from_another_website_is_a_403_and_collects_nothing(context_mini, client):
@@ -514,7 +530,7 @@ def test_compose_listens_on_every_container_interface():
 
 def test_an_unparseable_host_is_a_400(client):
     response = client.get("/api/health", headers={"Host": "["})
-    assert response.status_code == 400 and response.json() == {"error": "this service only answers on localhost"}
+    assert response.status_code == 400 and response.json() == {"error": "this service does not answer on this host"}
 
 
 def test_an_unparseable_origin_is_a_403(client):

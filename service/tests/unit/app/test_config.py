@@ -86,3 +86,12 @@ def test_a_base_path_ending_in_a_slash_is_refused(monkeypatch, path):
     monkeypatch.setenv("APP_BASE_PATH", path)
     with pytest.raises(config.ConfigError, match="APP_BASE_PATH"):
         config.base_path()
+
+
+@pytest.mark.parametrize("configured, added", [(None, ()), ("", ()), (" , ", ()), ("Test.Example, api ,", ("test.example", "api"))])
+def test_the_local_hosts_are_always_allowed(monkeypatch, configured, added):
+    if configured is None:
+        monkeypatch.delenv("RESEARCH_ALLOWED_HOSTS", raising=False)
+    else:
+        monkeypatch.setenv("RESEARCH_ALLOWED_HOSTS", configured)
+    assert config.allowed_hosts() == ("localhost", "127.0.0.1", *added)
