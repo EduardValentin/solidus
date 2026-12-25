@@ -84,6 +84,11 @@ const FIGURE_UNIT_WORDS: Record<string, string> = {
 
 export const unitWords = (unit: string) => FIGURE_UNIT_WORDS[unit] ?? unit
 
+const STORED_UNIT_WORDS: Record<string, string> = { USD: 'US dollars', 'USD per share': 'US dollars per share' }
+
+/** The unit of the unscaled number a field holds. */
+export const storedUnitWords = (unit: string) => STORED_UNIT_WORDS[unit] ?? unit
+
 export function signedPercent(pct: number): string {
   const size = Math.abs(pct).toFixed(1)
   return size === '0.0' ? '0.0%' : `${pct > 0 ? '+' : '−'}${size}%`

@@ -4,6 +4,7 @@ import type { CaseName, Projection } from '../../api/projections.ts'
 import { CELL, NEWEST, ROW_HEADING, ScrollRegion } from '../../panels/frame/tableParts.tsx'
 import { formatFigure, unitWords } from '../../ui/format.ts'
 import { linkStyle } from '../../ui/linkStyle.ts'
+import { AssumptionCell } from './AssumptionCell.tsx'
 import { projectionRows, type ProjectionRow } from './rows.ts'
 
 const INDENTS = ['', 'pl-8', 'pl-16', 'pl-24', 'pl-32']
@@ -38,11 +39,28 @@ export function ProjectionTable({ projection, case: shown }: { projection: Proje
             <th scope="row" id={rowId(row.name)} tabIndex={-1} className={ROW_HEADING}>
               <RowLabel row={row} />
             </th>
-            {row.values.map((value, column) => (
-              <td key={years[column]} className={`${CELL} ${column === 0 ? NEWEST : ''}`}>
-                {formatFigure(value, row.unit)}
-              </td>
-            ))}
+            {row.values.map((value, column) => {
+              // The base year is reported, so only a projected year of an assumption is edited.
+              const assumed = column === 0 || row.computed ? undefined : found.values[row.name]?.[column - 1]
+              return (
+                <td key={years[column]} className={`${CELL} ${column === 0 ? NEWEST : ''}`}>
+                  {assumed === undefined ? (
+                    formatFigure(value, row.unit)
+                  ) : (
+                    <AssumptionCell
+                      key={`${shown}-${row.name}-${years[column]}`}
+                      ticker={projection.company}
+                      case={shown}
+                      node={row.name}
+                      label={row.label}
+                      unit={row.unit}
+                      fiscalYear={years[column]}
+                      value={assumed}
+                    />
+                  )}
+                </td>
+              )
+            })}
           </tr>
         ))}
       </tbody>

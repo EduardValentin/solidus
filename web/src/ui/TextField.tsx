@@ -1,8 +1,8 @@
-import type { InputHTMLAttributes } from 'react'
+import type { ComponentPropsWithRef } from 'react'
 
 import { VisuallyHidden } from './VisuallyHidden.tsx'
 
-type Props = InputHTMLAttributes<HTMLInputElement> & { label: string; hideLabel?: boolean }
+type Props = ComponentPropsWithRef<'input'> & { label: string; hideLabel?: boolean }
 
 export function TextField({ label, hideLabel = false, ...input }: Props) {
   return (
