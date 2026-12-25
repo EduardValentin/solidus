@@ -22,7 +22,7 @@ def test_a_panel_answers_with_its_figures(storage):
 
     assert answer == {
         "panel_id": 7, "company": "MINI", "type": "table", "title": "Renamed", "period_type": "FY",
-        "follows_period_switch": True,
+        "follows_period_switch": False,
         "periods": [
             {"fiscal_year": 2025, "fiscal_quarter": None, "period_end": "2025-12-31", "label": "FY2025"},
             {"fiscal_year": 2026, "fiscal_quarter": None, "period_end": "2026-12-31", "label": "FY2026"},
@@ -100,7 +100,6 @@ def test_every_member_of_a_breakdown_becomes_a_series(storage):
 
     plain = data_of(storage, panel("line", every_member))
     shares = data_of(storage, panel("line", every_member | {"transform": "share_of_total"}))
-    quarters = data_of(storage, panel("line", every_member), period_type="Q")
 
     assert [(each["key"], each["label"], each["figure"]["name"], values_of(each)) for each in plain["series"]] == [
         ("by_segment/Europe", "Europe", "segments/Europe", [40.0, 25.0]),
@@ -108,8 +107,6 @@ def test_every_member_of_a_breakdown_becomes_a_series(storage):
     ]
     assert [(each["unit"], values_of(each)) for each in shares["series"]] == [
         ("percent", [40.0, 25.0]), ("percent", [60.0, 75.0])]
-    assert [each["missing"] for each in quarters["series"]] == [
-        "MINI has no quarterly revenue breakdown by segment."]
 
 
 BY_SEGMENT = {"key": "segments", "figure": {"source": "breakdown", "name": "segments/*"}}
@@ -147,10 +144,8 @@ def test_the_members_are_of_the_latest_year_with_an_amount(storage):
     assert answer["members"] == [{"label": "Europe", "text": "40", "growth_pct": None, "compared_with": None}]
 
 
-def test_a_breakdown_with_no_figures_of_the_period_has_no_members_and_no_table(storage):
-    store(storage, breakdowns=members("segments", {"Europe": {2026: 40e6}}))
-
-    answer = data_of(storage, panel("bar", BY_SEGMENT), period_type="Q")
+def test_a_company_without_the_breakdown_has_no_members_and_no_table(storage):
+    answer = data_of(storage, panel("bar", BY_SEGMENT))
 
     assert (answer["headline"], answer["members"], answer["table"]) == (None, None, None)
     assert answer["unavailable"] == "not available for this company"

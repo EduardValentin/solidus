@@ -28,7 +28,7 @@ describe('Glance', () => {
     expect(screen.getByText('2 rows')).toBeInTheDocument()
     expect(container.querySelector('rect')).toBeNull()
 
-    const table = { name: 't', title: 'T', columns: ['a'], rows: [{ figure: null, cells: [] }], notes: [] }
+    const table = { name: 't', title: 'T', columns: ['a'], rows: [{ figure: null, cells: [] }], preview_rows: [], notes: [] }
     rerender(<Glance title="Revenue" data={panelData({ headline: null, series: [], table })} />)
     expect(screen.getByText('1 row')).toBeInTheDocument()
   })

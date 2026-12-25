@@ -57,7 +57,7 @@ describe('Bar', () => {
       title: 'Revenue by channel',
       columns: ['', 'FY2025', 'FY2026'],
       rows: [{ figure: null, cells: ['Wholesale', '26,758', '28,058'].map((text) => ({ text, value: null, unit: null })) }],
-      notes: [],
+      preview_rows: [], notes: [],
     }
     const breakdown = { ...data, members, table }
     const { rerender } = render(<Bar data={breakdown} level="trend" stacked />)

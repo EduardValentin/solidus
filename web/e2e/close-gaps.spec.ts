@@ -94,6 +94,7 @@ async function answerFromTheMocks(page: Page, origin: string) {
       company: 'NKE',
       template: { id: 1, name: 'Standard', is_default: true },
       grid: { columns: 12 },
+      latest_periods: { FY: { label: 'FY2026', period_end: '2026-05-31' }, Q: null },
       tabs: [{ key: 'overview', label: 'Overview' }],
       panels: [],
       hidden: [],

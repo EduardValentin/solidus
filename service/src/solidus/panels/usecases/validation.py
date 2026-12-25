@@ -53,7 +53,7 @@ TITLE_REASON = f"the title must have 1 to {_LONGEST_TITLE} characters"
 _SOURCE_NAMES = get_args(FigureSourceName)
 _PANEL_FIELDS = tuple(field.name for field in fields(PanelDescription))
 _SERIES_FIELDS = tuple(field.name for field in fields(SeriesSpec))
-_ADDED_WHEN_RETURNED = ("id", "sizes", "origin", "hidden", "broken")
+_ADDED_WHEN_RETURNED = ("id", "basis", "sizes", "origin", "hidden", "broken")
 _SERIES_SHAPE = "series must be a list, each with a key and a figure or a formula"
 
 Units = Mapping[FigureName, str]

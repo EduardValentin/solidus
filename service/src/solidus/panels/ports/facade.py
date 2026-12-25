@@ -1,4 +1,5 @@
 from solidus.panels.ports.descriptions import (
+    Basis,
     description_fields,
     FigureName,
     Level,
@@ -12,6 +13,7 @@ from solidus.panels.ports.operations import PanelOperations
 from solidus.panels.ports.panel_store import LayoutTemplate, PanelOverride, PanelStore, StoredPanel
 
 __all__ = [
+    "Basis",
     "description_fields",
     "FigureName",
     "LayoutTemplate",

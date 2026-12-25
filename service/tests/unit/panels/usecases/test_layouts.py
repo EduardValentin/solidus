@@ -4,7 +4,8 @@ import pytest
 
 from fakes import InMemoryPanelStore
 from solidus.panels.ports.facade import FigureName, PanelDescription, PanelOverride, SeriesSpec, StoredPanel
-from solidus.panels.usecases.layouts import laid_out
+from solidus.panels.usecases.held_figures import HeldFigures
+from solidus.panels.usecases.layouts import CompanyLayout, laid_out as laid_out_with
 from solidus.panels.usecases.panel_rules import sizes_of
 from solidus.panels.usecases.standard_panels import seed_standard_panels, STANDARD_PANELS
 
@@ -21,6 +22,10 @@ def segments(*, stacked: bool) -> PanelDescription:
 
 def widths_and_heights(sizes: dict) -> list[tuple[int, int]]:
     return [(sizes[level]["w"], sizes[level]["h"]) for level in ("glance", "trend", "all_data")]
+
+
+def laid_out(store: InMemoryPanelStore, company: str) -> CompanyLayout:
+    return laid_out_with(store, company, HeldFigures((), company))
 
 
 def keys(panels) -> list[str]:
@@ -50,6 +55,7 @@ def test_a_returned_panel_holds_its_whole_description(store):
         "id": stored.id, "key": "sales", "type": "line", "title": "Sales",
         "level": "trend",
         "tab": "overview",
+        "basis": "annual",
         "sizes": {"glance": {"w": 3, "h": 32}, "trend": {"w": 6, "h": 50}, "all_data": {"w": 12, "h": 68}},
         "series": ({"key": "revenue", "label": None, "figure": {"source": "line_item", "name": "revenue"},
                     "formula": None, "inputs": {}, "unit": None, "transform": None, "period_type": None,

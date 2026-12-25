@@ -7,6 +7,8 @@ from solidus.figure_addresses.ports.facade import FigureSource, UnknownFigure
 from solidus.kernel.facade import ticker_symbol
 from solidus.panels.ports.facade import PanelNotFound, PanelStore, StoredPanel
 from solidus.panels.usecases.arranging import arrange
+from solidus.panels.usecases.held_figures import HeldFigures
+from solidus.panels.usecases.latest_periods import latest_periods
 from solidus.panels.usecases.layouts import laid_out, panel_answer
 from solidus.panels.usecases.panel_data import panel_data, TableData
 from solidus.panels.usecases.panel_rules import GRID_COLUMNS, with_defaults
@@ -24,14 +26,16 @@ class PanelService:
         self._table_data = table_data
 
     def company_layout(self, *, ticker: str, limit: int, offset: int) -> dict:
-        ticker = self._loaded(ticker)
-        page = laid_out(self._panels, ticker)
+        with self._reading(ticker) as (ticker, reader):
+            page = laid_out(self._panels, ticker, self._held(reader, ticker))
+            latest = latest_periods(reader, ticker)
         start = max(offset, 0)
         shown = page.panels[start:start + min(max(limit, 1), MOST_PANELS)]
         return {
             "company": ticker,
             "template": asdict(page.template),
             "grid": {"columns": GRID_COLUMNS},
+            "latest_periods": latest,
             "tabs": list(page.tabs),
             "panels": list(shown),
             "hidden": list(page.hidden),
@@ -50,9 +54,9 @@ class PanelService:
     def save_panel(self, *, ticker: str, panel: dict) -> dict:
         with self._reading(ticker) as (company, reader):
             described = described_company_panel(panel, company, self._sources_of(reader))
-        if described.key not in {each.key for each in self._panels.panels_of_company(company)}:
-            described = with_defaults(described)
-        return _written(self._panels.save_company_panel(company, described))
+            if described.key not in {each.key for each in self._panels.panels_of_company(company)}:
+                described = with_defaults(described)
+            return _written(self._panels.save_company_panel(company, described), self._held(reader, company))
 
     def replace_panel(self, *, ticker: str, panel_id: int, panel: dict) -> dict:
         with self._reading(ticker) as (company, reader):
@@ -62,7 +66,7 @@ class PanelService:
                 described = described_template_panel(payload)
             else:
                 described = described_company_panel(payload, company, self._sources_of(reader))
-        return _written(self._panels.replace_panel(panel_id, described))
+            return _written(self._panels.replace_panel(panel_id, described), self._held(reader, company))
 
     def arrange_layout(self, *, ticker: str, order: list[int] | None = None, panels: list[dict] | None = None,
                        reset: bool = False) -> dict:
@@ -85,6 +89,9 @@ class PanelService:
                 raise UnknownFigure(f"{company} is not loaded")
             yield company, reader
 
+    def _held(self, reader: StoreReader, company: str) -> HeldFigures:
+        return HeldFigures(self._sources_of(reader), company)
+
     def _loaded(self, ticker: str) -> str:
         with self._reading(ticker) as (company, _):
             return company
@@ -98,5 +105,5 @@ class PanelService:
         return stored
 
 
-def _written(stored: StoredPanel) -> dict:
-    return panel_answer(stored, level=stored.level, tab=stored.tab, title=stored.description["title"])
+def _written(stored: StoredPanel, held: HeldFigures) -> dict:
+    return panel_answer(stored, held, level=stored.level, tab=stored.tab, title=stored.description["title"])

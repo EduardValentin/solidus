@@ -4,6 +4,7 @@ from typing import Literal
 
 Level = Literal["glance", "trend", "all_data"]
 Tab = Literal["overview", "growth-returns", "cash-debt", "sales-mix", "statements", "peers", "insiders"]
+Basis = Literal["switches", "annual", "quarterly", "as_filed", "trades"]
 
 
 class PanelRefused(ValueError):

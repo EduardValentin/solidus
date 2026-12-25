@@ -11,6 +11,8 @@ from solidus.panels.ports.facade import (
     StoredPanel,
     Tab,
 )
+from solidus.panels.usecases.basis import basis_of
+from solidus.panels.usecases.held_figures import HeldFigures
 from solidus.panels.usecases.panel_rules import DEFAULT_TAB, rule_of, sizes_of, TAB_LABELS, TABS
 from solidus.panels.usecases.validation import described_stored_panel
 
@@ -67,7 +69,7 @@ class PlacedPanel:
         return self.override is not None and self.override.hidden
 
 
-def laid_out(store: PanelStore, company: str) -> CompanyLayout:
+def laid_out(store: PanelStore, company: str, held: HeldFigures) -> CompanyLayout:
     template = store.template_of(company)
     page = panels_on_page(store, company, template)
     panels, hidden = [], []
@@ -76,7 +78,7 @@ def laid_out(store: PanelStore, company: str) -> CompanyLayout:
             hidden.append({"id": each.stored.id, "key": each.stored.key, "title": each.title, "level": each.level,
                            "tab": each.tab})
         else:
-            panels.append(panel_answer(each.stored, level=each.level, tab=each.tab, title=each.title))
+            panels.append(panel_answer(each.stored, held, level=each.level, tab=each.tab, title=each.title))
     defaults = [{"id": each.stored.id, "level": each.default_level, "tab": each.default_tab}
                 for each in _in_default_order(page)]
     tabs = tuple({"key": tab, "label": TAB_LABELS[tab]} for tab in TABS)
@@ -102,20 +104,21 @@ def _in_default_order(page: Sequence[PlacedPanel]) -> list[PlacedPanel]:
     return sorted(page, key=lambda each: (each.is_own, each.stored.place, each.stored.id))
 
 
-def panel_answer(stored: StoredPanel, *, level: Level, tab: Tab, title: str | None) -> dict:
+def panel_answer(stored: StoredPanel, held: HeldFigures, *, level: Level, tab: Tab, title: str | None) -> dict:
     try:
         panel = described_stored_panel(stored)
-        description, broken = asdict(panel), None
+        description, basis, broken = asdict(panel), basis_of(panel, held), None
     except PanelRefused as refused:
         panel = PanelDescription(stored.key, stored.description.get("type"), title)
         unread = {"series": [], "stacked": False, "table": None, "argument": None}
-        description, broken = unread | stored.description, str(refused)
+        description, basis, broken = unread | stored.description, None, str(refused)
     return description | {
         "id": stored.id,
         "key": stored.key,
         "title": title,
         "level": level,
         "tab": tab,
+        "basis": basis,
         "sizes": {name: asdict(size) for name, size in sizes_of(panel).items()},
         "origin": COMPANY if stored.company else TEMPLATE,
         "hidden": False,

@@ -16,6 +16,7 @@ from solidus.kernel.facade import (
     short_label,
 )
 from solidus.panels.ports.facade import FigureName, PanelDescription, PanelRefused, SeriesSpec, StoredPanel
+from solidus.panels.usecases.basis import ANNUAL, basis_of, SWITCHES
 from solidus.panels.usecases.headline import (
     breakdown_summary,
     compared_with,
@@ -23,6 +24,8 @@ from solidus.panels.usecases.headline import (
     leads,
     table_headline,
 )
+from solidus.panels.usecases.held_figures import HeldFigures
+from solidus.panels.usecases.latest_periods import latest_period
 from solidus.panels.usecases.panel_rules import (
     BUILT_TABLE,
     EVERY_MEMBER,
@@ -78,6 +81,10 @@ def panel_data(stored: StoredPanel, *, company: str, reader: StoreReader, source
         panel = described_stored_panel(stored)
     except PanelRefused as refused:
         return answer | {"unavailable": str(refused)}
+    basis = basis_of(panel, HeldFigures(sources, company))
+    if basis == ANNUAL:
+        period_type = "FY"
+    answer |= {"period_type": period_type, "follows_period_switch": basis == SWITCHES}
     if panel.type == BUILT_TABLE:
         return answer | _table_answer(panel, company, reader, table_data)
     answer |= _series_answer(panel, _FigureReader(company, sources, period_type), reader, company, limit)
@@ -96,28 +103,21 @@ def _table_answer(panel: PanelDescription, company: str, reader: StoreReader, ta
         table = table_data(company, panel.table if argument is None else f"{panel.table} {argument}")
     except ValueError as cannot_build:
         return {"unavailable": str(cannot_build)}
-    return {"headline": table_headline(table, _latest_period(reader, company, "FY")), "table": table}
+    return {"headline": table_headline(table, latest_period(reader, company, "FY")), "table": table}
 
 
 def _breakdown_answer(panel: PanelDescription, company: str, reader: StoreReader, table_data: TableData) -> dict:
     breakdown = panel.series[0].figure.name.removesuffix(EVERY_MEMBER)
     summary = breakdown_summary([row for row in reader.breakdown_figures(company) if row.breakdown == breakdown],
-                                _latest_period(reader, company, "FY"))
+                                latest_period(reader, company, "FY"))
     try:
         return summary | {"table": table_data(company, f"revenue_by_{breakdown.removesuffix('s')}")}
     except ValueError:
         return summary
 
 
-def _latest_period(reader: StoreReader, company: str, period_type: str) -> Period | None:
-    periods = [(row.fiscal_year, row.fiscal_quarter)
-               for row in (*reader.line_item_values(company), *reader.metrics(company))
-               if row.period_type == period_type]
-    return max(periods, key=time_order, default=None)
-
-
 def _latest_quarter(reader: StoreReader, company: str) -> str | None:
-    latest = _latest_period(reader, company, "Q")
+    latest = latest_period(reader, company, "Q")
     return None if latest is None else f"FY{latest[0]}Q{latest[1]}"
 
 
@@ -221,7 +221,6 @@ def _series_answer(panel: PanelDescription, figures: _FigureReader, reader: Stor
     every = _with_shares([_with_growth(each) for each in every], periods)
     every = [_with_index(each, shown) for each in every]
     return {
-        "follows_period_switch": any(spec.period_type is None for spec in panel.series),
         "periods": [_period_answer(period, [each.points for each in every]) for period in shown],
         "more_periods": len(periods) - len(shown),
         "series": [_drawn_answer(each, shown) for each in every],
@@ -235,7 +234,7 @@ def _headline(panel: PanelDescription, every: Sequence[_DrawnSeries], figures: _
     lead = next(each for each in every if leads(panel.type, each.spec))
     return headline_of(lead.label, unit_after(lead.spec.transform, lead.unit),
                        {period: point.value for period, point in lead.points.items()},
-                       company_latest=_latest_period(reader, company, figures.period_of(lead.spec)),
+                       company_latest=latest_period(reader, company, figures.period_of(lead.spec)),
                        earlier=compared_with(lead.spec))
 
 

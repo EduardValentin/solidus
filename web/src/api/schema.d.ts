@@ -582,7 +582,7 @@ export interface paths {
         /**
          * Shows a company's page: its layout template and every panel on it, in place.
          * @description Shows a company's page: its layout template and every panel on it, in place.
-         *     Use it to find panel ids or see what a page holds. Returns template, grid, the tabs in order, panels in order with their tab, level and sizes (broken ones say why), hidden panels, every panel's default order, level and tab, and how many more follow.
+         *     Use it to find panel ids or see what a page holds. Returns template, grid, latest year and quarter, tabs, panels in order with tab, level, sizes and basis (whether they follow the period switch), hidden panels, every panel's defaults, and more, how many follow.
          */
         get: operations["company_layout_api_companies__ticker__layout_get"];
         /**
@@ -1333,6 +1333,8 @@ export interface components {
              * @enum {string}
              */
             tab: "overview" | "growth-returns" | "cash-debt" | "sales-mix" | "statements" | "peers" | "insiders";
+            /** Basis */
+            basis: null;
             sizes: components["schemas"]["LevelSizes"];
             /** Series */
             series: unknown;
@@ -1925,12 +1927,25 @@ export interface components {
             /** Origin */
             origin: string;
         };
+        /** LatestPeriod */
+        LatestPeriod: {
+            /** Label */
+            label: string;
+            /** Period End */
+            period_end: string | null;
+        };
+        /** LatestPeriods */
+        LatestPeriods: {
+            FY: components["schemas"]["LatestPeriod"] | null;
+            Q: components["schemas"]["LatestPeriod"] | null;
+        };
         /** LayoutAnswer */
         LayoutAnswer: {
             /** Company */
             company: string;
             template: components["schemas"]["Template"];
             grid: components["schemas"]["Grid"];
+            latest_periods: components["schemas"]["LatestPeriods"];
             /** Tabs */
             tabs: components["schemas"]["TabName"][];
             /** Panels */
@@ -2169,6 +2184,11 @@ export interface components {
              * @enum {string}
              */
             tab: "overview" | "growth-returns" | "cash-debt" | "sales-mix" | "statements" | "peers" | "insiders";
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "switches" | "annual" | "quarterly" | "as_filed" | "trades";
             sizes: components["schemas"]["LevelSizes"];
             /** Series */
             series: components["schemas"]["SeriesDescription"][];
@@ -4202,7 +4222,7 @@ export interface operations {
     panel_data_api_companies__ticker__panels__id__data_get: {
         parameters: {
             query?: {
-                /** @description FY for fiscal years, Q for quarters or TTM. A series that pins its own period type ignores it. */
+                /** @description FY for fiscal years, Q for quarters or TTM. A series that pins its own period type ignores it, and a panel with only annual figures answers with its years. */
                 period_type?: string;
                 /** @description The most periods to return, the latest ones, from 1 to 200. */
                 limit?: number;

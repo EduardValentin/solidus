@@ -9,6 +9,7 @@ export const layout = (): Layout => ({
   company: 'NKE',
   template: { id: 1, name: 'Standard', is_default: true },
   grid: { columns: 12 },
+  latest_periods: { FY: { label: 'FY2026', period_end: '2026-05-31' }, Q: null },
   tabs: [{ key: 'overview', label: 'Overview' }],
   panels: [
     panel({ id: 2, key: 'cash', title: 'Free cash flow' }),

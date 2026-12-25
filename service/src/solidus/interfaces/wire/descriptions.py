@@ -401,9 +401,9 @@ EXPLANATION_LIMIT = "How many entries to return, from 1 to 200."
 EXPLANATION_OFFSET = "How many entries to skip."
 COMPANY_LAYOUT = (
     "Shows a company's page: its layout template and every panel on it, in place.\n"
-    "Use it to find panel ids or see what a page holds. Returns template, grid, the tabs in order, panels in order "
-    "with their tab, level and sizes (broken ones say why), hidden panels, every panel's default order, level and tab, and how "
-    "many more follow.")
+    "Use it to find panel ids or see what a page holds. Returns template, grid, latest year and quarter, tabs, "
+    "panels in order with tab, level, sizes and basis (whether they follow the period switch), hidden panels, "
+    "every panel's defaults, and more, how many follow.")
 PANEL_DATA = (
     "Computes one panel's data for a company from stored figures.\n"
     "Use it to read what a panel shows. Returns periods, series with points (missing ones say why), members, a "
@@ -440,7 +440,10 @@ PANEL = (
     "inputs, label and unit. A built_table takes table and argument instead of series."
 )
 PANEL_ID = "The panel's id, as company_layout gives it."
-PANEL_PERIOD_TYPE = "FY for fiscal years, Q for quarters or TTM. A series that pins its own period type ignores it."
+PANEL_PERIOD_TYPE = (
+    "FY for fiscal years, Q for quarters or TTM. A series that pins its own period type ignores it, and a panel "
+    "with only annual figures answers with its years."
+)
 PANEL_PERIODS = "The most periods to return, the latest ones, from 1 to 200."
 LAYOUT_LIMIT = "The most panels to return, from 1 to 200."
 LAYOUT_OFFSET = "How many panels to skip before the first one returned."

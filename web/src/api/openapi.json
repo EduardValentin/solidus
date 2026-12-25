@@ -1398,7 +1398,7 @@
     "/api/companies/{ticker}/layout": {
       "get": {
         "summary": "Shows a company's page: its layout template and every panel on it, in place.",
-        "description": "Shows a company's page: its layout template and every panel on it, in place.\nUse it to find panel ids or see what a page holds. Returns template, grid, the tabs in order, panels in order with their tab, level and sizes (broken ones say why), hidden panels, every panel's default order, level and tab, and how many more follow.",
+        "description": "Shows a company's page: its layout template and every panel on it, in place.\nUse it to find panel ids or see what a page holds. Returns template, grid, latest year and quarter, tabs, panels in order with tab, level, sizes and basis (whether they follow the period switch), hidden panels, every panel's defaults, and more, how many follow.",
         "operationId": "company_layout_api_companies__ticker__layout_get",
         "parameters": [
           {
@@ -1544,11 +1544,11 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "FY for fiscal years, Q for quarters or TTM. A series that pins its own period type ignores it.",
+              "description": "FY for fiscal years, Q for quarters or TTM. A series that pins its own period type ignores it, and a panel with only annual figures answers with its years.",
               "default": "FY",
               "title": "Period Type"
             },
-            "description": "FY for fiscal years, Q for quarters or TTM. A series that pins its own period type ignores it."
+            "description": "FY for fiscal years, Q for quarters or TTM. A series that pins its own period type ignores it, and a panel with only annual figures answers with its years."
           },
           {
             "name": "limit",
@@ -3786,6 +3786,10 @@
             ],
             "title": "Tab"
           },
+          "basis": {
+            "type": "null",
+            "title": "Basis"
+          },
           "sizes": {
             "$ref": "#/components/schemas/LevelSizes"
           },
@@ -3814,6 +3818,7 @@
           "title",
           "level",
           "tab",
+          "basis",
           "sizes",
           "series",
           "origin",
@@ -5513,6 +5518,61 @@
         ],
         "title": "LatestKpiValue"
       },
+      "LatestPeriod": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "period_end"
+        ],
+        "title": "LatestPeriod"
+      },
+      "LatestPeriods": {
+        "properties": {
+          "FY": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatestPeriod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "Q": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatestPeriod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "FY",
+          "Q"
+        ],
+        "title": "LatestPeriods"
+      },
       "LayoutAnswer": {
         "properties": {
           "company": {
@@ -5524,6 +5584,9 @@
           },
           "grid": {
             "$ref": "#/components/schemas/Grid"
+          },
+          "latest_periods": {
+            "$ref": "#/components/schemas/LatestPeriods"
           },
           "tabs": {
             "items": {
@@ -5570,6 +5633,7 @@
           "company",
           "template",
           "grid",
+          "latest_periods",
           "tabs",
           "panels",
           "hidden",
@@ -6236,6 +6300,17 @@
             ],
             "title": "Tab"
           },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "switches",
+              "annual",
+              "quarterly",
+              "as_filed",
+              "trades"
+            ],
+            "title": "Basis"
+          },
           "sizes": {
             "$ref": "#/components/schemas/LevelSizes"
           },
@@ -6293,6 +6368,7 @@
           "title",
           "level",
           "tab",
+          "basis",
           "sizes",
           "series",
           "stacked",
