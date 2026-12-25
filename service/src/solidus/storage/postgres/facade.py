@@ -7,6 +7,7 @@ from solidus.storage.postgres.panel_store import PostgresPanelStore
 from solidus.storage.postgres.projection_store import PostgresProjectionStore
 from solidus.storage.postgres.research_store import PostgresResearchStore
 from solidus.storage.postgres.run_store import PostgresRunStore
+from solidus.storage.postgres.thread_store import PostgresThreadStore
 
 __all__ = [
     "connect",
@@ -19,4 +20,5 @@ __all__ = [
     "PostgresResearchStore",
     "PostgresRunStore",
     "PostgresStorage",
+    "PostgresThreadStore",
 ]

@@ -23,6 +23,7 @@ from fakes.sources import (
     FakeWebSource,
     edit_recent_filings,
 )
+from fakes.threads import InMemoryThreadStore
 from fakes.tool_server import RecordingRunScope, tool_endpoint, tool_server
 
 __all__ = [
@@ -41,6 +42,7 @@ __all__ = [
     "InMemoryRunStore",
     "InMemoryStorage",
     "InMemoryStore",
+    "InMemoryThreadStore",
     "InMemoryWorkspaceFiles",
     "RecordingOperations",
     "RecordingRunScope",
