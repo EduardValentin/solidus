@@ -1,3 +1,4 @@
+import json
 import logging
 import signal
 import sys
@@ -15,7 +16,7 @@ from solidus.app.config import (
 )
 from solidus.app.runtime import build_operations, build_run_scope, build_worker_lanes, migrate_database
 
-MODES = ("api", "worker", "migrate")
+MODES = ("api", "worker", "migrate", "openapi")
 API_PORT = 8321
 
 
@@ -26,6 +27,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if argv[0] == "migrate":
         return _migrate()
+    if argv[0] == "openapi":
+        return _print_openapi()
     if argv[0] == "worker":
         return _serve_worker()
     return _serve_api()
@@ -40,6 +43,20 @@ def _migrate() -> int:
         print(f"applied {name}")
     if not names:
         print("nothing to apply")
+    return 0
+
+
+class _NoOperations:
+    """Stands in for the operations where the app is only described, so no setting is read."""
+
+    def __getattr__(self, area: str) -> None:
+        return None
+
+
+def _print_openapi() -> int:
+    from solidus.interfaces.http.facade import build_app
+
+    print(json.dumps(build_app(_NoOperations()).openapi(), indent=2))
     return 0
 
 

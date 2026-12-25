@@ -1,10 +1,10 @@
 from solidus.app.__main__ import main
 
 
-USAGE = "usage: python -m solidus.app {api|worker|migrate}"
+USAGE = "usage: python -m solidus.app {api|worker|migrate|openapi}"
 
 
-def test_the_usage_line_names_the_three_modes(capsys):
+def test_the_usage_line_names_every_mode(capsys):
     assert main([]) == 2
     assert capsys.readouterr().err.strip() == USAGE
 

@@ -1007,3 +1007,47 @@ def test_a_text_that_is_not_a_ticker_is_a_400(figure_client):
 def test_a_company_known_and_not_loaded_lists_nothing(figure_client):
     response = figure_client.get("/api/companies/IDLE/figures")
     assert (response.status_code, response.json()) == (200, [])
+
+
+def _declared_answers(client) -> dict:
+    document = client.get("/openapi.json").json()
+    declared = {}
+    for methods in document["paths"].values():
+        for operation in methods.values():
+            schema = operation["responses"]["200"].get("content", {}).get("application/json", {}).get("schema", {})
+            name = schema.get("items", schema).get("$ref", "").rsplit("/", 1)[-1]
+            declared[operation["operationId"].split("_api_")[0]] = (schema.get("type"), name)
+    return declared
+
+
+def test_each_company_route_declares_its_answer(stub_client):
+    declared = _declared_answers(stub_client)
+
+    assert {name: declared[name] for name in (
+        "list_companies", "search_companies", "request_load", "request_refresh", "open_company", "set_favourite",
+        "add_peer", "remove_peer", "job")} == {
+        "list_companies": ("array", "CompanyEntry"), "search_companies": ("array", "SearchMatch"),
+        "request_load": (None, "JobAnswer"), "request_refresh": (None, "JobAnswer"),
+        "open_company": (None, "CompanyStatus"), "set_favourite": (None, "FavouriteAnswer"),
+        "add_peer": (None, "PeerAnswer"), "remove_peer": (None, "PeerAnswer"), "job": (None, "JobAnswer"),
+    }
+
+
+def test_the_declared_company_answers_keep_every_field_the_service_returns(mini_sec):
+    storage, now = InMemoryStorage(), datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
+    service = CompanyService(CompanyPorts(
+        FakeSecSource(mini_sec), SecParser(), storage, InMemoryJobQueue(), (), lambda: now))
+    client = TestClient(build_app(operations_with(companies=service), allowed_hosts=TEST_HOSTS))
+    with closing(storage.open()) as store:
+        store.upsert_company(Company("MINI", "0000000002", "Mini Corp", "1231"), now)
+        store.mark_loaded("MINI", now)
+        store.register_company(Company("PEER", "0000000003", "Peer Inc", "1231"))
+        store.replace_values("MINI", [
+            LineItemValue("revenue", "FY", 2025, None, date(2025, 12, 31), 1000.0, "resolved", None, ""),
+            LineItemValue("capex", "FY", 2025, None, date(2025, 12, 31), None, "unmapped", None, "")])
+    client.post(f"{COMPANY}/refresh")
+
+    assert client.get("/api/companies").json() == service.list_companies()
+    assert client.get(COMPANY).json() == service.open_company(ticker="MINI")
+    added = client.put(f"{COMPANY}/peers/PEER").json()
+    assert added == service.add_peer(ticker="MINI", peer="PEER") and added["job"]["company"] == "PEER"
