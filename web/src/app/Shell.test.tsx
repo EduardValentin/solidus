@@ -1,13 +1,15 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
+import { renderWithClient, serve } from '../testing.tsx'
 import { PageHeading } from './PageHeading.tsx'
 import { Shell } from './Shell.tsx'
 
 function renderShell(path = '/') {
-  render(
+  serve(() => ({ runs: [], more: 0 }))
+  renderWithClient(
     <MemoryRouter basename="/investing-research" initialEntries={[`/investing-research${path}`]}>
       <Routes>
         <Route element={<Shell />}>

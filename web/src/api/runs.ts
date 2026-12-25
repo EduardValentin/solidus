@@ -36,7 +36,8 @@ const CHANGE_KINDS = [
 export const EVENT_KINDS = [...LOG_KINDS, ...CHANGE_KINDS]
 
 const POLL_MS = 5000
-const PAGE = 20
+/** The runs one page of the list holds. */
+export const RUNS_PAGE = 20
 const MOST_ACTIVE = 100
 const WRITE_MS = 200
 const RECONNECT_MS = 3000
@@ -150,7 +151,7 @@ const withoutRepeats = (pages: RunList[]) => [...new Map(listed(pages).map((run)
 export function useRuns() {
   return useInfiniteQuery({
     queryKey: [...RUNS, 'list'],
-    queryFn: ({ pageParam }) => request<RunList>('GET', `/runs?limit=${PAGE}&offset=${pageParam}`),
+    queryFn: ({ pageParam }) => request<RunList>('GET', `/runs?limit=${RUNS_PAGE}&offset=${pageParam}`),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => (last.more > 0 ? listed(pages).length : undefined),
     select: ({ pages }) => withoutRepeats(pages),

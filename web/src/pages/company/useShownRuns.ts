@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { useActiveRuns } from '../../api/runs.ts'
+import { namedRunId } from '../../features/runs/namedRunId.ts'
 
 /**
  * The runs the company page shows: the one the address names, as `?run=7`, and the company's working run, else
@@ -14,8 +15,7 @@ export function useShownRuns(ticker: string) {
   const current = active?.find((run) => run.status === 'running') ?? active?.[0]
   if (current && current.id !== followed) setFollowed(current.id)
 
-  const value = params.get('run') ?? ''
-  const named = /^[1-9]\d*$/.test(value) ? Number(value) : undefined
+  const named = namedRunId(params)
   const runIds = [...new Set([named, followed])].filter((id) => id !== undefined)
 
   function nameRun(runId: number) {
