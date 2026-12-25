@@ -37,6 +37,7 @@ export function axisTick(value: number, unit: string): string {
   return signed(value, String(Number(amount.toFixed(2))))
 }
 
+const NAMED_UNITS: Record<string, string> = { USD: 'USD millions', shares: 'Shares millions', percent: '%' }
 const UNIT_WORDS: Record<string, string> = { percent: '%', 'USD per share': '$', shares: '', count: '' }
 const LEAST_SHORTENED_COUNT = 10_000
 
@@ -51,6 +52,11 @@ export function markScale(values: (number | null)[], unit: string): { label: (va
     return { label: (value) => oneDecimal(value / size), unit: `${unit === 'USD' ? '$' : ''}${letter}` }
   }
   return { label: (value) => shortFigure(value, unit).replace('$', ''), unit: UNIT_WORDS[unit] ?? unit }
+}
+
+/** The unit of a figure as the service formats it, named beside its values or its row. */
+export function unitWords(unit: string | null): string {
+  return unit ? (NAMED_UNITS[unit] ?? unit) : ''
 }
 
 export function signedPercent(pct: number): string {

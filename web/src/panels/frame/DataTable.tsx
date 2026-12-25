@@ -1,9 +1,6 @@
 import type { PanelData } from '../../api/panels.ts'
+import { unitWords } from '../../ui/format.ts'
 import { CELL, NEWEST, ROW_HEADING, ScrollRegion } from './tableParts.tsx'
-
-const UNIT_WORDS: Record<string, string> = { USD: 'USD millions', shares: 'Shares millions', percent: '%' }
-
-const unitWords = (unit: string | null) => (unit ? (UNIT_WORDS[unit] ?? unit) : '')
 
 export function DataTable({ title, data }: { title: string; data: PanelData }) {
   const series = data.series.filter((each) => each.missing === null)
