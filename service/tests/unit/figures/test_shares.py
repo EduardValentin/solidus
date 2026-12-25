@@ -3,8 +3,15 @@ from datetime import date
 import pytest
 
 from solidus.figures.annual import AnnualFacts, fiscal_year_reference
-from solidus.figures.shares import _cover_page_counts, cover_page_shares, split_adjusted, split_events, SplitEvent
-from solidus.kernel.records import Fact, LineItemValue, Period
+from solidus.figures.shares import (
+    _cover_page_counts,
+    cover_page_shares,
+    split_adjusted,
+    split_events,
+    split_refusal,
+    SplitEvent,
+)
+from solidus.kernel.records import Fact, Filing, LineItemValue, Period, Split
 
 REVENUE = "us-gaap:Revenues"
 DILUTED = "us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding"
@@ -471,3 +478,30 @@ def test_a_year_without_a_cover_page_count_is_unmapped():
     assert shares[2023] == LineItemValue("shares_outstanding", "FY", 2023, None, day("2023-12-31"), None,
                                          "unmapped", COVER, "no cover-page share count")
     assert shares[2024].value == 990.0
+
+
+SHARES_OF_2026 = share_value("diluted_shares", 2026, "2026-12-31", 100.0)
+SPLIT_REFUSAL = ("MINI's share count for FY2026 is from before the share split of 2027-06-01; "
+                 "collect again after the next quarterly filing")
+
+
+def filed(form: str, on: str) -> Filing:
+    return Filing(f"A-{on}", form, day(on), day("2026-12-31"), "report.htm", "")
+
+
+@pytest.mark.parametrize("shares, split_day, expected", [
+    (SHARES_OF_2026, "2027-06-01", SPLIT_REFUSAL),
+    (SHARES_OF_2026, "2027-02-01", None),
+    (share_value("diluted_shares", 2026, "2026-12-31", 200.0, detail="restated for a 2-for-1 split"),
+     "2027-06-01", None),
+])
+def test_a_share_count_is_refused_when_a_split_follows_its_first_annual_report(shares, split_day, expected):
+    filings = [filed("10-K", "2027-02-10"), filed("10-K/A", "2027-07-01")]
+
+    assert split_refusal("MINI", shares, [Split(day(split_day), 2.0)], filings) == expected
+
+
+def test_without_an_annual_report_a_split_after_the_period_end_refuses_the_share_count():
+    splits = [Split(day("2027-09-01"), 3.0), Split(day("2027-06-01"), 2.0)]
+
+    assert split_refusal("MINI", SHARES_OF_2026, splits, [filed("10-Q", "2027-08-01")]) == SPLIT_REFUSAL

@@ -57,7 +57,7 @@ from solidus.figures.projections import project, read_assumptions, unshowable_fi
 from solidus.figures.quarterly import quarterly_values, trailing_twelve_months
 from solidus.figures.risk_changes import risk_changes
 from solidus.figures.segments import segment_figures
-from solidus.figures.shares import cover_page_shares, is_split_restatement, split_adjusted
+from solidus.figures.shares import cover_page_shares, is_split_restatement, split_adjusted, split_refusal
 from solidus.figures.tracking import (
     TOLERANCE_PCT,
     TOLERANCE_POINTS,
@@ -128,6 +128,7 @@ __all__ = [
     "segment_figures",
     "share_of_total",
     "split_adjusted",
+    "split_refusal",
     "TOLERANCE_PCT",
     "tolerance_of",
     "TOLERANCE_POINTS",
