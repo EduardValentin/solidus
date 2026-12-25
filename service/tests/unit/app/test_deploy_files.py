@@ -1,0 +1,338 @@
+import os
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[4]
+APPLICATION = "deploy/docker-compose.application.yml"
+INFRASTRUCTURE = "deploy/docker-compose.infrastructure.yml"
+ROUTE_TEMPLATE = "deploy/traefik/test.yml.template"
+HOST_SECRETS = (
+    "RESEARCH_DATABASE_URL", "SR_SEC_USER_AGENT", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY",
+    "POSTGRES_PASSWORD", "BACKUP_RESTIC_PASSWORD",
+)
+MEMORY_FOR_ALL_THREE = 1_000_000_000
+
+
+def text_of(path):
+    return (ROOT / path).read_text()
+
+
+def blocks_under(key, yaml):
+    section = re.search(rf"^{key}:\n(.*?)(?=^\S|\Z)", yaml, re.M | re.S)[1]
+    _, *named = re.split(r"^  ([\w-]+):\n", section, flags=re.M)
+    return dict(zip(named[::2], named[1::2]))
+
+
+def service_blocks(compose):
+    return blocks_under("services", compose)
+
+
+def test_compose_builds_the_image_from_the_root():
+    blocks = service_blocks(text_of("compose.yaml"))
+    for name in ("migrate", "research-data", "worker"):
+        assert "    build: {context: ., dockerfile: Dockerfile}\n" in blocks[name]
+    assert (ROOT / "Dockerfile").is_file()
+    assert not (ROOT / "service/Dockerfile").exists()
+    assert not (ROOT / "service/.dockerignore").exists()
+
+
+def test_the_build_context_holds_only_what_the_image_copies():
+    rules = [line for line in text_of(".dockerignore").splitlines() if line and not line.startswith("#")]
+    assert rules[0] == "*"
+    let_in = {rule.removeprefix("!") for rule in rules if rule.startswith("!")}
+    copied = {
+        source
+        for line in text_of("Dockerfile").splitlines() if line.startswith("COPY ") and "--from=" not in line
+        for source in line.split()[1:-1]
+    }
+    assert let_in == copied
+
+
+def deploy_files():
+    return [path for path in (ROOT / "deploy").rglob("*") if path.is_file()]
+
+
+def test_no_deploy_file_names_a_secret():
+    assert deploy_files()
+    named = [(path.name, secret) for path in deploy_files() for secret in HOST_SECRETS if secret in path.read_text()]
+    assert named == []
+
+
+def test_only_the_configuration_and_its_tests_name_the_billed_key():
+    listed = subprocess.run(
+        ["git", "grep", "-l", "--untracked", "ANTHROPIC_API_KEY", "--", ":!docs"],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    ).stdout.split()
+    assert [path for path in listed if not path.startswith("service/tests/unit/app/")] == ["service/src/solidus/app/config.py"]
+
+
+def test_the_worker_waits_for_a_healthy_api():
+    blocks = service_blocks(text_of(APPLICATION))
+    assert re.search(r"depends_on:\n +api:\n +condition: service_healthy\n", blocks["worker"])
+    assert "http://127.0.0.1:8321${APP_BASE_PATH}/api/health" in blocks["api"]
+
+
+def test_the_api_and_the_worker_are_one_image_in_two_modes():
+    application = text_of(APPLICATION)
+    assert re.findall(r"^ +image: (.*)$", application, re.M) == ["${APP_IMAGE:?APP_IMAGE is required}"]
+    assert re.search(r"^x-app: &app\n  image: ", application, re.M)
+    blocks = service_blocks(application)
+    assert sorted(blocks) == ["api", "worker"]
+    for mode, block in blocks.items():
+        assert "    <<: *app\n" in block
+        assert re.findall(r"^    command: (.*)$", block, re.M) == [f'["{mode}"]']
+
+
+def test_postgres_keeps_its_data_on_the_host():
+    postgres = service_blocks(text_of(INFRASTRUCTURE))["postgres"]
+    [mount] = re.findall(r'^    volumes: \["(.*)"\]$', postgres, re.M)
+    folder, mounted_at = mount.rsplit(":", 1)
+    assert folder == "${SRV_ROOT:-/srv}/postgres/data/investing-research"
+    [data_folder] = re.findall(r"^      PGDATA: (.*)$", postgres, re.M)
+    assert data_folder == f"{mounted_at}/pgdata"
+
+
+def test_only_the_api_joins_the_edge_network():
+    application = service_blocks(text_of(APPLICATION))
+    assert "      - edge\n" in application["api"]
+    assert "edge" not in application["worker"]
+    assert "edge" not in text_of(INFRASTRUCTURE)
+    assert "ports:" not in text_of(APPLICATION) + text_of(INFRASTRUCTURE)
+
+
+def test_the_containers_together_leave_memory_for_the_other_apps():
+    blocks = service_blocks(text_of(APPLICATION)) | service_blocks(text_of(INFRASTRUCTURE))
+    assert sorted(blocks) == ["api", "postgres", "worker"]
+    limits = [re.search(r" mem_limit: (\d+)m\n +memswap_limit: (\d+)m\n", block).groups() for block in blocks.values()]
+    assert all(memory == with_swap for memory, with_swap in limits)
+    assert sum(int(memory) for memory, _ in limits) * 1024 * 1024 < MEMORY_FOR_ALL_THREE
+
+
+def test_the_route_is_limited_to_the_owner_addresses():
+    template = text_of(ROUTE_TEMPLATE)
+    middleware = "investing-research-test-owner-only"
+    assert f"{middleware}:\n      ipAllowList:\n        sourceRange: [__OWNER_SOURCE_RANGES__]\n" in template
+    assert f"middlewares:\n        - {middleware}\n" in template
+    assert template.count("rule:") == 1
+
+
+STUB_DOCKER = """#!/bin/bash
+echo "$*" >> "$CALLS"
+case "$*" in
+  login*) cat > /dev/null ;;
+  *" exec "*) printf '%s' "$HEALTH_ANSWER" ;;
+esac
+[[ -z "$FAILING_CALL" || "$*" != *"$FAILING_CALL"* ]]
+"""
+HEALTHY = '{"status":"ok"}'
+TOKEN = "stand-in-token"
+
+
+@pytest.fixture
+def host(tmp_path):
+    root = tmp_path / "srv"
+    for folder in ("apps/investing-research", "postgres", "edge/dynamic"):
+        (root / folder).mkdir(parents=True)
+    for secret in ("apps/investing-research/.env", "postgres/investing-research.env"):
+        (root / secret).write_text("STAND_IN=stand-in-secret\n")
+    stub = tmp_path / "bin/docker"
+    stub.parent.mkdir()
+    stub.write_text(STUB_DOCKER)
+    stub.chmod(0o755)
+    return root
+
+
+def deploy(host, **changed):
+    settings = {
+        "PATH": f"{host.parent / 'bin'}:{os.environ['PATH']}",
+        "TMPDIR": str(host.parent),
+        "CALLS": str(host.parent / "calls"),
+        "FAILING_CALL": "",
+        "HEALTH_ANSWER": HEALTHY,
+        "SRV_ROOT": str(host),
+        "APP_IMAGE": "ghcr.io/owner/investing-research@sha256:" + "a" * 64,
+        "EDGE_HOSTNAME": "edge.example.net",
+        "OWNER_SOURCE_IPS": "100.64.0.1, 100.64.0.2",
+        "HOST_LABEL": "edge.example.net",
+        "GHCR_USERNAME": "owner[bot]",
+    } | changed
+    ran = subprocess.run(
+        ["bash", str(ROOT / "deploy/scripts/deploy.sh")], env=settings, input=TOKEN + "\n",
+        capture_output=True, text=True, timeout=30,
+    )
+    calls = host.parent / "calls"
+    return ran, calls.read_text().splitlines() if calls.exists() else []
+
+
+def route_of(host):
+    return host / "edge/dynamic/investing-research-test.yml"
+
+
+@pytest.mark.parametrize("secret", ["apps/investing-research/.env", "postgres/investing-research.env"])
+@pytest.mark.parametrize("state", ["missing", "empty"])
+def test_the_deploy_script_fails_without_the_secret_files(host, secret, state):
+    (host / secret).unlink()
+    if state == "empty":
+        (host / secret).touch()
+    ran, calls = deploy(host)
+    assert ran.returncode != 0
+    assert f"{secret} is missing or empty" in ran.stderr
+    assert calls == []
+
+
+def test_the_deploy_script_starts_the_stack_and_writes_the_route(host):
+    ran, calls = deploy(host)
+    assert ran.returncode == 0, ran.stderr
+    order = ["login ghcr.io", "infrastructure.yml up", "pull --quiet ghcr.io/owner/", "application.yml up", "exec -T api", "logout ghcr.io"]
+    positions = [next(place for place, call in enumerate(calls) if step in call) for step in order]
+    assert positions == sorted(positions)
+    route = route_of(host).read_text()
+    assert "sourceRange: [100.64.0.1/32, 100.64.0.2/32]" in route
+    assert "rule: Host(`edge.example.net`) && PathPrefix(`/investing-research`)" in route
+    assert "__" not in route
+    assert [path.name for path in route_of(host).parent.iterdir()] == ["investing-research-test.yml"]
+    assert (host / "documents/investing-research").is_dir()
+    assert (host / "sec-cache/investing-research").is_dir()
+
+
+def test_the_deploy_script_prints_no_value(host):
+    ran, calls = deploy(host)
+    printed = ran.stdout + ran.stderr
+    for value in (TOKEN, "stand-in-secret", "100.64.0.1", "edge.example.net", "owner"):
+        assert value not in printed
+    assert TOKEN not in "\n".join(calls)
+
+
+@pytest.mark.parametrize("answer", ["", '{"detail":"Not Found"}', HEALTHY + "x"])
+def test_a_wrong_health_answer_fails_the_deploy(host, answer):
+    ran, calls = deploy(host, HEALTH_ANSWER=answer)
+    assert ran.returncode != 0
+    assert "health check" in ran.stderr
+    assert calls[-1] == "logout ghcr.io"
+
+
+def test_an_api_that_does_not_answer_the_health_check_fails_the_deploy(host):
+    ran, _ = deploy(host, FAILING_CALL=" exec ")
+    assert ran.returncode != 0
+    assert "health check" in ran.stderr
+
+
+def test_the_health_check_asks_the_given_path(host):
+    _, calls = deploy(host, HEALTH_PATH="/api/wrong")
+    [asked] = [call for call in calls if " exec " in call]
+    assert asked.endswith("http://127.0.0.1:8321/investing-research/api/wrong")
+
+
+@pytest.mark.parametrize("step", ["login", "infrastructure.yml up", "pull", "application.yml up"])
+def test_a_step_that_fails_ends_the_deploy_before_the_route(host, step):
+    ran, _ = deploy(host, FAILING_CALL=step)
+    assert ran.returncode != 0
+    assert "deploy failed" in ran.stderr
+    assert not route_of(host).exists()
+
+
+@pytest.mark.parametrize("name, value", [
+    ("APP_IMAGE", ""),
+    ("APP_IMAGE", "ghcr.io/owner/investing-research:latest"),
+    ("EDGE_HOSTNAME", ""),
+    ("EDGE_HOSTNAME", "edge`) || Host(`other"),
+    ("OWNER_SOURCE_IPS", ""),
+    ("OWNER_SOURCE_IPS", " , "),
+    ("OWNER_SOURCE_IPS", "100.64.0.1,0.0.0.0/0"),
+    ("OWNER_SOURCE_IPS", "100.64.0.1,300.1.1.1"),
+    ("OWNER_SOURCE_IPS", "fd7a::1"),
+    ("HOST_LABEL", ""),
+    ("GHCR_USERNAME", ""),
+    ("HEALTH_PATH", "api/health"),
+])
+def test_a_value_it_cannot_use_is_refused_by_name(host, name, value):
+    ran, calls = deploy(host, **{name: value})
+    assert ran.returncode != 0
+    [line] = ran.stderr.strip().splitlines()
+    assert name in line
+    assert not value.strip(" ,") or value not in line
+    assert calls == []
+
+
+WORKFLOW = ".github/workflows/ci.yml"
+FEATURE_BRANCH = "docs/research-platform-plan"
+
+
+def jobs():
+    return blocks_under("jobs", text_of(WORKFLOW))
+
+
+def test_the_feature_branch_is_named_once():
+    named = [path.read_text().count(FEATURE_BRANCH) for path in (ROOT / ".github").rglob("*") if path.is_file()]
+    assert sum(named) == 1
+    workflow = text_of(WORKFLOW)
+    assert f"  FEATURE_BRANCH: &feature_branch {FEATURE_BRANCH}\n" in workflow
+    assert "    branches: [main, *feature_branch]\n" in workflow
+
+
+def test_the_deploy_job_runs_only_for_the_two_branches():
+    assert (
+        "      deployable: ${{ github.ref == 'refs/heads/main' "
+        "|| github.ref == format('refs/heads/{0}', env.FEATURE_BRANCH) }}\n"
+    ) in jobs()["image"]
+    assert (
+        "    if: github.event_name != 'pull_request' && needs.image.outputs.deployable == 'true'\n"
+    ) in jobs()["deploy_test"]
+
+
+CHECKS = ("unit-tests", "postgres-tests", "image")
+
+
+@pytest.mark.parametrize("job", ["all_checks", "deploy_test"])
+def test_the_gate_and_the_deploy_wait_for_every_check(job):
+    [needed] = re.findall(r"^    needs: \[(.*)\]$", jobs()[job], re.M)
+    assert sorted(needed.split(", ")) == sorted(CHECKS)
+
+
+def test_the_gate_runs_on_a_pull_request_even_when_a_check_failed():
+    gate = jobs()["all_checks"]
+    assert "    name: All checks passed\n" in gate
+    assert "    if: always() && github.event_name == 'pull_request'\n" in gate
+
+
+def test_no_failure_is_ignored():
+    assert "continue-on-error" not in text_of(WORKFLOW)
+
+
+def run_gate(results):
+    gate = jobs()["all_checks"]
+    variables = dict(re.findall(r"^          (\w+): \$\{\{ needs\.([\w-]+)\.result \}\}$", gate, re.M))
+    assert sorted(variables.values()) == sorted(CHECKS)
+    script = gate.split("        run: |\n", 1)[1]
+    environment = {name: results[job] for name, job in variables.items()}
+    return subprocess.run(["bash", "-e", "-c", script], env=os.environ | environment, capture_output=True, text=True)
+
+
+def test_the_gate_passes_when_every_check_succeeded():
+    assert run_gate(dict.fromkeys(CHECKS, "success")).returncode == 0
+
+
+@pytest.mark.parametrize("job", CHECKS)
+@pytest.mark.parametrize("result", ["failure", "cancelled", "skipped"])
+def test_the_gate_fails_when_one_check_did_not_succeed(job, result):
+    assert run_gate(dict.fromkeys(CHECKS, "success") | {job: result}).returncode == 1
+
+
+def test_there_is_no_production_job():
+    assert sorted(jobs()) == ["all_checks", "deploy_test", "image", "postgres-tests", "unit-tests"]
+    assert "prod" not in text_of(WORKFLOW).lower()
+
+
+def test_only_the_image_job_may_write_packages():
+    assert [name for name, block in jobs().items() if "packages: write" in block] == ["image"]
+    assert text_of(WORKFLOW).count("packages: write") == 1
+
+
+def test_the_deploy_job_passes_what_the_script_reads():
+    script = text_of("deploy/scripts/deploy.sh")
+    read = set(re.findall(r"^require_match (\w+)", script, re.M))
+    passed = set(re.findall(r'^ +"(\w+)=\$\{\1\}"$', jobs()["deploy_test"], re.M))
+    assert passed == read

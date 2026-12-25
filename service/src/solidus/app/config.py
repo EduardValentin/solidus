@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 PLACEHOLDER_USER_AGENT = "Your Name you@example.com"
+AGENT_AUTHS = ("subscription", "api_key")
 
 
 class ConfigError(Exception):
@@ -24,6 +25,33 @@ def years_of_history() -> int:
 
 def api_host() -> str:
     return os.environ.get("RESEARCH_API_HOST") or "127.0.0.1"
+
+
+def base_path() -> str:
+    value = os.environ.get("APP_BASE_PATH", "").strip()
+    if value and (not value.startswith("/") or value.endswith("/")):
+        raise ConfigError("APP_BASE_PATH must be empty or start with a slash and not end with one, such as /investing-research")
+    return value
+
+
+def allowed_hosts() -> tuple[str, ...]:
+    configured = os.environ.get("RESEARCH_ALLOWED_HOSTS", "").split(",")
+    return "localhost", "127.0.0.1", *(host.strip().lower() for host in configured if host.strip())
+
+
+def agent_auth() -> str:
+    value = os.environ.get("RESEARCH_AGENT_AUTH", "").strip() or "subscription"
+    if value not in AGENT_AUTHS:
+        raise ConfigError("RESEARCH_AGENT_AUTH must be subscription or api_key")
+    return value
+
+
+def refuse_a_billed_key() -> None:
+    if agent_auth() == "subscription" and os.environ.get("ANTHROPIC_API_KEY"):
+        raise ConfigError(
+            "RESEARCH_AGENT_AUTH is subscription and ANTHROPIC_API_KEY is set; the key would be billed in place "
+            "of the subscription, so unset ANTHROPIC_API_KEY or set RESEARCH_AGENT_AUTH to api_key"
+        )
 
 
 def database_url() -> str:

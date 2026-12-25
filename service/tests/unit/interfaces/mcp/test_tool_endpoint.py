@@ -70,7 +70,7 @@ COLLECT = {"name": "collect_company", "arguments": {"ticker": "MINI"}}
 def test_a_tool_call_for_a_foreign_host_is_a_400(client, recorded):
     response = rpc(client, "tools/call", COLLECT, headers={"Host": "evil.example"})
     assert response.status_code == 400
-    assert response.json() == {"error": "this service only answers on localhost"}
+    assert response.json() == {"error": "this service does not answer on this host"}
     assert recorded.calls == []
 
 

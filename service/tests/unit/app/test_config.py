@@ -63,3 +63,75 @@ def test_an_unset_database_address_is_refused(monkeypatch):
 def test_the_database_address_is_read_from_the_environment(monkeypatch):
     monkeypatch.setenv("RESEARCH_DATABASE_URL", "postgresql://a@b/c")
     assert config.database_url() == "postgresql://a@b/c"
+
+
+def test_the_base_path_is_empty_by_default(monkeypatch):
+    monkeypatch.delenv("APP_BASE_PATH", raising=False)
+    assert config.base_path() == ""
+
+
+def test_the_base_path_is_read_from_the_environment(monkeypatch):
+    monkeypatch.setenv("APP_BASE_PATH", "/investing-research")
+    assert config.base_path() == "/investing-research"
+
+
+def test_a_base_path_without_a_leading_slash_is_refused(monkeypatch):
+    monkeypatch.setenv("APP_BASE_PATH", "investing-research")
+    with pytest.raises(config.ConfigError, match="APP_BASE_PATH"):
+        config.base_path()
+
+
+@pytest.mark.parametrize("path", ["/investing-research/", "/"])
+def test_a_base_path_ending_in_a_slash_is_refused(monkeypatch, path):
+    monkeypatch.setenv("APP_BASE_PATH", path)
+    with pytest.raises(config.ConfigError, match="APP_BASE_PATH"):
+        config.base_path()
+
+
+@pytest.mark.parametrize("configured, added", [(None, ()), ("", ()), (" , ", ()), ("Test.Example, api ,", ("test.example", "api"))])
+def test_the_local_hosts_are_always_allowed(monkeypatch, configured, added):
+    if configured is None:
+        monkeypatch.delenv("RESEARCH_ALLOWED_HOSTS", raising=False)
+    else:
+        monkeypatch.setenv("RESEARCH_ALLOWED_HOSTS", configured)
+    assert config.allowed_hosts() == ("localhost", "127.0.0.1", *added)
+
+
+SECRET = "sk-not-a-real-key"
+BILLED_KEY = (
+    "RESEARCH_AGENT_AUTH is subscription and ANTHROPIC_API_KEY is set; the key would be billed in place of the "
+    "subscription, so unset ANTHROPIC_API_KEY or set RESEARCH_AGENT_AUTH to api_key"
+)
+
+
+@pytest.mark.parametrize("auth", [None, "", "subscription"])
+def test_a_key_beside_the_subscription_is_refused(monkeypatch, auth):
+    if auth is None:
+        monkeypatch.delenv("RESEARCH_AGENT_AUTH", raising=False)
+    else:
+        monkeypatch.setenv("RESEARCH_AGENT_AUTH", auth)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET)
+    with pytest.raises(config.ConfigError) as refused:
+        config.refuse_a_billed_key()
+    assert str(refused.value) == BILLED_KEY
+
+
+def test_a_key_with_api_key_auth_is_accepted(monkeypatch):
+    monkeypatch.setenv("RESEARCH_AGENT_AUTH", "api_key")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET)
+    config.refuse_a_billed_key()
+    assert config.agent_auth() == "api_key"
+
+
+def test_a_subscription_without_a_key_is_accepted(monkeypatch):
+    monkeypatch.delenv("RESEARCH_AGENT_AUTH", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    config.refuse_a_billed_key()
+    assert config.agent_auth() == "subscription"
+
+
+def test_an_unknown_agent_auth_is_refused(monkeypatch):
+    monkeypatch.setenv("RESEARCH_AGENT_AUTH", "oauth")
+    with pytest.raises(config.ConfigError) as refused:
+        config.refuse_a_billed_key()
+    assert str(refused.value) == "RESEARCH_AGENT_AUTH must be subscription or api_key"

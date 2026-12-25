@@ -1,0 +1,37 @@
+name: investing-research-${DEPLOY_ENV:?DEPLOY_ENV is required}-infra
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: investing-research-${DEPLOY_ENV}-postgres
+    restart: unless-stopped
+    mem_limit: 224m
+    memswap_limit: 224m
+    env_file: ["${SRV_ROOT:-/srv}/postgres/investing-research.env"]
+    environment:
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes: ["${SRV_ROOT:-/srv}/postgres/data/investing-research:/var/lib/postgresql/data"]
+    healthcheck:
+      # Over TCP, because the server that creates the database answers on the socket only
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+      start_interval: 2s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+    labels:
+      logging: promtail
+      env: ${DEPLOY_ENV}
+      app: investing-research
+      service: postgres
+      host: ${HOST_LABEL:?HOST_LABEL is required}
+    networks: [internal]
+
+networks:
+  internal:
+    name: investing-research-${DEPLOY_ENV}-internal

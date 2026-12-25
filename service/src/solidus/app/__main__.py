@@ -3,8 +3,8 @@ import signal
 import sys
 import threading
 
-from solidus.app.config import api_host, ConfigError
-from solidus.app.runtime import build_operations, build_worker_lanes, migrate_database, ServiceOperations
+from solidus.app.config import allowed_hosts, api_host, base_path, ConfigError, refuse_a_billed_key
+from solidus.app.runtime import build_operations, build_worker_lanes, migrate_database
 
 MODES = ("api", "worker", "migrate")
 API_PORT = 8321
@@ -26,8 +26,7 @@ def _migrate() -> int:
     try:
         names = migrate_database()
     except ConfigError as error:
-        print(f"research-data cannot start: {error}", file=sys.stderr)
-        return 2
+        return _refuse(error)
     for name in names:
         print(f"applied {name}")
     if not names:
@@ -41,11 +40,17 @@ def _serve_api() -> int:
     from solidus.interfaces.http.facade import build_app
     from solidus.interfaces.mcp.facade import build_tool_endpoint
 
-    operations = _operations()
-    if operations is None:
-        return 2
     logging.basicConfig(stream=sys.stderr, level=logging.INFO)
-    app = build_app(operations, tool_endpoint=build_tool_endpoint(operations))
+    try:
+        refuse_a_billed_key()
+        path = base_path()
+        # Reads every setting and opens no connection, so a bad one stops the start before the schema changes
+        operations = build_operations()
+        for name in migrate_database():
+            logging.getLogger(__name__).info("applied %s", name)
+    except (ConfigError, ValueError) as error:
+        return _refuse(error)
+    app = build_app(operations, allowed_hosts(), tool_endpoint=build_tool_endpoint(operations), base_path=path)
     uvicorn.run(app, host=api_host(), port=API_PORT)
     return 0
 
@@ -54,10 +59,10 @@ def _serve_worker() -> int:
     from solidus.interfaces.worker.facade import run_worker
 
     try:
+        refuse_a_billed_key()
         lanes = build_worker_lanes()
     except (ConfigError, ValueError) as error:
-        print(f"research-data cannot start: {error}", file=sys.stderr)
-        return 2
+        return _refuse(error)
     logging.basicConfig(stream=sys.stderr, level=logging.INFO)
     stop = threading.Event()
     for stop_signal in (signal.SIGTERM, signal.SIGINT):
@@ -66,12 +71,9 @@ def _serve_worker() -> int:
     return 0
 
 
-def _operations() -> ServiceOperations | None:
-    try:
-        return build_operations()
-    except (ConfigError, ValueError) as error:
-        print(f"research-data cannot start: {error}", file=sys.stderr)
-        return None
+def _refuse(error: Exception) -> int:
+    print(f"research-data cannot start: {error}", file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":
