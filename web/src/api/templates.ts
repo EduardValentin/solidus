@@ -48,7 +48,11 @@ export function useUpdateTemplate() {
 }
 
 export function useDeleteTemplate() {
-  return useTemplateWrite((id: number) => request<Schemas['DeletedTemplateAnswer']>('DELETE', templatePath(id)))
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => request<Schemas['DeletedTemplateAnswer']>('DELETE', templatePath(id)),
+    onSuccess: (_, id) => refreshTemplatesAndPages(client, id),
+  })
 }
 
 export function useChooseTemplate(ticker: string) {

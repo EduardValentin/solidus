@@ -71,11 +71,15 @@ export function useArrangeLayout(ticker: string) {
   })
 }
 
-/** Reads again what a change to a template can change: the list, any template and the page of any company. */
-export const refreshTemplatesAndPages = (client: QueryClient) =>
-  Promise.all(
-    ['layout-templates', 'layout-template', 'layout'].map((key) => client.invalidateQueries({ queryKey: [key] })),
-  )
+/**
+ * Reads again what a change to a template can change: the list, any template and the page of any company.
+ * A `deleted` template is not asked for, as the service no longer has it.
+ */
+export const refreshTemplatesAndPages = (client: QueryClient, deleted?: number) =>
+  client.invalidateQueries({
+    predicate: ({ queryKey: [kind, id] }) =>
+      kind === 'layout-templates' || kind === 'layout' || (kind === 'layout-template' && id !== deleted),
+  })
 
 /** Deletes one panel of the company's page. A template's panel goes from every page that follows the template. */
 export function useRemovePanel(ticker: string) {

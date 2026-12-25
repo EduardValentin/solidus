@@ -140,6 +140,8 @@ describe('LayoutTemplatesPage', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Retail was deleted. DECK returns to Standard.')
     expect(screen.getByRole('group', { name: 'Templates' })).toHaveFocus()
     expect(sent).toContainEqual({ method: 'DELETE', url: '/api/layout-templates/2', body: undefined })
+    const readTheTemplate = vi.mocked(fetch).mock.calls.filter(([url, init]) => String(url).endsWith('/2') && init?.method === 'GET')
+    expect(readTheTemplate, 'a deleted template is not read again').toHaveLength(1)
   })
 
   it('marks another template as the default', async () => {
