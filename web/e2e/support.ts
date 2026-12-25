@@ -9,6 +9,28 @@ export const NO_PROJECTIONS: components['schemas']['ProjectionListAnswer'] = {
   more: 0,
 }
 
+export const run = (id: number, status: components['schemas']['Run']['status']): components['schemas']['Run'] => ({
+  id,
+  kind: 'single_agent',
+  company: 'NKE',
+  request: {},
+  status,
+  status_label: status,
+  error: null,
+  result: null,
+  conversation: null,
+  budget_usd: 2,
+  estimated_usd: 0,
+  estimate_note: '',
+  usage: [],
+  steps: [],
+  cancel_requested: false,
+  created_at: '2026-12-26T12:00:00Z',
+  started_at: '2026-12-26T12:00:01Z',
+  finished_at: null,
+  last_event: 0,
+})
+
 type Mocks = Record<string, (url: URL) => unknown>
 
 /** Answers every api call from `mocks`, keyed by method and path, and records what left that plan. */
