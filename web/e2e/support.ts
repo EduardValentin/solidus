@@ -1,0 +1,36 @@
+import { expect, type Locator, type Page, type Route } from '@playwright/test'
+
+type Mocks = Record<string, (url: URL) => unknown>
+
+/** Answers every api call from `mocks`, keyed by method and path, and records what left that plan. */
+export async function answerFromTheMocks(page: Page, origin: string, mocks: Mocks) {
+  const elsewhere: string[] = []
+  const unmocked: string[] = []
+
+  await page.route('**/*', async (route: Route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.origin !== origin) {
+      elsewhere.push(url.href)
+      return route.abort()
+    }
+    if (!url.pathname.startsWith('/api/')) return route.continue()
+    const asked = `${request.method()} ${url.pathname}`
+    if (!mocks[asked]) {
+      unmocked.push(asked)
+      return route.abort()
+    }
+    return route.fulfill({ json: mocks[asked](url) })
+  })
+
+  return { elsewhere, unmocked }
+}
+
+export async function tabTo(page: Page, target: Locator) {
+  await expect(target).toBeVisible()
+  for (let presses = 0; presses < 20; presses++) {
+    await page.keyboard.press('Tab')
+    if (await target.evaluate((element) => element === document.activeElement)) return
+  }
+  throw new Error(`Tab never reached ${target}`)
+}
