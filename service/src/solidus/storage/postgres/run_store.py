@@ -17,6 +17,7 @@ from solidus.runs.ports.facade import (
     RunStatus,
     RunStep,
     UnknownRun,
+    UsageRow,
 )
 from solidus.storage.postgres.connection import ConnectionSource
 
@@ -31,6 +32,9 @@ LIST_RUNS = ("SELECT *, count(*) OVER () AS matching FROM run "
              "AND (%(kind)s::text IS NULL OR kind = %(kind)s) "
              f"AND (NOT %(active)s OR status IN ({ACTIVE})) "
              "ORDER BY id DESC LIMIT %(limit)s OFFSET %(offset)s")
+USAGE_ROWS = ("SELECT id AS run_id, kind, request ->> 'agent' AS agent, company, status, usage, estimated_usd, "
+              "created_at, started_at, finished_at FROM run "
+              "WHERE (%(company)s::text IS NULL OR company = %(company)s) ORDER BY id DESC")
 START_RUN = "UPDATE run SET status = 'running', started_at = now() WHERE id = %s AND status = 'queued'"
 FINISH_RUN = ("UPDATE run SET status = %s, error = %s, result = %s, conversation = %s, finished_at = now() "
               "WHERE id = %s")
@@ -129,6 +133,11 @@ class PostgresRunStore:
                 "company": company, "kind": kind, "active": active, "limit": limit, "offset": offset}).fetchall()
         more = rows[0]["matching"] - offset - len(rows) if rows else 0
         return [_run(row) for row in rows], more
+
+    def usage_rows(self, company: str | None) -> list[UsageRow]:
+        with self._cursor() as cursor:
+            rows = cursor.execute(USAGE_ROWS, {"company": company}).fetchall()
+        return [UsageRow(**{**row, "usage": _usage(row["usage"])}) for row in rows]
 
     def start(self, run_id: int) -> None:
         self._execute(START_RUN, (run_id,))

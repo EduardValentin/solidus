@@ -3537,6 +3537,79 @@
           }
         }
       }
+    },
+    "/api/usage": {
+      "get": {
+        "summary": "Lists agent runs with the tokens and the estimated price of each, and totals per company and per kind of work.",
+        "description": "Lists agent runs with the tokens and the estimated price of each, and totals per company and per kind of work.\nTotals cover every matching run, not only the page. A refusal lists every reason.",
+        "operationId": "read_usage_api_usage_get",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keeps the runs and totals of this ticker.",
+              "title": "Company"
+            },
+            "description": "Keeps the runs and totals of this ticker."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "How many runs to return, from 1 to 100.",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "How many runs to return, from 1 to 100."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "How many matching rows to skip before the first one returned.",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "How many matching rows to skip before the first one returned."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4081,6 +4154,37 @@
           "waiting"
         ],
         "title": "CompanyStatus"
+      },
+      "CompanyUsageTotal": {
+        "properties": {
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "usage": {
+            "items": {
+              "$ref": "#/components/schemas/ModelUsageAnswer"
+            },
+            "type": "array",
+            "title": "Usage"
+          },
+          "estimated_usd": {
+            "type": "number",
+            "title": "Estimated Usd"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs",
+          "usage",
+          "estimated_usd",
+          "company"
+        ],
+        "title": "CompanyUsageTotal"
       },
       "CompletedYear": {
         "properties": {
@@ -5038,6 +5142,37 @@
           "sources"
         ],
         "title": "JudgmentSave"
+      },
+      "KindUsageTotal": {
+        "properties": {
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "usage": {
+            "items": {
+              "$ref": "#/components/schemas/ModelUsageAnswer"
+            },
+            "type": "array",
+            "title": "Usage"
+          },
+          "estimated_usd": {
+            "type": "number",
+            "title": "Estimated Usd"
+          },
+          "work": {
+            "type": "string",
+            "title": "Work"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs",
+          "usage",
+          "estimated_usd",
+          "work"
+        ],
+        "title": "KindUsageTotal"
       },
       "KpiDefine": {
         "properties": {
@@ -8462,6 +8597,178 @@
           "reason"
         ],
         "title": "UnreadKpi"
+      },
+      "UsageReport": {
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/UsageRun"
+            },
+            "type": "array",
+            "title": "Runs"
+          },
+          "more": {
+            "type": "boolean",
+            "title": "More"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/UsageTotals"
+          },
+          "estimate_note": {
+            "type": "string",
+            "title": "Estimate Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "company",
+          "runs",
+          "more",
+          "totals",
+          "estimate_note"
+        ],
+        "title": "UsageReport"
+      },
+      "UsageRun": {
+        "properties": {
+          "run_id": {
+            "type": "integer",
+            "title": "Run Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "work": {
+            "type": "string",
+            "title": "Work"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "ran_at": {
+            "type": "string",
+            "title": "Ran At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed",
+              "cancelled",
+              "budget_reached"
+            ],
+            "title": "Status"
+          },
+          "status_label": {
+            "type": "string",
+            "title": "Status Label"
+          },
+          "usage": {
+            "items": {
+              "$ref": "#/components/schemas/ModelUsageAnswer"
+            },
+            "type": "array",
+            "title": "Usage"
+          },
+          "estimated_usd": {
+            "type": "number",
+            "title": "Estimated Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "kind",
+          "work",
+          "company",
+          "ran_at",
+          "finished_at",
+          "status",
+          "status_label",
+          "usage",
+          "estimated_usd"
+        ],
+        "title": "UsageRun"
+      },
+      "UsageTotal": {
+        "properties": {
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "usage": {
+            "items": {
+              "$ref": "#/components/schemas/ModelUsageAnswer"
+            },
+            "type": "array",
+            "title": "Usage"
+          },
+          "estimated_usd": {
+            "type": "number",
+            "title": "Estimated Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs",
+          "usage",
+          "estimated_usd"
+        ],
+        "title": "UsageTotal"
+      },
+      "UsageTotals": {
+        "properties": {
+          "all": {
+            "$ref": "#/components/schemas/UsageTotal"
+          },
+          "by_company": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyUsageTotal"
+            },
+            "type": "array",
+            "title": "By Company"
+          },
+          "by_kind": {
+            "items": {
+              "$ref": "#/components/schemas/KindUsageTotal"
+            },
+            "type": "array",
+            "title": "By Kind"
+          }
+        },
+        "type": "object",
+        "required": [
+          "all",
+          "by_company",
+          "by_kind"
+        ],
+        "title": "UsageTotals"
       },
       "ValidationError": {
         "properties": {
