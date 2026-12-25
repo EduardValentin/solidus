@@ -1,21 +1,14 @@
 import hashlib
 from contextlib import closing
-from dataclasses import dataclass
 
-from solidus.kernel.facade import InvalidTicker, SavedDocument, TextFigure, ticker_symbol
-from solidus.collection.ports.facade import DatabaseBusy, SCALES, StoreReader, UNITS
-from solidus.collection.usecases.context import documents_folder, ServiceContext
-from solidus.collection.usecases.quoted_figures import figure_value, normalise, quote_refusal, QuotedFigure
+from solidus.kernel.facade import InvalidTicker, TextFigure, ticker_symbol
+from solidus.figures.facade import figure_value, normalise, quote_refusal, QuotedFigure
+from solidus.collection.ports.facade import CompanyDocumentRefused, DatabaseBusy, SCALES, UNITS
+from solidus.collection.usecases.company_documents import company_document, MAXIMUM_DOCUMENT_BYTES, saved_document
+from solidus.collection.usecases.context import ServiceContext
 from solidus.collection.usecases.web_documents import WEB_KIND
 
-MAXIMUM_DOCUMENT_BYTES = 50 * 1024 * 1024
 _TEXT_ARGUMENTS = ("ticker", "name", "period", "number_as_written", "scale", "unit", "document", "passage")
-
-
-@dataclass(frozen=True)
-class _RawDocument:
-    path: str
-    text: str
 
 
 def record_text_figure(context: ServiceContext, *, ticker: str, name: str, period: str,
@@ -25,20 +18,21 @@ def record_text_figure(context: ServiceContext, *, ticker: str, name: str, perio
     if refusal is not None:
         return _refused(refusal)
     ticker = ticker_symbol(ticker)
-    raw = _raw_document_or_refusal(context, ticker, document)
-    if isinstance(raw, str):
-        return _refused(raw)
+    try:
+        source = company_document(context, ticker, document, maximum_bytes=MAXIMUM_DOCUMENT_BYTES)
+    except (CompanyDocumentRefused, DatabaseBusy) as error:
+        return _refused(str(error))
     quote = QuotedFigure(number_as_written, scale, unit, passage, scale_passage)
-    refusal = quote_refusal(quote, raw.text)
+    refusal = quote_refusal(quote, source.text)
     if refusal is not None:
         return _refused(refusal)
     value = figure_value(quote)
     try:
         with closing(context.store()) as store, store.transaction():
             store.lock_company(ticker)
-            saved = _saved_document(store, raw.path)
+            saved = saved_document(store, source.path)
             store.add_text_figure(ticker, TextFigure(
-                name, period, value, unit, raw.path,
+                name, period, value, unit, source.path,
                 passage=None if saved is None or saved.kind == WEB_KIND else passage,
                 passage_sha256=hashlib.sha256(normalise(passage).encode("utf-8")).hexdigest(),
                 source_url=None if saved is None else saved.url,
@@ -66,11 +60,6 @@ def _request_refusal(context: ServiceContext, arguments: dict) -> str | None:
     return reason
 
 
-def _saved_document(store: StoreReader, path: str) -> SavedDocument | None:
-    documents = store.documents_at(path)
-    return next((document for document in documents if document.kind == WEB_KIND), documents[0] if documents else None)
-
-
 def _check_text(arguments: dict) -> str | None:
     for name in _TEXT_ARGUMENTS:
         if not isinstance(arguments[name], str):
@@ -88,24 +77,3 @@ def _check_kind(scale: str, unit: str, name: str, period: str) -> str | None:
     if not name.strip() or not period.strip():
         return "name and period are required"
     return None
-
-
-def _is_inside(folder: str, path: str) -> bool:
-    return path == folder or path.startswith(f"{folder}/")
-
-
-def _raw_document_or_refusal(context: ServiceContext, ticker: str, document: str) -> _RawDocument | str:
-    folder = context.files.resolved(documents_folder(ticker))
-    path = context.files.resolved(document)
-    if document.startswith("/") or folder is None or path is None or not _is_inside(folder, path):
-        return "the document is not under the company's documents folder"
-    size = context.files.size(path)
-    if size is None:
-        return "the document does not exist"
-    if size > MAXIMUM_DOCUMENT_BYTES:
-        return "the document is too large to verify"
-    try:
-        text = context.files.read(path).decode("utf-8", errors="replace")
-    except OSError:
-        return "the document does not exist"
-    return _RawDocument(path, text)
