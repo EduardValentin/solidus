@@ -1,0 +1,88 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+
+import type { QuestionGroup as Group } from '../../api/thread.ts'
+import { renderWithClient, serve } from '../../testing.tsx'
+import { QuestionGroup } from './QuestionGroup.tsx'
+import { group, message } from './testing.ts'
+
+function renderGroup(...groups: Group[]) {
+  return renderWithClient(
+    <>
+      {groups.map((each) => (
+        <QuestionGroup
+          key={each.question_id}
+          ticker="NKE"
+          group={each}
+          open
+          onOpenChange={() => {}}
+          draft=""
+          onDraft={() => {}}
+          onSent={() => {}}
+          busy={false}
+        />
+      ))}
+    </>,
+  )
+}
+
+const FOLLOW_UP = 'Ask a follow-up to this question'
+
+describe('QuestionGroup', () => {
+  it('shows the original question and its follow-ups in order', () => {
+    const { container } = renderGroup(
+      group(message(1, 'Did cash cover it?'), message(2, 'And before?'), message(3, 'And buybacks?')),
+    )
+
+    const summary = container.querySelector('summary')!
+    expect(summary).toHaveTextContent('3 Nov 2026 · 2 follow-ups')
+    expect(summary).toHaveTextContent('Did cash cover it?')
+    expect(summary).toHaveTextContent('Done')
+    expect(screen.getAllByRole('heading', { level: 3 }).map((each) => each.textContent)).toEqual([
+      'And before?',
+      'And buybacks?',
+    ])
+    expect(container).toHaveTextContent(
+      /Original question · 1 Nov 2026.*Answer 1.*Follow-up 1 · 2 Nov 2026.*Answer 2.*Follow-up 2 · 3 Nov 2026.*Answer 3/,
+    )
+  })
+
+  it("shows a failed reply's reason and sends it again", async () => {
+    const failed = message(4, 'How many stores?', 'failed', null)
+    failed.reply.error = 'The run ended before it returned an answer.'
+    const fetched = serve(() => ({ message: failed, question_id: 4, run_id: 9 }))
+    renderGroup(group(failed))
+
+    expect(screen.getByText('The run ended before it returned an answer.')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Send again' }))
+
+    expect(fetched).toHaveBeenCalledWith('/api/companies/NKE/thread/4/retry', { method: 'POST' })
+  })
+
+  it('shows a reply at its budget with what was written', () => {
+    renderGroup(group(message(5, 'Why did it rise?', 'budget_reached', 'A refund was due.\nIt is $684 million.')))
+
+    expect(screen.getByText('The run reached its spending limit.')).toBeVisible()
+    expect(screen.getByText(/A refund was due/).textContent).toBe('A refund was due.\nIt is $684 million.')
+    expect(screen.getByRole('button', { name: 'Send again' })).toBeEnabled()
+  })
+
+  it('offers a follow-up only when there is an answer', () => {
+    renderGroup(group(message(6, 'Unanswered?', 'cancelled', null)))
+
+    expect(screen.getByText('You stopped the run.')).toBeVisible()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Send follow-up' })).not.toBeInTheDocument()
+  })
+
+  it('names each follow-up field by its question', async () => {
+    const onDraft = vi.fn()
+    renderGroup(group(message(7, 'First?')), group(message(8, 'Second?')))
+    onDraft.mockClear()
+
+    expect(screen.getByRole('textbox', { name: `${FOLLOW_UP} First?` })).toBeVisible()
+    const second = screen.getByRole('textbox', { name: `${FOLLOW_UP} Second?` })
+    expect(within(second.closest('form')!).getByRole('button', { name: 'Send follow-up' })).toBeEnabled()
+  })
+})

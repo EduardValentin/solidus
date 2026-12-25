@@ -39,3 +39,7 @@ function scaled(amount: number): string {
   const scale = SCALES.find(({ size }) => Math.round(amount / size) < 1000) ?? largest
   return `${(amount / scale.size).toFixed(scale.decimals)}${scale.letter}`
 }
+
+export function day(moment: string): string {
+  return new Date(moment).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}

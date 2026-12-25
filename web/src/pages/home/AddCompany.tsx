@@ -8,7 +8,7 @@ import { Spinner } from '../../ui/Spinner.tsx'
 import { TextField } from '../../ui/TextField.tsx'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 import { LoadProgress, type Load } from './LoadProgress.tsx'
-import { useDebounced } from './useDebounced.ts'
+import { useDebounced } from '../../ui/useDebounced.ts'
 
 const TYPING_PAUSE_MS = 300
 
