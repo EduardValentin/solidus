@@ -25,6 +25,7 @@ from solidus.research_items.usecases.items import (
     standard_entry,
     title_of,
 )
+from solidus.research_items.usecases.panel_references import word_count
 from solidus.research_items.usecases.renewal import latest_stamp, needs_renewal
 from solidus.research_items.usecases.research_ports import reading, ResearchPorts
 from solidus.research_items.usecases.sections import unreported_quarter
@@ -141,7 +142,7 @@ def _item(item: str, kind: str, title: str, renewed_by: RenewedBy, saved: Sectio
                           and needs_renewal(renewed_by, saved.stamp, latest)),
         "rests_on": None if saved is None else _rests_on(renewed_by, saved.stamp),
         "findings_count": 0 if saved is None else len(saved.findings),
-        "words": None if text is None else len(text.split()),
+        "words": None if text is None else word_count(text),
         "saved_at": None if saved is None else saved.saved_at.isoformat(),
         "run_id": None if saved is None else saved.run_id,
         "text": text,

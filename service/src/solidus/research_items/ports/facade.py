@@ -15,6 +15,7 @@ from solidus.research_items.ports.items import (
     TargetKind,
 )
 from solidus.research_items.ports.operations import DocumentOperations, ResearchOperations
+from solidus.research_items.ports.panels import PanelsOf
 from solidus.research_items.ports.research_store import ResearchStore
 
 __all__ = [
@@ -27,6 +28,7 @@ __all__ = [
     "JudgmentEntry",
     "JudgmentLevel",
     "JudgmentTarget",
+    "PanelsOf",
     "RenewedBy",
     "ResearchOperations",
     "ResearchStore",

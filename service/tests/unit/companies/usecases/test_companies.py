@@ -9,7 +9,7 @@ import pytest
 from fakes import FakeSecSource, InMemoryJobQueue, InMemoryStorage, edit_recent_filings
 from solidus.collection.ports.facade import SecUnavailable
 from solidus.companies.ports.facade import CompanySigns, LoadRefused, NotFound
-from solidus.companies.usecases.facade import CompanyPorts, CompanyService
+from solidus.companies.usecases.facade import await_peer_loads, CompanyPorts, CompanyService, link_peers
 from solidus.kernel.facade import Breakdown, BreakdownMember, Company, InvalidTicker, LineItemValue, MetricValue
 from solidus.sources.sec.parse.facade import SecParser
 
@@ -46,8 +46,15 @@ class World:
         return self.service_with()
 
     def service_with(self, *, signs: tuple = (), storage=None) -> CompanyService:
-        return CompanyService(CompanyPorts(self.sec, SecParser(), storage or self.storage, self.jobs, signs,
-                                           self.clock))
+        return CompanyService(self.ports(signs=signs, storage=storage))
+
+    def ports(self, *, signs: tuple = (), storage=None) -> CompanyPorts:
+        return CompanyPorts(self.sec, SecParser(), storage or self.storage, self.jobs, signs, self.clock)
+
+    def load(self, company: Company) -> None:
+        self.store_loaded(company)
+        job = self.jobs.claim(("load_company",))
+        self.jobs.finish(job.id, "done")
 
     def known(self, ticker: str):
         with closing(self.storage.open_read_only()) as reader:
@@ -620,3 +627,71 @@ def test_every_writing_company_operation_locks_its_company_before_it_writes(worl
     for index in writes:
         assert calls[index - 2][0] == "transaction"
         assert calls[index - 1] == ("lock_company", (_written_company(calls[index]),))
+
+
+class TestPeerLoads:
+    def test_linking_peers_queues_the_load_of_each_new_one(self, world):
+        world.store_loaded(MINI)
+        world.store_known(PEER)
+        world.store_loaded(Company("OLD", "0000000004", "Old Inc", "1231"))
+
+        linked = link_peers(world.ports(), "mini", ["peer", "OLD"])
+
+        assert linked == "peers linked: PEER, OLD"
+        assert world.peers("MINI") == ["OLD", "PEER"]
+        assert [(job.kind, job.company) for job in world.every_job()] == [("load_company", "PEER")]
+
+    def test_a_refused_peer_stops_the_linking_with_its_reason(self, world):
+        world.store_loaded(MINI)
+        world.store_known(PEER)
+
+        with pytest.raises(NotFound, match="^ZZZZ is not a ticker the SEC lists$"):
+            link_peers(world.ports(), "MINI", ["ZZZZ", "PEER"])
+
+        assert world.peers("MINI") == []
+
+    def test_linking_no_peer_says_so(self, world):
+        assert link_peers(world.ports(), "MINI", []) == "no peer named"
+
+    def test_waiting_ends_when_every_peer_is_loaded(self, world):
+        world.store_loaded(MINI)
+        world.store_known(PEER)
+        link_peers(world.ports(), "MINI", ["PEER"])
+        waits = []
+
+        def wait(seconds: float) -> None:
+            waits.append(seconds)
+            world.load(PEER)
+
+        assert await_peer_loads(world.ports(), "MINI", wait) == "peers loaded: PEER"
+        assert waits == [5]
+
+    def test_waiting_with_no_peer_linked_ends_at_once(self, world):
+        world.store_loaded(MINI)
+
+        assert await_peer_loads(world.ports(), "MINI", pytest.fail) == "no peer is linked"
+
+    def test_a_peer_with_no_load_waiting_and_none_done_is_an_error(self, world):
+        world.store_loaded(MINI)
+        world.store_known(PEER)
+        link_peers(world.ports(), "MINI", ["PEER"])
+        world.jobs.finish(world.jobs.claim(("load_company",)).id, "failed", "the SEC did not answer")
+
+        with pytest.raises(RuntimeError) as refused:
+            await_peer_loads(world.ports(), "MINI", pytest.fail)
+
+        assert str(refused.value) == (
+            "PEER could not be loaded; ask for its load again with request_load, then continue the run")
+
+    def test_waiting_gives_up_after_thirty_minutes(self, world):
+        world.store_loaded(MINI)
+        world.store_known(PEER)
+        link_peers(world.ports(), "MINI", ["PEER"])
+        waits = []
+
+        with pytest.raises(RuntimeError) as given_up:
+            await_peer_loads(world.ports(), "MINI", waits.append)
+
+        assert str(given_up.value) == (
+            "PEER is still loading after 30 minutes; continue the run when its load has ended")
+        assert waits == [5] * 360

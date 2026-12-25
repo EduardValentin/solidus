@@ -1,9 +1,12 @@
 from solidus.companies.usecases.company_ports import CompanyPorts
 from solidus.companies.usecases.gaps import company_gaps
+from solidus.companies.usecases.peer_loads import await_peer_loads, link_peers
 from solidus.companies.usecases.service import CompanyService
 
 __all__ = [
+    "await_peer_loads",
     "CompanyPorts",
     "company_gaps",
     "CompanyService",
+    "link_peers",
 ]
