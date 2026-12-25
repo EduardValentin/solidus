@@ -1,0 +1,15 @@
+import { useExplainFigure } from '../../api/explanations.ts'
+import { Explanation } from './Explanation.tsx'
+import { ReadState } from './ReadState.tsx'
+
+export type ExplainedFigureRef = {
+  ticker: string
+  figure: { source: string; name: string }
+  periodType: string
+}
+
+/** The opened explanation of one figure; rendering it reads it from the service. */
+export function FigureExplanationContent({ ticker, figure, periodType }: ExplainedFigureRef) {
+  const read = useExplainFigure(ticker, figure, periodType, true)
+  return <ReadState read={read}>{(explanation) => <Explanation explanation={explanation} />}</ReadState>
+}
