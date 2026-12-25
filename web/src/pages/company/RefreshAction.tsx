@@ -1,4 +1,4 @@
-import { isWaiting, useJob, useRequestRefresh, type Job } from '../../api/companies.ts'
+import { isCollecting, useJob, useRequestRefresh, type Job } from '../../api/companies.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 
@@ -6,7 +6,7 @@ import { Notice } from '../../ui/Notice.tsx'
 export function RefreshAction({ ticker, jobs }: { ticker: string; jobs: Job[] }) {
   const refresh = useRequestRefresh(ticker)
   const { data: asked } = useJob(refresh.data?.id ?? null)
-  const busy = refresh.isPending || jobs.some(isWaiting)
+  const busy = refresh.isPending || jobs.some(isCollecting)
 
   return (
     <div className="flex flex-col items-end">

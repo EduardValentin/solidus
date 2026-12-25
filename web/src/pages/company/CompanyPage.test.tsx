@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -14,9 +14,14 @@ const PANELS = [
   panel({ id: 3, key: 'growth', title: 'Growth', level: 'glance' }),
 ]
 
-type Answers = { status?: CompanyStatus | Response; data?: (id: number) => unknown; save?: () => unknown }
+type Answers = {
+  status?: CompanyStatus | Response | Promise<CompanyStatus>
+  data?: (id: number) => unknown
+  save?: () => unknown
+  path?: string
+}
 
-function open({ status = calm, data = () => panelData(), save = () => ({}) }: Answers = {}) {
+function open({ status = calm, data = () => panelData(), save = () => ({}), path = '/companies/nke' }: Answers = {}) {
   const fetched = serve((method, url) => {
     if (method === 'PUT') return save()
     if (url.endsWith('/api/companies/NKE')) return status instanceof Response ? status.clone() : status
@@ -25,7 +30,7 @@ function open({ status = calm, data = () => panelData(), save = () => ({}) }: An
     return data(Number(/panels\/(\d+)\/data/.exec(url)![1]))
   })
   renderWithClient(
-    <MemoryRouter initialEntries={['/companies/nke']}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/companies/:ticker" element={<CompanyPage />} />
       </Routes>
@@ -98,6 +103,32 @@ describe('CompanyPage', () => {
       })),
     )
     expect(slider('Revenue')).toHaveAttribute('aria-valuetext', 'All data')
+  })
+
+  it('sizes a panel by its level', async () => {
+    open({ save: () => new Promise(() => {}) })
+    const slot = (await screen.findByRole('region', { name: 'Revenue' })).parentElement!
+    expect(slot.style.getPropertyValue('--share')).toBe('0.5')
+    expect(slot.style.minHeight).toBe('calc(30 * var(--size-row))')
+
+    choose('Revenue', 2)
+
+    await vi.waitFor(() => expect(slot.style.getPropertyValue('--share')).toBe('1'))
+    expect(slot.style.minHeight).toBe('calc(50 * var(--size-row))')
+  })
+
+  it("leaves the focus where the owner put it when the company's name arrives late", async () => {
+    let answer: (status: CompanyStatus) => void = () => {}
+    open({ status: new Promise((resolve) => (answer = resolve)) })
+    await screen.findByRole('region', { name: 'Revenue' })
+    expect(screen.getByRole('heading', { level: 1, name: 'NKE' })).toHaveFocus()
+    act(() => slider('Revenue').focus())
+
+    answer(calm)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'NIKE, Inc.' })).toBeInTheDocument()
+    expect(document.title).toBe('NIKE, Inc. · Solidus')
+    expect(slider('Revenue')).toHaveFocus()
   })
 
   it('returns to the stored level when the save fails', async () => {

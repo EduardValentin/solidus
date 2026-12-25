@@ -1,6 +1,6 @@
 import type { Panel, PanelData, PanelSeries, TableData } from '../api/panels.ts'
 
-const size = { w: 6, h: 50 }
+const sizes = { glance: { w: 3, h: 10 }, trend: { w: 6, h: 30 }, all_data: { w: 12, h: 50 } }
 
 export function panel(changes: Partial<Panel> = {}): Panel {
   return {
@@ -9,7 +9,7 @@ export function panel(changes: Partial<Panel> = {}): Panel {
     type: 'line',
     title: 'Revenue',
     level: 'trend',
-    sizes: { glance: size, trend: size, all_data: size },
+    sizes,
     series: [],
     stacked: false,
     table: null,

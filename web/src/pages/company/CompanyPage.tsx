@@ -82,11 +82,27 @@ function Failure({ what, error, retry }: { what: string; error: Error; retry: ()
   )
 }
 
-/** Brings the panel the address names, as `#panel-7`, into view once the panels are on the page. */
+const OWNER_INPUTS = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+
+/**
+ * Brings the panel the address names, as `#panel-7`, into view, and keeps it there while the data of the
+ * panels above it arrives and moves it, until the owner acts.
+ */
 function useScrollToPanel(ready: boolean) {
   const { hash } = useLocation()
 
   useEffect(() => {
-    if (ready && hash.startsWith('#panel-')) document.getElementById(hash.slice(1))?.scrollIntoView?.()
+    if (!ready || !hash.startsWith('#panel-')) return
+    const show = () => document.getElementById(hash.slice(1))?.scrollIntoView()
+    const growth = new ResizeObserver(show)
+    const acted = new AbortController()
+    const stop = () => {
+      growth.disconnect()
+      acted.abort()
+    }
+    show()
+    growth.observe(document.body)
+    OWNER_INPUTS.forEach((input) => window.addEventListener(input, stop, { signal: acted.signal, passive: true }))
+    return stop
   }, [ready, hash])
 }

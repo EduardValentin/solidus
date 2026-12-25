@@ -1,12 +1,16 @@
 import { useEffect, useRef } from 'react'
+import { useLocation } from 'react-router'
 
 export function PageHeading({ title, subtitle }: { title: string; subtitle?: string }) {
+  const { pathname } = useLocation()
   const heading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
     document.title = `${title} · Solidus`
-    heading.current?.focus()
   }, [title])
+
+  // Once per page: a title that changes later must not take the focus or the scroll position back.
+  useEffect(() => heading.current?.focus(), [pathname])
 
   return (
     <div className="mt-32 mb-26 max-tablet:my-20">

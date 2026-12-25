@@ -20,7 +20,12 @@ const MOST_PEERS = 200
 
 const COMPANIES = ['companies']
 
+const COLLECTING_KINDS = ['load_company', 'refresh_company']
+
 export const isWaiting = (job: Job) => job.status === 'queued' || job.status === 'running'
+
+/** A waiting load or refresh, which changes the company's figures; an agent run goes on beside it. */
+export const isCollecting = (job: Job) => isWaiting(job) && COLLECTING_KINDS.includes(job.kind)
 
 export const listRefetchInterval = (companies: CompanyEntry[] | undefined) =>
   companies?.some((company) => company.jobs.some(isWaiting)) ? LIST_POLL_MS : false
@@ -35,7 +40,7 @@ export function useCompanies() {
   })
 }
 
-/** A company's status, polled while a job waits; when its jobs end, its page is read again. */
+/** A company's status, polled while a job waits; when a load or refresh ends, its page is read again. */
 export function useCompany(ticker: string) {
   const client = useQueryClient()
   const company = useQuery({
@@ -45,16 +50,16 @@ export function useCompany(ticker: string) {
     // An unknown ticker stays unknown, so its sentence shows at once.
     retry: (failures, error) => !(error instanceof ApiError && error.status === 404) && failures < MOST_RETRIES,
   })
-  const waiting = company.data?.jobs.some(isWaiting) ?? false
-  const wasWaiting = useRef(false)
+  const collecting = company.data?.jobs.some(isCollecting) ?? false
+  const wasCollecting = useRef(false)
 
   useEffect(() => {
-    if (wasWaiting.current && !waiting) {
+    if (wasCollecting.current && !collecting) {
       client.invalidateQueries({ queryKey: ['layout', ticker] })
       client.invalidateQueries({ queryKey: ['panel-data', ticker] })
     }
-    wasWaiting.current = waiting
-  }, [waiting, ticker, client])
+    wasCollecting.current = collecting
+  }, [collecting, ticker, client])
 
   return company
 }

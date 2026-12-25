@@ -14,7 +14,7 @@ import {
   type Job,
 } from './companies.ts'
 
-const job = (status: string) => ({ id: 1, status }) as Job
+const job = (status: string) => ({ id: 1, kind: 'load_company', status }) as Job
 const entry = (...jobs: Job[]) => ({ ticker: 'NKE', jobs }) as CompanyEntry
 
 function setup<T>(hook: () => T, answer: () => Response = () => new Response('{}')) {
@@ -73,7 +73,7 @@ describe('companies', () => {
     expect(invalidated).toHaveBeenCalledWith({ queryKey: ['companies'] })
   })
 
-  it('reads the layout and the panel data again when the jobs of a company end', async () => {
+  it('reads the layout and the panel data again when a load of the company ends', async () => {
     let jobs = [job('running')]
     const { result, invalidated } = setup(
       () => useCompany('NKE'),
