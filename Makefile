@@ -7,14 +7,12 @@ setting = $(or $($(1)),$(call env_value,$(1)),$(2))
 API_URL = http://localhost:$(call setting,RESEARCH_API_PORT,8321)
 POSTGRES_URL = postgresql://research:research@localhost:$(call setting,RESEARCH_POSTGRES_PORT,5432)
 TEST_DATABASE_URL = $(call setting,RESEARCH_TEST_DATABASE_URL,$(POSTGRES_URL)/research_test)
-ARCH = $(call setting,ARCH_COMMAND)
-BASE ?= origin/docs/research-platform-plan
 PYTEST = uv run --project service pytest
 WORKERS ?= 6
 HEALTH_SECONDS ?= 60
 LOG_LINES ?= 100
 
-.PHONY: help setup status build up down logs load sql test postgres-up test-postgres test-live arch arch-check check
+.PHONY: help setup status build up down logs load sql test postgres-up test-postgres test-live check
 
 help: ## List the commands
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -65,16 +63,5 @@ test-postgres: postgres-up ## Run the Postgres tests (T=<path> narrows)
 test-live: postgres-up ## Run the tests that call the real SEC, with .env (T=<path> narrows)
 	set -a; . ./.env; set +a; \
 		RESEARCH_TEST_DATABASE_URL="$(TEST_DATABASE_URL)" $(PYTEST) $(or $(T),service/tests/live) -m live -q
-
-require-arch = test -n '$(ARCH)' || { echo "ARCH_COMMAND is not set; add it to .env (see .env.example)" >&2; exit 2; }
-
-arch: ## Run the architecture command (A="model validate")
-	@$(require-arch)
-	$(ARCH) $(A)
-
-arch-check: ## Validate the architecture model and check the changes since BASE
-	@$(require-arch)
-	$(ARCH) model validate
-	$(ARCH) check --base $(BASE)
 
 check: test test-postgres ## Run what CI runs
