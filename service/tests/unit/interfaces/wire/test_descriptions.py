@@ -43,6 +43,8 @@ OPENING_SENTENCES = {
     "job": "Shows one job: its kind, company, status, progress and error.",
     "list_figures": "Lists every figure a company has, each with its address, its label and its unit, and no values.",
     "resolve_figure": "Shows one figure of a company by its address: its label, its unit and its value for each period, each with a status.",
+    "explain_figure": "Explains one figure of a company: what it means, how it was worked out, and where its latest value sits in the company's history and among its peers.",
+    "list_explanations": "Lists the stored explanations of one kind, such as panel types or statuses.",
     "company_layout": "Shows a company's page: its layout template and every panel on it, in place.",
     "panel_data": "Computes one panel's data for a company from stored figures.",
     "save_panel": "Saves a panel on a company's page, replacing the company's panel with the same key.",
@@ -50,7 +52,7 @@ OPENING_SENTENCES = {
     "remove_panel": "Removes one panel by its id.",
 }
 
-AT_MOST_60_WORDS = {"company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel"}
+AT_MOST_60_WORDS = {"explain_figure", "list_explanations", "company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel"}
 
 
 def test_each_company_operation_opens_with_its_sentence_as_a_tool_and_as_a_route():

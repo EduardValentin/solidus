@@ -378,6 +378,17 @@ FIGURE_NAME = (
     "segments/North America.")
 FIGURE_PERIOD_TYPE = (
     "The kind of period the figure covers: FY for a fiscal year, Q for a quarter, TTM for the trailing twelve months.")
+EXPLAIN_FIGURE = (
+    "Explains one figure of a company: what it means, how it was worked out, and where its latest value sits in the "
+    "company's history and among its peers.\n"
+    "Returns its label, unit and stored explanation, a metric's worked formula, the history and each linked peer's "
+    "value.")
+LIST_EXPLANATIONS = (
+    "Lists the stored explanations of one kind, such as panel types or statuses.\n"
+    "Returns each entry's key, label and texts, and how many more there are after this part.")
+EXPLANATION_KIND = "One of line_item, metric, breakdown, source, panel_type, judgment_level or status."
+EXPLANATION_LIMIT = "How many entries to return, from 1 to 200."
+EXPLANATION_OFFSET = "How many entries to skip."
 COMPANY_LAYOUT = (
     "Shows a company's page: its layout template and every panel on it, in place.\n"
     "Use it to find panel ids or see what a page holds. Returns template, grid, panels (broken ones say why), "

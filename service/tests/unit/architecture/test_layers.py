@@ -26,14 +26,19 @@ ALLOWED = {
     "jobs.usecases": {"kernel", "jobs.ports", "jobs.usecases"},
     "figure_addresses.ports": {"kernel", "figure_addresses.ports"},
     "figure_addresses.usecases": {"kernel", "collection.ports", "figure_addresses.ports", "figure_addresses.usecases"},
+    "explanations.ports": {"kernel", "explanations.ports"},
+    "explanations.usecases": {
+        "kernel", "figures", "collection.ports", "figure_addresses.ports", "figure_addresses.usecases",
+        "explanations.ports", "explanations.usecases",
+    },
     "companies.ports": {"kernel", "companies.ports"},
     "companies.usecases": {"kernel", "companies.ports", "collection.ports", "jobs.ports", "companies.usecases"},
     "collection.usecases": {
         "kernel", "sources.text", "figures", "reports.citations", "collection.ports", "collection.usecases",
     },
-    "interfaces.wire": {"kernel", "collection.ports", "companies.ports", "figure_addresses.ports", "panels.ports", "interfaces.wire"},
-    "interfaces.http": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "panels.ports", "interfaces.wire", "interfaces.http"},
-    "interfaces.mcp": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "panels.ports", "interfaces.wire", "interfaces.mcp"},
+    "interfaces.wire": {"kernel", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "interfaces.wire"},
+    "interfaces.http": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "interfaces.wire", "interfaces.http"},
+    "interfaces.mcp": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "interfaces.wire", "interfaces.mcp"},
     "interfaces.worker": {"kernel", "jobs.ports", "interfaces.worker"},
     "portfolio": {"kernel", "portfolio"},
 }

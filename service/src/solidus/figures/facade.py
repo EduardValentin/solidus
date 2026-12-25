@@ -39,6 +39,7 @@ from solidus.figures.filed_statements import (
 )
 from solidus.figures.formulas import evaluate, Formula, FormulaError, names, parse
 from solidus.figures.growth import GROWTH_FIGURES, growth_metrics
+from solidus.figures.history_place import place, Place
 from solidus.figures.mapping import resolve
 from solidus.figures.metrics import compute_metrics
 from solidus.figures.not_reported import (
@@ -103,6 +104,8 @@ __all__ = [
     "names",
     "NOT_REPORTED",
     "parse",
+    "place",
+    "Place",
     "project",
     "project_tree",
     "ProposedSource",

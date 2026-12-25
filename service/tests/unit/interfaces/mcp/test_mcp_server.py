@@ -25,6 +25,7 @@ from solidus.collection.ports.operations import DEFAULT_ROWS
 from solidus.collection.ports.errors import DatabaseBusy, UnknownTable
 from solidus.collection.ports.sources import SecUnavailable, WebPage
 from solidus.companies.ports.facade import LoadRefused, NotFound
+from solidus.explanations.ports.facade import DEFAULT_ENTRIES
 from solidus.figure_addresses.ports.facade import UnknownFigure
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
 from solidus.kernel.facade import BreakdownFigure, Company, LineItemValue
@@ -39,6 +40,7 @@ TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statemen
          "propose_breakdown", "read_table", "save_web_document", "compute_projections",
          "list_companies", "search_companies", "request_load", "request_refresh", "open_company",
          "set_favourite", "add_peer", "remove_peer", "job", "list_figures", "resolve_figure",
+         "explain_figure", "list_explanations",
          "company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel"}
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
@@ -70,9 +72,9 @@ async def call(server, name, arguments):
 
 
 @pytest.mark.anyio
-async def test_the_server_offers_twenty_nine_tools(mini_context):
+async def test_the_server_offers_thirty_one_tools(mini_context):
     names = await tool_names(build_server(operations_with(collection=ContextOperations(mini_context))))
-    assert names == TOOLS and len(names) == 29
+    assert names == TOOLS and len(names) == 31
 
 
 @pytest.mark.anyio
@@ -402,6 +404,9 @@ STUB_TOOLS = [
     ("job", {"job_id": 7}, {"job_id": 7}),
     ("list_figures", STUB_COMPANY, STUB_COMPANY),
     ("resolve_figure", STUB_RESOLVE, STUB_RESOLVE),
+    ("explain_figure", {**STUB_COMPANY, "source": "metric", "name": "roic_pct"},
+     {**STUB_COMPANY, "source": "metric", "name": "roic_pct", "period_type": "FY"}),
+    ("list_explanations", {"kind": "status"}, {"kind": "status", "limit": DEFAULT_ENTRIES, "offset": 0}),
 ]
 
 
@@ -411,7 +416,8 @@ def operations():
 
 
 async def call_raw(operations, name, arguments):
-    async with Client(build_server(operations_with(collection=operations, companies=operations, figures=operations))) as client:
+    async with Client(build_server(operations_with(collection=operations, companies=operations, figures=operations,
+                                              explanations=operations))) as client:
         return (await client.call_tool(name, arguments)).structured_content
 
 

@@ -7,7 +7,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from starlette.types import ASGIApp
 
 from solidus.interfaces.wire.facade import descriptions, Operations
-from solidus.interfaces.mcp import collection_tools, company_tools, figure_tools, panel_tools
+from solidus.interfaces.mcp import collection_tools, company_tools, explanation_tools, figure_tools, panel_tools
 
 SERVER_NAME = "research-data"
 
@@ -23,6 +23,7 @@ def build_server(operations: Operations) -> MCPServer:
     collection_tools.register(server, operations.collection)
     company_tools.register(server, operations.companies)
     figure_tools.register(server, operations.figures)
+    explanation_tools.register(server, operations.explanations)
     panel_tools.register(server, operations.panels)
     return server
 
