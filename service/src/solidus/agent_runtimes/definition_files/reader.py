@@ -7,7 +7,7 @@ from solidus.runs.ports.facade import AgentDefinition, BadAgentDefinition, Effor
 
 FRONT_MATTER = re.compile(r"\A---\n(.*?)^---\n\n?(.*)\Z", re.M | re.S)
 INCLUDE_LINE = re.compile(r"^@include shared/([\w-]+)\.md[ \t]*(?:\n|\Z)", re.M)
-ANY_INCLUDE = re.compile(r"^@include ", re.M)
+AT_LINE = re.compile(r"^[ \t]*@.*$", re.M)
 
 
 class DefinitionFiles:
@@ -61,8 +61,10 @@ class DefinitionFiles:
                 reasons.append(f"includes {shared}, which does not exist")
                 return ""
             text = path.read_text(encoding="utf-8")
-            if ANY_INCLUDE.search(text):
+            if AT_LINE.search(text):
                 reasons.append(f"{shared} holds an include, and a shared file may not")
             return text if text.endswith("\n") else f"{text}\n"
 
+        reasons += [f"line '{line.strip()}' must read '@include shared/<file>.md' or not start with @"
+                    for line in AT_LINE.findall(body) if not INCLUDE_LINE.fullmatch(line)]
         return INCLUDE_LINE.sub(included, body)

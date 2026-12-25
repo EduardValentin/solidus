@@ -59,7 +59,7 @@ from solidus.figures.quoted_figures import figure_value, normalise, quote_refusa
 from solidus.figures.table_rows import row_position, RowPosition
 from solidus.figures.risk_changes import risk_changes
 from solidus.figures.segments import segment_figures
-from solidus.figures.shares import cover_page_shares, is_split_restatement, split_adjusted
+from solidus.figures.shares import cover_page_shares, is_split_restatement, split_adjusted, split_refusal
 from solidus.figures.tracking import (
     TOLERANCE_PCT,
     TOLERANCE_POINTS,
@@ -136,6 +136,7 @@ __all__ = [
     "segment_figures",
     "share_of_total",
     "split_adjusted",
+    "split_refusal",
     "TOLERANCE_PCT",
     "tolerance_of",
     "TOLERANCE_POINTS",

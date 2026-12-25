@@ -26,10 +26,17 @@ class ConversationSpend:
     def __init__(self, directory: Path) -> None:
         self._directory = directory
 
-    def of_this_task(self, conversation: str, total: Spent) -> Spent:
-        before = self._kept(conversation)
+    def take(self, conversation: str) -> Spent:
+        """The totals kept for a conversation about to be continued, which are then forgotten. It is assumed, not
+        proven, that a session which does not end normally restores none; should it restore them, the next task counts
+        that spend twice, never too little."""
+        kept = self._kept(conversation)
+        self._path(conversation).unlink(missing_ok=True)
+        return kept
+
+    def of_this_task(self, conversation: str, before: Spent, total: Spent) -> Spent:
         self._keep(conversation, total)
-        # A session that did not end normally restores no totals, so the count has started again
+        # A count below the one before has started again
         if total.estimated_usd < before.estimated_usd:
             return total
         earlier = {usage.model: usage for usage in before.usage}

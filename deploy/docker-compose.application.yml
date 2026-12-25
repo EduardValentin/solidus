@@ -13,6 +13,8 @@ x-app: &app
     RESEARCH_TOOLS_URL: http://api:8321${APP_BASE_PATH}/mcp
     # On the documents volume, so a conversation survives a deploy
     RESEARCH_AGENT_STATE_DIR: /data/documents/.agent-state
+    # One agent at a time, which the host's memory allows
+    RESEARCH_PARALLEL_STEPS: "1"
   volumes:
     - ${SRV_ROOT:-/srv}/documents/investing-research:/data/documents
     - ${SRV_ROOT:-/srv}/sec-cache/investing-research:/data/sec

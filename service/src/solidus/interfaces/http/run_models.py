@@ -3,7 +3,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from solidus.interfaces.wire.facade import descriptions
-from solidus.runs.ports.facade import RunStatus
+from solidus.runs.ports.facade import Outcome, RunStatus, StepStatus
 
 
 class RunStart(BaseModel):
@@ -21,6 +21,25 @@ class ModelUsageAnswer(BaseModel):
     cache_write_tokens: int
 
 
+class RunContinue(BaseModel):
+    budget_usd: float | None = Field(None, description=descriptions.RUN_FURTHER_BUDGET)
+
+
+class RunStepAnswer(BaseModel):
+    key: str
+    label: str
+    agent: str | None
+    status: StepStatus
+    outcome: Outcome | None
+    error: str | None
+    findings: list[str]
+    usage: list[ModelUsageAnswer]
+    estimated_usd: float
+    attempts: int
+    started_at: str | None
+    finished_at: str | None
+
+
 class Run(BaseModel):
     id: int
     kind: str
@@ -35,6 +54,7 @@ class Run(BaseModel):
     estimated_usd: float
     estimate_note: str
     usage: list[ModelUsageAnswer]
+    steps: list[RunStepAnswer]
     cancel_requested: bool
     created_at: str
     started_at: str | None

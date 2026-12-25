@@ -171,6 +171,22 @@ def test_a_budget_limit_that_is_no_amount_is_refused(monkeypatch, budget):
         config.run_budget_usd()
 
 
+def test_steps_run_three_at_once_unless_a_setting_says_otherwise(monkeypatch):
+    monkeypatch.delenv("RESEARCH_PARALLEL_STEPS", raising=False)
+    assert config.parallel_steps() == 3
+    monkeypatch.setenv("RESEARCH_PARALLEL_STEPS", "")
+    assert config.parallel_steps() == 3
+    monkeypatch.setenv("RESEARCH_PARALLEL_STEPS", "1")
+    assert config.parallel_steps() == 1
+
+
+@pytest.mark.parametrize("steps", ["0", "-1", "1.5", "several"])
+def test_a_number_of_parallel_steps_that_is_no_count_is_refused(monkeypatch, steps):
+    monkeypatch.setenv("RESEARCH_PARALLEL_STEPS", steps)
+    with pytest.raises(config.ConfigError, match="RESEARCH_PARALLEL_STEPS must be a whole number of at least 1"):
+        config.parallel_steps()
+
+
 def test_each_tier_has_a_model_that_a_setting_replaces(monkeypatch):
     for tier in ("SMALL", "MEDIUM", "LARGE"):
         monkeypatch.delenv(f"RESEARCH_AGENT_MODEL_{tier}", raising=False)

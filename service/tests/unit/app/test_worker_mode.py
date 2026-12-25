@@ -1,15 +1,18 @@
 import json
 import threading
 import time
+from contextlib import closing
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
-from fakes import InMemoryJobQueue, InMemoryRunStore
+from fakes import FakeAgentDefinitions, InMemoryJobQueue, InMemoryRunStore, InMemoryStorage
 from solidus.app import runtime
 from solidus.app.__main__ import main
 from solidus.app.config import PLACEHOLDER_USER_AGENT
 from solidus.interfaces.worker.facade import run_worker
+from solidus.kernel.facade import Company
 
 COMPOSE_FILE = Path(__file__).parents[4] / "compose.yaml"
 TOOL_FILE = COMPOSE_FILE.with_name(".mcp.json")
@@ -96,7 +99,7 @@ def queue(monkeypatch) -> InMemoryJobQueue:
 
 def test_the_agent_lane_has_a_handler(queue, monkeypatch):
     worked = []
-    monkeypatch.setattr(runtime.RunExecution, "execute", lambda execution, job, note: worked.append(job.kind))
+    monkeypatch.setattr(runtime.RunEngine, "execute", lambda execution, job, note: worked.append(job.kind))
     queue.enqueue("agent_run", "ACME", {"run_id": 1})
 
     _, agents = runtime.build_worker_lanes()
@@ -135,7 +138,7 @@ def test_a_load_job_is_worked_while_a_run_works(queue, monkeypatch):
         working.set()
         release.wait(10)
 
-    monkeypatch.setattr(runtime.RunExecution, "execute", block)
+    monkeypatch.setattr(runtime.RunEngine, "execute", block)
     lanes = runtime.build_worker_lanes()
     queue.enqueue("agent_run", "ACME", {"run_id": 1})
     worker = threading.Thread(target=run_worker, args=(lanes, stop))
@@ -151,3 +154,19 @@ def test_a_load_job_is_worked_while_a_run_works(queue, monkeypatch):
         release.set()
         stop.set()
         worker.join(5)
+
+
+def test_closing_gaps_passes_over_a_peer_that_is_not_loaded():
+    storage = InMemoryStorage()
+    with closing(storage.open()) as store:
+        for number, ticker in enumerate(("ACME", "BETA", "GAMA")):
+            store.register_company(Company(ticker, f"000000000{number}", ticker, "1231"))
+        for ticker in ("ACME", "BETA"):
+            store.mark_loaded(ticker, datetime.now(UTC))
+        for peer in ("BETA", "GAMA"):
+            store.link_peer("ACME", peer)
+
+    plan = runtime.build_run_plans(FakeAgentDefinitions(), storage)["close_gaps"]
+
+    assert [step.key for step in plan.steps({"company": "ACME"}, {})] == [
+        "collect.ACME", "collect.BETA", "summary"]

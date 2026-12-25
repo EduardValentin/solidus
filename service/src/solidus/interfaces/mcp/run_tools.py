@@ -5,14 +5,15 @@ from pydantic import Field
 
 from solidus.interfaces.mcp.answers import answer, Result
 from solidus.interfaces.mcp.registration import tool_registration
-from solidus.interfaces.mcp.run_scope import OWNER_ONLY, READS, RunGate, writes
+from solidus.interfaces.mcp.run_scope import FROM_A_RUN, OWNER_ONLY, READS, RunGate, writes
 from solidus.interfaces.wire.facade import descriptions
-from solidus.runs.ports.facade import RunOperations
+from solidus.kernel.facade import calling_run
+from solidus.runs.ports.facade import RunOperations, RunScopeOperations
 
 RunId = Annotated[int, Field(description=descriptions.RUN_ID)]
 
 
-def register(server: MCPServer, operations: RunOperations, gate: RunGate) -> None:
+def register(server: MCPServer, operations: RunOperations, run_scope: RunScopeOperations, gate: RunGate) -> None:
     described = tool_registration(server, gate)
 
     @described(descriptions.START_RUN, scope=writes("company"))
@@ -55,3 +56,16 @@ def register(server: MCPServer, operations: RunOperations, gate: RunGate) -> Non
     @described(descriptions.CANCEL_RUN, scope=OWNER_ONLY)
     def cancel_run(run_id: RunId) -> Result:
         return answer("cancel_run", lambda: operations.cancel_run(run_id=run_id))
+
+    @described(descriptions.CONTINUE_RUN, scope=OWNER_ONLY)
+    def continue_run(
+        run_id: RunId,
+        budget_usd: Annotated[float | None, Field(description=descriptions.RUN_FURTHER_BUDGET)] = None,
+    ) -> Result:
+        return answer("continue_run", lambda: operations.continue_run(run_id=run_id, budget_usd=budget_usd))
+
+    @described(descriptions.REPORT_FINDINGS, scope=FROM_A_RUN)
+    def report_findings(findings: Annotated[list[str], Field(description=descriptions.FINDINGS)]) -> Result:
+        caller = calling_run.get()
+        return answer("report_findings", lambda: run_scope.report_findings(
+            run_id=caller.run_id, step=caller.step, findings=findings))
