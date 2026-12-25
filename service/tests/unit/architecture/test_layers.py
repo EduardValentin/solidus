@@ -27,6 +27,10 @@ ALLOWED = {
         "kernel", "sources.text", "figures", "reports.citations", "collection.ports", "collection.usecases",
     },
     "projections.ports": {"kernel", "projections.ports"},
+    "projections.usecases": {
+        "kernel", "figures", "collection.ports", "figure_addresses.ports", "companies.ports", "projections.ports",
+        "projections.usecases",
+    },
     "interfaces.wire": {"kernel", "collection.ports", "companies.ports", "figure_addresses.ports", "interfaces.wire"},
     "interfaces.http": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "interfaces.wire", "interfaces.http"},
     "interfaces.mcp": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "interfaces.wire", "interfaces.mcp"},
