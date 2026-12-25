@@ -3,6 +3,7 @@ import pytest
 from solidus.figures.facade import project_tree, tree_problems
 from solidus.kernel.facade import (
     CaseValues,
+    DERIVED_FIGURES,
     FigureAddress,
     ProjectionNode,
     ProjectionRefused,
@@ -342,3 +343,61 @@ def test_a_missing_base_value_is_listed_with_a_division_by_zero_elsewhere():
         _no_base("revenue"),
         _no_value("gross_profit", 2027),
     ]
+
+
+def test_margins_growth_and_earnings_per_share_follow_from_the_nodes():
+    tree = _tree()
+    case = _case(
+        tree, revenue=(200.0, 250.0, 250.0, 250.0, 250.0), gross_profit=(100.0,) * 5, operating_profit=(50.0,) * 5,
+        net_income=(20.0, 25.0, 25.0, 25.0, 25.0), free_cash_flow=(10.0,) * 5, diluted_shares=(4.0,) * 5,
+    )
+
+    projection = project_tree(tree, case, {"revenue": 100.0, "net_income": 40.0}, 50.0)
+
+    first, second = projection.years[:2]
+    assert {name: first.figures[name] for name in DERIVED_FIGURES} == {
+        "gross_margin_pct": 50.0, "operating_margin_pct": 25.0, "net_margin_pct": 10.0, "fcf_margin_pct": 5.0,
+        "revenue_growth_pct": 100.0, "net_income_growth_pct": -50.0, "eps": 5.0,
+    }
+    assert (second.figures["revenue_growth_pct"], second.figures["net_income_growth_pct"]) == (25.0, 25.0)
+
+
+def test_a_margin_is_empty_when_revenue_is_zero():
+    tree = _tree()
+
+    projection = project_tree(tree, _case(tree, revenue=(1.0, 0.0, 1.0, 1.0, 1.0)), {}, 50.0)
+
+    margins = ("gross_margin_pct", "operating_margin_pct", "net_margin_pct", "fcf_margin_pct")
+    assert [_figure(projection, name) for name in margins] == [[100.0, None, 100.0, 100.0, 100.0]] * 4
+
+
+@pytest.mark.parametrize("base", [{}, {"revenue": 0.0, "net_income": 0.0}])
+def test_growth_is_empty_when_the_year_before_is_zero_or_missing(base):
+    tree = _tree()
+
+    projection = project_tree(tree, _case(tree, revenue=(1.0, 0.0, 2.0, 3.0, 3.0)), base, 50.0)
+
+    assert _figure(projection, "revenue_growth_pct") == [None, -100.0, None, 50.0, 0.0]
+    assert _figure(projection, "net_income_growth_pct") == [None, 0.0, 0.0, 0.0, 0.0]
+
+
+@pytest.mark.parametrize("last", [-1.0, 0.0])
+def test_a_loss_in_the_last_year_leaves_no_price_and_no_return(last):
+    tree = _tree()
+
+    projection = project_tree(tree, _case(tree, net_income=(1.0, 1.0, 1.0, 1.0, last)), {}, 50.0)
+
+    assert (projection.share_price, projection.yearly_return_pct) == (None, None)
+    assert projection.dividends_per_share_total == 5.0
+
+
+@pytest.mark.parametrize("dividend, share_price", [(4.0, 300.0), (0.0, 320.0)])
+def test_the_return_counts_the_dividends(dividend, share_price):
+    tree = _tree()
+    case = _case(tree, dividend_per_share=(dividend,) * 5, exit_multiple=(1.0, 1.0, 1.0, 1.0, share_price))
+
+    projection = project_tree(tree, case, {}, 10.0)
+
+    assert projection.dividends_per_share_total == dividend * 5
+    assert projection.share_price == share_price
+    assert projection.yearly_return_pct == pytest.approx(100.0)

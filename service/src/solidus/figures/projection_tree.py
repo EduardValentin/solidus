@@ -32,6 +32,13 @@ from solidus.kernel.facade import (
 )
 
 NODE_NAME = re.compile(r"[a-z][a-z0-9_]*")
+MARGINS = {
+    "gross_margin_pct": "gross_profit",
+    "operating_margin_pct": "operating_profit",
+    "net_margin_pct": "net_income",
+    "fcf_margin_pct": "free_cash_flow",
+}
+GROWTH_RATES = {"revenue_growth_pct": "revenue", "net_income_growth_pct": "net_income"}
 
 Dependencies = Mapping[str, tuple[str, ...]]
 
@@ -69,12 +76,14 @@ def project_tree(tree: ProjectionTree, case: CaseValues, base: Mapping[str, floa
     years, gaps = _evaluated_years(formulas, _assumptions_by_year(tree, case), base_year)
     if base_problems or gaps:
         raise ProjectionRefused([*base_problems, *gaps])
+    dividends = sum(year.figures["dividend_per_share"] for year in years)
+    share_price = _share_price(years[-1].figures)
     return TreeProjection(
         scenario=case.scenario,
         years=years,
-        dividends_per_share_total=sum(year.figures["dividend_per_share"] for year in years),
-        share_price=None,
-        yearly_return_pct=None,
+        dividends_per_share_total=dividends,
+        share_price=share_price,
+        yearly_return_pct=None if share_price is None else _yearly_return_pct(share_price + dividends, price),
     )
 
 
@@ -144,9 +153,32 @@ def _evaluated_years(
             elif _reads_only_known_figures(formula, values, before):
                 gaps.append(f"{name} has no value in FY{fiscal_year}: "
                             "its formula divides by zero or reads a figure with no value")
-        years.append(ProjectedYear(fiscal_year, values))
+        years.append(ProjectedYear(fiscal_year, {**values, **_derived_figures(values, before)}))
         before = values
     return tuple(years), gaps
+
+
+def _derived_figures(values: Mapping[str, float], before: Mapping[str, float]) -> dict[str, float | None]:
+    margins = {margin: _ratio(values.get(name), values.get("revenue")) for margin, name in MARGINS.items()}
+    growth = {rate: _ratio(values.get(name), before.get(name)) for rate, name in GROWTH_RATES.items()}
+    return {
+        **{name: None if ratio is None else ratio * 100.0 for name, ratio in margins.items()},
+        **{name: None if ratio is None else (ratio - 1) * 100.0 for name, ratio in growth.items()},
+        "eps": _ratio(values.get("net_income"), values.get("diluted_shares")),
+    }
+
+
+def _ratio(figure: float | None, divisor: float | None) -> float | None:
+    return None if figure is None or divisor is None or divisor == 0 else figure / divisor
+
+
+def _share_price(last_year: Mapping[str, float | None]) -> float | None:
+    eps = last_year["eps"]
+    return eps * last_year["exit_multiple"] if eps is not None and eps > 0 else None
+
+
+def _yearly_return_pct(received: float, price: float) -> float:
+    return ((received / price) ** (1 / PROJECTED_YEARS) - 1) * 100.0
 
 
 def _reads_only_known_figures(formula: Formula, values: Mapping[str, float], before: Mapping[str, float]) -> bool:
