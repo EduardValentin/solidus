@@ -1398,7 +1398,7 @@
     "/api/companies/{ticker}/layout": {
       "get": {
         "summary": "Shows a company's page: its layout template and every panel on it, in place.",
-        "description": "Shows a company's page: its layout template and every panel on it, in place.\nUse it to find panel ids or see what a page holds. Returns template, grid, panels (broken ones say why), hidden panels and how many more follow.",
+        "description": "Shows a company's page: its layout template and every panel on it, in place.\nUse it to find panel ids or see what a page holds. Returns template, grid, panels in order with their level and sizes (broken ones say why), hidden panels and how many more follow.",
         "operationId": "company_layout_api_companies__ticker__layout_get",
         "parameters": [
           {
@@ -1459,12 +1459,62 @@
             }
           }
         }
+      },
+      "put": {
+        "summary": "Stores how one company's page is arranged: the level of detail of its panels.",
+        "description": "Stores how one company's page is arranged: the level of detail of its panels.\nUse it to keep the level chosen for a panel. Panels not named stay as they are. Returns the layout, or every reason for refusing.",
+        "operationId": "arrange_layout_api_companies__ticker__layout_put",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The company's ticker, such as NKE.",
+              "title": "Ticker"
+            },
+            "description": "The company's ticker, such as NKE."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_arrange_layout_api_companies__ticker__layout_put"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayoutAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/companies/{ticker}/panels/{id}/data": {
       "get": {
         "summary": "Computes one panel's data for a company from stored figures.",
-        "description": "Computes one panel's data for a company from stored figures.\nUse it to read what a panel shows. Returns periods, series with points (missing ones say why), a built table, and why nothing is available.",
+        "description": "Computes one panel's data for a company from stored figures.\nUse it to read what a panel shows. Returns periods, series with points (missing ones say why), the headline with its change over a year, a breakdown's members, a built table, and why nothing is available.",
         "operationId": "panel_data_api_companies__ticker__panels__id__data_get",
         "parameters": [
           {
@@ -1563,7 +1613,7 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "The panel: key, type (line, bar, bar_line, table, figure, assumption_actual or built_table), title, optional position (x, y, w, h), and series, each with a key and a figure (source, name) or a formula with inputs, label and unit. A built_table takes table and argument instead of series.",
+                "description": "The panel: key, type (line, bar, bar_line, table, figure, assumption_actual or built_table), title, optional level (glance, trend or all_data), and series, each with a key and a figure (source, name) or a formula with inputs, label and unit. A built_table takes table and argument instead of series.",
                 "title": "Panel"
               }
             }
@@ -1629,7 +1679,7 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "The panel: key, type (line, bar, bar_line, table, figure, assumption_actual or built_table), title, optional position (x, y, w, h), and series, each with a key and a figure (source, name) or a formula with inputs, label and unit. A built_table takes table and argument instead of series.",
+                "description": "The panel: key, type (line, bar, bar_line, table, figure, assumption_actual or built_table), title, optional level (glance, trend or all_data), and series, each with a key and a figure (source, name) or a formula with inputs, label and unit. A built_table takes table and argument instead of series.",
                 "title": "Panel"
               }
             }
@@ -3238,6 +3288,24 @@
         ],
         "title": "Address"
       },
+      "Body_arrange_layout_api_companies__ticker__layout_put": {
+        "properties": {
+          "panels": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Panels",
+            "description": "The panels to change, each with panel_id (from company_layout) and level (glance, trend or all_data)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "panels"
+        ],
+        "title": "Body_arrange_layout_api_companies__ticker__layout_put"
+      },
       "BreakdownProposal": {
         "properties": {
           "name": {
@@ -3318,8 +3386,17 @@
           "title": {
             "title": "Title"
           },
-          "position": {
-            "$ref": "#/components/schemas/Position"
+          "level": {
+            "type": "string",
+            "enum": [
+              "glance",
+              "trend",
+              "all_data"
+            ],
+            "title": "Level"
+          },
+          "sizes": {
+            "$ref": "#/components/schemas/LevelSizes"
           },
           "series": {
             "title": "Series"
@@ -3344,7 +3421,8 @@
           "key",
           "type",
           "title",
-          "position",
+          "level",
+          "sizes",
           "series",
           "origin",
           "hidden",
@@ -4351,19 +4429,11 @@
           "columns": {
             "type": "integer",
             "title": "Columns"
-          },
-          "limits": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/SizeLimits"
-            },
-            "type": "object",
-            "title": "Limits"
           }
         },
         "type": "object",
         "required": [
-          "columns",
-          "limits"
+          "columns"
         ],
         "title": "Grid"
       },
@@ -4379,6 +4449,92 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "Headline": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "previous_period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Period"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous"
+          },
+          "change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Pct"
+          },
+          "history": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "History"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "unit",
+          "period",
+          "value",
+          "previous_period",
+          "previous",
+          "change_pct",
+          "history"
+        ],
+        "title": "Headline"
       },
       "HiddenPanel": {
         "properties": {
@@ -4811,6 +4967,26 @@
         ],
         "title": "LayoutAnswer"
       },
+      "LevelSizes": {
+        "properties": {
+          "glance": {
+            "$ref": "#/components/schemas/Size"
+          },
+          "trend": {
+            "$ref": "#/components/schemas/Size"
+          },
+          "all_data": {
+            "$ref": "#/components/schemas/Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "glance",
+          "trend",
+          "all_data"
+        ],
+        "title": "LevelSizes"
+      },
       "LineItemGap": {
         "properties": {
           "line_item": {
@@ -5171,6 +5347,36 @@
         ],
         "title": "MappingProposal"
       },
+      "Member": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "growth_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Growth Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "text",
+          "growth_pct"
+        ],
+        "title": "Member"
+      },
       "ModelUsageAnswer": {
         "properties": {
           "model": {
@@ -5354,8 +5560,17 @@
             "type": "string",
             "title": "Title"
           },
-          "position": {
-            "$ref": "#/components/schemas/Position"
+          "level": {
+            "type": "string",
+            "enum": [
+              "glance",
+              "trend",
+              "all_data"
+            ],
+            "title": "Level"
+          },
+          "sizes": {
+            "$ref": "#/components/schemas/LevelSizes"
           },
           "series": {
             "items": {
@@ -5409,7 +5624,8 @@
           "key",
           "type",
           "title",
-          "position",
+          "level",
+          "sizes",
           "series",
           "stacked",
           "table",
@@ -5462,6 +5678,30 @@
             "type": "array",
             "title": "Series"
           },
+          "headline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Headline"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "members": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Member"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Members"
+          },
           "table": {
             "anyOf": [
               {
@@ -5495,6 +5735,8 @@
           "periods",
           "more_periods",
           "series",
+          "headline",
+          "members",
           "table",
           "unavailable"
         ],
@@ -5658,34 +5900,6 @@
           "text"
         ],
         "title": "Point"
-      },
-      "Position": {
-        "properties": {
-          "x": {
-            "type": "integer",
-            "title": "X"
-          },
-          "y": {
-            "type": "integer",
-            "title": "Y"
-          },
-          "w": {
-            "type": "integer",
-            "title": "W"
-          },
-          "h": {
-            "type": "integer",
-            "title": "H"
-          }
-        },
-        "type": "object",
-        "required": [
-          "x",
-          "y",
-          "w",
-          "h"
-        ],
-        "title": "Position"
       },
       "ProjectionAnswer": {
         "properties": {
@@ -7054,22 +7268,6 @@
           "h"
         ],
         "title": "Size"
-      },
-      "SizeLimits": {
-        "properties": {
-          "smallest": {
-            "$ref": "#/components/schemas/Size"
-          },
-          "largest": {
-            "$ref": "#/components/schemas/Size"
-          }
-        },
-        "type": "object",
-        "required": [
-          "smallest",
-          "largest"
-        ],
-        "title": "SizeLimits"
       },
       "Source": {
         "properties": {

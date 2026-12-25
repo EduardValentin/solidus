@@ -2,12 +2,18 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
+from solidus.panels.ports.facade import Level
 
-class Position(BaseModel):
-    x: int
-    y: int
+
+class Size(BaseModel):
     w: int
     h: int
+
+
+class LevelSizes(BaseModel):
+    glance: Size
+    trend: Size
+    all_data: Size
 
 
 class FigureRef(BaseModel):
@@ -33,7 +39,8 @@ class PanelAnswer(BaseModel):
     key: str
     type: str
     title: str
-    position: Position
+    level: Level
+    sizes: LevelSizes
     series: list[SeriesDescription]
     stacked: bool
     table: str | None
@@ -52,7 +59,8 @@ class BrokenPanelAnswer(BaseModel):
     key: str
     type: Any
     title: Any
-    position: Position
+    level: Level
+    sizes: LevelSizes
     series: Any
     origin: str
     hidden: bool
@@ -65,19 +73,8 @@ class Template(BaseModel):
     is_default: bool
 
 
-class Size(BaseModel):
-    w: int
-    h: int
-
-
-class SizeLimits(BaseModel):
-    smallest: Size
-    largest: Size
-
-
 class Grid(BaseModel):
     columns: int
-    limits: dict[str, SizeLimits]
 
 
 class HiddenPanel(BaseModel):
@@ -138,6 +135,23 @@ class Table(BaseModel):
     notes: list[str]
 
 
+class Headline(BaseModel):
+    label: str
+    unit: str | None
+    period: str
+    value: float
+    previous_period: str | None
+    previous: float | None
+    change_pct: float | None
+    history: list[float | None]
+
+
+class Member(BaseModel):
+    label: str
+    text: str
+    growth_pct: float | None
+
+
 class PanelDataAnswer(BaseModel):
     panel_id: int
     company: str
@@ -148,6 +162,8 @@ class PanelDataAnswer(BaseModel):
     periods: list[Period]
     more_periods: int
     series: list[SeriesData]
+    headline: Headline | None
+    members: list[Member] | None
     table: Table | None
     unavailable: str | None
 

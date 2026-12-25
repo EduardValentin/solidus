@@ -7,8 +7,8 @@ from psycopg.types.json import Jsonb
 
 from solidus.panels.ports.facade import (
     description_fields,
-    GridPosition,
     LayoutTemplate,
+    Level,
     PanelDescription,
     PanelNotFound,
     PanelOverride,
@@ -24,14 +24,40 @@ PANELS_OF_TEMPLATE = "SELECT * FROM panel WHERE template_id = %s ORDER BY id"
 PANELS_OF_COMPANY = "SELECT * FROM panel WHERE company = %s ORDER BY id"
 PANEL_BY_ID = "SELECT * FROM panel WHERE id = %s"
 OVERRIDES_OF_COMPANY = "SELECT * FROM panel_override WHERE company = %s ORDER BY panel_id"
-INSERT_PANEL = ("INSERT INTO panel (template_id, company, key, type, title, x, y, w, h, description) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)")
-REPLACE_ON_CONFLICT = (" DO UPDATE SET type = EXCLUDED.type, title = EXCLUDED.title, x = EXCLUDED.x, y = EXCLUDED.y, "
-                       "w = EXCLUDED.w, h = EXCLUDED.h, description = EXCLUDED.description RETURNING *")
-SAVE_COMPANY_PANEL = f"{INSERT_PANEL} ON CONFLICT (company, key){REPLACE_ON_CONFLICT}"
-SAVE_TEMPLATE_PANEL = f"{INSERT_PANEL} ON CONFLICT (template_id, key){REPLACE_ON_CONFLICT}"
-REPLACE_PANEL = ("UPDATE panel SET type = %s, title = %s, x = %s, y = %s, w = %s, h = %s, description = %s "
-                 "WHERE id = %s RETURNING *")
+HIGHEST_PLACE_ON_THE_PAGE = """
+    SELECT max(place) FROM (
+        SELECT place FROM panel WHERE company = %(company)s
+        UNION ALL
+        SELECT place FROM panel_override WHERE company = %(company)s
+        UNION ALL
+        SELECT place FROM panel WHERE template_id = COALESCE(
+            (SELECT template_id FROM company_layout WHERE company = %(company)s),
+            (SELECT id FROM layout_template WHERE is_default))
+    ) AS page"""
+SAVE_COMPANY_PANEL = f"""
+    INSERT INTO panel (company, key, type, title, description, place, level)
+    VALUES (%(company)s, %(key)s, %(type)s, %(title)s, %(description)s,
+            COALESCE(({HIGHEST_PLACE_ON_THE_PAGE}), 0) + 1,
+            COALESCE(%(level)s::text, (SELECT level FROM panel WHERE company = %(company)s AND key = %(key)s)))
+    ON CONFLICT (company, key) DO UPDATE SET type = EXCLUDED.type, title = EXCLUDED.title,
+        description = EXCLUDED.description, level = EXCLUDED.level
+    RETURNING *"""
+SAVE_TEMPLATE_PANEL = """
+    INSERT INTO panel (template_id, key, type, title, description, place, level)
+    VALUES (%(template_id)s, %(key)s, %(type)s, %(title)s, %(description)s, %(place)s,
+            COALESCE(%(level)s::text, (SELECT level FROM panel WHERE template_id = %(template_id)s AND key = %(key)s)))
+    ON CONFLICT (template_id, key) DO UPDATE SET type = EXCLUDED.type, title = EXCLUDED.title,
+        description = EXCLUDED.description, place = EXCLUDED.place, level = EXCLUDED.level
+    RETURNING *"""
+REPLACE_PANEL = """
+    UPDATE panel SET type = %(type)s, title = %(title)s, description = %(description)s,
+        level = COALESCE(%(level)s::text, level)
+    WHERE id = %(id)s RETURNING *"""
+SET_LEVEL = "UPDATE panel SET level = %s WHERE id = %s AND company IS NOT NULL RETURNING id"
+SAVE_OVERRIDE = """
+    INSERT INTO panel_override (company, panel_id, place, level, title, hidden) VALUES (%s, %s, %s, %s, %s, %s)
+    ON CONFLICT (company, panel_id) DO UPDATE SET place = EXCLUDED.place, level = EXCLUDED.level,
+        title = EXCLUDED.title, hidden = EXCLUDED.hidden"""
 DELETE_PANEL = "DELETE FROM panel WHERE id = %s"
 SEEDED_KEYS = "SELECT key FROM seeded_panel"
 MARK_SEEDED = "INSERT INTO seeded_panel (key) VALUES (%s) ON CONFLICT DO NOTHING"
@@ -45,19 +71,18 @@ def _panel(row: dict | None) -> StoredPanel | None:
     if row is None:
         return None
     description = {"type": row["type"], "title": row["title"], **row["description"]}
-    position = GridPosition(row["x"], row["y"], row["w"], row["h"])
-    return StoredPanel(row["id"], row["template_id"], row["company"], row["key"], position, description)
+    return StoredPanel(row["id"], row["template_id"], row["company"], row["key"], row["place"], row["level"],
+                       description)
 
 
 def _override(row: dict) -> PanelOverride:
-    position = None if row["x"] is None else GridPosition(row["x"], row["y"], row["w"], row["h"])
-    return PanelOverride(row["company"], row["panel_id"], position, row["title"], row["hidden"])
+    return PanelOverride(row["company"], row["panel_id"], row["place"], row["level"], row["title"], row["hidden"])
 
 
-def _columns(panel: PanelDescription) -> tuple:
+def _columns(panel: PanelDescription) -> dict:
     description = description_fields(panel)
-    at = panel.position
-    return description.pop("type"), description.pop("title"), at.x, at.y, at.w, at.h, Jsonb(description)
+    return {"key": panel.key, "type": description.pop("type"), "title": description.pop("title"),
+            "level": panel.level, "description": Jsonb(description)}
 
 
 class PostgresPanelStore:
@@ -73,7 +98,7 @@ class PostgresPanelStore:
         finally:
             self._connections.give_back(connection)
 
-    def _one(self, query: str, parameters: tuple = ()) -> dict | None:
+    def _one(self, query: str, parameters: tuple | dict = ()) -> dict | None:
         with self._cursor() as cursor:
             return cursor.execute(query, parameters).fetchone()
 
@@ -107,16 +132,25 @@ class PostgresPanelStore:
         return [_override(row) for row in self._all(OVERRIDES_OF_COMPANY, (company,))]
 
     def save_company_panel(self, company: str, panel: PanelDescription) -> StoredPanel:
-        return _panel(self._one(SAVE_COMPANY_PANEL, (None, company, panel.key, *_columns(panel))))
+        return _panel(self._one(SAVE_COMPANY_PANEL, {"company": company} | _columns(panel)))
 
-    def save_template_panel(self, template_id: int, panel: PanelDescription) -> StoredPanel:
-        return _panel(self._one(SAVE_TEMPLATE_PANEL, (template_id, None, panel.key, *_columns(panel))))
+    def save_template_panel(self, template_id: int, panel: PanelDescription, place: int) -> StoredPanel:
+        parameters = {"template_id": template_id, "place": place} | _columns(panel)
+        return _panel(self._one(SAVE_TEMPLATE_PANEL, parameters))
 
     def replace_panel(self, panel_id: int, panel: PanelDescription) -> StoredPanel:
-        replaced = _panel(self._one(REPLACE_PANEL, (*_columns(panel), panel_id)))
+        replaced = _panel(self._one(REPLACE_PANEL, {"id": panel_id} | _columns(panel)))
         if replaced is None:
             raise PanelNotFound(f"no panel {panel_id}")
         return replaced
+
+    def set_level(self, panel_id: int, level: Level) -> None:
+        if self._one(SET_LEVEL, (level, panel_id)) is None:
+            raise PanelNotFound(f"no company panel {panel_id}")
+
+    def save_override(self, override: PanelOverride) -> None:
+        self._run(SAVE_OVERRIDE, (override.company, override.panel_id, override.place, override.level,
+                                  override.title, override.hidden))
 
     def delete_panel(self, panel_id: int) -> None:
         self._run(DELETE_PANEL, (panel_id,))

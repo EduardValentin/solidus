@@ -1,8 +1,9 @@
+from dataclasses import replace
+
 import pytest
 
 from solidus.panels.ports.facade import (
     FigureName,
-    GridPosition,
     PanelDescription,
     PanelNotFound,
     PanelOverride,
@@ -12,12 +13,11 @@ from solidus.panels.ports.facade import (
 
 ALFA = "ALFA"
 BRAV = "BRAV"
-PLACE = GridPosition(0, 0, 6, 4)
 
 
-def panel(key="sales", title="Sales", position=PLACE):
+def panel(key="sales", title="Sales", level="trend"):
     series = SeriesSpec("revenue", figure=FigureName("line_item", "revenue"), transform="yoy_growth")
-    return PanelDescription(key, "line", title, position, (series,))
+    return PanelDescription(key, "line", title, level, (series,))
 
 
 def test_the_standard_template_is_the_default(store):
@@ -41,7 +41,7 @@ def test_a_company_follows_the_default_template_until_told_otherwise(store):
 def test_a_saved_panel_is_read_back_with_its_description(store):
     saved = store.save_company_panel(ALFA, panel())
 
-    assert (saved.company, saved.template_id, saved.key, saved.position) == (ALFA, None, "sales", PLACE)
+    assert (saved.company, saved.template_id, saved.key) == (ALFA, None, "sales")
     assert saved.description == {
         "type": "line",
         "title": "Sales",
@@ -54,24 +54,23 @@ def test_a_saved_panel_is_read_back_with_its_description(store):
 
 def test_saving_a_company_panel_again_replaces_it(store):
     first = store.save_company_panel(ALFA, panel())
-    moved = GridPosition(6, 2, 3, 3)
 
-    again = store.save_company_panel(ALFA, panel(title="Net sales", position=moved))
+    again = store.save_company_panel(ALFA, panel(title="Net sales"))
     other_company = store.save_company_panel(BRAV, panel())
 
     assert again.id == first.id != other_company.id
-    assert (again.description["title"], again.position) == ("Net sales", moved)
+    assert again.description["title"] == "Net sales"
     assert store.panels_of_company(ALFA) == [again]
 
 
 def test_saving_a_template_panel_again_replaces_it(store):
     template = store.add_template("Other")
 
-    first = store.save_template_panel(template.id, panel())
-    again = store.save_template_panel(template.id, panel(title="Net sales"))
+    first = store.save_template_panel(template.id, panel(), 1)
+    again = store.save_template_panel(template.id, panel(title="Net sales"), 2)
 
     assert again.id == first.id
-    assert (again.company, again.template_id) == (None, template.id)
+    assert (again.company, again.template_id, again.place) == (None, template.id, 2)
     assert store.panels_of_template(template.id) == [again]
 
 
@@ -95,15 +94,15 @@ def test_a_panel_belongs_to_a_template_or_a_company(store):
 
     for template_id, company in ((None, None), (template.id, ALFA)):
         with pytest.raises(ValueError):
-            store.put(StoredPanel(900, template_id, company, "sales", PLACE, {"type": "line", "title": "Sales"}))
+            store.put(StoredPanel(900, template_id, company, "sales", 1, "trend", {"type": "line", "title": "Sales"}))
 
     assert store.panels_of_company(ALFA) == []
 
 
 def test_removing_a_template_removes_its_panels(store):
     template = store.add_template("Other")
-    saved = store.save_template_panel(template.id, panel())
-    store.override(PanelOverride(ALFA, saved.id, None, None, True))
+    saved = store.save_template_panel(template.id, panel(), 1)
+    store.save_override(PanelOverride(ALFA, saved.id, None, None, None, True))
 
     store.remove_template(template.id)
 
@@ -115,7 +114,7 @@ def test_removing_a_template_removes_its_panels(store):
 def test_deleting_a_panel_removes_its_overrides_and_can_be_repeated(store):
     kept = store.save_company_panel(ALFA, panel("kept"))
     gone = store.save_company_panel(ALFA, panel("gone"))
-    store.override(PanelOverride(ALFA, gone.id, None, "Renamed", False))
+    store.save_override(PanelOverride(ALFA, gone.id, None, None, "Renamed", False))
 
     store.delete_panel(gone.id)
     store.delete_panel(gone.id)
@@ -124,16 +123,94 @@ def test_deleting_a_panel_removes_its_overrides_and_can_be_repeated(store):
     assert store.overrides(ALFA) == []
 
 
-def test_overrides_are_read_for_one_company(store):
-    saved = store.save_template_panel(store.default_template().id, panel())
-    moved = PanelOverride(ALFA, saved.id, GridPosition(1, 2, 3, 4), None, False)
-    hidden = PanelOverride(BRAV, saved.id, None, "Renamed", True)
+def test_a_panel_keeps_its_place_and_level(store):
+    template = store.default_template()
 
-    store.override(moved)
-    store.override(hidden)
+    shared = store.save_template_panel(template.id, panel(level="glance"), 7)
+    own = store.save_company_panel(ALFA, panel(level="all_data"))
 
-    assert store.overrides(ALFA) == [moved]
+    assert (shared.place, shared.level) == (7, "glance")
+    assert store.panel(shared.id) == shared
+    assert own.level == "all_data"
+    assert store.panel(own.id) == own
+
+
+def test_a_new_company_panel_stands_last(store):
+    other = store.add_template("Other")
+    store.save_template_panel(other.id, panel(), 40)
+    assert store.save_company_panel(ALFA, panel("alone")).place == 1
+
+    shared = store.save_template_panel(store.default_template().id, panel(), 5)
+    after_the_template = store.save_company_panel(ALFA, panel("second"))
+    after_its_own = store.save_company_panel(ALFA, panel("third"))
+    store.save_override(PanelOverride(ALFA, shared.id, 12, None, None, False))
+    after_the_override = store.save_company_panel(ALFA, panel("fourth"))
+    store.follow(BRAV, other.id)
+
+    assert (after_the_template.place, after_its_own.place, after_the_override.place) == (6, 7, 13)
+    assert store.save_company_panel(BRAV, panel()).place == 41
+
+
+def test_saving_again_keeps_the_place_and_the_level(store):
+    own = store.save_company_panel(ALFA, panel(level="glance"))
+    store.save_company_panel(ALFA, panel("later"))
+    shared = store.save_template_panel(store.default_template().id, panel(level="all_data"), 3)
+
+    again = store.save_company_panel(ALFA, panel(title="Net sales", level=None))
+    replaced = store.replace_panel(own.id, panel(title="Turnover", level=None))
+    shared_again = store.save_template_panel(store.default_template().id, panel(level=None), 3)
+
+    assert (again.place, again.level) == (replaced.place, replaced.level) == (own.place, "glance")
+    assert shared_again == shared
+    assert store.save_company_panel(ALFA, panel(level="trend")).level == "trend"
+    assert store.replace_panel(own.id, panel(level="all_data")).level == "all_data"
+
+
+def test_a_company_panels_level_is_set_alone(store):
+    own = store.save_company_panel(ALFA, panel(level="trend"))
+    theirs = store.save_company_panel(BRAV, panel(level="trend"))
+
+    store.set_level(own.id, "all_data")
+
+    assert store.panel(own.id) == replace(own, level="all_data")
+    assert store.panel(theirs.id) == theirs
+
+
+def test_the_level_of_a_template_panel_is_not_set_for_one_company(store):
+    shared = store.save_template_panel(store.default_template().id, panel(), 1)
+
+    for panel_id in (shared.id, 4242):
+        with pytest.raises(PanelNotFound, match=f"no company panel {panel_id}"):
+            store.set_level(panel_id, "glance")
+
+    assert store.panel(shared.id) == shared
+
+
+def test_saving_an_override_again_replaces_it(store):
+    saved = store.save_template_panel(store.default_template().id, panel(), 1)
+    first = PanelOverride(ALFA, saved.id, 4, "glance", "Renamed", True)
+    second = PanelOverride(ALFA, saved.id, None, "all_data", None, False)
+
+    store.save_override(first)
+    assert store.overrides(ALFA) == [first]
+    store.save_override(second)
+    store.save_override(second)
+
+    assert store.overrides(ALFA) == [second]
+
+
+def test_an_override_of_one_company_leaves_another_alone(store):
+    saved = store.save_template_panel(store.default_template().id, panel(), 1)
+    enlarged = PanelOverride(ALFA, saved.id, None, "all_data", None, False)
+    hidden = PanelOverride(BRAV, saved.id, None, None, "Renamed", True)
+
+    store.save_override(enlarged)
+    assert store.overrides(BRAV) == []
+    store.save_override(hidden)
+
+    assert store.overrides(ALFA) == [enlarged]
     assert store.overrides(BRAV) == [hidden]
+    assert store.panel(saved.id) == saved
 
 
 def test_a_seeded_key_is_remembered(store):

@@ -55,7 +55,7 @@ TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statemen
          "set_favourite", "add_peer", "remove_peer", "job", "list_figures", "resolve_figure",
          "explain_figure", "list_explanations",
          "company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel",
-         "save_section", "save_judgment", "confirm_judgment", "read_research", "read_research_item",
+         "arrange_layout", "save_section", "save_judgment", "confirm_judgment", "read_research", "read_research_item",
          "list_documents", "search_documents", "read_document",
          "save_projection_tree", "set_projection_values", "settle_projection", "read_projection",
          "read_projection_tracking", "list_projections",
@@ -93,7 +93,7 @@ async def call(server, name, arguments):
 @pytest.mark.anyio
 async def test_the_server_offers_fifty_four_tools(mini_context):
     names = await tool_names(tool_server(operations_with(collection=ContextOperations(mini_context))))
-    assert names == TOOLS and len(names) == 54
+    assert names == TOOLS and len(names) == 55
 
 
 @pytest.mark.anyio

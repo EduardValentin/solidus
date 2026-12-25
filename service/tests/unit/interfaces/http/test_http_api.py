@@ -84,6 +84,7 @@ ROUTES = {
     ("get", "/api/companies/{ticker}/figures/explain"),
     ("get", "/api/explanations"),
     ("get", "/api/companies/{ticker}/layout"),
+    ("put", "/api/companies/{ticker}/layout"),
     ("get", "/api/companies/{ticker}/panels/{id}/data"),
     ("post", "/api/companies/{ticker}/panels"),
     ("put", "/api/companies/{ticker}/panels/{id}"),
@@ -429,7 +430,7 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
                 for operation in operations.values() if "requestBody" in operation]
     schemas = [request["content"]["application/json"]["schema"] for request in requests]
     bodies = [schema["$ref"].rsplit("/", 1)[1] for schema in schemas if "$ref" in schema]
-    assert len(bodies) == 17
+    assert len(bodies) == 18
     plain_objects = [schema for schema in schemas if "$ref" not in schema]
     assert len(plain_objects) == 2 and all(schema["description"].strip() for schema in plain_objects)
     for body in bodies:

@@ -1,15 +1,24 @@
 import pytest
 
 from fakes import InMemoryPanelStore
-from solidus.panels.ports.facade import FigureName, GridPosition, PanelDescription, PanelOverride, SeriesSpec, StoredPanel
-from solidus.panels.usecases.grid import below, settled
+from solidus.panels.ports.facade import FigureName, PanelDescription, PanelOverride, SeriesSpec, StoredPanel
 from solidus.panels.usecases.layouts import laid_out
-from solidus.panels.usecases.standard_panels import seed_standard_panels
+from solidus.panels.usecases.panel_rules import sizes_of
+from solidus.panels.usecases.standard_panels import seed_standard_panels, STANDARD_PANELS
 
 
-def revenue(key: str, position: GridPosition) -> PanelDescription:
+def revenue(key: str) -> PanelDescription:
     series = (SeriesSpec("revenue", figure=FigureName("line_item", "revenue")),)
-    return PanelDescription(key, "line", key.title(), position, series)
+    return PanelDescription(key, "line", key.title(), "trend", series)
+
+
+def segments(*, stacked: bool) -> PanelDescription:
+    series = (SeriesSpec("segments", figure=FigureName("breakdown", "segments/*")),)
+    return PanelDescription("segments", "bar", "Segments", "trend", series, stacked)
+
+
+def widths_and_heights(sizes: dict) -> list[tuple[int, int]]:
+    return [(sizes[level]["w"], sizes[level]["h"]) for level in ("glance", "trend", "all_data")]
 
 
 def keys(panels) -> list[str]:
@@ -27,18 +36,18 @@ def test_a_company_starts_with_the_default_layout(store):
     page = laid_out(store, "ALFA")
 
     assert page.template == store.default_template()
-    assert keys(page.panels) == ["tile_revenue", "revenue_and_margins", "returns", "cash_spent", "per_share",
-                                 "income_statement"] == added
+    assert keys(page.panels) == [each["key"] for each in STANDARD_PANELS] == added
     assert {(each["origin"], each["hidden"], each["broken"]) for each in page.panels} == {("template", False, None)}
     assert page.hidden == ()
 
 
 def test_a_returned_panel_holds_its_whole_description(store):
-    stored = store.save_company_panel("ALFA", revenue("sales", GridPosition(0, 0, 6, 4)))
+    stored = store.save_company_panel("ALFA", revenue("sales"))
 
     assert laid_out(store, "ALFA").panels == ({
         "id": stored.id, "key": "sales", "type": "line", "title": "Sales",
-        "position": {"x": 0, "y": 0, "w": 6, "h": 4},
+        "level": "trend",
+        "sizes": {"glance": {"w": 3, "h": 32}, "trend": {"w": 6, "h": 50}, "all_data": {"w": 12, "h": 68}},
         "series": ({"key": "revenue", "label": None, "figure": {"source": "line_item", "name": "revenue"},
                     "formula": None, "inputs": {}, "unit": None, "transform": None, "period_type": None,
                     "axis": None, "role": None},),
@@ -49,8 +58,8 @@ def test_a_returned_panel_holds_its_whole_description(store):
 
 def test_a_company_follows_its_own_template(store):
     other = store.add_template("Other")
-    store.save_template_panel(store.default_template().id, revenue("standard", GridPosition(0, 0, 6, 4)))
-    store.save_template_panel(other.id, revenue("other", GridPosition(0, 0, 6, 4)))
+    store.save_template_panel(store.default_template().id, revenue("standard"), 1)
+    store.save_template_panel(other.id, revenue("other"), 1)
     store.follow("ALFA", other.id)
 
     assert keys(laid_out(store, "ALFA").panels) == ["other"]
@@ -58,8 +67,8 @@ def test_a_company_follows_its_own_template(store):
 
 
 def test_hiding_a_default_panel_affects_one_company(store):
-    panel = store.save_template_panel(store.default_template().id, revenue("sales", GridPosition(0, 0, 6, 4)))
-    store.override(PanelOverride("ALFA", panel.id, None, "Renamed", True))
+    panel = store.save_template_panel(store.default_template().id, revenue("sales"), 1)
+    store.save_override(PanelOverride("ALFA", panel.id, None, None, "Renamed", True))
 
     assert laid_out(store, "ALFA").panels == ()
     assert laid_out(store, "ALFA").hidden == ({"id": panel.id, "key": "sales", "title": "Renamed"},)
@@ -67,19 +76,20 @@ def test_hiding_a_default_panel_affects_one_company(store):
     assert laid_out(store, "BRAV").hidden == ()
 
 
-def test_an_override_moves_and_renames_a_template_panel(store):
-    panel = store.save_template_panel(store.default_template().id, revenue("sales", GridPosition(0, 0, 6, 4)))
-    store.override(PanelOverride("ALFA", panel.id, GridPosition(6, 0, 6, 4), "Renamed", False))
+def test_an_override_gives_a_level_and_a_title(store):
+    panel = store.save_template_panel(store.default_template().id, revenue("sales"), 1)
+    store.save_override(PanelOverride("ALFA", panel.id, None, "all_data", "Renamed", False))
 
-    [shown] = laid_out(store, "ALFA").panels
+    [shown], [elsewhere] = laid_out(store, "ALFA").panels, laid_out(store, "BRAV").panels
 
-    assert (shown["position"], shown["title"]) == ({"x": 6, "y": 0, "w": 6, "h": 4}, "Renamed")
+    assert (shown["level"], shown["title"]) == ("all_data", "Renamed")
+    assert (elsewhere["level"], elsewhere["title"]) == ("trend", "Sales")
 
 
 def test_one_broken_panel_does_not_fail_the_layout(store):
-    store.put(StoredPanel(90, store.default_template().id, None, "pie", GridPosition(0, 0, 6, 4),
+    store.put(StoredPanel(90, store.default_template().id, None, "pie", 1, "trend",
                           {"type": "pie", "title": "Pie"}))
-    store.save_company_panel("ALFA", revenue("sales", GridPosition(6, 0, 6, 4)))
+    store.save_company_panel("ALFA", revenue("sales"))
 
     broken, sound = laid_out(store, "ALFA").panels
 
@@ -88,24 +98,79 @@ def test_one_broken_panel_does_not_fail_the_layout(store):
     assert sound["broken"] is None
 
 
-def test_overlapping_panels_are_settled(store):
+def test_the_template_comes_first_then_the_companys_own(store):
     standard = store.default_template().id
-    store.save_company_panel("ALFA", revenue("own", GridPosition(0, 1, 6, 4)))
-    store.save_template_panel(standard, revenue("first", GridPosition(0, 0, 6, 4)))
-    store.save_template_panel(standard, revenue("beside", GridPosition(6, 0, 6, 4)))
+    first = store.save_company_panel("ALFA", revenue("own"))
+    store.save_template_panel(standard, revenue("second"), 2)
+    store.save_template_panel(standard, revenue("first"), 1)
+    store.save_company_panel("ALFA", revenue("own_later"))
 
-    page = laid_out(store, "ALFA")
-
-    assert [(each["key"], each["position"]["y"]) for each in page.panels] == [("first", 0), ("beside", 0), ("own", 4)]
-
-
-def test_a_panel_moves_down_until_it_overlaps_none_before_it():
-    placed = settled([GridPosition(0, 0, 6, 2), GridPosition(0, 4, 6, 4), GridPosition(0, 1, 6, 3),
-                      GridPosition(6, 1, 6, 3)])
-
-    assert [each.y for each in placed] == [0, 5, 2, 1]
+    assert first.place == 1
+    assert keys(laid_out(store, "ALFA").panels) == ["first", "second", "own", "own_later"]
 
 
-def test_a_panel_with_no_position_goes_below_the_rest():
-    assert below([GridPosition(6, 2, 6, 4), GridPosition(0, 0, 3, 2)], 3, 2) == GridPosition(0, 6, 3, 2)
-    assert below([], 3, 2) == GridPosition(0, 0, 3, 2)
+def test_an_arranged_page_puts_a_later_template_panel_after_the_arranged_ones(store):
+    standard = store.default_template().id
+    first, second = (store.save_template_panel(standard, revenue(key), place)
+                     for place, key in enumerate(("first", "second"), 1))
+    store.save_company_panel("ALFA", revenue("own"))
+    store.save_override(PanelOverride("ALFA", second.id, 1, None, None, False))
+    store.save_override(PanelOverride("ALFA", first.id, 9, None, None, False))
+    store.save_template_panel(standard, revenue("gained_last"), 4)
+    store.save_template_panel(standard, revenue("gained"), 2)
+
+    assert keys(laid_out(store, "ALFA").panels) == ["second", "own", "first", "gained", "gained_last"]
+    assert keys(laid_out(store, "BRAV").panels) == ["first", "second", "gained", "gained_last"]
+
+
+def test_a_level_alone_does_not_arrange_a_page(store):
+    standard = store.default_template().id
+    store.save_template_panel(standard, revenue("first"), 1)
+    second = store.save_template_panel(standard, revenue("second"), 2)
+    store.save_company_panel("ALFA", revenue("own"))
+    store.save_override(PanelOverride("ALFA", second.id, None, "all_data", None, False))
+
+    assert keys(laid_out(store, "ALFA").panels) == ["first", "second", "own"]
+
+
+def test_a_place_on_another_template_does_not_arrange_this_page(store):
+    elsewhere = store.save_template_panel(store.add_template("Other").id, revenue("elsewhere"), 1)
+    store.save_template_panel(store.default_template().id, revenue("first"), 30)
+    store.save_company_panel("ALFA", revenue("own"))
+    store.save_override(PanelOverride("ALFA", elsewhere.id, 1, None, None, False))
+
+    assert keys(laid_out(store, "ALFA").panels) == ["first", "own"]
+
+
+@pytest.mark.parametrize(("panel_type", "sizes"), [
+    ("line", [(3, 32), (6, 50), (12, 68)]),
+    ("bar", [(3, 32), (6, 50), (12, 68)]),
+    ("bar_line", [(3, 32), (6, 50), (12, 68)]),
+    ("table", [(3, 32), (6, 38), (12, 46)]),
+    ("figure", [(3, 32), (6, 50), (12, 68)]),
+    ("assumption_actual", [(3, 32), (6, 54), (12, 72)]),
+    ("built_table", [(3, 32), (12, 64), (12, 96)]),
+])
+def test_each_panel_answers_its_three_sizes(panel_type, sizes):
+    answered = sizes_of(PanelDescription("sales", panel_type, "Sales"))
+
+    assert [(answered[level].w, answered[level].h) for level in ("glance", "trend", "all_data")] == sizes
+
+
+@pytest.mark.parametrize(("stacked", "width"), [(True, 12), (False, 6)])
+def test_a_bar_with_a_member_table_is_full_width_at_trend(store, stacked, width):
+    store.save_company_panel("ALFA", segments(stacked=stacked))
+
+    [shown] = laid_out(store, "ALFA").panels
+
+    assert widths_and_heights(shown["sizes"]) == [(3, 32), (width, 50), (12, 68)]
+
+
+@pytest.mark.parametrize(("panel_type", "trend"), [("line", (6, 50)), ("pie", (6, 38))])
+def test_a_broken_panel_answers_a_level_and_sizes(store, panel_type, trend):
+    store.put(StoredPanel(90, None, "ALFA", "old", 1, "all_data", {"type": panel_type, "title": "", "series": "gone"}))
+
+    [shown] = laid_out(store, "ALFA").panels
+
+    assert shown["broken"] and shown["level"] == "all_data"
+    assert widths_and_heights(shown["sizes"])[1] == trend

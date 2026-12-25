@@ -4,8 +4,9 @@ from psycopg.types.json import Jsonb
 
 from port_contracts.panel_store import *  # noqa: F401,F403
 from postgres.conftest import OneConnection
-from solidus.panels.ports.facade import LayoutTemplate, PanelOverride, StoredPanel
+from solidus.panels.ports.facade import LayoutTemplate, StoredPanel
 from solidus.panels.usecases.facade import seed_standard_panels
+from solidus.panels.usecases.standard_panels import STANDARD_PANELS
 from solidus.storage.postgres.panel_store import PostgresPanelStore
 
 pytestmark = pytest.mark.postgres
@@ -27,23 +28,14 @@ class SeededPanelStore(PostgresPanelStore):
         self._connection.execute("INSERT INTO company_layout (company, template_id) VALUES (%s, %s)",
                                  (company, template_id))
 
-    def override(self, override: PanelOverride) -> None:
-        at = override.position
-        self._connection.execute(
-            "INSERT INTO panel_override (company, panel_id, x, y, w, h, title, hidden) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-            (override.company, override.panel_id, *((at.x, at.y, at.w, at.h) if at else (None,) * 4),
-             override.title, override.hidden))
-
     def put(self, panel: StoredPanel) -> None:
-        at = panel.position
         try:
             with self._connection.transaction():
                 self._connection.execute(
-                    "INSERT INTO panel (template_id, company, key, type, title, x, y, w, h, description) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    "INSERT INTO panel (template_id, company, key, type, title, place, level, description) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
                     (panel.template_id, panel.company, panel.key, panel.description["type"],
-                     panel.description["title"], at.x, at.y, at.w, at.h, Jsonb({})))
+                     panel.description["title"], panel.place, panel.level, Jsonb({})))
         except psycopg.errors.CheckViolation as error:
             raise ValueError(str(error)) from error
 
@@ -63,4 +55,5 @@ def test_seeding_twice_adds_nothing(store):
 
     assert seed_standard_panels(store) == []
     assert store.panels_of_template(standard) == seeded
-    assert set(first) <= {panel.key for panel in seeded}
+    standard_keys = [each["key"] for each in STANDARD_PANELS]
+    assert first == [panel.key for panel in seeded] == standard_keys

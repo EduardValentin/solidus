@@ -5,13 +5,14 @@ from pydantic import Field
 
 from solidus.interfaces.mcp.answers import answer, Result
 from solidus.interfaces.mcp.registration import tool_registration
-from solidus.interfaces.mcp.run_scope import READS, RunGate, writes
+from solidus.interfaces.mcp.run_scope import OWNER_ONLY, READS, RunGate, writes
 from solidus.interfaces.wire.facade import descriptions
 from solidus.panels.ports.facade import PanelOperations
 
 Company = Annotated[str, Field(description=descriptions.COMPANY)]
 PanelNumber = Annotated[int, Field(description=descriptions.PANEL_ID)]
 Panel = Annotated[dict, Field(description=descriptions.PANEL)]
+Arrangement = Annotated[list[dict], Field(description=descriptions.ARRANGEMENT)]
 
 
 def register(server: MCPServer, operations: PanelOperations, gate: RunGate) -> None:
@@ -24,6 +25,10 @@ def register(server: MCPServer, operations: PanelOperations, gate: RunGate) -> N
         offset: Annotated[int, Field(description=descriptions.LAYOUT_OFFSET)] = 0,
     ) -> Result:
         return answer("company_layout", lambda: operations.company_layout(ticker=ticker, limit=limit, offset=offset))
+
+    @described(descriptions.ARRANGE_LAYOUT, scope=OWNER_ONLY)
+    def arrange_layout(ticker: Company, panels: Arrangement) -> Result:
+        return answer("arrange_layout", lambda: operations.arrange_layout(ticker=ticker, panels=panels))
 
     @described(descriptions.PANEL_DATA, scope=READS)
     def panel_data(

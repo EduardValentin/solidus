@@ -582,10 +582,15 @@ export interface paths {
         /**
          * Shows a company's page: its layout template and every panel on it, in place.
          * @description Shows a company's page: its layout template and every panel on it, in place.
-         *     Use it to find panel ids or see what a page holds. Returns template, grid, panels (broken ones say why), hidden panels and how many more follow.
+         *     Use it to find panel ids or see what a page holds. Returns template, grid, panels in order with their level and sizes (broken ones say why), hidden panels and how many more follow.
          */
         get: operations["company_layout_api_companies__ticker__layout_get"];
-        put?: never;
+        /**
+         * Stores how one company's page is arranged: the level of detail of its panels.
+         * @description Stores how one company's page is arranged: the level of detail of its panels.
+         *     Use it to keep the level chosen for a panel. Panels not named stay as they are. Returns the layout, or every reason for refusing.
+         */
+        put: operations["arrange_layout_api_companies__ticker__layout_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -603,7 +608,7 @@ export interface paths {
         /**
          * Computes one panel's data for a company from stored figures.
          * @description Computes one panel's data for a company from stored figures.
-         *     Use it to read what a panel shows. Returns periods, series with points (missing ones say why), a built table, and why nothing is available.
+         *     Use it to read what a panel shows. Returns periods, series with points (missing ones say why), the headline with its change over a year, a breakdown's members, a built table, and why nothing is available.
          */
         get: operations["panel_data_api_companies__ticker__panels__id__data_get"];
         put?: never;
@@ -1146,6 +1151,16 @@ export interface components {
             /** Period Type */
             period_type: string;
         };
+        /** Body_arrange_layout_api_companies__ticker__layout_put */
+        Body_arrange_layout_api_companies__ticker__layout_put: {
+            /**
+             * Panels
+             * @description The panels to change, each with panel_id (from company_layout) and level (glance, trend or all_data).
+             */
+            panels: {
+                [key: string]: unknown;
+            }[];
+        };
         /** BreakdownProposal */
         BreakdownProposal: {
             /**
@@ -1187,7 +1202,12 @@ export interface components {
             type: unknown;
             /** Title */
             title: unknown;
-            position: components["schemas"]["Position"];
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "glance" | "trend" | "all_data";
+            sizes: components["schemas"]["LevelSizes"];
             /** Series */
             series: unknown;
             /** Origin */
@@ -1515,15 +1535,30 @@ export interface components {
         Grid: {
             /** Columns */
             columns: number;
-            /** Limits */
-            limits: {
-                [key: string]: components["schemas"]["SizeLimits"];
-            };
         };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Headline */
+        Headline: {
+            /** Label */
+            label: string;
+            /** Unit */
+            unit: string | null;
+            /** Period */
+            period: string;
+            /** Value */
+            value: number;
+            /** Previous Period */
+            previous_period: string | null;
+            /** Previous */
+            previous: number | null;
+            /** Change Pct */
+            change_pct: number | null;
+            /** History */
+            history: (number | null)[];
         };
         /** HiddenPanel */
         HiddenPanel: {
@@ -1707,6 +1742,12 @@ export interface components {
             /** More */
             more: number;
         };
+        /** LevelSizes */
+        LevelSizes: {
+            glance: components["schemas"]["Size"];
+            trend: components["schemas"]["Size"];
+            all_data: components["schemas"]["Size"];
+        };
         /** LineItemGap */
         LineItemGap: {
             /** Line Item */
@@ -1820,6 +1861,15 @@ export interface components {
              */
             fiscal_year_to?: number | null;
         };
+        /** Member */
+        Member: {
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
+            /** Growth Pct */
+            growth_pct: number | null;
+        };
         /** ModelUsageAnswer */
         ModelUsageAnswer: {
             /** Model */
@@ -1892,7 +1942,12 @@ export interface components {
             type: string;
             /** Title */
             title: string;
-            position: components["schemas"]["Position"];
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "glance" | "trend" | "all_data";
+            sizes: components["schemas"]["LevelSizes"];
             /** Series */
             series: components["schemas"]["SeriesDescription"][];
             /** Stacked */
@@ -1928,6 +1983,9 @@ export interface components {
             more_periods: number;
             /** Series */
             series: components["schemas"]["SeriesData"][];
+            headline: components["schemas"]["Headline"] | null;
+            /** Members */
+            members: components["schemas"]["Member"][] | null;
             table: components["schemas"]["Table"] | null;
             /** Unavailable */
             unavailable: string | null;
@@ -1974,17 +2032,6 @@ export interface components {
             status: string;
             /** Text */
             text: string;
-        };
-        /** Position */
-        Position: {
-            /** X */
-            x: number;
-            /** Y */
-            y: number;
-            /** W */
-            w: number;
-            /** H */
-            h: number;
         };
         /** ProjectionAnswer */
         ProjectionAnswer: {
@@ -2462,11 +2509,6 @@ export interface components {
             w: number;
             /** H */
             h: number;
-        };
-        /** SizeLimits */
-        SizeLimits: {
-            smallest: components["schemas"]["Size"];
-            largest: components["schemas"]["Size"];
         };
         /** Source */
         Source: {
@@ -3662,6 +3704,42 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    arrange_layout_api_companies__ticker__layout_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company's ticker, such as NKE. */
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Body_arrange_layout_api_companies__ticker__layout_put"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
