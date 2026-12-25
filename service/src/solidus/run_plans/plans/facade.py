@@ -3,6 +3,14 @@ from solidus.run_plans.plans.defaults import PlanDefaults
 from solidus.run_plans.plans.judgment import judge_step, JudgmentPlan
 from solidus.run_plans.plans.read_kpis import kpi_reader_step, read_by_rule_step, ReadKpisPlan, WaitingKpi
 from solidus.run_plans.plans.review import MAX_FIXES, open_findings, Review, review_state, review_steps
+from solidus.run_plans.plans.section_reviews import (
+    REVIEWERS,
+    section_review,
+    settled,
+    Subject,
+    Withhold,
+    withhold_step,
+)
 from solidus.run_plans.plans.single_agent import SingleAgentPlan
 
 __all__ = [
@@ -18,6 +26,12 @@ __all__ = [
     "Review",
     "review_state",
     "review_steps",
+    "REVIEWERS",
+    "section_review",
+    "settled",
     "SingleAgentPlan",
+    "Subject",
     "WaitingKpi",
+    "Withhold",
+    "withhold_step",
 ]
