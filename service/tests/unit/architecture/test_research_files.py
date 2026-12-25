@@ -21,6 +21,13 @@ AGENTS = REPO / ".claude" / "agents"
 SERVICE_AGENTS = REPO / "service" / "agents"
 SERVICE_AGENT_NAMES = {"data-collector", "kpi-reader", "company-assistant"}
 ASSISTANT_WRITING_TOOLS = frozenset({"start_run"})
+TOOL_LIMIT = 12
+MAY_LIST_MORE_THAN_TWELVE_TOOLS = frozenset({"company-assistant"})
+SERVICE_WEB_SEARCHERS = frozenset({"business-analyst", "management-analyst", "call-analyst"})
+BUILT_IN_OR_PREFIXED_TOOL = re.compile(r"[A-Z]|mcp__")
+GIT_FLOW_NAME = re.compile(
+    r"tickers/|\.raw/|\bplace_tables\b|\bcheck_report\b|\bsubjects?\b|\bgit\b|\bcommit(?:s|ted|ting)?\b"
+    r"|\bbranch(?:es|ed|ing)?\b|\b(?:claude|fable|opus|sonnet|haiku)\b", re.IGNORECASE)
 RESEARCH_SKILL = SKILLS / "stock-research"
 VERDICT_SKILL = SKILLS / "stock-verdict"
 SKILL_FOLDERS = (RESEARCH_SKILL, VERDICT_SKILL)
@@ -197,7 +204,7 @@ def test_front_matter_reads_scalars_and_flat_lists(tmp_path):
 
 
 def test_every_skill_agent_and_reference_file_is_at_most_600_words():
-    too_long = {relative(path): words(path) for path in markdown_files(SKILLS, AGENTS, SERVICE_AGENTS) if words(path) > WORD_LIMIT}
+    too_long = {relative(path): words(path) for path in markdown_files(SKILLS, AGENTS) if words(path) > WORD_LIMIT}
     assert not too_long, f"files over {WORD_LIMIT} words: {too_long}"
 
 
@@ -236,6 +243,41 @@ def test_the_assistant_writes_only_its_allowed_tools():
     tools = set(DefinitionFiles(SERVICE_AGENTS, tool_names()).get("company-assistant").tools)
     writing = tools & (set(WRITES) | OWNERS_OWN)
     assert writing <= ASSISTANT_WRITING_TOOLS, f"writing tools the assistant may not hold: {writing}"
+
+
+def test_every_file_under_service_agents_is_at_most_600_words():
+    too_long = {relative(path): words(path) for path in markdown_files(SERVICE_AGENTS) if words(path) > WORD_LIMIT}
+    assert not too_long, f"files over {WORD_LIMIT} words: {too_long}"
+
+
+def test_no_definition_lists_more_than_twelve_tools():
+    over = {definition.name: len(definition.tools) for definition in service_definitions()
+            if len(definition.tools) > TOOL_LIMIT and definition.name not in MAY_LIST_MORE_THAN_TWELVE_TOOLS}
+    assert not over, f"definitions with more than {TOOL_LIMIT} tools: {over}"
+
+
+def test_only_the_collector_lists_read_data():
+    others = [definition.name for definition in service_definitions()
+              if "read_data" in definition.tools and definition.name != "data-collector"]
+    assert not others, f"definitions that may not list read_data: {others}"
+
+
+def test_no_definition_lists_a_built_in_or_prefixed_tool():
+    listed = [f"{definition.name} lists {tool}" for definition in service_definitions()
+              for tool in definition.tools if BUILT_IN_OR_PREFIXED_TOOL.match(tool)]
+    assert not listed, f"tools that are not service tools: {listed}"
+
+
+def test_only_the_three_named_agents_search_the_web():
+    others = [definition.name for definition in service_definitions()
+              if definition.web_search and definition.name not in SERVICE_WEB_SEARCHERS]
+    assert not others, f"definitions that may not search the web: {others}"
+
+
+def test_no_definition_names_what_the_git_flow_used():
+    found = {relative(path): names for path in markdown_files(SERVICE_AGENTS)
+             if (names := GIT_FLOW_NAME.findall(path.read_text()))}
+    assert not found, f"names of the git-based flow or of a model: {found}"
 
 
 def test_every_service_tool_an_agent_lists_exists(context_mini):
