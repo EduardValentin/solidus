@@ -18,7 +18,14 @@ TABLES = {"company", "peer_link", "filing", "fact", "filed_row", "calculation_pa
           "section", "judgment", "projection_tree", "projection_node", "projection_value", "projected_year",
           "run", "run_event", "kpi", "kpi_value", "schema_migrations"}
 VIEWS = {"income_statement", "balance_sheet", "cash_flow", "quarters"}
-STANDARD_KEYS = {"tile_revenue", "revenue_and_margins", "returns", "cash_spent", "per_share", "income_statement"}
+STANDARD_KEYS = {
+    "tile_revenue", "tile_operating_margin", "tile_roic", "tile_fcf", "revenue_and_margins", "returns", "growth",
+    "free_cash_flow", "cash_spent", "debt", "revenue_by_segment", "revenue_by_region", "revenue_by_product",
+    "revenue_by_channel", "per_share", "income_statement", "balance_sheet", "cash_flow", "returns_table",
+    "compound_growth", "cash_spent_table", "quarterly_results", "latest_quarter", "income_statement_as_presented",
+    "balance_sheet_as_presented", "cash_flow_as_presented", "peer_growth", "peer_margins", "peer_returns",
+    "insider_transactions",
+}
 
 
 @pytest.fixture

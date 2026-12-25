@@ -4,7 +4,7 @@ from fakes import InMemoryPanelStore
 from solidus.panels.ports.facade import FigureName, PanelDescription, PanelOverride, SeriesSpec, StoredPanel
 from solidus.panels.usecases.layouts import laid_out
 from solidus.panels.usecases.panel_rules import sizes_of
-from solidus.panels.usecases.standard_panels import seed_standard_panels
+from solidus.panels.usecases.standard_panels import seed_standard_panels, STANDARD_PANELS
 
 
 def revenue(key: str) -> PanelDescription:
@@ -36,8 +36,7 @@ def test_a_company_starts_with_the_default_layout(store):
     page = laid_out(store, "ALFA")
 
     assert page.template == store.default_template()
-    assert keys(page.panels) == ["tile_revenue", "revenue_and_margins", "returns", "cash_spent", "per_share",
-                                 "income_statement"] == added
+    assert keys(page.panels) == [each["key"] for each in STANDARD_PANELS] == added
     assert {(each["origin"], each["hidden"], each["broken"]) for each in page.panels} == {("template", False, None)}
     assert page.hidden == ()
 

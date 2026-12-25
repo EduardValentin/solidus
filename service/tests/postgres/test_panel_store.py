@@ -6,6 +6,7 @@ from port_contracts.panel_store import *  # noqa: F401,F403
 from postgres.conftest import OneConnection
 from solidus.panels.ports.facade import LayoutTemplate, StoredPanel
 from solidus.panels.usecases.facade import seed_standard_panels
+from solidus.panels.usecases.standard_panels import STANDARD_PANELS
 from solidus.storage.postgres.panel_store import PostgresPanelStore
 
 pytestmark = pytest.mark.postgres
@@ -54,4 +55,5 @@ def test_seeding_twice_adds_nothing(store):
 
     assert seed_standard_panels(store) == []
     assert store.panels_of_template(standard) == seeded
-    assert set(first) <= {panel.key for panel in seeded}
+    standard_keys = [each["key"] for each in STANDARD_PANELS]
+    assert first == [panel.key for panel in seeded] == standard_keys
