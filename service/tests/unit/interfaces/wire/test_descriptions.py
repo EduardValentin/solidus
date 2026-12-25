@@ -55,6 +55,9 @@ OPENING_SENTENCES = {
     "confirm_judgment": "Confirms that a judgment still holds, stamping it with the company's latest period.",
     "read_research": "Lists every research item of a company, saved or not, with its state and whether it needs renewal.",
     "read_research_item": "Shows one research item with its text, sources, findings and fields.",
+    "list_documents": "Lists a company's saved documents, newest period first.",
+    "search_documents": "Finds a phrase in a company's saved documents, whatever its case and spacing.",
+    "read_document": "Reads a range of numbered lines of one saved document.",
     "save_projection_tree": "Stores a company's projection tree, with values for its cases.",
     "set_projection_values": "Changes values of one projection case and recalculates every valued case.",
     "settle_projection": "Marks a company's projection as settled by the owner.",
@@ -72,8 +75,10 @@ def test_each_research_description_is_at_most_sixty_words():
 
 AT_MOST_60_WORDS = (
     "explain_figure", "list_explanations", "company_layout", "panel_data", "save_panel", "replace_panel",
-    "remove_panel", "save_projection_tree", "set_projection_values", "settle_projection", "read_projection",
-    "read_projection_tracking", "list_projections")
+    "remove_panel", "list_documents", "search_documents", "read_document", "save_projection_tree",
+    "set_projection_values", "settle_projection", "read_projection", "read_projection_tracking",
+    "list_projections",
+)
 
 
 def test_new_tool_descriptions_are_at_most_60_words():

@@ -36,7 +36,7 @@ from solidus.companies.ports.facade import LoadRefused, NotFound
 from solidus.explanations.ports.facade import DEFAULT_ENTRIES
 from solidus.figure_addresses.ports.facade import UnknownFigure
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
-from solidus.research_items.ports.facade import ItemRefused
+from solidus.research_items.ports.facade import DocumentRefused, ItemRefused
 from solidus.kernel.facade import BreakdownFigure, Company, LineItemValue, PROJECTION_CASES, ProjectionRefused, REQUIRED_NODES
 from solidus.projections.ports.facade import NoProjection
 from solidus.projections.usecases.facade import ProjectionService
@@ -54,6 +54,7 @@ TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statemen
          "explain_figure", "list_explanations",
          "company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel",
          "save_section", "save_judgment", "confirm_judgment", "read_research", "read_research_item",
+         "list_documents", "search_documents", "read_document",
          "save_projection_tree", "set_projection_values", "settle_projection", "read_projection",
          "read_projection_tracking", "list_projections"}
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
@@ -86,9 +87,9 @@ async def call(server, name, arguments):
 
 
 @pytest.mark.anyio
-async def test_the_server_offers_forty_two_tools(mini_context):
+async def test_the_server_offers_forty_five_tools(mini_context):
     names = await tool_names(build_server(operations_with(collection=ContextOperations(mini_context))))
-    assert names == TOOLS and len(names) == 42
+    assert names == TOOLS and len(names) == 45
 
 
 @pytest.mark.anyio
@@ -498,6 +499,11 @@ STUB_TOOLS = [
     ("read_research", {"company": "MINI"}, {"company": "MINI", "include_text": False, "limit": 50, "offset": 0}),
     ("read_research_item", {"company": "MINI", "item": "section:business"},
      {"company": "MINI", "item": "section:business"}),
+    ("list_documents", {"company": "MINI"}, {"company": "MINI", "kind": None, "limit": 50, "offset": 0}),
+    ("search_documents", {"company": "MINI", "query": "debt"},
+     {"company": "MINI", "query": "debt", "kind": None, "path": None, "limit": 20, "offset": 0}),
+    ("read_document", {"company": "MINI", "path": "MINI/a.md"},
+     {"company": "MINI", "path": "MINI/a.md", "from_line": 1, "to_line": None}),
     ("save_projection_tree", {"company": "MINI", "nodes": STUB_NODES},
      {"company": "MINI", "nodes": STUB_NODES, "base_fiscal_year": None, "values": None}),
     ("set_projection_values", {"company": "MINI", "case": "base", "values": STUB_ENTRIES},
@@ -518,7 +524,7 @@ def operations():
 async def call_raw(operations, name, arguments):
     async with Client(build_server(operations_with(collection=operations, companies=operations, figures=operations,
                                               explanations=operations, research=operations,
-                                                projections=operations))) as client:
+                                                projections=operations, documents=operations))) as client:
         return (await client.call_tool(name, arguments)).structured_content
 
 
@@ -570,6 +576,8 @@ async def test_the_answer_of_an_operation_is_the_tool_result(operations):
     (LoadRefused("TSM files no US GAAP annual report"), {"error": "TSM files no US GAAP annual report"}),
     (SecUnavailable(503, "https://data.sec.gov/x"), {"error": str(SecUnavailable(503, "https://data.sec.gov/x"))}),
     (ItemRefused(["a is wrong", "b is wrong"]),
+     {"error": "a is wrong; b is wrong", "reasons": ["a is wrong", "b is wrong"]}),
+    (DocumentRefused(["a is wrong", "b is wrong"]),
      {"error": "a is wrong; b is wrong", "reasons": ["a is wrong", "b is wrong"]}),
     (RuntimeError("disk on fire"), {"error": "internal error: RuntimeError: disk on fire"}),
     (NoProjection("MINI has no projection"), {"error": "MINI has no projection"}),

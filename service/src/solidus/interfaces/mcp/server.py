@@ -10,6 +10,7 @@ from solidus.interfaces.wire.facade import descriptions, Operations
 from solidus.interfaces.mcp import (
     collection_tools,
     company_tools,
+    document_tools,
     explanation_tools,
     figure_tools,
     panel_tools,
@@ -35,6 +36,7 @@ def build_server(operations: Operations) -> MCPServer:
     panel_tools.register(server, operations.panels)
     research_tools.register(server, operations.research)
     projection_tools.register(server, operations.projections)
+    document_tools.register(server, operations.documents)
     return server
 
 

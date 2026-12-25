@@ -464,6 +464,26 @@ SOURCE_NOTE = "Where in it, such as note 7, long-term debt; may be empty."
 INCLUDE_TEXT = "true to add each item's text, sources, findings and fields."
 RESEARCH_LIMIT = "The most items to return, from 1 to 100."
 RESEARCH_ITEM = "The item, written section:<key> or judgment:<target>."
+LIST_DOCUMENTS = (
+    "Lists a company's saved documents, newest period first.\n"
+    "Use it to find a document's path. Returns documents, each with path, kind, period_end, url, saved_at and lines "
+    "(null when its file is gone), and more, how many follow.")
+SEARCH_DOCUMENTS = (
+    "Finds a phrase in a company's saved documents, whatever its case and spacing.\n"
+    "Use it to find where a filing or call mentions something. Returns passages, each with path, line, text and the "
+    "lines before and after, and more, how many follow.")
+READ_DOCUMENT = (
+    "Reads a range of numbered lines of one saved document.\n"
+    "Use it after list_documents or search_documents. Returns at most 200 lines and 30,000 characters, total_lines "
+    "and left_out; while left_out is above zero, continue from to_line + 1.")
+DOCUMENT_KIND = "Only documents of this kind, as list_documents names it; a refused kind lists the company's kinds."
+DOCUMENT_LIMIT = "The most documents to return, from 1 to 200."
+DOCUMENT_QUERY = "The literal phrase to find within one line, at least three characters; not a pattern."
+SEARCHED_PATH = "Search only the document at this path, as list_documents names it."
+PASSAGE_LIMIT = "The most passages to return, from 1 to 50."
+DOCUMENT_PATH = "The document's path, as list_documents names it."
+FROM_LINE = "The first line to return; lines are numbered from 1."
+TO_LINE = "The last line to return; left empty, 199 lines after from_line."
 SAVE_PROJECTION_TREE = (
     "Stores a company's projection tree, with values for its cases.\n"
     "The tree replaces the stored one and every valued case is recalculated. Returns the projection as "
