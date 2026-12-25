@@ -1,3 +1,5 @@
+import hashlib
+
 import pytest
 
 from solidus.companies.ports.facade import NotFound
@@ -81,3 +83,74 @@ def test_the_list_is_bounded_and_says_how_many_more(define, service, kpi_store):
     assert beta["latest"] == {"period": "FY2026 Q2", "value": 7.0, "origin": "agent"}
     assert len(listed(service, limit=0)["kpis"]) == 1
     assert len(listed(service, limit=500, offset=-3)["kpis"]) == 3
+
+
+RELEASE = "MINI/release.txt"
+SENTENCE = "The company opened 41 stores in the second quarter."
+ROW = "Stores opened in the quarter | 1,204 | 1,100"
+TEXT = f"Second quarter results\n{SENTENCE}\n{ROW}\n"
+
+
+def record(service, **changes):
+    request = {"company": "MINI", "name": "stores_opened", "period": "FY2026 Q2", "number_as_written": "41",
+               "scale": "units", "document": RELEASE, "passage": SENTENCE, "scale_passage": None}
+    return service.record_kpi_value(**{**request, **changes})
+
+
+def reasons(service, **changes):
+    with pytest.raises(KpiRefused) as refused:
+        record(service, **changes)
+    return refused.value.reasons
+
+
+@pytest.fixture
+def stores_opened(define, documents):
+    define()
+    documents.add(RELEASE, TEXT, "press_release")
+
+
+def test_a_value_whose_passage_lacks_the_number_is_refused(stores_opened, service, kpi_store):
+    assert reasons(service, number_as_written="42") == ("42 does not appear in the passage",)
+    assert reasons(service, passage="A passage nobody wrote, with 41.") == ("the passage is not in the document",)
+    assert kpi_store.values("MINI") == []
+
+
+def test_recording_a_period_again_replaces_its_value(stores_opened, service, kpi_store):
+    assert record(service) == {"stored": True, "period": "FY2026 Q2", "value": 41.0, "origin": "agent"}
+    [first] = kpi_store.values("MINI")
+    assert (first.passage, first.row_label, first.cell_position, first.document) == (SENTENCE, None, None, RELEASE)
+
+    record(service)
+    assert kpi_store.values("MINI") == [first]
+
+    record(service, number_as_written="1,204", passage=ROW)
+    [second] = kpi_store.values("MINI")
+    assert (second.value, second.row_label, second.cell_position) == (1204.0, "Stores opened in the quarter", 1)
+
+
+def test_a_period_written_for_the_other_period_type_is_refused(stores_opened, define, service):
+    assert reasons(service, period="FY2026") == ("period must be written FY2026 Q4 for a quarterly KPI",)
+    define("subscribers", period_type="FY")
+    assert reasons(service, name="subscribers", period="Q2", scale="lots") == (
+        "period must be written FY2026 for an annual KPI", "scale must be one of units, thousands, millions, billions")
+    assert reasons(service, name="unknown", period="Q2", scale="lots") == (
+        "MINI has no KPI named unknown; define it with define_kpi first",
+        "scale must be one of units, thousands, millions, billions")
+
+
+def test_a_document_outside_the_company_is_refused(stores_opened, service, kpi_store):
+    assert reasons(service, document="PEER/release.txt") == (
+        "the document is not under the company's documents folder",)
+    assert kpi_store.values("MINI") == []
+
+
+@pytest.mark.parametrize("kind", ["web", None])
+def test_a_web_document_keeps_only_the_fingerprint(stores_opened, service, kpi_store, documents, kind):
+    documents.add("MINI/web/call.md", TEXT, kind)
+
+    record(service, document="MINI/web/call.md", number_as_written="1,204", passage=ROW,
+           scale_passage="Second quarter results")
+
+    [value] = kpi_store.values("MINI")
+    assert (value.passage, value.scale_passage, value.row_label, value.cell_position) == (None, None, None, None)
+    assert value.passage_sha256 == hashlib.sha256(ROW.encode()).hexdigest()
