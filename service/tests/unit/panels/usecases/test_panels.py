@@ -314,6 +314,23 @@ def test_a_payload_of_any_shape_is_refused_with_reasons(case):
     assert len(reasons_against(payload)) >= least
 
 
+@pytest.mark.parametrize("row", [{"y": 10_001, "h": 4}, {"y": 0, "h": 3_000_000_000}])
+def test_a_position_too_far_down_to_store_is_refused(row):
+    payload = panel("line", series(), position={"x": 0, "w": 6, **row})
+
+    assert reasons_against(payload) == ("the position needs y and h of at most 10000",)
+
+
+@pytest.mark.parametrize("payload", [
+    panel("line", series(), title="a\x00b"),
+    panel("line", series(label="a\ud800")),
+    panel("line", formula("revenue", "revenue", inputs={"\x00": {"source": "line_item", "name": "revenue"}})),
+], ids=["a NUL character", "half of a surrogate pair", "a name in inputs"])
+def test_text_that_cannot_be_stored_is_refused(payload):
+    assert reasons_against(payload) == (
+        "a panel's text may not hold a NUL character or an unpaired surrogate; send plain text",)
+
+
 def test_a_stored_panel_is_described_without_reading_a_figure():
     stored = StoredPanel(7, None, "MINI", "gone", GridPosition(0, 0, 6, 4),
                          {"type": "line", "title": "Gone", "series": [series("removed_metric", "metric")]})

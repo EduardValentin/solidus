@@ -44,6 +44,7 @@ from solidus.reports.tables.facade import UNITS
 _KEY = re.compile(r"[a-z][a-z0-9_]*")
 _QUARTER = re.compile(r"FY\d{4}Q[1-4]", re.ASCII)
 _LONGEST_TITLE = 80
+_LOWEST_ROW = 10_000
 _SOURCE_NAMES = get_args(FigureSourceName)
 _PANEL_FIELDS = tuple(field.name for field in fields(PanelDescription))
 _SERIES_FIELDS = tuple(field.name for field in fields(SeriesSpec))
@@ -76,7 +77,7 @@ def described_template_panel(payload: Mapping[str, object]) -> PanelDescription:
         for series, figure in _named_figures(panel)
         if not _every_company_may_have(figure)
     ]
-    return _accepted(panel, [*reader.reasons, *shared_reasons, *_unit_reasons(panel, {})])
+    return _accepted(panel, [*reader.reasons, *_row_reasons(panel), *shared_reasons, *_unit_reasons(panel, {})])
 
 
 def described_company_panel(payload: Mapping[str, object], company: str,
@@ -92,13 +93,19 @@ def described_company_panel(payload: Mapping[str, object], company: str,
         if not _is_held(figure, series.period_type, held)
     ]
     units = {FigureName(each.address.source, each.address.name): each.unit for each in stored}
-    return _accepted(panel, [*reader.reasons, *unknown_reasons, *_unit_reasons(panel, units)])
+    return _accepted(panel, [*reader.reasons, *_row_reasons(panel), *unknown_reasons, *_unit_reasons(panel, units)])
 
 
 def _accepted(panel: PanelDescription, reasons: Sequence[str]) -> PanelDescription:
     if reasons:
         raise PanelRefused(reasons)
     return panel
+
+
+def _row_reasons(panel: PanelDescription) -> list[str]:
+    if panel.position is None or max(panel.position.y, panel.position.h) <= _LOWEST_ROW:
+        return []
+    return [f"the position needs y and h of at most {_LOWEST_ROW}"]
 
 
 def is_every_member(figure: FigureName | None) -> bool:
@@ -190,6 +197,16 @@ def _shown(value: object) -> str:
     return "(missing)" if value in (None, "") else str(value)
 
 
+def _can_be_stored(value: object) -> bool:
+    if isinstance(value, str):
+        return not any(character == "\0" or "\ud800" <= character <= "\udfff" for character in value)
+    if isinstance(value, Mapping):
+        return all(_can_be_stored(each) for pair in value.items() for each in pair)
+    if isinstance(value, Sequence):
+        return all(_can_be_stored(each) for each in value)
+    return True
+
+
 def _given(payload: Mapping[str, object]) -> dict[str, object]:
     return {name: value for name, value in payload.items() if value is not None}
 
@@ -199,6 +216,8 @@ class _PayloadReader:
         self.reasons: list[str] = []
 
     def panel(self, payload: Mapping[str, object]) -> PanelDescription:
+        if not _can_be_stored(payload):
+            raise PanelRefused(["a panel's text may not hold a NUL character or an unpaired surrogate; send plain text"])
         given = _given(payload)
         self._refuse_unknown_fields("panel", given, _PANEL_FIELDS, ignored=_ADDED_WHEN_RETURNED)
         panel_type = self._type(given.get("type"))
