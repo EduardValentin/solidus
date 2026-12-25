@@ -4,10 +4,12 @@ from dataclasses import dataclass
 from solidus.kernel.facade import InvalidTicker, ticker_symbol
 from solidus.run_plans.plans.close_gaps import CloseGapsPlan, SUMMARY
 from solidus.run_plans.plans.defaults import PlanDefaults
+from solidus.run_plans.plans.judgment import judge_step
 from solidus.run_plans.plans.review import review_steps
 from solidus.run_plans.plans.section_reviews import (
     passed_keys,
     section_review,
+    settled,
     Subject,
     withheld_keys,
     Withhold,
@@ -20,7 +22,14 @@ LINK, PICK, LOAD = "peers.link", "peers.pick", "peers.load"
 NOBODY_LINKED = "no peer is named or linked"
 PEERS_NOT_A_LIST = ("request.peers must be a list of tickers; "
                     "leave it out to use the linked peers or to have them picked")
+BUSINESS = Subject("business", "business-analyst",
+                   ("explain_simply", "competitive_position", "business", "customers", "strategy", "risks"))
+CALL_TRENDS = Subject("call_trends", "call-trend-analyst", ("call_trends",))
+MANAGEMENT = Subject("management", "management-analyst", ("management", "capital_allocation"))
 COMPETITORS = Subject("competitors", "competitor-analyst", ("competitors",))
+JUDGED_AT_ONCE = ("income_statement", "balance_sheet", "cash_flow_statement", "debt_and_footnotes",
+                  "accounting_choices", "cash_spent", "working_capital_and_inventory", "insider_transactions")
+JUDGED_AFTER_THE_TRENDS = "guidance_against_results"
 
 
 @dataclass(frozen=True)
@@ -74,11 +83,11 @@ class ResearchPlan(PlanDefaults):
             return [ServiceStep(LOAD, lambda: self._work.await_peer_loads(company))]
         if SUMMARY not in done:
             return self._close_gaps.steps(request, done)
-        return self._subject_steps(company, self._subjects(company), done)
+        return [*self._subject_steps(company, done), *_judge_steps(company, done)]
 
     def result(self, request: Mapping[str, object], done: Mapping[str, StepResult]) -> str:
         company = request["company"]
-        subjects = self._subjects(company)
+        subjects = [*self._call_subjects(company), CALL_TRENDS, MANAGEMENT, BUSINESS, COMPETITORS]
         peers = self._work.peers_of(company)
         keys = [key for subject in subjects for key in subject.keys]
         passed = [key for subject in subjects for key in passed_keys(company, subject, done)]
@@ -87,6 +96,7 @@ class ResearchPlan(PlanDefaults):
             f"Peers: {', '.join(peers)}." if peers else "No peer is linked.",
             f"{len(passed)} of {len(keys)} sections passed their reviews.",
             f"Withheld with findings: {', '.join(withheld)}." if withheld else "No section was withheld.",
+            f"{sum(key.startswith('judge.') for key in done)} judgments were asked for.",
         ])
 
     def _link(self, company: str, named: Sequence[str] | None) -> str:
@@ -96,17 +106,31 @@ class ResearchPlan(PlanDefaults):
         linked = self._work.peers_of(company)
         return f"peers already linked: {', '.join(linked)}" if linked else NOBODY_LINKED
 
-    def _subjects(self, company: str) -> list[Subject]:
-        return [COMPETITORS]
+    def _call_subjects(self, company: str) -> list[Subject]:
+        return [Subject(f"calls.{quarter}", "call-analyst", (f"calls/{quarter}",))
+                for quarter in self._work.latest_quarters(company)]
 
-    def _subject_steps(self, company: str, subjects: Sequence[Subject],
-                       done: Mapping[str, StepResult]) -> list[Step]:
+    def _subject_steps(self, company: str, done: Mapping[str, StepResult]) -> list[Step]:
+        calls = self._call_subjects(company)
+        subjects = [
+            *calls,
+            *([CALL_TRENDS] if all(settled(company, call, done) for call in calls) else []),
+            *([MANAGEMENT] if settled(company, CALL_TRENDS, done) else []),
+            BUSINESS,
+            COMPETITORS,
+        ]
         panels = self._work.panels(company)
         withholding = [withhold_step(company, subject, done, self._work.withhold) for subject in subjects]
         return [
             *(step for step in withholding if step is not None),
             *(step for subject in subjects for step in review_steps(section_review(company, subject, panels), done)),
         ]
+
+
+def _judge_steps(company: str, done: Mapping[str, StepResult]) -> list[Step]:
+    keys = [*JUDGED_AT_ONCE, *([JUDGED_AFTER_THE_TRENDS] if settled(company, CALL_TRENDS, done) else [])]
+    steps = [judge_step(company, f"statement:{key}", "judge") for key in keys]
+    return [step for step in steps if step.key not in done]
 
 
 def _symbol(entry: object) -> str | None:

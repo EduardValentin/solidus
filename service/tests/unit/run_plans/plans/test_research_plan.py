@@ -13,8 +13,10 @@ from fakes import (
 )
 from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import Company
+from solidus.research_items.usecases.facade import SECTIONS, STANDARD_JUDGMENTS
 from solidus.run_plans.engine.facade import EnginePorts, RunEngine
 from solidus.run_plans.plans.facade import CloseGapsPlan, ResearchPlan, ResearchWork
+from solidus.run_plans.ports.facade import StepResult
 from solidus.runs.ports.facade import AgentDefinition, AgentResult, RunRefused
 from solidus.runs.usecases.facade import RunPorts, RunScope, RunService
 
@@ -23,6 +25,12 @@ AGENTS = tuple(AgentDefinition(name, "Works.", "You work.", (), "small", "low", 
     "fact-checker", "judgment-analyst", "management-analyst", "prose-reviewer"))
 REVIEWERS = ("prose-reviewer", "fact-checker")
 NO_GAPS = {"line_items": [], "breakdowns": []}
+EIGHT_QUARTERS = ("FY2026Q2", "FY2026Q1", "FY2025Q4", "FY2025Q3", "FY2025Q2", "FY2025Q1", "FY2024Q4", "FY2024Q3")
+CLEAN = StepResult("", (), None)
+READY = {"peers.link": CLEAN, "peers.load": CLEAN, "summary": CLEAN}
+JUDGED_AT_ONCE = [f"judge.statement.{entry.key}" for entry in STANDARD_JUDGMENTS
+                  if entry.key != "guidance_against_results"]
+GUIDANCE = "judge.statement.guidance_against_results"
 A_LIST = "request.peers must be a list of tickers; leave it out to use the linked peers or to have them picked"
 
 
@@ -107,6 +115,23 @@ class Researchers(FakeAgentRunner):
     @property
     def steps(self) -> list[str]:
         return [task.step for task in self.tasks]
+
+
+def passed(*subjects: str) -> dict[str, StepResult]:
+    return {key: CLEAN for subject in subjects for key in (
+        f"write.{subject}", *(f"review.{subject}.0.{reviewer}" for reviewer in REVIEWERS))}
+
+
+def reported(subject: str, finding: str) -> dict[str, StepResult]:
+    done = {f"write.{subject}": CLEAN, f"fix.{subject}.1": CLEAN, f"fix.{subject}.2": CLEAN}
+    for number in range(3):
+        done[f"review.{subject}.{number}.prose-reviewer"] = CLEAN
+        done[f"review.{subject}.{number}.fact-checker"] = StepResult("", (finding,), None)
+    return done
+
+
+def keys(world: World, done: dict[str, StepResult]) -> list[str]:
+    return [step.key for step in world.plan.steps({"company": "ACME"}, done)]
 
 
 def test_named_peers_are_linked_and_nobody_picks():
@@ -208,3 +233,111 @@ def test_peers_that_are_no_list_of_tickers_are_refused_with_one_sentence(peers):
 
 def test_a_company_named_twice_counts_once():
     assert World().plan.refusals("ACME", {"peers": ["B", "b", "C", "D", "E"]}) == []
+
+
+def test_each_of_the_latest_eight_quarters_gets_a_call_subject():
+    world = World(linked=("LULU",), quarters=EIGHT_QUARTERS, panels=((3, "Revenue"), (7, "Debt")))
+    runner = Researchers(world)
+
+    world.work(runner)
+
+    written = [task for task in runner.tasks if task.step.startswith("write.calls.")]
+    assert [(task.step, task.agent) for task in written] == [
+        (f"write.calls.{quarter}", "call-analyst") for quarter in EIGHT_QUARTERS]
+    assert written[0].input == (
+        "Company: ACME\nTask: write\nSections: calls/FY2026Q2\nPanels: 3 Revenue; 7 Debt")
+
+
+def test_call_trends_waits_for_every_call_subject():
+    world = World(quarters=EIGHT_QUARTERS[:2])
+    first = READY | passed("calls.FY2026Q2")
+    left_with_findings = first | reported("calls.FY2026Q1", "calls/FY2026Q1: 1: source: wrong")
+
+    assert "write.call_trends" not in keys(world, first)
+    assert "write.call_trends" not in keys(world, left_with_findings)
+    assert "write.call_trends" in keys(world, left_with_findings | {"withhold.calls.FY2026Q1": CLEAN})
+    assert "write.call_trends" in keys(world, first | passed("calls.FY2026Q1"))
+
+
+def test_a_company_with_no_reported_quarter_still_gets_its_trends():
+    assert "write.call_trends" in keys(World(quarters=()), READY)
+
+
+def test_management_and_the_guidance_judgment_wait_for_call_trends():
+    world = World()
+    called = READY | passed("calls.FY2026Q1")
+
+    assert {"write.management", GUIDANCE}.isdisjoint(keys(world, called | {"write.call_trends": CLEAN}))
+    assert {"write.management", GUIDANCE} <= set(keys(world, called | passed("call_trends")))
+
+
+def test_ready_steps_come_in_the_fixed_order():
+    world = World(quarters=EIGHT_QUARTERS[:2])
+    finding = "competitors: 1: source: wrong"
+
+    assert keys(world, READY) == [
+        "write.calls.FY2026Q2", "write.calls.FY2026Q1", "write.business", "write.competitors", *JUDGED_AT_ONCE]
+    assert keys(world, READY | passed("calls.FY2026Q2", "calls.FY2026Q1") | reported("competitors", finding)) == [
+        "withhold.competitors", "write.call_trends", "write.business", *JUDGED_AT_ONCE]
+    assert keys(world, READY | passed("calls.FY2026Q2", "calls.FY2026Q1", "call_trends")) == [
+        "write.management", "write.business", "write.competitors", *JUDGED_AT_ONCE, GUIDANCE]
+
+
+def test_a_run_writes_every_section_and_every_standard_judgment_of_the_catalogue():
+    world = World(linked=("LULU",))
+    runner = Researchers(world)
+
+    run = world.work(runner)
+
+    written = [key for task in runner.tasks if task.step.startswith("write.")
+               for key in task.input.splitlines()[2].removeprefix("Sections: ").split(", ")]
+    targets = [task.input for task in runner.tasks if task.agent == "judgment-analyst"]
+    assert sorted(written) == sorted(
+        ["calls/FY2026Q1", *(entry.key for entry in SECTIONS if entry.key != "verdict")])
+    assert sorted(targets) == sorted(
+        f"Company: ACME\nTask: judge\nTarget: statement:{entry.key}" for entry in STANDARD_JUDGMENTS)
+    assert run["result"] == ("Peers: LULU.\n11 of 11 sections passed their reviews.\n"
+                             "No section was withheld.\n9 judgments were asked for.")
+
+
+def test_a_section_with_findings_after_two_fixes_is_withheld_and_named_in_the_result():
+    world = World(linked=("LULU",))
+    finding = "capital_allocation: 2: source: the filing says otherwise"
+    runner = Researchers(world, findings={"management": [finding]})
+
+    run = world.work(runner)
+
+    assert [step for step in runner.steps if step.startswith("fix.")] == ["fix.management.1", "fix.management.2"]
+    assert world.withheld == [
+        ("ACME", ("management", "capital_allocation"), (f"fact-checker: {finding}",))]
+    assert run["status"] == "completed"
+    assert run["result"] == ("Peers: LULU.\n10 of 11 sections passed their reviews.\n"
+                             "Withheld with findings: capital_allocation.\n9 judgments were asked for.")
+
+
+def test_a_section_that_was_never_saved_does_not_count_as_passed():
+    world = World(linked=("LULU",))
+    done = READY | reported("competitors", "competitors: 0: missing: it is not saved") | {
+        "withhold.competitors": CLEAN}
+
+    assert world.plan.result({"company": "ACME"}, done) == (
+        "Peers: LULU.\n0 of 11 sections passed their reviews.\n"
+        "No section was withheld.\n0 judgments were asked for.")
+
+
+@pytest.mark.parametrize("fails_at", [
+    "collect.ACME", "write.business", "review.competitors.0.fact-checker", "fix.management.1", GUIDANCE])
+def test_continuing_repeats_no_done_step(fails_at):
+    world = World(linked=("LULU",), gaps=("ACME",))
+    findings = {"management": ["management: 1: source: wrong"]}
+    first = Researchers(world, findings=findings, fails_at=fails_at)
+    failed = world.work(first)
+
+    second = Researchers(world, findings=findings)
+    continued = world.carry_on(failed["id"], second)
+
+    assert (failed["status"], first.steps[-1]) == ("failed", fails_at)
+    assert (continued["status"], second.steps.count(fails_at)) == ("completed", 1)
+    assert set(first.steps[:-1]).isdisjoint(second.steps)
+    assert world.done.count("load") == 1
+    assert {step.status for step in continued["steps"]} == {"done"}
