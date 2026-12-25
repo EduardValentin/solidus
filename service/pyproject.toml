@@ -23,6 +23,7 @@ dev = [
     "pytest==9.1.1",
     "responses==0.26.2",
     "httpx",
+    "pytest-xdist==3.8.0",
 ]
 
 [build-system]
