@@ -7,7 +7,6 @@ from solidus.panels.ports.facade import Basis, Level, Tab
 
 class Size(BaseModel):
     w: int
-    h: int
 
 
 class LevelSizes(BaseModel):

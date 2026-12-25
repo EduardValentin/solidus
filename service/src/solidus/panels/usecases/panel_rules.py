@@ -21,6 +21,7 @@ ASSUMPTION_ACTUAL = "assumption_actual"
 BAR = "bar"
 BAR_LINE = "bar_line"
 BUILT_TABLE = "built_table"
+CHARTS = ("line", BAR, BAR_LINE, ASSUMPTION_ACTUAL)
 
 AXES = ("bar", "line")
 ROLES = ("assumed", "actual")
@@ -40,24 +41,23 @@ PANEL_TABLES = tuple(name for name in TABLE_NAMES if not name.startswith("projec
 @dataclass(frozen=True)
 class Size:
     w: int
-    h: int
 
 
 Sizes = Mapping[Level, Size]
 
 
-def _sizes(trend: Size, all_data: Size) -> Sizes:
-    return MappingProxyType({"glance": Size(3, 32), "trend": trend, "all_data": all_data})
-
-
-CHART_SIZES = _sizes(Size(6, 50), Size(12, 68))
+GLANCE_COLUMNS = 3
+CHART_COLUMNS = 6
+OVERVIEW: Tab = "overview"
+OVERVIEW_CHART_COLUMNS = 8
+OVERVIEW_TABLE_COLUMNS: Mapping[str, int] = MappingProxyType({"quarter_results": 4})
 
 
 @dataclass(frozen=True)
 class PanelRule:
     least_series: int
     most_series: int
-    sizes: Sizes = CHART_SIZES
+    trend_columns: int = CHART_COLUMNS
     default_level: Level = "trend"
     most_units: int | None = None
     units_drawn: str = ""
@@ -67,10 +67,10 @@ PANEL_RULES: Mapping[str, PanelRule] = MappingProxyType({
     "line": PanelRule(1, 8, most_units=2, units_drawn="at most two units"),
     BAR: PanelRule(1, 8, most_units=1, units_drawn="one unit"),
     BAR_LINE: PanelRule(2, 8, most_units=1, units_drawn="one unit per axis"),
-    "table": PanelRule(1, 20, _sizes(Size(6, 38), Size(12, 46))),
+    "table": PanelRule(1, 20, GRID_COLUMNS),
     "figure": PanelRule(1, 1, default_level="glance"),
-    ASSUMPTION_ACTUAL: PanelRule(2, 2, _sizes(Size(6, 54), Size(12, 72)), most_units=1, units_drawn="one unit"),
-    BUILT_TABLE: PanelRule(0, 0, _sizes(Size(12, 64), Size(12, 96))),
+    ASSUMPTION_ACTUAL: PanelRule(2, 2, most_units=1, units_drawn="one unit"),
+    BUILT_TABLE: PanelRule(0, 0, GRID_COLUMNS),
 })
 
 
@@ -99,11 +99,18 @@ def plain_label(spec: SeriesSpec) -> str:
     return short_label(known[name]) if name in known else name.replace("_", " ").capitalize()
 
 
-def sizes_of(panel: PanelDescription) -> Sizes:
-    sizes = rule_of(panel.type).sizes
-    if panel.stacked and is_bar_over_a_breakdown(panel):
-        return {**sizes, "trend": Size(GRID_COLUMNS, sizes["trend"].h)}
-    return sizes
+def sizes_of(panel: PanelDescription, tab: Tab) -> Sizes:
+    return {"glance": Size(GLANCE_COLUMNS), "trend": Size(_trend_columns(panel, tab)), "all_data": Size(GRID_COLUMNS)}
+
+
+def _trend_columns(panel: PanelDescription, tab: Tab) -> int:
+    if panel.stacked:
+        return GRID_COLUMNS
+    if tab == OVERVIEW and panel.type in CHARTS:
+        return OVERVIEW_CHART_COLUMNS
+    if tab == OVERVIEW and panel.type == BUILT_TABLE:
+        return OVERVIEW_TABLE_COLUMNS.get(panel.table, GRID_COLUMNS)
+    return rule_of(panel.type).trend_columns
 
 
 def unit_after(transform: str | None, unit: str | None) -> str | None:

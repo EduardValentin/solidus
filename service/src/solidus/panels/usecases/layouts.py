@@ -119,7 +119,7 @@ def panel_answer(stored: StoredPanel, held: HeldFigures, *, level: Level, tab: T
         "level": level,
         "tab": tab,
         "basis": basis,
-        "sizes": {name: asdict(size) for name, size in sizes_of(panel).items()},
+        "sizes": {name: asdict(size) for name, size in sizes_of(panel, tab).items()},
         "origin": COMPANY if stored.company else TEMPLATE,
         "hidden": False,
         "broken": broken,

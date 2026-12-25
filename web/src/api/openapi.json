@@ -8520,16 +8520,11 @@
           "w": {
             "type": "integer",
             "title": "W"
-          },
-          "h": {
-            "type": "integer",
-            "title": "H"
           }
         },
         "type": "object",
         "required": [
-          "w",
-          "h"
+          "w"
         ],
         "title": "Size"
       },

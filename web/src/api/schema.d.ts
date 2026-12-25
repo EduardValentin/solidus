@@ -2908,8 +2908,6 @@ export interface components {
         Size: {
             /** W */
             w: number;
-            /** H */
-            h: number;
         };
         /** Source */
         Source: {
