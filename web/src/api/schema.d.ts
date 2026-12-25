@@ -1178,6 +1178,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{ticker}/thread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shows a company's questions, latest activity first, each with its replies, its follow-ups and their state.
+         * @description Shows a company's questions, latest activity first, each with its replies, its follow-ups and their state.
+         *     working names the reply being written; more counts the further questions.
+         */
+        get: operations["thread_api_companies__ticker__thread_get"];
+        put?: never;
+        /**
+         * Sends the owner's question or follow-up about a company and answers at once with the run that writes the reply.
+         * @description Sends the owner's question or follow-up about a company and answers at once with the run that writes the reply.
+         *     Read the reply with thread. Refused while another reply is being written; a refusal lists every reason.
+         */
+        post: operations["send_message_api_companies__ticker__thread_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{ticker}/thread/{message_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sends a message again whose reply failed, was cancelled or reached its budget.
+         * @description Sends a message again whose reply failed, was cancelled or reached its budget.
+         *     It keeps its place in its group and answers at once with the run. A refusal lists every reason.
+         */
+        post: operations["retry_message_api_companies__ticker__thread__message_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1921,6 +1968,19 @@ export interface components {
             /** Growth Pct */
             growth_pct: number | null;
         };
+        /** MessageSend */
+        MessageSend: {
+            /**
+             * Text
+             * @description The question or request in the owner's words, at most 4000 characters.
+             */
+            text: string;
+            /**
+             * Follow Up To
+             * @description The id of any message of the company that this one follows up on; null asks a new question.
+             */
+            follow_up_to?: number | null;
+        };
         /** ModelUsageAnswer */
         ModelUsageAnswer: {
             /** Model */
@@ -2175,6 +2235,26 @@ export interface components {
             /** Cases */
             cases: components["schemas"]["CaseTracking"][];
         };
+        /** QuestionGroup */
+        QuestionGroup: {
+            /** Question Id */
+            question_id: number;
+            /** Question */
+            question: string;
+            /** Last Activity */
+            last_activity: string;
+            /** Follow Ups */
+            follow_ups: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "working" | "done" | "failed" | "cancelled" | "budget_reached";
+            /** Can Follow Up */
+            can_follow_up: boolean;
+            /** Messages */
+            messages: components["schemas"]["ThreadMessage"][];
+        };
         /** QuotedFigure */
         QuotedFigure: {
             /**
@@ -2246,6 +2326,22 @@ export interface components {
             panel_id: number;
             /** Removed */
             removed: boolean;
+        };
+        /** Reply */
+        Reply: {
+            /** Run Id */
+            run_id: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "working" | "done" | "failed" | "cancelled" | "budget_reached";
+            /** Text */
+            text: string | null;
+            /** Error */
+            error: string | null;
+            /** Started Runs */
+            started_runs: components["schemas"]["StartedRun"][];
         };
         /** ReportedAddress */
         ReportedAddress: {
@@ -2563,6 +2659,14 @@ export interface components {
              */
             body: string;
         };
+        /** SentMessage */
+        SentMessage: {
+            message: components["schemas"]["ThreadMessage"];
+            /** Question Id */
+            question_id: number;
+            /** Run Id */
+            run_id: number;
+        };
         /** SeriesData */
         SeriesData: {
             /** Key */
@@ -2655,6 +2759,15 @@ export interface components {
             /** Annual Fiscal Year */
             annual_fiscal_year: number;
         };
+        /** StartedRun */
+        StartedRun: {
+            /** Run Id */
+            run_id: number;
+            /** Kind */
+            kind: string;
+            /** Status Label */
+            status_label: string;
+        };
         /** StatusCounts */
         StatusCounts: {
             /** Ahead */
@@ -2687,6 +2800,26 @@ export interface components {
             name: string;
             /** Is Default */
             is_default: boolean;
+        };
+        /** Thread */
+        Thread: {
+            /** Company */
+            company: string;
+            working: components["schemas"]["WorkingReply"] | null;
+            /** Groups */
+            groups: components["schemas"]["QuestionGroup"][];
+            /** More */
+            more: number;
+        };
+        /** ThreadMessage */
+        ThreadMessage: {
+            /** Id */
+            id: number;
+            /** Text */
+            text: string;
+            /** Sent At */
+            sent_at: string;
+            reply: components["schemas"]["Reply"];
         };
         /** Tolerance */
         Tolerance: {
@@ -2814,6 +2947,15 @@ export interface components {
              * @description A short name for the saved file, of letters, digits, dots and dashes, such as q4-fy2026-call. The text is saved as that name with .md added.
              */
             name: string;
+        };
+        /** WorkingReply */
+        WorkingReply: {
+            /** Question Id */
+            question_id: number;
+            /** Message Id */
+            message_id: number;
+            /** Run Id */
+            run_id: number;
         };
         /** YearAnswer */
         YearAnswer: {
@@ -4935,6 +5077,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KpiList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    thread_api_companies__ticker__thread_get: {
+        parameters: {
+            query?: {
+                /** @description Keeps the questions in which any message or reply holds this text, whatever its case and spacing. */
+                search?: string | null;
+                /** @description How many questions to return, from 1 to 50. */
+                limit?: number;
+                /** @description How many questions to skip before the first one returned. */
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The company's ticker, such as NKE. */
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Thread"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_message_api_companies__ticker__thread_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company's ticker, such as NKE. */
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageSend"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentMessage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_message_api_companies__ticker__thread__message_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company's ticker, such as NKE. */
+                ticker: string;
+                /** @description The id of the message, as thread gives it. */
+                message_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentMessage"];
                 };
             };
             /** @description Validation Error */

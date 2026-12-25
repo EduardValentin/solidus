@@ -11,6 +11,7 @@ from solidus.research_items.ports.facade import DocumentRefused, ItemRefused
 from solidus.kernel.facade import ProjectionRefused
 from solidus.projections.ports.facade import NoProjection
 from solidus.runs.ports.facade import OutsideRunScope, RunRefused, UnknownRun
+from solidus.threads.ports.facade import ThreadRefused
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +22,7 @@ def answer(tool: str, call: Callable[[], Result]) -> Result:
     try:
         return call()
     except (ItemRefused, DocumentRefused, PanelRefused, ProjectionRefused, RunRefused,
-            KpiRefused) as error:
+            KpiRefused, ThreadRefused) as error:
         return {"error": str(error), "reasons": list(error.reasons)}
     except (ValueError, DatabaseBusy, SecUnavailable, NotFound, LoadRefused, UnknownFigure, PanelNotFound,
             NoProjection, OutsideRunScope, UnknownRun) as error:

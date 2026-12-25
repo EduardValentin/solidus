@@ -33,6 +33,17 @@ def test_a_run_keeps_its_job(run_store, queue_job):
     assert run_store.get(run.id).job_id == job_id
 
 
+def test_a_run_keeps_the_run_that_started_it(run_store):
+    owners = create(run_store)
+    first = run_store.create("single_agent", ALFA, {}, 2.0, started_by=owners.id)
+    second = run_store.create("other_kind", BRAV, {}, 2.0, started_by=owners.id)
+
+    assert (owners.started_by, first.started_by) == (None, owners.id)
+    assert run_store.get(first.id) == first
+    assert run_store.started_by(owners.id) == [first, second]
+    assert run_store.started_by(first.id) == []
+
+
 def test_only_a_queued_run_starts(run_store):
     run, ended = create(run_store), create(run_store)
     run_store.finish(ended.id, "cancelled", None, None, None)

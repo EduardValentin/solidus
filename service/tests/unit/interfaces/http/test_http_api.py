@@ -112,6 +112,9 @@ ROUTES = {
     ("get", "/api/companies/{ticker}/kpis"),
     ("post", "/api/companies/{ticker}/kpis/read-by-rule"),
     ("post", "/api/runs/{run_id}/continue"),
+    ("post", "/api/companies/{ticker}/thread"),
+    ("post", "/api/companies/{ticker}/thread/{message_id}/retry"),
+    ("get", "/api/companies/{ticker}/thread"),
 }
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
@@ -432,7 +435,7 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
                 for operation in operations.values() if "requestBody" in operation]
     schemas = [request["content"]["application/json"]["schema"] for request in requests]
     bodies = [schema["$ref"].rsplit("/", 1)[1] for schema in schemas if "$ref" in schema]
-    assert len(bodies) == 19
+    assert len(bodies) == 20
     plain_objects = [schema for schema in schemas if "$ref" not in schema]
     assert len(plain_objects) == 2 and all(schema["description"].strip() for schema in plain_objects)
     for body in bodies:

@@ -1,7 +1,8 @@
 import threading
 import time
-from collections.abc import Callable
-from contextlib import closing
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -20,7 +21,7 @@ from fakes import (
     WaitForCancel,
 )
 from solidus.jobs.usecases.facade import JobRunner
-from solidus.kernel.facade import Company, Job
+from solidus.kernel.facade import calling_run, Company, Job, RunCaller
 from solidus.run_plans.engine.facade import EnginePorts, RunEngine
 from solidus.run_plans.plans.facade import SingleAgentPlan
 from solidus.runs.ports.facade import (
@@ -467,6 +468,96 @@ class TestWriting:
     def test_a_write_from_an_unknown_run_is_refused(self, world):
         with pytest.raises(UnknownRun, match="no run 9"):
             self.allow(world, 9, "ACME")
+
+
+class OtherKind:
+    kind = "research"
+    default_budget_usd = 2.0
+
+    def refusals(self, company: str, request) -> list[str]:
+        return []
+
+
+class SlowRunStore(InMemoryRunStore):
+    def create(self, *args, **kwargs):
+        time.sleep(0.05)
+        return super().create(*args, **kwargs)
+
+
+@contextmanager
+def inside_run(run_id: int) -> Iterator[None]:
+    token = calling_run.set(RunCaller(run_id, "agent"))
+    try:
+        yield
+    finally:
+        calling_run.reset(token)
+
+
+class TestStartingFromARun:
+    def service(self, world, *others) -> RunService:
+        return RunService(RunPorts(world.runs, world.storage, world.jobs, (SingleAgentPlan(world.definitions), *others),
+                                   world.budget_limit_usd, world.agent_auth))
+
+    def research(self, service: RunService) -> dict:
+        return service.start_run(kind="research", company="ACME", request={}, budget_usd=None)
+
+    def test_a_run_started_inside_a_run_records_its_caller(self, world):
+        service = self.service(world, OtherKind())
+
+        with inside_run(world.start()["id"]):
+            started = self.research(service)
+
+        assert world.runs.get(started["id"]).started_by == 1
+        assert "started_by" not in started
+
+    def test_an_agent_cannot_start_a_single_agent_run(self, world):
+        caller = world.start()["id"]
+
+        with inside_run(caller):
+            assert refusals(world) == ("an agent cannot start a single_agent run; no other kind of run exists yet",)
+            with pytest.raises(RunRefused) as refused:
+                self.service(world, OtherKind()).start_run(
+                    kind="single_agent", company="ACME", request=REQUEST, budget_usd=None)
+
+        assert refused.value.reasons == ("an agent cannot start a single_agent run; use one of research",)
+        assert world.runs.started_by(caller) == []
+
+    def test_a_second_run_from_one_caller_is_refused(self, world):
+        service = self.service(world, OtherKind())
+        caller = world.start()["id"]
+
+        with inside_run(caller):
+            first = self.research(service)
+            with pytest.raises(RunRefused) as refused:
+                self.research(service)
+
+        assert refused.value.reasons == (
+            f"this reply already started run {first['id']}; the owner asks again in a new message",)
+        assert [run.id for run in world.runs.started_by(caller)] == [first["id"]]
+
+    def test_two_starts_at_once_from_one_caller_start_one_run(self, world):
+        world.runs = SlowRunStore()
+        service = self.service(world, OtherKind())
+
+        def start(_) -> bool:
+            with inside_run(1):
+                try:
+                    self.research(service)
+                except RunRefused:
+                    return False
+                return True
+
+        world.start()
+        with ThreadPoolExecutor(2) as pool:
+            assert sorted(pool.map(start, range(2))) == [False, True]
+        assert len(world.runs.started_by(1)) == 1
+
+    def test_the_owner_starts_any_number(self, world):
+        service = self.service(world, OtherKind())
+
+        started = [world.start(), world.start(), self.research(service), self.research(service)]
+
+        assert [world.runs.get(run["id"]).started_by for run in started] == [None] * 4
 
 
 class TestReportingFindings:
