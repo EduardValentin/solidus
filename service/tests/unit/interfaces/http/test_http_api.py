@@ -443,6 +443,7 @@ def test_api_mode_loads_fastapi():
 def test_api_mode_serves_the_tools(monkeypatch):
     served_apps = []
     monkeypatch.setattr("solidus.app.__main__.build_operations", operations_with)
+    monkeypatch.setattr("solidus.app.__main__.migrate_database", list)
     monkeypatch.setattr("uvicorn.run", lambda app, **options: served_apps.append(app))
     assert main(["api"]) == 0
     [app] = served_apps

@@ -40,13 +40,16 @@ def _serve_api() -> int:
     from solidus.interfaces.http.facade import build_app
     from solidus.interfaces.mcp.facade import build_tool_endpoint
 
+    logging.basicConfig(stream=sys.stderr, level=logging.INFO)
     try:
         refuse_a_billed_key()
         path = base_path()
+        # Reads every setting and opens no connection, so a bad one stops the start before the schema changes
         operations = build_operations()
+        for name in migrate_database():
+            logging.getLogger(__name__).info("applied %s", name)
     except (ConfigError, ValueError) as error:
         return _refuse(error)
-    logging.basicConfig(stream=sys.stderr, level=logging.INFO)
     app = build_app(operations, allowed_hosts(), tool_endpoint=build_tool_endpoint(operations), base_path=path)
     uvicorn.run(app, host=api_host(), port=API_PORT)
     return 0
