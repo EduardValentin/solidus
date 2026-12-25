@@ -8,7 +8,14 @@ import pytest
 from fastapi.testclient import TestClient
 from mcp import Client
 
-from fakes import FakeSecSource, InMemoryJobQueue, InMemoryStorage, RecordingOperations, operations_with
+from fakes import (
+    FakeSecSource,
+    InMemoryJobQueue,
+    InMemoryResearchStore,
+    InMemoryStorage,
+    RecordingOperations,
+    operations_with,
+)
 from solidus.sources.price.source import YahooPriceSource
 from solidus.sources.sec.fetch.source import HttpSecSource
 from solidus.interfaces.wire.descriptions import INSTRUCTIONS
@@ -28,6 +35,7 @@ from solidus.companies.ports.facade import LoadRefused, NotFound
 from solidus.explanations.ports.facade import DEFAULT_ENTRIES
 from solidus.figure_addresses.ports.facade import UnknownFigure
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
+from solidus.research_items.ports.facade import ItemRefused
 from solidus.kernel.facade import BreakdownFigure, Company, LineItemValue
 from solidus.collection.ports.company_store import READABLE_TABLES
 from solidus.collection.usecases.report_tables import read_table
@@ -41,7 +49,8 @@ TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statemen
          "list_companies", "search_companies", "request_load", "request_refresh", "open_company",
          "set_favourite", "add_peer", "remove_peer", "job", "list_figures", "resolve_figure",
          "explain_figure", "list_explanations",
-         "company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel"}
+         "company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel",
+         "save_section", "save_judgment", "confirm_judgment", "read_research", "read_research_item"}
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
 ASSUMPTIONS = {name: 5 for name in ASSUMPTION_NAMES}
@@ -72,9 +81,9 @@ async def call(server, name, arguments):
 
 
 @pytest.mark.anyio
-async def test_the_server_offers_thirty_one_tools(mini_context):
+async def test_the_server_offers_thirty_six_tools(mini_context):
     names = await tool_names(build_server(operations_with(collection=ContextOperations(mini_context))))
-    assert names == TOOLS and len(names) == 31
+    assert names == TOOLS and len(names) == 36
 
 
 @pytest.mark.anyio
@@ -313,6 +322,39 @@ def test_build_operations_wires_every_area(monkeypatch, tmp_path):
     assert isinstance(operations.figures, FigureService)
 
 
+def test_build_operations_shows_saved_research_in_open_company(monkeypatch, tmp_path):
+    def revenue(period_type, year, quarter, period_end):
+        return LineItemValue("revenue", period_type, year, quarter, period_end, 900.0, "resolved", None, "")
+
+    def depth_and_waiting():
+        opened = operations.companies.open_company(ticker="MINI")
+        return opened["depth"], opened["waiting"]
+
+    annual = revenue("FY", 2025, None, date(2025, 12, 31))
+    storage, research, jobs = InMemoryStorage(), InMemoryResearchStore(), InMemoryJobQueue()
+    with closing(storage.open()) as store, store.transaction():
+        store.upsert_company(Company("MINI", "0000000002", "Mini Corp", "1231"), datetime.now(UTC))
+        store.mark_loaded("MINI", datetime.now(UTC))
+        store.replace_values("MINI", [annual])
+    monkeypatch.setenv("RESEARCH_DATABASE_URL", "postgresql://nobody@127.0.0.1:1/nothing")
+    monkeypatch.setenv("SR_SEC_USER_AGENT", "Research Bot research@example.org")
+    monkeypatch.setenv("RESEARCH_DOCUMENTS_DIR", str(tmp_path / "documents"))
+    monkeypatch.setenv("RESEARCH_SEC_CACHE_DIR", str(tmp_path / "sec"))
+    monkeypatch.setattr("solidus.app.runtime.PostgresStorage", lambda connections: storage)
+    monkeypatch.setattr("solidus.app.runtime.PostgresResearchStore", lambda connections: research)
+    monkeypatch.setattr("solidus.app.runtime.PostgresJobQueue", lambda connections: jobs)
+    operations = build_operations()
+
+    assert depth_and_waiting() == ("loaded", [])
+
+    operations.research.save_section(company="MINI", key="call_trends", body="Guidance rose.")
+    assert depth_and_waiting() == ("researched", [])
+
+    with closing(storage.open()) as store, store.transaction():
+        store.replace_values("MINI", [annual, revenue("Q", 2026, 1, date(2026, 3, 31))])
+    assert depth_and_waiting() == ("researched", ["1 research items need renewal"])
+
+
 def test_build_context_wires_the_real_adapters_from_the_environment(monkeypatch, tmp_path):
     monkeypatch.setenv("RESEARCH_DATABASE_URL", "postgresql://nobody@127.0.0.1:1/nothing")
     monkeypatch.setenv("RESEARCH_DOCUMENTS_DIR", str(tmp_path / "documents"))
@@ -364,6 +406,8 @@ STUB_FIGURE = {"name": "revenue", "period": "FY2025", "number_as_written": "1,00
                "unit": "USD", "document": DOCUMENT, "passage": PASSAGE}
 STUB_RESOLVE = {"company": "MINI", "source": "breakdown", "name": "segments/Europe, Middle East and Africa",
                 "period_type": "FY"}
+STUB_JUDGMENT = {"company": "MINI", "target": "panel:7", "level": "fine", "text": "Steady.",
+                 "sources": [{"kind": "table", "ref": "balance_sheet"}]}
 STUB_TOOLS = [
     ("collect_company", STUB_COMPANY, STUB_COMPANY),
     ("collect_documents", STUB_COMPANY, STUB_COMPANY),
@@ -407,6 +451,13 @@ STUB_TOOLS = [
     ("explain_figure", {**STUB_COMPANY, "source": "metric", "name": "roic_pct"},
      {**STUB_COMPANY, "source": "metric", "name": "roic_pct", "period_type": "FY"}),
     ("list_explanations", {"kind": "status"}, {"kind": "status", "limit": DEFAULT_ENTRIES, "offset": 0}),
+    ("save_section", {"company": "MINI", "key": "business", "body": "Sells shoes."},
+     {"company": "MINI", "key": "business", "body": "Sells shoes."}),
+    ("save_judgment", STUB_JUDGMENT, STUB_JUDGMENT),
+    ("confirm_judgment", {"company": "MINI", "target": "panel:7"}, {"company": "MINI", "target": "panel:7"}),
+    ("read_research", {"company": "MINI"}, {"company": "MINI", "include_text": False, "limit": 50, "offset": 0}),
+    ("read_research_item", {"company": "MINI", "item": "section:business"},
+     {"company": "MINI", "item": "section:business"}),
 ]
 
 
@@ -417,7 +468,7 @@ def operations():
 
 async def call_raw(operations, name, arguments):
     async with Client(build_server(operations_with(collection=operations, companies=operations, figures=operations,
-                                              explanations=operations))) as client:
+                                              explanations=operations, research=operations))) as client:
         return (await client.call_tool(name, arguments)).structured_content
 
 
@@ -468,6 +519,8 @@ async def test_the_answer_of_an_operation_is_the_tool_result(operations):
     (UnknownFigure("ZZZZ is not loaded"), {"error": "ZZZZ is not loaded"}),
     (LoadRefused("TSM files no US GAAP annual report"), {"error": "TSM files no US GAAP annual report"}),
     (SecUnavailable(503, "https://data.sec.gov/x"), {"error": str(SecUnavailable(503, "https://data.sec.gov/x"))}),
+    (ItemRefused(["a is wrong", "b is wrong"]),
+     {"error": "a is wrong; b is wrong", "reasons": ["a is wrong", "b is wrong"]}),
     (RuntimeError("disk on fire"), {"error": "internal error: RuntimeError: disk on fire"}),
 ])
 @pytest.mark.parametrize("tool, arguments, passed", STUB_TOOLS)

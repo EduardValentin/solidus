@@ -1,0 +1,13 @@
+from typing import Protocol
+
+from solidus.research_items.ports.items import Judgment, Section
+
+
+class ResearchStore(Protocol):
+    def save_section(self, section: Section) -> None: ...
+
+    def save_judgment(self, judgment: Judgment) -> None: ...
+
+    def sections(self, company: str) -> list[Section]: ...
+
+    def judgments(self, company: str) -> list[Judgment]: ...

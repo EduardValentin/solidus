@@ -18,6 +18,7 @@ from solidus.storage.postgres.facade import (
     PooledConnections,
     PostgresJobQueue,
     PostgresPanelStore,
+    PostgresResearchStore,
     PostgresStorage,
 )
 from solidus.collection.usecases.facade import ContextOperations, load_company, ServiceContext, table_data_of
@@ -32,6 +33,8 @@ from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import COLLECTION_KINDS
 from solidus.panels.ports.facade import PanelOperations
 from solidus.panels.usecases.facade import PanelService, seed_standard_panels
+from solidus.research_items.ports.facade import ResearchOperations
+from solidus.research_items.usecases.facade import ResearchPorts, ResearchService, ResearchSignSource
 
 
 def build_context() -> ServiceContext:
@@ -59,17 +62,22 @@ class ServiceOperations:
     figures: FigureOperations
     explanations: ExplanationOperations
     panels: PanelOperations
+    research: ResearchOperations
 
 
 def build_operations() -> ServiceOperations:
     context = build_context()
+    research = ResearchPorts(PostgresResearchStore(PooledConnections(config.database_url())), context.storage,
+                             store_figure_sources, context.now)
     return ServiceOperations(
         ContextOperations(context),
         CompanyService(CompanyPorts(sec=context.sec, parser=context.parser, storage=context.storage,
-                                    jobs=build_job_queue(), signs=(), now=context.now)),
+                                    jobs=build_job_queue(), signs=(ResearchSignSource(research),),
+                                    now=context.now)),
         FigureService(context.storage, store_figure_sources),
         ExplanationService(context.storage, store_figure_sources, ()),
         build_panel_service(context),
+        ResearchService(research),
     )
 
 

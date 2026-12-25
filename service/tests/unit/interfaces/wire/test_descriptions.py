@@ -50,7 +50,17 @@ OPENING_SENTENCES = {
     "save_panel": "Saves a panel on a company's page, replacing the company's panel with the same key.",
     "replace_panel": "Replaces one panel, of a company or of a layout template, by its id.",
     "remove_panel": "Removes one panel by its id.",
+    "save_section": "Saves one research section of a company, replacing the one under that key, and checks it.",
+    "save_judgment": "Saves a judgment on one target of a company, replacing the one there, and checks its text.",
+    "confirm_judgment": "Confirms that a judgment still holds, stamping it with the company's latest period.",
+    "read_research": "Lists every research item of a company, saved or not, with its state and whether it needs renewal.",
+    "read_research_item": "Shows one research item with its text, sources, findings and fields.",
 }
+RESEARCH_DESCRIPTIONS = ("SAVE_SECTION", "SAVE_JUDGMENT", "CONFIRM_JUDGMENT", "READ_RESEARCH", "READ_RESEARCH_ITEM")
+
+
+def test_each_research_description_is_at_most_sixty_words():
+    assert [name for name in RESEARCH_DESCRIPTIONS if len(getattr(descriptions, name).split()) > 60] == []
 
 AT_MOST_60_WORDS = {"explain_figure", "list_explanations", "company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel"}
 

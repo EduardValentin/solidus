@@ -77,6 +77,7 @@ from solidus.kernel.records import (
     StatementRef,
     TextFigure,
 )
+from solidus.kernel.run_caller import calling_run, RunCaller
 from solidus.kernel.table_names import PROJECTION_CASE_TABLE, QUARTER_TABLE, TABLE_NAMES
 from solidus.kernel.tickers import InvalidTicker, ticker_symbol
 from solidus.kernel.year_range import YearRange
@@ -90,6 +91,7 @@ __all__ = [
     "BreakdownMember",
     "BREAKDOWN_NAMES",
     "CalculationArc",
+    "calling_run",
     "CASE_FIGURES",
     "CaseValues",
     "CheckResult",
@@ -157,6 +159,7 @@ __all__ = [
     "QUARTER_TABLE",
     "REGISTRY",
     "ReportData",
+    "RunCaller",
     "REQUIRED_NODES",
     "RESERVED_NAMES",
     "short_label",

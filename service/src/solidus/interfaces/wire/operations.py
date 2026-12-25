@@ -5,6 +5,7 @@ from solidus.companies.ports.facade import CompanyOperations
 from solidus.explanations.ports.facade import ExplanationOperations
 from solidus.figure_addresses.ports.facade import FigureOperations
 from solidus.panels.ports.facade import PanelOperations
+from solidus.research_items.ports.facade import ResearchOperations
 
 
 class Operations(Protocol):
@@ -22,3 +23,4 @@ class Operations(Protocol):
 
     @property
     def panels(self) -> PanelOperations: ...
+    def research(self) -> ResearchOperations: ...
