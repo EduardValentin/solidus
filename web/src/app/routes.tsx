@@ -6,6 +6,7 @@ import { HomePage } from '../pages/home/HomePage.tsx'
 import { QuestionsPage } from '../pages/questions/QuestionsPage.tsx'
 import { UsagePage } from '../pages/usage/UsagePage.tsx'
 import { NotFoundPage } from '../pages/notFound/NotFoundPage.tsx'
+import { RunsPage } from '../pages/runs/RunsPage.tsx'
 import { Shell } from './Shell.tsx'
 
 export function AppRoutes() {
@@ -16,6 +17,7 @@ export function AppRoutes() {
         <Route path="/companies/:ticker" element={<CompanyPage />} />
         <Route path="/companies/:ticker/arrange" element={<ArrangePage />} />
         <Route path="/companies/:ticker/questions" element={<QuestionsPage />} />
+        <Route path="/runs" element={<RunsPage />} />
         <Route path="/usage" element={<UsagePage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

@@ -15,7 +15,7 @@ const NIKE: Schemas['CompanyEntry'] = {
   warning: null,
   jobs: [],
   attention: [],
-  revenue: { years: [{ fiscal_year: 2026, value: 46_400_000_000 }], growth_pct: 0.2 },
+  revenue: { years: [{ fiscal_year: 2026, value: 46_400_000_000 }], growth_pct: 0.2, compared_with: 2025, last_known: null },
 }
 
 const sizes = { glance: { w: 3, h: 10 }, trend: { w: 6, h: 30 }, all_data: { w: 12, h: 50 } }
@@ -87,6 +87,7 @@ async function answerFromTheMocks(page: Page, origin: string, { more = [], statu
   const mocks: Record<string, () => unknown> = {
     'GET /api/companies': () => [NIKE],
     'GET /api/companies/NKE': () => ({ ...NIKE, gaps: { line_items: [], breakdowns: [] }, waiting: [] }),
+    'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/NKE/layout': () => layout(level, more),
     'PUT /api/companies/NKE/layout': () => layout((level = 'all_data'), more),
     'GET /api/companies/NKE/panels/1/data?period_type=FY&limit=200': () => data('FY'),

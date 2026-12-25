@@ -73,19 +73,27 @@ describe('CompanyRow', () => {
 
   it('shows revenue with its change and bars', () => {
     const years = [2024, 2025, 2026].map((fiscal_year) => ({ fiscal_year, value: fiscal_year === 2025 ? null : 46.4e9 }))
-    const { container } = renderRow({ revenue: { years, growth_pct: 0.2 } })
+    const { container } = renderRow({ revenue: { years, growth_pct: 0.2, compared_with: 2025, last_known: null } })
 
     expect(row()).toHaveTextContent('$46.4B')
-    expect(row()).toHaveTextContent('Up 0.2%')
+    expect(row()).toHaveTextContent('Up 0.2% vs FY2025')
     expect(container.querySelectorAll('rect')).toHaveLength(2)
   })
 
   it('labels the figure as revenue of its latest year, leaving the word to the column heading when read aloud', () => {
-    renderRow({ revenue: { years: [{ fiscal_year: 2025, value: 46.4e9 }], growth_pct: null } })
+    renderRow({ revenue: { years: [{ fiscal_year: 2025, value: 46.4e9 }], growth_pct: null, compared_with: null, last_known: null } })
 
     const label = screen.getByText('Revenue')
     expect(label).toHaveAttribute('aria-hidden', 'true')
     expect(label.parentElement).toHaveTextContent('Revenue FY2025')
+  })
+
+  it('says there is no figure for the latest year, and the last one known', () => {
+    const years = [{ fiscal_year: 2024, value: 46.4e9 }, { fiscal_year: 2025, value: null }]
+    renderRow({ revenue: { years, growth_pct: null, compared_with: null, last_known: years[0] } })
+
+    expect(row()).toHaveTextContent('No FY2025 figure. Last known: $46.4B in FY2024.')
+    expect(row()).not.toHaveTextContent(/(Up|Down) [0-9$]/)
   })
 
   it('shows a dash without revenue', () => {

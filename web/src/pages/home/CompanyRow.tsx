@@ -68,19 +68,26 @@ export function CompanyRow({ company }: { company: CompanyEntry }) {
 }
 
 function Revenue({ revenue }: { revenue: NonNullable<CompanyEntry['revenue']> }) {
-  const latest = revenue.years.findLast((year) => year.value !== null)
-  const change = revenue.growth_pct === null ? null : growthWords(revenue.growth_pct)
+  const latest = revenue.years.at(-1)
+  const known = revenue.last_known
+  const change =
+    revenue.growth_pct === null ? null : `${growthWords(revenue.growth_pct)} vs FY${revenue.compared_with}`
 
   return (
     <>
       <MiniBars values={revenue.years.map((year) => year.value)} />
       <span className="min-w-quote">
-        <b className="block text-size-heading">{latest?.value != null && shortFigure(latest.value, 'USD')}</b>
+        {latest?.value != null && <b className="block text-size-heading">{shortFigure(latest.value, 'USD')}</b>}
         <span className="block text-size-note text-muted">
           {/* The column heading already says it to a screen reader. */}
           <span aria-hidden="true">Revenue </span>
-          {latest && `FY${latest.fiscal_year}`}
+          {latest && !known && `FY${latest.fiscal_year}`}
         </span>
+        {latest && known && (
+          <span className="block text-size-note text-muted">
+            No FY{latest.fiscal_year} figure. Last known: {shortFigure(known.value!, 'USD')} in FY{known.fiscal_year}.
+          </span>
+        )}
         {change && (
           <span
             className={`block text-size-note ${change.startsWith('Up') ? 'text-fine' : change.startsWith('Down') ? 'text-concern' : 'text-muted'}`}

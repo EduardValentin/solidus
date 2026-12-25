@@ -1,8 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { age, axisTick, changeWords, growthWords, markScale, shortFigure, signedPercent } from './format.ts'
+import { age, axisTick, changeWords, dollars, growthWords, markScale, shortFigure, signedPercent, withMinusSign } from './format.ts'
 
 describe('format', () => {
+  it('writes estimated money to the cent, and a smaller amount as under a cent', () => {
+    expect(dollars(3)).toBe('$3.00')
+    expect(dollars(0)).toBe('$0.00')
+    expect(dollars(0.004)).toBe('under $0.01')
+  })
+
   it('shortens a figure by its unit', () => {
     expect(shortFigure(46_398_000_000, 'USD')).toBe('$46.4B')
     expect(shortFigure(684_000_000, 'USD')).toBe('$684M')
@@ -67,17 +73,22 @@ describe('format', () => {
     expect(signedPercent(0.01)).toBe('0.0%')
   })
 
-  it('words the change of a headline', () => {
-    const headline = { unit: 'USD', value: 46_398_000_000, previous: 46_309_000_000, change_pct: 0.19 }
-    expect(changeWords(headline)).toBe('Up 0.2%')
-    expect(changeWords({ ...headline, unit: 'percent', value: 22.1, previous: 24.4, change_pct: null })).toBe(
-      'Down from 24.4%',
+  it('words the change of a headline and names what it is compared with', () => {
+    const headline = { unit: 'USD', value: 46_398e6, previous: 46_309e6, change_pct: 0.19, previous_period: 'FY2025' }
+    const amounts = { ...headline, change_pct: null }
+    const margin = { ...amounts, unit: 'percent', value: 22.1, previous: 24.4 }
+
+    expect(changeWords(headline)).toBe('Up 0.2% vs FY2025')
+    expect(changeWords({ ...headline, previous_period: 'Year ended 31 May 2025' })).toBe(
+      'Up 0.2% vs year ended 31 May 2025',
     )
-    expect(changeWords({ ...headline, unit: 'percent', value: 24.42, previous: 24.38, change_pct: null })).toBe(
-      'No change',
+    expect(changeWords(margin)).toBe('Down from 24.4% in FY2025')
+    expect(changeWords({ ...margin, value: 24.42, previous: 24.38 })).toBe('No change vs FY2025')
+    expect(changeWords({ ...amounts, previous: -1.2e9 })).toBe('Up from −$1.2B in FY2025')
+    expect(changeWords({ ...amounts, value: -64e6, previous: 15e6, previous_period: 'FY2026 Q1' })).toBe(
+      'Down from $15M in FY2026 Q1',
     )
-    expect(changeWords({ ...headline, previous: -1_200_000_000, change_pct: null })).toBe('From −$1.2B')
-    expect(changeWords({ ...headline, previous: null, change_pct: null })).toBe('')
+    expect(changeWords({ ...amounts, previous: null, previous_period: null })).toBe('')
   })
 
   it('words a rise, a fall and no change', () => {
@@ -85,6 +96,13 @@ describe('format', () => {
     expect(growthWords(-3.4)).toBe('Down 3.4%')
     expect(growthWords(0.04)).toBe('No change')
     expect(growthWords(-0.04)).toBe('No change')
+  })
+
+  it('writes the minus sign of a table cell, and leaves a range of dates alone', () => {
+    expect(withMinusSign('-64')).toBe('−64')
+    expect(withMinusSign('-3.2%')).toBe('−3.2%')
+    expect(withMinusSign('31 May 2026')).toBe('31 May 2026')
+    expect(withMinusSign('—')).toBe('—')
   })
 
   it('words the age of a moment', () => {

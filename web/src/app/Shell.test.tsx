@@ -1,13 +1,15 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
+import { renderWithClient, serve } from '../testing.tsx'
 import { PageHeading } from './PageHeading.tsx'
 import { Shell } from './Shell.tsx'
 
 function renderShell(path = '/') {
-  render(
+  serve(() => ({ runs: [], more: 0 }))
+  renderWithClient(
     <MemoryRouter basename="/investing-research" initialEntries={[`/investing-research${path}`]}>
       <Routes>
         <Route element={<Shell />}>
@@ -36,7 +38,8 @@ describe('Shell', () => {
     expect(screen.getAllByRole('main')).toHaveLength(1)
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeVisible()
     expect(screen.getByRole('link', { name: 'Companies' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: 'Usage' })).toHaveAttribute('href', '/investing-research/usage')
+    expect(screen.getByRole('link', { name: 'Runs' })).toHaveAttribute('href', '/investing-research/runs')
+    expect(screen.queryByRole('link', { name: 'Usage' })).toBeNull()
 
     const wordmark = screen.getByRole('link', { name: 'Solidus · Skip to content' })
     expect(wordmark).toHaveAttribute('href', '/investing-research')
