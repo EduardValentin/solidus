@@ -1,0 +1,2 @@
+class NoProjection(LookupError):
+    pass

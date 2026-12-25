@@ -12,7 +12,7 @@ ALLOWED = {
     "sources.sec.fetch": {"kernel", "collection.ports", "sources.sec.fetch"},
     "sources.price": {"kernel", "collection.ports", "sources.price"},
     "sources.web": {"kernel", "collection.ports", "sources.web"},
-    "storage.postgres": {"kernel", "collection.ports", "jobs.ports", "storage.postgres"},
+    "storage.postgres": {"kernel", "collection.ports", "jobs.ports", "projections.ports", "storage.postgres"},
     "storage.files": {"kernel", "collection.ports", "storage.files"},
     "reports.tables": {"kernel", "figures", "reports.tables"},
     "reports.citations": {"kernel", "reports.tables", "reports.citations"},
@@ -26,13 +26,14 @@ ALLOWED = {
     "collection.usecases": {
         "kernel", "sources.text", "figures", "reports.citations", "collection.ports", "collection.usecases",
     },
+    "projections.ports": {"kernel", "projections.ports"},
     "interfaces.wire": {"kernel", "collection.ports", "companies.ports", "figure_addresses.ports", "interfaces.wire"},
     "interfaces.http": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "interfaces.wire", "interfaces.http"},
     "interfaces.mcp": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "interfaces.wire", "interfaces.mcp"},
     "interfaces.worker": {"kernel", "jobs.ports", "interfaces.worker"},
     "portfolio": {"kernel", "portfolio"},
 }
-PORT_LEAVES = {"collection.ports", "jobs.ports"}
+PORT_LEAVES = {"collection.ports", "jobs.ports", "projections.ports"}
 LEAVES_BY_DEPTH = sorted(ALLOWED, key=lambda leaf: -len(leaf))
 STARTUP_MODULES = {"solidus.app.config", "solidus.app.runtime"}
 DISK_MODULES = frozenset({"os", "shutil", "tempfile"})

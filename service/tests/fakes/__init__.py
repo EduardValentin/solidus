@@ -2,6 +2,7 @@ from fakes.company_store import InMemoryStorage, InMemoryStore
 from fakes.files import InMemoryWorkspaceFiles
 from fakes.job_queue import InMemoryJobQueue
 from fakes.operations import RecordingOperations, operations_with
+from fakes.projection_store import InMemoryProjectionStore
 from fakes.sources import (
     FakePriceSource,
     FakeSecSource,
@@ -14,6 +15,7 @@ __all__ = [
     "FakeSecSource",
     "FakeWebSource",
     "InMemoryJobQueue",
+    "InMemoryProjectionStore",
     "InMemoryStorage",
     "InMemoryStore",
     "InMemoryWorkspaceFiles",

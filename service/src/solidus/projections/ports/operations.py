@@ -1,0 +1,13 @@
+from typing import Protocol
+
+
+class ProjectionOperations(Protocol):
+    def save_projection_tree(
+        self, *, company: str, nodes: list[dict], base_fiscal_year: int | None, values: dict | None
+    ) -> dict: ...
+
+    def set_projection_values(self, *, company: str, case: str, values: list[dict]) -> dict: ...
+
+    def settle_projection(self, *, company: str) -> dict: ...
+
+    def read_projection(self, *, company: str) -> dict: ...

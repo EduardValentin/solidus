@@ -13,7 +13,8 @@ pytestmark = pytest.mark.postgres
 TABLES = {"company", "peer_link", "filing", "fact", "filed_row", "calculation_parent", "segment_figure", "mapping",
           "not_reported_declaration", "breakdown", "breakdown_figure", "line_item_value", "metric_value",
           "check_result", "insider_transaction", "document", "text_figure", "price", "split", "projection_case",
-          "projection_year", "job", "schema_migrations"}
+          "projection_year", "job", "projection_tree", "projection_node", "projection_value", "projected_year",
+          "schema_migrations"}
 VIEWS = {"income_statement", "balance_sheet", "cash_flow", "quarters"}
 
 
@@ -36,7 +37,7 @@ def relations(connection, kind):
 
 def test_an_empty_database_gets_every_table(empty_database):
     assert migrate(empty_database) == migration_names() == [
-        "0001_initial.sql", "0002_jobs_and_known_companies.sql"]
+        "0001_initial.sql", "0002_jobs_and_known_companies.sql", "0003_projection_trees.sql"]
     assert relations(empty_database, "BASE TABLE") == TABLES
     assert relations(empty_database, "VIEW") == VIEWS
     assert applied(empty_database) == migration_names()
@@ -45,7 +46,7 @@ def test_an_empty_database_gets_every_table(empty_database):
 def test_applying_twice_changes_nothing(empty_database):
     migrate(empty_database)
     assert migrate(empty_database) == [] and pending(empty_database) == []
-    assert empty_database.execute("SELECT count(*) FROM schema_migrations").fetchall() == [(2,)]
+    assert empty_database.execute("SELECT count(*) FROM schema_migrations").fetchall() == [(3,)]
 
 
 def test_two_migrations_started_together_apply_each_file_once(empty_database, database_url):
@@ -77,7 +78,7 @@ def test_the_migrate_mode_applies_what_is_pending_and_says_so(empty_database, da
     monkeypatch.setenv("RESEARCH_DATABASE_URL", database_url)
     assert main(["migrate"]) == 0
     assert capsys.readouterr().out.splitlines() == [
-        "applied 0001_initial.sql", "applied 0002_jobs_and_known_companies.sql"]
+        "applied 0001_initial.sql", "applied 0002_jobs_and_known_companies.sql", "applied 0003_projection_trees.sql"]
     assert main(["migrate"]) == 0
     assert capsys.readouterr().out.splitlines() == ["nothing to apply"]
 
@@ -90,7 +91,7 @@ def test_the_second_migration_applies_to_a_database_at_the_first(empty_database)
     empty_database.execute("INSERT INTO schema_migrations (name) VALUES (%s)", (first,))
     empty_database.execute("INSERT INTO company (ticker, cik, name, fiscal_year_end, collected_at) "
                            "VALUES ('NKE', '1', 'Nike', '--05-31', %s)", (datetime(2026, 11, 19, tzinfo=UTC),))
-    assert migrate(empty_database) == ["0002_jobs_and_known_companies.sql"]
+    assert migrate(empty_database) == ["0002_jobs_and_known_companies.sql", "0003_projection_trees.sql"]
     assert empty_database.execute("SELECT ticker, sic FROM company").fetchall() == [("NKE", None)]
     assert migrate(empty_database) == []
 
