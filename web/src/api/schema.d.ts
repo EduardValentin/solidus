@@ -1136,6 +1136,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{ticker}/kpis/read-by-rule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reads a company's waiting KPIs from the same table row as their last value, with no agent.
+         * @description Reads a company's waiting KPIs from the same table row as their last value, with no agent.
+         *     Use it before recording values yourself. Stores each verified value and says why every other KPI was left. Asking again changes nothing.
+         */
+        post: operations["read_kpis_by_rule_api_companies__ticker__kpis_read_by_rule_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/companies/{ticker}/kpis": {
         parameters: {
             query?: never;
@@ -1741,6 +1762,15 @@ export interface components {
              */
             scale_passage?: string | null;
         };
+        /** KpisReadByRule */
+        KpisReadByRule: {
+            /** Company */
+            company: string;
+            /** Read */
+            read: components["schemas"]["ReadKpiValue"][];
+            /** Not Read */
+            not_read: components["schemas"]["UnreadKpi"][];
+        };
         /** LatestKpiValue */
         LatestKpiValue: {
             /** Period */
@@ -2188,6 +2218,17 @@ export interface components {
              */
             scale_passage?: string | null;
         };
+        /** ReadKpiValue */
+        ReadKpiValue: {
+            /** Name */
+            name: string;
+            /** Period */
+            period: string;
+            /** Value */
+            value: number;
+            /** Document */
+            document: string;
+        };
         /** RecordedKpiValue */
         RecordedKpiValue: {
             /** Stored */
@@ -2410,7 +2451,7 @@ export interface components {
             company: string;
             /**
              * Request
-             * @description What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier conversation, conversation. close_gaps takes {}.
+             * @description What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier conversation, conversation. close_gaps and read_kpis take {}.
              */
             request: {
                 [key: string]: unknown;
@@ -2726,6 +2767,15 @@ export interface components {
                     value: number;
                 }[];
             } | null;
+        };
+        /** UnreadKpi */
+        UnreadKpi: {
+            /** Name */
+            name: string;
+            /** Period */
+            period: string;
+            /** Reason */
+            reason: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -4816,6 +4866,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecordedKpiValue"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_kpis_by_rule_api_companies__ticker__kpis_read_by_rule_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company's ticker, such as NKE. */
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KpisReadByRule"];
                 };
             };
             /** @description Validation Error */

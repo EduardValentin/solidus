@@ -76,6 +76,7 @@ OPENING_SENTENCES = {
     "record_kpi_value": "Records a KPI's value for one period, only if the quoted passage of a saved document holds "
                         "that number.",
     "list_kpis": "Lists a company's KPIs, each with its latest value and the period still waiting to be read.",
+    "read_kpis_by_rule": "Reads a company's waiting KPIs from the same table row as their last value, with no agent.",
     "continue_run": "Continues a failed, cancelled or budget-reached run.",
 }
 TOOL_ONLY_OPENING_SENTENCES = {
@@ -94,6 +95,7 @@ AT_MOST_60_WORDS = (
     "set_projection_values", "settle_projection", "read_projection", "read_projection_tracking",
     "list_projections", "start_run", "run", "list_runs", "list_run_kinds", "run_events", "cancel_run",
     "continue_run", "report_findings", "define_kpi", "record_kpi_value", "list_kpis", "arrange_layout",
+    "read_kpis_by_rule",
 )
 
 

@@ -6,10 +6,6 @@ from solidus.kernel.facade import KpiDefinition, KpiValue, WrittenPeriod
 from solidus.kpis.ports.facade import KpiStore
 
 
-def written(fiscal_year: int, fiscal_quarter: int | None) -> str:
-    return f"FY{fiscal_year}" if fiscal_quarter is None else f"FY{fiscal_year} Q{fiscal_quarter}"
-
-
 def period_ends(reader: StoreReader, company: str) -> dict[WrittenPeriod, date]:
     ends: dict[WrittenPeriod, date] = {}
     for row in reader.line_item_values(company):

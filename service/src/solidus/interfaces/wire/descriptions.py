@@ -600,7 +600,7 @@ RUN_ID = "The id of the run."
 RUN_KIND = "The kind of run, such as single_agent; list_run_kinds names them."
 RUN_REQUEST = (
     "What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier "
-    "conversation, conversation. close_gaps takes {}."
+    "conversation, conversation. close_gaps and read_kpis take {}."
 )
 RUN_BUDGET = "The most the run may spend, as an estimate in US dollars; null takes the kind's default."
 RUN_FURTHER_BUDGET = (
@@ -619,6 +619,10 @@ RECORD_KPI_VALUE = (
     "Records a KPI's value for one period, only if the quoted passage of a saved document holds that number.\n"
     "Use it after define_kpi; recording a period again replaces it. Returns the period, value and origin, or why "
     "nothing was stored.")
+READ_KPIS_BY_RULE = (
+    "Reads a company's waiting KPIs from the same table row as their last value, with no agent.\n"
+    "Use it before recording values yourself. Stores each verified value and says why every other KPI was left. "
+    "Asking again changes nothing.")
 LIST_KPIS = (
     "Lists a company's KPIs, each with its latest value and the period still waiting to be read.\n"
     "Use it to see what is tracked. Returns each definition, its count of values, and how many more KPIs follow.")

@@ -45,4 +45,15 @@ def test_the_kpi_writing_tools_ask_the_run_scope():
         tool(mcp_request=RunRequest(), company="MINI")
         asked[name] = [each["company"] for each in scope.asked]
 
-    assert asked == {"define_kpi": ["MINI"], "record_kpi_value": ["MINI"], "list_kpis": []}
+    assert asked == {"define_kpi": ["MINI"], "record_kpi_value": ["MINI"], "list_kpis": [],
+                     "read_kpis_by_rule": ["MINI"]}
+
+
+def test_reading_by_rule_asks_the_run_scope():
+    server, scope, kpis = Registered(), RecordingRunScope(), RecordingOperations()
+    kpi_tools.register(server, kpis, run_gate(scope, RUN_HEADER))
+
+    server.tools["read_kpis_by_rule"](mcp_request=RunRequest(), company="MINI")
+
+    assert [each["company"] for each in scope.asked] == ["MINI"]
+    assert kpis.calls == [("read_kpis_by_rule", {"company": "MINI"})]

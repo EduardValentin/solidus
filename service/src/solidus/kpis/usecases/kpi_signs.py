@@ -2,9 +2,10 @@ from collections import Counter
 
 from solidus.collection.ports.facade import Storage
 from solidus.companies.ports.facade import CompanySigns
+from solidus.kernel.facade import period_name
 from solidus.kpis.ports.facade import KpiStore
 from solidus.kpis.usecases.kpi_ports import reading
-from solidus.kpis.usecases.periods import waiting, written
+from solidus.kpis.usecases.periods import waiting
 
 
 class KpiSignSource:
@@ -19,7 +20,7 @@ class KpiSignSource:
             unread_kpis = waiting(self._store, reader, company)
         counts = Counter(period for _, period in unread_kpis)
         return CompanySigns(None, tuple(
-            f"{written(period.fiscal_year, period.fiscal_quarter)} filed, "
+            f"{period_name(period.fiscal_year, period.fiscal_quarter)} filed, "
             f"{counts[period]} {'KPI' if counts[period] == 1 else 'KPIs'} not yet read"
             for period in sorted(counts, key=lambda each: each.period_type)
         ))

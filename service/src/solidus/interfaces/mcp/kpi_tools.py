@@ -45,6 +45,10 @@ def register(server: MCPServer, operations: KpiOperations, gate: RunGate) -> Non
             company=company, name=name, period=period, number_as_written=number_as_written, scale=scale,
             document=document, passage=passage, scale_passage=scale_passage))
 
+    @described(descriptions.READ_KPIS_BY_RULE, scope=writes("company"))
+    def read_kpis_by_rule(company: Company) -> Result:
+        return answer("read_kpis_by_rule", lambda: operations.read_kpis_by_rule(company=company))
+
     @described(descriptions.LIST_KPIS, scope=READS)
     def list_kpis(
         company: Company,

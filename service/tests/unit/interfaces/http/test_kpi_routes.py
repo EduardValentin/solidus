@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
 from fakes import RecordingOperations, operations_with
+from fakes.operations import KPI_ANSWERS
 from solidus.interfaces.http.app import build_app
 from solidus.kpis.ports.facade import KpiRefused
 
@@ -30,6 +31,16 @@ def test_each_route_passes_its_arguments_to_the_operation():
     ]
 
 
+def test_reading_by_rule_returns_what_was_and_was_not_read():
+    kpis = RecordingOperations()
+
+    response = client_of(kpis).post(f"{KPIS}/read-by-rule")
+
+    assert response.status_code == 200
+    assert response.json() == KPI_ANSWERS["read_kpis_by_rule"]
+    assert kpis.calls == [("read_kpis_by_rule", {"company": "MINI"})]
+
+
 def test_a_refused_kpi_is_a_422_with_every_reason():
     kpis = RecordingOperations()
     kpis.failure = KpiRefused(["first reason", "second reason"])
@@ -46,6 +57,7 @@ def test_each_route_declares_its_answer():
         ("put", "/api/companies/{ticker}/kpis/{name}"): "KpiDefinitionAnswer",
         ("post", "/api/companies/{ticker}/kpis/{name}/values"): "RecordedKpiValue",
         ("get", "/api/companies/{ticker}/kpis"): "KpiList",
+        ("post", "/api/companies/{ticker}/kpis/read-by-rule"): "KpisReadByRule",
     }
 
     answered = {
