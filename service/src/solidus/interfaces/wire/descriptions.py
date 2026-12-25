@@ -366,3 +366,40 @@ FIGURE_NAME = (
     "segments/North America.")
 FIGURE_PERIOD_TYPE = (
     "The kind of period the figure covers: FY for a fiscal year, Q for a quarter, TTM for the trailing twelve months.")
+SAVE_SECTION = (
+    "Saves one research section of a company, replacing the one under that key, and checks it.\n"
+    "Returns the status, passed or has_findings, and every finding with its rule, line and sentence. A table, a "
+    "heading, too many words or a figure the service does not store is a finding.")
+SAVE_JUDGMENT = (
+    "Saves a judgment on one target of a company, replacing the one there, and checks its text.\n"
+    "Needs at least one source the service can find. The text holds at most 80 words. Returns the status, passed "
+    "or has_findings, and every finding.")
+CONFIRM_JUDGMENT = (
+    "Confirms that a judgment still holds, stamping it with the company's latest period.\n"
+    "Its text, level and sources stay as they were, and confirming again changes nothing. Returns the judgment "
+    "with confirmed_at.")
+READ_RESEARCH = (
+    "Lists every research item of a company, saved or not, with its state and whether it needs renewal.\n"
+    "Returns the latest period, the items in the catalogue's order, at most limit, and more, how many follow. "
+    "include_text adds each item's text, sources, findings and fields.")
+READ_RESEARCH_ITEM = (
+    "Shows one research item with its text, sources, findings and fields.\n"
+    "Name it as read_research does. A catalogue item not yet saved answers as missing.")
+SECTION_KEY = "The section's key, such as business or calls/FY2026Q1; a refused key lists the allowed ones."
+SECTION_BODY = "The section's whole prose, without tables or headings."
+JUDGMENT_TARGET = (
+    "What is judged: statement:<key>, such as statement:balance_sheet, line:<source>:<name>, such as "
+    "line:line_item:revenue, panel:<id> or kpi:<name>."
+)
+JUDGMENT_LEVEL = "The judgment's level: fine, watch or concern."
+JUDGMENT_TEXT = "The judgment in at most 80 words."
+JUDGMENT_SOURCES = "What the judgment rests on, at least one."
+SOURCE_KIND = "figure, document or table."
+SOURCE_REF = (
+    "For a figure <source>:<name>:<period type>, such as line_item:revenue:FY; for a document a saved "
+    "document's path; for a table its name."
+)
+SOURCE_NOTE = "Where in it, such as note 7, long-term debt; may be empty."
+INCLUDE_TEXT = "true to add each item's text, sources, findings and fields."
+RESEARCH_LIMIT = "The most items to return, from 1 to 100."
+RESEARCH_ITEM = "The item, written section:<key> or judgment:<target>."

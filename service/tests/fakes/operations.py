@@ -3,6 +3,19 @@ from dataclasses import dataclass
 
 LISTS = {"read_statement_as_filed", "list_companies", "search_companies", "list_figures"}
 
+SAVED_ITEM = {"item": "section:business", "title": "Business", "status": "passed", "findings": [], "words": 1,
+              "word_limit": 300, "period_end": "2025-12-28", "annual_fiscal_year": 2025}
+LISTED_ITEM = {"item": "section:business", "kind": "section", "title": "Business", "state": "missing", "level": None,
+               "shown_with": None, "renewed_by": "annual_report", "needs_renewal": False, "rests_on": None,
+               "findings_count": 0, "words": None, "saved_at": None, "run_id": None}
+RESEARCH_ANSWERS = {
+    "save_section": SAVED_ITEM,
+    "save_judgment": {**SAVED_ITEM, "level": "watch"},
+    "confirm_judgment": {**SAVED_ITEM, "level": "watch", "confirmed_at": "2026-12-06T12:00:00+00:00"},
+    "read_research": {"latest": None, "items": [], "more": 0},
+    "read_research_item": LISTED_ITEM,
+}
+
 
 class RecordingOperations:
     def __init__(self) -> None:
@@ -15,6 +28,8 @@ class RecordingOperations:
         self.while_running(operation)
         if self.failure is not None:
             raise self.failure
+        if operation in RESEARCH_ANSWERS:
+            return RESEARCH_ANSWERS[operation]
         return [{"row": operation}] if operation in LISTS else {"operation": operation}
 
     def collect_company(self, *, ticker):
@@ -94,14 +109,30 @@ class RecordingOperations:
     def resolve_figure(self, *, company, source, name, period_type):
         return self._call("resolve_figure", company=company, source=source, name=name, period_type=period_type)
 
+    def save_section(self, *, company, key, body):
+        return self._call("save_section", company=company, key=key, body=body)
+
+    def save_judgment(self, *, company, target, level, text, sources):
+        return self._call("save_judgment", company=company, target=target, level=level, text=text, sources=sources)
+
+    def confirm_judgment(self, *, company, target):
+        return self._call("confirm_judgment", company=company, target=target)
+
+    def read_research(self, *, company, include_text, limit, offset):
+        return self._call("read_research", company=company, include_text=include_text, limit=limit, offset=offset)
+
+    def read_research_item(self, *, company, item):
+        return self._call("read_research_item", company=company, item=item)
+
 
 @dataclass(frozen=True)
 class FakeOperations:
     collection: RecordingOperations
     companies: RecordingOperations
     figures: RecordingOperations
+    research: RecordingOperations
 
 
 def operations_with(**areas) -> FakeOperations:
     return FakeOperations(**{"collection": RecordingOperations(), "companies": RecordingOperations(),
-                             "figures": RecordingOperations(), **areas})
+                             "figures": RecordingOperations(), "research": RecordingOperations(), **areas})

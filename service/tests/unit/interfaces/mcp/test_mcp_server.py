@@ -28,6 +28,7 @@ from solidus.collection.ports.sources import SecUnavailable, WebPage
 from solidus.companies.ports.facade import LoadRefused, NotFound
 from solidus.figure_addresses.ports.facade import UnknownFigure
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
+from solidus.research_items.ports.facade import ItemRefused
 from solidus.kernel.facade import BreakdownFigure, Company, LineItemValue
 from solidus.collection.ports.company_store import READABLE_TABLES
 from solidus.collection.usecases.report_tables import read_table
@@ -39,7 +40,8 @@ TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statemen
          "propose_mapping", "declare_not_reported", "record_text_figure", "read_data",
          "propose_breakdown", "read_table", "save_web_document", "compute_projections",
          "list_companies", "search_companies", "request_load", "request_refresh", "open_company",
-         "set_favourite", "add_peer", "remove_peer", "job", "list_figures", "resolve_figure"}
+         "set_favourite", "add_peer", "remove_peer", "job", "list_figures", "resolve_figure",
+         "save_section", "save_judgment", "confirm_judgment", "read_research", "read_research_item"}
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
 ASSUMPTIONS = {name: 5 for name in ASSUMPTION_NAMES}
@@ -70,9 +72,9 @@ async def call(server, name, arguments):
 
 
 @pytest.mark.anyio
-async def test_the_server_offers_twenty_three_tools(mini_context):
+async def test_the_server_offers_twenty_eight_tools(mini_context):
     names = await tool_names(build_server(operations_with(collection=ContextOperations(mini_context))))
-    assert names == TOOLS and len(names) == 23
+    assert names == TOOLS and len(names) == 28
 
 
 @pytest.mark.anyio
@@ -377,6 +379,8 @@ STUB_FIGURE = {"name": "revenue", "period": "FY2025", "number_as_written": "1,00
                "unit": "USD", "document": DOCUMENT, "passage": PASSAGE}
 STUB_RESOLVE = {"company": "MINI", "source": "breakdown", "name": "segments/Europe, Middle East and Africa",
                 "period_type": "FY"}
+STUB_JUDGMENT = {"company": "MINI", "target": "panel:7", "level": "fine", "text": "Steady.",
+                 "sources": [{"kind": "table", "ref": "balance_sheet"}]}
 STUB_TOOLS = [
     ("collect_company", STUB_COMPANY, STUB_COMPANY),
     ("collect_documents", STUB_COMPANY, STUB_COMPANY),
@@ -416,6 +420,13 @@ STUB_TOOLS = [
     ("job", {"job_id": 7}, {"job_id": 7}),
     ("list_figures", STUB_COMPANY, STUB_COMPANY),
     ("resolve_figure", STUB_RESOLVE, STUB_RESOLVE),
+    ("save_section", {"company": "MINI", "key": "business", "body": "Sells shoes."},
+     {"company": "MINI", "key": "business", "body": "Sells shoes."}),
+    ("save_judgment", STUB_JUDGMENT, STUB_JUDGMENT),
+    ("confirm_judgment", {"company": "MINI", "target": "panel:7"}, {"company": "MINI", "target": "panel:7"}),
+    ("read_research", {"company": "MINI"}, {"company": "MINI", "include_text": False, "limit": 50, "offset": 0}),
+    ("read_research_item", {"company": "MINI", "item": "section:business"},
+     {"company": "MINI", "item": "section:business"}),
 ]
 
 
@@ -425,7 +436,8 @@ def operations():
 
 
 async def call_raw(operations, name, arguments):
-    async with Client(build_server(operations_with(collection=operations, companies=operations, figures=operations))) as client:
+    async with Client(build_server(operations_with(collection=operations, companies=operations, figures=operations,
+                                              research=operations))) as client:
         return (await client.call_tool(name, arguments)).structured_content
 
 
@@ -476,6 +488,8 @@ async def test_the_answer_of_an_operation_is_the_tool_result(operations):
     (UnknownFigure("ZZZZ is not loaded"), {"error": "ZZZZ is not loaded"}),
     (LoadRefused("TSM files no US GAAP annual report"), {"error": "TSM files no US GAAP annual report"}),
     (SecUnavailable(503, "https://data.sec.gov/x"), {"error": str(SecUnavailable(503, "https://data.sec.gov/x"))}),
+    (ItemRefused(["a is wrong", "b is wrong"]),
+     {"error": "a is wrong; b is wrong", "reasons": ["a is wrong", "b is wrong"]}),
     (RuntimeError("disk on fire"), {"error": "internal error: RuntimeError: disk on fire"}),
 ])
 @pytest.mark.parametrize("tool, arguments, passed", STUB_TOOLS)

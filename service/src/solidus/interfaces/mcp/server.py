@@ -1,7 +1,7 @@
 from mcp.server import MCPServer
 
 from solidus.interfaces.wire.facade import descriptions, Operations
-from solidus.interfaces.mcp import collection_tools, company_tools, figure_tools
+from solidus.interfaces.mcp import collection_tools, company_tools, figure_tools, research_tools
 
 SERVER_NAME = "research-data"
 
@@ -11,4 +11,5 @@ def build_server(operations: Operations) -> MCPServer:
     collection_tools.register(server, operations.collection)
     company_tools.register(server, operations.companies)
     figure_tools.register(server, operations.figures)
+    research_tools.register(server, operations.research)
     return server

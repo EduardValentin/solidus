@@ -12,7 +12,14 @@ from solidus.sources.sec.fetch.facade import HttpSecSource, RawCache, SecHttp
 from solidus.sources.sec.parse.facade import SecParser
 from solidus.sources.web.facade import HttpWebSource
 from solidus.storage.files.facade import DiskWorkspaceFiles
-from solidus.storage.postgres.facade import connect, migrate, PooledConnections, PostgresJobQueue, PostgresStorage
+from solidus.storage.postgres.facade import (
+    connect,
+    migrate,
+    PooledConnections,
+    PostgresJobQueue,
+    PostgresResearchStore,
+    PostgresStorage,
+)
 from solidus.collection.usecases.facade import ContextOperations, load_company, ServiceContext
 from solidus.collection.ports.facade import CollectionOperations, Store
 from solidus.companies.ports.facade import CompanyOperations
@@ -21,6 +28,8 @@ from solidus.figure_addresses.ports.facade import FigureOperations
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
 from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import COLLECTION_KINDS
+from solidus.research_items.ports.facade import ResearchOperations
+from solidus.research_items.usecases.facade import ResearchPorts, ResearchService, ResearchSignSource
 
 
 def build_context() -> ServiceContext:
@@ -46,15 +55,20 @@ class ServiceOperations:
     collection: CollectionOperations
     companies: CompanyOperations
     figures: FigureOperations
+    research: ResearchOperations
 
 
 def build_operations() -> ServiceOperations:
     context = build_context()
+    research = ResearchPorts(PostgresResearchStore(PooledConnections(config.database_url())), context.storage,
+                             store_figure_sources, context.now)
     return ServiceOperations(
         ContextOperations(context),
         CompanyService(CompanyPorts(sec=context.sec, parser=context.parser, storage=context.storage,
-                                    jobs=build_job_queue(), signs=(), now=context.now)),
+                                    jobs=build_job_queue(), signs=(ResearchSignSource(research),),
+                                    now=context.now)),
         FigureService(context.storage, store_figure_sources),
+        ResearchService(research),
     )
 
 

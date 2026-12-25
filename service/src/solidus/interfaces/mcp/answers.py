@@ -8,6 +8,7 @@ from typing import Any
 from solidus.collection.ports.facade import DatabaseBusy, SecUnavailable
 from solidus.companies.ports.facade import LoadRefused, NotFound
 from solidus.figure_addresses.ports.facade import UnknownFigure
+from solidus.research_items.ports.facade import ItemRefused
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +22,8 @@ def answer(tool: str, call: Callable[[], Result]) -> Result:
     try:
         with output_lock, redirect_stdout(sys.stderr):
             return call()
+    except ItemRefused as error:
+        return {"error": str(error), "reasons": list(error.reasons)}
     except (ValueError, DatabaseBusy, SecUnavailable, NotFound, LoadRefused, UnknownFigure) as error:
         return {"error": str(error)}
     except Exception as error:

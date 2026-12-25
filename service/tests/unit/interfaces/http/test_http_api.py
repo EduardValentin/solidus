@@ -32,6 +32,7 @@ from solidus.collection.ports.sources import SecUnavailable, WebPage
 from solidus.companies.ports.facade import LoadRefused, NotFound
 from solidus.figure_addresses.ports.facade import UnknownFigure
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
+from solidus.research_items.ports.facade import ItemRefused
 from solidus.kernel.facade import BreakdownFigure, Company, LineItemValue
 
 DOCUMENT = "MINI/press-release-2025-12-31.md"
@@ -65,6 +66,11 @@ ROUTES = {
     ("get", "/api/jobs/{id}"),
     ("get", "/api/companies/{ticker}/figures"),
     ("post", "/api/figures/resolve"),
+    ("put", "/api/companies/{ticker}/sections"),
+    ("put", "/api/companies/{ticker}/judgments"),
+    ("post", "/api/companies/{ticker}/judgments/confirm"),
+    ("get", "/api/companies/{ticker}/research"),
+    ("get", "/api/companies/{ticker}/research/item"),
 }
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
@@ -337,7 +343,7 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
     bodies = [operation["requestBody"]["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]
               for operations in document["paths"].values() for operation in operations.values()
               if "requestBody" in operation]
-    assert len(bodies) == 8
+    assert len(bodies) == 11
     for body in bodies:
         for field, schema in document["components"]["schemas"][body]["properties"].items():
             assert schema.get("description", "").strip(), f"{body}.{field}"
@@ -531,6 +537,9 @@ STUB_FIGURE = {"name": "revenue", "period": "FY2025", "number_as_written": "1,00
                "unit": "USD", "document": DOCUMENT, "passage": PASSAGE}
 STUB_RESOLVE = {"company": "MINI", "source": "breakdown", "name": "segments/Europe, Middle East and Africa",
                 "period_type": "FY"}
+STUB_SECTION = {"key": "business", "body": "Sells shoes."}
+STUB_JUDGMENT = {"target": "panel:7", "level": "fine", "text": "Steady.",
+                 "sources": [{"kind": "table", "ref": "balance_sheet", "note": ""}]}
 STUB_ROUTES = [
     ("post", f"{COMPANY}/collect", {}, "collect_company", STUB_COMPANY),
     ("post", f"{COMPANY}/documents/collect", {}, "collect_documents", STUB_COMPANY),
@@ -578,6 +587,16 @@ STUB_ROUTES = [
     ("get", "/api/jobs/7", {}, "job", {"job_id": 7}),
     ("get", f"{COMPANY}/figures", {}, "list_figures", STUB_COMPANY),
     ("post", "/api/figures/resolve", {"json": STUB_RESOLVE}, "resolve_figure", STUB_RESOLVE),
+    ("put", f"{COMPANY}/sections", {"json": STUB_SECTION}, "save_section", {"company": "MINI", **STUB_SECTION}),
+    ("put", f"{COMPANY}/judgments", {"json": STUB_JUDGMENT}, "save_judgment", {"company": "MINI", **STUB_JUDGMENT}),
+    ("post", f"{COMPANY}/judgments/confirm", {"json": {"target": "panel:7"}}, "confirm_judgment",
+     {"company": "MINI", "target": "panel:7"}),
+    ("get", f"{COMPANY}/research", {}, "read_research",
+     {"company": "MINI", "include_text": False, "limit": 50, "offset": 0}),
+    ("get", f"{COMPANY}/research", {"params": {"include_text": True, "limit": 3, "offset": 2}}, "read_research",
+     {"company": "MINI", "include_text": True, "limit": 3, "offset": 2}),
+    ("get", f"{COMPANY}/research/item", {"params": {"item": "section:business"}}, "read_research_item",
+     {"company": "MINI", "item": "section:business"}),
 ]
 @pytest.fixture
 def operations():
@@ -586,7 +605,8 @@ def operations():
 
 @pytest.fixture
 def stub_client(operations):
-    return TestClient(build_app(operations_with(collection=operations, companies=operations, figures=operations),
+    return TestClient(build_app(operations_with(collection=operations, companies=operations, figures=operations,
+                                              research=operations),
                                 allowed_hosts=TEST_HOSTS))
 
 
@@ -615,6 +635,8 @@ def test_the_answer_of_an_operation_is_the_response_body(stub_client):
     (UnknownFigure("ZZZZ is not loaded"), 404, {"error": "ZZZZ is not loaded"}),
     (LoadRefused("TSM files no US GAAP annual report"), 422, {"error": "TSM files no US GAAP annual report"}),
     (SecUnavailable(503, "https://data.sec.gov/x"), 503, {"error": str(SecUnavailable(503, "https://data.sec.gov/x"))}),
+    (ItemRefused(["a is wrong", "b is wrong"]), 422,
+     {"error": "a is wrong; b is wrong", "reasons": ["a is wrong", "b is wrong"]}),
     (RuntimeError("disk on fire"), 500, {"error": "internal error: RuntimeError: disk on fire"}),
 ])
 @pytest.mark.parametrize("method, path, options, operation, arguments", STUB_ROUTES)

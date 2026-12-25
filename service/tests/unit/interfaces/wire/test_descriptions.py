@@ -41,7 +41,17 @@ OPENING_SENTENCES = {
     "job": "Shows one job: its kind, company, status, progress and error.",
     "list_figures": "Lists every figure a company has, each with its address, its label and its unit, and no values.",
     "resolve_figure": "Shows one figure of a company by its address: its label, its unit and its value for each period, each with a status.",
+    "save_section": "Saves one research section of a company, replacing the one under that key, and checks it.",
+    "save_judgment": "Saves a judgment on one target of a company, replacing the one there, and checks its text.",
+    "confirm_judgment": "Confirms that a judgment still holds, stamping it with the company's latest period.",
+    "read_research": "Lists every research item of a company, saved or not, with its state and whether it needs renewal.",
+    "read_research_item": "Shows one research item with its text, sources, findings and fields.",
 }
+RESEARCH_DESCRIPTIONS = ("SAVE_SECTION", "SAVE_JUDGMENT", "CONFIRM_JUDGMENT", "READ_RESEARCH", "READ_RESEARCH_ITEM")
+
+
+def test_each_research_description_is_at_most_sixty_words():
+    assert [name for name in RESEARCH_DESCRIPTIONS if len(getattr(descriptions, name).split()) > 60] == []
 
 
 def test_each_company_operation_opens_with_its_sentence_as_a_tool_and_as_a_route():
