@@ -59,6 +59,11 @@ KPI_ANSWERS = {
     "define_kpi": KPI_DEFINITION,
     "record_kpi_value": {"stored": True, "period": "FY2026 Q4", "value": 12.0, "origin": "agent"},
     "list_kpis": {"kpis": [], "more": 0},
+    "read_kpis_by_rule": {
+        "company": "MINI",
+        "read": [{"name": "stores", "period": "FY2026 Q4", "value": 12.0, "document": "MINI/a.md"}],
+        "not_read": [{"name": "members", "period": "FY2026 Q4", "reason": "web documents are not tied to a period"}],
+    },
 }
 
 
@@ -251,6 +256,9 @@ class RecordingOperations:
         return self._call("record_kpi_value", company=company, name=name, period=period,
                           number_as_written=number_as_written, scale=scale, document=document, passage=passage,
                           scale_passage=scale_passage)
+
+    def read_kpis_by_rule(self, *, company):
+        return self._call("read_kpis_by_rule", company=company)
 
     def list_kpis(self, *, company, limit, offset):
         return self._call("list_kpis", company=company, limit=limit, offset=offset)

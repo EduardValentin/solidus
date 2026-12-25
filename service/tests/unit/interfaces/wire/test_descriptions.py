@@ -76,6 +76,7 @@ OPENING_SENTENCES = {
     "record_kpi_value": "Records a KPI's value for one period, only if the quoted passage of a saved document holds "
                         "that number.",
     "list_kpis": "Lists a company's KPIs, each with its latest value and the period still waiting to be read.",
+    "read_kpis_by_rule": "Reads a company's waiting KPIs from the same table row as their last value, with no agent.",
     "send_message": "Sends the owner's question or follow-up about a company and answers at once with the run "
                     "that writes the reply.",
     "retry_message": "Sends a message again whose reply failed, was cancelled or reached its budget.",
@@ -98,8 +99,8 @@ AT_MOST_60_WORDS = (
     "remove_panel", "list_documents", "search_documents", "read_document", "save_projection_tree",
     "set_projection_values", "settle_projection", "read_projection", "read_projection_tracking",
     "list_projections", "start_run", "run", "list_runs", "list_run_kinds", "run_events", "cancel_run",
-    "define_kpi", "record_kpi_value", "list_kpis", "arrange_layout", "send_message", "retry_message", "thread", "continue_run",
-    "report_findings",
+    "continue_run", "report_findings", "define_kpi", "record_kpi_value", "list_kpis", "arrange_layout",
+    "read_kpis_by_rule", "send_message", "retry_message", "thread",
 )
 
 

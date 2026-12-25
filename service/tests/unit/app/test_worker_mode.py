@@ -2,17 +2,19 @@ import json
 import threading
 import time
 from contextlib import closing
-from datetime import UTC, datetime
+from dataclasses import replace
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
 
-from fakes import FakeAgentDefinitions, InMemoryJobQueue, InMemoryRunStore, InMemoryStorage
+from fakes import FakeAgentDefinitions, InMemoryJobQueue, InMemoryKpiStore, InMemoryRunStore, InMemoryStorage
 from solidus.app import runtime
 from solidus.app.__main__ import main
 from solidus.app.config import PLACEHOLDER_USER_AGENT
 from solidus.interfaces.worker.facade import run_worker
-from solidus.kernel.facade import Company
+from solidus.kernel.facade import Company, KpiDefinition, KpiValue, LineItemValue
+from solidus.kpis.usecases.facade import KpiPorts
 
 COMPOSE_FILE = Path(__file__).parents[4] / "compose.yaml"
 TOOL_FILE = COMPOSE_FILE.with_name(".mcp.json")
@@ -156,6 +158,56 @@ def test_a_load_job_is_worked_while_a_run_works(queue, monkeypatch):
         worker.join(5)
 
 
+def kpi_ports(storage: InMemoryStorage, store: InMemoryKpiStore | None = None) -> KpiPorts:
+    return KpiPorts(store or InMemoryKpiStore(), storage, lambda company, document: None)
+
+
+def stores_opened() -> tuple[KpiPorts, InMemoryKpiStore]:
+    storage, store = InMemoryStorage(), InMemoryKpiStore()
+    with closing(storage.open()) as opened:
+        opened.register_company(Company("ACME", "0000000002", "ACME", "1231"))
+        opened.mark_loaded("ACME", datetime.now(UTC))
+        opened.replace_values("ACME", [
+            LineItemValue("revenue", "Q", 2026, quarter, date(2026, 3 * quarter, 28), 100.0, "resolved", None, "")
+            for quarter in (1, 2)])
+    store.save_definition(KpiDefinition("ACME", "stores_opened", "Stores opened", "Stores opened in the quarter.",
+                                        "count", "Q", "web"))
+    return kpi_ports(storage, store), store
+
+
+LAST_VALUE = KpiValue("ACME", "stores_opened", 2026, 1, 41.0, "41", "units", "ACME/web/q1.md", None, "sha", None,
+                      None, None, "agent")
+
+
+def test_the_rule_step_writes_one_line_for_each_waiting_kpi(monkeypatch):
+    outcome = {"company": "ACME",
+               "read": [{"name": "stores_opened", "period": "FY2026 Q2", "value": 1500000000.0,
+                         "document": "ACME/q2.md"}],
+               "not_read": [{"name": "members", "period": "FY2026 Q2", "reason": "web documents are not tied to a "
+                             "period"}]}
+    monkeypatch.setattr(runtime.KpiService, "read_kpis_by_rule", lambda service, company: outcome)
+
+    assert runtime.read_kpis_text(kpi_ports(InMemoryStorage()), "ACME") == (
+        "stores_opened, FY2026 Q2: read 1500000000 from ACME/q2.md\n"
+        "members, FY2026 Q2: left, web documents are not tied to a period")
+
+
+def test_the_rule_step_says_when_no_kpi_is_waiting():
+    ports, store = stores_opened()
+    store.save_value(replace(LAST_VALUE, fiscal_quarter=2))
+
+    assert runtime.read_kpis_text(ports, "ACME") == "No KPI is waiting to be read."
+
+
+def test_a_waiting_kpi_comes_with_its_last_value():
+    ports, store = stores_opened()
+    store.save_value(LAST_VALUE)
+
+    ((definition, period, last),) = runtime.waiting_kpis(ports, "ACME")
+
+    assert (definition.name, period.fiscal_quarter, last) == ("stores_opened", 2, LAST_VALUE)
+
+
 def test_closing_gaps_passes_over_a_peer_that_is_not_loaded():
     storage = InMemoryStorage()
     with closing(storage.open()) as store:
@@ -166,7 +218,7 @@ def test_closing_gaps_passes_over_a_peer_that_is_not_loaded():
         for peer in ("BETA", "GAMA"):
             store.link_peer("ACME", peer)
 
-    plan = runtime.build_run_plans(FakeAgentDefinitions(), storage)["close_gaps"]
+    plan = runtime.build_run_plans(FakeAgentDefinitions(), storage, kpi_ports(storage))["close_gaps"]
 
     assert [step.key for step in plan.steps({"company": "ACME"}, {})] == [
         "collect.ACME", "collect.BETA", "summary"]

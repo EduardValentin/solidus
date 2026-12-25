@@ -9,6 +9,7 @@ WRITES = {
     **dict.fromkeys((
         "compute_projections", "save_section", "save_judgment", "confirm_judgment", "save_projection_tree",
         "set_projection_values", "settle_projection", "start_run", "define_kpi", "record_kpi_value",
+        "read_kpis_by_rule",
     ), "company"),
 }
 READ_ONLY = {

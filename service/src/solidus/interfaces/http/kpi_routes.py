@@ -7,6 +7,7 @@ from solidus.interfaces.http.kpi_models import (
     KpiDefine,
     KpiDefinitionAnswer,
     KpiList,
+    KpisReadByRule,
     KpiValueRecord,
     RecordedKpiValue,
 )
@@ -30,6 +31,11 @@ def build_router(operations: KpiOperations) -> APIRouter:
     def record_kpi_value(ticker: Company, name: Name, request: KpiValueRecord) -> Result:
         return answer("record_kpi_value", lambda: operations.record_kpi_value(
             company=ticker, name=name, **request.model_dump()))
+
+    @router.post("/companies/{ticker}/kpis/read-by-rule", response_model=KpisReadByRule,
+                 **described(descriptions.READ_KPIS_BY_RULE))
+    def read_kpis_by_rule(ticker: Company) -> Result:
+        return answer("read_kpis_by_rule", lambda: operations.read_kpis_by_rule(company=ticker))
 
     @router.get("/companies/{ticker}/kpis", response_model=KpiList, **described(descriptions.LIST_KPIS))
     def list_kpis(

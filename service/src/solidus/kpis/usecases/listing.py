@@ -1,9 +1,9 @@
 from collections.abc import Sequence
 from dataclasses import asdict
 
-from solidus.kernel.facade import KpiDefinition, KpiValue, WrittenPeriod
+from solidus.kernel.facade import KpiDefinition, KpiValue, period_name, WrittenPeriod
 from solidus.kpis.usecases.kpi_ports import KpiPorts, loaded_company, reading
-from solidus.kpis.usecases.periods import unread, written
+from solidus.kpis.usecases.periods import unread
 
 MOST_KPIS = 200
 
@@ -28,7 +28,7 @@ def _entry(definition: KpiDefinition, values: Sequence[KpiValue], waiting: Writt
     return {
         **asdict(definition),
         "values": len(own),
-        "latest": None if latest is None else {"period": written(latest.fiscal_year, latest.fiscal_quarter),
+        "latest": None if latest is None else {"period": period_name(latest.fiscal_year, latest.fiscal_quarter),
                                                "value": latest.value, "origin": latest.origin},
-        "waiting_period": None if waiting is None else written(waiting.fiscal_year, waiting.fiscal_quarter),
+        "waiting_period": None if waiting is None else period_name(waiting.fiscal_year, waiting.fiscal_quarter),
     }
