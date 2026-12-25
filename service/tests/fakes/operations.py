@@ -38,6 +38,9 @@ class RecordingOperations:
         return self._call("declare_not_reported", ticker=ticker, line_item=line_item,
                           fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to)
 
+    def declare_no_breakdown(self, *, ticker, name):
+        return self._call("declare_no_breakdown", ticker=ticker, name=name)
+
     def record_text_figure(self, *, ticker, name, period, number_as_written, scale, unit, document,
                            passage, scale_passage):
         return self._call("record_text_figure", ticker=ticker, name=name, period=period,

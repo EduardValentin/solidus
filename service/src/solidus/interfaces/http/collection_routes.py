@@ -28,6 +28,10 @@ class NotReportedClaim(BaseModel):
     fiscal_year_to: int | None = Field(default=None, description=descriptions.DECLARATION_YEAR_TO)
 
 
+class NoBreakdownClaim(BaseModel):
+    name: str = Field(description=descriptions.DECLARED_BREAKDOWN_NAME)
+
+
 class QuotedFigure(BaseModel):
     name: str = Field(description=descriptions.FIGURE_NAME)
     period: str = Field(description=descriptions.PERIOD)
@@ -91,6 +95,11 @@ def build_router(operations: CollectionOperations) -> APIRouter:
     @router.post(f"{COMPANY_PATH}/not-reported", **described(descriptions.DECLARE_NOT_REPORTED))
     def declare_not_reported(ticker: Company, claim: NotReportedClaim) -> Result:
         return answer("declare_not_reported", lambda: operations.declare_not_reported(
+            ticker=ticker, **claim.model_dump()))
+
+    @router.post(f"{COMPANY_PATH}/no-breakdown", **described(descriptions.DECLARE_NO_BREAKDOWN))
+    def declare_no_breakdown(ticker: Company, claim: NoBreakdownClaim) -> Result:
+        return answer("declare_no_breakdown", lambda: operations.declare_no_breakdown(
             ticker=ticker, **claim.model_dump()))
 
     @router.post(f"{COMPANY_PATH}/text-figures", **described(descriptions.RECORD_TEXT_FIGURE))

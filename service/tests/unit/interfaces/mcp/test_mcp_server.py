@@ -36,7 +36,7 @@ from solidus.app.runtime import build_context, build_operations
 DOCUMENT = "MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
 TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statement_as_filed",
-         "propose_mapping", "declare_not_reported", "record_text_figure", "read_data",
+         "propose_mapping", "declare_not_reported", "declare_no_breakdown", "record_text_figure", "read_data",
          "propose_breakdown", "read_table", "save_web_document", "compute_projections",
          "list_companies", "search_companies", "request_load", "request_refresh", "open_company",
          "set_favourite", "add_peer", "remove_peer", "job", "list_figures", "resolve_figure"}
@@ -70,9 +70,9 @@ async def call(server, name, arguments):
 
 
 @pytest.mark.anyio
-async def test_the_server_offers_twenty_three_tools(mini_context):
+async def test_the_server_offers_twenty_four_tools(mini_context):
     names = await tool_names(build_server(operations_with(collection=ContextOperations(mini_context))))
-    assert names == TOOLS and len(names) == 23
+    assert names == TOOLS and len(names) == 24
 
 
 @pytest.mark.anyio
@@ -389,6 +389,7 @@ STUB_TOOLS = [
       "fiscal_year_to": None}),
     ("declare_not_reported", {**STUB_COMPANY, "line_item": "revenue", "fiscal_year_to": 2022},
      {**STUB_COMPANY, "line_item": "revenue", "fiscal_year_from": None, "fiscal_year_to": 2022}),
+    ("declare_no_breakdown", {**STUB_COMPANY, "name": "channels"}, {**STUB_COMPANY, "name": "channels"}),
     ("record_text_figure", {**STUB_COMPANY, **STUB_FIGURE}, {**STUB_COMPANY, **STUB_FIGURE, "scale_passage": None}),
     ("read_data", {"table": "income_statement", "ticker": "MINI",
                    "filters": {"fiscal_year": 2025}, "limit": 3, "offset": 1},

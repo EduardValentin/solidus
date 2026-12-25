@@ -1,22 +1,12 @@
 from contextlib import closing
-from pathlib import Path
 
 from solidus.collection.usecases.chosen_breakdowns import candidate_breakdowns
 from solidus.collection.usecases.derivation import derive_company, save_breakdown, with_breakdowns
 from solidus.kernel.records import Breakdown, BreakdownMember
+from support.mini_company import also_filed_by_region
 
-INSTANCE = Path("0000000000-26-000001") / "mini-20251231_htm.xml"
 MEMBERS = (BreakdownMember("North", ("mini:NorthMember",)), BreakdownMember("South", ("mini:SouthMember",)))
 SEGMENTS = Breakdown("segments", "revenue", MEMBERS, 2025, None)
-
-
-def also_filed_by_region(mini_sec):
-    path = mini_sec / INSTANCE
-    lines = path.read_text().splitlines(keepends=True)
-    path.write_text("".join(
-        line + (line.replace("d-2025-", "d-2025-region-").replace(
-            "us-gaap:StatementBusinessSegmentsAxis", "srt:StatementGeographicalAxis") if "d-2025-" in line else "")
-        for line in lines))
 
 
 def test_a_name_with_a_saved_breakdown_gets_no_candidate(context_mini, mini_sec):

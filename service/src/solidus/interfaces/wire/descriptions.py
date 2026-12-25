@@ -96,6 +96,12 @@ DECLARE_NOT_REPORTED = (
     "Returns whether it was accepted and the fiscal years now not reported. A refused declaration stores nothing "
     "and returns the reasons."
 )
+DECLARE_NO_BREAKDOWN = (
+    "Declares that a company reports no revenue breakdown of one kind (segments, regions, products or channels), "
+    "so open_company stops listing it as a gap.\n"
+    "Use it only when the latest annual report has no rows for that kind or none of them add up to revenue.\n"
+    "Returns whether it was accepted, or every reason it was refused."
+)
 RECORD_TEXT_FIGURE = (
     "Records a figure quoted from a saved document, such as guidance in a press release, after checking that the "
     "passage, the number and its scale appear in the document.\n"
@@ -240,6 +246,7 @@ QUERY_FILTERS = (
 )
 LIMIT = f"The most rows to return, from 1 to {MAXIMUM_ROWS}; larger values return {MAXIMUM_ROWS}."
 OFFSET = "How many matching rows to skip before the first one returned."
+DECLARED_BREAKDOWN_NAME = f"Which breakdown the company does not report: one of {', '.join(BREAKDOWN_NAMES)}."
 BREAKDOWN_NAME = (
     f"Which breakdown: one of {', '.join(BREAKDOWN_NAMES)}. Each fills its own table: segments fills "
     "revenue_by_segment, regions revenue_by_region, products revenue_by_product and channels revenue_by_channel."
