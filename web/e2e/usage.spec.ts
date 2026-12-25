@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
-import { answerFromTheMocks, sidewaysScroll, tabTo } from './support.ts'
+import { answerFromTheMocks, NO_PROJECTIONS, sidewaysScroll, tabTo } from './support.ts'
 
 type Schemas = components['schemas']
 
@@ -60,6 +60,7 @@ const NIKE: Schemas['CompanyEntry'] = {
 test('opens usage and filters by a company', async ({ page, baseURL }) => {
   const { elsewhere, unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, {
     'GET /api/companies': () => [NIKE],
+    'GET /api/projections': () => NO_PROJECTIONS,
     'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/usage': (url) => report(url.searchParams.get('company')),
   })

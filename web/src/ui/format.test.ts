@@ -1,6 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { age, axisTick, changeWords, dollars, growthWords, markScale, shortFigure, signedPercent, withMinusSign } from './format.ts'
+import {
+  age,
+  axisTick,
+  changeWords,
+  dollars,
+  formatFigure,
+  growthWords,
+  markScale,
+  rowUnitWords,
+  shortFigure,
+  signedPercent,
+  withMinusSign,
+} from './format.ts'
 
 describe('format', () => {
   it('writes estimated money to the cent, and a smaller amount as under a cent', () => {
@@ -65,6 +77,33 @@ describe('format', () => {
     expect(written(42.86, 'percent')).toEqual(['42.9%', '%'])
     expect(written(2.1, 'USD per share')).toEqual(['2.10', '$'])
     expect(written(1.234, 'ratio')).toEqual(['1.23', 'ratio'])
+  })
+
+  it('formats each unit to its precision', () => {
+    expect(formatFigure(46_398_000_000, 'USD')).toBe('46,398')
+    expect(formatFigure(-2_500_000, 'USD')).toBe('−3')
+    expect(formatFigure(1_481_200_000, 'shares')).toBe('1,481.2')
+    expect(formatFigure(2.1, 'USD per share')).toBe('$2.10')
+    expect(formatFigure(2.675, 'USD per share')).toBe('$2.68')
+    expect(formatFigure(-0.5, 'USD per share')).toBe('−$0.50')
+    expect(formatFigure(42.86, 'percent')).toBe('42.9%')
+    expect(formatFigure(2.35, 'ratio')).toBe('2.4')
+    expect(formatFigure(41.6, 'days')).toBe('42')
+    expect(formatFigure(12_400, 'count')).toBe('12,400')
+    expect(formatFigure(-0.04, 'percent')).toBe('0.0%')
+    expect(formatFigure(-200_000, 'USD')).toBe('0')
+  })
+
+  it('shows an empty value as a dash', () => {
+    expect(formatFigure(null, 'USD')).toBe('—')
+    expect(formatFigure(null, 'percent')).toBe('—')
+  })
+
+  it('words the unit a figure is shown in', () => {
+    expect(rowUnitWords('USD')).toBe('US dollars, millions')
+    expect(rowUnitWords('shares')).toBe('millions')
+    expect(rowUnitWords('USD per share')).toBe('US dollars per share')
+    expect(rowUnitWords('percent')).toBe('percent')
   })
 
   it('signs a percentage', () => {

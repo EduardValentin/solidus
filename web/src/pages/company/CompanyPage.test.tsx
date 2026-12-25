@@ -54,6 +54,12 @@ function choose(title: string, value: number) {
 }
 
 describe('CompanyPage', () => {
+  it('links to the projection', () => {
+    open()
+
+    expect(screen.getByRole('link', { name: 'Projection' })).toHaveAttribute('href', '/companies/NKE/projection')
+  })
+
   it('links to the arranging of its page, before the company has answered, keeping the period', () => {
     open({ status: new Promise<CompanyStatus>(() => {}), path: '/companies/nke?period=quarterly' })
 
