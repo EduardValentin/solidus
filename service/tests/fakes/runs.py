@@ -22,6 +22,7 @@ from solidus.runs.ports.facade import (
     RunStatus,
     UnknownAgent,
     UnknownRun,
+    UsageRow,
 )
 
 
@@ -56,6 +57,11 @@ class InMemoryRunStore:
                     and (not active or run.status in ACTIVE_STATUSES)]
         page = matching[offset:offset + limit]
         return page, max(len(matching) - offset - len(page), 0)
+
+    def usage_rows(self, company: str | None) -> list[UsageRow]:
+        return [UsageRow(run.id, run.kind, run.request.get("agent"), run.company, run.status, run.usage,
+                         run.estimated_usd, run.created_at, run.started_at, run.finished_at)
+                for _, run in sorted(self._runs.items(), reverse=True) if company in (None, run.company)]
 
     def start(self, run_id: int) -> None:
         self._change(run_id, ("queued",), status="running", started_at=datetime.now(UTC))

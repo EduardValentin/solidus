@@ -1,6 +1,6 @@
 import pytest
 
-from solidus.runs.ports.facade import ModelUsage, UnknownRun
+from solidus.runs.ports.facade import ModelUsage, UnknownRun, UsageRow
 
 ALFA = "ALFA"
 BRAV = "BRAV"
@@ -115,3 +115,32 @@ def test_active_runs_are_listed_for_a_company(run_store):
     assert listed(kind="other_kind") == ([elsewhere.id], 0)
     assert listed(limit=2) == ([elsewhere.id, ended.id], 2)
     assert listed(limit=2, offset=1) == ([ended.id, running.id], 1)
+
+
+def test_usage_rows_are_every_run_newest_first(run_store):
+    old, new = create(run_store), create(run_store, BRAV, "other_kind")
+    run_store.start(old.id)
+    run_store.set_usage(old.id, USAGE, 0.25)
+    run_store.finish(old.id, "failed", "broke", "a long result", None)
+
+    rows = run_store.usage_rows(None)
+
+    ended = run_store.get(old.id)
+    assert [row.run_id for row in rows] == [new.id, old.id]
+    assert rows[1] == UsageRow(old.id, "single_agent", "data-collector", ALFA, "failed", USAGE, 0.25,
+                               ended.created_at, ended.started_at, ended.finished_at)
+    assert (rows[0].kind, rows[0].usage, rows[0].estimated_usd, rows[0].started_at) == ("other_kind", (), 0.0, None)
+
+
+def test_usage_rows_of_one_company_hold_only_its_runs(run_store):
+    first, _, third = create(run_store), create(run_store, BRAV), create(run_store)
+
+    assert [row.run_id for row in run_store.usage_rows(ALFA)] == [third.id, first.id]
+    assert run_store.usage_rows("NOPE") == []
+
+
+def test_a_one_agent_run_carries_its_agent(run_store):
+    create(run_store)
+    run_store.create("other_kind", ALFA, {}, 2.0)
+
+    assert [row.agent for row in run_store.usage_rows(None)] == [None, "data-collector"]

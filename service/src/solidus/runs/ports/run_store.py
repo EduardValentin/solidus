@@ -32,6 +32,20 @@ class Run:
 
 
 @dataclass(frozen=True)
+class UsageRow:
+    run_id: int
+    kind: str
+    agent: str | None
+    company: str
+    status: RunStatus
+    usage: tuple[ModelUsage, ...]
+    estimated_usd: float
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+@dataclass(frozen=True)
 class RunEvent:
     run_id: int
     seq: int
@@ -51,6 +65,9 @@ class RunStore(Protocol):
     def list(self, company: str | None, kind: str | None, active: bool, limit: int,
              offset: int) -> tuple[list[Run], int]:
         """Newest first; the number is how many more follow this page."""
+
+    def usage_rows(self, company: str | None) -> list[UsageRow]:
+        """Every run, newest first; the agent is the one the request names."""
 
     def start(self, run_id: int) -> None:
         """Moves only a queued run."""
