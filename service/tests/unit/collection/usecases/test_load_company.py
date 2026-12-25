@@ -8,7 +8,9 @@ import pytest
 from fakes.journal import journaled
 from solidus.collection.ports.company_store import READABLE_TABLES
 from solidus.collection.ports.facade import PriceUnavailable
+from solidus.collection.usecases.breakdowns import propose_breakdown
 from solidus.collection.usecases.load_company import DOCUMENTS, PRICE, STATEMENTS, load_company
+from solidus.companies.usecases.gaps import company_gaps
 from solidus.kernel.facade import Job, JobFailed
 from support.fixtures import COLLECTED_AT
 
@@ -124,6 +126,27 @@ def test_a_source_failure_fails_the_job_leaves_no_partial_rows_and_a_retry_compl
     assert rows_of(context_mini, "income_statement")
     assert rows_of(context_mini, "documents")
     assert price_of(context_mini) is not None
+
+
+def missing_breakdowns(context):
+    with closing(context.read_store()) as store:
+        return company_gaps(store, "MINI")["breakdowns"]
+
+
+def test_a_load_leaves_no_gap_for_a_breakdown_the_rule_settled(context_mini):
+    run(context_mini)
+    assert missing_breakdowns(context_mini) == ["regions", "products", "channels"]
+
+
+def test_a_refresh_keeps_the_breakdown_an_agent_saved(context_mini):
+    run(context_mini)
+    members = [{"name": "Northern", "tags": ["mini:NorthMember"]}, {"name": "Southern", "tags": ["mini:SouthMember"]}]
+    assert propose_breakdown(
+        context_mini, ticker="MINI", name="segments", members=members, fiscal_year_from=2025).accepted
+    proposed = rows_of(context_mini, "breakdowns")
+    run(replace(context_mini, now=lambda: LATER))
+    assert rows_of(context_mini, "breakdowns") == proposed
+    assert [row["member"] for row in rows_of(context_mini, "breakdown_figures")] == ["Northern", "Southern"]
 
 
 def test_a_refresh_moves_the_refresh_and_keeps_the_first_load(context_mini):

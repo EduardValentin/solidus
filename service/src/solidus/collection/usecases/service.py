@@ -4,6 +4,7 @@ from solidus.collection.usecases import (
     declarations,
     documents,
     mappings,
+    no_breakdown,
     prices,
     projections,
     read,
@@ -45,6 +46,9 @@ class ContextOperations:
         return declarations.declare_not_reported(
             self._context, ticker=ticker, line_item=line_item,
             fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to).to_dict()
+
+    def declare_no_breakdown(self, *, ticker: str, name: str) -> dict:
+        return no_breakdown.declare_no_breakdown(self._context, ticker=ticker, name=name).to_dict()
 
     def record_text_figure(
         self, *, ticker: str, name: str, period: str, number_as_written: str, scale: str,

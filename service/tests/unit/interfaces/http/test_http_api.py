@@ -48,6 +48,7 @@ ROUTES = {
     ("get", "/api/companies/{ticker}/statements/{statement}/{fiscal_year}/as-filed"),
     ("post", "/api/companies/{ticker}/mappings"),
     ("post", "/api/companies/{ticker}/not-reported"),
+    ("post", "/api/companies/{ticker}/no-breakdown"),
     ("post", "/api/companies/{ticker}/text-figures"),
     ("get", "/api/tables/{table}"),
     ("post", "/api/companies/{ticker}/breakdowns"),
@@ -205,6 +206,9 @@ def test_an_integer_column_filter_from_the_query_string_matches(collected_client
 
 def test_collect_company_matches_the_mcp_tool(context_mini, client):
     over_http = client.post(f"{COMPANY}/collect").json()
+    assert over_http["chosen_breakdowns"] == ["segments"]
+    with closing(context_mini.store()) as store:
+        store.replace_breakdowns("MINI", "segments", [])
     assert over_http == mcp_call(context_mini, "collect_company", {"ticker": "MINI"})
 
 
@@ -234,6 +238,14 @@ def test_declare_not_reported_is_listed_described_and_answers_like_the_use_case(
     accepted = collected_client.post(f"{COMPANY}/not-reported", json={
         "line_item": "research_development", "fiscal_year_from": 2025})
     assert accepted.json() == {"accepted": True, "reasons": [], "fiscal_years": [2025]}
+
+
+def test_a_refused_no_breakdown_declaration_lists_every_reason(collected_mini, collected_client):
+    refused = collected_client.post(f"{COMPANY}/no-breakdown", json={"name": "segments"})
+
+    assert refused.status_code == 200
+    assert refused.json() == mcp_call(collected_mini, "declare_no_breakdown", {"ticker": "MINI", "name": "segments"})
+    assert (refused.json()["accepted"], len(refused.json()["reasons"])) == (False, 2)
 
 
 def test_table_read_matches_the_mcp_tool(collected_mini, collected_client):
@@ -337,7 +349,7 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
     bodies = [operation["requestBody"]["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]
               for operations in document["paths"].values() for operation in operations.values()
               if "requestBody" in operation]
-    assert len(bodies) == 8
+    assert len(bodies) == 9
     for body in bodies:
         for field, schema in document["components"]["schemas"][body]["properties"].items():
             assert schema.get("description", "").strip(), f"{body}.{field}"
@@ -552,6 +564,8 @@ STUB_ROUTES = [
     ("post", f"{COMPANY}/not-reported", {"json": {"line_item": "revenue", "fiscal_year_to": 2022}},
      "declare_not_reported", {**STUB_COMPANY, "line_item": "revenue", "fiscal_year_from": None,
                               "fiscal_year_to": 2022}),
+    ("post", f"{COMPANY}/no-breakdown", {"json": {"name": "channels"}}, "declare_no_breakdown",
+     {**STUB_COMPANY, "name": "channels"}),
     ("post", f"{COMPANY}/text-figures", {"json": STUB_FIGURE}, "record_text_figure",
      {**STUB_COMPANY, **STUB_FIGURE, "scale_passage": None}),
     ("get", "/api/tables/income_statement",

@@ -6,6 +6,7 @@ from solidus.collection.usecases.collect_company import collect_company
 from solidus.collection.usecases.declarations import declare_not_reported
 from solidus.collection.usecases.documents import collect_documents
 from solidus.kernel.facade import ASSUMPTION_NAMES
+from solidus.collection.usecases.no_breakdown import declare_no_breakdown
 from solidus.collection.usecases.mappings import propose_mapping
 from solidus.collection.ports.company_store import Store
 from solidus.collection.ports.sources import WebPage
@@ -44,6 +45,8 @@ CASES = {
         context, ticker="MINI", line_item="research_development", fiscal_year_from=2025)),
     "propose_breakdown": ("collected_mini", lambda context: propose_breakdown(
         context, ticker="MINI", name="segments", members=NORTH_SOUTH, fiscal_year_from=2025)),
+    "declare_no_breakdown": ("collected_mini", lambda context: declare_no_breakdown(
+        context, ticker="MINI", name="channels")),
     "record_text_figure": ("collected_mini", record_a_figure),
     "save_web_document": ("collected_mini", save_a_page),
     "compute_projections": ("projectable_mini", lambda context: compute_projections(

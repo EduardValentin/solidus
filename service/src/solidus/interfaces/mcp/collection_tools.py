@@ -60,6 +60,13 @@ def register(server: MCPServer, operations: CollectionOperations) -> None:
             ticker=ticker, line_item=line_item,
             fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to))
 
+    @described(descriptions.DECLARE_NO_BREAKDOWN)
+    def declare_no_breakdown(
+        ticker: Company,
+        name: Annotated[str, Field(description=descriptions.DECLARED_BREAKDOWN_NAME)],
+    ) -> Result:
+        return answer("declare_no_breakdown", lambda: operations.declare_no_breakdown(ticker=ticker, name=name))
+
     @described(descriptions.RECORD_TEXT_FIGURE)
     def record_text_figure(
         ticker: Company,

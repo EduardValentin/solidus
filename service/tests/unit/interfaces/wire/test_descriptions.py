@@ -30,6 +30,8 @@ def test_no_route_and_no_tool_names_a_subject():
 
 
 OPENING_SENTENCES = {
+    "declare_no_breakdown": "Declares that a company reports no revenue breakdown of one kind (segments, regions, "
+                            "products or channels), so open_company stops listing it as a gap.",
     "list_companies": "Lists every company the service knows, with its depth, its data age and the jobs waiting for it.",
     "search_companies": "Searches the SEC's list of companies by ticker and by name.",
     "request_load": "Asks for a company to be loaded and answers at once with the job that loads it.",
@@ -57,3 +59,15 @@ def test_each_company_operation_opens_with_its_sentence_as_a_tool_and_as_a_route
     for name, sentence in OPENING_SENTENCES.items():
         assert tools[name].split("\n", 1)[0] == sentence, name
         assert routes[name].split("\n", 1)[0] == sentence, name
+
+
+def test_the_no_breakdown_declaration_is_described_once_and_in_at_most_60_words():
+    async def listing():
+        async with Client(build_server(operations_with())) as client:
+            return {tool.name: tool.description for tool in (await client.list_tools()).tools}
+
+    document = TestClient(build_app(operations_with(), allowed_hosts=("testserver",))).get("/openapi.json").json()
+    route = document["paths"]["/api/companies/{ticker}/no-breakdown"]["post"]["description"]
+
+    assert asyncio.run(listing())["declare_no_breakdown"] == route == descriptions.DECLARE_NO_BREAKDOWN
+    assert len(route.split()) <= 60

@@ -291,6 +291,19 @@ def test_declarations_come_back_in_the_order_made_and_the_same_one_is_stored_onc
     assert store.declarations("LULU") == [NotReportedDeclaration("capex", 2020, 2022)]
 
 
+def test_a_no_breakdown_declaration_is_kept_once(store, storage):
+    for name in ("regions", "channels", "regions"):
+        store.add_no_breakdown_declaration("NKE", name)
+    assert store.no_breakdown_declarations("NKE") == ["channels", "regions"]
+    assert storage.rows("no_breakdown_declarations", "NKE", {}) == [
+        {"ticker": "NKE", "name": "channels"}, {"ticker": "NKE", "name": "regions"}]
+
+
+def test_another_companys_declarations_are_not_listed(store):
+    store.add_no_breakdown_declaration("LULU", "regions")
+    assert store.no_breakdown_declarations("NKE") == []
+
+
 def test_a_breakdown_round_trips_with_its_members_in_order(store):
     breakdown = Breakdown("segments", "revenue", (
         BreakdownMember("NIKE Brand", ("nke:NikeBrandMember",)),
@@ -594,6 +607,7 @@ def a_row_in_every_table(store):
     store.replace_checks("NKE", [CheckResult("balance", 2026, "pass", "")])
     store.replace_mappings("NKE", "revenue", [mapping("early")])
     store.add_declaration("NKE", NotReportedDeclaration("capex", None, None))
+    store.add_no_breakdown_declaration("NKE", "channels")
     store.replace_breakdowns("NKE", "segments", [segments_breakdown(2024, None, "Nike")])
     store.replace_breakdown_figures("NKE", [
         BreakdownFigure("segments", "Nike", 0, 2026, date(2026, 5, 31), 1.0, 100.0, None)])

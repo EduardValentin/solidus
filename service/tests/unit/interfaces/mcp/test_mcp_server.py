@@ -35,7 +35,7 @@ from solidus.app.runtime import build_context, build_operations
 DOCUMENT = "MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
 TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statement_as_filed",
-         "propose_mapping", "declare_not_reported", "record_text_figure", "read_data",
+         "propose_mapping", "declare_not_reported", "declare_no_breakdown", "record_text_figure", "read_data",
          "propose_breakdown", "read_table", "save_web_document", "compute_projections",
          "list_companies", "search_companies", "request_load", "request_refresh", "open_company",
          "set_favourite", "add_peer", "remove_peer", "job", "list_figures", "resolve_figure"}
@@ -69,9 +69,9 @@ async def call(server, name, arguments):
 
 
 @pytest.mark.anyio
-async def test_the_server_offers_twenty_three_tools(mini_context):
+async def test_the_server_offers_twenty_four_tools(mini_context):
     names = await tool_names(build_server(operations_with(collection=ContextOperations(mini_context))))
-    assert names == TOOLS and len(names) == 23
+    assert names == TOOLS and len(names) == 24
 
 
 @pytest.mark.anyio
@@ -133,6 +133,20 @@ async def test_the_new_tools_say_what_they_need_and_what_comes_back(context_mini
     assert "confirms every figure" not in INSTRUCTIONS
     members = tools["propose_breakdown"].input_schema["properties"]["members"]
     assert members["type"] == "array" and set(members["items"]["properties"]) == {"name", "tags"}
+
+
+@pytest.mark.anyio
+async def test_the_collection_tool_says_it_chooses_breakdowns(context_mini):
+    async with Client(build_server(operations_with(collection=ContextOperations(context_mini)))) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+    assert (
+        "It also saves each revenue breakdown that one axis of the filed rows settles by adding up to revenue, "
+        "and names them in chosen_breakdowns."
+    ) in tools["collect_company"].description
+    assert (
+        "A collection saves a breakdown by itself when one axis adds up; propose one only for a name open_company "
+        "still lists as a gap, or to replace one."
+    ) in tools["propose_breakdown"].description
 
 
 @pytest.mark.anyio
@@ -359,6 +373,7 @@ STUB_TOOLS = [
       "fiscal_year_to": None}),
     ("declare_not_reported", {**STUB_COMPANY, "line_item": "revenue", "fiscal_year_to": 2022},
      {**STUB_COMPANY, "line_item": "revenue", "fiscal_year_from": None, "fiscal_year_to": 2022}),
+    ("declare_no_breakdown", {**STUB_COMPANY, "name": "channels"}, {**STUB_COMPANY, "name": "channels"}),
     ("record_text_figure", {**STUB_COMPANY, **STUB_FIGURE}, {**STUB_COMPANY, **STUB_FIGURE, "scale_passage": None}),
     ("read_data", {"table": "income_statement", "ticker": "MINI",
                    "filters": {"fiscal_year": 2025}, "limit": 3, "offset": 1},
