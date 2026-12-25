@@ -28,6 +28,7 @@ READ_ONLY = {
     "list_figures", "resolve_figure", "explain_figure", "list_explanations", "company_layout", "panel_data",
     "read_research", "read_research_item", "list_documents", "search_documents", "read_document", "read_projection",
     "read_projection_tracking", "list_projections", "run", "list_runs", "list_run_kinds", "run_events", "list_kpis",
+    "read_usage",
 }
 OWNERS_OWN = {"arrange_layout", "cancel_run"}
 EXAMPLES = {"string": "OTHER", "integer": 1, "boolean": True, "object": {}, "array": []}

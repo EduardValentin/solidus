@@ -18,6 +18,7 @@ from solidus.interfaces.mcp import (
     projection_tools,
     research_tools,
     run_tools,
+    usage_tools,
 )
 from solidus.interfaces.mcp.run_scope import run_gate
 from solidus.runs.ports.facade import RunScopeOperations
@@ -44,6 +45,7 @@ def build_server(operations: Operations, run_scope: RunScopeOperations, run_head
     document_tools.register(server, operations.documents, gate)
     run_tools.register(server, operations.runs, gate)
     kpi_tools.register(server, operations.kpis, gate)
+    usage_tools.register(server, operations.runs, gate)
     return server
 
 

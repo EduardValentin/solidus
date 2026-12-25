@@ -166,6 +166,39 @@ class TestStarting:
             "kinds": [{"kind": "single_agent", "default_budget_usd": 0.5}], "budget_limit_usd": 0.5}
 
 
+class TestUsage:
+    def read(self, world, **changes) -> dict:
+        return world.service.read_usage(**{"company": None, "limit": 50, "offset": 0, **changes})
+
+    def test_a_refused_usage_read_lists_every_reason(self, world):
+        with pytest.raises(RunRefused) as refused:
+            self.read(world, company="not a ticker", limit=500, offset=-1)
+        assert refused.value.reasons == (
+            "limit must be between 1 and 100",
+            "offset must be 0 or more",
+            "not a ticker is not a valid ticker symbol",
+        )
+        with pytest.raises(RunRefused) as refused:
+            self.read(world, limit=0)
+        assert refused.value.reasons == ("limit must be between 1 and 100",)
+
+    def test_usage_of_an_unknown_company_is_refused(self, world):
+        with pytest.raises(RunRefused) as refused:
+            self.read(world, company="nope")
+        assert refused.value.reasons == (
+            "NOPE is not a company the service knows; list them with list_companies",)
+
+    def test_usage_is_read_for_one_company_or_for_all(self, world):
+        world.store_company("BETA", loaded=False)
+        first = world.start()["id"]
+
+        assert [run["run_id"] for run in self.read(world, company="acme")["runs"]] == [first]
+        assert self.read(world, company="acme")["company"] == "ACME"
+        assert self.read(world, company="BETA")["runs"] == []
+        assert self.read(world)["company"] is None
+        assert self.read(world)["estimate_note"] == world.service.run(run_id=first)["estimate_note"]
+
+
 class TestReading:
     def test_the_kinds_come_with_their_budgets_and_the_limit(self, world):
         assert world.service.list_run_kinds() == {

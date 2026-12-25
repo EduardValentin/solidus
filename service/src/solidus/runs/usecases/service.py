@@ -1,10 +1,11 @@
 from collections.abc import Mapping
 from contextlib import closing
 
-from solidus.kernel.facade import InvalidTicker, ticker_symbol
+from solidus.kernel.facade import InvalidTicker, KnownCompany, ticker_symbol
 from solidus.runs.ports.facade import Run, RunKind, RunRefused
-from solidus.runs.usecases.answers import event_answer, run_answer
+from solidus.runs.usecases.answers import ESTIMATE_NOTES, event_answer, run_answer
 from solidus.runs.usecases.run_ports import end_run, require_run, RunPorts
+from solidus.runs.usecases.usage_report import usage_report
 
 MOST_RUNS = 100
 MOST_EVENTS = 500
@@ -56,6 +57,26 @@ class RunService:
             end_run(self._runs, run_id, "cancelled")
         return self.run(run_id=run_id)
 
+    def read_usage(self, *, company: str | None = None, limit: int = 50, offset: int = 0) -> dict:
+        reasons = []
+        if not 1 <= limit <= MOST_RUNS:
+            reasons.append(f"limit must be between 1 and {MOST_RUNS}")
+        if offset < 0:
+            reasons.append("offset must be 0 or more")
+        ticker = None
+        if company is not None:
+            try:
+                ticker = ticker_symbol(company)
+            except InvalidTicker as refused:
+                reasons.append(str(refused))
+            else:
+                if self._known_company(ticker) is None:
+                    reasons.append(f"{ticker} is not a company the service knows; list them with list_companies")
+        if reasons:
+            raise RunRefused(reasons)
+        report = usage_report(self._runs.usage_rows(ticker), limit, offset, ESTIMATE_NOTES[self._ports.agent_auth])
+        return {"company": ticker, **report}
+
     def _answer(self, run: Run) -> dict:
         return run_answer(self._runs, run, self._ports.agent_auth)
 
@@ -75,13 +96,16 @@ class RunService:
             reasons += self._kinds[kind].refusals(company.upper(), request)
         return reasons
 
+    def _known_company(self, ticker: str) -> KnownCompany | None:
+        with closing(self._ports.storage.open_read_only()) as reader:
+            return reader.known_company(ticker)
+
     def _company_refusals(self, company: str) -> list[str]:
         try:
             ticker = ticker_symbol(company)
         except InvalidTicker as refused:
             return [str(refused)]
-        with closing(self._ports.storage.open_read_only()) as reader:
-            known = reader.known_company(ticker)
+        known = self._known_company(ticker)
         if known is None or known.loaded_at is None:
             return [f"{ticker} is not loaded; load it with request_load first"]
         return []
