@@ -9,10 +9,15 @@ POSTGRES_URL = postgresql://research:research@localhost:$(call setting,RESEARCH_
 TEST_DATABASE_URL = $(call setting,RESEARCH_TEST_DATABASE_URL,$(POSTGRES_URL)/research_test)
 PYTEST = uv run --project service pytest
 WORKERS ?= 6
+# What Playwright installs before the path; CI adds --with-deps.
+PLAYWRIGHT_BROWSER ?= chromium
+WEB_E2E_PORT = $(shell expr $(call setting,RESEARCH_API_PORT,8321) + 1000)
 HEALTH_SECONDS ?= 60
 LOG_LINES ?= 100
+# The pnpm that web/package.json pins, so none has to be installed first.
+PNPM = npx --yes $(shell sed -n 's/.*"packageManager": "\(pnpm@[^"]*\)".*/\1/p' web/package.json)
 
-.PHONY: help setup status build up down logs load sql test postgres-up test-postgres test-live check
+.PHONY: help setup status build up down logs load sql test postgres-up test-postgres test-live check web-install web-dev web-build web-check web-end-to-end
 
 help: ## List the commands
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -64,4 +69,24 @@ test-live: postgres-up ## Run the tests that call the real SEC, with .env (T=<pa
 	set -a; . ./.env; set +a; \
 		RESEARCH_TEST_DATABASE_URL="$(TEST_DATABASE_URL)" $(PYTEST) $(or $(T),service/tests/live) -m live -q
 
-check: test test-postgres ## Run what CI runs
+web-install: ## Install the frontend's packages
+	$(PNPM) --dir web install --frozen-lockfile
+
+web-dev: ## Serve the frontend with reload, its api being this checkout's stack
+	API_URL=$(API_URL) $(PNPM) --dir web dev
+
+web-build: ## Build the frontend into web/dist
+	$(PNPM) --dir web build
+
+web-check: ## Lint, type-check and test the frontend, check its API types, build it
+	$(PNPM) --dir web lint
+	$(PNPM) --dir web typecheck
+	$(PNPM) --dir web test
+	$(PNPM) --dir web check-api-types
+	$(PNPM) --dir web build
+
+web-end-to-end: web-build ## Run the browser path against the built frontend, its api mocked
+	$(PNPM) --dir web exec playwright install $(PLAYWRIGHT_BROWSER)
+	WEB_E2E_PORT=$(WEB_E2E_PORT) $(PNPM) --dir web e2e
+
+check: test test-postgres web-check web-end-to-end ## Run what CI runs

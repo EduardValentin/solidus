@@ -344,7 +344,8 @@ WEB_DOCUMENT_NAME = (
 )
 LIST_COMPANIES = (
     "Lists every company the service knows, with its depth, its data age and the jobs waiting for it.\n"
-    "Returns one entry per company: ticker, name, favourite, depth, loaded_at, refreshed_at, warning and jobs.")
+    "Returns one entry per company, favourites first, then by ticker: ticker, name, favourite, depth, loaded_at, "
+    "refreshed_at, warning, jobs, attention, the sentences saying what needs the owner, and revenue.")
 SEARCH_COMPANIES = (
     "Searches the SEC's list of companies by ticker and by name.\n"
     "Returns up to twenty matches, the exact ticker first, each with its ticker, name and whether it is loaded.")
@@ -356,7 +357,8 @@ REQUEST_REFRESH = (
     "Follow the job with the job operation. A company that is not known is refused as not found.")
 OPEN_COMPANY = (
     "Shows a company's status, and queues a refresh when its data is more than seven days old.\n"
-    "Returns the company's list entry, then its gaps and the jobs waiting for it.")
+    "Returns the company's list entry, with its attention sentences and revenue, then its gaps and what waits "
+    "for the owner.")
 SET_FAVOURITE = (
     "Marks or unmarks a company as a favourite.\nReturns the ticker and whether it is now a favourite.")
 ADD_PEER = (

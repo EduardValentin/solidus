@@ -1,3 +1,4 @@
+import json
 import logging
 import signal
 import sys
@@ -9,13 +10,14 @@ from solidus.app.config import (
     api_host,
     base_path,
     ConfigError,
+    frontend_dir,
     refuse_a_billed_key,
     refuse_a_missing_credential,
     run_id_header,
 )
 from solidus.app.runtime import build_operations, build_run_scope, build_worker_lanes, migrate_database
 
-MODES = ("api", "worker", "migrate")
+MODES = ("api", "worker", "migrate", "openapi")
 API_PORT = 8321
 
 
@@ -26,6 +28,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if argv[0] == "migrate":
         return _migrate()
+    if argv[0] == "openapi":
+        return _print_openapi()
     if argv[0] == "worker":
         return _serve_worker()
     return _serve_api()
@@ -43,6 +47,20 @@ def _migrate() -> int:
     return 0
 
 
+class _NoOperations:
+    """Stands in for the operations where the app is only described, so no setting is read."""
+
+    def __getattr__(self, area: str) -> None:
+        return None
+
+
+def _print_openapi() -> int:
+    from solidus.interfaces.http.facade import build_app
+
+    print(json.dumps(build_app(_NoOperations()).openapi(), indent=2))
+    return 0
+
+
 def _serve_api() -> int:
     import uvicorn
 
@@ -53,6 +71,7 @@ def _serve_api() -> int:
     try:
         refuse_a_billed_key()
         path = base_path()
+        frontend = frontend_dir()
         # Reads every setting and opens no connection, so a bad one stops the start before the schema changes
         operations = build_operations()
         tool_endpoint = build_tool_endpoint(operations, build_run_scope(), run_id_header())
@@ -60,7 +79,7 @@ def _serve_api() -> int:
             logging.getLogger(__name__).info("applied %s", name)
     except (ConfigError, ValueError) as error:
         return _refuse(error)
-    app = build_app(operations, allowed_hosts(), tool_endpoint=tool_endpoint, base_path=path)
+    app = build_app(operations, allowed_hosts(), tool_endpoint=tool_endpoint, base_path=path, frontend_dir=frontend)
     uvicorn.run(app, host=api_host(), port=API_PORT)
     return 0
 

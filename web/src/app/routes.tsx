@@ -1,0 +1,14 @@
+import { Route, Routes } from 'react-router'
+
+import { HomePage } from '../pages/home/HomePage.tsx'
+import { Shell } from './Shell.tsx'
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<Shell />}>
+        <Route path="/" element={<HomePage />} />
+      </Route>
+    </Routes>
+  )
+}
