@@ -65,6 +65,8 @@ RETURNED_LINE_NAME = re.compile(r"`([A-Z][\w ]*:)`")
 BRIEF_ROW = re.compile(r"^\| `([^`]+)` \|", re.M)
 WRITTEN_SECTIONS = re.compile(r"^Sections you write: (.+)$", re.M)
 INCLUDE_TARGET = re.compile(r"^@include[ \t]+(\S+)", re.M)
+BACKTICKED_SNAKE_CASE = re.compile(r"`([a-z]+(?:_[a-z]+)+)`")
+FIELD_NAMES_A_SKILL_MAY_QUOTE = frozenset({"status_label", "estimate_note", "follow_up_to"})
 VERDICT_READERS = (VERDICT_SKILL / "SKILL.md", VERDICT_SKILL / "references" / "settling-assumptions.md")
 VERDICT_WRITERS = ("projection-analyst", "verdict-analyst")
 
@@ -364,19 +366,21 @@ def test_every_agent_a_reference_file_names_belongs_to_its_skill():
     assert not unknown, f"agents that do not exist: {unknown}"
 
 
-def test_every_agent_a_skill_dispatches_exists():
-    research, verdict = RESEARCH_SKILL / "SKILL.md", VERDICT_SKILL / "SKILL.md"
-    problems = []
-    for skill, allowed, required in ((research, RESEARCH_AGENTS, RESEARCH_AGENTS), (verdict, VERDICT_AGENTS, NEW_AGENTS)):
-        if not skill.exists():
-            problems.append(f"{relative(skill)} is missing")
-            continue
-        named = set(AGENT_LIKE_NAME.findall(skill.read_text()))
-        if required - named:
-            problems.append(f"{relative(skill)} does not name {sorted(required - named)}")
-        if named - allowed:
-            problems.append(f"{relative(skill)} names unknown {sorted(named - allowed)}")
-    assert not problems, "; ".join(problems)
+def test_every_agent_the_verdict_skill_dispatches_exists():
+    named = set(AGENT_LIKE_NAME.findall((VERDICT_SKILL / "SKILL.md").read_text()))
+    assert NEW_AGENTS <= named <= VERDICT_AGENTS, f"the verdict skill names {sorted(named)}"
+
+
+def test_the_research_skill_names_no_agent():
+    text = (RESEARCH_SKILL / "SKILL.md").read_text()
+    named = set(AGENT_LIKE_NAME.findall(text)) | {name for name in SERVICE_AGENT_NAMES if name in text}
+    assert not named, f"the research skill names agents: {sorted(named)}"
+
+
+def test_the_research_skill_names_only_tools_the_service_has(context_mini):
+    quoted = set(BACKTICKED_SNAKE_CASE.findall((RESEARCH_SKILL / "SKILL.md").read_text()))
+    unknown = quoted - service_tool_names(context_mini) - FIELD_NAMES_A_SKILL_MAY_QUOTE
+    assert not unknown, f"neither a served tool nor a known field: {sorted(unknown)}"
 
 
 def test_the_verdict_skill_opens_with_the_owners_principles():
