@@ -11,6 +11,7 @@ from mcp import Client
 from fakes import (
     FakeSecSource,
     InMemoryJobQueue,
+    InMemoryProjectionStore,
     InMemoryResearchStore,
     InMemoryStorage,
     RecordingOperations,
@@ -36,7 +37,9 @@ from solidus.explanations.ports.facade import DEFAULT_ENTRIES
 from solidus.figure_addresses.ports.facade import UnknownFigure
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
 from solidus.research_items.ports.facade import ItemRefused
-from solidus.kernel.facade import BreakdownFigure, Company, LineItemValue
+from solidus.kernel.facade import BreakdownFigure, Company, LineItemValue, PROJECTION_CASES, ProjectionRefused, REQUIRED_NODES
+from solidus.projections.ports.facade import NoProjection
+from solidus.projections.usecases.facade import ProjectionService
 from solidus.collection.ports.company_store import READABLE_TABLES
 from solidus.collection.usecases.report_tables import read_table
 from solidus.app.runtime import build_context, build_operations
@@ -50,7 +53,8 @@ TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statemen
          "set_favourite", "add_peer", "remove_peer", "job", "list_figures", "resolve_figure",
          "explain_figure", "list_explanations",
          "company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel",
-         "save_section", "save_judgment", "confirm_judgment", "read_research", "read_research_item"}
+         "save_section", "save_judgment", "confirm_judgment", "read_research", "read_research_item",
+         "save_projection_tree", "set_projection_values", "settle_projection", "read_projection"}
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
 ASSUMPTIONS = {name: 5 for name in ASSUMPTION_NAMES}
@@ -81,9 +85,9 @@ async def call(server, name, arguments):
 
 
 @pytest.mark.anyio
-async def test_the_server_offers_thirty_six_tools(mini_context):
+async def test_the_server_offers_forty_tools(mini_context):
     names = await tool_names(build_server(operations_with(collection=ContextOperations(mini_context))))
-    assert names == TOOLS and len(names) == 36
+    assert names == TOOLS and len(names) == 40
 
 
 @pytest.mark.anyio
@@ -320,6 +324,7 @@ def test_build_operations_wires_every_area(monkeypatch, tmp_path):
     assert isinstance(operations.collection, ContextOperations)
     assert isinstance(operations.companies, CompanyService)
     assert isinstance(operations.figures, FigureService)
+    assert isinstance(operations.projections, ProjectionService)
 
 
 def test_build_operations_shows_saved_research_in_open_company(monkeypatch, tmp_path):
@@ -342,6 +347,7 @@ def test_build_operations_shows_saved_research_in_open_company(monkeypatch, tmp_
     monkeypatch.setenv("RESEARCH_SEC_CACHE_DIR", str(tmp_path / "sec"))
     monkeypatch.setattr("solidus.app.runtime.PostgresStorage", lambda connections: storage)
     monkeypatch.setattr("solidus.app.runtime.PostgresResearchStore", lambda connections: research)
+    monkeypatch.setattr("solidus.app.runtime.PostgresProjectionStore", lambda connections: InMemoryProjectionStore())
     monkeypatch.setattr("solidus.app.runtime.PostgresJobQueue", lambda connections: jobs)
     operations = build_operations()
 
@@ -353,6 +359,37 @@ def test_build_operations_shows_saved_research_in_open_company(monkeypatch, tmp_
     with closing(storage.open()) as store, store.transaction():
         store.replace_values("MINI", [annual, revenue("Q", 2026, 1, date(2026, 3, 31))])
     assert depth_and_waiting() == ("researched", ["1 research items need renewal"])
+
+
+def test_build_operations_shows_a_settled_projection_as_depth_figure_and_explanation(monkeypatch, tmp_path):
+    storage, projections = InMemoryStorage(), InMemoryProjectionStore()
+    with closing(storage.open()) as store, store.transaction():
+        store.upsert_company(Company("MINI", "0000000002", "Mini Corp", "1231"), datetime.now(UTC))
+        store.mark_loaded("MINI", datetime.now(UTC))
+        store.replace_values("MINI", [
+            LineItemValue("revenue", "FY", 2025, None, date(2025, 12, 31), 900.0, "resolved", None, "")])
+        store.set_price("MINI", date(2026, 12, 18), 50.0, "test")
+    monkeypatch.setenv("RESEARCH_DATABASE_URL", "postgresql://nobody@127.0.0.1:1/nothing")
+    monkeypatch.setenv("SR_SEC_USER_AGENT", "Research Bot research@example.org")
+    monkeypatch.setenv("RESEARCH_DOCUMENTS_DIR", str(tmp_path / "documents"))
+    monkeypatch.setenv("RESEARCH_SEC_CACHE_DIR", str(tmp_path / "sec"))
+    monkeypatch.setattr("solidus.app.runtime.PostgresStorage", lambda connections: storage)
+    monkeypatch.setattr("solidus.app.runtime.PostgresResearchStore", lambda connections: InMemoryResearchStore())
+    monkeypatch.setattr("solidus.app.runtime.PostgresProjectionStore", lambda connections: projections)
+    monkeypatch.setattr("solidus.app.runtime.PostgresJobQueue", lambda connections: InMemoryJobQueue())
+    operations = build_operations()
+    nodes = [{"name": name, "label": name, "unit": "count"} for name in REQUIRED_NODES]
+    entries = [{"node": name, "fiscal_year": year, "value": 10.0} for name in REQUIRED_NODES for year in range(2026, 2031)]
+    address = {"source": "projection", "name": "base/revenue", "period_type": "FY"}
+
+    operations.projections.save_projection_tree(
+        company="MINI", nodes=nodes, base_fiscal_year=None, values={case: entries for case in PROJECTION_CASES})
+    operations.projections.settle_projection(company="MINI")
+
+    assert operations.companies.open_company(ticker="MINI")["depth"] == "projected"
+    points = operations.figures.resolve_figure(company="MINI", **address)["points"]
+    assert [(point["value"], point["status"]) for point in points] == [(10.0, "projected")] * 5
+    assert operations.explanations.explain_figure(ticker="MINI", **address)["entry"] is not None
 
 
 def test_build_context_wires_the_real_adapters_from_the_environment(monkeypatch, tmp_path):
@@ -408,6 +445,8 @@ STUB_RESOLVE = {"company": "MINI", "source": "breakdown", "name": "segments/Euro
                 "period_type": "FY"}
 STUB_JUDGMENT = {"company": "MINI", "target": "panel:7", "level": "fine", "text": "Steady.",
                  "sources": [{"kind": "table", "ref": "balance_sheet"}]}
+STUB_NODES = [{"name": "revenue", "label": "Revenue", "unit": "USD"}]
+STUB_ENTRIES = [{"node": "revenue", "fiscal_year": 2027, "value": 1.0}]
 STUB_TOOLS = [
     ("collect_company", STUB_COMPANY, STUB_COMPANY),
     ("collect_documents", STUB_COMPANY, STUB_COMPANY),
@@ -458,6 +497,12 @@ STUB_TOOLS = [
     ("read_research", {"company": "MINI"}, {"company": "MINI", "include_text": False, "limit": 50, "offset": 0}),
     ("read_research_item", {"company": "MINI", "item": "section:business"},
      {"company": "MINI", "item": "section:business"}),
+    ("save_projection_tree", {"company": "MINI", "nodes": STUB_NODES},
+     {"company": "MINI", "nodes": STUB_NODES, "base_fiscal_year": None, "values": None}),
+    ("set_projection_values", {"company": "MINI", "case": "base", "values": STUB_ENTRIES},
+     {"company": "MINI", "case": "base", "values": STUB_ENTRIES}),
+    ("settle_projection", {"company": "MINI"}, {"company": "MINI"}),
+    ("read_projection", {"company": "MINI"}, {"company": "MINI"}),
 ]
 
 
@@ -468,7 +513,8 @@ def operations():
 
 async def call_raw(operations, name, arguments):
     async with Client(build_server(operations_with(collection=operations, companies=operations, figures=operations,
-                                              explanations=operations, research=operations))) as client:
+                                              explanations=operations, research=operations,
+                                                projections=operations))) as client:
         return (await client.call_tool(name, arguments)).structured_content
 
 
@@ -522,6 +568,8 @@ async def test_the_answer_of_an_operation_is_the_tool_result(operations):
     (ItemRefused(["a is wrong", "b is wrong"]),
      {"error": "a is wrong; b is wrong", "reasons": ["a is wrong", "b is wrong"]}),
     (RuntimeError("disk on fire"), {"error": "internal error: RuntimeError: disk on fire"}),
+    (NoProjection("MINI has no projection"), {"error": "MINI has no projection"}),
+    (ProjectionRefused(["one", "two"]), {"error": "one; two", "reasons": ["one", "two"]}),
 ])
 @pytest.mark.parametrize("tool, arguments, passed", STUB_TOOLS)
 async def test_every_error_class_has_its_answer(operations, tool, arguments, passed, error, answer):
@@ -542,6 +590,14 @@ async def test_two_tool_calls_run_side_by_side(operations):
         calls.start_soon(collect, "MINI")
         calls.start_soon(collect, "COST")
     assert answers == [{"operation": "collect_company"}] * 2
+
+
+@pytest.mark.anyio
+async def test_a_refused_projection_returns_every_reason(operations):
+    operations.failure = ProjectionRefused(["no price", "no revenue"])
+
+    assert await call_raw(operations, "read_projection", {"company": "MINI"}) == {
+        "error": "no price; no revenue", "reasons": ["no price", "no revenue"]}
 
 
 @pytest.mark.anyio

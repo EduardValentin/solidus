@@ -12,7 +12,7 @@ ALLOWED = {
     "sources.sec.fetch": {"kernel", "collection.ports", "sources.sec.fetch"},
     "sources.price": {"kernel", "collection.ports", "sources.price"},
     "sources.web": {"kernel", "collection.ports", "sources.web"},
-    "storage.postgres": {"kernel", "collection.ports", "jobs.ports", "panels.ports", "research_items.ports", "storage.postgres"},
+    "storage.postgres": {"kernel", "collection.ports", "jobs.ports", "panels.ports", "research_items.ports", "projections.ports", "storage.postgres"},
     "storage.files": {"kernel", "collection.ports", "storage.files"},
     "reports.tables": {"kernel", "figures", "reports.tables"},
     "reports.citations": {"kernel", "reports.tables", "reports.citations"},
@@ -41,13 +41,18 @@ ALLOWED = {
         "kernel", "collection.ports", "collection.usecases", "figure_addresses.ports", "figure_addresses.usecases",
         "reports.tables", "reports.citations", "companies.ports", "research_items.ports", "research_items.usecases",
     },
-    "interfaces.wire": {"kernel", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "interfaces.wire"},
-    "interfaces.http": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "interfaces.wire", "interfaces.http"},
-    "interfaces.mcp": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "interfaces.wire", "interfaces.mcp"},
+    "projections.ports": {"kernel", "projections.ports"},
+    "projections.usecases": {
+        "kernel", "figures", "collection.ports", "figure_addresses.ports", "companies.ports", "projections.ports",
+        "projections.usecases",
+    },
+    "interfaces.wire": {"kernel", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "interfaces.wire"},
+    "interfaces.http": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "interfaces.wire", "interfaces.http"},
+    "interfaces.mcp": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "interfaces.wire", "interfaces.mcp"},
     "interfaces.worker": {"kernel", "jobs.ports", "interfaces.worker"},
     "portfolio": {"kernel", "portfolio"},
 }
-PORT_LEAVES = {"collection.ports", "jobs.ports", "panels.ports", "research_items.ports"}
+PORT_LEAVES = {"collection.ports", "jobs.ports", "panels.ports", "research_items.ports", "projections.ports"}
 LEAVES_BY_DEPTH = sorted(ALLOWED, key=lambda leaf: -len(leaf))
 STARTUP_MODULES = {"solidus.app.config", "solidus.app.runtime"}
 DISK_MODULES = frozenset({"os", "shutil", "tempfile"})

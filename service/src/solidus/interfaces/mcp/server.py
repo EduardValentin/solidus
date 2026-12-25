@@ -13,6 +13,7 @@ from solidus.interfaces.mcp import (
     explanation_tools,
     figure_tools,
     panel_tools,
+    projection_tools,
     research_tools,
 )
 
@@ -33,6 +34,7 @@ def build_server(operations: Operations) -> MCPServer:
     explanation_tools.register(server, operations.explanations)
     panel_tools.register(server, operations.panels)
     research_tools.register(server, operations.research)
+    projection_tools.register(server, operations.projections)
     return server
 
 

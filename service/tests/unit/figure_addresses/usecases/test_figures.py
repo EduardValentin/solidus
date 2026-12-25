@@ -247,6 +247,23 @@ def service_over(storage) -> FigureService:
     return FigureService(storage, store_figure_sources)
 
 
+def test_a_series_is_read_by_its_address(storage):
+    store_values(storage, line_item("revenue", 2025, ValueWithStatus(900.0)))
+
+    found = service_over(storage).series(mini_address("line_item", "revenue"))
+
+    assert [(point.fiscal_year, point.value) for point in found.points] == [(2025, 900.0)]
+
+
+@pytest.mark.parametrize("address", [
+    FigureAddress("ZZZZ", "line_item", "revenue", "FY"),
+    FigureAddress("MINI", "kpi", "revenue", "FY"),
+    FigureAddress("MINI", "line_item", "revenu", "FY"),
+], ids=["company", "source", "name"])
+def test_a_series_that_does_not_exist_is_none(storage, address):
+    assert service_over(storage).series(address) is None
+
+
 STORED_SERIES = {
     "line_item": (
         lambda storage: store_values(storage, line_item("revenue", 2025, ValueWithStatus(900.0)),

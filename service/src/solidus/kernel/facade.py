@@ -78,6 +78,7 @@ from solidus.kernel.records import (
     TextFigure,
 )
 from solidus.kernel.run_caller import calling_run, RunCaller
+from solidus.kernel.stored_projections import StoredProjection
 from solidus.kernel.table_names import PROJECTION_CASE_TABLE, QUARTER_TABLE, TABLE_NAMES
 from solidus.kernel.tickers import InvalidTicker, ticker_symbol
 from solidus.kernel.year_range import YearRange
@@ -172,6 +173,7 @@ __all__ = [
     "SegmentFigure",
     "Split",
     "StatementRef",
+    "StoredProjection",
     "TABLE_NAMES",
     "TextFigure",
     "TreeProjection",

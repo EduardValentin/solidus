@@ -34,7 +34,8 @@ from solidus.explanations.ports.facade import DEFAULT_ENTRIES
 from solidus.figure_addresses.ports.facade import UnknownFigure
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
 from solidus.research_items.ports.facade import ItemRefused
-from solidus.kernel.facade import BreakdownFigure, Company, LineItemValue
+from solidus.kernel.facade import BreakdownFigure, Company, LineItemValue, ProjectionRefused
+from solidus.projections.ports.facade import NoProjection
 
 DOCUMENT = "MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
@@ -80,6 +81,10 @@ ROUTES = {
     ("post", "/api/companies/{ticker}/judgments/confirm"),
     ("get", "/api/companies/{ticker}/research"),
     ("get", "/api/companies/{ticker}/research/item"),
+    ("put", "/api/companies/{ticker}/projection"),
+    ("put", "/api/companies/{ticker}/projection/cases/{case}/values"),
+    ("post", "/api/companies/{ticker}/projection/settle"),
+    ("get", "/api/companies/{ticker}/projection"),
 }
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
@@ -364,7 +369,7 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
                 for operation in operations.values() if "requestBody" in operation]
     schemas = [request["content"]["application/json"]["schema"] for request in requests]
     bodies = [schema["$ref"].rsplit("/", 1)[1] for schema in schemas if "$ref" in schema]
-    assert len(bodies) == 12
+    assert len(bodies) == 14
     plain_objects = [schema for schema in schemas if "$ref" not in schema]
     assert len(plain_objects) == 2 and all(schema["description"].strip() for schema in plain_objects)
     for body in bodies:
@@ -571,6 +576,8 @@ STUB_RESOLVE = {"company": "MINI", "source": "breakdown", "name": "segments/Euro
 STUB_SECTION = {"key": "business", "body": "Sells shoes."}
 STUB_JUDGMENT = {"target": "panel:7", "level": "fine", "text": "Steady.",
                  "sources": [{"kind": "table", "ref": "balance_sheet", "note": ""}]}
+STUB_NODES = [{"name": "revenue", "label": "Revenue", "unit": "USD"}]
+STUB_ENTRIES = [{"node": "revenue", "fiscal_year": 2027, "value": 1.0}]
 STUB_ROUTES = [
     ("post", f"{COMPANY}/collect", {}, "collect_company", STUB_COMPANY),
     ("post", f"{COMPANY}/documents/collect", {}, "collect_documents", STUB_COMPANY),
@@ -634,6 +641,12 @@ STUB_ROUTES = [
      {"company": "MINI", "include_text": True, "limit": 3, "offset": 2}),
     ("get", f"{COMPANY}/research/item", {"params": {"item": "section:business"}}, "read_research_item",
      {"company": "MINI", "item": "section:business"}),
+    ("put", f"{COMPANY}/projection", {"json": {"nodes": STUB_NODES}}, "save_projection_tree",
+     {"company": "MINI", "nodes": STUB_NODES, "base_fiscal_year": None, "values": None}),
+    ("put", f"{COMPANY}/projection/cases/base/values", {"json": {"values": STUB_ENTRIES}}, "set_projection_values",
+     {"company": "MINI", "case": "base", "values": STUB_ENTRIES}),
+    ("post", f"{COMPANY}/projection/settle", {}, "settle_projection", {"company": "MINI"}),
+    ("get", f"{COMPANY}/projection", {}, "read_projection", {"company": "MINI"}),
 ]
 @pytest.fixture
 def operations():
@@ -643,7 +656,8 @@ def operations():
 @pytest.fixture
 def stub_client(operations):
     return TestClient(build_app(operations_with(collection=operations, companies=operations, figures=operations,
-                                                explanations=operations, research=operations),
+                                                explanations=operations, research=operations,
+                                                projections=operations),
                                 allowed_hosts=TEST_HOSTS))
 
 
@@ -675,6 +689,8 @@ def test_the_answer_of_an_operation_is_the_response_body(stub_client):
     (ItemRefused(["a is wrong", "b is wrong"]), 422,
      {"error": "a is wrong; b is wrong", "reasons": ["a is wrong", "b is wrong"]}),
     (RuntimeError("disk on fire"), 500, {"error": "internal error: RuntimeError: disk on fire"}),
+    (NoProjection("MINI has no projection"), 404, {"error": "MINI has no projection"}),
+    (ProjectionRefused(["one", "two"]), 422, {"error": "one; two", "reasons": ["one", "two"]}),
 ])
 @pytest.mark.parametrize("method, path, options, operation, arguments", STUB_ROUTES)
 def test_every_error_class_has_its_response(
@@ -682,6 +698,15 @@ def test_every_error_class_has_its_response(
     operations.failure = error
     response = getattr(stub_client, method)(path, **options)
     assert (response.status_code, response.json()) == (status, body)
+
+
+def test_a_refused_projection_answers_422_with_every_reason(stub_client, operations):
+    operations.failure = ProjectionRefused(["no price", "no revenue"])
+
+    response = stub_client.get(f"{COMPANY}/projection")
+
+    assert (response.status_code, response.json()) == (
+        422, {"error": "no price; no revenue", "reasons": ["no price", "no revenue"]})
 
 
 def test_two_calls_run_side_by_side(stub_client, operations):

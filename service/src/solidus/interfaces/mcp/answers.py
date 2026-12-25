@@ -7,6 +7,8 @@ from solidus.companies.ports.facade import LoadRefused, NotFound
 from solidus.figure_addresses.ports.facade import UnknownFigure
 from solidus.panels.ports.facade import PanelNotFound, PanelRefused
 from solidus.research_items.ports.facade import ItemRefused
+from solidus.kernel.facade import ProjectionRefused
+from solidus.projections.ports.facade import NoProjection
 
 logger = logging.getLogger(__name__)
 
@@ -16,9 +18,10 @@ Result = dict[str, Any]
 def answer(tool: str, call: Callable[[], Result]) -> Result:
     try:
         return call()
-    except (ItemRefused, PanelRefused) as error:
+    except (ItemRefused, PanelRefused, ProjectionRefused) as error:
         return {"error": str(error), "reasons": list(error.reasons)}
-    except (ValueError, DatabaseBusy, SecUnavailable, NotFound, LoadRefused, UnknownFigure, PanelNotFound) as error:
+    except (ValueError, DatabaseBusy, SecUnavailable, NotFound, LoadRefused, UnknownFigure, PanelNotFound,
+            NoProjection) as error:
         return {"error": str(error)}
     except Exception as error:
         logger.exception("the %s tool failed", tool)

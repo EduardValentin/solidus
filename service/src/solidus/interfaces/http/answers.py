@@ -9,6 +9,8 @@ from solidus.companies.ports.facade import LoadRefused, NotFound
 from solidus.figure_addresses.ports.facade import UnknownFigure
 from solidus.panels.ports.facade import PanelNotFound, PanelRefused
 from solidus.research_items.ports.facade import ItemRefused
+from solidus.kernel.facade import ProjectionRefused
+from solidus.projections.ports.facade import NoProjection
 
 logger = logging.getLogger(__name__)
 
@@ -22,9 +24,9 @@ def described(description: str) -> dict[str, str]:
 def answer(operation: str, call: Callable[[], Result | list[Result]]) -> Result | list[Result] | JSONResponse:
     try:
         return call()
-    except (UnknownTable, NotFound, UnknownFigure, PanelNotFound) as error:
+    except (UnknownTable, NotFound, UnknownFigure, PanelNotFound, NoProjection) as error:
         return JSONResponse({"error": str(error)}, status_code=404)
-    except (ItemRefused, PanelRefused) as error:
+    except (ItemRefused, PanelRefused, ProjectionRefused) as error:
         return JSONResponse({"error": str(error), "reasons": list(error.reasons)}, status_code=422)
     except LoadRefused as error:
         return JSONResponse({"error": str(error)}, status_code=422)

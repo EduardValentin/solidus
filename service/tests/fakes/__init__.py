@@ -4,6 +4,7 @@ from fakes.job_queue import InMemoryJobQueue
 from fakes.operations import RecordingOperations, operations_with
 from fakes.panel_service import seeded_panels
 from fakes.panel_store import InMemoryPanelStore
+from fakes.projection_store import InMemoryProjectionStore
 from fakes.research_store import InMemoryResearchStore
 from fakes.sources import (
     FakePriceSource,
@@ -18,6 +19,7 @@ __all__ = [
     "FakeWebSource",
     "InMemoryJobQueue",
     "InMemoryPanelStore",
+    "InMemoryProjectionStore",
     "InMemoryResearchStore",
     "InMemoryStorage",
     "InMemoryStore",

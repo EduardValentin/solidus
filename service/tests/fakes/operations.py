@@ -4,6 +4,12 @@ from dataclasses import dataclass
 from fakes.explanation_service import explained_figure, explanation_list
 
 LISTS = {"read_statement_as_filed", "list_companies", "search_companies", "list_figures"}
+PROJECTIONS = {"save_projection_tree", "set_projection_values", "settle_projection", "read_projection"}
+PROJECTION_ANSWER = {
+    "company": "MINI", "base_fiscal_year": 2026, "fiscal_years": [2027, 2028, 2029, 2030, 2031], "state": "proposed",
+    "settled_at": None, "changed_at": "2026-12-21T08:00:00+00:00", "price": None, "price_as_of": None, "nodes": [],
+    "derived": [], "base_year": {}, "cases": [], "warnings": [],
+}
 
 SAVED_ITEM = {"item": "section:business", "title": "Business", "status": "passed", "findings": [], "words": 1,
               "word_limit": 300, "period_end": "2025-12-28", "annual_fiscal_year": 2025}
@@ -32,6 +38,8 @@ class RecordingOperations:
             raise self.failure
         if operation in RESEARCH_ANSWERS:
             return RESEARCH_ANSWERS[operation]
+        if operation in PROJECTIONS:
+            return PROJECTION_ANSWER
         return [{"row": operation}] if operation in LISTS else {"operation": operation}
 
     def collect_company(self, *, ticker):
@@ -152,6 +160,19 @@ class RecordingOperations:
     def read_research_item(self, *, company, item):
         return self._call("read_research_item", company=company, item=item)
 
+    def save_projection_tree(self, *, company, nodes, base_fiscal_year, values):
+        return self._call("save_projection_tree", company=company, nodes=nodes, base_fiscal_year=base_fiscal_year,
+                          values=values)
+
+    def set_projection_values(self, *, company, case, values):
+        return self._call("set_projection_values", company=company, case=case, values=values)
+
+    def settle_projection(self, *, company):
+        return self._call("settle_projection", company=company)
+
+    def read_projection(self, *, company):
+        return self._call("read_projection", company=company)
+
 
 @dataclass(frozen=True)
 class FakeOperations:
@@ -161,9 +182,11 @@ class FakeOperations:
     explanations: RecordingOperations
     panels: RecordingOperations
     research: RecordingOperations
+    projections: RecordingOperations
 
 
 def operations_with(**areas) -> FakeOperations:
     return FakeOperations(**{"collection": RecordingOperations(), "companies": RecordingOperations(),
                              "figures": RecordingOperations(), "explanations": RecordingOperations(),
-                             "panels": RecordingOperations(), "research": RecordingOperations(), **areas})
+                             "panels": RecordingOperations(), "research": RecordingOperations(),
+                             "projections": RecordingOperations(), **areas})

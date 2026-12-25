@@ -16,6 +16,7 @@ from solidus.figures.breakdowns import (
     BREAKDOWN_LINE_ITEMS,
     member_labels,
 )
+from solidus.figures.case_order import case_order_warnings
 from solidus.figures.checks import (
     apply_check_failures,
     BalanceYear,
@@ -77,6 +78,7 @@ __all__ = [
     "BREAKDOWN_LINE_ITEMS",
     "build_filed_statements",
     "calculation_ancestors",
+    "case_order_warnings",
     "compute_metrics",
     "concept_off_statement",
     "conflicting_claims",
