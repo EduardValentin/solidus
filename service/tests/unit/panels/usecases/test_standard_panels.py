@@ -1,8 +1,6 @@
 import pytest
 
 from fakes import InMemoryPanelStore
-from solidus.panels.usecases.grid import settled
-from solidus.panels.usecases.panel_rules import PANEL_RULES
 from solidus.panels.usecases.standard_panels import seed_standard_panels, STANDARD_PANELS
 from solidus.panels.usecases.validation import described_template_panel
 
@@ -32,14 +30,14 @@ def test_a_removed_standard_panel_does_not_come_back():
 
 @pytest.mark.parametrize("payload", STANDARD_PANELS, ids=lambda payload: payload["key"])
 def test_every_standard_panel_validates(payload):
-    panel = described_template_panel(payload)
-
-    size = (panel.position.w, panel.position.h)
-    default = PANEL_RULES[panel.type].default
-    assert size == ((12, 4) if panel.key == "per_share" else (default.w, default.h))
+    assert described_template_panel(payload).key == payload["key"]
 
 
-def test_no_two_standard_panels_overlap():
-    positions = [described_template_panel(payload).position for payload in STANDARD_PANELS]
+def test_the_places_are_the_order_of_the_list():
+    store = InMemoryPanelStore()
+    seed_standard_panels(store)
 
-    assert settled(positions) == positions
+    stored = store.panels_of_template(store.default_template().id)
+
+    assert [(each.key, each.place) for each in stored] == [(key, place) for place, key in enumerate(KEYS, 1)]
+    assert {each.key: each.level for each in stored} == dict.fromkeys(KEYS, "trend") | {"tile_revenue": "glance"}

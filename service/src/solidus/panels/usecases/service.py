@@ -1,15 +1,14 @@
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import closing, contextmanager
-from dataclasses import asdict, replace
+from dataclasses import asdict
 
 from solidus.collection.ports.facade import Storage, StoreReader
 from solidus.figure_addresses.ports.facade import FigureSource, UnknownFigure
 from solidus.kernel.facade import ticker_symbol
-from solidus.panels.ports.facade import GridPosition, PanelDescription, PanelNotFound, PanelStore, StoredPanel
-from solidus.panels.usecases.grid import below, GRID_COLUMNS
+from solidus.panels.ports.facade import PanelNotFound, PanelStore, StoredPanel
 from solidus.panels.usecases.layouts import COMPANY, laid_out, panel_answer, TEMPLATE
 from solidus.panels.usecases.panel_data import panel_data, TableData
-from solidus.panels.usecases.panel_rules import PANEL_RULES
+from solidus.panels.usecases.panel_rules import GRID_COLUMNS, with_default_level
 from solidus.panels.usecases.validation import described_company_panel, described_template_panel
 
 MOST_PANELS = 200
@@ -31,7 +30,7 @@ class PanelService:
         return {
             "company": ticker,
             "template": asdict(page.template),
-            "grid": {"columns": GRID_COLUMNS, "limits": _size_limits()},
+            "grid": {"columns": GRID_COLUMNS},
             "panels": list(shown),
             "hidden": list(page.hidden),
             "more": max(len(page.panels) - start - len(shown), 0),
@@ -48,10 +47,8 @@ class PanelService:
     def save_panel(self, *, ticker: str, panel: dict) -> dict:
         with self._reading(ticker) as (company, reader):
             described = described_company_panel(panel, company, self._sources_of(reader))
-        existing = next((each for each in self._panels.panels_of_company(company) if each.key == described.key), None)
-        if described.position is None:
-            position = existing.position if existing else self._below_the_page(company, described)
-            described = replace(described, position=position)
+        if described.key not in {each.key for each in self._panels.panels_of_company(company)}:
+            described = with_default_level(described)
         return _written(self._panels.save_company_panel(company, described))
 
     def replace_panel(self, *, ticker: str, panel_id: int, panel: dict) -> dict:
@@ -62,8 +59,6 @@ class PanelService:
                 described = described_template_panel(payload)
             else:
                 described = described_company_panel(payload, company, self._sources_of(reader))
-        if described.position is None:
-            described = replace(described, position=stored.position)
         return _written(self._panels.replace_panel(panel_id, described))
 
     def remove_panel(self, *, ticker: str, panel_id: int) -> dict:
@@ -93,19 +88,7 @@ class PanelService:
             raise PanelNotFound(f"panel {panel_id} is not on {company}'s page")
         return stored
 
-    def _below_the_page(self, company: str, panel: PanelDescription) -> GridPosition:
-        size = PANEL_RULES[panel.type].default
-        positions = [GridPosition(**each["position"]) for each in laid_out(self._panels, company).panels]
-        return below(positions, size.w, size.h)
-
 
 def _written(stored: StoredPanel) -> dict:
     origin = TEMPLATE if stored.company is None else COMPANY
-    return panel_answer(stored, origin=origin, position=stored.position, title=stored.description["title"])
-
-
-def _size_limits() -> dict:
-    return {
-        panel_type: {"smallest": asdict(rule.smallest), "largest": asdict(rule.largest)}
-        for panel_type, rule in PANEL_RULES.items()
-    }
+    return panel_answer(stored, origin=origin, level=stored.level, title=stored.description["title"])

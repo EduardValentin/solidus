@@ -84,7 +84,7 @@ def test_the_declared_answers_keep_every_field_the_service_returns():
 
 def test_a_broken_panel_is_answered_as_it_is_stored():
     store, service = seeded_panels("ALFA")
-    store.put(StoredPanel(99, None, "ALFA", "old", store.panels_of_template(1)[0].position,
+    store.put(StoredPanel(99, None, "ALFA", "old", 1, "all_data",
                           {"type": "pie", "title": "Old", "series": "gone", "colour": "red"}))
     client = client_of(service)
 

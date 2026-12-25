@@ -419,8 +419,8 @@ REMOVE_PANEL = (
     "removed true, also when it was already gone.")
 PANEL = (
     "The panel: key, type (line, bar, bar_line, table, figure, assumption_actual or built_table), title, optional "
-    "position (x, y, w, h), and series, each with a key and a figure (source, name) or a formula with inputs, label "
-    "and unit. A built_table takes table and argument instead of series."
+    "level (glance, trend or all_data), and series, each with a key and a figure (source, name) or a formula with "
+    "inputs, label and unit. A built_table takes table and argument instead of series."
 )
 PANEL_ID = "The panel's id, as company_layout gives it."
 PANEL_PERIOD_TYPE = "FY for fiscal years, Q for quarters or TTM. A series that pins its own period type ignores it."

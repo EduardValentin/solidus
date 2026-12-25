@@ -1,8 +1,14 @@
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
+from typing import get_args
 
 from solidus.kernel.facade import TABLE_NAMES
+from solidus.panels.ports.facade import Level, PanelDescription
+
+GRID_COLUMNS = 12
+LEVELS = get_args(Level)
+LEVEL_REASON = f"level must be one of {', '.join(LEVELS)}"
 
 ASSUMPTION_ACTUAL = "assumption_actual"
 BAR = "bar"
@@ -25,31 +31,27 @@ PANEL_TABLES = tuple(name for name in TABLE_NAMES if not name.startswith("projec
 
 
 @dataclass(frozen=True)
-class Size:
-    w: int
-    h: int
-
-
-@dataclass(frozen=True)
 class PanelRule:
     least_series: int
     most_series: int
-    default: Size
-    smallest: Size
-    largest: Size
+    default_level: Level = "trend"
     most_units: int | None = None
     units_drawn: str = ""
 
 
 PANEL_RULES: Mapping[str, PanelRule] = MappingProxyType({
-    "line": PanelRule(1, 8, Size(6, 4), Size(3, 3), Size(12, 8), 2, "at most two units"),
-    BAR: PanelRule(1, 8, Size(6, 4), Size(3, 3), Size(12, 8), 1, "one unit"),
-    BAR_LINE: PanelRule(2, 8, Size(6, 4), Size(3, 3), Size(12, 8), 1, "one unit per axis"),
-    "table": PanelRule(1, 20, Size(12, 6), Size(4, 3), Size(12, 12)),
-    "figure": PanelRule(1, 1, Size(3, 2), Size(2, 2), Size(6, 4)),
-    ASSUMPTION_ACTUAL: PanelRule(2, 2, Size(6, 4), Size(3, 3), Size(12, 8), 1, "one unit"),
-    BUILT_TABLE: PanelRule(0, 0, Size(12, 8), Size(6, 4), Size(12, 16)),
+    "line": PanelRule(1, 8, most_units=2, units_drawn="at most two units"),
+    BAR: PanelRule(1, 8, most_units=1, units_drawn="one unit"),
+    BAR_LINE: PanelRule(2, 8, most_units=1, units_drawn="one unit per axis"),
+    "table": PanelRule(1, 20),
+    "figure": PanelRule(1, 1, default_level="glance"),
+    ASSUMPTION_ACTUAL: PanelRule(2, 2, most_units=1, units_drawn="one unit"),
+    BUILT_TABLE: PanelRule(0, 0),
 })
+
+
+def with_default_level(panel: PanelDescription) -> PanelDescription:
+    return replace(panel, level=panel.level or PANEL_RULES[panel.type].default_level)
 
 
 def unit_after(transform: str | None, unit: str | None) -> str | None:

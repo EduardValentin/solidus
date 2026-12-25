@@ -16,7 +16,7 @@ from solidus.kernel.facade import (
     MetricValue,
     TextFigure,
 )
-from solidus.panels.ports.facade import FigureName, GridPosition, PanelRefused, SeriesSpec, StoredPanel
+from solidus.panels.ports.facade import FigureName, PanelRefused, SeriesSpec, StoredPanel
 from solidus.panels.usecases.panel_data import panel_data
 from solidus.panels.usecases.panel_rules import PANEL_TABLES
 from solidus.panels.usecases.validation import (
@@ -80,12 +80,12 @@ def test_a_valid_panel_is_described():
         "bar_line",
         series(axis="bar", period_type="Q"),
         formula("revenue / prior(revenue)", "revenue", axis="line"),
-        position={"x": 0, "y": 2, "w": 6, "h": 4},
+        level="all_data",
     )
 
     described = described_company_panel(payload, "MINI", mini_sources())
 
-    assert described.position == GridPosition(0, 2, 6, 4)
+    assert described.level == "all_data"
     assert described.series == (
         SeriesSpec("revenue", figure=FigureName("line_item", "revenue"), axis="bar", period_type="Q"),
         SeriesSpec("computed", label="Computed", formula="revenue / prior(revenue)", unit="percent", axis="line",
@@ -95,7 +95,7 @@ def test_a_valid_panel_is_described():
 
 def test_a_returned_description_can_be_sent_back():
     returned = panel("line", series(label=None, inputs={}), id=4, origin="company", hidden=False, broken=None,
-                     table=None, argument=None, stacked=False, position=None)
+                     table=None, argument=None, stacked=False, level=None)
 
     assert described_company_panel(returned, "MINI", mini_sources()) == described_company_panel(
         panel("line", series()), "MINI", mini_sources())
@@ -203,11 +203,11 @@ def test_a_refusal_lists_every_reason_at_once():
         formula("revenue / assets", "revenue", unit="euros"),
         series(unit="USD", colour="red"),
         series(key="revenue"),
-        key="My Panel", title="", colour="red", position={"x": 8, "y": 0, "w": 6, "h": 4},
+        key="My Panel", title="", colour="red", level="huge",
     )
 
     assert reasons_against(payload) == (
-        "colour is not a field of a panel; use one of key, type, title, position, series, stacked, table, argument",
+        "colour is not a field of a panel; use one of key, type, title, level, series, stacked, table, argument",
         "the key My Panel must be lower-case letters, digits and underscores, starting with a letter, "
         "such as revenue_growth",
         "the title must have 1 to 80 characters",
@@ -221,7 +221,7 @@ def test_a_refusal_lists_every_reason_at_once():
         "transform, period_type, axis, role",
         "series revenue: a figure has its own unit; leave unit out",
         "the series key revenue is used more than once; give each series its own key",
-        "the position needs whole numbers with x and y of 0 or more, w and h of 1 or more, and x + w of at most 12",
+        "level must be one of glance, trend, all_data",
         "series revenu: MINI has no line_item figure named revenu",
     )
 
@@ -295,14 +295,12 @@ SHAPELESS = {
     "series is text": (panel("line", series="revenue"), 1),
     "a series is text": (panel("line", "revenue"), 1),
     "values of the wrong kind": (
-        {"key": 1, "type": ["line"], "title": 5, "stacked": "yes", "position": "top", "table": {}, "argument": [],
+        {"key": 1, "type": ["line"], "title": 5, "stacked": "yes", "level": ["trend"], "table": {}, "argument": [],
          "series": [{"key": {}, "label": 3, "figure": "revenue", "transform": [], "period_type": {}, "axis": [],
                      "role": {}, "unit": []},
                     {"key": "b", "formula": 4, "inputs": "revenue"},
                     {"key": "c", "figure": {"source": [], "name": "revenue"}},
                     {"key": "d", "figure": {"source": "metric", "name": 4}}]}, 10),
-    "a position in fractions": (panel("line", series(), position={"x": 0.5, "y": 0, "w": True, "h": 4}), 1),
-    "a position without a height": (panel("line", series(), position={"x": 0, "y": 0, "w": 4}), 1),
     "an argument that is no text": (panel("built_table", table="quarter_results", argument=5), 1),
     "a table that is no text": (panel("built_table", table=["returns"]), 1),
 }
@@ -314,11 +312,11 @@ def test_a_payload_of_any_shape_is_refused_with_reasons(case):
     assert len(reasons_against(payload)) >= least
 
 
-@pytest.mark.parametrize("row", [{"y": 10_001, "h": 4}, {"y": 0, "h": 3_000_000_000}])
-def test_a_position_too_far_down_to_store_is_refused(row):
-    payload = panel("line", series(), position={"x": 0, "w": 6, **row})
+def test_a_position_is_refused():
+    payload = panel("line", series(), position={"x": 0, "y": 0, "w": 6, "h": 4})
 
-    assert reasons_against(payload) == ("the position needs y and h of at most 10000",)
+    assert reasons_against(payload) == (
+        "position is not a field of a panel; use one of key, type, title, level, series, stacked, table, argument",)
 
 
 @pytest.mark.parametrize("payload", [
@@ -332,17 +330,17 @@ def test_text_that_cannot_be_stored_is_refused(payload):
 
 
 def test_a_stored_panel_is_described_without_reading_a_figure():
-    stored = StoredPanel(7, None, "MINI", "gone", GridPosition(0, 0, 6, 4),
+    stored = StoredPanel(7, None, "MINI", "gone", 1, "glance",
                          {"type": "line", "title": "Gone", "series": [series("removed_metric", "metric")]})
 
     described = described_stored_panel(stored)
 
-    assert (described.key, described.position) == ("gone", GridPosition(0, 0, 6, 4))
+    assert (described.key, described.level) == ("gone", "glance")
     assert described_panel(panel("line", series("removed_metric", "metric"))).series == described.series
 
 
 def test_a_stored_panel_that_no_longer_validates_is_refused():
-    stored = StoredPanel(7, None, "MINI", "old", GridPosition(0, 0, 6, 4), {"type": "pie", "title": "Old", "series": []})
+    stored = StoredPanel(7, None, "MINI", "old", 1, "trend", {"type": "pie", "title": "Old", "series": []})
 
     with pytest.raises(PanelRefused, match="^pie is not a panel type; use one of "):
         described_stored_panel(stored)
@@ -389,8 +387,8 @@ def store(storage: InMemoryStorage, *values: Sequence[LineItemValue], metrics: S
 
 def data_of(storage: InMemoryStorage, payload: dict, *, period_type: str = "FY", limit: int = 40,
             table_data: Callable[[str, str], dict] = no_table, title: str | None = None) -> dict:
-    described = {name: value for name, value in payload.items() if name not in ("key", "position")}
-    stored = StoredPanel(7, 1, None, payload["key"], GridPosition(0, 0, 6, 4), described)
+    described = {name: value for name, value in payload.items() if name not in ("key", "level")}
+    stored = StoredPanel(7, 1, None, payload["key"], 1, "trend", described)
     with closing(storage.open_read_only()) as reader, reader.transaction():
         return panel_data(stored, company="MINI", reader=reader, sources=store_figure_sources(reader),
                           table_data=table_data, period_type=period_type, limit=limit, title=title)

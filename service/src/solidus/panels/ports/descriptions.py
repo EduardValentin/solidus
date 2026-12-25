@@ -1,5 +1,8 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
+from typing import Literal
+
+Level = Literal["glance", "trend", "all_data"]
 
 
 class PanelRefused(ValueError):
@@ -10,14 +13,6 @@ class PanelRefused(ValueError):
 
 class PanelNotFound(LookupError):
     pass
-
-
-@dataclass(frozen=True)
-class GridPosition:
-    x: int
-    y: int
-    w: int
-    h: int
 
 
 @dataclass(frozen=True)
@@ -45,7 +40,7 @@ class PanelDescription:
     key: str
     type: str
     title: str
-    position: GridPosition | None = None
+    level: Level | None = None
     series: tuple[SeriesSpec, ...] = ()
     stacked: bool = False
     table: str | None = None

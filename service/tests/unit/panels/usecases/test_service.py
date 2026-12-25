@@ -56,8 +56,7 @@ def test_a_layout_names_its_template_and_grid(store, service):
 
     assert answer["company"] == "ALFA"
     assert answer["template"] == {"id": store.default_template().id, "name": "Standard", "is_default": True}
-    assert answer["grid"]["columns"] == 12
-    assert answer["grid"]["limits"]["figure"] == {"smallest": {"w": 2, "h": 2}, "largest": {"w": 6, "h": 4}}
+    assert answer["grid"] == {"columns": 12}
     assert [each["key"] for each in answer["panels"]] == ["revenue_and_margins", "returns"]
     assert (answer["more"], answer["hidden"]) == (3, [])
 
@@ -80,20 +79,25 @@ def test_saving_a_panel_twice_leaves_one(service):
     assert len(page(service)["panels"]) == 1
 
 
-def test_a_new_panel_with_no_position_goes_below_the_page(store, service):
+@pytest.mark.parametrize("panel_type, level", [("line", "trend"), ("figure", "glance")])
+def test_a_new_panel_stands_last_at_its_types_default_level(store, service, panel_type, level):
     seed_standard_panels(store)
+    service.save_panel(ticker="ALFA", panel=payload(key="earlier"))
 
-    saved = service.save_panel(ticker="ALFA", panel=payload())
+    saved = service.save_panel(ticker="ALFA", panel=payload(type=panel_type))
 
-    assert saved["position"] == {"x": 0, "y": 22, "w": 6, "h": 4}
+    assert saved["level"] == level
+    assert page(service)["panels"][-1] == saved
 
 
-def test_saving_over_a_key_with_no_position_keeps_the_position(service):
-    service.save_panel(ticker="ALFA", panel=payload(position={"x": 3, "y": 2, "w": 4, "h": 3}))
+def test_saving_over_a_key_with_no_level_keeps_the_place_and_the_level(service):
+    service.save_panel(ticker="ALFA", panel=payload(level="all_data"))
+    service.save_panel(ticker="ALFA", panel=payload(key="later"))
 
     saved = service.save_panel(ticker="ALFA", panel=payload(title="Turnover"))
 
-    assert (saved["title"], saved["position"]) == ("Turnover", {"x": 3, "y": 2, "w": 4, "h": 3})
+    assert (saved["title"], saved["level"]) == ("Turnover", "all_data")
+    assert [each["key"] for each in page(service)["panels"]] == ["sales", "later"]
 
 
 def test_a_refused_panel_is_not_saved(service):
@@ -103,8 +107,8 @@ def test_a_refused_panel_is_not_saved(service):
     assert page(service)["panels"] == []
 
 
-def test_replacing_keeps_the_owner_the_key_and_the_position(service):
-    saved = service.save_panel(ticker="ALFA", panel=payload())
+def test_replacing_keeps_the_owner_the_key_and_the_level(service):
+    saved = service.save_panel(ticker="ALFA", panel=payload(level="glance"))
 
     replaced = service.replace_panel(ticker="ALFA", panel_id=saved["id"],
                                      panel=payload(key="other", title="Turnover"))
@@ -144,7 +148,7 @@ def test_removing_twice_answers_the_same(service):
 def test_a_panel_on_another_page_is_refused(store, service):
     other = store.add_template("Other")
     elsewhere = store.save_template_panel(other.id, described_template_panel(
-        payload(key="elsewhere", position={"x": 0, "y": 0, "w": 6, "h": 4})))
+        payload(key="elsewhere", level="trend")), 1)
     theirs = service.save_panel(ticker="BRAV", panel=payload(key="theirs"))
 
     for panel_id in (elsewhere.id, theirs["id"]):
@@ -169,7 +173,7 @@ def test_a_missing_panel_is_not_found(service):
 def test_data_carries_the_title_a_company_gave_a_panel(store, service):
     seed_standard_panels(store)
     panel_id = standard_panel(store, "tile_revenue")
-    store.override(PanelOverride("ALFA", panel_id, None, "Sales", False))
+    store.save_override(PanelOverride("ALFA", panel_id, None, None, "Sales", False))
 
     answer = service.panel_data(ticker="alfa", panel_id=panel_id, period_type="FY", limit=5)
 

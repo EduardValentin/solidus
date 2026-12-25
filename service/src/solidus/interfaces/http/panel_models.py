@@ -2,12 +2,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
-
-class Position(BaseModel):
-    x: int
-    y: int
-    w: int
-    h: int
+from solidus.panels.ports.facade import Level
 
 
 class FigureRef(BaseModel):
@@ -33,7 +28,7 @@ class PanelAnswer(BaseModel):
     key: str
     type: str
     title: str
-    position: Position
+    level: Level
     series: list[SeriesDescription]
     stacked: bool
     table: str | None
@@ -52,7 +47,7 @@ class BrokenPanelAnswer(BaseModel):
     key: str
     type: Any
     title: Any
-    position: Position
+    level: Level
     series: Any
     origin: str
     hidden: bool
@@ -65,19 +60,8 @@ class Template(BaseModel):
     is_default: bool
 
 
-class Size(BaseModel):
-    w: int
-    h: int
-
-
-class SizeLimits(BaseModel):
-    smallest: Size
-    largest: Size
-
-
 class Grid(BaseModel):
     columns: int
-    limits: dict[str, SizeLimits]
 
 
 class HiddenPanel(BaseModel):
