@@ -13,9 +13,9 @@ export function HiddenPanels({ panels, onRestore }: Props) {
         Hidden panels
       </h2>
       {panels.length === 0 && <Notice>No panel is hidden.</Notice>}
-      <ul>
+      <ul className="flex flex-col gap-8">
         {panels.map((panel) => (
-          <li key={panel.id} className="flex flex-wrap items-center justify-between gap-10 border-t border-border py-10">
+          <li key={panel.id} className="flex items-center justify-between gap-8 rounded-control border border-border px-6 py-5 text-size-control max-tablet:text-size-note">
             <span className="min-w-0">{panel.title}</span>
             <Button data-control="restore" onClick={() => onRestore(panel.id)}>
               Restore <VisuallyHidden>{panel.title}</VisuallyHidden>

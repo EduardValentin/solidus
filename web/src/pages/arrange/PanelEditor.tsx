@@ -29,7 +29,7 @@ export function PanelEditor({ panel, onRename, onLevel, onHide, onDelete }: Prop
   }
 
   return (
-    <section aria-labelledby="picked" className={boxStyle}>
+    <section aria-labelledby="picked" className={`mt-20 ${boxStyle}`}>
       <h2 id="picked" className="mt-0 mb-14">
         Picked up · {panel.title}
       </h2>
@@ -51,7 +51,9 @@ export function PanelEditor({ panel, onRename, onLevel, onHide, onDelete }: Prop
       {panel.own && (
         <Dialog open={asking} title={`Delete ${panel.title}?`} onClose={() => setAsking(false)}>
           <p className="mb-14">This panel belongs to this company alone. It is deleted when you press Done.</p>
-          <Button onClick={onDelete}>Delete the panel</Button>
+          <Button className="mr-9" onClick={onDelete}>
+            Delete the panel
+          </Button>
         </Dialog>
       )}
     </section>
