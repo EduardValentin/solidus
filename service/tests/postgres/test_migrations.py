@@ -16,6 +16,7 @@ TABLES = {"company", "peer_link", "filing", "fact", "filed_row", "calculation_pa
           "projection_year", "job", "layout_template", "panel", "company_layout", "panel_override", "seeded_panel",
           "schema_migrations"}
 VIEWS = {"income_statement", "balance_sheet", "cash_flow", "quarters"}
+STANDARD_KEYS = {"tile_revenue", "revenue_and_margins", "returns", "cash_spent", "per_share", "income_statement"}
 
 
 @pytest.fixture
@@ -81,13 +82,22 @@ def test_a_company_has_the_platform_columns_and_no_role(connection):
                                            "loaded_at", "refreshed_at", "sic"]
 
 
+def standard_panels(connection):
+    return connection.execute("SELECT panel.id, panel.key FROM panel JOIN layout_template "
+                              "ON layout_template.id = panel.template_id "
+                              "WHERE layout_template.name = 'Standard' ORDER BY panel.id").fetchall()
+
+
 def test_the_migrate_mode_applies_what_is_pending_and_says_so(empty_database, database_url, monkeypatch, capsys):
     monkeypatch.setenv("RESEARCH_DATABASE_URL", database_url)
     assert main(["migrate"]) == 0
     assert capsys.readouterr().out.splitlines() == [
         "applied 0001_initial.sql", "applied 0002_jobs_and_known_companies.sql", "applied 0003_panels.sql"]
+    seeded = standard_panels(empty_database)
+    assert {key for _, key in seeded} == STANDARD_KEYS
     assert main(["migrate"]) == 0
     assert capsys.readouterr().out.splitlines() == ["nothing to apply"]
+    assert standard_panels(empty_database) == seeded
 
 
 def test_the_second_migration_applies_to_a_database_at_the_first(empty_database):
