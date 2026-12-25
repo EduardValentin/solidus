@@ -1,4 +1,4 @@
-import type { CaseName, Projection, ProjectionCase } from '../../api/projections.ts'
+import type { CaseName, Projection, ProjectionCase, ProjectionTracking } from '../../api/projections.ts'
 
 const YEARS = [2027, 2028, 2029, 2030, 2031]
 
@@ -72,5 +72,33 @@ export function projection(changes: Partial<Projection> = {}): Projection {
     cases: [valuedCase('bull', 52_000_000_000), valuedCase('base'), valuedCase('bear', 40_000_000_000)],
     warnings: [],
     ...changes,
+  }
+}
+
+type Tracked = ProjectionTracking['cases'][number]['assumptions'][number]
+
+export function tracked(node: string, changes: Partial<Tracked> = {}): Tracked {
+  return {
+    node,
+    label: 'Growth',
+    unit: 'percent',
+    better: 'higher',
+    reported: { source: 'metric', name: 'revenue_growth', period_type: 'FY' },
+    status: 'no_data',
+    reason: '',
+    completed: null,
+    in_progress: null,
+    ...changes,
+  }
+}
+
+/** The base case's tracking only: an unvalued case is absent from the answer. */
+export function tracking(assumptions: Tracked[]): ProjectionTracking {
+  return {
+    company: 'NKE',
+    base_fiscal_year: 2026,
+    rule: 'The rule, exactly as the service words it.',
+    tolerance: { relative_pct: 5, points_for_percent: 1 },
+    cases: [{ case: 'base', counts: { ahead: 0, on_track: 0, behind: 0, no_data: 0 }, assumptions }],
   }
 }
