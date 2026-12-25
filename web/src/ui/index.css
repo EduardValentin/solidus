@@ -216,6 +216,12 @@
     outline-offset: var(--space-2);
   }
 
+  [data-chart] {
+    cursor: ew-resize;
+    touch-action: pan-y;
+    user-select: none;
+  }
+
   @media (max-width: 670px) {
     h1 {
       font-size: var(--font-brand);
