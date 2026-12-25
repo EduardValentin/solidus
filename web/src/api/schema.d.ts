@@ -677,7 +677,7 @@ export interface paths {
         /**
          * Saves one research section of a company, replacing the one under that key, and checks it.
          * @description Saves one research section of a company, replacing the one under that key, and checks it.
-         *     Returns the status, passed or has_findings, and every finding with its rule, line and sentence. A table, a heading, too many words or a figure the service does not store is a finding.
+         *     Returns the status, passed or has_findings, and every finding with its rule, line and sentence. A table, a heading, too many words or an unstored figure is a finding. A line holding only [[panel:<id>]] shows a panel from company_layout.
          */
         put: operations["save_section_api_companies__ticker__sections_put"];
         post?: never;
@@ -2641,7 +2641,7 @@ export interface components {
             company: string;
             /**
              * Request
-             * @description What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier conversation, conversation. close_gaps and read_kpis take {}.
+             * @description What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier conversation, conversation. close_gaps and read_kpis take {}. research takes {} or peers, a list of at most four tickers. judgment takes target: statement:<key>, line:<source>:<name>, panel:<id> or kpi:<name>.
              */
             request: {
                 [key: string]: unknown;

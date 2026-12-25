@@ -444,7 +444,8 @@ LAYOUT_OFFSET = "How many panels to skip before the first one returned."
 SAVE_SECTION = (
     "Saves one research section of a company, replacing the one under that key, and checks it.\n"
     "Returns the status, passed or has_findings, and every finding with its rule, line and sentence. A table, a "
-    "heading, too many words or a figure the service does not store is a finding.")
+    "heading, too many words or an unstored figure is a finding. A line holding only [[panel:<id>]] shows "
+    "a panel from company_layout.")
 SAVE_JUDGMENT = (
     "Saves a judgment on one target of a company, replacing the one there, and checks its text.\n"
     "Needs at least one source the service can find. The text holds at most 80 words. Returns the status, passed "
@@ -612,7 +613,8 @@ RUN_ID = "The id of the run."
 RUN_KIND = "The kind of run, such as single_agent; list_run_kinds names them."
 RUN_REQUEST = (
     "What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier "
-    "conversation, conversation. close_gaps and read_kpis take {}."
+    "conversation, conversation. close_gaps and read_kpis take {}. research takes {} or peers, a list of at most "
+    "four tickers. judgment takes target: statement:<key>, line:<source>:<name>, panel:<id> or kpi:<name>."
 )
 RUN_BUDGET = "The most the run may spend, as an estimate in US dollars; null takes the kind's default."
 RUN_FURTHER_BUDGET = (
