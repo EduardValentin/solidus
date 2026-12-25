@@ -14,9 +14,9 @@ def stub_operations(recorded):
     return operations_with(collection=recorded, companies=recorded, figures=recorded)
 
 
-def rpc(client, method, params=None, **options):
+def rpc(client, method, params=None, headers=None, **options):
     message = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}
-    return client.post(TOOL_PATH, json=message, headers=HEADERS, **options)
+    return client.post(TOOL_PATH, json=message, headers={**HEADERS, **(headers or {})}, **options)
 
 
 @pytest.fixture
@@ -61,3 +61,20 @@ def test_the_tool_path_is_answered_without_a_redirect(client):
 def test_the_app_without_an_endpoint_has_no_tool_path(recorded):
     with TestClient(build_app(stub_operations(recorded)), base_url="http://localhost") as served:
         assert rpc(served, "tools/list").status_code == 404
+
+
+COLLECT = {"name": "collect_company", "arguments": {"ticker": "MINI"}}
+
+
+def test_a_tool_call_for_a_foreign_host_is_a_400(client, recorded):
+    response = rpc(client, "tools/call", COLLECT, headers={"Host": "evil.example"})
+    assert response.status_code == 400
+    assert response.json() == {"error": "this service only answers on localhost"}
+    assert recorded.calls == []
+
+
+def test_a_tool_call_from_another_website_is_a_403(client, recorded):
+    response = rpc(client, "tools/call", COLLECT, headers={"Origin": "https://evil.example"})
+    assert response.status_code == 403
+    assert response.json() == {"error": "requests from other websites are not accepted"}
+    assert recorded.calls == []
