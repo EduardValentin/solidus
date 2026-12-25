@@ -26,6 +26,22 @@ export const run = (changes: Partial<Run> = {}): Run => ({
   ...changes,
 })
 
+export const runStep = (changes: Partial<Run['steps'][number]> = {}): Run['steps'][number] => ({
+  key: 'collect:NKE',
+  label: 'Collect NKE',
+  agent: 'data-collector',
+  status: 'running',
+  outcome: null,
+  error: null,
+  findings: [],
+  usage: [],
+  estimated_usd: 0,
+  attempts: 1,
+  started_at: '2026-12-25T12:00:01Z',
+  finished_at: null,
+  ...changes,
+})
+
 export const runEvent = (seq: number, changes: Partial<RunEvent> = {}): RunEvent => ({
   run_id: 7,
   seq,
