@@ -15,6 +15,7 @@ from solidus.interfaces.http import (
     document_routes,
     explanation_routes,
     figure_routes,
+    kpi_routes,
     panel_routes,
     projection_routes,
     research_routes,
@@ -79,6 +80,7 @@ def build_app(
     app.include_router(projection_routes.build_router(operations.projections), prefix=api_prefix)
     app.include_router(document_routes.build_router(operations.documents), prefix=api_prefix)
     app.include_router(run_routes.build_router(operations.runs), prefix=api_prefix)
+    app.include_router(kpi_routes.build_router(operations.kpis), prefix=api_prefix)
     if tool_endpoint is not None:
         # A mount would answer the bare path with a redirect to it with a slash
         app.router.routes.append(Route(f"{base_path}{TOOL_PATH}", endpoint=tool_endpoint.handler))

@@ -58,6 +58,13 @@ class SavedDocument:
 
 
 @dataclass(frozen=True)
+class CompanyDocument:
+    path: str
+    text: str
+    kind: str | None
+
+
+@dataclass(frozen=True)
 class StoredDocument:
     kind: str
     period_end: date | None

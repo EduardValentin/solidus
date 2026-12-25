@@ -11,6 +11,7 @@ from mcp import Client
 from fakes import (
     FakeSecSource,
     InMemoryJobQueue,
+    InMemoryKpiStore,
     InMemoryProjectionStore,
     InMemoryResearchStore,
     InMemoryStorage,
@@ -58,7 +59,7 @@ TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statemen
          "save_projection_tree", "set_projection_values", "settle_projection", "read_projection",
          "read_projection_tracking", "list_projections",
          "start_run", "run", "list_runs", "list_run_kinds", "run_events", "cancel_run", "continue_run",
-         "report_findings"}
+         "report_findings", "define_kpi", "record_kpi_value", "list_kpis"}
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
 ASSUMPTIONS = {name: 5 for name in ASSUMPTION_NAMES}
@@ -89,9 +90,9 @@ async def call(server, name, arguments):
 
 
 @pytest.mark.anyio
-async def test_the_server_offers_fifty_three_tools(mini_context):
+async def test_the_server_offers_fifty_six_tools(mini_context):
     names = await tool_names(tool_server(operations_with(collection=ContextOperations(mini_context))))
-    assert names == TOOLS and len(names) == 53
+    assert names == TOOLS and len(names) == 56
 
 
 @pytest.mark.anyio
@@ -353,6 +354,7 @@ def test_build_operations_shows_saved_research_in_open_company(monkeypatch, tmp_
     monkeypatch.setattr("solidus.app.runtime.PostgresResearchStore", lambda connections: research)
     monkeypatch.setattr("solidus.app.runtime.PostgresProjectionStore", lambda connections: InMemoryProjectionStore())
     monkeypatch.setattr("solidus.app.runtime.PostgresJobQueue", lambda connections: jobs)
+    monkeypatch.setattr("solidus.app.runtime.PostgresKpiStore", lambda connections: InMemoryKpiStore())
     operations = build_operations()
 
     assert depth_and_waiting() == ("loaded", [])
@@ -381,6 +383,7 @@ def test_build_operations_shows_a_settled_projection_as_depth_figure_and_explana
     monkeypatch.setattr("solidus.app.runtime.PostgresResearchStore", lambda connections: InMemoryResearchStore())
     monkeypatch.setattr("solidus.app.runtime.PostgresProjectionStore", lambda connections: projections)
     monkeypatch.setattr("solidus.app.runtime.PostgresJobQueue", lambda connections: InMemoryJobQueue())
+    monkeypatch.setattr("solidus.app.runtime.PostgresKpiStore", lambda connections: InMemoryKpiStore())
     operations = build_operations()
     nodes = [{"name": name, "label": name, "unit": "count"} for name in REQUIRED_NODES]
     entries = [{"node": name, "fiscal_year": year, "value": 10.0} for name in REQUIRED_NODES for year in range(2026, 2031)]
@@ -394,6 +397,85 @@ def test_build_operations_shows_a_settled_projection_as_depth_figure_and_explana
     points = operations.figures.resolve_figure(company="MINI", **address)["points"]
     assert [(point["value"], point["status"]) for point in points] == [(10.0, "projected")] * 5
     assert operations.explanations.explain_figure(ticker="MINI", **address)["entry"] is not None
+
+
+@pytest.fixture
+def kpis():
+    return InMemoryKpiStore()
+
+
+@pytest.fixture
+def operations_with_a_kpi(monkeypatch, tmp_path, kpis):
+    storage, release = InMemoryStorage(), tmp_path / "documents" / DOCUMENT
+    release.parent.mkdir(parents=True)
+    release.write_text("Stores | 2025 | 2024\nStores opened in the year | 42 | 37\n")
+    with closing(storage.open()) as store, store.transaction():
+        store.upsert_company(Company("MINI", "0000000002", "Mini Corp", "1231"), datetime.now(UTC))
+        store.mark_loaded("MINI", datetime.now(UTC))
+        store.replace_values("MINI", [
+            LineItemValue("revenue", "FY", 2025, None, date(2025, 12, 31), 900.0, "resolved", None, "")])
+        store.set_price("MINI", date(2026, 12, 18), 50.0, "test")
+        store.add_document("MINI", "press_release", "", date(2025, 12, 31), DOCUMENT)
+    monkeypatch.setenv("RESEARCH_DATABASE_URL", "postgresql://nobody@127.0.0.1:1/nothing")
+    monkeypatch.setenv("SR_SEC_USER_AGENT", "Research Bot research@example.org")
+    monkeypatch.setenv("RESEARCH_DOCUMENTS_DIR", str(tmp_path / "documents"))
+    monkeypatch.setenv("RESEARCH_SEC_CACHE_DIR", str(tmp_path / "sec"))
+    monkeypatch.setattr("solidus.app.runtime.PostgresStorage", lambda connections: storage)
+    monkeypatch.setattr("solidus.app.runtime.PostgresResearchStore", lambda connections: InMemoryResearchStore())
+    monkeypatch.setattr("solidus.app.runtime.PostgresProjectionStore", lambda connections: InMemoryProjectionStore())
+    monkeypatch.setattr("solidus.app.runtime.PostgresJobQueue", lambda connections: InMemoryJobQueue())
+    monkeypatch.setattr("solidus.app.runtime.PostgresKpiStore", lambda connections: kpis)
+    operations = build_operations()
+    operations.kpis.define_kpi(company="MINI", name="stores_opened", label="Stores opened",
+                               meaning="Stores opened in the year.", unit="count", period_type="FY",
+                               where_reported="press_release")
+    return operations
+
+
+def record_stores_opened(operations):
+    operations.kpis.record_kpi_value(company="MINI", name="stores_opened", period="FY2025", number_as_written="42",
+                                     scale="units", document=DOCUMENT,
+                                     passage="Stores opened in the year | 42 | 37", scale_passage=None)
+
+
+def test_build_operations_shows_a_kpi_as_waiting_until_its_value_is_recorded(operations_with_a_kpi):
+    def waiting():
+        return operations_with_a_kpi.companies.open_company(ticker="MINI")["waiting"]
+
+    assert waiting() == ["FY2025 filed, 1 KPI not yet read"]
+
+    record_stores_opened(operations_with_a_kpi)
+
+    assert waiting() == []
+
+
+def test_build_operations_lists_and_resolves_a_kpi_read_from_a_saved_document(operations_with_a_kpi, kpis):
+    address = {"company": "MINI", "source": "kpi", "name": "stores_opened", "period_type": "FY"}
+    listed = operations_with_a_kpi.figures.list_figures(ticker="MINI")
+    assert {"address": address, "label": "Stores opened", "unit": "count"} in listed
+
+    record_stores_opened(operations_with_a_kpi)
+
+    assert operations_with_a_kpi.figures.resolve_figure(**address)["points"] == [
+        {"fiscal_year": 2025, "fiscal_quarter": None, "period_end": "2025-12-31", "value": 42.0, "status": "resolved"}]
+    [value] = kpis.values("MINI", "stores_opened")
+    assert (value.document, value.row_label, value.cell_position) == (DOCUMENT, "Stores opened in the year", 1)
+
+
+def test_build_operations_lets_a_judgment_and_a_projection_name_a_kpi(operations_with_a_kpi):
+    record_stores_opened(operations_with_a_kpi)
+    reported = {"source": "kpi", "name": "stores_opened", "period_type": "FY"}
+    nodes = [{"name": name, "label": name, "unit": "count"} for name in REQUIRED_NODES]
+    nodes[0]["reported"] = reported
+
+    judgment = operations_with_a_kpi.research.save_judgment(
+        company="MINI", target="kpi:stores_opened", level="fine", text="Steady.",
+        sources=[{"kind": "table", "ref": "balance_sheet"}])
+    projection = operations_with_a_kpi.projections.save_projection_tree(
+        company="MINI", nodes=nodes, base_fiscal_year=None, values={})
+
+    assert judgment["item"] == "judgment:kpi:stores_opened"
+    assert next(node for node in projection["nodes"] if node["name"] == nodes[0]["name"])["reported"] == reported
 
 
 def test_build_context_wires_the_real_adapters_from_the_environment(monkeypatch, tmp_path):

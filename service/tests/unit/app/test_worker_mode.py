@@ -78,9 +78,13 @@ def test_compose_starts_one_worker_of_the_service_image():
     assert COMPOSE_FILE.read_text().count('command: ["worker"]') == 1
 
 
-def test_the_tool_file_names_the_local_endpoint():
+def test_the_tool_file_names_the_server_endpoint():
     servers = json.loads(TOOL_FILE.read_text())["mcpServers"]
-    assert servers == {"research-data": {"type": "http", "url": "http://localhost:8321/mcp"}}
+    assert list(servers) == ["research-data"]
+    server = servers["research-data"]
+    assert set(server) == {"type", "url"} and server["type"] == "http"
+    assert server["url"].startswith("https://") and server["url"].endswith("/investing-research/mcp")
+    assert "localhost" not in server["url"] and "127.0.0.1" not in server["url"]
 
 
 @pytest.fixture

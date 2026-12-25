@@ -16,7 +16,7 @@ TABLES = {"company", "peer_link", "filing", "fact", "filed_row", "calculation_pa
           "check_result", "insider_transaction", "document", "text_figure", "price", "split", "projection_case",
           "projection_year", "job", "layout_template", "panel", "company_layout", "panel_override", "seeded_panel",
           "section", "judgment", "projection_tree", "projection_node", "projection_value", "projected_year",
-          "run", "run_event", "run_step", "schema_migrations"}
+          "run", "run_event", "run_step", "kpi", "kpi_value", "schema_migrations"}
 VIEWS = {"income_statement", "balance_sheet", "cash_flow", "quarters"}
 STANDARD_KEYS = {"tile_revenue", "revenue_and_margins", "returns", "cash_spent", "per_share", "income_statement"}
 
@@ -42,7 +42,7 @@ def test_an_empty_database_gets_every_table(empty_database):
     assert migrate(empty_database) == migration_names() == [
         "0001_initial.sql", "0002_jobs_and_known_companies.sql", "0003_no_breakdown_declarations.sql",
         "0004_panels.sql", "0005_research_items.sql", "0006_projection_trees.sql",
-        "0007_runs.sql", "0008_run_steps.sql"]
+        "0007_runs.sql", "0008_kpis.sql", "0010_run_steps.sql"]
     assert relations(empty_database, "BASE TABLE") == TABLES
     assert relations(empty_database, "VIEW") == VIEWS
     assert applied(empty_database) == migration_names()
@@ -51,7 +51,7 @@ def test_an_empty_database_gets_every_table(empty_database):
 def test_applying_twice_changes_nothing(empty_database):
     migrate(empty_database)
     assert migrate(empty_database) == [] and pending(empty_database) == []
-    assert empty_database.execute("SELECT count(*) FROM schema_migrations").fetchall() == [(8,)]
+    assert empty_database.execute("SELECT count(*) FROM schema_migrations").fetchall() == [(9,)]
 
 
 def test_two_migrations_started_together_apply_each_file_once(empty_database, database_url):
@@ -99,7 +99,7 @@ def test_the_migrate_mode_applies_what_is_pending_and_says_so(empty_database, da
         "applied 0001_initial.sql", "applied 0002_jobs_and_known_companies.sql",
         "applied 0003_no_breakdown_declarations.sql", "applied 0004_panels.sql",
         "applied 0005_research_items.sql", "applied 0006_projection_trees.sql", "applied 0007_runs.sql",
-        "applied 0008_run_steps.sql"]
+        "applied 0008_kpis.sql", "applied 0010_run_steps.sql"]
     seeded = standard_panels(empty_database)
     assert {key for _, key in seeded} == STANDARD_KEYS
     assert main(["migrate"]) == 0
@@ -117,7 +117,8 @@ def test_the_second_migration_applies_to_a_database_at_the_first(empty_database)
                            "VALUES ('NKE', '1', 'Nike', '--05-31', %s)", (datetime(2026, 11, 19, tzinfo=UTC),))
     assert migrate(empty_database) == [
         "0002_jobs_and_known_companies.sql", "0003_no_breakdown_declarations.sql", "0004_panels.sql",
-        "0005_research_items.sql", "0006_projection_trees.sql", "0007_runs.sql", "0008_run_steps.sql"]
+        "0005_research_items.sql", "0006_projection_trees.sql", "0007_runs.sql",
+        "0008_kpis.sql", "0010_run_steps.sql"]
     assert empty_database.execute("SELECT ticker, sic FROM company").fetchall() == [("NKE", None)]
     assert migrate(empty_database) == []
 

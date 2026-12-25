@@ -20,14 +20,14 @@ WRITES = {
     ), "ticker"),
     **dict.fromkeys((
         "compute_projections", "save_section", "save_judgment", "confirm_judgment", "save_projection_tree",
-        "set_projection_values", "settle_projection", "start_run",
+        "set_projection_values", "settle_projection", "start_run", "define_kpi", "record_kpi_value",
     ), "company"),
 }
 READ_ONLY = {
     "read_statement_as_filed", "read_data", "read_table", "list_companies", "search_companies", "open_company", "job",
     "list_figures", "resolve_figure", "explain_figure", "list_explanations", "company_layout", "panel_data",
     "read_research", "read_research_item", "list_documents", "search_documents", "read_document", "read_projection",
-    "read_projection_tracking", "list_projections", "run", "list_runs", "list_run_kinds", "run_events",
+    "read_projection_tracking", "list_projections", "run", "list_runs", "list_run_kinds", "run_events", "list_kpis",
 }
 OWNERS_OWN = {"cancel_run", "continue_run"}
 AN_AGENTS_OWN = {"report_findings"}
@@ -40,7 +40,7 @@ class Tools:
     def __init__(self) -> None:
         self.recorded = RecordingOperations()
         self.scope = RecordingRunScope()
-        areas = ("collection", "companies", "figures", "explanations", "panels", "research", "projections", "documents", "runs")
+        areas = ("collection", "companies", "figures", "explanations", "panels", "research", "projections", "documents", "runs", "kpis")
         self.operations = operations_with(**dict.fromkeys(areas, self.recorded))
 
     def call(self, name: str, arguments: dict, run: str | None = "7:agent") -> dict:
