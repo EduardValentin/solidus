@@ -31,6 +31,25 @@ def test_a_judgment_comes_back_as_it_was_saved(research_store):
     assert research_store.judgments(ALFA) == [JUDGMENT]
 
 
+def test_confirming_changes_only_the_stamp_and_the_time_of_confirmation(research_store):
+    unconfirmed = replace(JUDGMENT, confirmed_at=None)
+    other = replace(JUDGMENT, company=BRAV, confirmed_at=None)
+    research_store.save_judgment(unconfirmed)
+    research_store.save_judgment(other)
+    stamp = Stamp(date(2025, 8, 31), 2026)
+
+    confirmed = research_store.confirm_judgment(ALFA, JUDGMENT.target, stamp, LATER)
+
+    assert confirmed == replace(unconfirmed, stamp=stamp, confirmed_at=LATER)
+    assert research_store.judgments(ALFA) == [confirmed]
+    assert research_store.judgments(BRAV) == [other]
+
+
+def test_confirming_a_judgment_that_is_not_stored_stores_nothing(research_store):
+    assert research_store.confirm_judgment(ALFA, JUDGMENT.target, STAMP, LATER) is None
+    assert research_store.judgments(ALFA) == []
+
+
 def test_saving_a_key_again_replaces_the_section(research_store):
     research_store.save_section(SECTION)
     again = replace(SECTION, body="New.", fields={}, status="passed", findings=(), run_id=None, saved_at=LATER)

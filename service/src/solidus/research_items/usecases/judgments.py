@@ -1,5 +1,4 @@
 from collections.abc import Sequence
-from dataclasses import replace
 from typing import get_args
 
 from solidus.collection.ports.facade import StoreReader
@@ -60,12 +59,17 @@ def confirm_judgment(ports: ResearchPorts, company: str, target: str) -> Judgmen
     wanted = parsed_target(target)
     judgment = next((each for each in ports.research.judgments(company) if each.target == wanted), None)
     if judgment is None:
-        raise ItemRefused([f"{company} has no judgment on {target}; save one with save_judgment"])
+        raise _no_judgment(company, target)
     if judgment.confirmed_at is not None and judgment.stamp == stamp:
         return judgment
-    confirmed = replace(judgment, stamp=stamp, confirmed_at=ports.now())
-    ports.research.save_judgment(confirmed)
+    confirmed = ports.research.confirm_judgment(company, wanted, stamp, ports.now())
+    if confirmed is None:
+        raise _no_judgment(company, target)
     return confirmed
+
+
+def _no_judgment(company: str, target: str) -> ItemRefused:
+    return ItemRefused([f"{company} has no judgment on {target}; save one with save_judgment"])
 
 
 def _source_refusals(ports: ResearchPorts, company: str, sources: Sequence[dict]) -> list[str]:

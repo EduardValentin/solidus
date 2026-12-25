@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
+from datetime import datetime
 
 from psycopg import Cursor
 from psycopg.rows import dict_row
@@ -23,6 +24,9 @@ def _insert(table: str, columns: tuple[str, ...]) -> str:
 DELETE_SECTION = "DELETE FROM section WHERE company = %(company)s AND key = %(key)s"
 DELETE_JUDGMENT = ("DELETE FROM judgment WHERE company = %(company)s AND target_kind = %(target_kind)s "
                    "AND target_name = %(target_name)s")
+CONFIRM_JUDGMENT = ("UPDATE judgment SET period_end = %(period_end)s, annual_fiscal_year = %(annual_fiscal_year)s, "
+                    "confirmed_at = %(confirmed_at)s WHERE company = %(company)s "
+                    "AND target_kind = %(target_kind)s AND target_name = %(target_name)s RETURNING *")
 INSERT_SECTION = _insert("section", SECTION_COLUMNS)
 INSERT_JUDGMENT = _insert("judgment", JUDGMENT_COLUMNS)
 SECTIONS_OF = "SELECT * FROM section WHERE company = %s ORDER BY key"
@@ -93,6 +97,16 @@ class PostgresResearchStore:
             "level": judgment.level, "text": judgment.text,
             "sources": Jsonb([asdict(source) for source in judgment.sources]),
             "confirmed_at": judgment.confirmed_at})
+
+    def confirm_judgment(self, company: str, target: JudgmentTarget, stamp: Stamp,
+                         confirmed_at: datetime) -> Judgment | None:
+        with self._cursor() as cursor, cursor.connection.transaction():
+            lock_company(cursor.connection, company)
+            row = cursor.execute(CONFIRM_JUDGMENT, {
+                "company": company, "target_kind": target.kind, "target_name": target.name,
+                "period_end": stamp.period_end, "annual_fiscal_year": stamp.annual_fiscal_year,
+                "confirmed_at": confirmed_at}).fetchone()
+        return None if row is None else _judgment(row)
 
     def sections(self, company: str) -> list[Section]:
         with self._cursor() as cursor:

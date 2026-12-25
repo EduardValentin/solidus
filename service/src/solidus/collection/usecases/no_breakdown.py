@@ -31,6 +31,9 @@ def declare_no_breakdown(context: ServiceContext, *, ticker: str, name: str) -> 
         derived = derive_company(context, ticker=ticker)
     except CollectionFailed as failure:
         return _rejected(name, [str(failure)])
+    with closing(context.read_store()) as store:
+        if store.known_company(ticker) is None:
+            return _rejected(name, [f"{ticker} is not loaded; load it with request_load first"])
     reasons = [*_saved(ticker, name, derived.saved.breakdowns), *_settled(ticker, name, derived)]
     if reasons:
         return _rejected(name, reasons)
