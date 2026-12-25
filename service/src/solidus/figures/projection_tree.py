@@ -32,6 +32,8 @@ from solidus.kernel.facade import (
 )
 
 NODE_NAME = re.compile(r"[a-z][a-z0-9_]*")
+FORMULA_MARK = re.compile(r"[-+*/(]")
+MAXIMUM_MARKS = 100
 MARGINS = {
     "gross_margin_pct": "gross_profit",
     "operating_margin_pct": "operating_profit",
@@ -126,7 +128,7 @@ def _base_problems(formulas: Mapping[str, Formula], base_year: Mapping[str, floa
 
 
 def _formulas_in_dependency_order(tree: ProjectionTree) -> dict[str, Formula]:
-    formulas = {node.name: parse(node.formula) for node in tree.nodes if node.formula is not None}
+    formulas = {node.name: _parsed(node.formula) for node in tree.nodes if node.formula is not None}
     order = TopologicalSorter(_same_year_dependencies(tree)).static_order()
     return {name: formulas[name] for name in order if name in formulas}
 
@@ -255,11 +257,19 @@ def _name_problems(node: ProjectionNode) -> list[str]:
     return []
 
 
+def _parsed(text: str) -> Formula:
+    positions = [mark.start() + 1 for mark in FORMULA_MARK.finditer(text)]
+    if len(positions) > MAXIMUM_MARKS:
+        raise FormulaError(f"expected at most {MAXIMUM_MARKS} operators and opening parentheses, and found another",
+                           positions[MAXIMUM_MARKS])
+    return parse(text)
+
+
 def _formula_problems(node: ProjectionNode, tree: ProjectionTree) -> list[str]:
     if node.formula is None:
         return []
     try:
-        formula = parse(node.formula)
+        formula = _parsed(node.formula)
     except FormulaError as error:
         return [f"the formula of {node.name} does not parse: {error}"]
     known = {other.name for other in tree.nodes}
@@ -301,7 +311,7 @@ def _names_read_this_year(text: str | None) -> tuple[str, ...]:
     if text is None:
         return ()
     try:
-        return _names_read(parse(text), Name)
+        return _names_read(_parsed(text), Name)
     except FormulaError:
         return ()
 

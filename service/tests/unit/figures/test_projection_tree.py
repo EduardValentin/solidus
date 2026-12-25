@@ -133,6 +133,23 @@ def test_a_formula_that_does_not_parse_is_refused_with_its_position():
     ]
 
 
+@pytest.mark.parametrize(("formula", "position"), [
+    ("(" * 2000 + "net_income" + ")" * 2000, 101), ("-" * 2000 + "net_income", 101), ("1" + "+1" * 2000, 202),
+])
+def test_a_formula_too_long_to_calculate_is_refused_with_its_position(formula, position):
+    assert tree_problems(_tree(_node("revenue", formula))) == [
+        "the formula of revenue does not parse: expected at most 100 operators and opening parentheses, "
+        f"and found another at position {position}",
+    ]
+
+
+@pytest.mark.parametrize("formula", ["(" * 100 + "net_income" + ")" * 100, "net_income" + " + 0" * 100])
+def test_a_formula_at_the_length_limit_is_calculated(formula):
+    tree = _tree(_node("revenue", formula))
+
+    assert _figure(project_tree(tree, _case(tree), {}, 50.0), "revenue") == [1.0] * 5
+
+
 def test_a_reserved_or_repeated_name_is_refused():
     tree = _tree(_node("eps"), _node("prior"), _node("a"), _node("a"), _node("a"))
 
