@@ -3,17 +3,20 @@
 import { Link } from 'react-router'
 
 import { useSetFavourite, type CompanyEntry } from '../../api/companies.ts'
+import type { ProjectionList } from '../../api/projections.ts'
 import { Badge } from '../../ui/Badge.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { linkStyle } from '../../ui/linkStyle.ts'
-import { age, growthWords, shortFigure } from '../../ui/format.ts'
+import { age, growthWords, shortFigure, signedPercent } from '../../ui/format.ts'
 import { MiniBars } from '../../ui/MiniBars.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 import { DEPTH_WORDS } from './depth.ts'
 import { JobBadge } from '../../ui/JobBadge.tsx'
 
-export function CompanyRow({ company }: { company: CompanyEntry }) {
+type Listed = ProjectionList['projections'][number]
+
+export function CompanyRow({ company, projection }: { company: CompanyEntry; projection?: Listed }) {
   const favourite = useSetFavourite()
   const { ticker, name, revenue } = company
 
@@ -48,6 +51,7 @@ export function CompanyRow({ company }: { company: CompanyEntry }) {
       </td>
       <td role="cell" className="w-state max-tablet:w-full">
         <Status company={company} />
+        {projection && <Projected projection={projection} />}
         {company.loaded_at && (
           <Link
             to={`/companies/${encodeURIComponent(ticker)}/questions`}
@@ -140,6 +144,23 @@ function Status({ company }: { company: CompanyEntry }) {
           {updated && ` · ${age(updated)}`}
         </p>
       )}
+    </>
+  )
+}
+
+function Projected({ projection }: { projection: Listed }) {
+  const base = projection.cases.find((each) => each.case === 'base')
+  if (!base) return <p className="mt-4 text-size-note text-muted">Base case not valued</p>
+
+  const { yearly_return_pct: yearly, counts } = base
+  return (
+    <>
+      <p className="mt-4 text-size-note">
+        Base case {yearly === null ? '—' : `${signedPercent(yearly)} a year`}
+      </p>
+      <p className="mt-4 text-size-note text-muted">
+        {counts.ahead} ahead, {counts.on_track} on track, {counts.behind} behind, {counts.no_data} no data
+      </p>
     </>
   )
 }

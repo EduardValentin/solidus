@@ -4,15 +4,16 @@ import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CompanyEntry, Job } from '../../api/companies.ts'
+import { listed } from '../../features/projection/testing.ts'
 import { CompanyRow } from './CompanyRow.tsx'
 import { company, renderWithClient, serve } from '../../testing.tsx'
 
-function renderRow(changes: Partial<CompanyEntry>) {
+function renderRow(changes: Partial<CompanyEntry>, projection?: ReturnType<typeof listed>) {
   return renderWithClient(
     <MemoryRouter>
       <table>
         <tbody>
-          <CompanyRow company={company(changes)} />
+          <CompanyRow company={company(changes)} projection={projection} />
         </tbody>
       </table>
     </MemoryRouter>,
@@ -56,6 +57,25 @@ describe('CompanyRow', () => {
 
     expect(row()).toHaveTextContent('Researched · 2d ago')
     expect(row()).toHaveTextContent('Up to date')
+  })
+
+  it('shows the base return and counts', () => {
+    renderRow({}, listed())
+
+    expect(row()).toHaveTextContent('Base case +8.4% a year')
+    expect(row()).toHaveTextContent('1 ahead, 2 on track, 3 behind, 4 no data')
+  })
+
+  it('says a projection whose base case has no values has none', () => {
+    renderRow({}, listed({ cases: [] }))
+
+    expect(row()).toHaveTextContent('Base case not valued')
+  })
+
+  it('shows nothing for a company without a projection', () => {
+    renderRow({})
+
+    expect(row()).not.toHaveTextContent(/Base case|ahead/)
   })
 
   it('shows a warning', () => {

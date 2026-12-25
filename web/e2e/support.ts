@@ -1,5 +1,14 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test'
 
+import type { components } from '../src/api/schema'
+
+export const NO_PROJECTIONS: components['schemas']['ProjectionListAnswer'] = {
+  rule: '',
+  projections: [],
+  total: 0,
+  more: 0,
+}
+
 type Mocks = Record<string, (url: URL) => unknown>
 
 /** Answers every api call from `mocks`, keyed by method and path, and records what left that plan. */
@@ -26,9 +35,9 @@ export async function answerFromTheMocks(page: Page, origin: string, mocks: Mock
   return { elsewhere, unmocked }
 }
 
-export async function tabTo(page: Page, target: Locator) {
+export async function tabTo(page: Page, target: Locator, most = 20) {
   await expect(target).toBeVisible()
-  for (let presses = 0; presses < 20; presses++) {
+  for (let presses = 0; presses < most; presses++) {
     await page.keyboard.press('Tab')
     if (await target.evaluate((element) => element === document.activeElement)) return
   }
