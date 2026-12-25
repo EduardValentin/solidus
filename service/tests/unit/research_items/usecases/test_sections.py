@@ -161,7 +161,7 @@ def test_a_quarter_the_company_has_not_reported_is_refused(ports):
 
 def test_an_unknown_key_is_refused_with_the_keys(ports):
     assert refusals(ports, key="swot") == (
-        "key swot is not a section key; use one of explain_simply, business, customers, competitive_position, "
+        "key swot is not a section key; use one of explain_simply, competitive_position, business, customers, "
         "competitors, strategy, risks, management, capital_allocation, call_trends, "
         "or calls/<quarter> such as calls/FY2026Q1",)
 
