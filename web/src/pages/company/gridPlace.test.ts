@@ -20,4 +20,11 @@ describe('gridPlace', () => {
 
     expect(bases.filter((name) => !/^(tablet|desktop):/.test(name))).toEqual(['basis-full'])
   })
+
+  it('gives a panel of only words no least height', () => {
+    const place = gridPlace({ w: 12, h: 50 }, 12, true)
+
+    expect(place.style).not.toHaveProperty('minHeight', expect.any(String))
+    expect(place.className).toContain('self-start')
+  })
 })

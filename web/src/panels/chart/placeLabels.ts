@@ -1,11 +1,23 @@
 const CHARACTER = 6.8
 const PADDING = 6
 const LABEL_HEIGHT = 16
+const LINE_STEP = 3
+const ASIDE = 4
 
 export type Box = { left: number; right: number; top: number; bottom: number }
 
-/** A label to place around `x`, at the first of `centres` that is clear of the marks in `clearOf`. */
-export type WantedLabel = { text: string; x: number; centres: number[]; clearOf: Box[]; latest: boolean }
+/**
+ * A label to place around `x`, at the first of `centres` that is clear of the marks in `clearOf`, or else
+ * to one side of the mark at `asideOf`.
+ */
+export type WantedLabel = {
+  text: string
+  x: number
+  centres: number[]
+  asideOf?: number
+  clearOf: Box[]
+  latest: boolean
+}
 
 const labelWidth = (text: string) => text.length * CHARACTER + PADDING
 
@@ -23,9 +35,12 @@ export function placeLabels<Label extends WantedLabel>(wanted: Label[], plot: Bo
       box.top >= plot.top && box.bottom <= plot.bottom && !others.some((other) => overlap(box, other))
     const taken = placed.map((each) => each.box)
     const boxes = label.centres.map((centre) => boxAround(label, centre, plot))
+    const clear = [...taken, ...label.clearOf]
+    const further = label.latest ? nearby(boxes, plot) : []
     const box =
-      boxes.find((each) => isFree(each, [...taken, ...label.clearOf])) ??
-      (label.latest ? nearby(boxes, plot).find((each) => isFree(each, taken)) : undefined)
+      [...boxes, ...besides(label, plot)].find((each) => isFree(each, clear)) ??
+      further.find((each) => isFree(each, clear)) ??
+      further.find((each) => isFree(each, taken))
     if (box) placed.push({ ...label, box })
   }
   return placed
@@ -34,7 +49,7 @@ export function placeLabels<Label extends WantedLabel>(wanted: Label[], plot: Bo
 export const overlap = (one: Box, other: Box) =>
   one.left < other.right && other.left < one.right && one.top < other.bottom && other.top < one.bottom
 
-function boxAround({ text, x }: WantedLabel, centre: number, plot: Box): Box {
+function boxAround({ text, x }: Pick<WantedLabel, 'text' | 'x'>, centre: number, plot: Box): Box {
   const half = labelWidth(text) / 2
   const middle = Math.min(Math.max(x, plot.left + half), plot.right - half)
   return {
@@ -43,6 +58,25 @@ function boxAround({ text, x }: WantedLabel, centre: number, plot: Box): Box {
     top: centre - LABEL_HEIGHT / 2,
     bottom: centre + LABEL_HEIGHT / 2,
   }
+}
+
+/** The line between two marks, as small boxes a label must not cover. */
+export function alongLine(from: { x: number; y: number }, to: { x: number; y: number }): Box[] {
+  const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / LINE_STEP))
+  return Array.from({ length: steps + 1 }, (_, step) => {
+    const x = from.x + ((to.x - from.x) * step) / steps
+    const y = from.y + ((to.y - from.y) * step) / steps
+    return { left: x - 1, right: x + 1, top: y - 1, bottom: y + 1 }
+  })
+}
+
+/** Left and right of the mark, where the text still lies wholly inside the plot. */
+function besides({ text, x, asideOf }: WantedLabel, plot: Box): Box[] {
+  if (asideOf === undefined) return []
+  const away = labelWidth(text) / 2 + ASIDE
+  return [x - away, x + away]
+    .filter((middle) => middle - labelWidth(text) / 2 >= plot.left && middle + labelWidth(text) / 2 <= plot.right)
+    .map((middle) => boxAround({ text, x: middle }, asideOf, plot))
 }
 
 function nearby(boxes: Box[], plot: Box): Box[] {

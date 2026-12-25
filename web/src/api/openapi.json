@@ -1514,7 +1514,7 @@
     "/api/companies/{ticker}/panels/{id}/data": {
       "get": {
         "summary": "Computes one panel's data for a company from stored figures.",
-        "description": "Computes one panel's data for a company from stored figures.\nUse it to read what a panel shows. Returns periods, series with points (missing ones say why), the headline with its change over a year, a breakdown's members, a built table, and why nothing is available.",
+        "description": "Computes one panel's data for a company from stored figures.\nUse it to read what a panel shows. Returns periods, series with points (missing ones say why), members, a table, why nothing is available, and the headline: the latest period's value or the last known. Quarterly balance-sheet amounts compare with the previous quarter's end, all else with a year earlier.",
         "operationId": "panel_data_api_companies__ticker__panels__id__data_get",
         "parameters": [
           {
@@ -4857,8 +4857,25 @@
             "title": "Period"
           },
           "value": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Value"
+          },
+          "last_known": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastKnown"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "previous_period": {
             "anyOf": [
@@ -4914,6 +4931,7 @@
           "unit",
           "period",
           "value",
+          "last_known",
           "previous_period",
           "previous",
           "change_pct",
@@ -5340,6 +5358,24 @@
         ],
         "title": "KpisReadByRule"
       },
+      "LastKnown": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "value"
+        ],
+        "title": "LastKnown"
+      },
       "LatestKpiValue": {
         "properties": {
           "period": {
@@ -5438,6 +5474,10 @@
             "type": "string",
             "title": "Line Item"
           },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
           "problem": {
             "type": "string",
             "title": "Problem"
@@ -5453,6 +5493,7 @@
         "type": "object",
         "required": [
           "line_item",
+          "label",
           "problem",
           "fiscal_years"
         ],
@@ -5812,13 +5853,25 @@
               }
             ],
             "title": "Growth Pct"
+          },
+          "compared_with": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compared With"
           }
         },
         "type": "object",
         "required": [
           "label",
           "text",
-          "growth_pct"
+          "growth_pct",
+          "compared_with"
         ],
         "title": "Member"
       },
@@ -7116,6 +7169,27 @@
             "type": "array",
             "title": "Years"
           },
+          "last_known": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RevenueYear"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "compared_with": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compared With"
+          },
           "growth_pct": {
             "anyOf": [
               {
@@ -7131,6 +7205,8 @@
         "type": "object",
         "required": [
           "years",
+          "last_known",
+          "compared_with",
           "growth_pct"
         ],
         "title": "Revenue"

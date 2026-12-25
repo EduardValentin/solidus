@@ -53,6 +53,9 @@ export function markScale(values: (number | null)[], unit: string): { label: (va
   return { label: (value) => shortFigure(value, unit).replace('$', ''), unit: UNIT_WORDS[unit] ?? unit }
 }
 
+/** A table cell of the service, its negative sign written as the minus sign. */
+export const withMinusSign = (text: string) => text.replace(/^-(?=[$\d.])/, '−')
+
 export function signedPercent(pct: number): string {
   const size = Math.abs(pct).toFixed(1)
   return size === '0.0' ? '0.0%' : `${pct > 0 ? '+' : '−'}${size}%`
@@ -62,16 +65,17 @@ export function changeWords(headline: {
   unit: string | null
   value: number
   previous: number | null
+  previous_period: string | null
   change_pct: number | null
 }): string {
-  const { value, previous, change_pct } = headline
+  const { value, previous, change_pct, previous_period } = headline
   const unit = headline.unit ?? ''
-  if (change_pct !== null) return growthWords(change_pct)
+  const period = (previous_period ?? '').replace(/^Year ended/, 'year ended')
+  if (change_pct !== null) return `${growthWords(change_pct)} vs ${period}`
   if (previous === null) return ''
   const before = shortFigure(previous, unit)
-  if (unit !== 'percent') return `From ${before}`
-  if (shortFigure(value, unit) === before) return 'No change'
-  return `${value > previous ? 'Up' : 'Down'} from ${before}`
+  if (shortFigure(value, unit) === before) return `No change vs ${period}`
+  return `${value > previous ? 'Up' : 'Down'} from ${before} in ${period}`
 }
 
 export function growthWords(pct: number): string {

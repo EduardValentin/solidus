@@ -135,11 +135,17 @@ class Table(BaseModel):
     notes: list[str]
 
 
+class LastKnown(BaseModel):
+    period: str
+    value: float
+
+
 class Headline(BaseModel):
     label: str
     unit: str | None
     period: str
-    value: float
+    value: float | None
+    last_known: LastKnown | None
     previous_period: str | None
     previous: float | None
     change_pct: float | None
@@ -150,6 +156,7 @@ class Member(BaseModel):
     label: str
     text: str
     growth_pct: float | None
+    compared_with: str | None
 
 
 class PanelDataAnswer(BaseModel):

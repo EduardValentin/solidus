@@ -405,8 +405,9 @@ COMPANY_LAYOUT = (
     "their level and sizes (broken ones say why), hidden panels and how many more follow.")
 PANEL_DATA = (
     "Computes one panel's data for a company from stored figures.\n"
-    "Use it to read what a panel shows. Returns periods, series with points (missing ones say why), the headline "
-    "with its change over a year, a breakdown's members, a built table, and why nothing is available.")
+    "Use it to read what a panel shows. Returns periods, series with points (missing ones say why), members, a "
+    "table, why nothing is available, and the headline: the latest period's value or the last known. Quarterly "
+    "balance-sheet amounts compare with the previous quarter's end, all else with a year earlier.")
 SAVE_PANEL = (
     "Saves a panel on a company's page, replacing the company's panel with the same key.\n"
     "Use it to add a table or chart. Returns the stored description; a refusal lists every reason and what "

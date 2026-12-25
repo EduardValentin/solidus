@@ -1,6 +1,6 @@
 import { BarChart } from 'recharts'
 
-import type { TableData } from '../../api/panels.ts'
+import { newestFirst } from '../built-table/periodOrder.ts'
 import { ChartPanel } from '../chart/ChartPanel.tsx'
 import { drawnSeries, shownAt } from '../chart/drawn.ts'
 import { withLatest } from '../chart/Legend.tsx'
@@ -32,13 +32,4 @@ export function Bar({ data, level, stacked }: PanelProps) {
       </BarChart>
     </ChartPanel>
   )
-}
-
-function newestFirst(table: TableData): TableData {
-  const turned = <T,>([name, ...years]: T[]) => [name, ...years.toReversed()]
-  return {
-    ...table,
-    columns: turned(table.columns),
-    rows: table.rows.map((row) => ({ ...row, cells: turned(row.cells) })),
-  }
 }
