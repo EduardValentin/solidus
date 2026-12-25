@@ -12,6 +12,8 @@ export type Chart = {
   /** The periods of the range, and in them every series that is not turned off. */
   shown: Pick<PanelData, 'periods' | 'series'>
   range: ChartRange
+  /** How many periods make a year: four of quarters. */
+  perYear: number
   toggle: (seriesKey: string) => void
   showAll: () => void
   chooseRange: (range: ChartRange) => void
@@ -39,6 +41,7 @@ export function useChart(data: PanelData, look: LookOf): Chart {
         .map((each) => ({ ...each, points: inRange(each.points) })),
     },
     range,
+    perYear,
     toggle: (seriesKey) => toggleSeries(key, seriesKey, seriesKeys),
     showAll: () => showAllSeries(key),
     chooseRange: (next) => chooseRange(key, next),

@@ -3,9 +3,11 @@ import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import type { Level, Panel, PanelData } from '../../api/panels.ts'
 import { ExplainControl, type ExplainTarget } from '../../features/explanations/ExplainControl.tsx'
 import { descriptionOf, shownPeriodType } from '../../features/explanations/shownPeriodType.ts'
+import { rangeWords } from '../chart/chartRange.ts'
 import { DetailSlider } from './DetailSlider.tsx'
 import { periodsAt } from './levels.ts'
 import { PanelBody, type BodyProps } from './PanelBody.tsx'
+import { hasPlot } from '../registry.ts'
 import { useLevelDrag } from './useLevelDrag.ts'
 
 const HERO =
@@ -50,7 +52,7 @@ export function PanelFrame({ ticker, controls, onLevel, saveError, hero = false,
       <div
         className={`mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6 text-size-caption text-muted ${hero ? 'bg-hero' : 'bg-panel'} ${pinned}`}
       >
-        <span>{data && periodsWords(periodsAt(level, data.periods))}</span>
+        <span>{data && footerWords(panel.type, level, data)}</span>
         <DetailSlider title={panel.title} level={level} onLevel={choose} />
         {saveError && (
           <p role="alert" className="w-full text-concern">
@@ -90,7 +92,10 @@ function useTopKept(level: Level, onLevel: (level: Level) => void) {
   return { frame, choose }
 }
 
-function periodsWords(periods: PanelData['periods']) {
-  const labels = new Set([periods.at(0)?.label, periods.at(-1)?.label])
-  return [...labels].filter(Boolean).join(' – ')
+/** A chart names its range on a line of its own, so its footer says what one period is. */
+function footerWords(type: string, level: Level, data: PanelData) {
+  if (level !== 'glance' && hasPlot(type) && data.periods.length > 0) {
+    return shownPeriodType(data) === 'Q' ? 'Quarterly' : 'Annual'
+  }
+  return rangeWords(periodsAt(level, data.periods))
 }

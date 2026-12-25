@@ -29,3 +29,6 @@ export function componentFor(type: string): PanelComponent | undefined {
 const CHARTS = ['line', 'bar', 'bar_line', 'assumption_actual']
 
 export const isChart = (type: string) => CHARTS.includes(type)
+
+/** Whether the panel draws a plot at Trend and All data: a chart, or one figure's history. */
+export const hasPlot = (type: string) => isChart(type) || type === 'figure'

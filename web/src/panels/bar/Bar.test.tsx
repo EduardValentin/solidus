@@ -85,7 +85,7 @@ describe('Bar', () => {
     ])
     renderWithClient(<Bar data={{ ...data, series: [wholesale], table: rows }} level="all_data" stacked />)
 
-    expect(screen.getAllByRole('button').map((each) => each.textContent)).toEqual(['Wholesale ($B)', 'ⓘExplain Wholesale'])
+    expect(screen.getAllByRole('button').map((each) => each.textContent)).toEqual(['Wholesale ($B)', 'FY2022 – FY2026⌄', 'ⓘExplain Wholesale'])
   })
 
   it.each([false, true])('keeps the colour of a series when the first is off (stacked: %s)', async (stacked) => {

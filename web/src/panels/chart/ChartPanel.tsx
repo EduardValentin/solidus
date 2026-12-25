@@ -7,6 +7,7 @@ import type { PanelProps } from '../registry.ts'
 import { Legend } from './Legend.tsx'
 import { NotDrawn } from './NotDrawn.tsx'
 import { PlotArea } from './Plot.tsx'
+import { RangeControl } from './RangeControl.tsx'
 import type { Chart } from './useChart.ts'
 
 type Props = {
@@ -41,6 +42,7 @@ export function ChartPanel({ data, level, chart, beside, table, children }: Prop
             </div>
             {beside}
           </div>
+          {data.periods.length > 0 && <RangeControl periods={data.periods} chart={chart} />}
         </>
       )}
       {!allData && <NotDrawn shown={shown} />}
