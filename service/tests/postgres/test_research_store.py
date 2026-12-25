@@ -17,6 +17,8 @@ def research_store(connection):
     for ticker in COMPANIES:
         connection.execute("INSERT INTO company (ticker, cik, name, fiscal_year_end) VALUES (%s, '1', %s, '--05-31')",
                            (ticker, ticker))
+    connection.execute("INSERT INTO run (id, kind, company, budget_usd) OVERRIDING SYSTEM VALUE "
+                       "VALUES (%s, 'single_agent', %s, 1)", (SECTION.run_id, ALFA))
     return PostgresResearchStore(OneConnection(connection))
 
 

@@ -6,6 +6,7 @@ from fakes.panel_service import seeded_panels
 from fakes.panel_store import InMemoryPanelStore
 from fakes.projection_store import InMemoryProjectionStore
 from fakes.research_store import InMemoryResearchStore
+from fakes.runs import FakeAgentDefinitions, InMemoryRunStore
 from fakes.sources import (
     FakePriceSource,
     FakeSecSource,
@@ -14,6 +15,7 @@ from fakes.sources import (
 )
 
 __all__ = [
+    "FakeAgentDefinitions",
     "FakePriceSource",
     "FakeSecSource",
     "FakeWebSource",
@@ -21,6 +23,7 @@ __all__ = [
     "InMemoryPanelStore",
     "InMemoryProjectionStore",
     "InMemoryResearchStore",
+    "InMemoryRunStore",
     "InMemoryStorage",
     "InMemoryStore",
     "InMemoryWorkspaceFiles",
