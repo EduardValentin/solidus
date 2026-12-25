@@ -3,6 +3,7 @@
 
 # Local settings — carries a personal SEC user agent. Copy .env.example.
 .env
+.env.partial
 
 # OS files
 .DS_Store

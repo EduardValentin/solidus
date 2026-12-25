@@ -1,6 +1,6 @@
 services:
   migrate:
-    image: investing-research-platform:local
+    image: investing-research-platform:${RESEARCH_IMAGE_TAG:-local}
     build: ./service
     command: ["migrate"]
     environment:
@@ -10,7 +10,7 @@ services:
         condition: service_healthy
 
   research-data:
-    image: investing-research-platform:local
+    image: investing-research-platform:${RESEARCH_IMAGE_TAG:-local}
     build: ./service
     volumes: ["./.raw:/data"]
     environment:
@@ -20,13 +20,13 @@ services:
       RESEARCH_API_HOST: 0.0.0.0
       SR_SEC_USER_AGENT: ${SR_SEC_USER_AGENT:?set SR_SEC_USER_AGENT in .env}
       SR_YEARS_OF_HISTORY: ${SR_YEARS_OF_HISTORY:-10}
-    ports: ["127.0.0.1:8321:8321"]
+    ports: ["127.0.0.1:${RESEARCH_API_PORT:-8321}:8321"]
     depends_on:
       migrate:
         condition: service_completed_successfully
 
   worker:
-    image: investing-research-platform:local
+    image: investing-research-platform:${RESEARCH_IMAGE_TAG:-local}
     build: ./service
     command: ["worker"]
     volumes: ["./.raw:/data"]
@@ -46,7 +46,7 @@ services:
       POSTGRES_USER: research
       POSTGRES_PASSWORD: research
       POSTGRES_DB: research
-    ports: ["127.0.0.1:5432:5432"]
+    ports: ["127.0.0.1:${RESEARCH_POSTGRES_PORT:-5432}:5432"]
     volumes: ["postgres-data:/var/lib/postgresql/data"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U research -d research"]

@@ -420,7 +420,8 @@ def test_a_request_without_an_origin_is_accepted(client):
 
 
 def test_compose_publishes_the_port_on_loopback_only():
-    assert re.findall(r'"([^"]*8321[^"]*)"', COMPOSE.read_text(encoding="utf-8")) == ["127.0.0.1:8321:8321"]
+    assert re.findall(r'ports: \["([^"]*)"\]', COMPOSE.read_text(encoding="utf-8")) == [
+        "127.0.0.1:${RESEARCH_API_PORT:-8321}:8321", "127.0.0.1:${RESEARCH_POSTGRES_PORT:-5432}:5432"]
 
 
 def test_compose_listens_on_every_container_interface():
