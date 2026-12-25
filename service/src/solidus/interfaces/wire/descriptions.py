@@ -600,7 +600,7 @@ RUN_ID = "The id of the run."
 RUN_KIND = "The kind of run, such as single_agent; list_run_kinds names them."
 RUN_REQUEST = (
     "What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier "
-    "conversation, conversation. close_gaps takes {}."
+    "conversation, conversation. close_gaps and read_kpis take {}."
 )
 RUN_BUDGET = "The most the run may spend, as an estimate in US dollars; null takes the kind's default."
 RUN_FURTHER_BUDGET = (

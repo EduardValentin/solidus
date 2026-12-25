@@ -44,7 +44,14 @@ from solidus.interfaces.wire.facade import tool_names
 from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import COLLECTION_KINDS
 from solidus.kpis.ports.facade import KpiOperations, KpiStore
-from solidus.kpis.usecases.facade import KpiFigureSource, KpiPorts, KpiService, KpiSignSource
+from solidus.kpis.usecases.facade import (
+    KpiFigureSource,
+    KpiPorts,
+    KpiService,
+    KpiSignSource,
+    last_value_before,
+    waiting,
+)
 from solidus.panels.ports.facade import PanelOperations
 from solidus.panels.usecases.facade import PanelService, seed_standard_panels
 from solidus.projections.ports.facade import ProjectionOperations, ProjectionStore
@@ -57,7 +64,7 @@ from solidus.research_items.usecases.facade import (
     SavedDocumentService,
 )
 from solidus.run_plans.engine.facade import EnginePorts, RunEngine
-from solidus.run_plans.plans.facade import CloseGapsPlan, SingleAgentPlan
+from solidus.run_plans.plans.facade import CloseGapsPlan, ReadKpisPlan, SingleAgentPlan, WaitingKpi
 from solidus.run_plans.ports.facade import RunPlan
 from solidus.runs.ports.facade import RunOperations, RunScopeOperations
 from solidus.runs.usecases.facade import RunPorts, RunScope, RunService
@@ -104,6 +111,7 @@ def build_operations() -> ServiceOperations:
                              reported_sources_of, context.now)
     projections = PostgresProjectionStore(PooledConnections(config.database_url()))
     sources_of = partial(figure_sources, kpis, projections)
+    kpi_ports = KpiPorts(kpis, context.storage, partial(company_document, context))
     return ServiceOperations(
         ContextOperations(context),
         CompanyService(CompanyPorts(sec=context.sec, parser=context.parser, storage=context.storage,
@@ -117,20 +125,24 @@ def build_operations() -> ServiceOperations:
         ResearchService(research),
         build_projection_service(projections, reported_sources_of, context.now),
         SavedDocumentService(context.storage, context.files),
-        build_run_service(context.storage),
-        KpiService(KpiPorts(kpis, context.storage, partial(company_document, context))),
+        build_run_service(kpi_ports),
+        KpiService(kpi_ports),
     )
 
 
-def build_run_service(storage: Storage) -> RunService:
-    plans = build_run_plans(build_definitions(), storage)
-    return RunService(RunPorts(build_run_store(), storage, build_job_queue(), tuple(plans.values()),
+def build_run_service(kpis: KpiPorts) -> RunService:
+    plans = build_run_plans(build_definitions(), kpis.storage, kpis)
+    return RunService(RunPorts(build_run_store(), kpis.storage, build_job_queue(), tuple(plans.values()),
                                config.run_budget_usd(), config.agent_auth()))
 
 
-def build_run_plans(definitions: DefinitionFiles, storage: Storage) -> dict[str, RunPlan]:
+def build_run_plans(definitions: DefinitionFiles, storage: Storage, kpis: KpiPorts) -> dict[str, RunPlan]:
     """Every kind of run by its name. The service starts these kinds and the worker's engine works them."""
-    plans = (SingleAgentPlan(definitions), CloseGapsPlan(partial(gaps_of, storage), partial(loaded_peers_of, storage)))
+    plans = (
+        SingleAgentPlan(definitions),
+        CloseGapsPlan(partial(gaps_of, storage), partial(loaded_peers_of, storage)),
+        ReadKpisPlan(partial(read_kpis_text, kpis), partial(waiting_kpis, kpis)),
+    )
     return {plan.kind: plan for plan in plans}
 
 
@@ -145,6 +157,22 @@ def loaded_peers_of(storage: Storage, company: str) -> list[str]:
         return [peer for peer in reader.peers(company) if reader.known_company(peer).loaded_at is not None]
 
 
+def read_kpis_text(kpis: KpiPorts, company: str) -> str:
+    outcome = KpiService(kpis).read_kpis_by_rule(company=company)
+    lines = [
+        *(f"{kpi['name']}, {kpi['period']}: read {kpi['value']:.15g} from {kpi['document']}" for kpi in outcome["read"]),
+        *(f"{kpi['name']}, {kpi['period']}: left, {kpi['reason']}" for kpi in outcome["not_read"]),
+    ]
+    return "\n".join(lines) or "No KPI is waiting to be read."
+
+
+def waiting_kpis(kpis: KpiPorts, company: str) -> list[WaitingKpi]:
+    with closing(kpis.storage.open_read_only()) as reader:
+        unread = waiting(kpis.store, reader, company)
+    values = kpis.store.values(company)
+    return [(definition, period, last_value_before(values, definition, period)) for definition, period in unread]
+
+
 def build_run_store() -> PostgresRunStore:
     return PostgresRunStore(PooledConnections(config.database_url()))
 
@@ -153,12 +181,14 @@ def build_definitions() -> DefinitionFiles:
     return DefinitionFiles(config.agents_dir(), tool_names())
 
 
-def build_run_engine(storage: Storage) -> RunEngine:
+def build_run_engine(context: ServiceContext) -> RunEngine:
     state = config.agent_state_dir()
     settings = RunnerSettings(config.agent_models(), tool_names(), config.tools_url(), config.run_id_header(), state)
     runner = ClaudeAgentRunner(ClaudeCodeRuntime(state), settings)
     definitions = build_definitions()
-    plans = build_run_plans(definitions, storage)
+    kpis = KpiPorts(PostgresKpiStore(PooledConnections(config.database_url())), context.storage,
+                    partial(company_document, context))
+    plans = build_run_plans(definitions, context.storage, kpis)
     ports = EnginePorts(build_run_store(), runner, definitions, config.parallel_steps())
     return RunEngine(ports, plans)
 
@@ -204,7 +234,7 @@ def build_worker_lanes() -> list[JobRunner]:
     context = build_context()
     queue = build_job_queue()
     load = partial(load_company, context)
-    engine = build_run_engine(context.storage)
+    engine = build_run_engine(context)
     # Two lanes, so that a step of a run can queue a load and wait for it. Only the first lane recovers
     return [
         JobRunner(queue, COLLECTION_KINDS, {kind: load for kind in COLLECTION_KINDS}, engine.fail_interrupted),
