@@ -2451,7 +2451,7 @@ export interface components {
             company: string;
             /**
              * Request
-             * @description What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier conversation, conversation. close_gaps takes {}.
+             * @description What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier conversation, conversation. close_gaps and read_kpis take {}.
              */
             request: {
                 [key: string]: unknown;
