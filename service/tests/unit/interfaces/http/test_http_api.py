@@ -107,6 +107,7 @@ ROUTES = {
     ("get", "/api/runs/{run_id}/events"),
     ("get", "/api/runs/{run_id}/events/stream"),
     ("post", "/api/runs/{run_id}/cancel"),
+    ("get", "/api/usage"),
     ("put", "/api/companies/{ticker}/kpis/{name}"),
     ("post", "/api/companies/{ticker}/kpis/{name}/values"),
     ("get", "/api/companies/{ticker}/kpis"),

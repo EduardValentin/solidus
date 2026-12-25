@@ -72,6 +72,8 @@ OPENING_SENTENCES = {
     "list_run_kinds": "Lists the kinds of run that can be started, each with its default budget.",
     "run_events": "Reads what a run did, as numbered events after a given number.",
     "cancel_run": "Cancels a queued or running run.",
+    "read_usage": "Lists agent runs with the tokens and the estimated price of each, and totals per company and per "
+                  "kind of work.",
     "define_kpi": "Defines a KPI to track for one company, replacing the one of that name; no value is stored.",
     "record_kpi_value": "Records a KPI's value for one period, only if the quoted passage of a saved document holds "
                         "that number.",
@@ -101,6 +103,7 @@ AT_MOST_60_WORDS = (
     "list_projections", "start_run", "run", "list_runs", "list_run_kinds", "run_events", "cancel_run",
     "continue_run", "report_findings", "define_kpi", "record_kpi_value", "list_kpis", "arrange_layout",
     "read_kpis_by_rule", "send_message", "retry_message", "thread",
+    "read_usage",
 )
 
 

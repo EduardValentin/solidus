@@ -1,0 +1,130 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { describe, expect, it } from 'vitest'
+
+import { renderWithClient, serve } from '../../testing.tsx'
+import { HAIKU, NOTE, SONNET, usageReport, usageRun, usageTotal } from './testing.tsx'
+import { UsagePage } from './UsagePage.tsx'
+
+function open(answer: (url: string) => unknown, address = '/usage') {
+  const fetched = serve((_method, url) => (url.startsWith('/api/usage') ? answer(url) : []))
+  renderWithClient(
+    <MemoryRouter initialEntries={[address]}>
+      <UsagePage />
+    </MemoryRouter>,
+  )
+  return fetched
+}
+
+const table = (name: RegExp) => screen.findByRole('table', { name })
+
+const rowsOf = (element: HTMLElement) =>
+  within(element)
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => within(row).queryAllByRole('cell').concat(within(row).queryAllByRole('rowheader')))
+    .map((cells) => cells.map((cell) => cell.textContent))
+
+describe('UsagePage', () => {
+  it('shows the totals and the runs the service gave', async () => {
+    const all = usageTotal({ runs: 7, estimated_usd: 1234.5 })
+    open(() => usageReport({ totals: { ...usageReport().totals, all } }))
+
+    const total = await table(/^All runs/)
+    expect(within(total).getByRole('cell', { name: '7' })).toBeVisible()
+    expect(within(total).getByRole('cell', { name: '32,400' })).toBeVisible()
+    expect(within(total).getByRole('cell', { name: '50,000' })).toBeVisible()
+    expect(within(total).getByRole('cell', { name: '$1,234.50' })).toBeVisible()
+    expect(within(await table(/^Per company/)).getByRole('rowheader', { name: 'NKE' })).toBeVisible()
+    expect(
+      within(await table(/^Per kind of work/)).getByRole('rowheader', { name: 'single_agent/data-collector' }),
+    ).toBeVisible()
+
+    const runs = await table(/^Runs/)
+    expect(within(runs).getByRole('rowheader', { name: 'NKE' })).toBeVisible()
+    expect(within(runs).getByRole('cell', { name: 'single_agent/data-collector' })).toBeVisible()
+    expect(within(runs).getByRole('cell', { name: /25 Dec 2026/ })).toBeVisible()
+    expect(within(runs).getByRole('cell', { name: '$6.50' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Show older runs' })).not.toBeInTheDocument()
+  })
+
+  it('leaves out the totals per company when one is chosen', async () => {
+    const fetched = open(() => usageReport({ company: 'NKE' }), '/usage?company=nke')
+
+    expect(await table(/^Per kind of work/)).toBeVisible()
+    expect(screen.queryByRole('table', { name: /^Per company/ })).not.toBeInTheDocument()
+    expect(fetched).toHaveBeenCalledWith('/api/usage?limit=50&offset=0&company=NKE', { method: 'GET' })
+  })
+
+  it('shows the note beside the prices', async () => {
+    open(() => usageReport())
+
+    for (const name of [/^All runs/, /^Per company/, /^Per kind of work/, /^Runs/]) {
+      expect(await table(name)).toHaveAccessibleName(expect.stringContaining(NOTE))
+    }
+    expect(screen.getAllByText(NOTE)).toHaveLength(5)
+  })
+
+  it('shows a run with two models in two rows', async () => {
+    open(() => usageReport({ runs: [usageRun({ usage: [HAIKU, SONNET] })] }))
+
+    const rows = rowsOf(await table(/^Runs/))
+
+    expect(rows).toHaveLength(2)
+    expect(rows[1]).toEqual(['claude-sonnet-5-6', '15,000', '900', '0', '0'])
+    expect(screen.getAllByRole('cell', { name: 'claude-sonnet-5-6' })).toHaveLength(1)
+  })
+
+  it('says a run that used nothing used no tokens', async () => {
+    open(() => usageReport({ runs: [usageRun({ usage: [], estimated_usd: 0 })] }))
+
+    const runs = await table(/^Runs/)
+
+    expect(within(runs).getByRole('cell', { name: 'No tokens used' })).toHaveAttribute('colspan', '5')
+    expect(within(runs).getByRole('cell', { name: '$0.00' })).toBeVisible()
+  })
+
+  it('marks a run that reached its budget', async () => {
+    open(() => usageReport({ runs: [usageRun({ status: 'budget_reached', status_label: 'budget reached' })] }))
+
+    const outcome = within(await table(/^Runs/)).getByRole('cell', { name: /budget reached/ })
+
+    expect(outcome).toHaveTextContent('⊣budget reached')
+  })
+
+  it('asks for older runs', async () => {
+    const older = usageRun({ run_id: 2, company: 'DECK' })
+    const fetched = open((url) =>
+      url.includes('offset=50') ? usageReport({ runs: [older] }) : usageReport({ more: true }),
+    )
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Show older runs' }))
+
+    expect(await within(await table(/^Runs/)).findByRole('rowheader', { name: 'DECK' })).toBeVisible()
+    expect(within(await table(/^Runs/)).getByRole('rowheader', { name: 'NKE' })).toBeVisible()
+    expect(fetched).toHaveBeenCalledWith('/api/usage?limit=50&offset=50', { method: 'GET' })
+    expect(screen.queryByRole('button', { name: 'Show older runs' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Runs' })).toHaveFocus()
+  })
+
+  it('shows an empty list in words', async () => {
+    const none = usageTotal({ runs: 0, usage: [], estimated_usd: 0 })
+    open(() => usageReport({ runs: [], totals: { all: none, by_company: [], by_kind: [] } }))
+
+    expect(await screen.findByText('No run yet.')).toBeVisible()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('says why the usage was refused and tries again', async () => {
+    let refused = true
+    open(() => (refused ? new Response('{"error":"ZZZ is not a company"}', { status: 422 }) : usageReport()))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('ZZZ is not a company')
+    refused = false
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await table(/^Runs/)).toBeVisible()
+  })
+})

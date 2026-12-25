@@ -44,6 +44,9 @@ RUN_ANSWERS = {
     "list_runs": {"runs": [], "more": 0},
     "list_run_kinds": {"kinds": [], "budget_limit_usd": 50.0},
     "run_events": {"events": [], "more": 0},
+    "read_usage": {"company": None, "runs": [], "more": False, "estimate_note": "note",
+                   "totals": {"all": {"runs": 0, "usage": [], "estimated_usd": 0.0}, "by_company": [],
+                              "by_kind": []}},
 }
 
 DOCUMENT_ANSWERS = {
@@ -310,6 +313,9 @@ class RecordingOperations:
 
     def cancel_run(self, *, run_id):
         return self._call("cancel_run", run_id=run_id)
+
+    def read_usage(self, *, company, limit, offset):
+        return self._call("read_usage", company=company, limit=limit, offset=offset)
 
     def continue_run(self, *, run_id, budget_usd):
         return self._call("continue_run", run_id=run_id, budget_usd=budget_usd)

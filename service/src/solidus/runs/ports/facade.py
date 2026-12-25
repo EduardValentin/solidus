@@ -21,6 +21,7 @@ from solidus.runs.ports.run_store import (
     RunStep,
     RunStore,
     StepStatus,
+    UsageRow,
 )
 
 __all__ = [
@@ -50,4 +51,5 @@ __all__ = [
     "Tier",
     "UnknownAgent",
     "UnknownRun",
+    "UsageRow",
 ]

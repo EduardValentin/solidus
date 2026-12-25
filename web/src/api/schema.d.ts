@@ -1225,6 +1225,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lists agent runs with the tokens and the estimated price of each, and totals per company and per kind of work.
+         * @description Lists agent runs with the tokens and the estimated price of each, and totals per company and per kind of work.
+         *     Totals cover every matching run, not only the page. A refusal lists every reason.
+         */
+        get: operations["read_usage_api_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1396,6 +1417,17 @@ export interface components {
             gaps: components["schemas"]["Gaps"] | null;
             /** Waiting */
             waiting: string[];
+        };
+        /** CompanyUsageTotal */
+        CompanyUsageTotal: {
+            /** Runs */
+            runs: number;
+            /** Usage */
+            usage: components["schemas"]["ModelUsageAnswer"][];
+            /** Estimated Usd */
+            estimated_usd: number;
+            /** Company */
+            company: string;
         };
         /** CompletedYear */
         CompletedYear: {
@@ -1723,6 +1755,17 @@ export interface components {
              * @description What the judgment rests on, at least one.
              */
             sources: components["schemas"]["SourceGiven"][];
+        };
+        /** KindUsageTotal */
+        KindUsageTotal: {
+            /** Runs */
+            runs: number;
+            /** Usage */
+            usage: components["schemas"]["ModelUsageAnswer"][];
+            /** Estimated Usd */
+            estimated_usd: number;
+            /** Work */
+            work: string;
         };
         /** KpiDefine */
         KpiDefine: {
@@ -2909,6 +2952,61 @@ export interface components {
             period: string;
             /** Reason */
             reason: string;
+        };
+        /** UsageReport */
+        UsageReport: {
+            /** Company */
+            company: string | null;
+            /** Runs */
+            runs: components["schemas"]["UsageRun"][];
+            /** More */
+            more: boolean;
+            totals: components["schemas"]["UsageTotals"];
+            /** Estimate Note */
+            estimate_note: string;
+        };
+        /** UsageRun */
+        UsageRun: {
+            /** Run Id */
+            run_id: number;
+            /** Kind */
+            kind: string;
+            /** Work */
+            work: string;
+            /** Company */
+            company: string;
+            /** Ran At */
+            ran_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "completed" | "failed" | "cancelled" | "budget_reached";
+            /** Status Label */
+            status_label: string;
+            /** Usage */
+            usage: components["schemas"]["ModelUsageAnswer"][];
+            /** Estimated Usd */
+            estimated_usd: number;
+        };
+        /** UsageTotal */
+        UsageTotal: {
+            /** Runs */
+            runs: number;
+            /** Usage */
+            usage: components["schemas"]["ModelUsageAnswer"][];
+            /** Estimated Usd */
+            estimated_usd: number;
+        };
+        /** UsageTotals */
+        UsageTotals: {
+            all: components["schemas"]["UsageTotal"];
+            /** By Company */
+            by_company: components["schemas"]["CompanyUsageTotal"][];
+            /** By Kind */
+            by_kind: components["schemas"]["KindUsageTotal"][];
         };
         /** ValidationError */
         ValidationError: {
@@ -5186,6 +5284,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SentMessage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_usage_api_usage_get: {
+        parameters: {
+            query?: {
+                /** @description Keeps the runs and totals of this ticker. */
+                company?: string | null;
+                /** @description How many runs to return, from 1 to 100. */
+                limit?: number;
+                /** @description How many matching rows to skip before the first one returned. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageReport"];
                 };
             };
             /** @description Validation Error */
