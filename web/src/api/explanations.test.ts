@@ -1,10 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { renderHook, waitFor } from '@testing-library/react'
-import { createElement, type ReactNode } from 'react'
+import { waitFor } from '@testing-library/react'
+import { createElement } from 'react'
 import { describe, expect, it } from 'vitest'
 
-import { renderWithClient, serve } from '../testing.tsx'
+import { renderHookWithClient, renderWithClient, serve } from '../testing.tsx'
 import { useExplainFigure, useExplanations } from './explanations.ts'
+import { createQueryClient } from './queryClient.ts'
 
 const REVENUE = { source: 'breakdown', name: 'segments/North America & Europe' }
 
@@ -44,10 +44,11 @@ describe('explanations', () => {
 
   it('shows at once that the company has no such figure', async () => {
     const fetched = serve(() => Response.json({ error: 'NKE has no such figure' }, { status: 404 }))
-    const wrapper = ({ children }: { children: ReactNode }) =>
-      createElement(QueryClientProvider, { client: new QueryClient(), children })
 
-    const { result } = renderHook(() => useExplainFigure('NKE', REVENUE, 'Q', true), { wrapper })
+    const { result } = renderHookWithClient(
+      () => useExplainFigure('NKE', REVENUE, 'Q', true),
+      createQueryClient(),
+    )
 
     await waitFor(() => expect(result.current.error?.message).toBe('NKE has no such figure'))
     expect(fetched).toHaveBeenCalledOnce()
