@@ -1,0 +1,217 @@
+name: CI
+
+env:
+  FEATURE_BRANCH: &feature_branch docs/research-platform-plan
+
+on:
+  pull_request:
+  push:
+    branches: [main, *feature_branch]
+  workflow_dispatch:
+    inputs:
+      health_path:
+        description: Path the deploy's health check asks for
+        default: /api/health
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - run: make test
+
+  postgres-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: research
+          POSTGRES_PASSWORD: research
+          POSTGRES_DB: research_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U research -d research_test"
+          --health-interval 2s --health-timeout 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - run: uv run --project service pytest service/tests/postgres -m postgres -q
+
+  image:
+    name: Image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+      deployable: ${{ github.ref == 'refs/heads/main' || github.ref == format('refs/heads/{0}', env.FEATURE_BRANCH) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Name the image
+        id: name
+        run: |
+          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          echo "tag=ghcr.io/${owner}/investing-research:${GITHUB_SHA}" >> "${GITHUB_OUTPUT}"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build the image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          pull: true
+          provenance: false
+          sbom: false
+          platforms: linux/amd64
+          tags: ${{ steps.name.outputs.tag }}
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Push the image
+        id: push
+        if: github.event_name != 'pull_request'
+        env:
+          TAG: ${{ steps.name.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          docker push "${TAG}"
+          image="$(docker inspect --format '{{index .RepoDigests 0}}' "${TAG}")"
+          [[ "${image}" == "${TAG%:*}@sha256:"* ]] || { echo "unexpected image reference: ${image}"; exit 1; }
+          echo "image=${image}" >> "${GITHUB_OUTPUT}"
+
+  all_checks:
+    name: All checks passed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    needs: [unit-tests, postgres-tests, image]
+    if: always() && github.event_name == 'pull_request'
+    steps:
+      - name: Fail unless every check succeeded
+        env:
+          UNIT_TESTS: ${{ needs.unit-tests.result }}
+          POSTGRES_TESTS: ${{ needs.postgres-tests.result }}
+          IMAGE: ${{ needs.image.result }}
+        run: |
+          if [[ "${UNIT_TESTS} ${POSTGRES_TESTS} ${IMAGE}" != "success success success" ]]; then
+            echo "::error::unit-tests ended as ${UNIT_TESTS}, postgres-tests as ${POSTGRES_TESTS}, Image as ${IMAGE}"
+            exit 1
+          fi
+
+  deploy_test:
+    name: Deploy to TEST
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    needs: [unit-tests, postgres-tests, image]
+    if: github.event_name != 'pull_request' && needs.image.outputs.deployable == 'true'
+    permissions:
+      contents: read
+      packages: read
+    concurrency:
+      group: deploy-test
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the deploy configuration
+        env:
+          TEST_NODE_HOSTNAME: ${{ vars.TEST_NODE_HOSTNAME }}
+          TEST_EDGE_HOSTNAME: ${{ vars.TEST_EDGE_HOSTNAME }}
+          TEST_SSH_KNOWN_HOSTS: ${{ vars.TEST_SSH_KNOWN_HOSTS }}
+          TEST_APP_BASE_PATH: ${{ vars.TEST_APP_BASE_PATH }}
+          TEST_OWNER_SOURCE_IPS: ${{ vars.TEST_OWNER_SOURCE_IPS }}
+          TAILSCALE_OAUTH_CLIENT_ID: ${{ secrets.TAILSCALE_OAUTH_CLIENT_ID }}
+          TAILSCALE_OAUTH_SECRET: ${{ secrets.TAILSCALE_OAUTH_SECRET }}
+        run: |
+          set -euo pipefail
+
+          for name in TEST_NODE_HOSTNAME TEST_EDGE_HOSTNAME TEST_SSH_KNOWN_HOSTS TEST_APP_BASE_PATH \
+            TEST_OWNER_SOURCE_IPS TAILSCALE_OAUTH_CLIENT_ID TAILSCALE_OAUTH_SECRET; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::${name} is empty; set it in the repository's Actions variables and secrets."
+              exit 1
+            fi
+          done
+
+          if [[ "${TEST_APP_BASE_PATH}" != "$(sed -n 's/^APP_BASE_PATH=//p' deploy/env/test.env)" ]]; then
+            echo "::error::TEST_APP_BASE_PATH differs from APP_BASE_PATH in deploy/env/test.env; make them the same."
+            exit 1
+          fi
+
+      - name: Connect to the TEST host
+        uses: ./.github/actions/remote-connect
+        with:
+          node-hostname: ${{ vars.TEST_NODE_HOSTNAME }}
+          ssh-known-hosts: ${{ vars.TEST_SSH_KNOWN_HOSTS }}
+          tailscale-oauth-client-id: ${{ secrets.TAILSCALE_OAUTH_CLIENT_ID }}
+          tailscale-oauth-secret: ${{ secrets.TAILSCALE_OAUTH_SECRET }}
+          tailscale-hostname: gha-investing-research-ci
+          tailscale-tags: tag:ci-app-deploy
+
+      - name: Copy the deploy files to the host
+        run: |
+          set -euo pipefail
+          source .github/actions/remote.sh
+
+          tar -czf - deploy | remote "sudo mkdir -p ${REMOTE_APP_DIRECTORY} \
+            && sudo tar --no-same-owner --no-same-permissions -xzf - -C ${REMOTE_APP_DIRECTORY}"
+
+      - name: Run the deploy on the host
+        env:
+          APP_IMAGE: ${{ needs.image.outputs.image }}
+          EDGE_HOSTNAME: ${{ vars.TEST_EDGE_HOSTNAME }}
+          OWNER_SOURCE_IPS: ${{ vars.TEST_OWNER_SOURCE_IPS }}
+          HOST_LABEL: ${{ vars.TEST_EDGE_HOSTNAME }}
+          HEALTH_PATH: ${{ inputs.health_path }}
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source .github/actions/remote.sh
+
+          # %q keeps each value a single word on the host, where deploy.sh checks it
+          assignments=(
+            "APP_IMAGE=${APP_IMAGE}"
+            "EDGE_HOSTNAME=${EDGE_HOSTNAME}"
+            "OWNER_SOURCE_IPS=${OWNER_SOURCE_IPS}"
+            "HOST_LABEL=${HOST_LABEL}"
+            "HEALTH_PATH=${HEALTH_PATH}"
+            "GHCR_USERNAME=${GHCR_USERNAME}"
+          )
+          remote_command="sudo env"
+          for assignment in "${assignments[@]}"; do
+            remote_command+=" $(printf '%q' "${assignment}")"
+          done
+          remote_command+=" bash ${REMOTE_APP_DIRECTORY}/deploy/scripts/deploy.sh"
+
+          remote "${remote_command}" <<< "${GHCR_TOKEN}"
+
+      - name: Remove the temporary SSH state
+        if: always()
+        run: rm -rf "${RUNNER_TEMP}/remote-deploy"

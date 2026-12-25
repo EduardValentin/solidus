@@ -20,10 +20,14 @@ def text_of(path):
     return (ROOT / path).read_text()
 
 
-def service_blocks(compose):
-    services = re.search(r"^services:\n(.*?)(?=^\S|\Z)", compose, re.M | re.S)[1]
-    _, *named = re.split(r"^  ([\w-]+):\n", services, flags=re.M)
+def blocks_under(key, yaml):
+    section = re.search(rf"^{key}:\n(.*?)(?=^\S|\Z)", yaml, re.M | re.S)[1]
+    _, *named = re.split(r"^  ([\w-]+):\n", section, flags=re.M)
     return dict(zip(named[::2], named[1::2]))
+
+
+def service_blocks(compose):
+    return blocks_under("services", compose)
 
 
 def test_compose_builds_the_image_from_the_root():
@@ -231,3 +235,46 @@ def test_a_value_it_cannot_use_is_refused_by_name(host, name, value):
     assert name in line
     assert not value.strip(" ,") or value not in line
     assert calls == []
+
+
+WORKFLOW = ".github/workflows/ci.yml"
+FEATURE_BRANCH = "docs/research-platform-plan"
+
+
+def jobs():
+    return blocks_under("jobs", text_of(WORKFLOW))
+
+
+def test_the_feature_branch_is_named_once():
+    named = [path.read_text().count(FEATURE_BRANCH) for path in (ROOT / ".github").rglob("*") if path.is_file()]
+    assert sum(named) == 1
+    workflow = text_of(WORKFLOW)
+    assert f"  FEATURE_BRANCH: &feature_branch {FEATURE_BRANCH}\n" in workflow
+    assert "    branches: [main, *feature_branch]\n" in workflow
+
+
+def test_the_deploy_job_runs_only_for_the_two_branches():
+    assert (
+        "      deployable: ${{ github.ref == 'refs/heads/main' "
+        "|| github.ref == format('refs/heads/{0}', env.FEATURE_BRANCH) }}\n"
+    ) in jobs()["image"]
+    assert (
+        "    if: github.event_name != 'pull_request' && needs.image.outputs.deployable == 'true'\n"
+    ) in jobs()["deploy_test"]
+
+
+def test_there_is_no_production_job():
+    assert sorted(jobs()) == ["all_checks", "deploy_test", "image", "postgres-tests", "unit-tests"]
+    assert "prod" not in text_of(WORKFLOW).lower()
+
+
+def test_only_the_image_job_may_write_packages():
+    assert [name for name, block in jobs().items() if "packages: write" in block] == ["image"]
+    assert text_of(WORKFLOW).count("packages: write") == 1
+
+
+def test_the_deploy_job_passes_what_the_script_reads():
+    script = text_of("deploy/scripts/deploy.sh")
+    read = set(re.findall(r"^require_match (\w+)", script, re.M))
+    passed = set(re.findall(r'^ +"(\w+)=\$\{\1\}"$', jobs()["deploy_test"], re.M))
+    assert passed == read
