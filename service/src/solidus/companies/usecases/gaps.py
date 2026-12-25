@@ -1,7 +1,14 @@
 from collections.abc import Sequence
 
 from solidus.collection.ports.facade import StoreReader
-from solidus.kernel.facade import BREAKDOWN_NAMES, LineItemValue, REGISTRY, UNRESOLVED_PROBLEMS
+from solidus.kernel.facade import (
+    BREAKDOWN_NAMES,
+    LINE_ITEM_NAMES,
+    LineItemValue,
+    REGISTRY,
+    short_label,
+    UNRESOLVED_PROBLEMS,
+)
 
 
 def company_gaps(reader: StoreReader, ticker: str, values: Sequence[LineItemValue]) -> dict:
@@ -17,7 +24,8 @@ def _line_item_gaps(values: Sequence[LineItemValue]) -> list[dict]:
         problems.setdefault(value.line_item, {})[UNRESOLVED_PROBLEMS[value.status]] = None
         years.setdefault(value.line_item, set()).add(value.fiscal_year)
     return [
-        {"line_item": item, "problem": "; ".join(problems[item]), "fiscal_years": sorted(years[item])}
+        {"line_item": item, "label": short_label(LINE_ITEM_NAMES[item]), "problem": "; ".join(problems[item]),
+         "fiscal_years": sorted(years[item])}
         for item in REGISTRY if item in problems
     ]
 

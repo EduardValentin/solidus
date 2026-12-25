@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router'
 
+import { ArrangePage } from '../pages/arrange/ArrangePage.tsx'
 import { CompanyPage } from '../pages/company/CompanyPage.tsx'
 import { HomePage } from '../pages/home/HomePage.tsx'
 import { ProjectionPage } from '../pages/projection/ProjectionPage.tsx'
@@ -7,6 +8,7 @@ import { ProjectionsPage } from '../pages/projections/ProjectionsPage.tsx'
 import { QuestionsPage } from '../pages/questions/QuestionsPage.tsx'
 import { UsagePage } from '../pages/usage/UsagePage.tsx'
 import { NotFoundPage } from '../pages/notFound/NotFoundPage.tsx'
+import { RunsPage } from '../pages/runs/RunsPage.tsx'
 import { Shell } from './Shell.tsx'
 
 export function AppRoutes() {
@@ -15,9 +17,11 @@ export function AppRoutes() {
       <Route element={<Shell />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/companies/:ticker" element={<CompanyPage />} />
+        <Route path="/companies/:ticker/arrange" element={<ArrangePage />} />
         <Route path="/companies/:ticker/questions" element={<QuestionsPage />} />
         <Route path="/companies/:ticker/projection" element={<ProjectionPage />} />
         <Route path="/projections" element={<ProjectionsPage />} />
+        <Route path="/runs" element={<RunsPage />} />
         <Route path="/usage" element={<UsagePage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

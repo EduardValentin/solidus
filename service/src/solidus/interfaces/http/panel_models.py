@@ -81,6 +81,12 @@ class HiddenPanel(BaseModel):
     id: int
     key: str
     title: str | None
+    level: Level
+
+
+class DefaultPanel(BaseModel):
+    id: int
+    level: Level
 
 
 class LayoutAnswer(BaseModel):
@@ -89,6 +95,7 @@ class LayoutAnswer(BaseModel):
     grid: Grid
     panels: list[PanelAnswer | BrokenPanelAnswer]
     hidden: list[HiddenPanel]
+    defaults: list[DefaultPanel]
     more: int
 
 
@@ -135,11 +142,17 @@ class Table(BaseModel):
     notes: list[str]
 
 
+class LastKnown(BaseModel):
+    period: str
+    value: float
+
+
 class Headline(BaseModel):
     label: str
     unit: str | None
     period: str
-    value: float
+    value: float | None
+    last_known: LastKnown | None
     previous_period: str | None
     previous: float | None
     change_pct: float | None
@@ -150,6 +163,7 @@ class Member(BaseModel):
     label: str
     text: str
     growth_pct: float | None
+    compared_with: str | None
 
 
 class PanelDataAnswer(BaseModel):

@@ -15,12 +15,16 @@ export type Layout = Omit<LayoutAnswer, 'panels'> & { panels: Panel[] }
 export type PanelData = Named<Schemas['PanelDataAnswer']>
 export type PanelSeries = Schemas['SeriesData']
 export type TableData = Schemas['Table']
-export type LevelChoice = { panel_id: number; level: Level }
+export type PanelChange = { panel_id: number; level?: Level | null; title?: string | null; hidden?: boolean }
+export type Arrangement = { order?: number[]; panels?: PanelChange[]; reset?: boolean }
 
 const MOST = 200
 
 const layoutKey = (ticker: string) => ['layout', ticker]
 const layoutPath = (ticker: string) => `/companies/${encodeURIComponent(ticker)}/layout`
+
+// Saves of one company run in order, so a late answer cannot undo a newer one.
+const saveScope = (ticker: string) => ({ id: `layout-${ticker}` })
 
 const named = <T extends { type: unknown; title: unknown }>(answer: T, fallback: string): Named<T> => ({
   ...answer,
@@ -60,9 +64,19 @@ export function usePanelData(ticker: string, panelId: number, periodType: Period
 export function useArrangeLayout(ticker: string) {
   const client = useQueryClient()
   return useMutation({
-    // Saves of one company run in order, so a late answer cannot undo a newer level.
-    scope: { id: `layout-${ticker}` },
-    mutationFn: (panels: LevelChoice[]) => request<LayoutAnswer>('PUT', layoutPath(ticker), { panels }),
+    scope: saveScope(ticker),
+    mutationFn: (arrangement: Arrangement) => request<LayoutAnswer>('PUT', layoutPath(ticker), arrangement),
     onSuccess: (layout) => client.setQueryData(layoutKey(ticker), layout),
+  })
+}
+
+/** Deletes one of the company's own panels; a template's panel would go from every page that follows it. */
+export function useRemovePanel(ticker: string) {
+  const client = useQueryClient()
+  return useMutation({
+    scope: saveScope(ticker),
+    mutationFn: (panelId: number) =>
+      request<Schemas['RemovedAnswer']>('DELETE', `/companies/${encodeURIComponent(ticker)}/panels/${panelId}`),
+    onSuccess: () => client.invalidateQueries({ queryKey: layoutKey(ticker) }),
   })
 }

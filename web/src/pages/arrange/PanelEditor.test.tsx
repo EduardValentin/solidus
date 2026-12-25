@@ -1,0 +1,82 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+
+import { PanelEditor } from './PanelEditor.tsx'
+import type { DraftPanel } from './useArrangementDraft.ts'
+
+const panel = (changes: Partial<DraftPanel> = {}): DraftPanel => ({
+  id: 1,
+  title: 'Revenue',
+  level: 'trend',
+  own: false,
+  ...changes,
+})
+
+function edit(changes: Partial<DraftPanel> = {}) {
+  const actions = { onRename: vi.fn(), onLevel: vi.fn(), onHide: vi.fn(), onDelete: vi.fn() }
+  render(<PanelEditor panel={panel(changes)} {...actions} />)
+  return actions
+}
+
+const field = () => screen.getByRole('textbox', { name: 'Title' })
+
+describe('PanelEditor', () => {
+  it('renames the selected panel', async () => {
+    const { onRename } = edit()
+    expect(screen.getByRole('heading', { name: 'Picked up · Revenue' })).toBeVisible()
+
+    await userEvent.clear(field())
+    await userEvent.type(field(), '  Sales  {Enter}')
+    expect(onRename).toHaveBeenLastCalledWith('Sales')
+    expect(field()).toHaveValue('Sales')
+
+    await userEvent.clear(field())
+    await userEvent.type(field(), 'Turnover')
+    await userEvent.click(screen.getByRole('button', { name: 'Rename' }))
+    expect(onRename).toHaveBeenLastCalledWith('Turnover')
+  })
+
+  it('ignores an empty title and puts the old one back', async () => {
+    const { onRename } = edit()
+
+    await userEvent.clear(field())
+    await userEvent.type(field(), '   {Enter}')
+
+    expect(onRename).not.toHaveBeenCalled()
+    expect(field()).toHaveValue('Revenue')
+  })
+
+  it('changes its level', () => {
+    const { onLevel } = edit()
+    const slider = screen.getByRole('slider', { name: 'Revenue detail' })
+
+    fireEvent.change(slider, { target: { value: '2' } })
+
+    expect(onLevel).toHaveBeenCalledWith('all_data')
+  })
+
+  it("hides a template's panel", async () => {
+    const { onHide } = edit()
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hide' }))
+
+    expect(onHide).toHaveBeenCalled()
+  })
+
+  it("asks before deleting the company's own panel", async () => {
+    const { onDelete } = edit({ own: true })
+    expect(screen.queryByRole('button', { name: 'Hide' })).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(screen.getByRole('dialog', { name: 'Delete Revenue?' })).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(onDelete).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete the panel' }))
+    expect(onDelete).toHaveBeenCalled()
+  })
+})

@@ -11,6 +11,7 @@ test('open a stored projection and change an assumption by keyboard', async ({ p
   await page.setViewportSize({ width: 390, height: 844 })
   let stored = projection()
   const { elsewhere, unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, {
+    'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/NKE/projection': () => stored,
     'GET /api/companies/NKE/projection/tracking': () => tracking([tracked('growth')]),
     'PUT /api/companies/NKE/projection/cases/base/values': () => (stored = edited),

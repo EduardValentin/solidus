@@ -1,8 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
+import type { Panel } from '../../api/panels.ts'
+import { explanation } from '../../features/explanations/testing.ts'
+import { renderWithClient, serve } from '../../testing.tsx'
 import { panel, panelData, series, table } from '../testing.ts'
 import { PanelFrame } from './PanelFrame.tsx'
 
@@ -17,7 +20,7 @@ function draw(changes: Partial<ComponentProps<typeof PanelFrame>> = {}) {
     onLevel: vi.fn(),
     ...changes,
   }
-  return { ...render(<PanelFrame {...props} />), props }
+  return { ...renderWithClient(<PanelFrame {...props} />), props }
 }
 
 describe('PanelFrame', () => {
@@ -82,6 +85,48 @@ describe('PanelFrame', () => {
 
     draw({ panel: panel({ id: 8, broken: 'the series names no figure' }), data: undefined })
     expect(screen.getByText('the series names no figure')).toBeInTheDocument()
+  })
+
+  it('has an explain control under its title at every level', () => {
+    for (const level of ['glance', 'trend', 'all_data'] as const) {
+      const { container, unmount } = draw({ level })
+      const control = screen.getByText('Explain Revenue').closest('details')!
+
+      expect(screen.getByRole('heading', { name: 'Revenue' }).compareDocumentPosition(control)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      expect(control.compareDocumentPosition(container.querySelector('[data-chart]')!)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      unmount()
+    }
+  })
+
+  it('keeps the explain control while loading, after a failure and when broken', () => {
+    const states = [
+      { data: undefined },
+      { data: undefined, error: new Error('no answer') },
+      { data: undefined, panel: panel({ broken: 'the series names no figure' } as Partial<Panel>) },
+    ]
+    for (const state of states) {
+      const { unmount } = draw(state)
+      expect(screen.getByText('Explain Revenue')).toBeInTheDocument()
+      unmount()
+    }
+  })
+
+  it('explains the figure of a figure panel directly', async () => {
+    const fetched = serve(() => explanation())
+    const figure = { source: 'metric', name: 'roe_pct' }
+    draw({ panel: panel({ type: 'figure' }), data: panelData({ type: 'figure', series: [series([1], { figure })] }) })
+
+    await userEvent.click(screen.getByText('Explain Revenue'))
+
+    expect(await screen.findByRole('heading', { name: 'Return on equity' })).toBeInTheDocument()
+    expect(fetched).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('/companies/NKE/figures/explain?source=metric&name=roe_pct&period_type=FY'),
+      expect.anything(),
+    )
   })
 
   it('says when there is nothing to show', () => {

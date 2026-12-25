@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Path, Query
+from pydantic import StrictInt
 
 from solidus.interfaces.http.answers import answer, described, Result
 from solidus.interfaces.http.panel_models import LayoutAnswer, PanelAnswer, PanelDataAnswer, RemovedAnswer
@@ -12,7 +13,9 @@ COMPANY_PATH = "/companies/{ticker}"
 Company = Annotated[str, Path(description=descriptions.COMPANY)]
 PanelNumber = Annotated[int, Path(alias="id", description=descriptions.PANEL_ID)]
 Panel = Annotated[dict, Body(description=descriptions.PANEL)]
-Arrangement = Annotated[list[dict], Body(embed=True, description=descriptions.ARRANGEMENT)]
+PanelOrder = Annotated[list[StrictInt] | None, Body(description=descriptions.PANEL_ORDER)]
+Arrangement = Annotated[list[dict] | None, Body(description=descriptions.ARRANGEMENT)]
+Reset = Annotated[bool, Body(description=descriptions.LAYOUT_RESET)]
 
 
 def build_router(operations: PanelOperations) -> APIRouter:
@@ -27,8 +30,10 @@ def build_router(operations: PanelOperations) -> APIRouter:
         return answer("company_layout", lambda: operations.company_layout(ticker=ticker, limit=limit, offset=offset))
 
     @router.put(f"{COMPANY_PATH}/layout", response_model=LayoutAnswer, **described(descriptions.ARRANGE_LAYOUT))
-    def arrange_layout(ticker: Company, panels: Arrangement) -> Result:
-        return answer("arrange_layout", lambda: operations.arrange_layout(ticker=ticker, panels=panels))
+    def arrange_layout(ticker: Company, order: PanelOrder = None, panels: Arrangement = None,
+                       reset: Reset = False) -> Result:
+        return answer("arrange_layout", lambda: operations.arrange_layout(
+            ticker=ticker, order=order, panels=panels, reset=reset))
 
     @router.get(f"{COMPANY_PATH}/panels/{{id}}/data", response_model=PanelDataAnswer,
                 **described(descriptions.PANEL_DATA))

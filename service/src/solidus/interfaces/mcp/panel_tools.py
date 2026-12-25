@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from mcp.server import MCPServer
-from pydantic import Field
+from pydantic import Field, StrictInt
 
 from solidus.interfaces.mcp.answers import answer, Result
 from solidus.interfaces.mcp.registration import tool_registration
@@ -12,7 +12,9 @@ from solidus.panels.ports.facade import PanelOperations
 Company = Annotated[str, Field(description=descriptions.COMPANY)]
 PanelNumber = Annotated[int, Field(description=descriptions.PANEL_ID)]
 Panel = Annotated[dict, Field(description=descriptions.PANEL)]
-Arrangement = Annotated[list[dict], Field(description=descriptions.ARRANGEMENT)]
+PanelOrder = Annotated[list[StrictInt] | None, Field(description=descriptions.PANEL_ORDER)]
+Arrangement = Annotated[list[dict] | None, Field(description=descriptions.ARRANGEMENT)]
+Reset = Annotated[bool, Field(description=descriptions.LAYOUT_RESET)]
 
 
 def register(server: MCPServer, operations: PanelOperations, gate: RunGate) -> None:
@@ -27,8 +29,10 @@ def register(server: MCPServer, operations: PanelOperations, gate: RunGate) -> N
         return answer("company_layout", lambda: operations.company_layout(ticker=ticker, limit=limit, offset=offset))
 
     @described(descriptions.ARRANGE_LAYOUT, scope=OWNER_ONLY)
-    def arrange_layout(ticker: Company, panels: Arrangement) -> Result:
-        return answer("arrange_layout", lambda: operations.arrange_layout(ticker=ticker, panels=panels))
+    def arrange_layout(ticker: Company, order: PanelOrder = None, panels: Arrangement = None,
+                       reset: Reset = False) -> Result:
+        return answer("arrange_layout", lambda: operations.arrange_layout(
+            ticker=ticker, order=order, panels=panels, reset=reset))
 
     @described(descriptions.PANEL_DATA, scope=READS)
     def panel_data(

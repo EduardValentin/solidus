@@ -81,13 +81,20 @@ class InMemoryPanelStore:
         return self.panel(panel_id)
 
     def set_level(self, panel_id: int, level: Level) -> None:
-        stored = self._panels.get(panel_id)
-        if stored is None or stored.company is None:
-            raise PanelNotFound(f"no company panel {panel_id}")
-        self._panels[panel_id] = replace(stored, level=level)
+        self._panels[panel_id] = replace(self._company_panel(panel_id), level=level)
+
+    def place_panel(self, panel_id: int, place: int) -> None:
+        self._panels[panel_id] = replace(self._company_panel(panel_id), place=place)
+
+    def rename_panel(self, panel_id: int, title: str) -> None:
+        stored = self._company_panel(panel_id)
+        self._panels[panel_id] = replace(stored, description=stored.description | {"title": title})
 
     def save_override(self, override: PanelOverride) -> None:
         self._overrides[override.company, override.panel_id] = override
+
+    def delete_override(self, company: str, panel_id: int) -> None:
+        self._overrides.pop((company, panel_id), None)
 
     def delete_panel(self, panel_id: int) -> None:
         self._panels.pop(panel_id, None)
@@ -98,6 +105,12 @@ class InMemoryPanelStore:
 
     def mark_seeded(self, key: str) -> None:
         self._seeded.add(key)
+
+    def _company_panel(self, panel_id: int) -> StoredPanel:
+        stored = self._panels.get(panel_id)
+        if stored is None or stored.company is None:
+            raise PanelNotFound(f"no company panel {panel_id}")
+        return stored
 
     def _owned_by(self, template_id: int | None, company: str | None) -> list[StoredPanel]:
         return [deepcopy(each) for _, each in sorted(self._panels.items())

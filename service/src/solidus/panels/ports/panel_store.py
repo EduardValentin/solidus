@@ -26,10 +26,10 @@ class StoredPanel:
 class PanelOverride:
     company: str
     panel_id: int
-    place: int | None
-    level: Level | None
-    title: str | None
-    hidden: bool
+    place: int | None = None
+    level: Level | None = None
+    title: str | None = None
+    hidden: bool = False
 
 
 class PanelStore(Protocol):
@@ -55,7 +55,13 @@ class PanelStore(Protocol):
 
     def set_level(self, panel_id: int, level: Level) -> None: ...
 
+    def place_panel(self, panel_id: int, place: int) -> None: ...
+
+    def rename_panel(self, panel_id: int, title: str) -> None: ...
+
     def save_override(self, override: PanelOverride) -> None: ...
+
+    def delete_override(self, company: str, panel_id: int) -> None: ...
 
     def delete_panel(self, panel_id: int) -> None: ...
 

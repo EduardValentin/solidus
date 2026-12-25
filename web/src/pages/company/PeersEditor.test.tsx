@@ -61,7 +61,7 @@ describe('PeersEditor', () => {
     await vi.waitFor(() => expect(asked('/panels/2/data').length).toBeGreaterThan(before))
   })
 
-  it("reads the panels again when the peer's load ends", async () => {
+  it("reads the panels and the explanations again when the peer's load ends", async () => {
     let state = job({ kind: 'load_company', company: 'DECK', status: 'running', progress: 'Collecting statements' })
     let linked = false
     const { client, asked } = openCompany((method, url) => {
@@ -78,11 +78,14 @@ describe('PeersEditor', () => {
     await addDeckers()
     expect(await within(await editor()).findByText('Collecting statements')).toBeInTheDocument()
     const before = asked('/panels/2/data').length
+    const explained = ['explain', 'NKE', 'line_item', 'revenue', 'FY']
+    client.setQueryData(explained, { peers: [{ company: 'DECK', missing: 'DECK is not loaded' }] })
 
     state = { ...state, status: 'done' }
     await act(() => client.refetchQueries({ queryKey: ['job', 7] }))
 
     await vi.waitFor(() => expect(asked('/panels/2/data').length).toBeGreaterThan(before))
+    expect(client.getQueryState(explained)?.isInvalidated).toBe(true)
     expect(within(await editor()).queryByText('Collecting statements')).toBeNull()
   })
 })

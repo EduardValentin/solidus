@@ -1,7 +1,7 @@
 import type { CaseName, Projection, ProjectionTracking } from '../../api/projections.ts'
 import { CELL, ROW_HEADING, ScrollRegion } from '../../panels/frame/tableParts.tsx'
 import { boxStyle } from '../../ui/boxStyle.ts'
-import { formatFigure, unitWords } from '../../ui/format.ts'
+import { formatFigure, rowUnitWords } from '../../ui/format.ts'
 import { StatusMarker } from '../../ui/StatusMarker.tsx'
 
 type Tracked = ProjectionTracking['cases'][number]['assumptions'][number]
@@ -53,7 +53,7 @@ function AssumptionRows({ node, tracked }: { node: Node; tracked: Tracked | unde
   const heading = (
     <th scope="row" rowSpan={lines} className={ROW_HEADING}>
       <div>{node.label}</div>
-      <div className="mt-4 text-size-caption font-body text-muted">{unitWords(node.unit)}</div>
+      <div className="mt-4 text-size-caption font-body text-muted">{rowUnitWords(node.unit)}</div>
     </th>
   )
 

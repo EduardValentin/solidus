@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router'
 
 import type { CaseName, Projection } from '../../api/projections.ts'
 import { CELL, NEWEST, ROW_HEADING, ScrollRegion } from '../../panels/frame/tableParts.tsx'
-import { formatFigure, unitWords } from '../../ui/format.ts'
+import { formatFigure, rowUnitWords } from '../../ui/format.ts'
 import { linkStyle } from '../../ui/linkStyle.ts'
 import { AssumptionCell } from './AssumptionCell.tsx'
 import { projectionRows, type ProjectionRow } from './rows.ts'
@@ -74,7 +74,7 @@ function RowLabel({ row }: { row: ProjectionRow }) {
   return (
     <div className={`max-tablet:max-w-tree-label ${INDENTS[row.depth]}`}>
       <div>{row.label}</div>
-      <div className={NOTE}>{unitWords(row.unit)}</div>
+      <div className={NOTE}>{rowUnitWords(row.unit)}</div>
       {row.computed && <div className={NOTE}>Computed from other figures</div>}
       {row.formula !== null && (
         <>

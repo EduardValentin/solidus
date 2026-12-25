@@ -29,7 +29,7 @@ const NIKE: Schemas['CompanyEntry'] = {
   warning: null,
   jobs: [],
   attention: [],
-  revenue: { years: [{ fiscal_year: 2026, value: 46_400_000_000 }], growth_pct: 0.2 },
+  revenue: { years: [{ fiscal_year: 2026, value: 46_400_000_000 }], growth_pct: 0.2, compared_with: 2025, last_known: null },
 }
 
 test('search, load a company, see it in the list', async ({ page, baseURL }) => {
@@ -38,6 +38,7 @@ test('search, load a company, see it in the list', async ({ page, baseURL }) => 
   const { elsewhere, unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, {
     'GET /api/companies': () => (loaded ? [NIKE] : []),
     'GET /api/projections': () => NO_PROJECTIONS,
+    'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/search': () => [{ ...MATCH, loaded }],
     'POST /api/companies/NKE/load': () => job('queued'),
     'GET /api/jobs/7': () => {

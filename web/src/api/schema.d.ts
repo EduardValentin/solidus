@@ -582,13 +582,13 @@ export interface paths {
         /**
          * Shows a company's page: its layout template and every panel on it, in place.
          * @description Shows a company's page: its layout template and every panel on it, in place.
-         *     Use it to find panel ids or see what a page holds. Returns template, grid, panels in order with their level and sizes (broken ones say why), hidden panels and how many more follow.
+         *     Use it to find panel ids or see what a page holds. Returns template, grid, panels in order with their level and sizes (broken ones say why), hidden panels, every panel's default order and level, and how many more follow.
          */
         get: operations["company_layout_api_companies__ticker__layout_get"];
         /**
-         * Stores how one company's page is arranged: the level of detail of its panels.
-         * @description Stores how one company's page is arranged: the level of detail of its panels.
-         *     Use it to keep the level chosen for a panel. Panels not named stay as they are. Returns the layout, or every reason for refusing.
+         * Stores how one company's page is arranged: the order of its panels, their levels of detail, their titles and which are hidden.
+         * @description Stores how one company's page is arranged: the order of its panels, their levels of detail, their titles and which are hidden.
+         *     What is not named stays as it is. A reset applies before the rest. Changes no template. Returns the layout, or every reason for refusing.
          */
         put: operations["arrange_layout_api_companies__ticker__layout_put"];
         post?: never;
@@ -608,7 +608,7 @@ export interface paths {
         /**
          * Computes one panel's data for a company from stored figures.
          * @description Computes one panel's data for a company from stored figures.
-         *     Use it to read what a panel shows. Returns periods, series with points (missing ones say why), the headline with its change over a year, a breakdown's members, a built table, and why nothing is available.
+         *     Use it to read what a panel shows. Returns periods, series with points (missing ones say why), members, a table, why nothing is available, and the headline: the latest period's value or the last known. Quarterly balance-sheet amounts compare with the previous quarter's end, all else with a year earlier.
          */
         get: operations["panel_data_api_companies__ticker__panels__id__data_get"];
         put?: never;
@@ -1264,12 +1264,23 @@ export interface components {
         /** Body_arrange_layout_api_companies__ticker__layout_put */
         Body_arrange_layout_api_companies__ticker__layout_put: {
             /**
-             * Panels
-             * @description The panels to change, each with panel_id (from company_layout) and level (glance, trend or all_data).
+             * Order
+             * @description Panel ids from first to last. Panels shown on the page and left out follow in their present order.
              */
-            panels: {
+            order?: number[] | null;
+            /**
+             * Panels
+             * @description The panels to change, each with panel_id (from company_layout) and any of level (glance, trend or all_data), title and hidden (true or false). A null level or title returns to the default.
+             */
+            panels?: {
                 [key: string]: unknown;
-            }[];
+            }[] | null;
+            /**
+             * Reset
+             * @description True returns every panel to its default place and level. Titles and hidden panels stay.
+             * @default false
+             */
+            reset: boolean;
         };
         /** BreakdownProposal */
         BreakdownProposal: {
@@ -1472,6 +1483,16 @@ export interface components {
             /** Confirmed At */
             confirmed_at: string;
         };
+        /** DefaultPanel */
+        DefaultPanel: {
+            /** Id */
+            id: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "glance" | "trend" | "all_data";
+        };
         /** DerivedAnswer */
         DerivedAnswer: {
             /** Name */
@@ -1616,6 +1637,8 @@ export interface components {
             inputs: components["schemas"]["FormulaInput"][];
             /** Result */
             result: number;
+            /** Result Text */
+            result_text: string;
         };
         /** FormulaInput */
         FormulaInput: {
@@ -1631,6 +1654,8 @@ export interface components {
             status: string;
             /** Counted As Zero */
             counted_as_zero: boolean;
+            /** Text */
+            text: string;
         };
         /** FoundPassage */
         FoundPassage: {
@@ -1671,7 +1696,8 @@ export interface components {
             /** Period */
             period: string;
             /** Value */
-            value: number;
+            value: number | null;
+            last_known: components["schemas"]["LastKnown"] | null;
             /** Previous Period */
             previous_period: string | null;
             /** Previous */
@@ -1689,6 +1715,11 @@ export interface components {
             key: string;
             /** Title */
             title: string | null;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "glance" | "trend" | "all_data";
         };
         /** History */
         History: {
@@ -1701,6 +1732,8 @@ export interface components {
             latest: components["schemas"]["YearValue"];
             /** Median */
             median: number;
+            /** Median Text */
+            median_text: string;
             /** Position */
             position: string;
         };
@@ -1861,6 +1894,13 @@ export interface components {
             /** Not Read */
             not_read: components["schemas"]["UnreadKpi"][];
         };
+        /** LastKnown */
+        LastKnown: {
+            /** Period */
+            period: string;
+            /** Value */
+            value: number;
+        };
         /** LatestKpiValue */
         LatestKpiValue: {
             /** Period */
@@ -1880,6 +1920,8 @@ export interface components {
             panels: (components["schemas"]["PanelAnswer"] | components["schemas"]["BrokenPanelAnswer"])[];
             /** Hidden */
             hidden: components["schemas"]["HiddenPanel"][];
+            /** Defaults */
+            defaults: components["schemas"]["DefaultPanel"][];
             /** More */
             more: number;
         };
@@ -1893,6 +1935,8 @@ export interface components {
         LineItemGap: {
             /** Line Item */
             line_item: string;
+            /** Label */
+            label: string;
             /** Problem */
             problem: string;
             /** Fiscal Years */
@@ -2010,6 +2054,8 @@ export interface components {
             text: string;
             /** Growth Pct */
             growth_pct: number | null;
+            /** Compared With */
+            compared_with: string | null;
         };
         /** MessageSend */
         MessageSend: {
@@ -2164,6 +2210,8 @@ export interface components {
             value: number | null;
             /** Fiscal Year */
             fiscal_year: number | null;
+            /** Text */
+            text: string | null;
             /** Missing */
             missing: string | null;
         };
@@ -2461,6 +2509,9 @@ export interface components {
         Revenue: {
             /** Years */
             years: components["schemas"]["RevenueYear"][];
+            last_known: components["schemas"]["RevenueYear"] | null;
+            /** Compared With */
+            compared_with: number | null;
             /** Growth Pct */
             growth_pct: number | null;
         };
@@ -3091,6 +3142,8 @@ export interface components {
             value: number;
             /** Fiscal Year */
             fiscal_year: number;
+            /** Text */
+            text: string;
         };
     };
     responses: never;
@@ -4086,7 +4139,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "application/json": components["schemas"]["Body_arrange_layout_api_companies__ticker__layout_put"];
             };

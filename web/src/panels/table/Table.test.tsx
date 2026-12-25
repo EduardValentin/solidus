@@ -1,6 +1,9 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
+import { explanation } from '../../features/explanations/testing.ts'
+import { renderWithClient, serve } from '../../testing.tsx'
 import { absent, panelData, series, years } from '../testing.ts'
 import { Table } from './Table.tsx'
 
@@ -37,5 +40,34 @@ describe('Table', () => {
     render(<Table data={{ ...data, series: [absent(eps, [6])] }} level="trend" stacked={false} />)
 
     expect(screen.getByRole('row', { name: 'EPS not reported 6 5 4 3' })).toBeInTheDocument()
+  })
+
+  describe.each(['trend', 'all_data'] as const)('at %s', (level) => {
+    const figure = { source: 'metric', name: 'eps' }
+    const draw = () =>
+      renderWithClient(
+        <Table data={{ ...data, series: [{ ...eps, figure }, shares] }} level={level} stacked={false} />,
+      )
+
+    it('gives each row that is a figure an explain control', () => {
+      draw()
+      expect(screen.getByRole('button', { name: 'Explain EPS' })).toBeInTheDocument()
+    })
+
+    it('gives a row that is no figure none', () => {
+      draw()
+      expect(screen.getAllByRole('button')).toHaveLength(1)
+    })
+
+    it('opens the explanation right after its row', async () => {
+      serve(() => explanation())
+      draw()
+      const control = screen.getByRole('button', { name: 'Explain EPS' })
+
+      await userEvent.click(control)
+
+      const heading = await screen.findByRole('heading', { name: 'Return on equity' })
+      expect(control.closest('tr')!.nextElementSibling).toContainElement(heading)
+    })
   })
 })

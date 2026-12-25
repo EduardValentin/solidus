@@ -1,4 +1,5 @@
 import { useArrangeLayout, usePanelData, type Panel, type PeriodType } from '../../api/panels.ts'
+import { hasOnlyWords } from '../../panels/frame/PanelBody.tsx'
 import { PanelFrame } from '../../panels/frame/PanelFrame.tsx'
 import { useLevel } from '../../panels/frame/useLevel.ts'
 import { gridPlace } from './gridPlace.ts'
@@ -10,11 +11,11 @@ export function PanelSlot({ ticker, panel, columns, hero, periodType }: Props) {
   const { data, error, refetch } = usePanelData(ticker, panel.id, periodType)
   const arrange = useArrangeLayout(ticker)
   const { level, choose, error: saveError } = useLevel(panel.level, (next) =>
-    arrange.mutateAsync([{ panel_id: panel.id, level: next }]),
+    arrange.mutateAsync({ panels: [{ panel_id: panel.id, level: next }] }),
   )
 
   return (
-    <div {...gridPlace(panel.sizes[level], columns)}>
+    <div {...gridPlace(panel.sizes[level], columns, hasOnlyWords(panel, data))}>
       <PanelFrame
         ticker={ticker}
         panel={panel}

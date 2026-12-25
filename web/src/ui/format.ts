@@ -37,6 +37,7 @@ export function axisTick(value: number, unit: string): string {
   return signed(value, String(Number(amount.toFixed(2))))
 }
 
+const NAMED_UNITS: Record<string, string> = { USD: 'USD millions', shares: 'Shares millions', percent: '%' }
 const UNIT_WORDS: Record<string, string> = { percent: '%', 'USD per share': '$', shares: '', count: '' }
 const LEAST_SHORTENED_COUNT = 10_000
 
@@ -82,12 +83,26 @@ const FIGURE_UNIT_WORDS: Record<string, string> = {
   'USD per share': 'US dollars per share',
 }
 
-export const unitWords = (unit: string) => FIGURE_UNIT_WORDS[unit] ?? unit
+/** The unit written under a row's label. */
+export const rowUnitWords = (unit: string) => FIGURE_UNIT_WORDS[unit] ?? unit
 
 const STORED_UNIT_WORDS: Record<string, string> = { USD: 'US dollars', 'USD per share': 'US dollars per share' }
 
 /** The unit of the unscaled number a field holds. */
 export const storedUnitWords = (unit: string) => STORED_UNIT_WORDS[unit] ?? unit
+
+/** The unit of a figure as the service formats it, named beside its values or its row. */
+export function unitWords(unit: string | null): string {
+  return unit ? (NAMED_UNITS[unit] ?? unit) : ''
+}
+
+/** An amount of estimated money; only a measured zero may read as zero. */
+export function dollars(amount: number): string {
+  return amount > 0 && amount < 0.01 ? 'under $0.01' : `$${amount.toFixed(2)}`
+}
+
+/** A table cell of the service, its negative sign written as the minus sign. */
+export const withMinusSign = (text: string) => text.replace(/^-(?=[$\d.])/, '−')
 
 export function signedPercent(pct: number): string {
   const size = Math.abs(pct).toFixed(1)
@@ -98,16 +113,17 @@ export function changeWords(headline: {
   unit: string | null
   value: number
   previous: number | null
+  previous_period: string | null
   change_pct: number | null
 }): string {
-  const { value, previous, change_pct } = headline
+  const { value, previous, change_pct, previous_period } = headline
   const unit = headline.unit ?? ''
-  if (change_pct !== null) return growthWords(change_pct)
+  const period = (previous_period ?? '').replace(/^Year ended/, 'year ended')
+  if (change_pct !== null) return `${growthWords(change_pct)} vs ${period}`
   if (previous === null) return ''
   const before = shortFigure(previous, unit)
-  if (unit !== 'percent') return `From ${before}`
-  if (shortFigure(value, unit) === before) return 'No change'
-  return `${value > previous ? 'Up' : 'Down'} from ${before}`
+  if (shortFigure(value, unit) === before) return `No change vs ${period}`
+  return `${value > previous ? 'Up' : 'Down'} from ${before} in ${period}`
 }
 
 export function growthWords(pct: number): string {

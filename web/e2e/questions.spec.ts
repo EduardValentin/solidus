@@ -17,7 +17,7 @@ const NIKE: Schemas['CompanyEntry'] = {
   warning: null,
   jobs: [],
   attention: [],
-  revenue: { years: [{ fiscal_year: 2026, value: 46_400_000_000 }], growth_pct: 0.2 },
+  revenue: { years: [{ fiscal_year: 2026, value: 46_400_000_000 }], growth_pct: 0.2, compared_with: 2025, last_known: null },
 }
 
 const message = (id: number, text: string, state: State, answer: string | null): Message => ({
@@ -83,6 +83,7 @@ async function answerFromTheMocks(page: Page, origin: string) {
   const mocks: Record<string, (body: unknown) => unknown> = {
     'GET /api/companies': () => [NIKE],
     'GET /api/projections': () => NO_PROJECTIONS,
+    'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/NKE/thread': thread,
     'POST /api/companies/NKE/thread': (body) => send(body as Schemas['MessageSend']),
   }

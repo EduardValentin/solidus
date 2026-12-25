@@ -38,3 +38,24 @@ def test_a_panel_is_saved_read_and_removed_through_the_tools():
     assert call(service, "remove_panel", {"ticker": "ALFA", "panel_id": saved["id"]})["removed"] is True
     assert call(service, "panel_data", {"ticker": "ALFA", "panel_id": saved["id"]}) == {
         "error": f"no panel {saved['id']}"}
+
+
+def test_arrange_layout_returns_every_reason():
+    _, service = seeded_panels("ALFA")
+
+    answer = call(service, "arrange_layout", {
+        "ticker": "ALFA", "order": [999], "panels": [{"panel_id": 1, "title": "", "hidden": "yes"}], "reset": True})
+
+    assert answer["reasons"] == ["panel tile_revenue: the title must have 1 to 80 characters",
+                                 "panel tile_revenue: hidden must be true or false",
+                                 "panel 999 is not on ALFA's page"]
+    assert answer["error"] == "; ".join(answer["reasons"])
+
+
+def test_an_arrangement_is_saved_through_the_tool():
+    _, service = seeded_panels("ALFA")
+    first, *rest = [each["id"] for each in call(service, "company_layout", {"ticker": "ALFA"})["panels"]]
+
+    answer = call(service, "arrange_layout", {"ticker": "ALFA", "order": [*rest, first]})
+
+    assert [each["id"] for each in answer["panels"]] == [*rest, first]

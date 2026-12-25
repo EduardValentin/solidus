@@ -8,18 +8,18 @@ import { dashOf } from './marks.ts'
 
 export const withUnit = ({ label, scale }: Drawn) => (scale.unit ? `${label} (${scale.unit})` : label)
 
-/** The latest value and, with `periods`, the one a year before, as "Gross margin 42.9%, from 42.7%". */
+/** The latest value and, with `periods`, the one a year before, as "Gross margin 42.9%, from 42.7% in FY2025". */
 export function withLatest(each: Drawn, periods: PanelData['periods'] = []): string {
   const { label, unit, values } = each
   const latest = values.at(-1)
   if (latest == null) return withUnit(each)
   const now = periods.at(-1)
-  const before = values[
-    periods.findIndex(
-      (period) => period.fiscal_year === now!.fiscal_year - 1 && period.fiscal_quarter === now!.fiscal_quarter,
-    )
-  ]
-  return `${label} ${shortFigure(latest, unit)}${before == null ? '' : `, from ${shortFigure(before, unit)}`}`
+  const earlier = periods.findIndex(
+    (period) => period.fiscal_year === now!.fiscal_year - 1 && period.fiscal_quarter === now!.fiscal_quarter,
+  )
+  const before = values[earlier]
+  const from = before == null ? '' : `, from ${shortFigure(before, unit)} in ${periods[earlier].label}`
+  return `${label} ${shortFigure(latest, unit)}${from}`
 }
 
 /** Names each series beside its mark, with its unit unless `words` says something else. */
