@@ -174,7 +174,24 @@ jobs:
           tailscale-hostname: gha-investing-research-ci
           tailscale-tags: tag:ci-app-deploy
 
+      - name: Check that this commit is still the head of its branch
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          branch="${GITHUB_REF#refs/heads/}"
+          head="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${branch}" --jq .object.sha)"
+          if [[ "${head}" == "${GITHUB_SHA}" ]]; then
+            echo "current=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::notice::Not deploying ${GITHUB_SHA}: the head of ${branch} is now ${head}."
+            echo "current=false" >> "${GITHUB_OUTPUT}"
+          fi
+
       - name: Copy the deploy files to the host
+        if: steps.head.outputs.current == 'true'
         run: |
           set -euo pipefail
           source .github/actions/remote.sh
@@ -183,6 +200,7 @@ jobs:
             && sudo tar --no-same-owner --no-same-permissions -xzf - -C ${REMOTE_APP_DIRECTORY}"
 
       - name: Run the deploy on the host
+        if: steps.head.outputs.current == 'true'
         env:
           APP_IMAGE: ${{ needs.image.outputs.image }}
           EDGE_HOSTNAME: ${{ vars.TEST_EDGE_HOSTNAME }}
