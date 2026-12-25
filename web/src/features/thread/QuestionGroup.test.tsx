@@ -3,12 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { QuestionGroup as Group } from '../../api/thread.ts'
-import { renderWithClient, serve } from '../../testing.tsx'
+import { renderWithRouter, serve } from '../../testing.tsx'
 import { QuestionGroup } from './QuestionGroup.tsx'
 import { group, message } from './testing.ts'
 
 function renderGroup(...groups: Group[]) {
-  return renderWithClient(
+  return renderWithRouter(
     <>
       {groups.map((each) => (
         <QuestionGroup

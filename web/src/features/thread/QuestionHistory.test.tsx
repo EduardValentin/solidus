@@ -2,8 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderWithClient, serve } from '../../testing.tsx'
-import { company } from '../../pages/home/testing.tsx'
+import { company, renderWithRouter, serve } from '../../testing.tsx'
 import { QuestionHistory } from './QuestionHistory.tsx'
 import { group, message, thread } from './testing.ts'
 
@@ -27,7 +26,7 @@ describe('QuestionHistory', () => {
 
   it('opens the group its address names', async () => {
     serve((_, url) => answering(url))
-    renderWithClient(<QuestionHistory ticker="NKE" />, { at: '/companies/NKE/questions#question-3' })
+    renderWithRouter(<QuestionHistory ticker="NKE" />, { at: '/companies/NKE/questions#question-3' })
 
     await screen.findByText('An old one?', { selector: 'summary b' })
 
@@ -39,7 +38,7 @@ describe('QuestionHistory', () => {
 
   it('opens the groups that match and restores them when the filter clears', async () => {
     serve((_, url) => answering(url))
-    renderWithClient(<QuestionHistory ticker="NKE" />)
+    renderWithRouter(<QuestionHistory ticker="NKE" />)
     await userEvent.click(await screen.findByText('Did cash cover it?', { selector: 'summary b' }))
     await waitFor(() => expect(groupOf('Did cash cover it?')).toHaveAttribute('open'))
     await userEvent.type(screen.getByRole('textbox', { name: /Did cash cover it/ }), 'kept draft')
@@ -59,7 +58,7 @@ describe('QuestionHistory', () => {
 
   it('asks for older questions', async () => {
     const fetched = serve((_, url) => answering(url))
-    renderWithClient(<QuestionHistory ticker="NKE" />)
+    renderWithRouter(<QuestionHistory ticker="NKE" />)
 
     await userEvent.click(await screen.findByRole('button', { name: 'Show older questions (1)' }))
 
@@ -76,7 +75,7 @@ describe('QuestionHistory', () => {
         ? [company({ name: 'NIKE' })]
         : thread([working, failed, CASH], { working: { question_id: 3, message_id: 3, run_id: 103 } }),
     )
-    renderWithClient(<QuestionHistory ticker="NKE" />)
+    renderWithRouter(<QuestionHistory ticker="NKE" />)
     const followUp = await screen.findByRole('textbox', { name: /Did cash cover it/ })
     const box = screen.getByRole('textbox', { name: /Ask a new question/ })
 
@@ -104,7 +103,7 @@ describe('QuestionHistory', () => {
             working: { question_id: 3, message_id: 3, run_id: 103 },
           })
     })
-    const { container } = renderWithClient(<QuestionHistory ticker="NKE" />)
+    const { container } = renderWithRouter(<QuestionHistory ticker="NKE" />)
     const region = () => container.querySelector('[aria-live="polite"]')!
     await waitFor(() => expect(region()).toHaveTextContent('A reply is being written.'))
     const box = screen.getByRole('textbox', { name: /Ask a new question/ })

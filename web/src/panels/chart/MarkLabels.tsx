@@ -1,0 +1,115 @@
+import { DefaultZIndexes, usePlotArea, useXAxisScale, useYAxisScale, ZIndexLayer } from 'recharts'
+
+import { barBoxes } from './barBoxes.ts'
+import type { Drawn } from './drawn.ts'
+import { labelStep, overlap, placeLabels, type Box, type WantedLabel } from './placeLabels.ts'
+
+const FROM_BAR = 10
+const FROM_POINT = 15
+const POINT = 5
+const LEAST_BACKED_BAR = 16
+
+type Label = WantedLabel & { key: string; color: string }
+
+/** The values at the marks, placed together so that no two collide. */
+export function MarkLabels({ periods, drawn, stacked }: { periods: string[]; drawn: Drawn[]; stacked: boolean }) {
+  const area = usePlotArea()
+  const across = useXAxisScale()
+  const scales = { left: useYAxisScale('left'), right: useYAxisScale('right') }
+  if (!area || !across) return null
+
+  const slot = area.width / periods.length
+  const x = (period: number) => across(periods[period], { position: 'middle' }) ?? 0
+  const bars = drawn.filter((each) => each.shape === 'bar')
+  const boxes = barBoxes(bars, stacked, { x, y: (value) => scales.left?.(value) ?? 0, slot })
+  const allBars = boxes.flat().filter((box) => box !== null)
+  const points = drawn
+    .filter((each) => each.shape !== 'bar')
+    .flatMap(({ side, values }) =>
+      values.map((value, period) => (value === null ? null : pointBox(x(period), scales[side]?.(value) ?? 0))),
+    )
+    .filter((box) => box !== null)
+
+  const texts = drawn.flatMap(({ values, scale }) => values.filter((value) => value !== null).map(scale.label))
+  const step = labelStep(texts, slot)
+  const last = periods.length - 1
+
+  const wanted = drawn.flatMap((each) =>
+    each.values.flatMap((value, period): Label[] => {
+      if (value === null || (last - period) % step !== 0) return []
+      const latest = period === last
+      const label = { key: `${each.key}-${period}`, text: each.scale.label(value), latest }
+      if (each.shape !== 'bar') {
+        const y = scales[each.side]?.(value) ?? 0
+        const centres = [y - FROM_POINT, y + FROM_POINT]
+        return [{ ...label, x: x(period), centres, clearOf: points, color: each.mark.latest }]
+      }
+      const own = boxes[bars.indexOf(each)][period]!
+      return [
+        {
+          ...label,
+          x: (own.left + own.right) / 2,
+          centres: stacked ? insideSegment(own) : besideBar(own, value < 0),
+          clearOf: stacked ? points : [...points, ...allBars.filter((box) => box !== own)],
+          color: `var(--color-${stacked || latest ? 'focus' : 'label'})`,
+        },
+      ]
+    }),
+  )
+
+  return (
+    <ZIndexLayer zIndex={DefaultZIndexes.label}>
+      {placeLabels(wanted, {
+        left: area.x,
+        right: area.x + area.width,
+        top: 0,
+        bottom: area.y + area.height,
+      }).map((label) => (
+        <MarkLabel key={label.key} label={label} backed={allBars.some((bar) => overlap(label.box, bar))} />
+      ))}
+    </ZIndexLayer>
+  )
+}
+
+function MarkLabel({ label, backed }: { label: Label & { box: Box }; backed: boolean }) {
+  const { box, text, color, latest } = label
+  const halo = 'stroke-panel [paint-order:stroke] [stroke-width:var(--space-4)]'
+  return (
+    <g>
+      {backed && (
+        <rect
+          x={box.left}
+          y={box.top}
+          width={box.right - box.left}
+          height={box.bottom - box.top}
+          rx={4}
+          className="fill-backing"
+        />
+      )}
+      <text
+        data-mark-label
+        x={(box.left + box.right) / 2}
+        y={(box.top + box.bottom) / 2}
+        dy="0.35em"
+        textAnchor="middle"
+        fill={color}
+        className={`text-size-axis ${latest ? 'font-title' : 'font-label'} ${backed ? '' : halo}`}
+      >
+        {text}
+      </text>
+    </g>
+  )
+}
+
+const pointBox = (x: number, y: number): Box => ({ left: x - POINT, right: x + POINT, top: y - POINT, bottom: y + POINT })
+
+const isTall = (box: Box) => box.bottom - box.top >= LEAST_BACKED_BAR
+
+const insideSegment = (box: Box) => (isTall(box) ? [(box.top + box.bottom) / 2] : [])
+
+function besideBar(box: Box, negative: boolean) {
+  const [beyond, within] = negative
+    ? [box.bottom + FROM_BAR, box.bottom - FROM_BAR]
+    : [box.top - FROM_BAR, box.top + FROM_BAR]
+  return isTall(box) ? [beyond, within] : [beyond]
+}

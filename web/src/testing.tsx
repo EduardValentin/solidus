@@ -4,6 +4,24 @@ import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 
+import type { CompanyEntry } from './api/companies.ts'
+
+export function company(changes: Partial<CompanyEntry> = {}): CompanyEntry {
+  return {
+    ticker: 'NKE',
+    name: 'NIKE, Inc.',
+    favourite: false,
+    depth: 'loaded',
+    loaded_at: '2026-12-20T12:00:00Z',
+    refreshed_at: null,
+    warning: null,
+    jobs: [],
+    attention: [],
+    revenue: null,
+    ...changes,
+  }
+}
+
 export function serve(answer: (method: string, url: string, body?: string) => unknown) {
   const fetched = vi.fn(async (url: string, init?: RequestInit) => {
     const answered = await answer(init?.method ?? 'GET', url, init?.body as string | undefined)
@@ -13,14 +31,11 @@ export function serve(answer: (method: string, url: string, body?: string) => un
   return fetched
 }
 
-export function renderWithClient(ui: ReactNode, { at = '/' }: { at?: string } = {}) {
+export function renderWithClient(ui: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return {
-    client,
-    ...render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[at]}>{ui}</MemoryRouter>
-      </QueryClientProvider>,
-    ),
-  }
+  return { client, ...render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>) }
+}
+
+export function renderWithRouter(ui: ReactNode, { at = '/' }: { at?: string } = {}) {
+  return renderWithClient(<MemoryRouter initialEntries={[at]}>{ui}</MemoryRouter>)
 }

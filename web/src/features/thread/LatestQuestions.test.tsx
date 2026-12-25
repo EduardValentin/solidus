@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { renderWithClient, serve } from '../../testing.tsx'
+import { renderWithRouter, serve } from '../../testing.tsx'
 import { LatestQuestions } from './LatestQuestions.tsx'
 import { group, message, thread } from './testing.ts'
 
@@ -15,7 +15,7 @@ describe('LatestQuestions', () => {
         group(message(1, 'First?')),
       ]),
     )
-    renderWithClient(<LatestQuestions ticker="NKE" />)
+    renderWithRouter(<LatestQuestions ticker="NKE" />)
 
     const latest = await screen.findByRole('link', { name: 'Fourth?' })
 

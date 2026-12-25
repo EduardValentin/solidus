@@ -1,7 +1,6 @@
-import type { Job } from '../../api/companies.ts'
-import { Badge } from '../../ui/Badge.tsx'
+import { Badge } from './Badge.tsx'
 
-export function JobBadge({ job }: { job: Job }) {
+export function JobBadge({ job }: { job: { status: string } }) {
   const running = job.status === 'running'
 
   return (

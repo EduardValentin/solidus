@@ -18,10 +18,60 @@ export function age(moment: string): string {
 }
 
 export function shortFigure(value: number, unit: string): string {
-  if (unit === 'percent') return `${value.toFixed(1)}%`
-  if (unit === 'USD') return dollars(value, scaled(Math.abs(value)))
-  if (unit === 'USD per share') return dollars(value, Math.abs(value).toFixed(2))
-  return value.toFixed(1)
+  const amount = Math.abs(value)
+  if (unit === 'percent') return signed(value, amount.toFixed(1), '', '%')
+  if (unit === 'USD') return signed(value, scaled(amount), '$')
+  if (unit === 'USD per share') return signed(value, amount.toFixed(2), '$')
+  if (unit === 'shares' || unit === 'count') return signed(value, scaled(amount))
+  return signed(value, amount.toFixed(unit === 'ratio' ? 2 : unit === 'days' ? 0 : 1))
+}
+
+export function axisTick(value: number, unit: string): string {
+  const amount = Math.abs(value)
+  if (unit === 'percent') return signed(value, amount.toFixed(0), '', '%')
+  if (unit === 'USD per share') return signed(value, amount.toFixed(2), '$')
+  if (unit === 'USD' || unit === 'shares' || unit === 'count') {
+    const { size, letter } = scaleOf(amount)
+    return signed(value, `${Number((amount / size).toFixed(2))}${letter}`)
+  }
+  return signed(value, String(Number(amount.toFixed(2))))
+}
+
+const UNIT_WORDS: Record<string, string> = { percent: '%', 'USD per share': '$', shares: '', count: '' }
+const LEAST_SHORTENED_COUNT = 10_000
+
+/** How the labels of one axis are written, on the scale of its largest value, and the unit to name once beside them. */
+export function markScale(values: (number | null)[], unit: string): { label: (value: number) => string; unit: string } {
+  const largest = Math.max(0, ...values.map((value) => Math.abs(value ?? 0)))
+  if (unit === 'count' && largest < LEAST_SHORTENED_COUNT) {
+    return { label: (value) => signed(value, Math.abs(value).toLocaleString('en-US')), unit: '' }
+  }
+  if (unit === 'USD' || unit === 'shares' || unit === 'count') {
+    const { size, letter } = scaleOf(largest)
+    return { label: (value) => oneDecimal(value / size), unit: `${unit === 'USD' ? '$' : ''}${letter}` }
+  }
+  return { label: (value) => shortFigure(value, unit).replace('$', ''), unit: UNIT_WORDS[unit] ?? unit }
+}
+
+export function signedPercent(pct: number): string {
+  const size = Math.abs(pct).toFixed(1)
+  return size === '0.0' ? '0.0%' : `${pct > 0 ? '+' : '−'}${size}%`
+}
+
+export function changeWords(headline: {
+  unit: string | null
+  value: number
+  previous: number | null
+  change_pct: number | null
+}): string {
+  const { value, previous, change_pct } = headline
+  const unit = headline.unit ?? ''
+  if (change_pct !== null) return growthWords(change_pct)
+  if (previous === null) return ''
+  const before = shortFigure(previous, unit)
+  if (unit !== 'percent') return `From ${before}`
+  if (shortFigure(value, unit) === before) return 'No change'
+  return `${value > previous ? 'Up' : 'Down'} from ${before}`
 }
 
 export function growthWords(pct: number): string {
@@ -30,14 +80,24 @@ export function growthWords(pct: number): string {
   return `${pct > 0 ? 'Up' : 'Down'} ${size}%`
 }
 
-function dollars(value: number, size: string): string {
-  return `${value < 0 && /[1-9]/.test(size) ? '-' : ''}$${size}`
+function signed(value: number, size: string, before = '', after = ''): string {
+  return `${value < 0 && /[1-9]/.test(size) ? '−' : ''}${before}${size}${after}`
+}
+
+function scaleOf(amount: number) {
+  return SCALES.find(({ size }) => Math.round(amount / size) < 1000) ?? SCALES[SCALES.length - 1]
 }
 
 function scaled(amount: number): string {
-  const largest = SCALES[SCALES.length - 1]
-  const scale = SCALES.find(({ size }) => Math.round(amount / size) < 1000) ?? largest
-  return `${(amount / scale.size).toFixed(scale.decimals)}${scale.letter}`
+  const { size, letter, decimals } = scaleOf(amount)
+  return `${(amount / size).toFixed(decimals)}${letter}`
+}
+
+// Only a measured zero may read as zero.
+function oneDecimal(value: number): string {
+  const rounded = Math.abs(value).toFixed(1)
+  const size = rounded === '0.0' && value !== 0 ? String(Number(Math.abs(value).toPrecision(1))) : rounded
+  return signed(value, size)
 }
 
 export function day(moment: string): string {

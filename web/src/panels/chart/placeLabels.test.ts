@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest'
+
+import { labelStep, placeLabels, type WantedLabel } from './placeLabels.ts'
+
+const plot = { left: 0, right: 300, top: 0, bottom: 200 }
+
+type Named = WantedLabel & { name: string }
+const wanted = (name: string, changes: Partial<WantedLabel> = {}): Named => ({
+  name,
+  text: '46.4',
+  x: 100,
+  centres: [90, 110],
+  clearOf: [],
+  latest: false,
+  ...changes,
+})
+const placed = (...labels: Named[]) =>
+  Object.fromEntries(placeLabels(labels, plot).map(({ name, box }) => [name, (box.top + box.bottom) / 2]))
+
+describe('placeLabels', () => {
+  it('takes the first place that is free, and leaves a label out when none is', () => {
+    expect(placed(wanted('a'), wanted('b'), wanted('c'))).toEqual({ a: 90, b: 110 })
+  })
+
+  it('places the latest first and always', () => {
+    const latest = { latest: true }
+    const all = placed(wanted('a'), wanted('x', latest), wanted('y', latest), wanted('z', latest))
+
+    expect(all).toMatchObject({ x: 90, y: 110 })
+    expect(Object.keys(all).sort()).toEqual(['x', 'y', 'z'])
+    expect(Math.min(Math.abs(all.z - 90), Math.abs(all.z - 110))).toBeGreaterThanOrEqual(16)
+  })
+
+  it('leaves out a latest label that has no place of its own', () => {
+    expect(placed(wanted('a', { latest: true, centres: [] }))).toEqual({})
+  })
+
+  it('keeps clear of marks and inside the plot', () => {
+    expect(placed(wanted('a', { clearOf: [{ left: 90, right: 110, top: 85, bottom: 95 }] }))).toEqual({ a: 110 })
+    expect(placed(wanted('a', { centres: [2, 20] }))).toEqual({ a: 20 })
+    expect(placeLabels([wanted('a', { x: 299 })], plot)[0].box.right).toBe(300)
+  })
+})
+
+describe('labelStep', () => {
+  it('keeps every label when each has room, else every second or third', () => {
+    expect(labelStep(['46.4', '9.9'], 60)).toBe(1)
+    expect(labelStep(['46.4', '9.9'], 24)).toBe(2)
+    expect(labelStep(['46.4%'], 14)).toBe(3)
+  })
+})

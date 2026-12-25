@@ -1,10 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
-import { useCompanies } from '../../api/companies.ts'
+import { useCompanies, type CompanyEntry } from '../../api/companies.ts'
 import { CompanyTable } from './CompanyTable.tsx'
-import { company, renderWithClient, serve } from './testing.tsx'
+import { company, renderWithClient, serve } from '../../testing.tsx'
 
 const ZIBB = company({ ticker: 'ZIBB', name: 'Zibble Orchard', depth: 'researched' })
 const BLOP = company({ ticker: 'BLOP', name: 'Bloppo Bank', attention: ['data is more than seven days old'] })
@@ -13,9 +15,12 @@ const FLUM = company({ ticker: 'FLUM', name: 'Flumple Works', depth: 'projected'
 const tickers = () =>
   screen.queryAllByRole('rowheader').map((header) => within(header).getByText(/^[A-Z]+$/).textContent)
 
+const inRouter = (ui: ReactNode) => renderWithClient(<MemoryRouter>{ui}</MemoryRouter>)
+const renderTable = (companies: CompanyEntry[]) => inRouter(<CompanyTable companies={companies} />)
+
 describe('CompanyTable', () => {
   it('keeps the order the service answers', () => {
-    renderWithClient(<CompanyTable companies={[ZIBB, BLOP, FLUM]} />)
+    renderTable([ZIBB, BLOP, FLUM])
 
     expect(screen.getByRole('table', { name: 'Favourites first' })).toBeVisible()
     expect(screen.getByRole('table').querySelector('caption')).toHaveTextContent('Favourites first · Revenue')
@@ -24,7 +29,7 @@ describe('CompanyTable', () => {
   })
 
   it('filters by text, depth and attention', async () => {
-    renderWithClient(<CompanyTable companies={[ZIBB, BLOP, FLUM]} />)
+    renderTable([ZIBB, BLOP, FLUM])
     const user = userEvent.setup()
     const search = screen.getByRole('searchbox', { name: 'Search name or ticker' })
     const depth = screen.getByRole('combobox', { name: 'Depth' })
@@ -65,7 +70,7 @@ describe('CompanyTable', () => {
       const { data } = useCompanies()
       return data ? <CompanyTable companies={data} /> : null
     }
-    renderWithClient(<Listed />)
+    inRouter(<Listed />)
     await screen.findByRole('table')
     expect(tickers()).toEqual(['BLOP', 'ZIBB'])
 

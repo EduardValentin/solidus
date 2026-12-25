@@ -2,8 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { company } from '../../pages/home/testing.tsx'
-import { renderWithClient, serve } from '../../testing.tsx'
+import { company, renderWithRouter, serve } from '../../testing.tsx'
 import { AskQuestion } from './AskQuestion.tsx'
 import { QuestionHistory } from './QuestionHistory.tsx'
 import { group, message, thread } from './testing.ts'
@@ -23,7 +22,7 @@ describe('AskQuestion', () => {
       }
       return thread(stored ? [group(ASKED), CASH] : [CASH])
     })
-    renderWithClient(<QuestionHistory ticker="NKE" />)
+    renderWithRouter(<QuestionHistory ticker="NKE" />)
     const followUp = await screen.findByRole('textbox', { name: /Did cash cover it/ })
     await userEvent.type(followUp, 'kept draft')
     await userEvent.type(screen.getByRole('searchbox', { name: 'Filter' }), 'cash')
@@ -52,7 +51,7 @@ describe('AskQuestion', () => {
       if (method === 'POST') return Response.json({ error: refusal, reasons: [refusal] }, { status: 422 })
       return thread([])
     })
-    renderWithClient(<AskQuestion ticker="NKE" onSent={onSent} />)
+    renderWithRouter(<AskQuestion ticker="NKE" onSent={onSent} />)
     const box = await screen.findByRole('textbox', { name: NEW_QUESTION })
 
     await userEvent.type(box, 'What about debt?')

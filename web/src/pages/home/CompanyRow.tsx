@@ -11,7 +11,7 @@ import { MiniBars } from '../../ui/MiniBars.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 import { DEPTH_WORDS } from './depth.ts'
-import { JobBadge } from './JobBadge.tsx'
+import { JobBadge } from '../../ui/JobBadge.tsx'
 
 export function CompanyRow({ company }: { company: CompanyEntry }) {
   const favourite = useSetFavourite()
@@ -38,8 +38,10 @@ export function CompanyRow({ company }: { company: CompanyEntry }) {
         scope="row"
         className="w-[calc(var(--size-company)-var(--size-target)-var(--space-10))] text-left max-tablet:w-[calc(100%-var(--size-target)-var(--space-10))]"
       >
-        <span className="block text-size-heading font-label">{ticker}</span>
-        <span className="block text-size-note font-body text-muted">{name}</span>
+        <Link to={`/companies/${ticker}`} className="block rounded-control hover:bg-hover hover:text-focus">
+          <span className="block text-size-heading font-label">{ticker}</span>
+          <span className="block text-size-note font-body text-muted">{name}</span>
+        </Link>
       </th>
       <td role="cell" className="mx-auto flex items-center gap-10 max-tablet:mx-0">
         {revenue ? <Revenue revenue={revenue} /> : <NoRevenue />}
