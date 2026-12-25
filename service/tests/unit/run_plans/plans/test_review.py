@@ -1,6 +1,7 @@
 import pytest
 
-from solidus.run_plans.engine.facade import AgentStep, open_findings, Review, review_state, review_steps, StepResult
+from solidus.run_plans.plans.facade import open_findings, Review, review_state, review_steps
+from solidus.run_plans.ports.facade import AgentStep, StepResult
 from solidus.runs.ports.facade import AgentResult
 
 REVIEW = Review("business", "business-analyst", "Write the report.", ("prose-reviewer", "fact-checker"),

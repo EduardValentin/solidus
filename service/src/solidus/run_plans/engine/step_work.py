@@ -4,7 +4,7 @@ from functools import partial
 from solidus.run_plans.engine.agent_tasks import run_agent_task, TaskRequest
 from solidus.run_plans.engine.engine_ports import EnginePorts
 from solidus.run_plans.engine.spend import RunSpend, summed
-from solidus.run_plans.engine.steps import AgentStep, ServiceStep, Step
+from solidus.run_plans.ports.facade import AgentStep, ServiceStep, Step
 from solidus.runs.ports.facade import Outcome, Run, RunStep
 from solidus.runs.usecases.facade import require_run
 

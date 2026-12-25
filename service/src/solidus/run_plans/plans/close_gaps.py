@@ -2,7 +2,8 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 
 from solidus.kernel.facade import BREAKDOWN_NAMES, REGISTRY
-from solidus.run_plans.engine.facade import AgentStep, PlanDefaults, ServiceStep, Step, StepResult
+from solidus.run_plans.plans.defaults import PlanDefaults
+from solidus.run_plans.ports.facade import AgentStep, ServiceStep, Step, StepResult
 
 COLLECTOR = "data-collector"
 SUMMARY = "summary"

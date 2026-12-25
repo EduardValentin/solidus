@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from solidus.run_plans.engine.engine_ports import EnginePorts
 from solidus.run_plans.engine.spend import RunSpend
 from solidus.run_plans.engine.step_work import ended_unreported, StepWork
-from solidus.run_plans.engine.steps import AgentStep, RunPlan, Step, StepResult
+from solidus.run_plans.ports.facade import AgentStep, RunPlan, Step, StepResult
 from solidus.runs.ports.facade import AgentResult, Run, RunStatus, RunStep
 from solidus.runs.usecases.facade import require_run
 

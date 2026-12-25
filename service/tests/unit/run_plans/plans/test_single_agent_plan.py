@@ -1,6 +1,6 @@
 from fakes import FakeAgentDefinitions
-from solidus.run_plans.engine.facade import AgentStep, StepResult
 from solidus.run_plans.plans.facade import SingleAgentPlan
+from solidus.run_plans.ports.facade import AgentStep, StepResult
 from solidus.runs.ports.facade import AgentDefinition
 
 WRITER = AgentDefinition("writer", "Writes.", "You write.", (), "large", "high", True)

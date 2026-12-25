@@ -1,6 +1,7 @@
 from collections.abc import Mapping
 
-from solidus.run_plans.engine.facade import AgentStep, PlanDefaults, Step, StepResult
+from solidus.run_plans.plans.defaults import PlanDefaults
+from solidus.run_plans.ports.facade import AgentStep, Step, StepResult
 from solidus.runs.ports.facade import AgentDefinitions, BadAgentDefinition
 
 STEP = "agent"

@@ -47,8 +47,9 @@ from solidus.research_items.usecases.facade import (
     ResearchSignSource,
     SavedDocumentService,
 )
-from solidus.run_plans.engine.facade import EnginePorts, RunEngine, RunPlan
+from solidus.run_plans.engine.facade import EnginePorts, RunEngine
 from solidus.run_plans.plans.facade import CloseGapsPlan, SingleAgentPlan
+from solidus.run_plans.ports.facade import RunPlan
 from solidus.runs.ports.facade import RunOperations, RunScopeOperations
 from solidus.runs.usecases.facade import RunPorts, RunScope, RunService
 

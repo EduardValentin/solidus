@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
-from solidus.run_plans.engine.steps import AgentStep, Step, StepResult
+from solidus.run_plans.ports.facade import AgentStep, Step, StepResult
 
 MAX_FIXES = 2
 ReviewState = Literal["working", "passed", "reported"]

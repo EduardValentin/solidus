@@ -21,15 +21,9 @@ from fakes import (
 )
 from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import Company, Job
-from solidus.run_plans.engine.facade import (
-    AgentStep,
-    EnginePorts,
-    PlanDefaults,
-    RunEngine,
-    ServiceStep,
-    Step,
-    StepResult,
-)
+from solidus.run_plans.engine.facade import EnginePorts, RunEngine
+from solidus.run_plans.plans.facade import PlanDefaults
+from solidus.run_plans.ports.facade import AgentStep, ServiceStep, Step, StepResult
 from solidus.runs.ports.facade import AgentDefinition, AgentEvent, AgentResult, ModelUsage, Run, RunStep
 from solidus.runs.usecases.facade import RunPorts, RunScope, RunService
 
