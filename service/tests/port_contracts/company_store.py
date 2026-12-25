@@ -27,6 +27,7 @@ from solidus.kernel.records import (
     SavedDocument,
     SegmentFigure,
     Split,
+    StoredDocument,
     TextFigure,
 )
 from solidus.collection.ports.errors import UnknownColumn, UnknownTable
@@ -406,6 +407,24 @@ def test_documents_at_a_path_come_back_as_the_saved_documents_by_ticker(store):
         SavedDocument("press_release", None, None),
         SavedDocument("web", "https://investor.example.com/call", COLLECTED_AT)]
     assert store.documents_at("NKE/missing.md") == []
+
+
+def test_a_companys_documents_are_listed_newest_period_first(store):
+    store.add_document("NKE", "web", "", None, "NKE/web/call.md",
+                       url="https://investor.example.com/call", saved_at=COLLECTED_AT)
+    store.add_document("NKE", "10-K", "acc-1", date(2025, 5, 31), "NKE/old.md")
+    store.add_document("NKE", "press_release", "acc-2", date(2026, 5, 31), "NKE/b.md")
+    store.add_document("NKE", "10-K", "acc-3", date(2026, 5, 31), "NKE/a.md")
+    assert store.documents("NKE") == [
+        StoredDocument("10-K", date(2026, 5, 31), "NKE/a.md"),
+        StoredDocument("press_release", date(2026, 5, 31), "NKE/b.md"),
+        StoredDocument("10-K", date(2025, 5, 31), "NKE/old.md"),
+        StoredDocument("web", None, "NKE/web/call.md", "https://investor.example.com/call", COLLECTED_AT)]
+
+
+def test_another_companys_documents_are_not_listed(store):
+    store.add_document("LULU", "10-K", "acc-1", date(2026, 5, 31), "LULU/a.md")
+    assert store.documents("NKE") == []
 
 
 def test_a_document_saved_again_at_the_same_path_replaces_the_earlier_one(store):

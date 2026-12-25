@@ -75,6 +75,7 @@ from solidus.kernel.records import (
     SegmentFigure,
     Split,
     StatementRef,
+    StoredDocument,
     TextFigure,
 )
 from solidus.kernel.run_caller import calling_run, RunCaller
@@ -173,6 +174,7 @@ __all__ = [
     "SegmentFigure",
     "Split",
     "StatementRef",
+    "StoredDocument",
     "StoredProjection",
     "TABLE_NAMES",
     "TextFigure",

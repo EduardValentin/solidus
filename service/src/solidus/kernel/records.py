@@ -58,6 +58,15 @@ class SavedDocument:
 
 
 @dataclass(frozen=True)
+class StoredDocument:
+    kind: str
+    period_end: date | None
+    path: str
+    url: str | None = None
+    saved_at: datetime | None = None
+
+
+@dataclass(frozen=True)
 class Filing:
     accession: str
     form: str

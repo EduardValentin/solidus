@@ -27,6 +27,7 @@ from solidus.kernel.records import (
     SavedDocument,
     SegmentFigure,
     Split,
+    StoredDocument,
     TextFigure,
 )
 from solidus.collection.ports.errors import DatabaseBusy
@@ -225,6 +226,12 @@ class InMemoryReader:
                  for ticker, entries in self._database.documents.items()
                  for entry in entries if entry.path == path]
         return [document for _, document in sorted(found, key=lambda pair: pair[0])]
+
+    def documents(self, ticker: str) -> list[StoredDocument]:
+        entries = sorted(self._database.documents.get(ticker, []), key=lambda entry: entry.path)
+        entries.sort(key=lambda entry: entry.period_end or date.min, reverse=True)
+        return [StoredDocument(entry.kind, entry.period_end, entry.path, entry.url, entry.saved_at)
+                for entry in entries]
 
     def rows(self, table: str, ticker: str | None = None, /, **filters) -> list[dict]:
         readable = readable_table(table)
