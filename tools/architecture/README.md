@@ -11,5 +11,5 @@ Adapter command, and by hand with a request on standard input:
 Settings: `SOURCE_ROOTS` at the top of the script, each a `root` to analyse and the `import_root` its module names resolve from.
 `LANGUAGE_LEVEL_STDLIB` lists standard-library modules that are the language's own data structures and pure computation; they get no external edge. Every other standard-library module is `runtime`.
 
-Facts: modules, import and type-import edges, externals (grimp); `exports`, `implements`, `signatures` (griffe); `constructs`, `typeChecks` (astroid).
-`symbolImports` is false: griffe sees only module-level imports. Modules outside any package (`service/tests/fakes.py` and two more) are listed without import edges.
+Facts: modules, import and type-import edges, externals (grimp); `exports`, `implements`, `signatures` (griffe); `constructs`, `typeChecks` and the `symbols` of an import edge (astroid).
+`symbols` names what an import statement takes from a module; an edge without names imports the module whole. Modules outside any package (`service/tests/fakes.py` and two more) are listed without import edges.

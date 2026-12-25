@@ -266,6 +266,29 @@ class Inference:
         )
 
 
+class SymbolImports:
+    """Which names each module imports from each other project module, from its import statements."""
+
+    def __init__(self, layout):
+        self.layout = layout
+
+    def named(self, path):
+        """Imported module path -> the names taken from it; a module imported whole has none."""
+        tree = astroid.MANAGER.ast_from_file(str(CWD / path), modname=self.layout.name_of[path])
+        found = {}
+        for statement in tree.nodes_of_class(astroid.nodes.ImportFrom):
+            if statement.level:
+                continue
+            target = self.layout.path_of.get(statement.modname)
+            for name, _ in statement.names:
+                whole = self.layout.path_of.get(f"{statement.modname}.{name}")
+                if whole:
+                    found.setdefault(whole, set())
+                elif target:
+                    found.setdefault(target, set()).add(name)
+        return found
+
+
 def build_document(request):
     warnings = []
     layout = Layout()
@@ -292,13 +315,19 @@ def build_document(request):
         warnings.append(f"{layout.path_of[loose]}: a module outside any package; grimp reports no imports from it")
     if inference.failed:
         warnings.append(f"astroid could not infer {inference.failed} call or isinstance targets; they are not reported")
+    imports = SymbolImports(layout)
+    named = {path: imports.named(path) for path in layout.name_of if layout.name_of[path]}
+    edges = graph.edges()
+    for edge in edges:
+        if "to" in edge:
+            edge["symbols"] = sorted(named.get(edge["from"], {}).get(edge["to"], ()))
     capabilities = dict.fromkeys(["exports", "implements", "constructs", "signatures", "typeChecks"], True)
-    capabilities["symbolImports"] = False
+    capabilities["symbolImports"] = True
     return {
         "version": 1,
         "capabilities": capabilities,
         "modules": modules,
-        "edges": graph.edges(),
+        "edges": edges,
         "warnings": sorted(set(warnings)),
     }
 
