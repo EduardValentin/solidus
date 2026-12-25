@@ -508,3 +508,77 @@ class TestReportingFindings:
 
         with pytest.raises(OutsideRunScope, match="run 1 is not running, so its tools no longer write"):
             self.report(world, run_id, ["Too long."])
+
+
+class TestContinuing:
+    def ended(self, world, status: str, estimated_usd: float = 0.5, budget_usd: float = 2) -> int:
+        run_id = world.start(budget_usd=budget_usd)["id"]
+        world.jobs.claim(("agent_run",))
+        world.runs.start(run_id)
+        world.runs.set_usage(run_id, (SMALL,), estimated_usd)
+        world.runs.finish(run_id, status, "broke" if status == "failed" else None, None, None)
+        return run_id
+
+    def refusal(self, world, run_id: int, budget_usd: float | None = None) -> tuple[str, ...]:
+        before = world.runs.get(run_id)
+        with pytest.raises(RunRefused) as refused:
+            world.service.continue_run(run_id=run_id, budget_usd=budget_usd)
+        assert world.runs.get(run_id) == before
+        return refused.value.reasons
+
+    @pytest.mark.parametrize("status", ["failed", "cancelled"])
+    def test_a_continued_run_is_queued_with_a_new_job(self, world, status):
+        run_id = self.ended(world, status)
+        first_job = world.runs.get(run_id).job_id
+
+        run = world.service.continue_run(run_id=run_id, budget_usd=None)
+
+        assert (run["id"], run["status"], run["error"], run["budget_usd"], run["estimated_usd"]) == (
+            run_id, "queued", None, 2, 0.5)
+        job = world.jobs.get(world.runs.get(run_id).job_id)
+        assert job.id != first_job
+        assert (job.kind, job.company, job.payload, job.status) == ("agent_run", "ACME", {"run_id": run_id}, "queued")
+        [event] = world.runs.events(run_id, 0, 10)[0]
+        assert (event.step, event.kind, event.payload) == (None, "run_continued", {"budget_usd": 2})
+
+    def test_a_further_amount_is_added_to_what_the_run_used(self, world):
+        run_id = self.ended(world, "failed")
+
+        assert world.service.continue_run(run_id=run_id, budget_usd=3)["budget_usd"] == 3.5
+
+    def test_a_run_at_its_budget_is_continued_only_with_a_further_amount(self, world):
+        run_id = self.ended(world, "budget_reached", estimated_usd=2.1)
+
+        assert self.refusal(world, run_id) == (
+            "run 1 ended at its budget of $2; pass budget_usd, the further amount it may use",)
+        run = world.service.continue_run(run_id=run_id, budget_usd=1)
+        assert (run["status"], run["budget_usd"]) == ("queued", 3.1)
+
+    def test_a_failed_run_with_nothing_left_needs_a_further_amount_too(self, world):
+        run_id = self.ended(world, "failed", estimated_usd=2)
+
+        assert self.refusal(world, run_id) == (
+            "run 1 ended at its budget of $2; pass budget_usd, the further amount it may use",)
+
+    @pytest.mark.parametrize("budget", [0, -1, 49.6, float("nan"), float("inf")])
+    def test_a_further_amount_outside_the_limit_is_refused(self, world, budget):
+        run_id = self.ended(world, "budget_reached")
+
+        assert self.refusal(world, run_id, budget) == (
+            "budget_usd must be above 0, and the run's budget at most 50, the limit set by RESEARCH_RUN_BUDGET_USD",)
+
+    def test_a_completed_run_cannot_be_continued(self, world):
+        run_id = self.ended(world, "completed")
+
+        assert self.refusal(world, run_id, 1) == (
+            "run 1 is completed; only a failed, cancelled or budget-reached run can be continued",)
+
+    def test_a_run_that_still_works_cannot_be_continued(self, world):
+        run_id = world.start()["id"]
+
+        assert self.refusal(world, run_id) == (
+            "run 1 is queued; only a failed, cancelled or budget-reached run can be continued",)
+
+    def test_an_unknown_run_cannot_be_continued(self, world):
+        with pytest.raises(UnknownRun, match="no run 9"):
+            world.service.continue_run(run_id=9, budget_usd=None)

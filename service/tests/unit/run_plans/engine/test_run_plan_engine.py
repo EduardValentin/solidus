@@ -2,7 +2,7 @@ import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import closing
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 
 import pytest
@@ -474,3 +474,84 @@ class TestFindings:
         run, _ = world.work()
 
         assert run.error == "step check failed: the limit is reached"
+
+
+class TestContinuing:
+    def test_a_step_left_running_is_failed_on_recovery(self, world):
+        run_id = world.start()
+        world.jobs.claim(("agent_run",))
+        world.runs.start(run_id)
+        world.runs.add_steps(run_id, [RunStep(run_id, key, position, key, None)
+                                      for position, key in enumerate(("done", "working", "waiting"))])
+        world.runs.start_step(run_id, "done")
+        world.runs.finish_step(run_id, "done", replace(world.steps()["done"], status="done"))
+        world.runs.start_step(run_id, "working")
+
+        assert world.lane.recover_interrupted() == 1
+
+        run = world.runs.get(run_id)
+        assert (run.status, run.error) == ("failed", "interrupted by a restart")
+        assert world.jobs.get(run.job_id).status == "failed"
+        assert world.statuses() == {"done": "done", "working": "failed", "waiting": "waiting"}
+        assert world.steps()["working"].error == "interrupted by a restart"
+        assert world.events() == [("run_finished", {"outcome": "failed", "error": "interrupted by a restart"})]
+
+    def test_recovery_leaves_other_jobs_and_ended_runs_alone(self, world):
+        run_id = world.start()
+        world.jobs.enqueue("load_company", "ACME", {})
+        world.jobs.claim(("agent_run",))
+        world.jobs.claim(("load_company",))
+        world.service.cancel_run(run_id=run_id)
+
+        assert world.lane.recover_interrupted() == 2
+        assert world.runs.get(run_id).status == "cancelled"
+
+    def test_continuing_runs_only_the_steps_not_done(self, world):
+        world.runner = FakeAgentRunner(Spend(SMALL, 0.25), Say("Read."), scripts={"writer": [Fail("no connection")]})
+        world.plan = fixed(AgentStep("read", "reader", "Read."), AgentStep("write", "writer", "Write.", ("read",)),
+                           ServiceStep("last", lambda: "Counted.", after=("write",)))
+        run_id = world.start()
+        failed, _ = world.work()
+        read = world.steps()["read"]
+
+        world.service.continue_run(run_id=run_id, budget_usd=None)
+        world.runner = FakeAgentRunner(Spend(LARGE, 0.5), Say("Written."))
+        run, job = world.work()
+
+        assert failed.error == "step write failed: no connection"
+        assert [task.step for task in world.runner.tasks] == ["write"]
+        assert (run.id, run.status, run.error, run.result, job.status) == (
+            run_id, "completed", None, "Counted.", "done")
+        assert (run.usage, run.estimated_usd) == ((SMALL, LARGE), 0.75)
+        assert world.steps()["read"] == read
+        assert {key: step.attempts for key, step in world.steps().items()} == {"read": 1, "write": 2, "last": 1}
+
+    def test_a_failed_step_runs_again_and_adds_its_usage(self, world):
+        world.runner = FakeAgentRunner(Spend(SMALL, 0.25), Fail("no connection"))
+        world.plan = fixed(AgentStep("write", "writer", "Write."))
+        run_id = world.start()
+        world.work()
+
+        world.service.continue_run(run_id=run_id, budget_usd=None)
+        world.runner = FakeAgentRunner(Spend(SMALL, 0.5), Say("Written."))
+        run, _ = world.work()
+
+        both = ModelUsage("small-model", 20, 40, 60, 80)
+        step = world.steps()["write"]
+        assert (step.status, step.error, step.attempts, step.usage, step.estimated_usd) == (
+            "done", None, 2, (both,), 0.75)
+        assert (run.usage, run.estimated_usd) == ((both,), 0.75)
+        assert [task.budget_usd for task in world.runner.tasks] == [1.75]
+
+    def test_a_run_continued_with_a_further_amount_may_use_that_amount(self, world):
+        world.runner = Runner(lambda *_: AgentResult("Read.", "completed", None, (SMALL,), 0.5, None))
+        world.plan = fixed(AgentStep("read", "reader", "Read."), AgentStep("write", "writer", "Write.", ("read",)))
+        run_id = world.start(budget_usd=0.5)
+        world.work()
+
+        world.service.continue_run(run_id=run_id, budget_usd=1)
+        world.runner = FakeAgentRunner(Spend(SMALL, 0.5))
+        run, _ = world.work()
+
+        assert (run.status, run.budget_usd, run.estimated_usd) == ("completed", 1.5, 1.0)
+        assert [(task.step, task.budget_usd) for task in world.runner.tasks] == [("write", 1.0)]
