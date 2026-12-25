@@ -22,4 +22,5 @@ def _line_item_gaps(reader: StoreReader, ticker: str) -> list[dict]:
 
 def _missing_breakdowns(reader: StoreReader, ticker: str) -> list[str]:
     stored = {breakdown.name for breakdown in reader.breakdowns(ticker)}
-    return [name for name in BREAKDOWN_NAMES if name not in stored]
+    declared = set(reader.no_breakdown_declarations(ticker))
+    return [name for name in BREAKDOWN_NAMES if name not in stored | declared]

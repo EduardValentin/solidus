@@ -1,8 +1,8 @@
 {
   "mcpServers": {
     "research-data": {
-      "command": "docker",
-      "args": ["compose", "run", "--rm", "-T", "research-data", "mcp"]
+      "type": "http",
+      "url": "http://localhost:8321/mcp"
     }
   }
 }

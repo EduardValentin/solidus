@@ -13,7 +13,7 @@ from solidus.kernel.facade import ASSUMPTION_NAMES, BREAKDOWN_NAMES, PROJECTION_
 INSTRUCTIONS = (
     "Collects US-listed companies' SEC filings, prices and documents into one database that holds every company. "
     "The collecting tools return a receipt, never the data; read the data back with read_data. "
-    "Calls run one at a time within one running service."
+    "Calls for different companies run side by side; one writing call at a time holds a company."
 )
 
 TABLE_CONTENTS = (
@@ -27,6 +27,7 @@ TABLE_CONTENTS = (
     "filed_statement: statements as the company presented them",
     "mappings: saved sources for line items",
     "declarations: line items declared not reported with declare_not_reported, with the fiscal years each covers",
+    "no_breakdown_declarations: breakdown names declared with declare_no_breakdown as not reported",
     "breakdowns: saved breakdowns of revenue by segment, region, product or channel, with their members and the "
     "fiscal years each covers",
     "breakdown_figures: each breakdown member's amount, share of the total and growth against the prior year, "
@@ -51,6 +52,8 @@ COLLECT_COMPANY = (
     "Collects a company's reported financial statements from the SEC for its most recent fiscal years and stores "
     "them in the database.\n"
     "Only companies that file annual reports on form 10-K with the SEC can be collected.\n"
+    "It also saves each revenue breakdown that one axis of the filed rows settles by adding up to revenue, and "
+    "names them in chosen_breakdowns.\n"
     "Returns a receipt with the company, the periods found, each line item's status, the failed checks and the "
     "sources used, or a status of failed with the reason."
 )
@@ -95,6 +98,12 @@ DECLARE_NOT_REPORTED = (
     "Returns whether it was accepted and the fiscal years now not reported. A refused declaration stores nothing "
     "and returns the reasons."
 )
+DECLARE_NO_BREAKDOWN = (
+    "Declares that a company reports no revenue breakdown of one kind (segments, regions, products or channels), "
+    "so open_company stops listing it as a gap.\n"
+    "Use it only when the latest annual report has no rows for that kind or none of them add up to revenue.\n"
+    "Returns whether it was accepted, or every reason it was refused."
+)
 RECORD_TEXT_FIGURE = (
     "Records a figure quoted from a saved document, such as guidance in a press release, after checking that the "
     "passage, the number and its scale appear in the document.\n"
@@ -107,6 +116,8 @@ RECORD_TEXT_FIGURE = (
 PROPOSE_BREAKDOWN = (
     "Tests a proposed breakdown of a company's revenue by segment, region, product or sales channel and, if it "
     "adds up, saves it and recomputes the company's figures.\n"
+    "A collection saves a breakdown by itself when one axis adds up; propose one only for a name open_company "
+    "still lists as a gap, or to replace one.\n"
     "A breakdown says which rows of the segments table make up one table. Read the segments rows of the latest "
     "annual report with read_data first: the segments table also holds quarterly reports' rows, so narrow it to "
     "the accession of the latest 10-K in the filings table. Each row's dimensions is a list of entries of the form "
@@ -239,6 +250,7 @@ QUERY_FILTERS = (
 )
 LIMIT = f"The most rows to return, from 1 to {MAXIMUM_ROWS}; larger values return {MAXIMUM_ROWS}."
 OFFSET = "How many matching rows to skip before the first one returned."
+DECLARED_BREAKDOWN_NAME = f"Which breakdown the company does not report: one of {', '.join(BREAKDOWN_NAMES)}."
 BREAKDOWN_NAME = (
     f"Which breakdown: one of {', '.join(BREAKDOWN_NAMES)}. Each fills its own table: segments fills "
     "revenue_by_segment, regions revenue_by_region, products revenue_by_product and channels revenue_by_channel."
