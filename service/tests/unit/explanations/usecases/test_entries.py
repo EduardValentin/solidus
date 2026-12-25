@@ -2,11 +2,21 @@ import re
 
 from solidus.explanations.ports.facade import ENTRY_KINDS
 from solidus.explanations.usecases.facade import entries
-from solidus.kernel.facade import REGISTRY
+from solidus.kernel.facade import BREAKDOWN_NAMES, REGISTRY
 
 WORD_LIMIT = 60
 NUMBER = re.compile(r"[0-9%]")
 VERDICT_WORD = re.compile(r"\b(good|bad|healthy|strong|weak|ideal|should)\b", re.IGNORECASE)
+TERM_KEYS = {
+    "breakdown": set(BREAKDOWN_NAMES),
+    "source": {"text_figure", "kpi", "projection"},
+    "panel_type": {"line", "bar", "bar_line", "table", "figure", "assumption_actual", "built_table"},
+    "judgment_level": {"fine", "watch", "concern"},
+    "status": {
+        "resolved", "computed", "unmapped", "mismatch", "not_reported", "projected",
+        "ahead", "on_track", "behind", "no_data", "needs_renewal",
+    },
+}
 
 
 def _stored():
@@ -56,3 +66,8 @@ def test_every_stored_entry_says_why_it_matters():
 
 def test_every_line_item_has_an_entry_and_no_other_name_has():
     assert set(entries("line_item")) == set(REGISTRY)
+
+
+def test_every_panel_type_level_status_breakdown_and_source_has_an_entry():
+    assert {kind: set(entries(kind)) for kind in TERM_KEYS} == TERM_KEYS
+    assert [f"{kind}/{key}" for kind in TERM_KEYS for key, found in entries(kind).items() if not found.label] == []
