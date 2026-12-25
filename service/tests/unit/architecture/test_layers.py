@@ -53,6 +53,9 @@ ALLOWED = {
     },
     "runs.ports": {"kernel", "runs.ports"},
     "runs.usecases": {"kernel", "collection.ports", "jobs.ports", "runs.ports", "runs.usecases"},
+    "run_plans.ports": {"kernel", "runs.ports", "run_plans.ports"},
+    "run_plans.engine": {"kernel", "jobs.ports", "runs.ports", "runs.usecases", "run_plans.ports", "run_plans.engine"},
+    "run_plans.plans": {"kernel", "runs.ports", "run_plans.ports", "run_plans.plans"},
     "agent_runtimes.claude_sdk": {"kernel", "runs.ports", "agent_runtimes.claude_sdk"},
     "agent_runtimes.definition_files": {"kernel", "runs.ports", "agent_runtimes.definition_files"},
     "interfaces.wire": {"kernel", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports", "kpis.ports", "interfaces.wire"},
@@ -244,6 +247,15 @@ def test_the_company_use_case_imports_no_other_areas_port_or_module(source):
     assert found != []
 
 
+@pytest.mark.parametrize("source", [
+    "from solidus.run_plans.engine.facade import RunEngine\n",
+    "from solidus.run_plans.plans.facade import CloseGapsPlan\n",
+])
+def test_the_run_use_case_imports_no_run_plan(source):
+    assert ALLOWED["runs.usecases"] == {"kernel", "collection.ports", "jobs.ports", "runs.ports", "runs.usecases"}
+    assert [m for m, _ in _imports(source, "solidus.runs.usecases") if _breaks("runs.usecases", m)] != []
+
+
 RESOLVER = PACKAGE / "figure_addresses" / "usecases" / "resolver.py"
 RESOLVER_MAY_IMPORT = {"solidus.kernel.facade", "solidus.figure_addresses.ports.facade"}
 
@@ -388,7 +400,6 @@ def test_nothing_the_service_runs_names_a_subject():
     assert [str(path.relative_to(PACKAGE)) for path in files if "subject" in path.read_text().lower()] == []
 
 
-EXEMPT_IMPORTERS = {"app"}
 LEAF_RULE_ROOTS = (PACKAGE, Path(__file__).parents[2])
 CODE_SUFFIXES = {".py", ".sql"}
 
@@ -419,8 +430,6 @@ def test_a_code_file_beside_a_subfolder_is_seen(tmp_path):
 
 def _facade_breaks(source: str, importer_package: str) -> list[str]:
     importer = _leaf(importer_package)
-    if importer in EXEMPT_IMPORTERS:
-        return []
     return [
         module
         for module, _ in _imports(source, importer_package)
@@ -447,5 +456,11 @@ def test_an_import_of_a_leafs_own_modules_is_not_a_break():
     assert _facade_breaks("from solidus.figures.annual import AnnualFacts\n", "solidus.figures") == []
 
 
-def test_the_startup_code_may_import_any_module():
-    assert _facade_breaks("from solidus.storage.postgres.company_store import PostgresStorage\n", "solidus.app") == []
+def test_the_startup_code_goes_through_the_facades_too():
+    source = "from solidus.storage.postgres.company_store import PostgresStorage\n"
+    assert _facade_breaks(source, "solidus.app") == ["solidus.storage.postgres.company_store"]
+
+
+def test_a_plan_importing_the_engine_is_a_break():
+    source = "from solidus.run_plans.engine.facade import RunEngine\n"
+    assert [m for m, _ in _imports(source, "solidus.run_plans.plans") if _breaks("run_plans.plans", m)] != []

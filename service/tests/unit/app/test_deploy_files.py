@@ -123,6 +123,11 @@ def test_the_containers_together_leave_memory_for_the_other_apps():
     assert sum(int(memory) for memory, _ in limits) * 1024 * 1024 <= MEMORY_FOR_ALL_THREE
 
 
+def test_the_server_works_one_step_of_a_run_at_a_time():
+    shared = text_of(APPLICATION).split("\nservices:\n")[0]
+    assert '    RESEARCH_PARALLEL_STEPS: "1"\n' in shared
+
+
 def test_the_route_is_limited_to_the_owner_addresses():
     template = text_of(ROUTE_TEMPLATE)
     middleware = "investing-research-test-owner-only"
@@ -136,11 +141,22 @@ echo "$*" >> "$CALLS"
 case "$*" in
   login*) cat > /dev/null ;;
   *" exec "*) printf '%s' "$HEALTH_ANSWER" ;;
+  "image ls "*) awk -v repository="${@: -1}" '$1 == repository { print $2, $3, $4 }' "$IMAGES" ;;
+  "image inspect "*) awk -v reference="${@: -1}" '$1 "@" $4 == reference { print $2; found = 1 } END { exit !found }' "$IMAGES" || exit 1 ;;
+  "container inspect "*) [[ -n "$RUNNING_IMAGE" ]] && echo "$RUNNING_IMAGE" || exit 1 ;;
+  "info "*) echo /var/lib/docker ;;
 esac
 [[ -z "$FAILING_CALL" || "$*" != *"$FAILING_CALL"* ]]
 """
 HEALTHY = '{"status":"ok"}'
 TOKEN = "stand-in-token"
+STUB_DF = """#!/bin/bash
+echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
+echo "/dev/sda1 28000000 0 $FREE_KB 0% /"
+"""
+REPOSITORY = "ghcr.io/owner/investing-research"
+OTHER_REPOSITORY = "ghcr.io/owner/other-app"
+THREE_GB_IN_KB = 3 * 1024 * 1024
 
 
 @pytest.fixture
@@ -150,10 +166,12 @@ def host(tmp_path):
         (root / folder).mkdir(parents=True)
     for secret in ("apps/investing-research/.env", "postgres/investing-research.env"):
         (root / secret).write_text("STAND_IN=stand-in-secret\n")
-    stub = tmp_path / "bin/docker"
-    stub.parent.mkdir()
-    stub.write_text(STUB_DOCKER)
-    stub.chmod(0o755)
+    (tmp_path / "bin").mkdir()
+    for name, script in (("docker", STUB_DOCKER), ("df", STUB_DF)):
+        stub = tmp_path / "bin" / name
+        stub.write_text(script)
+        stub.chmod(0o755)
+    (tmp_path / "images").touch()
     return root
 
 
@@ -164,6 +182,9 @@ def deploy(host, **changed):
         "CALLS": str(host.parent / "calls"),
         "FAILING_CALL": "",
         "HEALTH_ANSWER": HEALTHY,
+        "IMAGES": str(host.parent / "images"),
+        "RUNNING_IMAGE": "",
+        "FREE_KB": str(THREE_GB_IN_KB),
         "SRV_ROOT": str(host),
         "APP_IMAGE": "ghcr.io/owner/investing-research@sha256:" + "a" * 64,
         "EDGE_HOSTNAME": "edge.example.net",
@@ -177,6 +198,75 @@ def deploy(host, **changed):
     )
     calls = host.parent / "calls"
     return ran, calls.read_text().splitlines() if calls.exists() else []
+
+
+def on_the_host(host, *images):
+    lines = [f"{repository} sha256:id-{name} <none> sha256:{name * 64}\n" for repository, name in images]
+    (host.parent / "images").write_text("".join(lines))
+
+
+def removed(calls):
+    return [call.removeprefix("image rm ") for call in calls if call.startswith("image rm ")]
+
+
+def by_digest(name, repository=REPOSITORY):
+    return f"{repository}@sha256:{name * 64}"
+
+
+def test_only_the_running_image_is_kept_before_the_pull(host):
+    on_the_host(host, (REPOSITORY, "d"), (REPOSITORY, "c"), (REPOSITORY, "b"), (OTHER_REPOSITORY, "e"))
+    ran, calls = deploy(host, RUNNING_IMAGE="sha256:id-c")
+    assert ran.returncode == 0, ran.stderr
+    assert removed(calls) == [by_digest("d"), by_digest("b")]
+    pull = next(place for place, call in enumerate(calls) if call.startswith("pull "))
+    assert all(place < pull for place, call in enumerate(calls) if call.startswith("image rm "))
+
+
+@pytest.mark.parametrize("running", ["", "sha256:id-a"])
+def test_the_image_being_deployed_and_the_newest_other_are_kept_when_no_other_one_runs(host, running):
+    on_the_host(host, (REPOSITORY, "a"), (REPOSITORY, "c"), (REPOSITORY, "b"))
+    ran, calls = deploy(host, RUNNING_IMAGE=running)
+    assert ran.returncode == 0, ran.stderr
+    assert removed(calls) == [by_digest("b")]
+
+
+def test_a_tagged_old_image_is_removed_by_its_tag(host):
+    (host.parent / "images").write_text(f"{REPOSITORY} sha256:id-b old sha256:{'b' * 64}\n")
+    _, calls = deploy(host, RUNNING_IMAGE="sha256:id-c")
+    assert removed(calls) == [f"{REPOSITORY}:old"]
+
+
+def test_nothing_is_forced_or_pruned(host):
+    on_the_host(host, (REPOSITORY, "c"), (REPOSITORY, "b"), (OTHER_REPOSITORY, "e"))
+    _, calls = deploy(host)
+    assert removed(calls) == [by_digest("b")]
+    assert not [call for call in calls if "prune" in call or call.startswith("image rm -") or "--force" in call]
+
+
+def test_an_image_that_cannot_be_removed_does_not_fail_the_deploy(host):
+    on_the_host(host, (REPOSITORY, "d"), (REPOSITORY, "c"), (REPOSITORY, "b"))
+    ran, calls = deploy(host, RUNNING_IMAGE="sha256:id-d", FAILING_CALL="image rm " + by_digest("c"))
+    assert ran.returncode == 0, ran.stderr
+    assert f"could not remove the old image {by_digest('c')}" in ran.stdout
+    assert removed(calls) == [by_digest("c"), by_digest("b")]
+
+
+def test_images_that_cannot_be_listed_do_not_fail_the_deploy(host):
+    ran, calls = deploy(host, FAILING_CALL="image ls ")
+    assert ran.returncode == 0, ran.stderr
+    assert "could not be listed" in ran.stdout
+    assert removed(calls) == []
+
+
+def test_too_little_space_is_refused_before_anything_is_replaced(host):
+    on_the_host(host, (REPOSITORY, "c"), (REPOSITORY, "b"))
+    ran, calls = deploy(host, FREE_KB=str(THREE_GB_IN_KB - 1))
+    assert ran.returncode != 0
+    assert "deploy refused: less than 3 GB is free" in ran.stderr
+    assert "deploy again" in ran.stderr
+    assert removed(calls) == [by_digest("b")]
+    assert not [call for call in calls if " up " in call or call.startswith(("pull ", "login "))]
+    assert not route_of(host).exists()
 
 
 def route_of(host):

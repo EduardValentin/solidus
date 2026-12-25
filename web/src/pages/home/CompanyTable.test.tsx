@@ -23,6 +23,7 @@ describe('CompanyTable', () => {
     renderTable([ZIBB, BLOP, FLUM])
 
     expect(screen.getByRole('table', { name: 'Favourites first' })).toBeVisible()
+    expect(screen.getByRole('table').querySelector('caption')).toHaveTextContent('Favourites first · Revenue')
     expect(tickers()).toEqual(['ZIBB', 'BLOP', 'FLUM'])
     expect(screen.getByRole('status')).toHaveTextContent('3 companies')
   })

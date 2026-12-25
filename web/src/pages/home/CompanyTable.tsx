@@ -25,7 +25,7 @@ export function CompanyTable({ companies }: { companies: CompanyEntry[] }) {
         ) : (
           <table role="table" className="block w-full">
             <caption className="mb-14 block text-left text-size-note font-label text-muted">
-              Favourites first
+              Favourites first<span aria-hidden="true"> · Revenue</span>
             </caption>
             <thead role="rowgroup" className="sr-only">
               <tr role="row">
