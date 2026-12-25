@@ -31,6 +31,7 @@ class Run:
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
+    started_by: int | None = None
 
 
 @dataclass(frozen=True)
@@ -79,7 +80,11 @@ class RunStep:
 
 
 class RunStore(Protocol):
-    def create(self, kind: str, company: str, request: Mapping[str, object], budget_usd: float) -> Run: ...
+    def create(self, kind: str, company: str, request: Mapping[str, object], budget_usd: float,
+               started_by: int | None = None) -> Run: ...
+
+    def started_by(self, run_id: int) -> list[Run]:
+        """The runs that a tool call of run `run_id` started, oldest first."""
 
     def attach_job(self, run_id: int, job_id: int) -> None: ...
 

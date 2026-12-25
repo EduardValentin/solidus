@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
-import { renderWithClient, serve } from '../home/testing.tsx'
+import { renderWithClient, serve } from '../../testing.tsx'
 import { HAIKU, NOTE, SONNET, usageReport, usageRun, usageTotal } from './testing.tsx'
 import { UsagePage } from './UsagePage.tsx'
 

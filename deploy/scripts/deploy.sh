@@ -7,6 +7,7 @@ HEALTH_PATH="${HEALTH_PATH:-/api/health}"
 API_START_SECONDS=180
 POSTGRES_START_SECONDS=120
 HEALTHY='{"status":"ok"}'
+MINIMUM_FREE_KB=$((3 * 1024 * 1024))
 
 deploy_folder="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 environment_file="${deploy_folder}/env/test.env"
@@ -44,6 +45,37 @@ owner_ranges() {
     ranges+="${ranges:+, }${address}/32"
   done
   [[ -n "${ranges}" ]] && printf '%s' "${ranges}"
+}
+
+# Keeps the image being deployed and the one that ran before it, of this repository only
+remove_old_images() {
+  local repository="${APP_IMAGE%@*}" listed deployed previous id tag digest reference
+  listed="$(docker image ls --no-trunc --digests --format '{{.ID}} {{.Tag}} {{.Digest}}' "${repository}")" || {
+    echo "the old images could not be listed, so none was removed"
+    return
+  }
+  deployed="$(docker image inspect --format '{{.Id}}' "${APP_IMAGE}" 2> /dev/null)" || deployed=""
+  previous="$(docker container inspect --format '{{.Image}}' "investing-research-${DEPLOY_ENV}-api" 2> /dev/null)" \
+    || previous=""
+  # With no other image running, the newest other one is kept; Docker lists the newest first
+  if [[ -z "${previous}" || "${previous}" == "${deployed}" ]]; then
+    previous="$(awk -v deployed="${deployed}" '$1 != deployed && !found { print $1; found = 1 }' <<< "${listed}")"
+  fi
+  while read -r id tag digest; do
+    [[ -n "${id}" && "${id}" != "${deployed}" && "${id}" != "${previous}" ]] || continue
+    reference="${repository}:${tag}"
+    [[ "${tag}" != "<none>" ]] || reference="${repository}@${digest}"
+    docker image rm "${reference}" > /dev/null 2>&1 < /dev/null \
+      || echo "could not remove the old image ${reference}, so it stays"
+  done <<< "${listed}"
+}
+
+require_free_space() {
+  local data_root free_kb
+  data_root="$(docker info --format '{{.DockerRootDir}}')" || fail "Docker did not say where it keeps its data"
+  free_kb="$(df -Pk "${data_root}" | awk 'NR == 2 { print $4 }')" || fail "the free space could not be read"
+  ((free_kb >= MINIMUM_FREE_KB)) || refuse "less than 3 GB is free where Docker keeps its data; \
+on the host, find what fills it with df -h and docker system df, remove what no app needs, then deploy again"
 }
 
 compose() {
@@ -105,6 +137,10 @@ export SRV_ROOT APP_IMAGE EDGE_HOSTNAME HOST_LABEL
 
 IFS= read -r ghcr_token || true
 [[ -n "${ghcr_token}" ]] || refuse "the GHCR token must be on standard input"
+
+echo "removing old images"
+remove_old_images
+require_free_space
 
 trap clean_up EXIT
 docker_config="$(mktemp -d)"

@@ -62,8 +62,22 @@ KPI_ANSWERS = {
     "define_kpi": KPI_DEFINITION,
     "record_kpi_value": {"stored": True, "period": "FY2026 Q4", "value": 12.0, "origin": "agent"},
     "list_kpis": {"kpis": [], "more": 0},
+    "read_kpis_by_rule": {
+        "company": "MINI",
+        "read": [{"name": "stores", "period": "FY2026 Q4", "value": 12.0, "document": "MINI/a.md"}],
+        "not_read": [{"name": "members", "period": "FY2026 Q4", "reason": "web documents are not tied to a period"}],
+    },
 }
 
+
+REPLY_ANSWER = {"run_id": 1, "state": "waiting", "text": None, "error": None, "started_runs": []}
+SENT_ANSWER = {"message": {"id": 1, "text": "Why?", "sent_at": "2026-12-25T08:00:00+00:00", "reply": REPLY_ANSWER},
+               "question_id": 1, "run_id": 1}
+THREAD_ANSWERS = {
+    "send_message": SENT_ANSWER,
+    "retry_message": SENT_ANSWER,
+    "thread": {"company": "MINI", "working": None, "groups": [], "more": 0},
+}
 
 JOB_ANSWER = {
     "id": 1, "kind": "load_company", "company": "MINI", "status": "queued", "progress": None, "error": None,
@@ -106,6 +120,8 @@ class RecordingOperations:
             return TRACKING_ANSWERS[operation]
         if operation in RUN_ANSWERS:
             return RUN_ANSWERS[operation]
+        if operation in THREAD_ANSWERS:
+            return THREAD_ANSWERS[operation]
         if operation in KPI_ANSWERS:
             return KPI_ANSWERS[operation]
         if operation in DOCUMENT_ANSWERS:
@@ -244,6 +260,9 @@ class RecordingOperations:
                           number_as_written=number_as_written, scale=scale, document=document, passage=passage,
                           scale_passage=scale_passage)
 
+    def read_kpis_by_rule(self, *, company):
+        return self._call("read_kpis_by_rule", company=company)
+
     def list_kpis(self, *, company, limit, offset):
         return self._call("list_kpis", company=company, limit=limit, offset=offset)
 
@@ -301,6 +320,15 @@ class RecordingOperations:
     def continue_run(self, *, run_id, budget_usd):
         return self._call("continue_run", run_id=run_id, budget_usd=budget_usd)
 
+    def send_message(self, *, company, text, follow_up_to):
+        return self._call("send_message", company=company, text=text, follow_up_to=follow_up_to)
+
+    def retry_message(self, *, company, message_id):
+        return self._call("retry_message", company=company, message_id=message_id)
+
+    def thread(self, *, company, search, limit, offset):
+        return self._call("thread", company=company, search=search, limit=limit, offset=offset)
+
 
 @dataclass(frozen=True)
 class FakeOperations:
@@ -314,6 +342,7 @@ class FakeOperations:
     documents: RecordingOperations
     runs: RecordingOperations
     kpis: RecordingOperations
+    threads: RecordingOperations
 
 
 def operations_with(**areas) -> FakeOperations:
@@ -322,4 +351,5 @@ def operations_with(**areas) -> FakeOperations:
                              "panels": RecordingOperations(), "research": RecordingOperations(),
                              "projections": RecordingOperations(),
                              "documents": RecordingOperations(),
-                             "runs": RecordingOperations(), "kpis": RecordingOperations(), **areas})
+                             "runs": RecordingOperations(), "kpis": RecordingOperations(),
+                             "threads": RecordingOperations(), **areas})

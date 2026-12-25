@@ -5,6 +5,7 @@ from mcp.server import MCPServer
 from starlette.testclient import TestClient
 
 from fakes import operations_with, RecordingOperations, RecordingRunScope, tool_endpoint, tool_server
+from fakes.tool_scopes import AN_AGENTS_OWN, OWNERS_OWN, READ_ONLY, WRITES
 from fakes.tool_server import RUN_HEADER
 from solidus.interfaces.http.facade import build_app, TOOL_PATH
 from solidus.interfaces.mcp.registration import tool_registration
@@ -12,26 +13,6 @@ from solidus.interfaces.mcp.run_scope import FROM_A_RUN, OWNER_ONLY, READS, run_
 from solidus.kernel.facade import calling_run, RunCaller
 from solidus.runs.ports.facade import OutsideRunScope, UnknownRun
 
-WRITES = {
-    **dict.fromkeys((
-        "collect_company", "collect_documents", "collect_price", "propose_mapping", "declare_not_reported",
-        "declare_no_breakdown", "record_text_figure", "propose_breakdown", "save_web_document", "request_load",
-        "request_refresh", "set_favourite", "add_peer", "remove_peer", "save_panel", "replace_panel", "remove_panel",
-    ), "ticker"),
-    **dict.fromkeys((
-        "compute_projections", "save_section", "save_judgment", "confirm_judgment", "save_projection_tree",
-        "set_projection_values", "settle_projection", "start_run", "define_kpi", "record_kpi_value",
-    ), "company"),
-}
-READ_ONLY = {
-    "read_statement_as_filed", "read_data", "read_table", "list_companies", "search_companies", "open_company", "job",
-    "list_figures", "resolve_figure", "explain_figure", "list_explanations", "company_layout", "panel_data",
-    "read_research", "read_research_item", "list_documents", "search_documents", "read_document", "read_projection",
-    "read_projection_tracking", "list_projections", "run", "list_runs", "list_run_kinds", "run_events", "list_kpis",
-    "read_usage",
-}
-OWNERS_OWN = {"arrange_layout", "cancel_run", "continue_run"}
-AN_AGENTS_OWN = {"report_findings"}
 EXAMPLES = {"string": "OTHER", "integer": 1, "boolean": True, "object": {}, "array": []}
 
 
@@ -41,7 +22,7 @@ class Tools:
     def __init__(self) -> None:
         self.recorded = RecordingOperations()
         self.scope = RecordingRunScope()
-        areas = ("collection", "companies", "figures", "explanations", "panels", "research", "projections", "documents", "runs", "kpis")
+        areas = ("collection", "companies", "figures", "explanations", "panels", "research", "projections", "documents", "runs", "kpis", "threads")
         self.operations = operations_with(**dict.fromkeys(areas, self.recorded))
 
     def call(self, name: str, arguments: dict, run: str | None = "7:agent") -> dict:
@@ -148,6 +129,15 @@ def test_an_owner_only_tool_is_refused_inside_a_run():
 @pytest.mark.parametrize("name", sorted(OWNERS_OWN))
 def test_no_agent_calls_a_tool_that_is_the_owners(tools, name):
     assert tools.call(name, arguments_of(name)) == {"error": f"{name} cannot be called from inside a run"}
+    assert tools.recorded.calls == []
+
+
+def test_send_message_and_retry_message_are_refused_inside_a_run(tools):
+    sent = {"company": "MINI", "text": "What was revenue?"}
+    again = {"company": "MINI", "message_id": 1}
+
+    assert tools.call("send_message", sent) == {"error": "send_message cannot be called from inside a run"}
+    assert tools.call("retry_message", again) == {"error": "retry_message cannot be called from inside a run"}
     assert tools.recorded.calls == []
 
 

@@ -1,7 +1,7 @@
 import { useRef, type MouseEvent } from 'react'
-import { NavLink, Outlet, useHref, useLocation } from 'react-router'
+import { NavLink, Outlet, useHref, useLocation, useMatch } from 'react-router'
 
-const tabStyle =
+const NAV_LINK =
   'flex items-center justify-center gap-4 rounded-control p-4 text-size-note font-label text-muted hover:bg-hover hover:text-focus aria-[current]:border aria-[current]:border-edge aria-[current]:bg-active aria-[current]:text-tab aria-[current]:shadow-[inset_0_calc(-1*var(--space-2))_var(--color-accent)] tablet:gap-9 tablet:p-9 tablet:text-size-control desktop:px-16'
 
 function TabIcon({ path }: { path: string }) {
@@ -26,6 +26,7 @@ export function Shell() {
   const { pathname, search } = useLocation()
   // The <base> tag would send a bare "#main" to the home page, so the link keeps the current address.
   const here = useHref({ pathname, search })
+  const company = useMatch('/companies/:ticker/*')?.params.ticker?.toUpperCase()
 
   function skipToContent(event: MouseEvent) {
     event.preventDefault()
@@ -52,11 +53,16 @@ export function Shell() {
             aria-label="Main"
             className="flex w-full flex-wrap items-center justify-between gap-8 tablet:w-auto tablet:flex-nowrap tablet:justify-self-center split:col-start-2"
           >
-            <NavLink to="/" end className={tabStyle}>
+            <NavLink to="/" end className={NAV_LINK}>
               <TabIcon path="M3 21V5h10v16M13 10h8v11M7 9h2M7 13h2M7 17h2M17 14h1M17 18h1" />
               Companies
             </NavLink>
-            <NavLink to="/usage" className={tabStyle}>
+            {company && (
+              <NavLink to={`/companies/${company}`} className={NAV_LINK}>
+                {company}
+              </NavLink>
+            )}
+            <NavLink to="/usage" className={NAV_LINK}>
               <TabIcon path="M2 12h5l4-9 4 18 3-9h4" />
               Usage
             </NavLink>

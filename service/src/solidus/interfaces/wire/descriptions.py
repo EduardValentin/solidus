@@ -605,7 +605,7 @@ RUN_ID = "The id of the run."
 RUN_KIND = "The kind of run, such as single_agent; list_run_kinds names them."
 RUN_REQUEST = (
     "What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier "
-    "conversation, conversation. close_gaps takes {}."
+    "conversation, conversation. close_gaps and read_kpis take {}."
 )
 RUN_BUDGET = "The most the run may spend, as an estimate in US dollars; null takes the kind's default."
 RUN_FURTHER_BUDGET = (
@@ -624,6 +624,10 @@ RECORD_KPI_VALUE = (
     "Records a KPI's value for one period, only if the quoted passage of a saved document holds that number.\n"
     "Use it after define_kpi; recording a period again replaces it. Returns the period, value and origin, or why "
     "nothing was stored.")
+READ_KPIS_BY_RULE = (
+    "Reads a company's waiting KPIs from the same table row as their last value, with no agent.\n"
+    "Use it before recording values yourself. Stores each verified value and says why every other KPI was left. "
+    "Asking again changes nothing.")
 LIST_KPIS = (
     "Lists a company's KPIs, each with its latest value and the period still waiting to be read.\n"
     "Use it to see what is tracked. Returns each definition, its count of values, and how many more KPIs follow.")
@@ -643,3 +647,18 @@ KPI_PASSAGE = "The words of the document that hold the number, quoted exactly."
 KPI_SCALE_PASSAGE = "The words that state the scale, such as (in millions), when the passage itself does not."
 KPI_LIMIT = "How many KPIs to return, from 1 to 200."
 KPI_OFFSET = "How many KPIs to skip before the first one returned."
+SEND_MESSAGE = (
+    "Sends the owner's question or follow-up about a company and answers at once with the run that writes the reply.\n"
+    "Read the reply with thread. Refused while another reply is being written; a refusal lists every reason.")
+RETRY_MESSAGE = (
+    "Sends a message again whose reply failed, was cancelled or reached its budget.\n"
+    "It keeps its place in its group and answers at once with the run. A refusal lists every reason.")
+THREAD = (
+    "Shows a company's questions, latest activity first, each with its replies, its follow-ups and their state.\n"
+    "working names the reply being written; more counts the further questions.")
+MESSAGE_TEXT = "The question or request in the owner's words, at most 4000 characters."
+FOLLOW_UP_TO = "The id of any message of the company that this one follows up on; null asks a new question."
+MESSAGE_ID = "The id of the message, as thread gives it."
+THREAD_SEARCH = "Keeps the questions in which any message or reply holds this text, whatever its case and spacing."
+THREAD_LIMIT = "How many questions to return, from 1 to 50."
+THREAD_OFFSET = "How many questions to skip before the first one returned."

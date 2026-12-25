@@ -52,3 +52,22 @@ class ListedKpi(KpiDefinitionAnswer):
 class KpiList(BaseModel):
     kpis: list[ListedKpi]
     more: int
+
+
+class ReadKpiValue(BaseModel):
+    name: str
+    period: str
+    value: float
+    document: str
+
+
+class UnreadKpi(BaseModel):
+    name: str
+    period: str
+    reason: str
+
+
+class KpisReadByRule(BaseModel):
+    company: str
+    read: list[ReadKpiValue]
+    not_read: list[UnreadKpi]

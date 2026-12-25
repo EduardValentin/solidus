@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import type { ReactNode } from 'react'
+import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 
-import type { CompanyEntry } from '../../api/companies.ts'
+import type { CompanyEntry } from './api/companies.ts'
 
 export function company(changes: Partial<CompanyEntry> = {}): CompanyEntry {
   return {
@@ -33,4 +34,8 @@ export function serve(answer: (method: string, url: string, body?: string) => un
 export function renderWithClient(ui: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return { client, ...render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>) }
+}
+
+export function renderWithRouter(ui: ReactNode, { at = '/' }: { at?: string } = {}) {
+  return renderWithClient(<MemoryRouter initialEntries={[at]}>{ui}</MemoryRouter>)
 }

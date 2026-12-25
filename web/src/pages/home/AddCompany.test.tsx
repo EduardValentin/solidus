@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 
 import { AddCompany } from './AddCompany.tsx'
 import { HomePage } from './HomePage.tsx'
-import { company, renderWithClient, serve } from './testing.tsx'
+import { MemoryRouter } from 'react-router'
+import { company, renderWithClient, serve } from '../../testing.tsx'
 
 const MATCH = { ticker: 'NKE', name: 'NIKE, Inc.', loaded: false }
 
@@ -138,7 +139,11 @@ describe('AddCompany', () => {
       if (url === '/api/companies') return loaded ? [company()] : []
       return [{ ...MATCH, loaded }]
     })
-    renderWithClient(<HomePage />)
+    renderWithClient(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>,
+    )
     await screen.findByText('No company yet. Add one below.')
 
     await searchAndLoad()

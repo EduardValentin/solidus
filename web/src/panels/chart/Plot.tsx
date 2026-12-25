@@ -1,0 +1,202 @@
+import { useId, type ReactNode } from 'react'
+import {
+  Bar,
+  CartesianGrid,
+  Line,
+  ReferenceLine,
+  ResponsiveContainer,
+  usePlotArea,
+  XAxis,
+  YAxis,
+  type BarShapeProps,
+  type DotItemDotProps,
+} from 'recharts'
+
+import type { PanelData } from '../../api/panels.ts'
+import { axisTick } from '../../ui/format.ts'
+import { barSpacing } from './barBoxes.ts'
+import { chartRows, type Drawn, type Side } from './drawn.ts'
+import { Hatches, hatched } from './Hatches.tsx'
+import { dashOf } from './marks.ts'
+import { MarkLabels } from './MarkLabels.tsx'
+import { labelStep } from './placeLabels.ts'
+
+type Period = PanelData['periods'][number]
+type Props = { periods: Period[]; drawn: Drawn[]; stacked?: boolean }
+
+const AXIS_WIDTH = 46
+const FIRST_SIZE = { width: 560, height: 270 }
+
+/** What a chart of any type passes to Recharts. */
+export const chartProps = ({ periods, drawn, stacked }: Props) => ({
+  accessibilityLayer: false,
+  margin: { top: 24, right: 0, bottom: 0, left: 0 },
+  data: chartRows(periods, drawn),
+  ...barSpacing(drawn, stacked),
+})
+
+export function PlotArea({ children }: { children: ReactNode }) {
+  return (
+    <ResponsiveContainer width="100%" height="100%" initialDimension={FIRST_SIZE}>
+      {children}
+    </ResponsiveContainer>
+  )
+}
+
+/** The guides, axes, marks and labels of a chart; a Recharts chart is its parent. */
+export function PlotContents({ periods, drawn, stacked = false }: Props) {
+  const id = useId()
+  const right = drawn.filter((each) => each.side === 'right')
+  const overBars = drawn.some((each) => each.shape === 'bar')
+  const signed = drawn.some((each) => each.side === 'left' && each.values.some((value) => value !== null && value < 0))
+
+  return (
+    <>
+      <Hatches id={id} drawn={drawn} />
+      <CartesianGrid yAxisId="left" vertical={false} strokeDasharray="3 4" stroke="var(--color-grid)" />
+      <XAxis
+        dataKey="period"
+        scale="band"
+        interval={0}
+        axisLine={false}
+        tickLine={false}
+        height={26}
+        tick={<PeriodTick periods={periods} />}
+      />
+      {valueAxis('left', drawn)}
+      {right.length > 0 && valueAxis('right', drawn)}
+      {signed && <ReferenceLine yAxisId="left" y={0} stroke="var(--color-axis)" />}
+      {drawn
+        .filter((each) => each.shape === 'bar')
+        .map((each) => (
+          <Bar
+            key={each.key}
+            dataKey={each.key}
+            yAxisId={each.side}
+            stackId={stacked ? 'stack' : undefined}
+            isAnimationActive={false}
+            shape={(bar: BarShapeProps) => (
+              <BarMark bar={bar} drawn={each} rounded={!stacked} last={periods.length - 1} hatches={id} />
+            )}
+          />
+        ))}
+      {drawn
+        .filter((each) => each.shape !== 'bar')
+        .flatMap((each) => [
+          overBars && lineOf(each, { key: `${each.key}-outline`, stroke: 'var(--color-outline)', strokeWidth: 6, dot: false }),
+          lineOf(each, {
+            key: each.key,
+            stroke: each.shape === 'diamond' ? 'none' : each.mark.color,
+            strokeWidth: 2.5,
+            strokeDasharray: dashOf(each.mark),
+            dot: (dot: DotItemDotProps) => (
+              <PointMark key={dot.index} dot={dot} drawn={each} latest={dot.index === periods.length - 1} />
+            ),
+          }),
+        ])}
+      <MarkLabels periods={periods.map((period) => period.label)} drawn={drawn} stacked={stacked} />
+    </>
+  )
+}
+
+function valueAxis(side: Side, drawn: Drawn[]) {
+  const own = drawn.filter((each) => each.side === side)
+  const unit = own[0]?.unit ?? ''
+  const values = own.flatMap((each) => each.values.filter((value) => value !== null))
+  const bars = own.some((each) => each.shape === 'bar')
+  const lowest = Math.min(...values) < 0 ? 'auto' : 0
+  const highest = Math.max(...values) > 0 ? 'auto' : 0
+  const color = side === 'right' && own.length === 1 ? own[0].mark.latest : 'var(--color-axis)'
+
+  return (
+    <YAxis
+      key={side}
+      yAxisId={side}
+      orientation={side}
+      width={AXIS_WIDTH}
+      domain={bars ? [lowest, highest] : ['auto', 'auto']}
+      allowDecimals={unit !== 'percent'}
+      axisLine={false}
+      tickLine={false}
+      tickFormatter={(value: number) => axisTick(value, unit)}
+      tick={{ fill: color, className: 'text-size-axis font-label' }}
+    />
+  )
+}
+
+function lineOf(drawn: Drawn, { key, ...look }: { key: string } & Partial<React.ComponentProps<typeof Line>>) {
+  return (
+    <Line
+      key={key}
+      dataKey={drawn.key}
+      yAxisId={drawn.side}
+      type="linear"
+      connectNulls={false}
+      isAnimationActive={false}
+      activeDot={false}
+      {...look}
+    />
+  )
+}
+
+type BarMarkProps = { bar: BarShapeProps; drawn: Drawn; rounded: boolean; last: number; hatches: string }
+
+function BarMark({ bar, drawn, rounded, last, hatches }: BarMarkProps) {
+  const { x, y, width, height, originalDataIndex: period } = bar
+  if (drawn.values[period] === null) return null
+  const latest = period === last
+  return (
+    <rect
+      data-mark="bar"
+      x={x}
+      y={Math.min(y, y + height)}
+      width={width}
+      height={Math.abs(height)}
+      rx={rounded ? 4 : 0}
+      fill={hatched(hatches, drawn, latest)}
+    />
+  )
+}
+
+function PointMark({ dot, drawn, latest }: { dot: DotItemDotProps; drawn: Drawn; latest: boolean }) {
+  const { cx, cy, index } = dot
+  if (cx == null || cy == null || drawn.values[index] === null) return null
+  if (drawn.shape === 'diamond') {
+    return <path data-mark="diamond" d={`M${cx} ${cy - 7}l7 7-7 7-7-7Z`} fill={drawn.mark.latest} />
+  }
+  return (
+    <circle
+      data-mark="point"
+      cx={cx}
+      cy={cy}
+      r={latest ? 4.7 : 3.5}
+      strokeWidth={1.5}
+      fill={drawn.mark.latest}
+      className="stroke-outline"
+    />
+  )
+}
+
+function PeriodTick({ periods, x, y, index = 0 }: { periods: Period[]; x?: number; y?: number; index?: number }) {
+  const area = usePlotArea()
+  const words = periods.map(shortPeriod)
+  const last = periods.length - 1
+  if (!area || (last - index) % labelStep(words, area.width / periods.length) !== 0) return null
+  return (
+    <text
+      data-period-tick
+      x={x}
+      y={y}
+      dy="0.9em"
+      textAnchor="middle"
+      className={`text-size-axis ${index === last ? 'fill-year font-title' : 'fill-axis font-label'}`}
+    >
+      {words[index]}
+    </text>
+  )
+}
+
+function shortPeriod({ fiscal_year, fiscal_quarter }: Period) {
+  const year = `’${String(fiscal_year).slice(-2)}`
+  return fiscal_quarter === null ? year : `Q${fiscal_quarter} ${year}`
+}

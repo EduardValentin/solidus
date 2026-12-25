@@ -1,0 +1,72 @@
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+
+import { panelData, series, table } from '../testing.ts'
+import { BuiltTable } from './BuiltTable.tsx'
+
+const YEARS = ['FY2020', 'FY2021', 'FY2022', 'FY2023', 'FY2024', 'FY2025', 'FY2026']
+const NAMES = ['Revenue', 'Cost', 'Gross profit', 'SG&A', 'Interest', 'Other', 'Pretax', 'Tax', 'Net income']
+const rows = NAMES.map((name) => [name, 1, 2, 3, 4, 5, 6, 7])
+const statement = table(['', ...YEARS], rows, { notes: ['Interest is computed from lines the company reports.'] })
+const data = panelData({ type: 'built_table', title: 'Income statement', periods: [], series: [], table: statement })
+const headings = () => screen.getAllByRole('columnheader').slice(1).map((cell) => cell.textContent)
+
+describe('BuiltTable', () => {
+  it('draws the five latest periods at trend', () => {
+    render(<BuiltTable data={data} level="trend" stacked={false} />)
+
+    expect(headings()).toEqual(['FY2022', 'FY2023', 'FY2024', 'FY2025', 'FY2026'])
+    expect(screen.getAllByRole('rowheader')).toHaveLength(8)
+    expect(screen.getByRole('row', { name: 'Revenue 3 4 5 6 7' })).toBeInTheDocument()
+  })
+
+  it('draws every period and the exact values at all data', () => {
+    render(<BuiltTable data={data} level="all_data" stacked={false} />)
+
+    expect(headings()).toEqual(YEARS)
+    expect(screen.getAllByRole('rowheader')).toHaveLength(9)
+    expect(screen.getByRole('row', { name: 'Net income 1 2 3 4 5 6 7' })).toBeInTheDocument()
+    expect(screen.getByText(statement.title)).toBeInTheDocument()
+    expect(screen.getByText(statement.notes[0])).toBeInTheDocument()
+  })
+
+  it('names a missing series and draws the rest', () => {
+    const missing = series([], { missing: 'NKE has no figure revenue' })
+    render(<BuiltTable data={{ ...data, series: [missing] }} level="trend" stacked={false} />)
+
+    expect(screen.getByText('NKE has no figure revenue')).toBeInTheDocument()
+    expect(screen.getAllByRole('rowheader')).toHaveLength(8)
+  })
+
+  it('leaves a value not reported out and says so', () => {
+    const gaps = table(['', 'FY2025', 'FY2026'], [['Interest', 'not reported', '—']])
+    render(<BuiltTable data={{ ...data, table: gaps }} level="trend" stacked={false} />)
+
+    expect(screen.getByRole('row', { name: 'Interest not reported —' })).toBeInTheDocument()
+  })
+
+  it('gives every column and row a header cell', () => {
+    const { container } = render(<BuiltTable data={data} level="all_data" stacked={false} />)
+
+    expect(container.querySelectorAll('th[scope="col"]')).toHaveLength(8)
+    expect(container.querySelectorAll('th[scope="row"]')).toHaveLength(9)
+    expect(container.querySelectorAll('tbody td')).toHaveLength(63)
+  })
+
+  it('takes the latest periods by their heading, whatever their order', () => {
+    const headed = ['Year ended 31 May 2026', '31 May 2025']
+    const dated = table(['', headed[0], headed[1]], [['Revenue', 2, 1]])
+    render(<BuiltTable data={{ ...data, table: dated }} level="trend" stacked={false} />)
+
+    expect(headings()).toEqual([headed[0], headed[1]])
+    expect(screen.getByRole('columnheader', { name: headed[0] })).toHaveClass('text-newest')
+  })
+
+  it('keeps every column when the columns are not periods', () => {
+    const names = ['NKE', 'LULU', 'DECK', 'ADDYY', 'UAA', 'CROX']
+    const peers = table(['', ...names], [['Margin', 1, 2, 3, 4, 5, 6]])
+    render(<BuiltTable data={{ ...data, table: peers }} level="trend" stacked={false} />)
+
+    expect(headings()).toEqual(names)
+  })
+})

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
-import { company, renderWithClient, serve } from '../home/testing.tsx'
+import { company, renderWithClient, serve } from '../../testing.tsx'
 import { CompanyFilter } from './CompanyFilter.tsx'
 
 function Address() {

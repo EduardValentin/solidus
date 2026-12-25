@@ -7,6 +7,7 @@ from mcp import Client
 
 from solidus.kernel.facade import TABLE_NAMES
 from fakes import operations_with, tool_server
+from fakes.tool_scopes import OWNERS_OWN, WRITES
 from solidus.collection.usecases.service import ContextOperations
 from solidus.agent_runtimes.definition_files.facade import DefinitionFiles
 from solidus.interfaces.wire.facade import tool_names
@@ -17,14 +18,15 @@ REPO = Path(__file__).parents[4]
 SKILLS = REPO / ".agents" / "skills"
 AGENTS = REPO / ".claude" / "agents"
 SERVICE_AGENTS = REPO / "service" / "agents"
-SERVICE_AGENT_NAMES = {"data-collector"}
+SERVICE_AGENT_NAMES = {"data-collector", "kpi-reader", "company-assistant"}
+ASSISTANT_WRITING_TOOLS = frozenset({"start_run"})
 RESEARCH_SKILL = SKILLS / "stock-research"
 VERDICT_SKILL = SKILLS / "stock-verdict"
 SKILL_FOLDERS = (RESEARCH_SKILL, VERDICT_SKILL)
 WORD_LIMIT = 600
 TOOL_PREFIX = "mcp__research-data__"
 RESEARCH_AGENTS = {"data-collector", "business-analyst", "management-analyst", "financial-analyst", "competitor-analyst",
-                   "call-analyst", "call-trend-analyst", "prose-reviewer", "fact-checker", "question-consolidator"}
+                   "call-analyst", "call-trend-analyst", "prose-reviewer", "fact-checker"}
 VERDICT_AGENTS = {"projection-analyst", "verdict-analyst", "prose-reviewer", "fact-checker"}
 AGENT_NAMES = RESEARCH_AGENTS | VERDICT_AGENTS
 CLAUDE_CODE_AGENTS = AGENT_NAMES - SERVICE_AGENT_NAMES
@@ -192,10 +194,10 @@ def test_every_skill_agent_and_reference_file_is_at_most_600_words():
     assert not too_long, f"files over {WORD_LIMIT} words: {too_long}"
 
 
-def test_the_eleven_claude_code_agents_exist_and_are_named_after_their_files():
+def test_the_ten_claude_code_agents_exist_and_are_named_after_their_files():
     present = {path.stem for path in agent_files()}
     problems = [f".claude/agents/{name}.md is missing" for name in sorted(CLAUDE_CODE_AGENTS - present)]
-    problems += [f"{relative(path)} is not one of the eleven agents" for path in agent_files()
+    problems += [f"{relative(path)} is not one of the ten agents" for path in agent_files()
                  if path.stem not in CLAUDE_CODE_AGENTS]
     for path in agent_files():
         fields = front_matter(path)
@@ -213,6 +215,12 @@ def test_the_service_agents_are_the_fixed_list():
     assert set(definitions.names()) == SERVICE_AGENT_NAMES
     for name in definitions.names():
         definitions.get(name)
+
+
+def test_the_assistant_writes_only_its_allowed_tools():
+    tools = set(DefinitionFiles(SERVICE_AGENTS, tool_names()).get("company-assistant").tools)
+    writing = tools & (set(WRITES) | OWNERS_OWN)
+    assert writing <= ASSISTANT_WRITING_TOOLS, f"writing tools the assistant may not hold: {writing}"
 
 
 def test_every_service_tool_an_agent_lists_exists(context_mini):
@@ -414,4 +422,11 @@ def test_the_collector_names_no_subject_file_or_git_step():
     definition = DefinitionFiles(SERVICE_AGENTS, tool_names()).get("data-collector")
     assert set(definition.tools) == {"read_statement_as_filed", "propose_mapping", "declare_not_reported",
                                      "propose_breakdown", "declare_no_breakdown", "read_data", "list_figures"}
+    assert (definition.tier, definition.effort, definition.web_search) == ("small", "low", False)
+
+
+def test_the_kpi_reader_has_only_its_five_tools_on_the_small_tier():
+    definition = DefinitionFiles(SERVICE_AGENTS, tool_names()).get("kpi-reader")
+    assert set(definition.tools) == {"list_kpis", "list_documents", "search_documents", "read_document",
+                                     "record_kpi_value"}
     assert (definition.tier, definition.effort, definition.web_search) == ("small", "low", False)

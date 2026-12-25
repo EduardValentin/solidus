@@ -8,7 +8,7 @@ import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Spinner } from '../../ui/Spinner.tsx'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
-import { JobBadge } from './JobBadge.tsx'
+import { JobBadge } from '../../ui/JobBadge.tsx'
 
 export type Load = { match: SearchMatch; jobId?: number; error?: Error }
 

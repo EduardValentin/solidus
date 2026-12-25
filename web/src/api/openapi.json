@@ -3243,6 +3243,48 @@
         }
       }
     },
+    "/api/companies/{ticker}/kpis/read-by-rule": {
+      "post": {
+        "summary": "Reads a company's waiting KPIs from the same table row as their last value, with no agent.",
+        "description": "Reads a company's waiting KPIs from the same table row as their last value, with no agent.\nUse it before recording values yourself. Stores each verified value and says why every other KPI was left. Asking again changes nothing.",
+        "operationId": "read_kpis_by_rule_api_companies__ticker__kpis_read_by_rule_post",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The company's ticker, such as NKE.",
+              "title": "Ticker"
+            },
+            "description": "The company's ticker, such as NKE."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KpisReadByRule"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/companies/{ticker}/kpis": {
       "get": {
         "summary": "Lists a company's KPIs, each with its latest value and the period still waiting to be read.",
@@ -3292,6 +3334,193 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/KpiList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companies/{ticker}/thread": {
+      "post": {
+        "summary": "Sends the owner's question or follow-up about a company and answers at once with the run that writes the reply.",
+        "description": "Sends the owner's question or follow-up about a company and answers at once with the run that writes the reply.\nRead the reply with thread. Refused while another reply is being written; a refusal lists every reason.",
+        "operationId": "send_message_api_companies__ticker__thread_post",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The company's ticker, such as NKE.",
+              "title": "Ticker"
+            },
+            "description": "The company's ticker, such as NKE."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageSend"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentMessage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Shows a company's questions, latest activity first, each with its replies, its follow-ups and their state.",
+        "description": "Shows a company's questions, latest activity first, each with its replies, its follow-ups and their state.\nworking names the reply being written; more counts the further questions.",
+        "operationId": "thread_api_companies__ticker__thread_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The company's ticker, such as NKE.",
+              "title": "Ticker"
+            },
+            "description": "The company's ticker, such as NKE."
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keeps the questions in which any message or reply holds this text, whatever its case and spacing.",
+              "title": "Search"
+            },
+            "description": "Keeps the questions in which any message or reply holds this text, whatever its case and spacing."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "How many questions to return, from 1 to 50.",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "How many questions to return, from 1 to 50."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "How many questions to skip before the first one returned.",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "How many questions to skip before the first one returned."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Thread"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companies/{ticker}/thread/{message_id}/retry": {
+      "post": {
+        "summary": "Sends a message again whose reply failed, was cancelled or reached its budget.",
+        "description": "Sends a message again whose reply failed, was cancelled or reached its budget.\nIt keeps its place in its group and answers at once with the run. A refusal lists every reason.",
+        "operationId": "retry_message_api_companies__ticker__thread__message_id__retry_post",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The company's ticker, such as NKE.",
+              "title": "Ticker"
+            },
+            "description": "The company's ticker, such as NKE."
+          },
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "The id of the message, as thread gives it.",
+              "title": "Message Id"
+            },
+            "description": "The id of the message, as thread gives it."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentMessage"
                 }
               }
             }
@@ -5082,6 +5311,35 @@
         ],
         "title": "KpiValueRecord"
       },
+      "KpisReadByRule": {
+        "properties": {
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "read": {
+            "items": {
+              "$ref": "#/components/schemas/ReadKpiValue"
+            },
+            "type": "array",
+            "title": "Read"
+          },
+          "not_read": {
+            "items": {
+              "$ref": "#/components/schemas/UnreadKpi"
+            },
+            "type": "array",
+            "title": "Not Read"
+          }
+        },
+        "type": "object",
+        "required": [
+          "company",
+          "read",
+          "not_read"
+        ],
+        "title": "KpisReadByRule"
+      },
       "LatestKpiValue": {
         "properties": {
           "period": {
@@ -5563,6 +5821,32 @@
           "growth_pct"
         ],
         "title": "Member"
+      },
+      "MessageSend": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The question or request in the owner's words, at most 4000 characters."
+          },
+          "follow_up_to": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up To",
+            "description": "The id of any message of the company that this one follows up on; null asks a new question."
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "MessageSend"
       },
       "ModelUsageAnswer": {
         "properties": {
@@ -6346,6 +6630,60 @@
         ],
         "title": "ProjectionTrackingAnswer"
       },
+      "QuestionGroup": {
+        "properties": {
+          "question_id": {
+            "type": "integer",
+            "title": "Question Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "last_activity": {
+            "type": "string",
+            "title": "Last Activity"
+          },
+          "follow_ups": {
+            "type": "integer",
+            "title": "Follow Ups"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "working",
+              "done",
+              "failed",
+              "cancelled",
+              "budget_reached"
+            ],
+            "title": "State"
+          },
+          "can_follow_up": {
+            "type": "boolean",
+            "title": "Can Follow Up"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ThreadMessage"
+            },
+            "type": "array",
+            "title": "Messages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_id",
+          "question",
+          "last_activity",
+          "follow_ups",
+          "state",
+          "can_follow_up",
+          "messages"
+        ],
+        "title": "QuestionGroup"
+      },
       "QuotedFigure": {
         "properties": {
           "name": {
@@ -6408,6 +6746,34 @@
         ],
         "title": "QuotedFigure"
       },
+      "ReadKpiValue": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "document": {
+            "type": "string",
+            "title": "Document"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "period",
+          "value",
+          "document"
+        ],
+        "title": "ReadKpiValue"
+      },
       "RecordedKpiValue": {
         "properties": {
           "stored": {
@@ -6453,6 +6819,64 @@
           "removed"
         ],
         "title": "RemovedAnswer"
+      },
+      "Reply": {
+        "properties": {
+          "run_id": {
+            "type": "integer",
+            "title": "Run Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "working",
+              "done",
+              "failed",
+              "cancelled",
+              "budget_reached"
+            ],
+            "title": "State"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "started_runs": {
+            "items": {
+              "$ref": "#/components/schemas/StartedRun"
+            },
+            "type": "array",
+            "title": "Started Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "state",
+          "text",
+          "error",
+          "started_runs"
+        ],
+        "title": "Reply"
       },
       "ReportedAddress": {
         "properties": {
@@ -7077,7 +7501,7 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Request",
-            "description": "What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier conversation, conversation. close_gaps takes {}."
+            "description": "What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier conversation, conversation. close_gaps and read_kpis take {}."
           },
           "budget_usd": {
             "anyOf": [
@@ -7384,6 +7808,28 @@
         ],
         "title": "SectionSave"
       },
+      "SentMessage": {
+        "properties": {
+          "message": {
+            "$ref": "#/components/schemas/ThreadMessage"
+          },
+          "question_id": {
+            "type": "integer",
+            "title": "Question Id"
+          },
+          "run_id": {
+            "type": "integer",
+            "title": "Run Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message",
+          "question_id",
+          "run_id"
+        ],
+        "title": "SentMessage"
+      },
       "SeriesData": {
         "properties": {
           "key": {
@@ -7674,6 +8120,29 @@
         ],
         "title": "Stamp"
       },
+      "StartedRun": {
+        "properties": {
+          "run_id": {
+            "type": "integer",
+            "title": "Run Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "status_label": {
+            "type": "string",
+            "title": "Status Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "kind",
+          "status_label"
+        ],
+        "title": "StartedRun"
+      },
       "StatusCounts": {
         "properties": {
           "ahead": {
@@ -7766,6 +8235,70 @@
           "is_default"
         ],
         "title": "Template"
+      },
+      "Thread": {
+        "properties": {
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "working": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkingReply"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionGroup"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "more": {
+            "type": "integer",
+            "title": "More"
+          }
+        },
+        "type": "object",
+        "required": [
+          "company",
+          "working",
+          "groups",
+          "more"
+        ],
+        "title": "Thread"
+      },
+      "ThreadMessage": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "sent_at": {
+            "type": "string",
+            "title": "Sent At"
+          },
+          "reply": {
+            "$ref": "#/components/schemas/Reply"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "sent_at",
+          "reply"
+        ],
+        "title": "ThreadMessage"
       },
       "Tolerance": {
         "properties": {
@@ -8014,6 +8547,29 @@
           "nodes"
         ],
         "title": "TreeProposal"
+      },
+      "UnreadKpi": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "period",
+          "reason"
+        ],
+        "title": "UnreadKpi"
       },
       "UsageReport": {
         "properties": {
@@ -8279,6 +8835,29 @@
           "name"
         ],
         "title": "WebDocument"
+      },
+      "WorkingReply": {
+        "properties": {
+          "question_id": {
+            "type": "integer",
+            "title": "Question Id"
+          },
+          "message_id": {
+            "type": "integer",
+            "title": "Message Id"
+          },
+          "run_id": {
+            "type": "integer",
+            "title": "Run Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_id",
+          "message_id",
+          "run_id"
+        ],
+        "title": "WorkingReply"
       },
       "YearAnswer": {
         "properties": {
