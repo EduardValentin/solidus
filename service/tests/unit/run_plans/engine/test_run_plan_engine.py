@@ -16,6 +16,7 @@ from fakes import (
     InMemoryStorage,
     Say,
     Spend,
+    WaitForCancel,
 )
 from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import Company, Job
@@ -28,7 +29,7 @@ from solidus.run_plans.engine.facade import (
     Step,
     StepResult,
 )
-from solidus.runs.ports.facade import AgentDefinition, AgentResult, ModelUsage, Run, RunStep
+from solidus.runs.ports.facade import AgentDefinition, AgentEvent, AgentResult, ModelUsage, Run, RunStep
 from solidus.runs.usecases.facade import RunPorts, RunService
 
 NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
@@ -310,3 +311,115 @@ class TestRunningAPlan:
 
         assert (run.status, run.result, world.steps()) == ("completed", None, {})
         assert [kind for kind, _ in world.events()] == ["run_started", "run_finished"]
+
+
+class TestStopping:
+    def test_cancelling_stops_before_the_next_step(self, world):
+        world.plan = fixed(ServiceStep("first", lambda: world.service.cancel_run(run_id=1) and "Ready."),
+                           AgentStep("write", "writer", "Write.", after=("first",)))
+        world.start()
+
+        run, job = world.work()
+
+        assert (run.status, run.error, run.result, job.status) == ("cancelled", None, "Ready.", "done")
+        assert (world.runner.tasks, world.statuses()) == ([], {"first": "done", "write": "waiting"})
+
+    def test_cancelling_stops_the_working_agent(self, world):
+        def play(task, on_event, cancelled):
+            before = cancelled()
+            world.service.cancel_run(run_id=task.run_id)
+            assert (before, cancelled()) == (False, True)
+            return AgentResult("Half.", "cancelled", None, (SMALL,), 0.1, None)
+
+        world.runner = Runner(play)
+        world.plan = fixed(AgentStep("write", "writer", "Write."))
+        world.start()
+
+        run, _ = world.work()
+
+        step = world.steps()["write"]
+        assert (run.status, run.error, run.estimated_usd) == ("cancelled", None, 0.1)
+        assert (step.status, step.outcome, step.error, step.usage) == ("failed", "cancelled", None, (SMALL,))
+
+    def test_a_cancel_that_comes_when_nothing_is_left_changes_nothing(self, world):
+        world.plan = fixed(ServiceStep("only", lambda: world.service.cancel_run(run_id=1) and "Ready."))
+        world.start()
+
+        run, _ = world.work()
+
+        assert (run.status, run.result) == ("completed", "Ready.")
+
+    def test_a_step_that_fails_by_itself_goes_before_the_cancel(self, world):
+        def fail():
+            world.service.cancel_run(run_id=1)
+            raise ValueError("no company to count")
+
+        world.plan = fixed(ServiceStep("count", fail))
+        world.start()
+
+        run, _ = world.work()
+
+        assert (run.status, run.error) == ("failed", "step count failed: no company to count")
+
+    def test_the_budget_is_shared_across_steps(self, world):
+        world.runner = FakeAgentRunner(scripts={
+            "writer": [Spend(SMALL, 0.3), Say("Written.")],
+            "reader": [Spend(LARGE, 0.3), WaitForCancel(), Say("Never said.")]})
+        world.plan = fixed(AgentStep("read", "reader", "Read."), ServiceStep("last", lambda: "Never.", ("read",)),
+                           ServiceStep("wait", lambda: wait_until(lambda: world.runs.get(1).estimated_usd == 0.3)),
+                           AgentStep("write", "writer", "Write.", after=("wait",)))
+        world.start(budget_usd=0.5)
+
+        run, job = world.work()
+
+        assert (run.status, run.error, run.estimated_usd, job.status) == ("budget_reached", None, 0.6, "done")
+        steps = world.steps()
+        assert (steps["read"].status, steps["read"].outcome, steps["last"].status) == (
+            "failed", "budget_reached", "waiting")
+
+    def test_a_run_whose_last_step_reaches_the_budget_ends_budget_reached(self, world):
+        world.runner = Runner(lambda *_: AgentResult("Written.", "completed", None, (SMALL,), 0.6, None))
+        world.plan = fixed(AgentStep("write", "writer", "Write."))
+        world.start(budget_usd=0.5)
+
+        run, _ = world.work()
+
+        assert (run.status, run.result, world.statuses()) == ("budget_reached", "Written.", {"write": "done"})
+
+    def test_a_task_that_stops_at_its_budget_ends_the_run_budget_reached(self, world):
+        world.runner = Runner(lambda *_: AgentResult("Half.", "budget_reached", None, (SMALL,), 0.49, None))
+        world.plan = fixed(AgentStep("write", "writer", "Write."))
+        world.start(budget_usd=0.5)
+
+        run, _ = world.work()
+
+        assert (run.status, run.error, world.statuses()) == ("budget_reached", None, {"write": "failed"})
+
+    def test_a_task_is_given_what_is_left_of_the_budget(self, world):
+        world.runner = FakeAgentRunner(Spend(SMALL, 0.25))
+        world.plan = fixed(AgentStep("read", "reader", "Read."), AgentStep("write", "writer", "Write.", ("read",)))
+        world.start(budget_usd=1.0)
+
+        world.work()
+
+        assert [(task.step, task.budget_usd) for task in world.runner.tasks] == [("read", 1.0), ("write", 0.75)]
+
+    def test_usage_of_working_steps_shows_in_the_runs_total(self, world):
+        seen = []
+        reported = threading.Barrier(2, action=lambda: seen.append(world.runs.get(1)))
+
+        def play(task, on_event, cancelled):
+            used = (SMALL,) if task.agent == "writer" else (LARGE, SMALL)
+            on_event(AgentEvent("usage", usage=used, estimated_usd=0.25))
+            reported.wait(SECONDS)
+            return AgentResult("", "completed", None, used, 0.5, None)
+
+        world.runner = Runner(play)
+        world.plan = fixed(AgentStep("write", "writer", "Write."), AgentStep("read", "reader", "Read."))
+        world.start()
+
+        run, _ = world.work()
+
+        both = {ModelUsage("small-model", 20, 40, 60, 80), LARGE}
+        assert (seen[0].status, set(seen[0].usage), seen[0].estimated_usd) == ("running", both, 0.5)
+        assert (set(run.usage), run.estimated_usd) == (both, 1.0)

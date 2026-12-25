@@ -201,7 +201,9 @@ class FakeAgentRunner:
             return AgentResult(text, outcome, error, tuple(usage.values()), usd, conversation)
 
         for action in self.scripts.get(task.agent, self.script):
+            deadline = time.monotonic() + 5
             while isinstance(action, WaitForCancel) and not cancelled():
+                assert time.monotonic() < deadline, "the task was never cancelled"
                 time.sleep(0.001)
             if cancelled():
                 return ended("cancelled")

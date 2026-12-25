@@ -4,7 +4,7 @@ from functools import partial
 from solidus.run_plans.engine.spend import RunSpend
 from solidus.run_plans.engine.steps import AgentStep, ServiceStep, Step
 from solidus.runs.ports.facade import Outcome, Run, RunStep
-from solidus.runs.usecases.facade import run_agent_task, summed, TaskPorts, TaskRequest
+from solidus.runs.usecases.facade import require_run, run_agent_task, summed, TaskPorts, TaskRequest
 
 
 @dataclass(frozen=True)
@@ -40,15 +40,23 @@ class StepWork:
         ))
 
     def _ask_agent(self, step: AgentStep) -> Ended:
-        request = TaskRequest(self._run, step.key, step.agent, step.input, step.conversation, self._run.budget_usd,
+        request = TaskRequest(self._run, step.key, step.agent, step.input, step.conversation, self._spend.left_usd,
                               step.label or step.key)
         try:
-            result = run_agent_task(self._ports, request, lambda: False, partial(self._spend.report, step.key))
+            result = run_agent_task(self._ports, request, self._must_stop, partial(self._spend.report, step.key))
         except Exception as error:
             failure = Ended("failed", f"internal error: {type(error).__name__}: {error}")
             self._add_finished_event(step.key, failure)
             return failure
-        return Ended(result.outcome, result.error, result.text, result.conversation)
+        stopped_at_budget = result.outcome == "cancelled" and not self._cancel_requested()
+        return Ended("budget_reached" if stopped_at_budget else result.outcome, result.error, result.text,
+                     result.conversation)
+
+    def _must_stop(self) -> bool:
+        return self._spend.at_budget or self._cancel_requested()
+
+    def _cancel_requested(self) -> bool:
+        return require_run(self._runs, self._run.id).cancel_requested
 
     def _act(self, step: ServiceStep) -> Ended:
         self._runs.add_event(self._run.id, step.key, "step_started", {"agent": None, "label": step.label or step.key})

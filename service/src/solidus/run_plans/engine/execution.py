@@ -7,7 +7,7 @@ from solidus.run_plans.engine.spend import RunSpend
 from solidus.run_plans.engine.step_work import StepWork
 from solidus.run_plans.engine.steps import AgentStep, RunPlan, Step, StepResult
 from solidus.runs.ports.facade import AgentResult, Run, RunStatus, RunStep
-from solidus.runs.usecases.facade import TaskPorts
+from solidus.runs.usecases.facade import require_run, TaskPorts
 
 Done = Mapping[str, StepResult]
 
@@ -38,7 +38,8 @@ class PlanExecution:
         self._plan = plan
         self._run = run
         self._request = {**run.request, "company": run.company}
-        self._step_work = StepWork(ports, run, RunSpend(ports.runs, run))
+        self._spend = RunSpend(ports.runs, run)
+        self._step_work = StepWork(ports, run, self._spend)
         self._started: set[str] = set()
         self._working: dict[str, Future[None]] = {}
         self._waited_for: dict[str, set[str]] = defaultdict(set)
@@ -59,15 +60,21 @@ class PlanExecution:
         while True:
             stored = self._stored()
             failed = self._failed(stored)
+            cancelled = require_run(self._runs, self._run.id).cancel_requested
+            at_budget = self._at_budget(stored)
             if failed is None:
                 done = _done(stored)
-                self._start_ready(pool, self._steps_left(stored, done), done)
+                left = self._steps_left(stored, done)
+                if not cancelled and not at_budget:
+                    self._start_ready(pool, left, done)
             if not self._working:
                 break
             self._wait_for_a_step()
         if failed is not None:
             return "failed", f"step {failed.key} failed: {failed.error}"
-        return "completed", None
+        if cancelled and left:
+            return "cancelled", None
+        return "budget_reached" if at_budget else "completed", None
 
     def _stored(self) -> list[RunStep]:
         return self._runs.steps(self._run.id)
@@ -76,6 +83,10 @@ class PlanExecution:
         """The step of this execution that failed first."""
         failed = [step for step in stored if step.key in self._started and step.outcome == "failed"]
         return min(failed, key=lambda step: step.finished_at, default=None)
+
+    def _at_budget(self, stored: Iterable[RunStep]) -> bool:
+        return self._spend.at_budget or any(
+            step.key in self._started and step.outcome == "budget_reached" for step in stored)
 
     def _steps_left(self, stored: Sequence[RunStep], done: Done) -> list[Step]:
         left = [step for step in self._plan.steps(self._request, done) if step.key not in done]

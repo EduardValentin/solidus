@@ -15,9 +15,14 @@ class RunSpend:
         self._steps: dict[str, tuple[Sequence[ModelUsage], float]] = {}
 
     @property
-    def total_usd(self) -> float:
+    def left_usd(self) -> float:
         with self._lock:
-            return self._total_usd()
+            return self._run.budget_usd - self._total_usd()
+
+    @property
+    def at_budget(self) -> bool:
+        with self._lock:
+            return self._total_usd() >= self._run.budget_usd
 
     def report(self, step: str, usage: Sequence[ModelUsage], estimated_usd: float) -> None:
         """Takes the step's totals so far, and stores the run's."""
