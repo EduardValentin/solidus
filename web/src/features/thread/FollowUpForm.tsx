@@ -3,6 +3,7 @@ import { useId, type FormEvent } from 'react'
 import { useSendMessage } from '../../api/thread.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
+import { BusyNote } from './BusyNote.tsx'
 
 type Props = {
   ticker: string
@@ -18,6 +19,7 @@ type Props = {
 export function FollowUpForm({ ticker, questionId, questionTextId, draft, onDraft, busy, onSent }: Props) {
   const send = useSendMessage(ticker)
   const labelId = useId()
+  const busyId = useId()
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -47,7 +49,8 @@ export function FollowUpForm({ ticker, questionId, questionTextId, draft, onDraf
         </Notice>
       )}
       <div className="mt-14 flex flex-wrap items-center justify-end gap-9">
-        <Button type="submit" disabled={busy || send.isPending}>
+        {busy && <BusyNote id={busyId} />}
+        <Button type="submit" disabled={busy || send.isPending} aria-describedby={busy ? busyId : undefined}>
           Send follow-up
         </Button>
       </div>

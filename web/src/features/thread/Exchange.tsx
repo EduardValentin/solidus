@@ -1,7 +1,10 @@
+import { useId } from 'react'
+
 import { useRetryMessage, type Message } from '../../api/thread.ts'
 import { Button } from '../../ui/Button.tsx'
 import { day } from '../../ui/format.ts'
 import { Notice } from '../../ui/Notice.tsx'
+import { BusyNote } from './BusyNote.tsx'
 import { ReplyBadge } from './ReplyBadge.tsx'
 
 type Props = {
@@ -17,6 +20,7 @@ const SENT_AGAIN = ['failed', 'cancelled', 'budget_reached']
 
 export function Exchange({ ticker, message, position, busy, onSent }: Props) {
   const retry = useRetryMessage(ticker)
+  const busyId = useId()
   const { state, started_runs } = message.reply
 
   return (
@@ -40,7 +44,9 @@ export function Exchange({ ticker, message, position, busy, onSent }: Props) {
       ))}
       {SENT_AGAIN.includes(state) && (
         <div className="flex flex-wrap items-center justify-end gap-9">
+          {busy && <BusyNote id={busyId} />}
           <Button
+            aria-describedby={busy ? busyId : undefined}
             disabled={busy || retry.isPending}
             onClick={() =>
               retry.mutateAsync(message.id).then(

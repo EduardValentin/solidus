@@ -67,4 +67,61 @@ describe('QuestionHistory', () => {
     expect(fetched).toHaveBeenCalledWith('/api/companies/NKE/thread?limit=20&offset=2', { method: 'GET' })
     expect(screen.queryByRole('button', { name: /Show older/ })).not.toBeInTheDocument()
   })
+
+  it('disables every send while a reply is written and keeps the drafts', async () => {
+    const working = group(message(3, 'What is being asked?', 'working', null))
+    const failed = group(message(4, 'What failed?', 'failed', null))
+    serve((_, url) =>
+      url === '/api/companies'
+        ? [company({ name: 'NIKE' })]
+        : thread([working, failed, CASH], { working: { question_id: 3, message_id: 3, run_id: 103 } }),
+    )
+    renderWithClient(<QuestionHistory ticker="NKE" />)
+    const followUp = await screen.findByRole('textbox', { name: /Did cash cover it/ })
+    const box = screen.getByRole('textbox', { name: /Ask a new question/ })
+
+    await userEvent.type(followUp, 'a follow-up')
+    await userEvent.type(box, 'a question')
+
+    const sends = screen.getAllByRole('button', { name: /^Send/ })
+    expect(sends.map((each) => each.textContent)).toEqual(['Send', 'Send again', 'Send follow-up'])
+    for (const send of sends) {
+      expect(send).toBeDisabled()
+      expect(send).toHaveAccessibleDescription('A reply is in progress. Your draft will stay here.')
+    }
+    expect(followUp).toHaveValue('a follow-up')
+    expect(box).toHaveValue('a question')
+  })
+
+  it('announces a finished reply once and keeps the focus', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let done = false
+    const fetched = serve((_, url) => {
+      if (url === '/api/companies') return [company({ name: 'NIKE' })]
+      return done
+        ? thread([group(message(3, 'Still coming?')), CASH])
+        : thread([group(message(3, 'Still coming?', 'working', null)), CASH], {
+            working: { question_id: 3, message_id: 3, run_id: 103 },
+          })
+    })
+    const { container } = renderWithClient(<QuestionHistory ticker="NKE" />)
+    const region = () => container.querySelector('[aria-live="polite"]')!
+    await waitFor(() => expect(region()).toHaveTextContent('A reply is being written.'))
+    const box = screen.getByRole('textbox', { name: /Ask a new question/ })
+    await userEvent.type(box, 'half a ques')
+    const said = vi.fn()
+    new MutationObserver(said).observe(region(), { childList: true, characterData: true, subtree: true })
+
+    done = true
+    await vi.advanceTimersByTimeAsync(2000)
+    await waitFor(() => expect(region()).toHaveTextContent('The reply has ended.'))
+    const calls = fetched.mock.calls.length
+    await vi.advanceTimersByTimeAsync(6000)
+
+    expect(said).toHaveBeenCalledTimes(1)
+    expect(container.querySelectorAll('[aria-live]')).toHaveLength(1)
+    expect(fetched.mock.calls).toHaveLength(calls)
+    expect(box).toHaveFocus()
+    expect(box).toHaveValue('half a ques')
+  })
 })

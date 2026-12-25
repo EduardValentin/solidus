@@ -78,6 +78,18 @@ describe('CompanyRow', () => {
     expect(container.querySelector('rect')).toBeNull()
   })
 
+  it('links to the questions', () => {
+    renderRow({})
+
+    expect(screen.getByRole('link', { name: 'Questions about NKE' })).toHaveAttribute('href', '/companies/NKE/questions')
+  })
+
+  it('links to no questions for a company not loaded', () => {
+    renderRow({ depth: null, loaded_at: null })
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
   it('marks and unmarks a favourite, and says why when that fails', async () => {
     const fetched = serve(() => new Response('{"error":"the service is busy; try again"}', { status: 503 }))
     renderRow({ favourite: true })
