@@ -1,19 +1,27 @@
-import { useId, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 
-import type { PanelData } from '../../api/panels.ts'
+import type { Level, PanelData } from '../../api/panels.ts'
+import { DetailSlider } from './DetailSlider.tsx'
 import { PanelBody, type BodyProps } from './PanelBody.tsx'
+import { useLevelDrag } from './useLevelDrag.ts'
 
 type Props = BodyProps & {
   ticker: string
+  onLevel: (level: Level) => void
+  saveError?: string | null
   controls?: ReactNode
 }
 
-export function PanelFrame({ controls, ...body }: Props) {
-  const { panel, data } = body
+export function PanelFrame({ controls, onLevel, saveError, ...body }: Props) {
+  const { panel, data, level } = body
   const heading = useId()
+  const { frame, choose } = useTopKept(level, onLevel)
+  const drag = useLevelDrag(level, choose)
+  const pinned = level === 'all_data' ? 'sticky bottom-0 pb-[max(var(--space-6),env(safe-area-inset-bottom))]' : ''
 
   return (
     <section
+      ref={frame}
       id={`panel-${panel.id}`}
       aria-labelledby={heading}
       className="@container flex h-full min-w-0 flex-col rounded-panel border border-border bg-panel px-20 pt-18 pb-12 max-tablet:px-14 max-tablet:pt-14 max-tablet:pb-9"
@@ -24,12 +32,42 @@ export function PanelFrame({ controls, ...body }: Props) {
         </h2>
         {controls}
       </div>
-      <PanelBody {...body} />
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-4 border-t border-border bg-panel pt-6 text-size-caption text-muted">
+      <div className="flex flex-1 flex-col" {...drag}>
+        <PanelBody {...body} />
+      </div>
+      <div
+        className={`mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-border bg-panel pt-6 text-size-caption text-muted ${pinned}`}
+      >
         <span>{data && periodsWords(data.periods)}</span>
+        <DetailSlider title={panel.title} level={level} onLevel={choose} />
+        {saveError && (
+          <p role="alert" className="w-full text-concern">
+            {saveError}
+          </p>
+        )}
       </div>
     </section>
   )
+}
+
+/** Keeps the panel's top where it was in view when a change of level changes its height. */
+function useTopKept(level: Level, onLevel: (level: Level) => void) {
+  const frame = useRef<HTMLElement>(null)
+  const topBefore = useRef<number | null>(null)
+
+  useLayoutEffect(() => {
+    if (topBefore.current === null) return
+    const moved = frame.current!.getBoundingClientRect().top - Math.max(-12, topBefore.current)
+    topBefore.current = null
+    if (moved !== 0) window.scrollBy(0, moved)
+  }, [level])
+
+  function choose(next: Level) {
+    topBefore.current = frame.current!.getBoundingClientRect().top
+    onLevel(next)
+  }
+
+  return { frame, choose }
 }
 
 function periodsWords(periods: PanelData['periods']) {

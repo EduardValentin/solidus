@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -14,6 +14,7 @@ function draw(changes: Partial<ComponentProps<typeof PanelFrame>> = {}) {
     data: panelData(),
     error: null,
     onRetry: vi.fn(),
+    onLevel: vi.fn(),
     ...changes,
   }
   return { ...render(<PanelFrame {...props} />), props }
@@ -69,5 +70,22 @@ describe('PanelFrame', () => {
     draw({ data: panelData({ periods: [], series: [], headline: null }) })
 
     expect(screen.getByText('Nothing to show')).toBeInTheDocument()
+  })
+
+  it('holds the level slider and says when a level was not saved', () => {
+    draw({ level: 'trend', saveError: 'The level was not saved: try again' })
+
+    expect(screen.getByRole('slider', { name: 'Revenue detail' })).toHaveAttribute('aria-valuetext', 'Trend')
+    expect(screen.getByRole('alert')).toHaveTextContent('The level was not saved: try again')
+  })
+
+  it('moves a level when its chart is dragged', () => {
+    const { container, props } = draw()
+    const from = { pointerId: 1, isPrimary: true, button: 0, clientX: 100, clientY: 100 }
+
+    fireEvent.pointerDown(container.querySelector('[data-chart]')!, from)
+    fireEvent.pointerUp(container.querySelector('[data-chart]')!, { ...from, clientX: 160 })
+
+    expect(props.onLevel).toHaveBeenCalledExactlyOnceWith('trend')
   })
 })
