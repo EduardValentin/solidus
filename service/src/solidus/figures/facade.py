@@ -8,6 +8,7 @@ from solidus.figures.annual import (
     UnknownFiscalYear,
 )
 from solidus.figures.annual_values import AnnualValues
+from solidus.figures.breakdown_candidates import breakdown_candidate, BREAKDOWN_AXES
 from solidus.figures.breakdowns import (
     AnnualReportSegments,
     apply_breakdowns,
@@ -68,6 +69,8 @@ __all__ = [
     "apply_declarations",
     "assigned_line_item",
     "BalanceYear",
+    "BREAKDOWN_AXES",
+    "breakdown_candidate",
     "breakdown_figures",
     "BREAKDOWN_LINE_ITEMS",
     "build_filed_statements",

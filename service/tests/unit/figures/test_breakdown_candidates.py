@@ -1,0 +1,58 @@
+from datetime import date
+
+from solidus.figures.breakdown_candidates import breakdown_candidate
+from solidus.figures.breakdowns import AnnualReportSegments
+from solidus.kernel.records import Breakdown, BreakdownMember, Period, SegmentFigure
+
+SEGMENTS = "us-gaap:StatementBusinessSegmentsAxis"
+REVENUE = "us-gaap:Revenues"
+
+
+def year_end(year):
+    return date(year, 12, 31)
+
+
+def row(member, value, year=2026, axis=SEGMENTS, label=None, extra=()):
+    dimensions = ((axis, member, member.rpartition(":")[2] if label is None else label), *extra)
+    return SegmentFigure(REVENUE, "Revenues", dimensions, Period(date(year, 1, 1), year_end(year)), value)
+
+
+def report(rows, year=2026, total=1000.0):
+    return AnnualReportSegments(year, year_end(year), year_end(year - 1), total, frozenset({REVENUE}), rows)
+
+
+def split(year=2026, north=700.0, south=300.0, total=1000.0):
+    return report([row("n:North", north, year), row("n:South", south, year)], year, total)
+
+
+def names(breakdown):
+    return [member.name for member in breakdown.members]
+
+
+def test_the_members_of_the_axis_in_the_latest_year_become_the_members():
+    older = report([row("n:East", 1000.0, 2025)], 2025)
+
+    assert breakdown_candidate("segments", [older, split()]) == Breakdown(
+        "segments", "revenue",
+        (BreakdownMember("North", ("n:North",)), BreakdownMember("South", ("n:South",))), 2026, None)
+
+
+def test_an_axis_is_matched_with_either_prefix():
+    rows = [row("n:A", 600.0, axis="us-gaap:StatementGeographicalAxis"),
+            row("n:B", 400.0, axis="srt:StatementGeographicalAxis"),
+            row("n:Widgets", 1000.0, axis="srt:ProductOrServiceAxis")]
+
+    assert names(breakdown_candidate("regions", [report(rows)])) == ["A", "B"]
+
+
+def test_rows_with_two_dimensions_are_left_out():
+    part = row("n:NorthOnline", 200.0, extra=(("srt:SubsegmentsAxis", "n:Online", "Online"),))
+    latest = report([*split().figures, part])
+
+    assert names(breakdown_candidate("segments", [latest])) == ["North", "South"]
+
+
+def test_members_are_ordered_by_their_latest_value():
+    latest = report([row("n:Small", 100.0), row("n:TieB", 200.0), row("n:Big", 500.0), row("n:TieA", 200.0)])
+
+    assert names(breakdown_candidate("segments", [latest])) == ["Big", "TieA", "TieB", "Small"]
