@@ -4,9 +4,8 @@ import inspect
 from fastapi.routing import APIRoute
 from mcp import Client
 
-from fakes import operations_with
+from fakes import operations_with, tool_server
 from solidus.interfaces.http.app import build_app
-from solidus.interfaces.mcp.server import build_server
 from solidus.collection.ports import operations as collection_operations
 from solidus.companies.ports import operations as company_operations
 from solidus.explanations.ports import operations as explanation_operations
@@ -15,13 +14,15 @@ from solidus.jobs.ports import operations as job_operations
 from solidus.panels.ports import operations as panel_operations
 from solidus.projections.ports import operations as projection_operations
 from solidus.research_items.ports import operations as research_operations
+from solidus.runs.ports import operations as run_operations
 
 OPERATION_MODULES = (collection_operations, company_operations, job_operations, figure_operations,
                      explanation_operations, panel_operations, research_operations,
-                     projection_operations)
+                     projection_operations, run_operations)
 
-NOT_CALLED_BY_A_PERSON = {"JobOperations", "RunScopeOperations"}
-ROUTES_THAT_SERVE_NO_OPERATION = {"health"}
+NOT_CALLED_BY_A_PERSON = {"JobOperations", "RunKind", "RunScopeOperations"}
+# The stream is a transport over run_events
+ROUTES_THAT_SERVE_NO_OPERATION = {"health", "stream_run_events"}
 
 
 def protocols():
@@ -55,14 +56,14 @@ def route_names() -> set[str]:
 
 def tool_arguments() -> dict[str, set[str]]:
     async def listing():
-        async with Client(build_server(operations_with())) as client:
+        async with Client(tool_server(operations_with())) as client:
             return {tool.name: set(tool.input_schema.get("properties", {})) for tool in (await client.list_tools()).tools}
     return asyncio.run(listing())
 
 
 def test_every_operation_has_a_route_and_a_tool():
     names = set(operation_signatures())
-    assert len(names) == 45
+    assert len(names) == 51
     assert "JobOperations" in {protocol.__name__ for protocol in protocols()}
     assert not names & {"recover_interrupted", "work_next"}
     assert not (route_names() | set(tool_arguments())) & {"recover_interrupted", "work_next"}

@@ -16,7 +16,10 @@ from solidus.interfaces.mcp import (
     panel_tools,
     projection_tools,
     research_tools,
+    run_tools,
 )
+from solidus.interfaces.mcp.run_scope import run_gate
+from solidus.runs.ports.facade import RunScopeOperations
 
 SERVER_NAME = "research-data"
 
@@ -27,21 +30,23 @@ class ToolEndpoint:
     lifespan: Callable[[], AbstractAsyncContextManager[None]]
 
 
-def build_server(operations: Operations) -> MCPServer:
+def build_server(operations: Operations, run_scope: RunScopeOperations, run_header: str) -> MCPServer:
+    gate = run_gate(run_scope, run_header)
     server = MCPServer(SERVER_NAME, instructions=descriptions.INSTRUCTIONS)
-    collection_tools.register(server, operations.collection)
-    company_tools.register(server, operations.companies)
-    figure_tools.register(server, operations.figures)
-    explanation_tools.register(server, operations.explanations)
-    panel_tools.register(server, operations.panels)
-    research_tools.register(server, operations.research)
-    projection_tools.register(server, operations.projections)
-    document_tools.register(server, operations.documents)
+    collection_tools.register(server, operations.collection, gate)
+    company_tools.register(server, operations.companies, gate)
+    figure_tools.register(server, operations.figures, gate)
+    explanation_tools.register(server, operations.explanations, gate)
+    panel_tools.register(server, operations.panels, gate)
+    research_tools.register(server, operations.research, gate)
+    projection_tools.register(server, operations.projections, gate)
+    document_tools.register(server, operations.documents, gate)
+    run_tools.register(server, operations.runs, gate)
     return server
 
 
-def build_tool_endpoint(operations: Operations) -> ToolEndpoint:
-    server = build_server(operations)
+def build_tool_endpoint(operations: Operations, run_scope: RunScopeOperations, run_header: str) -> ToolEndpoint:
+    server = build_server(operations, run_scope, run_header)
     # The app serving the endpoint refuses foreign hosts and origins on every route
     transport = server.streamable_http_app(
         streamable_http_path="/",

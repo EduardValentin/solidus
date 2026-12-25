@@ -18,6 +18,7 @@ from solidus.interfaces.http import (
     panel_routes,
     projection_routes,
     research_routes,
+    run_routes,
 )
 from solidus.interfaces.wire.facade import Operations
 
@@ -77,6 +78,7 @@ def build_app(
     app.include_router(research_routes.build_router(operations.research), prefix=api_prefix)
     app.include_router(projection_routes.build_router(operations.projections), prefix=api_prefix)
     app.include_router(document_routes.build_router(operations.documents), prefix=api_prefix)
+    app.include_router(run_routes.build_router(operations.runs), prefix=api_prefix)
     if tool_endpoint is not None:
         # A mount would answer the bare path with a redirect to it with a slash
         app.router.routes.append(Route(f"{base_path}{TOOL_PATH}", endpoint=tool_endpoint.handler))

@@ -55,6 +55,7 @@ def test_each_route_declares_its_answer():
     declared = {
         operation["operationId"].split("_api_")[0]: operation["responses"]["200"]["content"]["application/json"]["schema"]
         for methods in document["paths"].values() for operation in methods.values()
+        if "application/json" in operation["responses"]["200"].get("content", {})
     }
 
     assert {name: declared[name]["$ref"].rsplit("/", 1)[1] for name in

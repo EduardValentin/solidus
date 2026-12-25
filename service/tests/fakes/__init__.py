@@ -6,14 +6,29 @@ from fakes.panel_service import seeded_panels
 from fakes.panel_store import InMemoryPanelStore
 from fakes.projection_store import InMemoryProjectionStore
 from fakes.research_store import InMemoryResearchStore
+from fakes.runs import (
+    Call,
+    Fail,
+    FakeAgentDefinitions,
+    FakeAgentRunner,
+    InMemoryRunStore,
+    Say,
+    Spend,
+    WaitForCancel,
+)
 from fakes.sources import (
     FakePriceSource,
     FakeSecSource,
     FakeWebSource,
     edit_recent_filings,
 )
+from fakes.tool_server import RecordingRunScope, tool_endpoint, tool_server
 
 __all__ = [
+    "Call",
+    "Fail",
+    "FakeAgentDefinitions",
+    "FakeAgentRunner",
     "FakePriceSource",
     "FakeSecSource",
     "FakeWebSource",
@@ -21,11 +36,18 @@ __all__ = [
     "InMemoryPanelStore",
     "InMemoryProjectionStore",
     "InMemoryResearchStore",
+    "InMemoryRunStore",
     "InMemoryStorage",
     "InMemoryStore",
     "InMemoryWorkspaceFiles",
     "RecordingOperations",
+    "RecordingRunScope",
+    "Say",
+    "Spend",
+    "WaitForCancel",
     "edit_recent_filings",
     "operations_with",
     "seeded_panels",
+    "tool_endpoint",
+    "tool_server",
 ]

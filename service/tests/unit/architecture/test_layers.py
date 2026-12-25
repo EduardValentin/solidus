@@ -12,7 +12,7 @@ ALLOWED = {
     "sources.sec.fetch": {"kernel", "collection.ports", "sources.sec.fetch"},
     "sources.price": {"kernel", "collection.ports", "sources.price"},
     "sources.web": {"kernel", "collection.ports", "sources.web"},
-    "storage.postgres": {"kernel", "collection.ports", "jobs.ports", "panels.ports", "research_items.ports", "projections.ports", "storage.postgres"},
+    "storage.postgres": {"kernel", "collection.ports", "jobs.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports", "storage.postgres"},
     "storage.files": {"kernel", "collection.ports", "storage.files"},
     "reports.tables": {"kernel", "figures", "reports.tables"},
     "reports.citations": {"kernel", "reports.tables", "reports.citations"},
@@ -46,13 +46,19 @@ ALLOWED = {
         "kernel", "figures", "collection.ports", "figure_addresses.ports", "companies.ports", "projections.ports",
         "projections.usecases",
     },
-    "interfaces.wire": {"kernel", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "interfaces.wire"},
-    "interfaces.http": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "interfaces.wire", "interfaces.http"},
-    "interfaces.mcp": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "interfaces.wire", "interfaces.mcp"},
+    "runs.ports": {"kernel", "runs.ports"},
+    "runs.usecases": {"kernel", "collection.ports", "jobs.ports", "runs.ports", "runs.usecases"},
+    "agent_runtimes.claude_sdk": {"kernel", "runs.ports", "agent_runtimes.claude_sdk"},
+    "agent_runtimes.definition_files": {"kernel", "runs.ports", "agent_runtimes.definition_files"},
+    "interfaces.wire": {"kernel", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports", "interfaces.wire"},
+    "interfaces.http": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports", "interfaces.wire", "interfaces.http"},
+    "interfaces.mcp": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports", "interfaces.wire", "interfaces.mcp"},
     "interfaces.worker": {"kernel", "jobs.ports", "interfaces.worker"},
     "portfolio": {"kernel", "portfolio"},
 }
-PORT_LEAVES = {"collection.ports", "jobs.ports", "panels.ports", "research_items.ports", "projections.ports"}
+PORT_LEAVES = {
+    "collection.ports", "jobs.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports",
+}
 LEAVES_BY_DEPTH = sorted(ALLOWED, key=lambda leaf: -len(leaf))
 STARTUP_MODULES = {"solidus.app.config", "solidus.app.runtime"}
 DISK_MODULES = frozenset({"os", "shutil", "tempfile"})
@@ -115,6 +121,21 @@ def test_only_the_startup_code_reads_the_configuration():
         if module in STARTUP_MODULES
     ]
     assert breaks == []
+
+
+def _sdk_importers() -> list[str]:
+    return [
+        str(path.relative_to(PACKAGE))
+        for path in sorted(PACKAGE.rglob("*.py"))
+        for node in ast.walk(ast.parse(path.read_text()))
+        if any(name.split(".")[0] == "claude_agent_sdk" for name in (
+            [alias.name for alias in node.names] if isinstance(node, ast.Import)
+            else [node.module or ""] if isinstance(node, ast.ImportFrom) else []))
+    ]
+
+
+def test_only_the_claude_adapter_imports_the_sdk():
+    assert _sdk_importers() == ["agent_runtimes/claude_sdk/sdk.py"]
 
 
 def _raw_table_users() -> list[str]:

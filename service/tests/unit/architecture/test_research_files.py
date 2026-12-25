@@ -6,15 +6,18 @@ import pytest
 from mcp import Client
 
 from solidus.kernel.facade import TABLE_NAMES
-from fakes import operations_with
-from solidus.interfaces.mcp.server import build_server
+from fakes import operations_with, tool_server
 from solidus.collection.usecases.service import ContextOperations
+from solidus.agent_runtimes.definition_files.facade import DefinitionFiles
+from solidus.interfaces.wire.facade import tool_names
 from solidus.research_items.usecases.facade import EXCLUDED_PHRASES
 
 RETIRED_WITH_THE_GIT_FLOW = {"place_tables", "check_report", "update_index"}
 REPO = Path(__file__).parents[4]
 SKILLS = REPO / ".agents" / "skills"
 AGENTS = REPO / ".claude" / "agents"
+SERVICE_AGENTS = REPO / "service" / "agents"
+SERVICE_AGENT_NAMES = {"data-collector"}
 RESEARCH_SKILL = SKILLS / "stock-research"
 VERDICT_SKILL = SKILLS / "stock-verdict"
 SKILL_FOLDERS = (RESEARCH_SKILL, VERDICT_SKILL)
@@ -24,6 +27,7 @@ RESEARCH_AGENTS = {"data-collector", "business-analyst", "management-analyst", "
                    "call-analyst", "call-trend-analyst", "prose-reviewer", "fact-checker", "question-consolidator"}
 VERDICT_AGENTS = {"projection-analyst", "verdict-analyst", "prose-reviewer", "fact-checker"}
 AGENT_NAMES = RESEARCH_AGENTS | VERDICT_AGENTS
+CLAUDE_CODE_AGENTS = AGENT_NAMES - SERVICE_AGENT_NAMES
 NEW_AGENTS = VERDICT_AGENTS - RESEARCH_AGENTS
 VERDICT_PRINCIPLES = (
     "We focus on fundamentals, not on short-term events.",
@@ -165,7 +169,7 @@ def relative(path: Path) -> str:
 
 def service_tool_names(context) -> set[str]:
     async def listing():
-        async with Client(build_server(operations_with(collection=ContextOperations(context)))) as client:
+        async with Client(tool_server(operations_with(collection=ContextOperations(context)))) as client:
             return {tool.name for tool in (await client.list_tools()).tools}
     return asyncio.run(listing())
 
@@ -184,15 +188,15 @@ def test_front_matter_reads_scalars_and_flat_lists(tmp_path):
 
 
 def test_every_skill_agent_and_reference_file_is_at_most_600_words():
-    too_long = {relative(path): words(path) for path in markdown_files(SKILLS, AGENTS) if words(path) > WORD_LIMIT}
+    too_long = {relative(path): words(path) for path in markdown_files(SKILLS, AGENTS, SERVICE_AGENTS) if words(path) > WORD_LIMIT}
     assert not too_long, f"files over {WORD_LIMIT} words: {too_long}"
 
 
-def test_the_twelve_agents_exist_and_are_named_after_their_files():
+def test_the_eleven_claude_code_agents_exist_and_are_named_after_their_files():
     present = {path.stem for path in agent_files()}
-    problems = [f".claude/agents/{name}.md is missing" for name in sorted(AGENT_NAMES - present)]
-    problems += [f"{relative(path)} is not one of the twelve agents" for path in agent_files()
-                 if path.stem not in AGENT_NAMES]
+    problems = [f".claude/agents/{name}.md is missing" for name in sorted(CLAUDE_CODE_AGENTS - present)]
+    problems += [f"{relative(path)} is not one of the eleven agents" for path in agent_files()
+                 if path.stem not in CLAUDE_CODE_AGENTS]
     for path in agent_files():
         fields = front_matter(path)
         if fields.get("name") != path.stem:
@@ -202,6 +206,13 @@ def test_the_twelve_agents_exist_and_are_named_after_their_files():
         if not tools_of(path):
             problems.append(f"{relative(path)} lists no tools")
     assert not problems, "; ".join(problems)
+
+
+def test_the_service_agents_are_the_fixed_list():
+    definitions = DefinitionFiles(SERVICE_AGENTS, tool_names())
+    assert set(definitions.names()) == SERVICE_AGENT_NAMES
+    for name in definitions.names():
+        definitions.get(name)
 
 
 def test_every_service_tool_an_agent_lists_exists(context_mini):
@@ -237,7 +248,7 @@ def test_every_table_a_reference_file_names_can_be_built():
 
 def test_every_file_the_skill_or_an_agent_points_to_exists():
     broken = {}
-    for path in markdown_files(SKILLS, AGENTS):
+    for path in markdown_files(SKILLS, AGENTS, SERVICE_AGENTS):
         text = path.read_text()
         folders = folders_a_pointer_may_resolve_in(path)
         missing = sorted(target for target in pointers_of(text)
@@ -340,7 +351,7 @@ def test_the_claude_skill_links_resolve():
 
 def test_nothing_refers_to_what_was_removed():
     found = {}
-    for path in markdown_files(SKILLS, AGENTS):
+    for path in markdown_files(SKILLS, AGENTS, SERVICE_AGENTS):
         text = path.read_text()
         present = [name for name in REMOVED if name in text]
         if present:

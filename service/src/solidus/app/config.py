@@ -3,6 +3,8 @@ from pathlib import Path
 
 PLACEHOLDER_USER_AGENT = "Your Name you@example.com"
 AGENT_AUTHS = ("subscription", "api_key")
+AGENT_RUNTIMES = ("claude_sdk",)
+AGENT_MODELS = {"small": "claude-haiku-5-5", "medium": "claude-sonnet-5-6", "large": "claude-opus-5-6"}
 
 
 class ConfigError(Exception):
@@ -54,6 +56,53 @@ def refuse_a_billed_key() -> None:
         )
 
 
+def refuse_a_missing_credential() -> None:
+    if agent_auth() == "subscription":
+        if not os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "").strip():
+            raise ConfigError("RESEARCH_AGENT_AUTH is subscription but CLAUDE_CODE_OAUTH_TOKEN is not set; "
+                              "create one with claude setup-token")
+    elif not os.environ.get("ANTHROPIC_API_KEY", "").strip():
+        raise ConfigError("RESEARCH_AGENT_AUTH is api_key but ANTHROPIC_API_KEY is not set")
+
+
+def agent_runtime() -> str:
+    value = os.environ.get("RESEARCH_AGENT_RUNTIME", "").strip() or "claude_sdk"
+    if value not in AGENT_RUNTIMES:
+        raise ConfigError("RESEARCH_AGENT_RUNTIME must be claude_sdk")
+    return value
+
+
+def agent_models() -> dict[str, str]:
+    return {tier: os.environ.get(f"RESEARCH_AGENT_MODEL_{tier.upper()}", "").strip() or model
+            for tier, model in AGENT_MODELS.items()}
+
+
+def run_budget_usd() -> float:
+    try:
+        budget = float(os.environ.get("RESEARCH_RUN_BUDGET_USD") or 50)
+    except ValueError:
+        budget = 0.0
+    if not 0 < budget < float("inf"):
+        raise ConfigError("RESEARCH_RUN_BUDGET_USD must be a number of dollars above 0")
+    return budget
+
+
+def run_id_header() -> str:
+    return os.environ.get("RESEARCH_RUN_ID_HEADER", "").strip() or "X-Research-Run"
+
+
+def tools_url() -> str:
+    return os.environ.get("RESEARCH_TOOLS_URL", "").strip() or "http://127.0.0.1:8321/mcp"
+
+
+def agents_dir() -> Path:
+    return _directory("RESEARCH_AGENTS_DIR", Path("service") / "agents")
+
+
+def agent_state_dir() -> Path:
+    return _directory("RESEARCH_AGENT_STATE_DIR", Path(".raw") / "agent-state")
+
+
 def database_url() -> str:
     value = os.environ.get("RESEARCH_DATABASE_URL", "").strip()
     if not value:
@@ -62,14 +111,14 @@ def database_url() -> str:
 
 
 def documents_dir() -> Path:
-    return _directory("RESEARCH_DOCUMENTS_DIR", "documents")
+    return _directory("RESEARCH_DOCUMENTS_DIR", Path(".raw") / "documents")
 
 
 def sec_cache_dir() -> Path:
-    return _directory("RESEARCH_SEC_CACHE_DIR", "sec")
+    return _directory("RESEARCH_SEC_CACHE_DIR", Path(".raw") / "sec")
 
 
-def _directory(variable: str, default_name: str) -> Path:
+def _directory(variable: str, default: Path) -> Path:
     value = os.environ.get(variable, "").strip()
-    return Path(value) if value else Path.cwd() / ".raw" / default_name
+    return Path(value) if value else Path.cwd() / default
 

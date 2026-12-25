@@ -135,3 +135,57 @@ def test_an_unknown_agent_auth_is_refused(monkeypatch):
     with pytest.raises(config.ConfigError) as refused:
         config.refuse_a_billed_key()
     assert str(refused.value) == "RESEARCH_AGENT_AUTH must be subscription or api_key"
+
+
+@pytest.mark.parametrize("auth, credential", [
+    ("subscription", "CLAUDE_CODE_OAUTH_TOKEN"), ("api_key", "ANTHROPIC_API_KEY"),
+])
+def test_the_credential_its_setting_needs_is_enough(monkeypatch, auth, credential):
+    monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("RESEARCH_AGENT_AUTH", auth)
+    monkeypatch.setenv(credential, SECRET)
+    config.refuse_a_missing_credential()
+
+
+AGENT_SETTINGS = [
+    ("RESEARCH_AGENT_RUNTIME", config.agent_runtime, "claude_sdk", "claude_sdk"),
+    ("RESEARCH_RUN_BUDGET_USD", config.run_budget_usd, 50.0, "12.5"),
+    ("RESEARCH_RUN_ID_HEADER", config.run_id_header, "X-Research-Run", "X-Other"),
+    ("RESEARCH_TOOLS_URL", config.tools_url, "http://127.0.0.1:8321/mcp", "http://api:8321/mcp"),
+]
+
+
+@pytest.mark.parametrize("name, read, default, value", AGENT_SETTINGS)
+def test_an_agent_setting_has_a_default_and_is_read_from_the_environment(monkeypatch, name, read, default, value):
+    monkeypatch.setenv(name, "")
+    assert read() == default
+    monkeypatch.setenv(name, value)
+    assert read() == type(default)(value)
+
+
+@pytest.mark.parametrize("budget", ["0", "-1", "plenty", "nan", "inf"])
+def test_a_budget_limit_that_is_no_amount_is_refused(monkeypatch, budget):
+    monkeypatch.setenv("RESEARCH_RUN_BUDGET_USD", budget)
+    with pytest.raises(config.ConfigError, match="RESEARCH_RUN_BUDGET_USD must be a number of dollars above 0"):
+        config.run_budget_usd()
+
+
+def test_each_tier_has_a_model_that_a_setting_replaces(monkeypatch):
+    for tier in ("SMALL", "MEDIUM", "LARGE"):
+        monkeypatch.delenv(f"RESEARCH_AGENT_MODEL_{tier}", raising=False)
+    assert config.agent_models() == {
+        "small": "claude-haiku-5-5", "medium": "claude-sonnet-5-6", "large": "claude-opus-5-6"}
+    monkeypatch.setenv("RESEARCH_AGENT_MODEL_SMALL", "other-model")
+    assert config.agent_models()["small"] == "other-model"
+
+
+def test_the_agent_folders_have_defaults_and_are_read_from_the_environment(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("RESEARCH_AGENTS_DIR", raising=False)
+    monkeypatch.delenv("RESEARCH_AGENT_STATE_DIR", raising=False)
+    assert config.agents_dir() == Path.cwd() / "service" / "agents"
+    assert config.agent_state_dir() == Path.cwd() / ".raw" / "agent-state"
+    monkeypatch.setenv("RESEARCH_AGENTS_DIR", "/app/agents")
+    monkeypatch.setenv("RESEARCH_AGENT_STATE_DIR", "/data/agent-state")
+    assert (config.agents_dir(), config.agent_state_dir()) == (Path("/app/agents"), Path("/data/agent-state"))

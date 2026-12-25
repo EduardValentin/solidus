@@ -5,8 +5,8 @@ services:
     image: postgres:17
     container_name: investing-research-${DEPLOY_ENV}-postgres
     restart: unless-stopped
-    mem_limit: 224m
-    memswap_limit: 224m
+    mem_limit: 192m
+    memswap_limit: 192m
     env_file: ["${SRV_ROOT:-/srv}/postgres/investing-research.env"]
     environment:
       PGDATA: /var/lib/postgresql/data/pgdata

@@ -4,10 +4,9 @@ import json
 from fastapi.testclient import TestClient
 from mcp import Client
 
-from fakes import operations_with
+from fakes import operations_with, tool_server
 from solidus.interfaces.wire import descriptions
 from solidus.interfaces.http.app import build_app
-from solidus.interfaces.mcp.server import build_server
 
 GONE = ("subject", "place_tables", "check_report", "update_index", ".raw", "tickers/")
 
@@ -23,7 +22,7 @@ def test_no_route_and_no_tool_names_a_subject():
     assert "subject" not in json.dumps(document).lower()
 
     async def listing():
-        async with Client(build_server(operations_with())) as client:
+        async with Client(tool_server(operations_with())) as client:
             return [tool.model_dump_json() for tool in (await client.list_tools()).tools]
 
     assert [tool for tool in asyncio.run(listing()) if "subject" in tool.lower()] == []
@@ -66,6 +65,12 @@ OPENING_SENTENCES = {
                                 "it has reported.",
     "list_projections": "Lists every company's projection with each case's yearly return, share price and status "
                         "counts.",
+    "start_run": "Starts agent work on one company and answers at once with the queued run.",
+    "run": "Shows one run: its status, result, error, tokens used and estimated price.",
+    "list_runs": "Lists runs of agent work, newest first.",
+    "list_run_kinds": "Lists the kinds of run that can be started, each with its default budget.",
+    "run_events": "Reads what a run did, as numbered events after a given number.",
+    "cancel_run": "Cancels a queued or running run.",
 }
 RESEARCH_DESCRIPTIONS = ("SAVE_SECTION", "SAVE_JUDGMENT", "CONFIRM_JUDGMENT", "READ_RESEARCH", "READ_RESEARCH_ITEM")
 
@@ -77,13 +82,13 @@ AT_MOST_60_WORDS = (
     "explain_figure", "list_explanations", "company_layout", "panel_data", "save_panel", "replace_panel",
     "remove_panel", "list_documents", "search_documents", "read_document", "save_projection_tree",
     "set_projection_values", "settle_projection", "read_projection", "read_projection_tracking",
-    "list_projections",
+    "list_projections", "start_run", "run", "list_runs", "list_run_kinds", "run_events", "cancel_run",
 )
 
 
 def test_new_tool_descriptions_are_at_most_60_words():
     async def listing():
-        async with Client(build_server(operations_with())) as client:
+        async with Client(tool_server(operations_with())) as client:
             return {tool.name: tool.description for tool in (await client.list_tools()).tools}
 
     tools = asyncio.run(listing())
@@ -92,7 +97,7 @@ def test_new_tool_descriptions_are_at_most_60_words():
 
 def test_each_company_operation_opens_with_its_sentence_as_a_tool_and_as_a_route():
     async def listing():
-        async with Client(build_server(operations_with())) as client:
+        async with Client(tool_server(operations_with())) as client:
             return {tool.name: tool.description for tool in (await client.list_tools()).tools}
 
     tools = asyncio.run(listing())
@@ -107,7 +112,7 @@ def test_each_company_operation_opens_with_its_sentence_as_a_tool_and_as_a_route
 
 def test_the_no_breakdown_declaration_is_described_once_and_in_at_most_60_words():
     async def listing():
-        async with Client(build_server(operations_with())) as client:
+        async with Client(tool_server(operations_with())) as client:
             return {tool.name: tool.description for tool in (await client.list_tools()).tools}
 
     document = TestClient(build_app(operations_with(), allowed_hosts=("testserver",))).get("/openapi.json").json()

@@ -6,6 +6,7 @@ from solidus.explanations.ports.facade import ExplanationOperations
 from solidus.figure_addresses.ports.facade import FigureOperations
 from solidus.panels.ports.facade import PanelOperations
 from solidus.research_items.ports.facade import DocumentOperations, ResearchOperations
+from solidus.runs.ports.facade import RunOperations
 from solidus.projections.ports.facade import ProjectionOperations
 
 
@@ -33,3 +34,6 @@ class Operations(Protocol):
 
     @property
     def documents(self) -> DocumentOperations: ...
+
+    @property
+    def runs(self) -> RunOperations: ...

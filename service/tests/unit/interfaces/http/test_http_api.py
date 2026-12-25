@@ -16,13 +16,20 @@ import pytest
 from fastapi.testclient import TestClient
 from mcp import Client
 
-from fakes import FakeSecSource, InMemoryJobQueue, InMemoryStorage, RecordingOperations, operations_with
+from fakes import (
+    FakeSecSource,
+    InMemoryJobQueue,
+    InMemoryStorage,
+    RecordingOperations,
+    RecordingRunScope,
+    operations_with,
+    tool_endpoint,
+    tool_server,
+)
 from solidus.app import config
 from solidus.app.__main__ import main
 from solidus.app.config import PLACEHOLDER_USER_AGENT
 from solidus.interfaces.http.app import build_app
-from solidus.interfaces.mcp.facade import build_tool_endpoint
-from solidus.interfaces.mcp.server import build_server
 from solidus.collection.usecases import prices, read
 from solidus.kernel.facade import ASSUMPTION_NAMES
 from solidus.collection.usecases.service import ContextOperations
@@ -92,6 +99,13 @@ ROUTES = {
     ("get", "/api/companies/{ticker}/projection"),
     ("get", "/api/companies/{ticker}/projection/tracking"),
     ("get", "/api/projections"),
+    ("post", "/api/runs"),
+    ("get", "/api/runs"),
+    ("get", "/api/runs/{run_id}"),
+    ("get", "/api/run-kinds"),
+    ("get", "/api/runs/{run_id}/events"),
+    ("get", "/api/runs/{run_id}/events/stream"),
+    ("post", "/api/runs/{run_id}/cancel"),
 }
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
@@ -112,7 +126,7 @@ def collected_client(collected_mini):
 
 def mcp_call(context, name, arguments):
     async def call():
-        async with Client(build_server(operations_with(collection=ContextOperations(context)))) as mcp_client:
+        async with Client(tool_server(operations_with(collection=ContextOperations(context)))) as mcp_client:
             result = await mcp_client.call_tool(name, arguments)
         assert not result.is_error
         return result.structured_content
@@ -367,7 +381,7 @@ def test_an_unexpected_failure_is_a_500_and_is_logged(client, monkeypatch, caplo
 
 def served_under(base_path):
     operations = operations_with()
-    app = build_app(operations, tool_endpoint=build_tool_endpoint(operations), base_path=base_path)
+    app = build_app(operations, tool_endpoint=tool_endpoint(operations), base_path=base_path)
     return TestClient(app, base_url="http://localhost")
 
 
@@ -412,7 +426,7 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
                 for operation in operations.values() if "requestBody" in operation]
     schemas = [request["content"]["application/json"]["schema"] for request in requests]
     bodies = [schema["$ref"].rsplit("/", 1)[1] for schema in schemas if "$ref" in schema]
-    assert len(bodies) == 14
+    assert len(bodies) == 15
     plain_objects = [schema for schema in schemas if "$ref" not in schema]
     assert len(plain_objects) == 2 and all(schema["description"].strip() for schema in plain_objects)
     for body in bodies:
@@ -445,6 +459,7 @@ def test_api_mode_serves_the_tools(monkeypatch):
         monkeypatch.delenv(name, raising=False)
     served_apps = []
     monkeypatch.setattr("solidus.app.__main__.build_operations", operations_with)
+    monkeypatch.setattr("solidus.app.__main__.build_run_scope", RecordingRunScope)
     monkeypatch.setattr("solidus.app.__main__.migrate_database", list)
     monkeypatch.setattr("uvicorn.run", lambda app, **options: served_apps.append(app))
     assert main(["api"]) == 0

@@ -2,5 +2,6 @@
 !service/pyproject.toml
 !service/uv.lock
 !service/src
+!service/agents
 **/__pycache__
 **/*.pyc

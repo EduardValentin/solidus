@@ -5,6 +5,7 @@ from solidus.storage.postgres.migrate import migrate
 from solidus.storage.postgres.panel_store import PostgresPanelStore
 from solidus.storage.postgres.projection_store import PostgresProjectionStore
 from solidus.storage.postgres.research_store import PostgresResearchStore
+from solidus.storage.postgres.run_store import PostgresRunStore
 
 __all__ = [
     "connect",
@@ -14,5 +15,6 @@ __all__ = [
     "PostgresPanelStore",
     "PostgresProjectionStore",
     "PostgresResearchStore",
+    "PostgresRunStore",
     "PostgresStorage",
 ]

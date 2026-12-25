@@ -3,10 +3,9 @@ import pytest
 from mcp import Client
 from starlette.testclient import TestClient
 
-from fakes import RecordingOperations, operations_with
+from fakes import RecordingOperations, operations_with, tool_server, tool_endpoint
 from solidus.collection.usecases.service import ContextOperations
 from solidus.interfaces.http.facade import build_app, TOOL_PATH
-from solidus.interfaces.mcp.facade import build_server, build_tool_endpoint
 
 HEADERS = {"Accept": "application/json, text/event-stream"}
 
@@ -28,19 +27,19 @@ def recorded():
 @pytest.fixture
 def client(recorded):
     operations = stub_operations(recorded)
-    app = build_app(operations, tool_endpoint=build_tool_endpoint(operations))
+    app = build_app(operations, tool_endpoint=tool_endpoint(operations))
     with TestClient(app, base_url="http://localhost") as served:
         yield served
 
 
 def test_the_endpoint_holds_a_handler_and_a_lifespan(recorded):
-    endpoint = build_tool_endpoint(stub_operations(recorded))
+    endpoint = tool_endpoint(stub_operations(recorded))
     assert callable(endpoint.handler) and callable(endpoint.lifespan)
 
 
 def test_every_tool_is_listed_over_http(client, recorded):
     async def registered():
-        async with Client(build_server(stub_operations(recorded))) as in_memory:
+        async with Client(tool_server(stub_operations(recorded))) as in_memory:
             return [tool.name for tool in (await in_memory.list_tools()).tools]
 
     listed = rpc(client, "tools/list").json()["result"]["tools"]
@@ -83,7 +82,7 @@ def test_a_tool_call_from_another_website_is_a_403(client, recorded):
 
 def test_a_table_read_over_http_equals_the_route(collected_mini):
     operations = operations_with(collection=ContextOperations(collected_mini))
-    app = build_app(operations, tool_endpoint=build_tool_endpoint(operations))
+    app = build_app(operations, tool_endpoint=tool_endpoint(operations))
     with TestClient(app, base_url="http://localhost") as served:
         arguments = {"company": "MINI", "table": "income_statement"}
         from_tool = rpc(served, "tools/call", {"name": "read_table", "arguments": arguments})

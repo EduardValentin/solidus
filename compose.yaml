@@ -18,6 +18,8 @@ services:
       RESEARCH_DOCUMENTS_DIR: /data/documents
       RESEARCH_SEC_CACHE_DIR: /data/sec
       RESEARCH_API_HOST: 0.0.0.0
+      # The worker's agents reach the tools under the service's name
+      RESEARCH_ALLOWED_HOSTS: research-data
       SR_SEC_USER_AGENT: ${SR_SEC_USER_AGENT:?set SR_SEC_USER_AGENT in .env}
       SR_YEARS_OF_HISTORY: ${SR_YEARS_OF_HISTORY:-10}
     ports: ["127.0.0.1:${RESEARCH_API_PORT:-8321}:8321"]
@@ -31,6 +33,9 @@ services:
     command: ["worker"]
     volumes: ["./.raw:/data"]
     environment:
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
+      RESEARCH_TOOLS_URL: http://research-data:8321/mcp
+      RESEARCH_AGENT_STATE_DIR: /data/agent-state
       RESEARCH_DATABASE_URL: postgresql://research:research@postgres:5432/research
       RESEARCH_DOCUMENTS_DIR: /data/documents
       RESEARCH_SEC_CACHE_DIR: /data/sec
