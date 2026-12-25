@@ -1,13 +1,13 @@
-import { useArrangeLayout, usePanelData, type Panel } from '../../api/panels.ts'
+import { useArrangeLayout, usePanelData, type Panel, type PeriodType } from '../../api/panels.ts'
 import { PanelFrame } from '../../panels/frame/PanelFrame.tsx'
 import { useLevel } from '../../panels/frame/useLevel.ts'
 import { gridPlace } from './gridPlace.ts'
 
-type Props = { ticker: string; panel: Panel; columns: number; hero: boolean }
+type Props = { ticker: string; panel: Panel; columns: number; hero: boolean; periodType: PeriodType }
 
 /** One panel of the page: reads its data, holds its level and saves a change of it for this company. */
-export function PanelSlot({ ticker, panel, columns, hero }: Props) {
-  const { data, error, refetch } = usePanelData(ticker, panel.id, 'FY')
+export function PanelSlot({ ticker, panel, columns, hero, periodType }: Props) {
+  const { data, error, refetch } = usePanelData(ticker, panel.id, periodType)
   const arrange = useArrangeLayout(ticker)
   const { level, choose, error: saveError } = useLevel(panel.level, (next) =>
     arrange.mutateAsync([{ panel_id: panel.id, level: next }]),

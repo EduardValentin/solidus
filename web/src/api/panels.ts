@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 
 import { request } from './client.ts'
 import type { components } from './schema'
@@ -40,15 +41,20 @@ export function useLayout(ticker: string) {
   })
 }
 
+/** One panel's data. A panel whose answer ignores the period switch is not asked again when it changes. */
 export function usePanelData(ticker: string, panelId: number, periodType: PeriodType) {
-  return useQuery({
-    queryKey: ['panel-data', ticker, panelId, periodType],
+  const [kept, setKept] = useState<PeriodType | null>(null)
+  const asked = kept ?? periodType
+  const query = useQuery({
+    queryKey: ['panel-data', ticker, panelId, asked],
     queryFn: async () => {
       const path = `/companies/${encodeURIComponent(ticker)}/panels/${panelId}/data`
-      const answer = await request<Schemas['PanelDataAnswer']>('GET', `${path}?period_type=${periodType}&limit=${MOST}`)
+      const answer = await request<Schemas['PanelDataAnswer']>('GET', `${path}?period_type=${asked}&limit=${MOST}`)
       return named(answer, '')
     },
   })
+  if (kept === null && query.data?.follows_period_switch === false) setKept(asked)
+  return query
 }
 
 export function useArrangeLayout(ticker: string) {

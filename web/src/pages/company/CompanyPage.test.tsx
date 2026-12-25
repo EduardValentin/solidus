@@ -20,6 +20,7 @@ function open({ status = calm, data = () => panelData(), save = () => ({}) }: An
   const fetched = serve((method, url) => {
     if (method === 'PUT') return save()
     if (url.endsWith('/api/companies/NKE')) return status instanceof Response ? status.clone() : status
+    if (url.includes('/peer_links')) return { rows: [] }
     if (url.includes('/layout')) return { company: 'NKE', grid: { columns: 12 }, panels: PANELS, hidden: [], more: 0 }
     return data(Number(/panels\/(\d+)\/data/.exec(url)![1]))
   })
@@ -58,7 +59,7 @@ describe('CompanyPage', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'NIKE, Inc.' })).toBeInTheDocument()
     await screen.findByRole('region', { name: 'Growth' })
-    expect(titles()).toEqual(['Revenue', 'Returns', 'Growth'])
+    expect(titles()).toEqual(['Revenue', 'Returns', 'Growth', 'Peers'])
   })
 
   it('shows the banner only when there is something to say', async () => {

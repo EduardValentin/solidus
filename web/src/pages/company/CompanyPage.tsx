@@ -9,7 +9,11 @@ import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Spinner } from '../../ui/Spinner.tsx'
 import { PanelGrid } from './PanelGrid.tsx'
+import { PeersEditor } from './PeersEditor.tsx'
+import { PeriodSwitch } from './PeriodSwitch.tsx'
+import { RefreshAction } from './RefreshAction.tsx'
 import { StatusBanner } from './StatusBanner.tsx'
+import { usePeriodType } from './usePeriodType.ts'
 
 export function CompanyPage() {
   const ticker = useParams().ticker!.toUpperCase()
@@ -19,6 +23,7 @@ export function CompanyPage() {
 function Company({ ticker }: { ticker: string }) {
   const company = useCompany(ticker)
   const layout = useLayout(ticker)
+  const [periodType, choosePeriodType] = usePeriodType()
   useScrollToPanel(layout.data !== undefined)
 
   if (!company.data && company.error instanceof ApiError && company.error.status === 404) {
@@ -43,8 +48,17 @@ function Company({ ticker }: { ticker: string }) {
       ) : (
         company.error && <Failure what="The status" error={company.error} retry={company.refetch} />
       )}
+      <div className="mb-16 flex flex-wrap items-start justify-between gap-16">
+        <PeriodSwitch periodType={periodType} onChange={choosePeriodType} />
+        {company.data && <RefreshAction ticker={ticker} jobs={company.data.jobs} />}
+      </div>
       {layout.data ? (
-        <PanelGrid ticker={ticker} panels={layout.data.panels} columns={layout.data.grid.columns} />
+        <PanelGrid
+          ticker={ticker}
+          panels={layout.data.panels}
+          columns={layout.data.grid.columns}
+          periodType={periodType}
+        />
       ) : layout.error ? (
         <Failure what="The panels" error={layout.error} retry={layout.refetch} />
       ) : (
@@ -52,6 +66,7 @@ function Company({ ticker }: { ticker: string }) {
           <Spinner label="Loading panels" />
         </Notice>
       )}
+      {company.data && <PeersEditor ticker={ticker} />}
     </>
   )
 }
