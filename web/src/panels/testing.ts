@@ -78,6 +78,7 @@ export function panelData(changes: Partial<PanelData> = {}): PanelData {
     },
     members: null,
     table: null,
+    gap: null,
     unavailable: null,
     ...changes,
   }

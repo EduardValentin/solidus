@@ -80,7 +80,8 @@ def test_every_standard_panel_resolves_for_nike(context_nike):
     store = InMemoryPanelStore()
     seed_standard_panels(store)
     service = PanelService(store, context_nike.storage, store_figure_sources,
-                           lambda company, spec: table_data_of(context_nike, company, spec))
+                           lambda company, spec: table_data_of(context_nike, company, spec),
+                           lambda company, specs: {}, lambda reader, company: [])
 
     answers = {each.key: service.panel_data(ticker="NKE", panel_id=each.id, period_type="FY", limit=40)
                for each in standard(store)}

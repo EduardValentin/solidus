@@ -38,7 +38,8 @@ def store() -> InMemoryPanelStore:
 
 @pytest.fixture
 def service(store, storage) -> PanelService:
-    return PanelService(store, storage, store_figure_sources, lambda company, spec: {"name": spec})
+    return PanelService(store, storage, store_figure_sources, lambda company, spec: {"name": spec},
+                        lambda company, specs: {}, lambda reader, company: [])
 
 
 def page(service: PanelService, ticker: str = "ALFA", limit: int = 100, offset: int = 0) -> dict:

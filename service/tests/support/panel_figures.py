@@ -57,9 +57,10 @@ def store(storage: InMemoryStorage, *values: Sequence[LineItemValue], metrics: S
 
 
 def data_of(storage: InMemoryStorage, payload: dict, *, period_type: str = "FY", limit: int = 40,
-            table_data: Callable[[str, str], dict] = no_table, title: str | None = None) -> dict:
+            table_data: Callable[[str, str], dict] = no_table, title: str | None = None,
+            gaps: Sequence[Mapping] = ()) -> dict:
     described = {name: value for name, value in payload.items() if name not in ("key", "level")}
     stored = StoredPanel(7, 1, None, payload["key"], 1, "trend", "overview", described)
     with closing(storage.open_read_only()) as reader, reader.transaction():
         return panel_data(stored, company="MINI", reader=reader, sources=store_figure_sources(reader),
-                          table_data=table_data, period_type=period_type, limit=limit, title=title)
+                          table_data=table_data, line_item_gaps=lambda reader, company: gaps, period_type=period_type, limit=limit, title=title)

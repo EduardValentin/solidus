@@ -87,6 +87,7 @@ const data = ({ id, type, title }: Panel): Data => ({
   },
   members: null,
   table: null,
+  gap: null,
   unavailable: null,
 })
 

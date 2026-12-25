@@ -77,6 +77,7 @@ const data = (periodType: string): Schemas['PanelDataAnswer'] => ({
   headline: null,
   members: null,
   table: null,
+  gap: null,
   unavailable: null,
 })
 

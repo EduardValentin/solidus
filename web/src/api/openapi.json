@@ -1510,10 +1510,64 @@
         }
       }
     },
+    "/api/companies/{ticker}/layout/lines": {
+      "get": {
+        "summary": "Lists what a company's page names: its shown panels, their series and the rows of their tables, without values.",
+        "description": "Lists what a company's page names: its shown panels, their series and the rows of their tables, without values.\nUse it to find which panel shows a figure. Each line has panel_id, tab, panel, label, kind, key, row, abbreviations and annual_only, true where the figure has no quarters. Returns lines and more, how many follow.",
+        "operationId": "list_panel_lines_api_companies__ticker__layout_lines_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The company's ticker, such as NKE.",
+              "title": "Ticker"
+            },
+            "description": "The company's ticker, such as NKE."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "The most lines to return, from 1 to 1000.",
+              "default": 1000,
+              "title": "Limit"
+            },
+            "description": "The most lines to return, from 1 to 1000."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanelLinesAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/companies/{ticker}/panels/{id}/data": {
       "get": {
         "summary": "Computes one panel's data for a company from stored figures.",
-        "description": "Computes one panel's data for a company from stored figures.\nUse it to read what a panel shows. Returns periods, series with points (missing ones say why), members, a table, why nothing is available, and the headline: the latest period's value or the last known. Quarterly balance-sheet amounts compare with the previous quarter's end, all else with a year earlier.",
+        "description": "Computes one panel's data for a company from stored figures.\nReturns periods, series with points, members, a table, its gaps in one line, why nothing is available, and the headline: the latest period's value or the last known. Quarterly balance-sheet amounts compare with the previous quarter's end, all else with a year earlier.",
         "operationId": "panel_data_api_companies__ticker__panels__id__data_get",
         "parameters": [
           {
@@ -6456,6 +6510,17 @@
               }
             ]
           },
+          "gap": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap"
+          },
           "unavailable": {
             "anyOf": [
               {
@@ -6482,9 +6547,120 @@
           "headline",
           "members",
           "table",
+          "gap",
           "unavailable"
         ],
         "title": "PanelDataAnswer"
+      },
+      "PanelLine": {
+        "properties": {
+          "panel_id": {
+            "type": "integer",
+            "title": "Panel Id"
+          },
+          "tab": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "growth-returns",
+              "cash-debt",
+              "sales-mix",
+              "statements",
+              "peers",
+              "insiders"
+            ],
+            "title": "Tab"
+          },
+          "panel": {
+            "type": "string",
+            "title": "Panel"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "panel",
+              "series",
+              "row"
+            ],
+            "title": "Kind"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "row": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row"
+          },
+          "abbreviations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Abbreviations"
+          },
+          "annual_only": {
+            "type": "boolean",
+            "title": "Annual Only"
+          }
+        },
+        "type": "object",
+        "required": [
+          "panel_id",
+          "tab",
+          "panel",
+          "label",
+          "kind",
+          "key",
+          "row",
+          "abbreviations",
+          "annual_only"
+        ],
+        "title": "PanelLine"
+      },
+      "PanelLinesAnswer": {
+        "properties": {
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PanelLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "more": {
+            "type": "integer",
+            "title": "More"
+          }
+        },
+        "type": "object",
+        "required": [
+          "company",
+          "lines",
+          "more"
+        ],
+        "title": "PanelLinesAnswer"
       },
       "PeerAnswer": {
         "properties": {

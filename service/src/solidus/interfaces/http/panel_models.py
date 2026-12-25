@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -203,7 +203,26 @@ class PanelDataAnswer(BaseModel):
     headline: Headline | None
     members: list[Member] | None
     table: Table | None
+    gap: str | None
     unavailable: str | None
+
+
+class PanelLine(BaseModel):
+    panel_id: int
+    tab: Tab
+    panel: str
+    label: str
+    kind: Literal["panel", "series", "row"]
+    key: str | None
+    row: int | None
+    abbreviations: list[str]
+    annual_only: bool
+
+
+class PanelLinesAnswer(BaseModel):
+    company: str
+    lines: list[PanelLine]
+    more: int
 
 
 class RemovedAnswer(BaseModel):

@@ -3,8 +3,8 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import get_args
 
-from solidus.kernel.facade import TABLE_NAMES
-from solidus.panels.ports.facade import FigureName, Level, PanelDescription, Tab
+from solidus.kernel.facade import LINE_ITEM_NAMES, METRIC_NAMES, short_label, TABLE_NAMES
+from solidus.panels.ports.facade import FigureName, Level, PanelDescription, SeriesSpec, Tab
 
 GRID_COLUMNS = 12
 LEVELS = get_args(Level)
@@ -89,6 +89,14 @@ def is_every_member(figure: FigureName | None) -> bool:
 
 def is_bar_over_a_breakdown(panel: PanelDescription) -> bool:
     return panel.type == BAR and bool(panel.series) and is_every_member(panel.series[0].figure)
+
+
+def plain_label(spec: SeriesSpec) -> str:
+    if is_every_member(spec.figure):
+        return spec.figure.name.removesuffix(EVERY_MEMBER).capitalize()
+    name = spec.figure.name if spec.figure else spec.key
+    known = {"line_item": LINE_ITEM_NAMES, "metric": METRIC_NAMES}.get(spec.figure.source if spec.figure else "", {})
+    return short_label(known[name]) if name in known else name.replace("_", " ").capitalize()
 
 
 def sizes_of(panel: PanelDescription) -> Sizes:

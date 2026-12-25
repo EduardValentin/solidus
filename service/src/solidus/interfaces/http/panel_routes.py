@@ -4,7 +4,7 @@ from fastapi import APIRouter, Body, Path, Query
 from pydantic import StrictInt
 
 from solidus.interfaces.http.answers import answer, described, Result
-from solidus.interfaces.http.panel_models import LayoutAnswer, PanelAnswer, PanelDataAnswer, RemovedAnswer
+from solidus.interfaces.http.panel_models import LayoutAnswer, PanelAnswer, PanelDataAnswer, PanelLinesAnswer, RemovedAnswer
 from solidus.interfaces.wire.facade import descriptions
 from solidus.panels.ports.facade import PanelOperations
 
@@ -34,6 +34,14 @@ def build_router(operations: PanelOperations) -> APIRouter:
                        reset: Reset = False) -> Result:
         return answer("arrange_layout", lambda: operations.arrange_layout(
             ticker=ticker, order=order, panels=panels, reset=reset))
+
+    @router.get(f"{COMPANY_PATH}/layout/lines", response_model=PanelLinesAnswer,
+                **described(descriptions.LIST_PANEL_LINES))
+    def list_panel_lines(
+        ticker: Company,
+        limit: Annotated[int, Query(description=descriptions.PANEL_LINES_LIMIT)] = 1000,
+    ) -> Result:
+        return answer("list_panel_lines", lambda: operations.list_panel_lines(ticker=ticker, limit=limit))
 
     @router.get(f"{COMPANY_PATH}/panels/{{id}}/data", response_model=PanelDataAnswer,
                 **described(descriptions.PANEL_DATA))

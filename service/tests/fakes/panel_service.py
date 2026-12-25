@@ -27,4 +27,5 @@ def seeded_panels(*tickers: str) -> tuple[InMemoryPanelStore, PanelService]:
             store.replace_values(ticker, [LineItemValue("revenue", "FY", 2026, None, date(2026, 12, 31), 5e6,
                                                         "resolved", None, "")])
     seed_standard_panels(panels)
-    return panels, PanelService(panels, storage, store_figure_sources, lambda company, spec: BUILT)
+    return panels, PanelService(panels, storage, store_figure_sources, lambda company, spec: BUILT,
+                                lambda company, specs: dict.fromkeys(specs, BUILT), lambda reader, company: [])

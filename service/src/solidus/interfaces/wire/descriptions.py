@@ -404,11 +404,17 @@ COMPANY_LAYOUT = (
     "Use it to find panel ids or see what a page holds. Returns template, grid, latest year and quarter, tabs, "
     "panels in order with tab, level, sizes and basis (whether they follow the period switch), hidden panels, "
     "every panel's defaults, and more, how many follow.")
+LIST_PANEL_LINES = (
+    "Lists what a company's page names: its shown panels, their series and the rows of their tables, without values.\n"
+    "Use it to find which panel shows a figure. Each line has panel_id, tab, panel, label, kind, key, row, "
+    "abbreviations and annual_only, true where the figure has no quarters. Returns lines and more, how many "
+    "follow.")
+PANEL_LINES_LIMIT = "The most lines to return, from 1 to 1000."
 PANEL_DATA = (
     "Computes one panel's data for a company from stored figures.\n"
-    "Use it to read what a panel shows. Returns periods, series with points (missing ones say why), members, a "
-    "table, why nothing is available, and the headline: the latest period's value or the last known. Quarterly "
-    "balance-sheet amounts compare with the previous quarter's end, all else with a year earlier.")
+    "Returns periods, series with points, members, a table, its gaps in one line, why nothing is available, and "
+    "the headline: the latest period's value or the last known. Quarterly balance-sheet amounts compare with "
+    "the previous quarter's end, all else with a year earlier.")
 SAVE_PANEL = (
     "Saves a panel on a company's page, replacing the company's panel with the same key.\n"
     "Use it to add a table or chart. Returns the stored description; a refusal lists every reason and what "

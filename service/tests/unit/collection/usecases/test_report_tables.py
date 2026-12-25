@@ -8,7 +8,7 @@ from solidus.reports.tables.presented import statement_as_presented
 from solidus.kernel.records import Breakdown, BreakdownMember
 from solidus.collection.usecases.collect_company import collect_company
 from solidus.collection.usecases.read import read_data
-from solidus.collection.usecases.report_tables import read_table, report_data, table_data_of
+from solidus.collection.usecases.report_tables import read_table, report_data, table_data_of, tables_data_of
 from solidus.collection.usecases.derivation import save_breakdown
 
 REVENUE_BY_TABLES = {name for name in TABLE_NAMES if name.startswith("revenue_by_")}
@@ -39,6 +39,12 @@ def test_a_table_is_read_as_data(collected_mini):
     assert answer["rows"][0]["figure"] == {"source": "line_item", "name": "revenue"}
     markdown = read_table(collected_mini, company="MINI", table="income_statement")["markdown"]
     assert _row(markdown, "Revenue") == [cell["text"] for cell in answer["rows"][0]["cells"]]
+
+
+def test_several_tables_are_read_at_once_without_those_that_cannot_be_built(collected_mini):
+    answer = tables_data_of(collected_mini, "mini", ["income_statement", "quarter_results FY1990Q1", "cash_flow"])
+
+    assert answer == {name: table_data_of(collected_mini, "MINI", name) for name in ("income_statement", "cash_flow")}
 
 
 def _row(markdown: str, label: str) -> list[str]:

@@ -598,6 +598,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{ticker}/layout/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lists what a company's page names: its shown panels, their series and the rows of their tables, without values.
+         * @description Lists what a company's page names: its shown panels, their series and the rows of their tables, without values.
+         *     Use it to find which panel shows a figure. Each line has panel_id, tab, panel, label, kind, key, row, abbreviations and annual_only, true where the figure has no quarters. Returns lines and more, how many follow.
+         */
+        get: operations["list_panel_lines_api_companies__ticker__layout_lines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/companies/{ticker}/panels/{id}/data": {
         parameters: {
             query?: never;
@@ -608,7 +629,7 @@ export interface paths {
         /**
          * Computes one panel's data for a company from stored figures.
          * @description Computes one panel's data for a company from stored figures.
-         *     Use it to read what a panel shows. Returns periods, series with points (missing ones say why), members, a table, why nothing is available, and the headline: the latest period's value or the last known. Quarterly balance-sheet amounts compare with the previous quarter's end, all else with a year earlier.
+         *     Returns periods, series with points, members, a table, its gaps in one line, why nothing is available, and the headline: the latest period's value or the last known. Quarterly balance-sheet amounts compare with the previous quarter's end, all else with a year earlier.
          */
         get: operations["panel_data_api_companies__ticker__panels__id__data_get"];
         put?: never;
@@ -2229,8 +2250,46 @@ export interface components {
             /** Members */
             members: components["schemas"]["Member"][] | null;
             table: components["schemas"]["Table"] | null;
+            /** Gap */
+            gap: string | null;
             /** Unavailable */
             unavailable: string | null;
+        };
+        /** PanelLine */
+        PanelLine: {
+            /** Panel Id */
+            panel_id: number;
+            /**
+             * Tab
+             * @enum {string}
+             */
+            tab: "overview" | "growth-returns" | "cash-debt" | "sales-mix" | "statements" | "peers" | "insiders";
+            /** Panel */
+            panel: string;
+            /** Label */
+            label: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "panel" | "series" | "row";
+            /** Key */
+            key: string | null;
+            /** Row */
+            row: number | null;
+            /** Abbreviations */
+            abbreviations: string[];
+            /** Annual Only */
+            annual_only: boolean;
+        };
+        /** PanelLinesAnswer */
+        PanelLinesAnswer: {
+            /** Company */
+            company: string;
+            /** Lines */
+            lines: components["schemas"]["PanelLine"][];
+            /** More */
+            more: number;
         };
         /** PeerAnswer */
         PeerAnswer: {
@@ -4206,6 +4265,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LayoutAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_panel_lines_api_companies__ticker__layout_lines_get: {
+        parameters: {
+            query?: {
+                /** @description The most lines to return, from 1 to 1000. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The company's ticker, such as NKE. */
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelLinesAnswer"];
                 };
             };
             /** @description Validation Error */

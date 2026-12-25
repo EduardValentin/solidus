@@ -1,29 +1,36 @@
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import closing, contextmanager
 from dataclasses import asdict
+from functools import partial
 
 from solidus.collection.ports.facade import Storage, StoreReader
 from solidus.figure_addresses.ports.facade import FigureSource, UnknownFigure
 from solidus.kernel.facade import ticker_symbol
 from solidus.panels.ports.facade import PanelNotFound, PanelStore, StoredPanel
 from solidus.panels.usecases.arranging import arrange
+from solidus.panels.usecases.gaps import LineItemGaps
 from solidus.panels.usecases.held_figures import HeldFigures
 from solidus.panels.usecases.latest_periods import latest_periods
-from solidus.panels.usecases.layouts import laid_out, panel_answer
-from solidus.panels.usecases.panel_data import panel_data, TableData
+from solidus.panels.usecases.layouts import in_order, laid_out, panel_answer, panels_on_page
+from solidus.panels.usecases.panel_data import panel_data, table_name, TableData
+from solidus.panels.usecases.panel_lines import panel_lines, TablesData
 from solidus.panels.usecases.panel_rules import GRID_COLUMNS, with_defaults
 from solidus.panels.usecases.validation import described_company_panel, described_template_panel
 
 MOST_PANELS = 200
+MOST_LINES = 1_000
 
 
 class PanelService:
     def __init__(self, panels: PanelStore, storage: Storage,
-                 sources_of: Callable[[StoreReader], Sequence[FigureSource]], table_data: TableData) -> None:
+                 sources_of: Callable[[StoreReader], Sequence[FigureSource]], table_data: TableData,
+                 tables_data: TablesData, line_item_gaps: LineItemGaps) -> None:
         self._panels = panels
         self._storage = storage
         self._sources_of = sources_of
         self._table_data = table_data
+        self._tables_data = tables_data
+        self._line_item_gaps = line_item_gaps
 
     def company_layout(self, *, ticker: str, limit: int, offset: int) -> dict:
         with self._reading(ticker) as (ticker, reader):
@@ -43,13 +50,21 @@ class PanelService:
             "more": max(len(page.panels) - start - len(shown), 0),
         }
 
+    def list_panel_lines(self, *, ticker: str, limit: int) -> dict:
+        with self._reading(ticker) as (company, reader):
+            page = in_order(panels_on_page(self._panels, company, self._panels.template_of(company)))
+            lines = panel_lines(page, self._held(reader, company), partial(self._tables_data, company),
+                                partial(table_name, reader=reader, company=company))
+        shown = lines[:min(max(limit, 1), MOST_LINES)]
+        return {"company": company, "lines": shown, "more": len(lines) - len(shown)}
+
     def panel_data(self, *, ticker: str, panel_id: int, period_type: str, limit: int) -> dict:
         with self._reading(ticker) as (company, reader):
             stored = self._on_page(company, panel_id)
             titles = {each.panel_id: each.title for each in self._panels.overrides(company)}
             return panel_data(stored, company=company, reader=reader, sources=self._sources_of(reader),
-                              table_data=self._table_data, period_type=period_type, limit=limit,
-                              title=titles.get(panel_id))
+                              table_data=self._table_data, line_item_gaps=self._line_item_gaps,
+                              period_type=period_type, limit=limit, title=titles.get(panel_id))
 
     def save_panel(self, *, ticker: str, panel: dict) -> dict:
         with self._reading(ticker) as (company, reader):

@@ -33,6 +33,7 @@ from solidus.collection.usecases.facade import (
     load_company,
     ServiceContext,
     table_data_of,
+    tables_data_of,
 )
 from solidus.collection.ports.facade import CollectionOperations, Storage, Store, StoreReader
 from solidus.companies.ports.facade import CompanyOperations
@@ -214,6 +215,10 @@ def gaps_of(storage: Storage, ticker: str) -> dict:
         return company_gaps(reader, ticker, reader.line_item_values(ticker))
 
 
+def line_item_gaps(reader: StoreReader, ticker: str) -> list[dict]:
+    return company_gaps(reader, ticker, reader.line_item_values(ticker))["line_items"]
+
+
 def loaded_peers_of(storage: Storage, company: str) -> list[str]:
     # A peer that is not loaded yet has nothing to close, though every breakdown of it reads as missing
     with closing(storage.open_read_only()) as reader:
@@ -273,6 +278,8 @@ def build_panel_service(
         PostgresStorage(PooledConnections(config.database_url())),
         sources_of,
         partial(table_data_of, context),
+        partial(tables_data_of, context),
+        line_item_gaps,
     )
 
 

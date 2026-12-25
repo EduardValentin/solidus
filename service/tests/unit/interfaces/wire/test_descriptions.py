@@ -47,6 +47,8 @@ OPENING_SENTENCES = {
     "company_layout": "Shows a company's page: its layout template and every panel on it, in place.",
     "panel_data": "Computes one panel's data for a company from stored figures.",
     "save_panel": "Saves a panel on a company's page, replacing the company's panel with the same key.",
+    "list_panel_lines": "Lists what a company's page names: its shown panels, their series and the rows of their "
+                        "tables, without values.",
     "replace_panel": "Replaces one panel, of a company or of a layout template, by its id.",
     "remove_panel": "Removes one panel by its id.",
     "arrange_layout": "Stores how one company's page is arranged: the order of its panels, their tabs, their levels of "
@@ -98,7 +100,7 @@ def test_each_research_description_is_at_most_sixty_words():
     assert [name for name in RESEARCH_DESCRIPTIONS if len(getattr(descriptions, name).split()) > 60] == []
 
 AT_MOST_60_WORDS = (
-    "explain_figure", "list_explanations", "company_layout", "panel_data", "save_panel", "replace_panel",
+    "explain_figure", "list_explanations", "company_layout", "list_panel_lines", "panel_data", "save_panel", "replace_panel",
     "remove_panel", "list_documents", "search_documents", "read_document", "save_projection_tree",
     "set_projection_values", "settle_projection", "read_projection", "read_projection_tracking",
     "list_projections", "start_run", "run", "list_runs", "list_run_kinds", "run_events", "cancel_run",

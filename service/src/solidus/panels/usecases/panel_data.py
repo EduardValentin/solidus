@@ -10,13 +10,11 @@ from solidus.kernel.facade import (
     FigureAddress,
     FigurePoint,
     FigureSeries,
-    LINE_ITEM_NAMES,
-    METRIC_NAMES,
     PERIOD_TYPES,
-    short_label,
 )
 from solidus.panels.ports.facade import FigureName, PanelDescription, PanelRefused, SeriesSpec, StoredPanel
 from solidus.panels.usecases.basis import ANNUAL, basis_of, SWITCHES
+from solidus.panels.usecases.gaps import figures_of, figures_of_rows, gap_line, LineItemGaps
 from solidus.panels.usecases.headline import (
     breakdown_summary,
     compared_with,
@@ -33,6 +31,7 @@ from solidus.panels.usecases.panel_rules import (
     is_bar_over_a_breakdown,
     is_every_member,
     LATEST,
+    plain_label,
     SHARE_OF_TOTAL,
     unit_after,
     YOY_GROWTH,
@@ -59,7 +58,8 @@ class _DrawnSeries:
 
 
 def panel_data(stored: StoredPanel, *, company: str, reader: StoreReader, sources: Sequence[FigureSource],
-               table_data: TableData, period_type: str, limit: int, title: str | None = None) -> dict:
+               table_data: TableData, line_item_gaps: LineItemGaps, period_type: str, limit: int,
+               title: str | None = None) -> dict:
     if period_type not in PERIOD_TYPES:
         raise ValueError(f"period_type must be one of {', '.join(PERIOD_TYPES)}")
     answer = {
@@ -75,6 +75,7 @@ def panel_data(stored: StoredPanel, *, company: str, reader: StoreReader, source
         "headline": None,
         "members": None,
         "table": None,
+        "gap": None,
         "unavailable": None,
     }
     try:
@@ -86,24 +87,37 @@ def panel_data(stored: StoredPanel, *, company: str, reader: StoreReader, source
         period_type = "FY"
     answer |= {"period_type": period_type, "follows_period_switch": basis == SWITCHES}
     if panel.type == BUILT_TABLE:
-        return answer | _table_answer(panel, company, reader, table_data)
-    answer |= _series_answer(panel, _FigureReader(company, sources, period_type), reader, company, limit)
+        answer |= _table_answer(panel, company, reader, table_data)
+        shown = figures_of_rows(answer["table"]) if answer["table"] else []
+    else:
+        answer |= _series_answer(panel, _FigureReader(company, sources, period_type), reader, company, limit)
+        shown = figures_of(panel)
     if is_bar_over_a_breakdown(panel) and answer["series"][0]["missing"] is None:
         answer |= _breakdown_answer(panel, company, reader, table_data)
+    if basis == ANNUAL or basis == SWITCHES and period_type == "FY":
+        answer |= {"gap": gap_line(shown, line_item_gaps(reader, company), reader.metrics(company))}
     return answer
 
 
 def _table_answer(panel: PanelDescription, company: str, reader: StoreReader, table_data: TableData) -> dict:
-    argument = panel.argument
-    if argument == LATEST:
-        argument = _latest_quarter(reader, company)
-        if argument is None:
-            return {"unavailable": f"{company} has no stored quarter"}
+    name = table_name(panel, reader, company)
+    if name is None:
+        return {"unavailable": f"{company} has no stored quarter"}
     try:
-        table = table_data(company, panel.table if argument is None else f"{panel.table} {argument}")
+        table = table_data(company, name)
     except ValueError as cannot_build:
         return {"unavailable": str(cannot_build)}
     return {"headline": table_headline(table, latest_period(reader, company, "FY")), "table": table}
+
+
+def table_name(panel: PanelDescription, reader: StoreReader, company: str) -> str | None:
+    """The catalogue table a panel shows, with its argument, or nothing where it shows none."""
+    if is_bar_over_a_breakdown(panel):
+        return f"revenue_by_{panel.series[0].figure.name.removesuffix(EVERY_MEMBER).removesuffix('s')}"
+    if panel.argument != LATEST:
+        return panel.table if panel.argument is None else f"{panel.table} {panel.argument}"
+    quarter = _latest_quarter(reader, company)
+    return None if quarter is None else f"{panel.table} {quarter}"
 
 
 def _breakdown_answer(panel: PanelDescription, company: str, reader: StoreReader, table_data: TableData) -> dict:
@@ -111,7 +125,7 @@ def _breakdown_answer(panel: PanelDescription, company: str, reader: StoreReader
     summary = breakdown_summary([row for row in reader.breakdown_figures(company) if row.breakdown == breakdown],
                                 latest_period(reader, company, "FY"))
     try:
-        return summary | {"table": table_data(company, f"revenue_by_{breakdown.removesuffix('s')}")}
+        return summary | {"table": table_data(company, table_name(panel, reader, company))}
     except ValueError:
         return summary
 
@@ -136,7 +150,7 @@ class _FigureReader:
             figure = self._resolve(spec.figure, spec)
             return [_DrawnSeries(spec, spec.label or figure.label, figure.unit, _by_period(figure))]
         except UnknownFigure:
-            return [_DrawnSeries(spec, spec.label or _plain_label(spec), spec.unit,
+            return [_DrawnSeries(spec, spec.label or plain_label(spec), spec.unit,
                                  missing=_missing_words(self._company, spec, self.period_of(spec)))]
 
     def _resolve(self, figure: FigureName, spec: SeriesSpec) -> FigureSeries:
@@ -167,14 +181,6 @@ class _FigureReader:
             value = evaluate(formula, _values_at(period, inputs), _values_at(year_before(period), inputs))
             points[period] = _computed_point(period, value, inputs.values())
         return _DrawnSeries(spec, spec.label, spec.unit, points)
-
-
-def _plain_label(spec: SeriesSpec) -> str:
-    if is_every_member(spec.figure):
-        return spec.figure.name.removesuffix(EVERY_MEMBER).capitalize()
-    name = spec.figure.name if spec.figure else spec.key
-    known = {"line_item": LINE_ITEM_NAMES, "metric": METRIC_NAMES}.get(spec.figure.source if spec.figure else "", {})
-    return short_label(known[name]) if name in known else name.replace("_", " ").capitalize()
 
 
 def _missing_words(company: str, spec: SeriesSpec, period_type: str) -> str:
