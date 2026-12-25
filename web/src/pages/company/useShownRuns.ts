@@ -3,13 +3,15 @@ import { useSearchParams } from 'react-router'
 
 import { isActive, useActiveRuns, useRun } from '../../api/runs.ts'
 import { namedRunId } from '../../features/runs/namedRunId.ts'
+import { useSearchChange } from './useSearchChange.ts'
 
 /**
  * The runs the company page shows: the one the address names, as `?run=7`, and the company's working run, else
  * its newest waiting one. A working run stays shown until its end was seen and another run works.
  */
 export function useShownRuns(ticker: string) {
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
+  const changeSearch = useSearchChange()
   const { data: active } = useActiveRuns(ticker)
   const [followed, setFollowed] = useState<number>()
   const { data: followedRun } = useRun(followed)
@@ -25,15 +27,7 @@ export function useShownRuns(ticker: string) {
   const named = namedRunId(params)
   const runIds = [...new Set([named, followed])].filter((id) => id !== undefined)
 
-  function nameRun(runId: number) {
-    setParams(
-      (now) => {
-        now.set('run', String(runId))
-        return now
-      },
-      { replace: true },
-    )
-  }
+  const nameRun = (runId: number) => changeSearch((now) => now.set('run', String(runId)))
 
   return { runIds, nameRun }
 }

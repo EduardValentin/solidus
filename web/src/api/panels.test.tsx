@@ -26,12 +26,22 @@ describe('panels', () => {
   })
 
   it('reads one panel with its own key and every period', async () => {
-    const { result, client, fetched } = setup(() => usePanelData('NKE', 7, 'Q'), { type: 'line', title: 'Revenue' })
+    const { result, client, fetched } = setup(() => usePanelData('NKE', { id: 7, basis: 'switches' }, 'Q'), { type: 'line', title: 'Revenue' })
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(fetched).toHaveBeenCalledWith('/api/companies/NKE/panels/7/data?period_type=Q&limit=200', expect.anything())
     expect(client.getQueryData(['panel-data', 'NKE', 7, 'Q'])).toEqual({ type: 'line', title: 'Revenue' })
   })
+
+  it.each(['annual', 'quarterly', 'as_filed', 'trades', null] as const)(
+    'does not ask a panel for quarters when its basis is %s',
+    async (basis) => {
+      const { result, fetched } = setup(() => usePanelData('NKE', { id: 7, basis }, 'Q'), { type: 'line', title: 'Revenue' })
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+      expect(fetched).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('period_type=FY'), expect.anything())
+    },
+  )
 
   it('saves an arrangement and keeps the layout the service returns', async () => {
     const { result, client, fetched } = setup(() => useArrangeLayout('NKE'), layout)

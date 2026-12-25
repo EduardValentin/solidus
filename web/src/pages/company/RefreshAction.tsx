@@ -9,7 +9,7 @@ export function RefreshAction({ ticker, jobs }: { ticker: string; jobs: Job[] })
   const busy = refresh.isPending || jobs.some(isCollecting)
 
   return (
-    <div className="flex flex-col items-end">
+    <div className="flex flex-col items-start">
       {/* Not `disabled`, which would take the focus from the button that was just pressed. */}
       <Button
         aria-disabled={busy}

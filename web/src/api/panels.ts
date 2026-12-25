@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
 
 import { request } from './client.ts'
 import type { components } from './schema'
@@ -11,6 +10,8 @@ type LayoutAnswer = Schemas['LayoutAnswer']
 export type Level = Schemas['PanelAnswer']['level']
 export type PeriodType = 'FY' | 'Q'
 export type Panel = Schemas['PanelAnswer'] | Named<Schemas['BrokenPanelAnswer']>
+export type Tab = Schemas['TabName']['key']
+export type Basis = Schemas['PanelAnswer']['basis']
 export type Layout = Omit<LayoutAnswer, 'panels'> & { panels: Panel[] }
 export type PanelData = Named<Schemas['PanelDataAnswer']>
 export type PanelSeries = Schemas['SeriesData']
@@ -45,20 +46,18 @@ export function useLayout(ticker: string) {
   })
 }
 
-/** One panel's data. A panel whose answer ignores the period switch is not asked again when it changes. */
-export function usePanelData(ticker: string, panelId: number, periodType: PeriodType) {
-  const [kept, setKept] = useState<PeriodType | null>(null)
-  const asked = kept ?? periodType
-  const query = useQuery({
-    queryKey: ['panel-data', ticker, panelId, asked],
+/** One panel's data, kept for the session. Only a panel that follows the period switch is asked for quarters. */
+export function usePanelData(ticker: string, { id, basis }: Pick<Panel, 'id' | 'basis'>, periodType: PeriodType) {
+  const asked = basis === 'switches' ? periodType : 'FY'
+  return useQuery({
+    queryKey: ['panel-data', ticker, id, asked],
+    gcTime: Infinity,
     queryFn: async () => {
-      const path = `/companies/${encodeURIComponent(ticker)}/panels/${panelId}/data`
+      const path = `/companies/${encodeURIComponent(ticker)}/panels/${id}/data`
       const answer = await request<Schemas['PanelDataAnswer']>('GET', `${path}?period_type=${asked}&limit=${MOST}`)
       return named(answer, '')
     },
   })
-  if (kept === null && query.data?.follows_period_switch === false) setKept(asked)
-  return query
 }
 
 export function useArrangeLayout(ticker: string) {

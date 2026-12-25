@@ -13,7 +13,7 @@ const FIGURE: ExplainTarget = {
   periodType: 'FY',
 }
 
-const open = () => userEvent.click(screen.getByText('Explain Return on equity'))
+const open = () => userEvent.click(screen.getByRole('button', { name: 'Explain Return on equity' }))
 
 describe('ExplainControl', () => {
   it('is named after what it explains', () => {
@@ -21,7 +21,7 @@ describe('ExplainControl', () => {
 
     renderWithClient(<ExplainControl label="Return on equity" target={FIGURE} />)
 
-    expect(screen.getByRole('group')).toContainElement(screen.getByText('Explain Return on equity'))
+    expect(screen.getByRole('button', { name: 'Explain Return on equity' })).toBeInTheDocument()
     expect(screen.getByText('ⓘ')).toHaveAttribute('aria-hidden', 'true')
   })
 
@@ -34,6 +34,18 @@ describe('ExplainControl', () => {
 
     expect(await screen.findByRole('heading', { name: 'What it means' })).toBeInTheDocument()
     expect(fetched).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens a dialog named after its target and gives the focus back', async () => {
+    serve(() => explanation())
+    renderWithClient(<ExplainControl label="Return on equity" target={FIGURE} />)
+
+    await open()
+    expect(screen.getByRole('dialog', { name: 'Return on equity' })).toHaveAttribute('open')
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Explain Return on equity' })).toHaveFocus()
   })
 
   it("shows the service's sentence and a retry button when the read fails", async () => {
@@ -53,7 +65,7 @@ describe('ExplainControl', () => {
     serve(() => ({ kind: 'panel_type', entries: [term()], more: 0 }))
     renderWithClient(<ExplainControl label="Revenue" target={{ kind: 'term', entryKind: 'panel_type', key: 'line' }} />)
 
-    await userEvent.click(screen.getByText('Explain Revenue'))
+    await userEvent.click(screen.getByRole('button', { name: 'Explain Revenue' }))
 
     expect(await screen.findByText('A value over time.')).toBeInTheDocument()
   })

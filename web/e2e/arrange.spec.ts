@@ -75,13 +75,13 @@ async function tabTo(page: Page, target: Locator) {
   throw new Error(`Tab never reached ${target}`)
 }
 
-const titles = (page: Page) => page.getByRole('main').getByRole('heading', { level: 2 })
+const titles = (page: Page) => page.getByRole('main').getByRole('heading', { level: 3 })
 
 test('move a panel on NKE by keyboard, save, reload, see it where it was put', async ({ page }) => {
   const { unmocked } = await answerFromTheMocks(page)
 
   await page.goto('/companies/NKE')
-  await expect(titles(page)).toHaveText(['Revenue', 'Margin', 'Returns', 'Peers'])
+  await expect(titles(page)).toHaveText(['Revenue', 'Margin', 'Returns'])
   await tabTo(page, page.getByRole('link', { name: 'Arrange' }))
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { level: 1, name: 'Arrange panels' })).toBeFocused()
@@ -97,10 +97,10 @@ test('move a panel on NKE by keyboard, save, reload, see it where it was put', a
   await expect(page.getByRole('link', { name: 'Arrange' })).toBeFocused()
 
   await page.reload()
-  await expect(titles(page)).toHaveText(['Returns', 'Revenue', 'Margin', 'Peers'])
+  await expect(titles(page)).toHaveText(['Returns', 'Revenue', 'Margin'])
 
   await page.goto('/companies/DECK')
-  await expect(titles(page)).toHaveText(['Revenue', 'Margin', 'Returns', 'Peers'])
+  await expect(titles(page)).toHaveText(['Revenue', 'Margin', 'Returns'])
 
   expect(unmocked, 'api calls without a mock').toEqual([])
 })

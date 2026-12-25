@@ -46,10 +46,10 @@ export function PeersEditor({ ticker }: { ticker: string }) {
   }
 
   return (
-    <section aria-labelledby="peers" className={`${boxStyle} mt-16`}>
-      <h2 id="peers" className="m-0">
-        Peers
-      </h2>
+    <section aria-labelledby="edit-peers" className={boxStyle}>
+      <h3 id="edit-peers" className="m-0">
+        Edit peers
+      </h3>
       {peers.isError && (
         <Notice role="alert" tone="concern">
           The peers could not be read: {peers.error.message} <Button onClick={() => peers.refetch()}>Try again</Button>
