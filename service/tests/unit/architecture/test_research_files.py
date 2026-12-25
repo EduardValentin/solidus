@@ -17,7 +17,7 @@ REPO = Path(__file__).parents[4]
 SKILLS = REPO / ".agents" / "skills"
 AGENTS = REPO / ".claude" / "agents"
 SERVICE_AGENTS = REPO / "service" / "agents"
-SERVICE_AGENT_NAMES = {"data-collector"}
+SERVICE_AGENT_NAMES = {"data-collector", "kpi-reader"}
 RESEARCH_SKILL = SKILLS / "stock-research"
 VERDICT_SKILL = SKILLS / "stock-verdict"
 SKILL_FOLDERS = (RESEARCH_SKILL, VERDICT_SKILL)
@@ -414,4 +414,11 @@ def test_the_collector_names_no_subject_file_or_git_step():
     definition = DefinitionFiles(SERVICE_AGENTS, tool_names()).get("data-collector")
     assert set(definition.tools) == {"read_statement_as_filed", "propose_mapping", "declare_not_reported",
                                      "propose_breakdown", "declare_no_breakdown", "read_data", "list_figures"}
+    assert (definition.tier, definition.effort, definition.web_search) == ("small", "low", False)
+
+
+def test_the_kpi_reader_has_only_its_five_tools_on_the_small_tier():
+    definition = DefinitionFiles(SERVICE_AGENTS, tool_names()).get("kpi-reader")
+    assert set(definition.tools) == {"list_kpis", "list_documents", "search_documents", "read_document",
+                                     "record_kpi_value"}
     assert (definition.tier, definition.effort, definition.web_search) == ("small", "low", False)
