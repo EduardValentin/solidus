@@ -2,7 +2,7 @@
   "mcpServers": {
     "research-data": {
       "type": "http",
-      "url": "http://localhost:8321/mcp"
+      "url": "https://${RESEARCH_TEST_HOST}/investing-research/mcp"
     }
   }
 }
