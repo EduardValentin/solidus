@@ -53,6 +53,11 @@ export function markScale(values: (number | null)[], unit: string): { label: (va
   return { label: (value) => shortFigure(value, unit).replace('$', ''), unit: UNIT_WORDS[unit] ?? unit }
 }
 
+/** An amount of estimated money; only a measured zero may read as zero. */
+export function dollars(amount: number): string {
+  return amount > 0 && amount < 0.01 ? 'under $0.01' : `$${amount.toFixed(2)}`
+}
+
 export function signedPercent(pct: number): string {
   const size = Math.abs(pct).toFixed(1)
   return size === '0.0' ? '0.0%' : `${pct > 0 ? '+' : '−'}${size}%`

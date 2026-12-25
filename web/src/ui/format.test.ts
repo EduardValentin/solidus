@@ -1,8 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { age, axisTick, changeWords, growthWords, markScale, shortFigure, signedPercent } from './format.ts'
+import { age, axisTick, changeWords, dollars, growthWords, markScale, shortFigure, signedPercent } from './format.ts'
 
 describe('format', () => {
+  it('writes estimated money to the cent, and a smaller amount as under a cent', () => {
+    expect(dollars(3)).toBe('$3.00')
+    expect(dollars(0)).toBe('$0.00')
+    expect(dollars(0.004)).toBe('under $0.01')
+  })
+
   it('shortens a figure by its unit', () => {
     expect(shortFigure(46_398_000_000, 'USD')).toBe('$46.4B')
     expect(shortFigure(684_000_000, 'USD')).toBe('$684M')
