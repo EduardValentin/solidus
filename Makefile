@@ -11,12 +11,15 @@ ARCH = $(call setting,ARCH_COMMAND)
 BASE ?= origin/docs/research-platform-plan
 PYTEST = uv run --project service pytest
 WORKERS ?= 6
+# What Playwright installs before the path; CI adds --with-deps.
+PLAYWRIGHT_BROWSER ?= chromium
+WEB_E2E_PORT = $(shell expr $(call setting,RESEARCH_API_PORT,8321) + 1000)
 HEALTH_SECONDS ?= 60
 LOG_LINES ?= 100
 # The pnpm that web/package.json pins, so none has to be installed first.
 PNPM = npx --yes $(shell sed -n 's/.*"packageManager": "\(pnpm@[^"]*\)".*/\1/p' web/package.json)
 
-.PHONY: help setup status build up down logs load sql test postgres-up test-postgres test-live arch arch-check check web-install web-dev web-build web-check
+.PHONY: help setup status build up down logs load sql test postgres-up test-postgres test-live arch arch-check check web-install web-dev web-build web-check web-end-to-end
 
 help: ## List the commands
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -95,4 +98,8 @@ web-check: ## Lint, type-check and test the frontend, check its API types, build
 	$(PNPM) --dir web check-api-types
 	$(PNPM) --dir web build
 
-check: test test-postgres web-check ## Run what CI runs
+web-end-to-end: web-build ## Run the browser path against the built frontend, its api mocked
+	$(PNPM) --dir web exec playwright install $(PLAYWRIGHT_BROWSER)
+	WEB_E2E_PORT=$(WEB_E2E_PORT) $(PNPM) --dir web e2e
+
+check: test test-postgres web-check web-end-to-end ## Run what CI runs
