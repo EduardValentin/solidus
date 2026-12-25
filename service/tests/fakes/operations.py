@@ -24,6 +24,13 @@ RESEARCH_ANSWERS = {
     "read_research_item": LISTED_ITEM,
 }
 
+DOCUMENT_ANSWERS = {
+    "list_documents": {"documents": [], "more": 0},
+    "search_documents": {"passages": [], "more": "at least 1000"},
+    "read_document": {"path": "MINI/a.md", "from_line": 1, "to_line": 1, "total_lines": 1,
+                      "lines": [{"line": 1, "text": "Debt.", "cut": False}], "left_out": 0},
+}
+
 
 class RecordingOperations:
     def __init__(self) -> None:
@@ -38,6 +45,8 @@ class RecordingOperations:
             raise self.failure
         if operation in RESEARCH_ANSWERS:
             return RESEARCH_ANSWERS[operation]
+        if operation in DOCUMENT_ANSWERS:
+            return DOCUMENT_ANSWERS[operation]
         if operation in PROJECTIONS:
             return PROJECTION_ANSWER
         return [{"row": operation}] if operation in LISTS else {"operation": operation}
@@ -160,6 +169,16 @@ class RecordingOperations:
     def read_research_item(self, *, company, item):
         return self._call("read_research_item", company=company, item=item)
 
+    def list_documents(self, *, company, kind, limit, offset):
+        return self._call("list_documents", company=company, kind=kind, limit=limit, offset=offset)
+
+    def search_documents(self, *, company, query, kind, path, limit, offset):
+        return self._call("search_documents", company=company, query=query, kind=kind, path=path,
+                          limit=limit, offset=offset)
+
+    def read_document(self, *, company, path, from_line, to_line):
+        return self._call("read_document", company=company, path=path, from_line=from_line, to_line=to_line)
+
     def save_projection_tree(self, *, company, nodes, base_fiscal_year, values):
         return self._call("save_projection_tree", company=company, nodes=nodes, base_fiscal_year=base_fiscal_year,
                           values=values)
@@ -183,10 +202,12 @@ class FakeOperations:
     panels: RecordingOperations
     research: RecordingOperations
     projections: RecordingOperations
+    documents: RecordingOperations
 
 
 def operations_with(**areas) -> FakeOperations:
     return FakeOperations(**{"collection": RecordingOperations(), "companies": RecordingOperations(),
                              "figures": RecordingOperations(), "explanations": RecordingOperations(),
                              "panels": RecordingOperations(), "research": RecordingOperations(),
-                             "projections": RecordingOperations(), **areas})
+                             "projections": RecordingOperations(),
+                             "documents": RecordingOperations(), **areas})

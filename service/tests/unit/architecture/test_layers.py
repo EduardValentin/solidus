@@ -147,7 +147,8 @@ def _disk_names_from(node: ast.ImportFrom) -> list[str]:
 def test_no_use_case_touches_the_disk_except_through_the_file_interface():
     breaks = [
         f"{path.name} imports {module}"
-        for path in sorted(USE_CASES_DIR.rglob("*.py"))
+        for folder in (USE_CASES_DIR, PACKAGE / "research_items" / "usecases")
+        for path in sorted(folder.rglob("*.py"))
         for module in _disk_imports(path.read_text())
     ]
     assert breaks == []

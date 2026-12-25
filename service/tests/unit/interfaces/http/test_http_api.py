@@ -33,7 +33,7 @@ from solidus.companies.ports.facade import LoadRefused, NotFound
 from solidus.explanations.ports.facade import DEFAULT_ENTRIES
 from solidus.figure_addresses.ports.facade import UnknownFigure
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
-from solidus.research_items.ports.facade import ItemRefused
+from solidus.research_items.ports.facade import DocumentRefused, ItemRefused
 from solidus.kernel.facade import BreakdownFigure, Company, LineItemValue, ProjectionRefused
 from solidus.projections.ports.facade import NoProjection
 
@@ -44,6 +44,9 @@ COMPANY_PATH = "/api/companies/{ticker}"
 TEST_HOSTS = ("testserver", "localhost", "127.0.0.1")
 COMPOSE = Path(__file__).parents[5] / "compose.yaml"
 ROUTES = {
+    ("get", "/api/companies/{ticker}/documents"),
+    ("get", "/api/companies/{ticker}/documents/search"),
+    ("get", "/api/companies/{ticker}/documents/lines"),
     ("get", "/api/health"),
     ("post", "/api/companies/{ticker}/collect"),
     ("post", "/api/companies/{ticker}/documents/collect"),
@@ -641,6 +644,12 @@ STUB_ROUTES = [
      {"company": "MINI", "include_text": True, "limit": 3, "offset": 2}),
     ("get", f"{COMPANY}/research/item", {"params": {"item": "section:business"}}, "read_research_item",
      {"company": "MINI", "item": "section:business"}),
+    ("get", f"{COMPANY}/documents", {"params": {"kind": "web", "limit": 3, "offset": 2}}, "list_documents",
+     {"company": "MINI", "kind": "web", "limit": 3, "offset": 2}),
+    ("get", f"{COMPANY}/documents/search", {"params": {"query": "debt", "path": "MINI/a.md"}}, "search_documents",
+     {"company": "MINI", "query": "debt", "kind": None, "path": "MINI/a.md", "limit": 20, "offset": 0}),
+    ("get", f"{COMPANY}/documents/lines", {"params": {"path": "MINI/a.md", "from_line": 3, "to_line": 9}},
+     "read_document", {"company": "MINI", "path": "MINI/a.md", "from_line": 3, "to_line": 9}),
     ("put", f"{COMPANY}/projection", {"json": {"nodes": STUB_NODES}}, "save_projection_tree",
      {"company": "MINI", "nodes": STUB_NODES, "base_fiscal_year": None, "values": None}),
     ("put", f"{COMPANY}/projection/cases/base/values", {"json": {"values": STUB_ENTRIES}}, "set_projection_values",
@@ -656,7 +665,7 @@ def operations():
 @pytest.fixture
 def stub_client(operations):
     return TestClient(build_app(operations_with(collection=operations, companies=operations, figures=operations,
-                                                explanations=operations, research=operations,
+                                                explanations=operations, research=operations, documents=operations,
                                                 projections=operations),
                                 allowed_hosts=TEST_HOSTS))
 
@@ -687,6 +696,8 @@ def test_the_answer_of_an_operation_is_the_response_body(stub_client):
     (LoadRefused("TSM files no US GAAP annual report"), 422, {"error": "TSM files no US GAAP annual report"}),
     (SecUnavailable(503, "https://data.sec.gov/x"), 503, {"error": str(SecUnavailable(503, "https://data.sec.gov/x"))}),
     (ItemRefused(["a is wrong", "b is wrong"]), 422,
+     {"error": "a is wrong; b is wrong", "reasons": ["a is wrong", "b is wrong"]}),
+    (DocumentRefused(["a is wrong", "b is wrong"]), 422,
      {"error": "a is wrong; b is wrong", "reasons": ["a is wrong", "b is wrong"]}),
     (RuntimeError("disk on fire"), 500, {"error": "internal error: RuntimeError: disk on fire"}),
     (NoProjection("MINI has no projection"), 404, {"error": "MINI has no projection"}),

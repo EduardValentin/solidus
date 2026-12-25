@@ -6,7 +6,7 @@ from solidus.collection.ports.facade import DatabaseBusy, SecUnavailable
 from solidus.companies.ports.facade import LoadRefused, NotFound
 from solidus.figure_addresses.ports.facade import UnknownFigure
 from solidus.panels.ports.facade import PanelNotFound, PanelRefused
-from solidus.research_items.ports.facade import ItemRefused
+from solidus.research_items.ports.facade import DocumentRefused, ItemRefused
 from solidus.kernel.facade import ProjectionRefused
 from solidus.projections.ports.facade import NoProjection
 
@@ -18,7 +18,7 @@ Result = dict[str, Any]
 def answer(tool: str, call: Callable[[], Result]) -> Result:
     try:
         return call()
-    except (ItemRefused, PanelRefused, ProjectionRefused) as error:
+    except (ItemRefused, DocumentRefused, PanelRefused, ProjectionRefused) as error:
         return {"error": str(error), "reasons": list(error.reasons)}
     except (ValueError, DatabaseBusy, SecUnavailable, NotFound, LoadRefused, UnknownFigure, PanelNotFound,
             NoProjection) as error:

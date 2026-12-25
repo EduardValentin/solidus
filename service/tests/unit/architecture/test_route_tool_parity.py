@@ -21,7 +21,6 @@ OPERATION_MODULES = (collection_operations, company_operations, job_operations, 
                      projection_operations)
 
 NOT_CALLED_BY_A_PERSON = {"JobOperations", "RunScopeOperations"}
-AWAITING_ROUTES_AND_TOOLS = {"DocumentOperations"}
 ROUTES_THAT_SERVE_NO_OPERATION = {"health"}
 
 
@@ -35,7 +34,7 @@ def protocols():
 def operation_signatures() -> dict[str, inspect.Signature]:
     return {name: inspect.signature(method)
             for protocol in protocols()
-            if protocol.__name__ not in NOT_CALLED_BY_A_PERSON | AWAITING_ROUTES_AND_TOOLS
+            if protocol.__name__ not in NOT_CALLED_BY_A_PERSON
             for name, method in vars(protocol).items()
             if inspect.isfunction(method) and not name.startswith("_")}
 
@@ -63,7 +62,7 @@ def tool_arguments() -> dict[str, set[str]]:
 
 def test_every_operation_has_a_route_and_a_tool():
     names = set(operation_signatures())
-    assert len(names) == 40
+    assert len(names) == 43
     assert "JobOperations" in {protocol.__name__ for protocol in protocols()}
     assert not names & {"recover_interrupted", "work_next"}
     assert not (route_names() | set(tool_arguments())) & {"recover_interrupted", "work_next"}
