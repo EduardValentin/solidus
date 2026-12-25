@@ -10,7 +10,15 @@ export function useRunEnded(runId: number | undefined, ticker: string, onEnded?:
   const seenActive = useRef<number>(undefined)
 
   const ended = useEffectEvent((endedRun: Run) => {
-    for (const queryKey of [['layout', ticker], ['panel-data', ticker], ['company', ticker], ['companies'], ['runs']]) {
+    const changed = [
+      ['layout', ticker],
+      ['panel-data', ticker],
+      ['explain', ticker],
+      ['company', ticker],
+      ['companies'],
+      ['runs'],
+    ]
+    for (const queryKey of changed) {
       client.invalidateQueries({ queryKey })
     }
     onEnded?.(endedRun)

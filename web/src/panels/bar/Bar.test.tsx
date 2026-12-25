@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import { renderWithClient } from '../../testing.tsx'
 import { marks, markLabels, periodTicks } from '../chart/testing.ts'
-import { absent, panelData, series, years } from '../testing.ts'
+import { absent, panelData, series, table as builtTable, years } from '../testing.ts'
 import { Bar } from './Bar.tsx'
 
 const billions = (...values: number[]) => values.map((value) => value * 1e9)
@@ -72,6 +73,18 @@ describe('Bar', () => {
     expect(screen.getByRole('row', { name: 'Wholesale 28,058 26,758' })).toBeInTheDocument()
     expect(screen.getByRole('rowheader', { name: 'Wholesale' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'USD millions, %' })).toBeInTheDocument()
+  })
+
+  it('explains the row of each member under a breakdown at all data', () => {
+    const figure = { source: 'breakdown', name: 'channels/Wholesale' }
+    const wholesale = series(billions(1, 2, 3, 4, 5, 6, 7), { key: 'channels/Wholesale', label: 'Wholesale', figure })
+    const rows = builtTable(['', 'FY2025', 'FY2026'], [
+      ['Wholesale', 6, 7],
+      ['Wholesale, share of total revenue', 60, 61],
+    ])
+    renderWithClient(<Bar data={{ ...data, series: [wholesale], table: rows }} level="all_data" stacked />)
+
+    expect(screen.getAllByRole('button').map((each) => each.textContent)).toEqual(['ⓘExplain Wholesale'])
   })
 
   it('stacks a negative amount below a visible zero line', () => {

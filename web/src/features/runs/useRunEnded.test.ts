@@ -36,6 +36,7 @@ describe('useRunEnded', () => {
     expect(invalidated.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([
       ['layout', 'NKE'],
       ['panel-data', 'NKE'],
+      ['explain', 'NKE'],
       ['company', 'NKE'],
       ['companies'],
       ['runs'],

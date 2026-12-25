@@ -6,6 +6,7 @@ from solidus.figure_addresses.ports.facade import FigureSource
 from solidus.figure_addresses.usecases.facade import resolve
 from solidus.figures.facade import GROWTH_FIGURES, names, parse
 from solidus.kernel.facade import FigureAddress, FigurePoint, FigureSeries, MetricValue, REGISTRY
+from solidus.reports.tables.facade import figure_text
 
 QUARTERS_IN_YEAR = 4
 _GROWTH_FIGURE_OF = {f"{figure}_growth_pct": figure for figure in GROWTH_FIGURES}
@@ -37,6 +38,7 @@ def worked_formula(sources: Sequence[FigureSource], metrics: Sequence[MetricValu
         "fiscal_quarter": row.fiscal_quarter,
         "inputs": [_input_answer(each) for each in inputs],
         "result": row.value,
+        "result_text": figure_text(row.value, resolve(sources, address).unit),
     }
 
 
@@ -94,4 +96,5 @@ def _input_answer(found: _Input) -> dict:
         "value": found.value,
         "status": found.status,
         "counted_as_zero": found.counted_as_zero,
+        "text": figure_text(found.value, found.series.unit, found.status),
     }

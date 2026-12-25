@@ -4742,6 +4742,10 @@
           "result": {
             "type": "number",
             "title": "Result"
+          },
+          "result_text": {
+            "type": "string",
+            "title": "Result Text"
           }
         },
         "type": "object",
@@ -4750,7 +4754,8 @@
           "fiscal_year",
           "fiscal_quarter",
           "inputs",
-          "result"
+          "result",
+          "result_text"
         ],
         "title": "Formula"
       },
@@ -4786,6 +4791,10 @@
           "counted_as_zero": {
             "type": "boolean",
             "title": "Counted As Zero"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
           }
         },
         "type": "object",
@@ -4795,7 +4804,8 @@
           "unit",
           "value",
           "status",
-          "counted_as_zero"
+          "counted_as_zero",
+          "text"
         ],
         "title": "FormulaInput"
       },
@@ -5049,6 +5059,10 @@
             "type": "number",
             "title": "Median"
           },
+          "median_text": {
+            "type": "string",
+            "title": "Median Text"
+          },
           "position": {
             "type": "string",
             "title": "Position"
@@ -5062,6 +5076,7 @@
           "highest",
           "latest",
           "median",
+          "median_text",
           "position"
         ],
         "title": "History"
@@ -6396,6 +6411,17 @@
             ],
             "title": "Fiscal Year"
           },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
           "missing": {
             "anyOf": [
               {
@@ -6414,6 +6440,7 @@
           "name",
           "value",
           "fiscal_year",
+          "text",
           "missing"
         ],
         "title": "PeerValue"
@@ -9089,12 +9116,17 @@
           "fiscal_year": {
             "type": "integer",
             "title": "Fiscal Year"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
           }
         },
         "type": "object",
         "required": [
           "value",
-          "fiscal_year"
+          "fiscal_year",
+          "text"
         ],
         "title": "YearValue"
       }

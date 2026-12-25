@@ -77,11 +77,12 @@ def test_a_metric_shows_its_formula_with_the_latest_inputs(storage):
         "fiscal_quarter": None,
         "inputs": [
             {"name": "operating_income", "label": "Operating income", "unit": "USD", "value": 30.0,
-             "status": "resolved", "counted_as_zero": False},
+             "status": "resolved", "counted_as_zero": False, "text": "0"},
             {"name": "revenue", "label": "Revenue", "unit": "USD", "value": 200.0,
-             "status": "resolved", "counted_as_zero": False},
+             "status": "resolved", "counted_as_zero": False, "text": "0"},
         ],
         "result": 15.0,
+        "result_text": "15.0%",
     }
 
 
@@ -230,10 +231,11 @@ def test_a_figure_is_explained_whole(storage):
         "history": {
             "period_type": "FY",
             "periods": 3,
-            "lowest": {"value": 70.0, "fiscal_year": 2024},
-            "highest": {"value": 90.0, "fiscal_year": 2023},
-            "latest": {"value": 80.0, "fiscal_year": 2025},
+            "lowest": {"value": 70.0, "fiscal_year": 2024, "text": "0"},
+            "highest": {"value": 90.0, "fiscal_year": 2023, "text": "0"},
+            "latest": {"value": 80.0, "fiscal_year": 2025, "text": "0"},
             "median": 80.0,
+            "median_text": "0",
             "position": "at_median",
         },
         "peers": [],
@@ -278,7 +280,7 @@ def test_a_quarterly_figure_sits_in_its_annual_history(storage):
 
     history = explain(storage, period_type="Q")["history"]
 
-    assert (history["period_type"], history["latest"]) == ("FY", {"value": 80.0, "fiscal_year": 2025})
+    assert (history["period_type"], history["latest"]) == ("FY", {"value": 80.0, "fiscal_year": 2025, "text": "0"})
 
 
 def test_a_figure_with_no_annual_values_uses_the_series_asked_for(storage):
@@ -307,13 +309,13 @@ def test_each_peer_is_listed_with_its_value_or_the_reason(storage):
     link_peer(storage, "DDD", True)
     link_peer(storage, "EEE", False, *annual_revenue({2025: 600.0}))
     expected = [
-        {"company": "AAA", "name": "AAA Inc", "value": 500.0, "fiscal_year": 2024, "missing": None},
-        {"company": "BBB", "name": "BBB Inc", "value": None, "fiscal_year": None, "missing": "BBB is not loaded"},
-        {"company": "CCC", "name": "CCC Inc", "value": None, "fiscal_year": None,
+        {"company": "AAA", "name": "AAA Inc", "value": 500.0, "fiscal_year": 2024, "text": "0", "missing": None},
+        {"company": "BBB", "name": "BBB Inc", "value": None, "fiscal_year": None, "text": None, "missing": "BBB is not loaded"},
+        {"company": "CCC", "name": "CCC Inc", "value": None, "fiscal_year": None, "text": None,
          "missing": "CCC has no line_item figure named revenue"},
-        {"company": "DDD", "name": "DDD Inc", "value": None, "fiscal_year": None,
+        {"company": "DDD", "name": "DDD Inc", "value": None, "fiscal_year": None, "text": None,
          "missing": "DDD has no line_item figure named revenue"},
-        {"company": "EEE", "name": "EEE Inc", "value": 600.0, "fiscal_year": 2025, "missing": None},
+        {"company": "EEE", "name": "EEE Inc", "value": 600.0, "fiscal_year": 2025, "text": "0", "missing": None},
     ]
 
     assert explain(storage)["peers"] == expected
@@ -474,3 +476,29 @@ def test_a_list_that_cannot_be_read_says_what_is_allowed(storage, asked, sentenc
         listed(storage, **asked)
 
     assert str(refused.value) == sentence
+
+
+def test_every_value_comes_with_its_text(storage):
+    years = {2023: 40_000e6, 2024: 30_000e6, 2025: 46_398e6}
+    store_computed(storage, *(each for year, revenue in years.items()
+                              for each in line_items(fy(year), revenue=revenue, operating_income=revenue / 8)))
+    link_peer(storage, "AAA", True, *line_items(fy(2025), revenue=200.0, operating_income=40.0))
+
+    found = explain(storage, "operating_margin_pct", "metric")
+
+    assert [each["text"] for each in found["formula"]["inputs"]] == ["5,800", "46,398"]
+    assert found["formula"]["result_text"] == "12.5%"
+    history = found["history"]
+    assert [history[each]["text"] for each in ("lowest", "highest", "latest")] == ["12.5%"] * 3
+    assert history["median_text"] == "12.5%"
+    assert [each["text"] for each in found["peers"]] == ["20.0%"]
+
+
+def test_a_value_not_reported_reads_not_reported(storage):
+    store_computed(storage,
+                   *line_items(fy(2025), long_term_debt=50e6),
+                   *line_items(fy(2025), "not_reported", current_debt=None))
+
+    found = explain(storage, "total_debt", "metric")
+
+    assert [each["text"] for each in found["formula"]["inputs"]] == ["50", "not reported"]

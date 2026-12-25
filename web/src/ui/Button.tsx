@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ComponentProps } from 'react'
 
 import { outlineStyle } from './outlineStyle.ts'
 
@@ -8,7 +8,7 @@ const VARIANTS = {
   row: 'rounded-(--space-8) border border-edge bg-handle disabled:border-border disabled:bg-transparent',
 }
 
-type Props = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof VARIANTS }
+type Props = ComponentProps<'button'> & { variant?: keyof typeof VARIANTS }
 
 export function Button({ variant = 'outline', className = '', type = 'button', ...rest }: Props) {
   return (

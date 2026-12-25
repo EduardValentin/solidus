@@ -54,6 +54,7 @@ export function useCompany(ticker: string) {
     if (wasCollecting.current && !collecting) {
       client.invalidateQueries({ queryKey: ['layout', ticker] })
       client.invalidateQueries({ queryKey: ['panel-data', ticker] })
+      client.invalidateQueries({ queryKey: ['explain', ticker] })
     }
     wasCollecting.current = collecting
   }, [collecting, ticker, client])
@@ -121,6 +122,7 @@ export function useAddPeer(ticker: string) {
     mutationFn: (peer: string) => request<PeerAnswer>('PUT', peerPath(ticker, peer)),
     onSuccess: ({ job }) => {
       client.invalidateQueries({ queryKey: ['peers', ticker] })
+      client.invalidateQueries({ queryKey: ['explain', ticker] })
       // A peer still to be loaded changes the panels only when its job ends.
       if (!job) client.invalidateQueries({ queryKey: ['panel-data', ticker] })
     },
@@ -134,6 +136,7 @@ export function useRemovePeer(ticker: string) {
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ['peers', ticker] })
       client.invalidateQueries({ queryKey: ['panel-data', ticker] })
+      client.invalidateQueries({ queryKey: ['explain', ticker] })
     },
   })
 }
