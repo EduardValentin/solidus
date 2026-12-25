@@ -1,13 +1,18 @@
+from datetime import date
+
 import pytest
 
-from solidus.figures.facade import project_tree, tree_problems
+from solidus.figures.facade import project, project_tree, tree_problems
 from solidus.kernel.facade import (
     CaseValues,
     DERIVED_FIGURES,
     FigureAddress,
+    ProjectionAssumptions,
+    ProjectionBase,
     ProjectionNode,
     ProjectionRefused,
     ProjectionTree,
+    ProjectionYear,
     REQUIRED_NODES,
 )
 
@@ -519,3 +524,34 @@ def test_the_limits_of_the_given_values_are_listed_with_the_problems_of_the_valu
         "diluted_shares must be above zero in FY2027",
         "the price must be above zero",
     ]
+
+
+def test_a_tree_of_direct_assumptions_gives_the_same_return_as_the_ten_assumption_model():
+    base_year = ProjectionYear(
+        fiscal_year=2026, revenue=1000.0, diluted_shares=100.0, revenue_growth_pct=None, net_margin_pct=None,
+        net_income=None, fcf_margin_pct=None, fcf=None, eps=None, dividend_per_share=None,
+    )
+    old = project(ProjectionBase(base_year, 50.0, date(2026, 12, 1)), ProjectionAssumptions(
+        revenue_growth_pct_year1=10.0, revenue_growth_pct_year5=6.0, net_margin_pct_year1=10.0,
+        net_margin_pct_year5=12.0, fcf_margin_pct_year1=8.0, fcf_margin_pct_year5=9.0, share_count_change_pct=-1.0,
+        dividend_per_share_year1=1.0, dividend_growth_pct=5.0, pe_year5=20.0,
+    ))
+    tree = _tree()
+    net_income = tuple(year.net_income for year in old.years)
+    case = CaseValues("base", {
+        "revenue": tuple(year.revenue for year in old.years),
+        "gross_profit": net_income,
+        "operating_profit": net_income,
+        "net_income": net_income,
+        "free_cash_flow": tuple(year.fcf for year in old.years),
+        "diluted_shares": tuple(year.diluted_shares for year in old.years),
+        "exit_multiple": (20.0,) * 5,
+        "dividend_per_share": tuple(year.dividend_per_share for year in old.years),
+    })
+
+    new = project_tree(tree, case, {"revenue": 1000.0}, 50.0)
+
+    assert new.share_price == pytest.approx(old.share_price_year5, rel=0, abs=5e-10)
+    assert new.yearly_return_pct == pytest.approx(old.yearly_return_pct, rel=0, abs=5e-10)
+    assert new.share_price == pytest.approx(37.065328222631, rel=0, abs=5e-10)
+    assert new.yearly_return_pct == pytest.approx(-3.156721407623, rel=0, abs=5e-10)
