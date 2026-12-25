@@ -13,6 +13,7 @@ from solidus.interfaces.mcp import (
     document_tools,
     explanation_tools,
     figure_tools,
+    kpi_tools,
     panel_tools,
     projection_tools,
     research_tools,
@@ -42,6 +43,7 @@ def build_server(operations: Operations, run_scope: RunScopeOperations, run_head
     projection_tools.register(server, operations.projections, gate)
     document_tools.register(server, operations.documents, gate)
     run_tools.register(server, operations.runs, gate)
+    kpi_tools.register(server, operations.kpis, gate)
     return server
 
 

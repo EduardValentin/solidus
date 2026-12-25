@@ -11,6 +11,7 @@ from mcp import Client
 from fakes import (
     FakeSecSource,
     InMemoryJobQueue,
+    InMemoryKpiStore,
     InMemoryProjectionStore,
     InMemoryResearchStore,
     InMemoryStorage,
@@ -57,7 +58,8 @@ TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statemen
          "list_documents", "search_documents", "read_document",
          "save_projection_tree", "set_projection_values", "settle_projection", "read_projection",
          "read_projection_tracking", "list_projections",
-         "start_run", "run", "list_runs", "list_run_kinds", "run_events", "cancel_run"}
+         "start_run", "run", "list_runs", "list_run_kinds", "run_events", "cancel_run",
+         "define_kpi", "record_kpi_value", "list_kpis"}
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
 ASSUMPTIONS = {name: 5 for name in ASSUMPTION_NAMES}
@@ -88,9 +90,9 @@ async def call(server, name, arguments):
 
 
 @pytest.mark.anyio
-async def test_the_server_offers_fifty_one_tools(mini_context):
+async def test_the_server_offers_fifty_four_tools(mini_context):
     names = await tool_names(tool_server(operations_with(collection=ContextOperations(mini_context))))
-    assert names == TOOLS and len(names) == 51
+    assert names == TOOLS and len(names) == 54
 
 
 @pytest.mark.anyio
@@ -352,6 +354,7 @@ def test_build_operations_shows_saved_research_in_open_company(monkeypatch, tmp_
     monkeypatch.setattr("solidus.app.runtime.PostgresResearchStore", lambda connections: research)
     monkeypatch.setattr("solidus.app.runtime.PostgresProjectionStore", lambda connections: InMemoryProjectionStore())
     monkeypatch.setattr("solidus.app.runtime.PostgresJobQueue", lambda connections: jobs)
+    monkeypatch.setattr("solidus.app.runtime.PostgresKpiStore", lambda connections: InMemoryKpiStore())
     operations = build_operations()
 
     assert depth_and_waiting() == ("loaded", [])
@@ -380,6 +383,7 @@ def test_build_operations_shows_a_settled_projection_as_depth_figure_and_explana
     monkeypatch.setattr("solidus.app.runtime.PostgresResearchStore", lambda connections: InMemoryResearchStore())
     monkeypatch.setattr("solidus.app.runtime.PostgresProjectionStore", lambda connections: projections)
     monkeypatch.setattr("solidus.app.runtime.PostgresJobQueue", lambda connections: InMemoryJobQueue())
+    monkeypatch.setattr("solidus.app.runtime.PostgresKpiStore", lambda connections: InMemoryKpiStore())
     operations = build_operations()
     nodes = [{"name": name, "label": name, "unit": "count"} for name in REQUIRED_NODES]
     entries = [{"node": name, "fiscal_year": year, "value": 10.0} for name in REQUIRED_NODES for year in range(2026, 2031)]

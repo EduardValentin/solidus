@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from fakes import InMemoryProjectionStore, InMemoryStorage
+from fakes import InMemoryKpiStore, InMemoryProjectionStore, InMemoryStorage
 from port_contracts.projection_store import ALFA, ALL_CASES, LATER, node, nodes_of, projection, save
 from solidus.companies.ports.facade import NotFound
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
@@ -14,8 +14,11 @@ from solidus.kernel.facade import (
     FigureAddress,
     FigurePoint,
     FigureSeries,
+    KpiDefinition,
+    KpiValue,
     LineItemValue,
 )
+from solidus.kpis.usecases.facade import KpiFigureSource
 from solidus.projections.ports.facade import NoProjection
 from solidus.projections.usecases.facade import ProjectionService
 from solidus.projections.usecases.tracking import judged_periods
@@ -102,8 +105,8 @@ def reported(line_item, value, fiscal_year=2027, period_type="FY", quarter=None)
 
 
 class CountingFigures:
-    def __init__(self, storage):
-        self._figures = FigureService(storage, store_figure_sources)
+    def __init__(self, storage, sources_of):
+        self._figures = FigureService(storage, sources_of)
         self.read = Counter()
 
     def series(self, wanted):
@@ -112,7 +115,7 @@ class CountingFigures:
 
 
 class Desk:
-    def __init__(self, *values, loaded=True):
+    def __init__(self, *values, loaded=True, sources_of=store_figure_sources):
         storage = InMemoryStorage()
         company = storage.open()
         company.upsert_company(Company(ALFA, "0000000001", "Alfa Corp", "1231"), LATER)
@@ -120,7 +123,7 @@ class Desk:
             company.mark_loaded(ALFA, LATER)
         company.replace_values(ALFA, values)
         self.store = InMemoryProjectionStore()
-        self.figures = CountingFigures(storage)
+        self.figures = CountingFigures(storage, sources_of)
         self.service = ProjectionService(self.store, storage, self.figures, lambda: LATER)
 
     def track(self, saved):
@@ -151,6 +154,22 @@ def test_an_assumption_whose_figure_is_gone_reads_no_data():
         "status": "no_data", "reason": "the figure line_item/net_income TTM is no longer stored",
         "completed": None, "in_progress": None}
     assert assumptions(answer)["revenue"]["status"] == "on_track"
+
+
+def test_a_kpi_assumption_is_tracked_like_a_line_item():
+    kpis = InMemoryKpiStore()
+    kpis.save_definition(KpiDefinition(ALFA, "stores_total", "Stores", "Counts new stores.", "count", "FY",
+                                       "press_release"))
+    kpis.save_value(KpiValue(ALFA, "stores_total", 2027, None, 1200.0, "1,200", "units", "ALFA/a.md", "1,200",
+                             "fingerprint", None, None, None, "agent"))
+    desk = Desk(reported("revenue", 1000.0),
+                sources_of=lambda reader: (*store_figure_sources(reader), KpiFigureSource(kpis, reader)))
+
+    answer = desk.track(tracked(node("free_cash_flow", unit="count", reported=address("stores_total", "kpi"))))
+
+    stores = assumptions(answer)["free_cash_flow"]
+    assert stores["reported"] == {"source": "kpi", "name": "stores_total", "period_type": "FY"}
+    assert (stores["completed"]["reported"], stores["status"]) == (1200.0, "ahead")
 
 
 def test_the_completed_and_the_running_year_come_from_the_figure_whatever_period_the_node_names():

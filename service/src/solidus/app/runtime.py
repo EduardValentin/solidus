@@ -19,13 +19,20 @@ from solidus.storage.postgres.facade import (
     migrate,
     PooledConnections,
     PostgresJobQueue,
+    PostgresKpiStore,
     PostgresPanelStore,
     PostgresProjectionStore,
     PostgresResearchStore,
     PostgresRunStore,
     PostgresStorage,
 )
-from solidus.collection.usecases.facade import ContextOperations, load_company, ServiceContext, table_data_of
+from solidus.collection.usecases.facade import (
+    company_document,
+    ContextOperations,
+    load_company,
+    ServiceContext,
+    table_data_of,
+)
 from solidus.collection.ports.facade import CollectionOperations, Storage, Store, StoreReader
 from solidus.companies.ports.facade import CompanyOperations
 from solidus.companies.usecases.facade import CompanyPorts, CompanyService
@@ -36,6 +43,8 @@ from solidus.figure_addresses.usecases.facade import FigureService, store_figure
 from solidus.interfaces.wire.facade import tool_names
 from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import COLLECTION_KINDS
+from solidus.kpis.ports.facade import KpiOperations, KpiStore
+from solidus.kpis.usecases.facade import KpiFigureSource, KpiPorts, KpiService, KpiSignSource
 from solidus.panels.ports.facade import PanelOperations
 from solidus.panels.usecases.facade import PanelService, seed_standard_panels
 from solidus.projections.ports.facade import ProjectionOperations, ProjectionStore
@@ -80,27 +89,33 @@ class ServiceOperations:
     projections: ProjectionOperations
     documents: DocumentOperations
     runs: RunOperations
+    kpis: KpiOperations
 
 
 def build_operations() -> ServiceOperations:
     context = build_context()
+    # Its own pool: the KPI figure source reads it while a reading connection is held
+    kpis = PostgresKpiStore(PooledConnections(config.database_url()))
+    reported_sources_of = partial(reported_figure_sources, kpis)
     research = ResearchPorts(PostgresResearchStore(PooledConnections(config.database_url())), context.storage,
-                             store_figure_sources, context.now)
+                             reported_sources_of, context.now)
     projections = PostgresProjectionStore(PooledConnections(config.database_url()))
-    sources_of = partial(figure_sources, projections)
+    sources_of = partial(figure_sources, kpis, projections)
     return ServiceOperations(
         ContextOperations(context),
         CompanyService(CompanyPorts(sec=context.sec, parser=context.parser, storage=context.storage,
                                     jobs=build_job_queue(),
-                                    signs=(ResearchSignSource(research), ProjectionSigns(projections)),
+                                    signs=(ResearchSignSource(research), ProjectionSigns(projections),
+                                           KpiSignSource(kpis, context.storage)),
                                     now=context.now)),
         FigureService(context.storage, sources_of),
         ExplanationService(context.storage, sources_of, ()),
         build_panel_service(context, sources_of),
         ResearchService(research),
-        build_projection_service(projections, context.now),
+        build_projection_service(projections, reported_sources_of, context.now),
         SavedDocumentService(context.storage, context.files),
         build_run_service(context.storage),
+        KpiService(KpiPorts(kpis, context.storage, partial(company_document, context))),
     )
 
 
@@ -124,8 +139,12 @@ def build_run_execution() -> RunExecution:
     return RunExecution(TaskPorts(build_run_store(), runner, build_definitions()))
 
 
-def figure_sources(projections: ProjectionStore, reader: StoreReader) -> tuple[FigureSource, ...]:
-    return *store_figure_sources(reader), ProjectionFigureSource(projections)
+def reported_figure_sources(kpis: KpiStore, reader: StoreReader) -> tuple[FigureSource, ...]:
+    return *store_figure_sources(reader), KpiFigureSource(kpis, reader)
+
+
+def figure_sources(kpis: KpiStore, projections: ProjectionStore, reader: StoreReader) -> tuple[FigureSource, ...]:
+    return *reported_figure_sources(kpis, reader), ProjectionFigureSource(projections)
 
 
 def build_panel_service(
@@ -140,10 +159,12 @@ def build_panel_service(
     )
 
 
-def build_projection_service(store: ProjectionStore, now: Callable[[], datetime]) -> ProjectionService:
+def build_projection_service(
+    store: ProjectionStore, sources_of: Callable[[StoreReader], Sequence[FigureSource]], now: Callable[[], datetime],
+) -> ProjectionService:
     # Its own pool: a writer holds the lock's connection while it reads figures, so sharing one could run dry.
     storage = PostgresStorage(PooledConnections(config.database_url()))
-    return ProjectionService(store, storage, FigureService(storage, store_figure_sources), now)
+    return ProjectionService(store, storage, FigureService(storage, sources_of), now)
 
 
 def build_run_scope() -> RunScopeOperations:
