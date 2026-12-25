@@ -2,7 +2,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
-from solidus.panels.ports.facade import Level
+from solidus.panels.ports.facade import Level, Tab
 
 
 class Size(BaseModel):
@@ -40,6 +40,7 @@ class PanelAnswer(BaseModel):
     type: str
     title: str
     level: Level
+    tab: Tab
     sizes: LevelSizes
     series: list[SeriesDescription]
     stacked: bool
@@ -60,6 +61,7 @@ class BrokenPanelAnswer(BaseModel):
     type: Any
     title: Any
     level: Level
+    tab: Tab
     sizes: LevelSizes
     series: Any
     origin: str
@@ -82,17 +84,25 @@ class HiddenPanel(BaseModel):
     key: str
     title: str | None
     level: Level
+    tab: Tab
 
 
 class DefaultPanel(BaseModel):
     id: int
     level: Level
+    tab: Tab
+
+
+class TabName(BaseModel):
+    key: Tab
+    label: str
 
 
 class LayoutAnswer(BaseModel):
     company: str
     template: Template
     grid: Grid
+    tabs: list[TabName]
     panels: list[PanelAnswer | BrokenPanelAnswer]
     hidden: list[HiddenPanel]
     defaults: list[DefaultPanel]

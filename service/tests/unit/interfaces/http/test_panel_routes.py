@@ -79,6 +79,18 @@ def test_a_refused_arrangement_is_a_422_with_every_reason():
     assert response.json() == {"error": "; ".join(reasons), "reasons": reasons}
 
 
+def test_an_unknown_tab_is_refused_with_the_tabs_there_are():
+    _, service = seeded_panels("ALFA")
+    client = client_of(service)
+
+    saved = client.post(PANELS, json=PAYLOAD | {"tab": "charts"})
+    moved = client.put("/api/companies/ALFA/layout", json={"panels": [{"panel_id": 1, "tab": "charts"}]})
+
+    reason = "tab must be one of overview, growth-returns, cash-debt, sales-mix, statements, peers, insiders"
+    assert (saved.status_code, saved.json()["reasons"]) == (422, [reason])
+    assert (moved.status_code, moved.json()["reasons"]) == (422, [f"panel tile_revenue: {reason}"])
+
+
 def test_an_order_answers_with_the_layout_in_that_order():
     _, service = seeded_panels("ALFA")
     client = client_of(service)
@@ -151,7 +163,7 @@ def test_the_declared_answers_keep_every_field_the_service_returns():
 
 def test_a_broken_panel_is_answered_as_it_is_stored():
     store, service = seeded_panels("ALFA")
-    store.put(StoredPanel(99, None, "ALFA", "old", 1, "all_data",
+    store.put(StoredPanel(99, None, "ALFA", "old", 1, "all_data", "overview",
                           {"type": "pie", "title": "Old", "series": "gone", "colour": "red"}))
     client = client_of(service)
 

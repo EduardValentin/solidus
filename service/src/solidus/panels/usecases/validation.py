@@ -22,6 +22,7 @@ from solidus.panels.ports.facade import (
     PanelRefused,
     SeriesSpec,
     StoredPanel,
+    Tab,
 )
 from solidus.panels.usecases.panel_rules import (
     ASSUMPTION_ACTUAL,
@@ -38,6 +39,8 @@ from solidus.panels.usecases.panel_rules import (
     PANEL_TABLES,
     ROLES,
     SHARE_OF_TOTAL,
+    TAB_REASON,
+    TABS,
     TRANSFORM_UNITS,
     unit_after,
 )
@@ -67,7 +70,7 @@ def described_panel(payload: Mapping[str, object]) -> PanelDescription:
 
 
 def described_stored_panel(stored: StoredPanel) -> PanelDescription:
-    return described_panel({**stored.description, "key": stored.key, "level": stored.level})
+    return described_panel({**stored.description, "key": stored.key, "level": stored.level, "tab": stored.tab})
 
 
 def described_template_panel(payload: Mapping[str, object]) -> PanelDescription:
@@ -219,7 +222,8 @@ class _PayloadReader:
         stacked = self._stacked(given.get("stacked", False), panel_type)
         table, argument = self._table(given.get("table"), given.get("argument"), panel_type)
         level = self._level(given.get("level"))
-        return PanelDescription(key, panel_type, title, level, series, stacked, table, argument)
+        tab = self._tab(given.get("tab"))
+        return PanelDescription(key, panel_type, title, level, series, stacked, table, argument, tab)
 
     def _refuse(self, reason: str) -> None:
         self.reasons.append(reason)
@@ -283,6 +287,12 @@ class _PayloadReader:
         if value is None or _is_one_of(value, LEVELS):
             return value
         self._refuse(LEVEL_REASON)
+        return None
+
+    def _tab(self, value: object) -> Tab | None:
+        if value is None or _is_one_of(value, TABS):
+            return value
+        self._refuse(TAB_REASON)
         return None
 
     def _all_series(self, value: object, panel_type: str) -> tuple[SeriesSpec, ...]:

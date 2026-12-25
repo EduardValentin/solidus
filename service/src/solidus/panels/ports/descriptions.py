@@ -3,6 +3,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Literal
 
 Level = Literal["glance", "trend", "all_data"]
+Tab = Literal["overview", "growth-returns", "cash-debt", "sales-mix", "statements", "peers", "insiders"]
 
 
 class PanelRefused(ValueError):
@@ -45,6 +46,7 @@ class PanelDescription:
     stacked: bool = False
     table: str | None = None
     argument: str | None = None
+    tab: Tab | None = None
 
 
 def _given(fields: dict) -> dict:

@@ -180,7 +180,7 @@ def test_a_refusal_lists_every_reason_at_once():
     )
 
     assert reasons_against(payload) == (
-        "colour is not a field of a panel; use one of key, type, title, level, series, stacked, table, argument",
+        "colour is not a field of a panel; use one of key, type, title, level, series, stacked, table, argument, tab",
         "the key My Panel must be lower-case letters, digits and underscores, starting with a letter, "
         "such as revenue_growth",
         "the title must have 1 to 80 characters",
@@ -289,7 +289,7 @@ def test_a_position_is_refused():
     payload = panel("line", series(), position={"x": 0, "y": 0, "w": 6, "h": 4})
 
     assert reasons_against(payload) == (
-        "position is not a field of a panel; use one of key, type, title, level, series, stacked, table, argument",)
+        "position is not a field of a panel; use one of key, type, title, level, series, stacked, table, argument, tab",)
 
 
 @pytest.mark.parametrize("payload", [
@@ -303,7 +303,7 @@ def test_text_that_cannot_be_stored_is_refused(payload):
 
 
 def test_a_stored_panel_is_described_without_reading_a_figure():
-    stored = StoredPanel(7, None, "MINI", "gone", 1, "glance",
+    stored = StoredPanel(7, None, "MINI", "gone", 1, "glance", "overview",
                          {"type": "line", "title": "Gone", "series": [series("removed_metric", "metric")]})
 
     described = described_stored_panel(stored)
@@ -313,7 +313,7 @@ def test_a_stored_panel_is_described_without_reading_a_figure():
 
 
 def test_a_stored_panel_that_no_longer_validates_is_refused():
-    stored = StoredPanel(7, None, "MINI", "old", 1, "trend", {"type": "pie", "title": "Old", "series": []})
+    stored = StoredPanel(7, None, "MINI", "old", 1, "trend", "overview", {"type": "pie", "title": "Old", "series": []})
 
     with pytest.raises(PanelRefused, match="^pie is not a panel type; use one of "):
         described_stored_panel(stored)

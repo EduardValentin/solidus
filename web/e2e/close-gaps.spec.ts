@@ -94,6 +94,7 @@ async function answerFromTheMocks(page: Page, origin: string) {
       company: 'NKE',
       template: { id: 1, name: 'Standard', is_default: true },
       grid: { columns: 12 },
+      tabs: [{ key: 'overview', label: 'Overview' }],
       panels: [],
       hidden: [],
       more: 0,

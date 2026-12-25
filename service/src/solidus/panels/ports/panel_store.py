@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Protocol
 
-from solidus.panels.ports.descriptions import Level, PanelDescription
+from solidus.panels.ports.descriptions import Level, PanelDescription, Tab
 
 
 @dataclass(frozen=True)
@@ -19,6 +19,7 @@ class StoredPanel:
     key: str
     place: int
     level: Level
+    tab: Tab
     description: dict
 
 
@@ -30,6 +31,7 @@ class PanelOverride:
     level: Level | None = None
     title: str | None = None
     hidden: bool = False
+    tab: Tab | None = None
 
 
 class PanelStore(Protocol):
@@ -54,6 +56,8 @@ class PanelStore(Protocol):
     def replace_panel(self, panel_id: int, panel: PanelDescription) -> StoredPanel: ...
 
     def set_level(self, panel_id: int, level: Level) -> None: ...
+
+    def set_tab(self, panel_id: int, tab: Tab) -> None: ...
 
     def place_panel(self, panel_id: int, place: int) -> None: ...
 

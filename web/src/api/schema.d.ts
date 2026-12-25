@@ -582,12 +582,12 @@ export interface paths {
         /**
          * Shows a company's page: its layout template and every panel on it, in place.
          * @description Shows a company's page: its layout template and every panel on it, in place.
-         *     Use it to find panel ids or see what a page holds. Returns template, grid, panels in order with their level and sizes (broken ones say why), hidden panels, every panel's default order and level, and how many more follow.
+         *     Use it to find panel ids or see what a page holds. Returns template, grid, the tabs in order, panels in order with their tab, level and sizes (broken ones say why), hidden panels, every panel's default order, level and tab, and how many more follow.
          */
         get: operations["company_layout_api_companies__ticker__layout_get"];
         /**
-         * Stores how one company's page is arranged: the order of its panels, their levels of detail, their titles and which are hidden.
-         * @description Stores how one company's page is arranged: the order of its panels, their levels of detail, their titles and which are hidden.
+         * Stores how one company's page is arranged: the order of its panels, their tabs, their levels of detail, their titles and which are hidden.
+         * @description Stores how one company's page is arranged: the order of its panels, their tabs, their levels of detail, their titles and which are hidden.
          *     What is not named stays as it is. A reset applies before the rest. Changes no template. Returns the layout, or every reason for refusing.
          */
         put: operations["arrange_layout_api_companies__ticker__layout_put"];
@@ -1270,14 +1270,14 @@ export interface components {
             order?: number[] | null;
             /**
              * Panels
-             * @description The panels to change, each with panel_id (from company_layout) and any of level (glance, trend or all_data), title and hidden (true or false). A null level or title returns to the default.
+             * @description The panels to change, each with panel_id (from company_layout) and any of level (glance, trend or all_data), tab (overview, growth-returns, cash-debt, sales-mix, statements, peers or insiders), title and hidden (true or false). A null level, tab or title returns to the default. A panel that changes tab stands last unless the order names it.
              */
             panels?: {
                 [key: string]: unknown;
             }[] | null;
             /**
              * Reset
-             * @description True returns every panel to its default place and level. Titles and hidden panels stay.
+             * @description True returns every panel to its default place, level and tab. Titles and hidden panels stay.
              * @default false
              */
             reset: boolean;
@@ -1328,6 +1328,11 @@ export interface components {
              * @enum {string}
              */
             level: "glance" | "trend" | "all_data";
+            /**
+             * Tab
+             * @enum {string}
+             */
+            tab: "overview" | "growth-returns" | "cash-debt" | "sales-mix" | "statements" | "peers" | "insiders";
             sizes: components["schemas"]["LevelSizes"];
             /** Series */
             series: unknown;
@@ -1492,6 +1497,11 @@ export interface components {
              * @enum {string}
              */
             level: "glance" | "trend" | "all_data";
+            /**
+             * Tab
+             * @enum {string}
+             */
+            tab: "overview" | "growth-returns" | "cash-debt" | "sales-mix" | "statements" | "peers" | "insiders";
         };
         /** DerivedAnswer */
         DerivedAnswer: {
@@ -1720,6 +1730,11 @@ export interface components {
              * @enum {string}
              */
             level: "glance" | "trend" | "all_data";
+            /**
+             * Tab
+             * @enum {string}
+             */
+            tab: "overview" | "growth-returns" | "cash-debt" | "sales-mix" | "statements" | "peers" | "insiders";
         };
         /** History */
         History: {
@@ -1916,6 +1931,8 @@ export interface components {
             company: string;
             template: components["schemas"]["Template"];
             grid: components["schemas"]["Grid"];
+            /** Tabs */
+            tabs: components["schemas"]["TabName"][];
             /** Panels */
             panels: (components["schemas"]["PanelAnswer"] | components["schemas"]["BrokenPanelAnswer"])[];
             /** Hidden */
@@ -2147,6 +2164,11 @@ export interface components {
              * @enum {string}
              */
             level: "glance" | "trend" | "all_data";
+            /**
+             * Tab
+             * @enum {string}
+             */
+            tab: "overview" | "growth-returns" | "cash-debt" | "sales-mix" | "statements" | "peers" | "insiders";
             sizes: components["schemas"]["LevelSizes"];
             /** Series */
             series: components["schemas"]["SeriesDescription"][];
@@ -2872,6 +2894,16 @@ export interface components {
             behind: number;
             /** No Data */
             no_data: number;
+        };
+        /** TabName */
+        TabName: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "overview" | "growth-returns" | "cash-debt" | "sales-mix" | "statements" | "peers" | "insiders";
+            /** Label */
+            label: string;
         };
         /** Table */
         Table: {

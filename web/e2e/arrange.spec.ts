@@ -12,6 +12,7 @@ const panel = (id: number, title: string): Schemas['PanelAnswer'] => ({
   type: 'line',
   title,
   level: 'trend',
+  tab: 'overview',
   sizes,
   series: [],
   stacked: false,
@@ -33,9 +34,10 @@ async function answerFromTheMocks(page: Page) {
     company,
     template: { id: 1, name: 'Standard', is_default: true },
     grid: { columns: 12 },
+    tabs: [{ key: 'overview', label: 'Overview' }],
     panels: orders[company].map((id) => PANELS[id - 1]),
     hidden: [],
-    defaults: PANELS.map(({ id, level }) => ({ id, level })),
+    defaults: PANELS.map(({ id, level, tab }) => ({ id, level, tab })),
     more: 0,
   })
 

@@ -1398,7 +1398,7 @@
     "/api/companies/{ticker}/layout": {
       "get": {
         "summary": "Shows a company's page: its layout template and every panel on it, in place.",
-        "description": "Shows a company's page: its layout template and every panel on it, in place.\nUse it to find panel ids or see what a page holds. Returns template, grid, panels in order with their level and sizes (broken ones say why), hidden panels, every panel's default order and level, and how many more follow.",
+        "description": "Shows a company's page: its layout template and every panel on it, in place.\nUse it to find panel ids or see what a page holds. Returns template, grid, the tabs in order, panels in order with their tab, level and sizes (broken ones say why), hidden panels, every panel's default order, level and tab, and how many more follow.",
         "operationId": "company_layout_api_companies__ticker__layout_get",
         "parameters": [
           {
@@ -1461,8 +1461,8 @@
         }
       },
       "put": {
-        "summary": "Stores how one company's page is arranged: the order of its panels, their levels of detail, their titles and which are hidden.",
-        "description": "Stores how one company's page is arranged: the order of its panels, their levels of detail, their titles and which are hidden.\nWhat is not named stays as it is. A reset applies before the rest. Changes no template. Returns the layout, or every reason for refusing.",
+        "summary": "Stores how one company's page is arranged: the order of its panels, their tabs, their levels of detail, their titles and which are hidden.",
+        "description": "Stores how one company's page is arranged: the order of its panels, their tabs, their levels of detail, their titles and which are hidden.\nWhat is not named stays as it is. A reset applies before the rest. Changes no template. Returns the layout, or every reason for refusing.",
         "operationId": "arrange_layout_api_companies__ticker__layout_put",
         "parameters": [
           {
@@ -1612,7 +1612,7 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "The panel: key, type (line, bar, bar_line, table, figure, assumption_actual or built_table), title, optional level (glance, trend or all_data), and series, each with a key and a figure (source, name) or a formula with inputs, label and unit. A built_table takes table and argument instead of series.",
+                "description": "The panel: key, type (line, bar, bar_line, table, figure, assumption_actual or built_table), title, optional level (glance, trend or all_data), optional tab (overview, growth-returns, cash-debt, sales-mix, statements, peers or insiders; a new panel without one goes to overview), and series, each with a key and a figure (source, name) or a formula with inputs, label and unit. A built_table takes table and argument instead of series.",
                 "title": "Panel"
               }
             }
@@ -1678,7 +1678,7 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "The panel: key, type (line, bar, bar_line, table, figure, assumption_actual or built_table), title, optional level (glance, trend or all_data), and series, each with a key and a figure (source, name) or a formula with inputs, label and unit. A built_table takes table and argument instead of series.",
+                "description": "The panel: key, type (line, bar, bar_line, table, figure, assumption_actual or built_table), title, optional level (glance, trend or all_data), optional tab (overview, growth-returns, cash-debt, sales-mix, statements, peers or insiders; a new panel without one goes to overview), and series, each with a key and a figure (source, name) or a formula with inputs, label and unit. A built_table takes table and argument instead of series.",
                 "title": "Panel"
               }
             }
@@ -3672,12 +3672,12 @@
               }
             ],
             "title": "Panels",
-            "description": "The panels to change, each with panel_id (from company_layout) and any of level (glance, trend or all_data), title and hidden (true or false). A null level or title returns to the default."
+            "description": "The panels to change, each with panel_id (from company_layout) and any of level (glance, trend or all_data), tab (overview, growth-returns, cash-debt, sales-mix, statements, peers or insiders), title and hidden (true or false). A null level, tab or title returns to the default. A panel that changes tab stands last unless the order names it."
           },
           "reset": {
             "type": "boolean",
             "title": "Reset",
-            "description": "True returns every panel to its default place and level. Titles and hidden panels stay.",
+            "description": "True returns every panel to its default place, level and tab. Titles and hidden panels stay.",
             "default": false
           }
         },
@@ -3773,6 +3773,19 @@
             ],
             "title": "Level"
           },
+          "tab": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "growth-returns",
+              "cash-debt",
+              "sales-mix",
+              "statements",
+              "peers",
+              "insiders"
+            ],
+            "title": "Tab"
+          },
           "sizes": {
             "$ref": "#/components/schemas/LevelSizes"
           },
@@ -3800,6 +3813,7 @@
           "type",
           "title",
           "level",
+          "tab",
           "sizes",
           "series",
           "origin",
@@ -4335,12 +4349,26 @@
               "all_data"
             ],
             "title": "Level"
+          },
+          "tab": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "growth-returns",
+              "cash-debt",
+              "sales-mix",
+              "statements",
+              "peers",
+              "insiders"
+            ],
+            "title": "Tab"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "level"
+          "level",
+          "tab"
         ],
         "title": "DefaultPanel"
       },
@@ -5025,6 +5053,19 @@
               "all_data"
             ],
             "title": "Level"
+          },
+          "tab": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "growth-returns",
+              "cash-debt",
+              "sales-mix",
+              "statements",
+              "peers",
+              "insiders"
+            ],
+            "title": "Tab"
           }
         },
         "type": "object",
@@ -5032,7 +5073,8 @@
           "id",
           "key",
           "title",
-          "level"
+          "level",
+          "tab"
         ],
         "title": "HiddenPanel"
       },
@@ -5483,6 +5525,13 @@
           "grid": {
             "$ref": "#/components/schemas/Grid"
           },
+          "tabs": {
+            "items": {
+              "$ref": "#/components/schemas/TabName"
+            },
+            "type": "array",
+            "title": "Tabs"
+          },
           "panels": {
             "items": {
               "anyOf": [
@@ -5521,6 +5570,7 @@
           "company",
           "template",
           "grid",
+          "tabs",
           "panels",
           "hidden",
           "defaults",
@@ -6173,6 +6223,19 @@
             ],
             "title": "Level"
           },
+          "tab": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "growth-returns",
+              "cash-debt",
+              "sales-mix",
+              "statements",
+              "peers",
+              "insiders"
+            ],
+            "title": "Tab"
+          },
           "sizes": {
             "$ref": "#/components/schemas/LevelSizes"
           },
@@ -6229,6 +6292,7 @@
           "type",
           "title",
           "level",
+          "tab",
           "sizes",
           "series",
           "stacked",
@@ -8338,6 +8402,33 @@
           "no_data"
         ],
         "title": "StatusCounts"
+      },
+      "TabName": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "growth-returns",
+              "cash-debt",
+              "sales-mix",
+              "statements",
+              "peers",
+              "insiders"
+            ],
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "TabName"
       },
       "Table": {
         "properties": {

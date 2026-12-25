@@ -32,10 +32,10 @@ class SeededPanelStore(PostgresPanelStore):
         try:
             with self._connection.transaction():
                 self._connection.execute(
-                    "INSERT INTO panel (template_id, company, key, type, title, place, level, description) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                    "INSERT INTO panel (template_id, company, key, type, title, place, level, tab, description) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
                     (panel.template_id, panel.company, panel.key, panel.description["type"],
-                     panel.description["title"], panel.place, panel.level, Jsonb({})))
+                     panel.description["title"], panel.place, panel.level, panel.tab, Jsonb({})))
         except psycopg.errors.CheckViolation as error:
             raise ValueError(str(error)) from error
 

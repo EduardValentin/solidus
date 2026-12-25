@@ -4,11 +4,18 @@ from types import MappingProxyType
 from typing import get_args
 
 from solidus.kernel.facade import TABLE_NAMES
-from solidus.panels.ports.facade import FigureName, Level, PanelDescription
+from solidus.panels.ports.facade import FigureName, Level, PanelDescription, Tab
 
 GRID_COLUMNS = 12
 LEVELS = get_args(Level)
 LEVEL_REASON = f"level must be one of {', '.join(LEVELS)}"
+TABS = get_args(Tab)
+TAB_REASON = f"tab must be one of {', '.join(TABS)}"
+DEFAULT_TAB: Tab = "overview"
+TAB_LABELS: Mapping[Tab, str] = MappingProxyType({
+    "overview": "Overview", "growth-returns": "Growth & returns", "cash-debt": "Cash & debt",
+    "sales-mix": "Sales mix", "statements": "Statements", "peers": "Peers", "insiders": "Insiders",
+})
 
 ASSUMPTION_ACTUAL = "assumption_actual"
 BAR = "bar"
@@ -71,8 +78,9 @@ def rule_of(panel_type: str) -> PanelRule:
     return PANEL_RULES.get(panel_type, PANEL_RULES["table"])
 
 
-def with_default_level(panel: PanelDescription) -> PanelDescription:
-    return replace(panel, level=panel.level or rule_of(panel.type).default_level)
+def with_defaults(panel: PanelDescription) -> PanelDescription:
+    """Gives a panel that is new the level of its type and the first tab, where it names none."""
+    return replace(panel, level=panel.level or rule_of(panel.type).default_level, tab=panel.tab or DEFAULT_TAB)
 
 
 def is_every_member(figure: FigureName | None) -> bool:

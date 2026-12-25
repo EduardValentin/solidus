@@ -11,12 +11,12 @@ from solidus.panels.usecases.standard_panels import seed_standard_panels, STANDA
 
 def revenue(key: str) -> PanelDescription:
     series = (SeriesSpec("revenue", figure=FigureName("line_item", "revenue")),)
-    return PanelDescription(key, "line", key.title(), "trend", series)
+    return PanelDescription(key, "line", key.title(), "trend", series, tab="overview")
 
 
 def segments(*, stacked: bool) -> PanelDescription:
     series = (SeriesSpec("segments", figure=FigureName("breakdown", "segments/*")),)
-    return PanelDescription("segments", "bar", "Segments", "trend", series, stacked)
+    return PanelDescription("segments", "bar", "Segments", "trend", series, stacked, tab="overview")
 
 
 def widths_and_heights(sizes: dict) -> list[tuple[int, int]]:
@@ -49,6 +49,7 @@ def test_a_returned_panel_holds_its_whole_description(store):
     assert laid_out(store, "ALFA").panels == ({
         "id": stored.id, "key": "sales", "type": "line", "title": "Sales",
         "level": "trend",
+        "tab": "overview",
         "sizes": {"glance": {"w": 3, "h": 32}, "trend": {"w": 6, "h": 50}, "all_data": {"w": 12, "h": 68}},
         "series": ({"key": "revenue", "label": None, "figure": {"source": "line_item", "name": "revenue"},
                     "formula": None, "inputs": {}, "unit": None, "transform": None, "period_type": None,
@@ -74,7 +75,7 @@ def test_hiding_a_default_panel_affects_one_company(store):
 
     assert laid_out(store, "ALFA").panels == ()
     assert laid_out(store, "ALFA").hidden == (
-        {"id": panel.id, "key": "sales", "title": "Renamed", "level": "trend"},)
+        {"id": panel.id, "key": "sales", "title": "Renamed", "level": "trend", "tab": "overview"},)
     assert keys(laid_out(store, "BRAV").panels) == ["sales"]
     assert laid_out(store, "BRAV").hidden == ()
 
@@ -89,7 +90,8 @@ def test_the_defaults_name_every_panel_whatever_the_company_changed(store):
 
     page = laid_out(store, "ALFA")
 
-    assert page.defaults == tuple({"id": each.id, "level": "trend"} for each in (first, second, own))
+    assert page.defaults == tuple(
+        {"id": each.id, "level": "trend", "tab": "overview"} for each in (first, second, own))
     assert [each["level"] for each in page.hidden] == ["glance"]
 
 
@@ -104,7 +106,7 @@ def test_an_override_gives_a_level_and_a_title(store):
 
 
 def test_one_broken_panel_does_not_fail_the_layout(store):
-    store.put(StoredPanel(90, store.default_template().id, None, "pie", 1, "trend",
+    store.put(StoredPanel(90, store.default_template().id, None, "pie", 1, "trend", "overview",
                           {"type": "pie", "title": "Pie"}))
     store.save_company_panel("ALFA", revenue("sales"))
 
@@ -185,7 +187,7 @@ def test_a_bar_with_a_member_table_is_full_width_at_trend(store, stacked, width)
 
 @pytest.mark.parametrize(("panel_type", "trend"), [("line", (6, 50)), ("pie", (6, 38))])
 def test_a_broken_panel_answers_a_level_and_sizes(store, panel_type, trend):
-    store.put(StoredPanel(90, None, "ALFA", "old", 1, "all_data", {"type": panel_type, "title": "", "series": "gone"}))
+    store.put(StoredPanel(90, None, "ALFA", "old", 1, "all_data", "overview", {"type": panel_type, "title": "", "series": "gone"}))
 
     [shown] = laid_out(store, "ALFA").panels
 

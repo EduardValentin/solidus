@@ -9,7 +9,7 @@ from solidus.panels.ports.facade import PanelNotFound, PanelStore, StoredPanel
 from solidus.panels.usecases.arranging import arrange
 from solidus.panels.usecases.layouts import laid_out, panel_answer
 from solidus.panels.usecases.panel_data import panel_data, TableData
-from solidus.panels.usecases.panel_rules import GRID_COLUMNS, with_default_level
+from solidus.panels.usecases.panel_rules import GRID_COLUMNS, with_defaults
 from solidus.panels.usecases.validation import described_company_panel, described_template_panel
 
 MOST_PANELS = 200
@@ -32,6 +32,7 @@ class PanelService:
             "company": ticker,
             "template": asdict(page.template),
             "grid": {"columns": GRID_COLUMNS},
+            "tabs": list(page.tabs),
             "panels": list(shown),
             "hidden": list(page.hidden),
             "defaults": list(page.defaults),
@@ -50,7 +51,7 @@ class PanelService:
         with self._reading(ticker) as (company, reader):
             described = described_company_panel(panel, company, self._sources_of(reader))
         if described.key not in {each.key for each in self._panels.panels_of_company(company)}:
-            described = with_default_level(described)
+            described = with_defaults(described)
         return _written(self._panels.save_company_panel(company, described))
 
     def replace_panel(self, *, ticker: str, panel_id: int, panel: dict) -> dict:
@@ -98,4 +99,4 @@ class PanelService:
 
 
 def _written(stored: StoredPanel) -> dict:
-    return panel_answer(stored, level=stored.level, title=stored.description["title"])
+    return panel_answer(stored, level=stored.level, tab=stored.tab, title=stored.description["title"])

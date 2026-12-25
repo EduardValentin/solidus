@@ -5,16 +5,16 @@ from solidus.collection.usecases.collect_company import collect_company
 from solidus.collection.usecases.report_tables import table_data_of
 from solidus.figure_addresses.usecases.facade import store_figure_sources
 from solidus.panels.usecases.facade import PanelService, seed_standard_panels
-from solidus.panels.usecases.panel_rules import with_default_level
+from solidus.panels.usecases.panel_rules import with_defaults
 from solidus.panels.usecases.standard_panels import STANDARD_PANELS
 from solidus.panels.usecases.validation import described_template_panel
 
 TILES = ["tile_revenue", "tile_operating_margin", "tile_roic", "tile_fcf"]
 KEYS = [
-    *TILES, "revenue_and_margins", "returns", "growth", "free_cash_flow", "cash_spent", "debt",
-    "revenue_by_segment", "revenue_by_region", "revenue_by_product", "revenue_by_channel", "per_share",
-    "income_statement", "balance_sheet", "cash_flow", "returns_table", "compound_growth", "cash_spent_table",
-    "quarterly_results", "latest_quarter", "income_statement_as_presented", "balance_sheet_as_presented",
+    *TILES, "revenue_and_margins", "latest_quarter", "growth", "returns", "per_share", "returns_table",
+    "compound_growth", "debt", "free_cash_flow", "cash_spent", "cash_spent_table", "revenue_by_segment",
+    "revenue_by_product", "revenue_by_channel", "revenue_by_region", "income_statement", "balance_sheet",
+    "cash_flow", "quarterly_results", "income_statement_as_presented", "balance_sheet_as_presented",
     "cash_flow_as_presented", "peer_growth", "peer_margins", "peer_returns", "insider_transactions",
 ]
 FIRST_SIX = ["tile_revenue", "revenue_and_margins", "returns", "cash_spent", "per_share", "income_statement"]
@@ -41,7 +41,7 @@ def test_the_seed_adds_the_new_panels_to_a_template_that_has_the_first_six():
     template = store.default_template().id
     for payload in STANDARD_PANELS:
         if payload["key"] in FIRST_SIX:
-            panel = with_default_level(described_template_panel(payload))
+            panel = with_defaults(described_template_panel(payload))
             store.save_template_panel(template, panel, KEYS.index(panel.key) + 1)
             store.mark_seeded(panel.key)
     before = standard(store)

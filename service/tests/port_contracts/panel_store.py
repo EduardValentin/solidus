@@ -15,9 +15,9 @@ ALFA = "ALFA"
 BRAV = "BRAV"
 
 
-def panel(key="sales", title="Sales", level="trend"):
+def panel(key="sales", title="Sales", level="trend", tab="overview"):
     series = SeriesSpec("revenue", figure=FigureName("line_item", "revenue"), transform="yoy_growth")
-    return PanelDescription(key, "line", title, level, (series,))
+    return PanelDescription(key, "line", title, level, (series,), tab=tab)
 
 
 def test_the_standard_template_is_the_default(store):
@@ -94,7 +94,7 @@ def test_a_panel_belongs_to_a_template_or_a_company(store):
 
     for template_id, company in ((None, None), (template.id, ALFA)):
         with pytest.raises(ValueError):
-            store.put(StoredPanel(900, template_id, company, "sales", 1, "trend", {"type": "line", "title": "Sales"}))
+            store.put(StoredPanel(900, template_id, company, "sales", 1, "trend", "overview", {"type": "line", "title": "Sales"}))
 
     assert store.panels_of_company(ALFA) == []
 
@@ -257,3 +257,36 @@ def test_a_seeded_key_is_remembered(store):
     store.mark_seeded("returns")
 
     assert store.seeded_keys() == {"returns"}
+
+
+def test_a_panel_keeps_its_tab_until_told_another(store):
+    own = store.save_company_panel(ALFA, panel(tab="peers"))
+    shared = store.save_template_panel(store.default_template().id, panel(tab="insiders"), 1)
+
+    again = store.save_company_panel(ALFA, panel(level=None, tab=None))
+    replaced = store.replace_panel(own.id, panel(level=None, tab=None))
+    shared_again = store.save_template_panel(store.default_template().id, panel(level=None, tab=None), 1)
+
+    assert own.tab == again.tab == replaced.tab == "peers"
+    assert shared_again == shared
+    assert store.replace_panel(own.id, panel(tab="cash-debt")).tab == "cash-debt"
+
+
+def test_a_company_panels_tab_is_set_alone(store):
+    own = store.save_company_panel(ALFA, panel())
+    shared = store.save_template_panel(store.default_template().id, panel(), 1)
+
+    store.set_tab(own.id, "statements")
+
+    assert store.panel(own.id) == replace(own, tab="statements")
+    with pytest.raises(PanelNotFound, match=f"no company panel {shared.id}"):
+        store.set_tab(shared.id, "statements")
+
+
+def test_an_override_keeps_its_tab(store):
+    saved = store.save_template_panel(store.default_template().id, panel(), 1)
+    moved = PanelOverride(ALFA, saved.id, tab="peers")
+
+    store.save_override(moved)
+
+    assert store.overrides(ALFA) == [moved]

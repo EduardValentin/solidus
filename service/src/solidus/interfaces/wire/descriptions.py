@@ -401,8 +401,8 @@ EXPLANATION_LIMIT = "How many entries to return, from 1 to 200."
 EXPLANATION_OFFSET = "How many entries to skip."
 COMPANY_LAYOUT = (
     "Shows a company's page: its layout template and every panel on it, in place.\n"
-    "Use it to find panel ids or see what a page holds. Returns template, grid, panels in order with "
-    "their level and sizes (broken ones say why), hidden panels, every panel's default order and level, and how "
+    "Use it to find panel ids or see what a page holds. Returns template, grid, the tabs in order, panels in order "
+    "with their tab, level and sizes (broken ones say why), hidden panels, every panel's default order, level and tab, and how "
     "many more follow.")
 PANEL_DATA = (
     "Computes one panel's data for a company from stored figures.\n"
@@ -422,18 +422,21 @@ REMOVE_PANEL = (
     "Use it to take a panel off a page; a template panel goes for every company following it. Returns the id and "
     "removed true, also when it was already gone.")
 ARRANGE_LAYOUT = (
-    "Stores how one company's page is arranged: the order of its panels, their levels of detail, their titles and "
-    "which are hidden.\n"
+    "Stores how one company's page is arranged: the order of its panels, their tabs, their levels of detail, their "
+    "titles and which are hidden.\n"
     "What is not named stays as it is. A reset applies before the rest. Changes no template. Returns the layout, or "
     "every reason for refusing.")
 ARRANGEMENT = (
     "The panels to change, each with panel_id (from company_layout) and any of level (glance, trend or all_data), "
-    "title and hidden (true or false). A null level or title returns to the default.")
+    "tab (overview, growth-returns, cash-debt, sales-mix, statements, peers or insiders), title and hidden (true or "
+    "false). A null level, tab or title returns to the default. A panel that changes tab stands last unless the "
+    "order names it.")
 PANEL_ORDER = "Panel ids from first to last. Panels shown on the page and left out follow in their present order."
-LAYOUT_RESET = "True returns every panel to its default place and level. Titles and hidden panels stay."
+LAYOUT_RESET = "True returns every panel to its default place, level and tab. Titles and hidden panels stay."
 PANEL = (
     "The panel: key, type (line, bar, bar_line, table, figure, assumption_actual or built_table), title, optional "
-    "level (glance, trend or all_data), and series, each with a key and a figure (source, name) or a formula with "
+    "level (glance, trend or all_data), optional tab (overview, growth-returns, cash-debt, sales-mix, statements, "
+    "peers or insiders; a new panel without one goes to overview), and series, each with a key and a figure (source, name) or a formula with "
     "inputs, label and unit. A built_table takes table and argument instead of series."
 )
 PANEL_ID = "The panel's id, as company_layout gives it."

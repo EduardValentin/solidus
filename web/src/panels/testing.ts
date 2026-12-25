@@ -9,6 +9,7 @@ export function panel(changes: Partial<Panel> = {}): Panel {
     type: 'line',
     title: 'Revenue',
     level: 'trend',
+    tab: 'overview',
     sizes,
     series: [],
     stacked: false,
