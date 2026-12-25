@@ -22,7 +22,7 @@ AGENTS = REPO / ".claude" / "agents"
 SERVICE_AGENTS = REPO / "service" / "agents"
 SERVICE_AGENT_NAMES = {"data-collector", "kpi-reader", "company-assistant",
                        "business-analyst", "competitor-analyst", "management-analyst", "call-analyst",
-                       "call-trend-analyst"}
+                       "call-trend-analyst", "judgment-analyst"}
 ASSISTANT_WRITING_TOOLS = frozenset({"start_run"})
 TOOL_LIMIT = 12
 MAY_LIST_MORE_THAN_TWELVE_TOOLS = frozenset({"company-assistant"})
@@ -40,7 +40,7 @@ RESEARCH_AGENTS = {"data-collector", "business-analyst", "management-analyst", "
                    "call-analyst", "call-trend-analyst", "prose-reviewer", "fact-checker"}
 VERDICT_AGENTS = {"projection-analyst", "verdict-analyst", "prose-reviewer", "fact-checker"}
 AGENT_NAMES = RESEARCH_AGENTS | VERDICT_AGENTS
-CLAUDE_CODE_AGENTS = AGENT_NAMES - SERVICE_AGENT_NAMES
+CLAUDE_CODE_AGENTS = {"projection-analyst", "verdict-analyst", "prose-reviewer", "fact-checker"}
 NEW_AGENTS = VERDICT_AGENTS - RESEARCH_AGENTS
 VERDICT_PRINCIPLES = (
     "We focus on fundamentals, not on short-term events.",
@@ -211,10 +211,10 @@ def test_every_skill_agent_and_reference_file_is_at_most_600_words():
     assert not too_long, f"files over {WORD_LIMIT} words: {too_long}"
 
 
-def test_the_five_claude_code_agents_exist_and_are_named_after_their_files():
+def test_the_four_claude_code_agents_exist_and_are_named_after_their_files():
     present = {path.stem for path in agent_files()}
     problems = [f".claude/agents/{name}.md is missing" for name in sorted(CLAUDE_CODE_AGENTS - present)]
-    problems += [f"{relative(path)} is not one of the five agents" for path in agent_files()
+    problems += [f"{relative(path)} is not one of the four agents" for path in agent_files()
                  if path.stem not in CLAUDE_CODE_AGENTS]
     for path in agent_files():
         fields = front_matter(path)
