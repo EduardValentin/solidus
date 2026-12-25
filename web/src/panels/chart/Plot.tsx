@@ -17,6 +17,7 @@ import { axisTick } from '../../ui/format.ts'
 import { barSpacing } from './barBoxes.ts'
 import { chartRows, type Drawn, type Side } from './drawn.ts'
 import { Hatches, hatched } from './Hatches.tsx'
+import { PeriodGuide } from './InspectedPeriod.tsx'
 import { dashOf } from './marks.ts'
 import { MarkLabels } from './MarkLabels.tsx'
 import { labelStep } from './placeLabels.ts'
@@ -63,6 +64,7 @@ export function PlotContents({ periods, drawn, stacked = false }: Props) {
     <>
       <Hatches id={id} drawn={drawn} />
       <CartesianGrid yAxisId="left" vertical={false} strokeDasharray="3 4" stroke="var(--color-grid)" />
+      <PeriodGuide periods={periods.length} />
       <XAxis
         dataKey="period"
         scale="band"

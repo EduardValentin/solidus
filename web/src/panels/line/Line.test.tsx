@@ -18,7 +18,7 @@ describe('Line', () => {
     expect(marks(container, 'point')).toHaveLength(10)
     expect(markLabels(container)).toEqual(expect.arrayContaining(['24.0%', '37.0%']))
     expect(screen.getByText('ROIC (%)')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: /Returns, FY2022 to FY2026.*All data/ })).toBeInTheDocument()
+    expect(screen.getByRole('slider', { name: 'Chart of Returns, FY2022 – FY2026' })).toBeInTheDocument()
     expect(screen.queryByRole('table')).toBeNull()
   })
 
