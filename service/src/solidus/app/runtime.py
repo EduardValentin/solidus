@@ -28,7 +28,7 @@ from solidus.storage.postgres.facade import (
 from solidus.collection.usecases.facade import ContextOperations, load_company, ServiceContext, table_data_of
 from solidus.collection.ports.facade import CollectionOperations, Storage, Store, StoreReader
 from solidus.companies.ports.facade import CompanyOperations
-from solidus.companies.usecases.facade import CompanyPorts, CompanyService
+from solidus.companies.usecases.facade import company_gaps, CompanyPorts, CompanyService
 from solidus.explanations.ports.facade import ExplanationOperations
 from solidus.explanations.usecases.facade import ExplanationService
 from solidus.figure_addresses.ports.facade import FigureOperations, FigureSource
@@ -48,7 +48,7 @@ from solidus.research_items.usecases.facade import (
     SavedDocumentService,
 )
 from solidus.run_plans.engine.facade import EnginePorts, RunEngine, RunPlan
-from solidus.run_plans.plans.facade import SingleAgentPlan
+from solidus.run_plans.plans.facade import CloseGapsPlan, SingleAgentPlan
 from solidus.runs.ports.facade import RunOperations, RunScopeOperations
 from solidus.runs.usecases.facade import RunPorts, RunScope, RunService
 
@@ -107,15 +107,26 @@ def build_operations() -> ServiceOperations:
 
 
 def build_run_service(storage: Storage) -> RunService:
-    plans = build_run_plans(build_definitions())
+    plans = build_run_plans(build_definitions(), storage)
     return RunService(RunPorts(build_run_store(), storage, build_job_queue(), tuple(plans.values()),
                                config.run_budget_usd(), config.agent_auth()))
 
 
-def build_run_plans(definitions: DefinitionFiles) -> dict[str, RunPlan]:
+def build_run_plans(definitions: DefinitionFiles, storage: Storage) -> dict[str, RunPlan]:
     """Every kind of run by its name. The service starts these kinds and the worker's engine works them."""
-    plans = (SingleAgentPlan(definitions),)
+    plans = (SingleAgentPlan(definitions), CloseGapsPlan(partial(gaps_of, storage), partial(loaded_peers_of, storage)))
     return {plan.kind: plan for plan in plans}
+
+
+def gaps_of(storage: Storage, ticker: str) -> dict:
+    with closing(storage.open_read_only()) as reader:
+        return company_gaps(reader, ticker)
+
+
+def loaded_peers_of(storage: Storage, company: str) -> list[str]:
+    # A peer that is not loaded yet has nothing to close, though every breakdown of it reads as missing
+    with closing(storage.open_read_only()) as reader:
+        return [peer for peer in reader.peers(company) if reader.known_company(peer).loaded_at is not None]
 
 
 def build_run_store() -> PostgresRunStore:
@@ -126,13 +137,14 @@ def build_definitions() -> DefinitionFiles:
     return DefinitionFiles(config.agents_dir(), tool_names())
 
 
-def build_run_engine() -> RunEngine:
+def build_run_engine(storage: Storage) -> RunEngine:
     state = config.agent_state_dir()
     settings = RunnerSettings(config.agent_models(), tool_names(), config.tools_url(), config.run_id_header(), state)
     runner = ClaudeAgentRunner(ClaudeCodeRuntime(state), settings)
     definitions = build_definitions()
+    plans = build_run_plans(definitions, storage)
     ports = EnginePorts(build_run_store(), runner, definitions, config.parallel_steps())
-    return RunEngine(ports, build_run_plans(definitions))
+    return RunEngine(ports, plans)
 
 
 def figure_sources(projections: ProjectionStore, reader: StoreReader) -> tuple[FigureSource, ...]:
@@ -170,7 +182,7 @@ def build_worker_lanes() -> list[JobRunner]:
     context = build_context()
     queue = build_job_queue()
     load = partial(load_company, context)
-    engine = build_run_engine()
+    engine = build_run_engine(context.storage)
     # Two lanes, so that a step of a run can queue a load and wait for it. Only the first lane recovers
     return [
         JobRunner(queue, COLLECTION_KINDS, {kind: load for kind in COLLECTION_KINDS}, engine.fail_interrupted),
