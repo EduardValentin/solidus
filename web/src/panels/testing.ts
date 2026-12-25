@@ -39,6 +39,12 @@ export function series(values: (number | null)[], changes: Partial<PanelSeries> 
   }
 }
 
+/** The same series with "not reported" at the given places. */
+export function absent(from: PanelSeries, places: number[]): PanelSeries {
+  const notReported = { value: null, status: 'not_reported', text: 'not reported' }
+  return { ...from, points: from.points.map((point, index) => (places.includes(index) ? notReported : point)) }
+}
+
 export function years(count: number): PanelData['periods'] {
   return Array.from({ length: count }, (_, index) => {
     const year = 2027 - count + index

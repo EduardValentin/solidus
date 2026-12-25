@@ -60,7 +60,7 @@ export function PanelBody({ panel, level, data, error, onRetry }: BodyProps) {
   return (
     <>
       {data.headline && <Headline title={panel.title} headline={data.headline} />}
-      {Drawing ? createElement(Drawing, { data, level }) : <UnknownType type={panel.type} />}
+      {Drawing ? createElement(Drawing, { data, level, stacked: panel.stacked }) : <UnknownType type={panel.type} />}
     </>
   )
 }

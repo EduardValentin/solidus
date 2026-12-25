@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { age, axisTick, changeWords, growthWords, shortFigure } from './format.ts'
+import { age, axisTick, changeWords, growthWords, markScale, shortFigure, signedPercent } from './format.ts'
 
 describe('format', () => {
   it('shortens a figure by its unit', () => {
@@ -36,6 +36,35 @@ describe('format', () => {
     expect(axisTick(42.6, 'percent')).toBe('43%')
     expect(axisTick(1.5, 'USD per share')).toBe('$1.50')
     expect(axisTick(2.5, 'ratio')).toBe('2.5')
+    expect(axisTick(1_250_000_000, 'USD')).toBe('1.25B')
+  })
+
+  it('writes the labels of one axis on one scale, named once', () => {
+    const revenue = markScale([46_398_000_000, 840_000_000, null], 'USD')
+    expect(revenue.unit).toBe('$B')
+    expect(revenue.label(46_398_000_000)).toBe('46.4')
+    expect(revenue.label(840_000_000)).toBe('0.8')
+    expect(revenue.label(-1_200_000_000)).toBe('−1.2')
+    expect(revenue.label(4_000_000)).toBe('0.004')
+    expect(revenue.label(0)).toBe('0.0')
+
+    const written = (value: number, unit: string) => {
+      const scale = markScale([value], unit)
+      return [scale.label(value), scale.unit]
+    }
+    expect(written(684_000_000, 'USD')).toEqual(['684.0', '$M'])
+    expect(written(1_480_000_000, 'shares')).toEqual(['1.5', 'B'])
+    expect(written(1_024, 'count')).toEqual(['1,024', ''])
+    expect(written(12_400, 'count')).toEqual(['12.4', 'K'])
+    expect(written(42.86, 'percent')).toEqual(['42.9%', '%'])
+    expect(written(2.1, 'USD per share')).toEqual(['2.10', '$'])
+    expect(written(1.234, 'ratio')).toEqual(['1.23', 'ratio'])
+  })
+
+  it('signs a percentage', () => {
+    expect(signedPercent(4.9)).toBe('+4.9%')
+    expect(signedPercent(-6.61)).toBe('−6.6%')
+    expect(signedPercent(0.01)).toBe('0.0%')
   })
 
   it('words the change of a headline', () => {
