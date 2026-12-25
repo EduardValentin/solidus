@@ -13,8 +13,10 @@ PYTEST = uv run --project service pytest
 WORKERS ?= 6
 HEALTH_SECONDS ?= 60
 LOG_LINES ?= 100
+# The pnpm that web/package.json pins, so none has to be installed first.
+PNPM = npx --yes $(shell sed -n 's/.*"packageManager": "\(pnpm@[^"]*\)".*/\1/p' web/package.json)
 
-.PHONY: help setup status build up down logs load sql test postgres-up test-postgres test-live arch arch-check check
+.PHONY: help setup status build up down logs load sql test postgres-up test-postgres test-live arch arch-check check web-install web-dev web-build web-check
 
 help: ## List the commands
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -77,4 +79,20 @@ arch-check: ## Validate the architecture model and check the changes since BASE
 	$(ARCH) model validate
 	$(ARCH) check --base $(BASE)
 
-check: test test-postgres ## Run what CI runs
+web-install: ## Install the frontend's packages
+	$(PNPM) --dir web install --frozen-lockfile
+
+web-dev: ## Serve the frontend with reload, its api being this checkout's stack
+	API_URL=$(API_URL) $(PNPM) --dir web dev
+
+web-build: ## Build the frontend into web/dist
+	$(PNPM) --dir web build
+
+web-check: ## Lint, type-check and test the frontend, check its API types, build it
+	$(PNPM) --dir web lint
+	$(PNPM) --dir web typecheck
+	$(PNPM) --dir web test
+	$(PNPM) --dir web check-api-types
+	$(PNPM) --dir web build
+
+check: test test-postgres web-check ## Run what CI runs

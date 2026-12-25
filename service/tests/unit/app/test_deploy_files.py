@@ -284,7 +284,7 @@ def test_the_deploy_job_runs_only_for_the_two_branches():
     ) in jobs()["deploy_test"]
 
 
-CHECKS = ("unit-tests", "postgres-tests", "image")
+CHECKS = ("unit-tests", "postgres-tests", "frontend-tests", "image")
 
 
 @pytest.mark.parametrize("job", ["all_checks", "deploy_test"])
@@ -323,7 +323,7 @@ def test_the_gate_fails_when_one_check_did_not_succeed(job, result):
 
 
 def test_there_is_no_production_job():
-    assert sorted(jobs()) == ["all_checks", "deploy_test", "image", "postgres-tests", "unit-tests"]
+    assert sorted(jobs()) == ["all_checks", "deploy_test", "frontend-tests", "image", "postgres-tests", "unit-tests"]
     assert "prod" not in text_of(WORKFLOW).lower()
 
 
