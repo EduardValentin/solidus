@@ -2,6 +2,7 @@ import re
 
 from solidus.explanations.ports.facade import ENTRY_KINDS
 from solidus.explanations.usecases.facade import entries
+from solidus.kernel.facade import REGISTRY
 
 WORD_LIMIT = 60
 NUMBER = re.compile(r"[0-9%]")
@@ -51,3 +52,7 @@ def test_no_entry_states_a_number_or_a_verdict_word():
 
 def test_every_stored_entry_says_why_it_matters():
     assert [name for name, found in _stored() if not found.why_it_matters] == []
+
+
+def test_every_line_item_has_an_entry_and_no_other_name_has():
+    assert set(entries("line_item")) == set(REGISTRY)
