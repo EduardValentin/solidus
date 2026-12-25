@@ -1,11 +1,6 @@
 import type { CaseName } from '../../api/projections.ts'
 import { Radio } from '../../ui/Radio.tsx'
-
-const CASES: { value: CaseName; label: string }[] = [
-  { value: 'bull', label: 'Bull' },
-  { value: 'base', label: 'Base' },
-  { value: 'bear', label: 'Bear' },
-]
+import { CASES } from './cases.ts'
 
 export function CaseSwitch({ value, onChange }: { value: CaseName; onChange: (shown: CaseName) => void }) {
   return (

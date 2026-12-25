@@ -1,12 +1,7 @@
-import type { CaseName, Projection, ProjectionCase } from '../../api/projections.ts'
+import type { Projection, ProjectionCase } from '../../api/projections.ts'
 import { boxStyle } from '../../ui/boxStyle.ts'
 import { formatFigure, signedPercent } from '../../ui/format.ts'
-
-const CASES: { name: CaseName; label: string }[] = [
-  { name: 'bull', label: 'Bull' },
-  { name: 'base', label: 'Base' },
-  { name: 'bear', label: 'Bear' },
-]
+import { CASES } from './cases.ts'
 
 const RETURN =
   'm-0 mt-4 text-size-feature leading-title font-heading tracking-[-0.035em] max-tablet:text-size-small-figure max-[370px]:text-size-brand'
@@ -20,8 +15,8 @@ export function CaseSummary({ projection }: { projection: Projection }) {
       <h2 className="mt-0">Annual return</h2>
       <p className="text-size-note text-muted">Share price and figures of FY{last}; revenue in US dollars, millions.</p>
       <dl className="m-0 mt-12 grid grid-cols-3 gap-12 max-tablet:gap-6">
-        {CASES.map(({ name, label }) => (
-          <Column key={name} label={label} found={projection.cases.find((each) => each.case === name)} last={last} />
+        {CASES.map(({ value, label }) => (
+          <Column key={value} label={label} found={projection.cases.find((each) => each.case === value)} last={last} />
         ))}
       </dl>
       {projection.warnings.length > 0 && (

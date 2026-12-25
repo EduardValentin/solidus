@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import { projection, tracked, tracking, valuedCase } from '../src/features/projection/testing.ts'
-import { answerFromTheMocks, tabTo } from './support.ts'
+import { answerFromTheMocks, sidewaysScroll, tabTo } from './support.ts'
 
 const edited = projection({
   cases: [valuedCase('bull'), { ...valuedCase('base'), yearly_return_pct: 6.2 }, valuedCase('bear')],
@@ -29,7 +29,21 @@ test('open a stored projection and change an assumption by keyboard', async ({ p
 
   await expect(summary).toContainText('+6.2%')
   await expect(cell).toBeFocused()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+  expect(await sidewaysScroll(page)).toBe(0)
+  await page.getByRole('button', { name: 'Growth, FY2031: 2.0%' }).click()
+  await expect(page.getByRole('textbox', { name: 'Growth, FY2031' })).toBeFocused()
+  expect(await sidewaysScroll(page)).toBe(0)
+  await page.keyboard.press('Escape')
+
+  const labels = (await page.getByRole('rowheader', { name: /^Growth/ }).first().boundingBox())!
+  for (const year of ['FY2030', 'FY2029', 'FY2028', 'FY2027']) {
+    await page.keyboard.press('Shift+Tab')
+    const focused = page.getByRole('button', { name: `Growth, ${year}` })
+    await expect(focused).toBeFocused()
+    expect((await focused.boundingBox())!.x, `${year} is clear of the labels`).toBeGreaterThanOrEqual(
+      labels.x + labels.width,
+    )
+  }
   expect(elsewhere, 'requests to another origin').toEqual([])
   expect(unmocked, 'api calls without a mock').toEqual([])
 })

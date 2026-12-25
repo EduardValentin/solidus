@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useCallback, useId, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent } from 'react'
 
 import { isRefusal, useSetProjectionValue, type CaseName } from '../../api/projections.ts'
 import { Button } from '../../ui/Button.tsx'
@@ -15,6 +15,12 @@ type Props = {
   /** The stored number, in the unit itself: the field holds it unscaled, so that an edit sends it exactly. */
   value: number
 }
+
+/** The room the label column takes, which stays in view over the other columns. */
+const CLEAR_OF_LABELS = 'scroll-ml-[calc(var(--size-scroll-inset)+var(--space-24))]'
+
+// A browser leaves a focused cell where it is when only the label column covers it.
+const uncover = (event: FocusEvent) => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 
 const NOT_A_NUMBER = 'Enter a number.'
 
@@ -47,8 +53,9 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
     return (
       <Button
         ref={focusButton}
-        className="justify-end"
+        className={`justify-end ${CLEAR_OF_LABELS}`}
         aria-label={`${name}: ${shownValue}`}
+        onFocus={uncover}
         onClick={() => setDraft(String(value))}
       >
         {shownValue}
@@ -92,12 +99,14 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
   const problem = unreadable ? NOT_A_NUMBER : save.error && failureWords(save.error)
 
   return (
-    <div ref={cell} className="ml-auto flex max-w-label-limit flex-col items-end gap-4 whitespace-normal">
+    // Positioned, so that the hidden label stays inside the scrolling table and does not widen the page.
+    <div ref={cell} className="relative ml-auto flex max-w-label-limit flex-col items-end gap-4 whitespace-normal">
       <form onSubmit={submit}>
         <TextField
           ref={focusField}
           label={name}
           hideLabel
+          className={CLEAR_OF_LABELS}
           inputMode="decimal"
           size={12}
           value={draft}
@@ -108,6 +117,7 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
             setDraft(event.target.value)
             clear()
           }}
+          onFocus={uncover}
           onKeyDown={cancel}
         />
       </form>

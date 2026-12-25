@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 
 import { useProjections, type CaseName, type ProjectionFilters, type ProjectionList } from '../../api/projections.ts'
 import { PageHeading } from '../../app/PageHeading.tsx'
+import { CASES } from '../../features/projection/cases.ts'
 import { ProjectionState } from '../../features/projection/ProjectionState.tsx'
 import { CELL, ROW_HEADING, ScrollRegion } from '../../panels/frame/tableParts.tsx'
 import { boxStyle } from '../../ui/boxStyle.ts'
@@ -17,12 +18,6 @@ import { StatusMarker, type TrackingStatusName } from '../../ui/StatusMarker.tsx
 import { TextField } from '../../ui/TextField.tsx'
 import { useDebounced } from '../../ui/useDebounced.ts'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
-
-const CASES: { value: CaseName; label: string }[] = [
-  { value: 'bull', label: 'Bull' },
-  { value: 'base', label: 'Base' },
-  { value: 'bear', label: 'Bear' },
-]
 
 const STATUSES: { value: TrackingStatusName; label: string }[] = [
   { value: 'ahead', label: 'Ahead' },

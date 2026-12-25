@@ -79,7 +79,7 @@ function RowLabel({ row }: { row: ProjectionRow }) {
       {row.formula !== null && (
         <>
           <div className={NOTE}>{row.formula}</div>
-          <ul className="m-0 flex list-none flex-wrap gap-x-9 p-0">
+          <ul className="m-0 flex list-none flex-wrap gap-9 p-0">
             {row.inputs.map((input) => (
               <li key={input.name}>
                 {/* The <base> tag would send a bare "#row" to the home page, so the link keeps the current address. */}
