@@ -112,6 +112,11 @@ def test_the_containers_together_leave_memory_for_the_other_apps():
     assert sum(int(memory) for memory, _ in limits) * 1024 * 1024 <= MEMORY_FOR_ALL_THREE
 
 
+def test_the_server_works_one_step_of_a_run_at_a_time():
+    shared = text_of(APPLICATION).split("\nservices:\n")[0]
+    assert '    RESEARCH_PARALLEL_STEPS: "1"\n' in shared
+
+
 def test_the_route_is_limited_to_the_owner_addresses():
     template = text_of(ROUTE_TEMPLATE)
     middleware = "investing-research-test-owner-only"
