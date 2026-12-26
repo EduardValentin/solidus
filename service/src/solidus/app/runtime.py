@@ -45,6 +45,7 @@ from solidus.companies.usecases.facade import (
     CompanyPorts,
     CompanyService,
     link_peers,
+    refresh_and_wait,
 )
 from solidus.explanations.ports.facade import ExplanationOperations
 from solidus.explanations.usecases.facade import ExplanationService, KpiMeanings
@@ -84,12 +85,14 @@ from solidus.research_items.usecases.facade import (
     withhold_sections,
 )
 from solidus.quarter_updates.ports.facade import QuarterUpdateOperations
-from solidus.quarter_updates.usecases.facade import QuarterPorts, QuarterUpdateService
+from solidus.quarter_updates.usecases.facade import QuarterPorts, QuarterUpdateService, Selectable, selectable
 from solidus.run_plans.engine.facade import EnginePorts, RunEngine
 from solidus.run_plans.plans.facade import (
     CloseGapsPlan,
     JudgmentPlan,
     ProposeProjectionPlan,
+    QuarterUpdatePlan,
+    QuarterWork,
     ReadKpisPlan,
     ResearchPlan,
     ResearchWork,
@@ -109,7 +112,6 @@ RESEARCH_PAGE = 100
 PANEL_PAGE = 100
 MOST_ACTIVE_RUNS = 100
 LATEST_QUARTERS = 8
-QUARTER_UPDATE_BUDGET_USD = 5.0
 
 
 def build_context() -> ServiceContext:
@@ -206,18 +208,30 @@ def build_operations() -> ServiceOperations:
         KpiService(ports.kpis),
         build_thread_service(PostgresThreadStore(PooledConnections(config.database_url())), context.storage, companies,
                              research, run_store, runs),
-        build_quarter_update_service(ports, research),
+        QuarterUpdateService(quarter_ports(ports.research, ports.companies, ports.kpis)),
     )
 
 
-def build_quarter_update_service(ports: DomainPorts, research: ResearchOperations) -> QuarterUpdateService:
-    return QuarterUpdateService(QuarterPorts(
-        research=partial(loaded_research, ports.research.storage, research),
-        depth=partial(company_depth, ports.companies),
-        latest_quarter=partial(latest_quarter, ports.research),
-        kpis_waiting=partial(waiting_kpi_labels, ports.kpis),
-        budget_usd=min(QUARTER_UPDATE_BUDGET_USD, config.run_budget_usd()),
-    ))
+def quarter_ports(research: ResearchPorts, companies: CompanyPorts, kpis: KpiPorts) -> QuarterPorts:
+    return QuarterPorts(
+        research=partial(loaded_research, research.storage, ResearchService(research)),
+        depth=partial(company_depth, companies),
+        latest_quarter=partial(latest_quarter, research),
+        kpis_waiting=partial(waiting_kpi_labels, kpis),
+        budget_usd=min(QuarterUpdatePlan.default_budget_usd, config.run_budget_usd()),
+    )
+
+
+def quarter_selection(ports: QuarterPorts, company: str) -> Selectable | None:
+    # start_run already gives the reason for a company that is invalid or not loaded
+    try:
+        company = ticker_symbol(company)
+    except InvalidTicker:
+        return None
+    research = ports.research(company)
+    if research is None:
+        return None
+    return selectable(research, ports.depth(company), ports.latest_quarter(company))
 
 
 def loaded_research(storage: Storage, research: ResearchOperations, company: str) -> dict | None:
@@ -327,6 +341,7 @@ def build_run_plans(
         JudgmentPlan(partial(judgment_target_refusals, research)),
         ProposeProjectionPlan(partial(proposal_problems, projections), partial(is_researched, companies),
                               partial(has_projection, projections)),
+        QuarterUpdatePlan(quarter_work(research, companies, kpis, panels)),
     )
     return {plan.kind: plan for plan in plans}
 
@@ -347,6 +362,19 @@ def research_work(research: ResearchPorts, companies: CompanyPorts, panels: Pane
         latest_quarters=partial(latest_quarters, research),
         panels=partial(shown_panels, panels),
         withhold=partial(withhold_named, research),
+    )
+
+
+def quarter_work(
+    research: ResearchPorts, companies: CompanyPorts, kpis: KpiPorts, panels: PanelOperations,
+) -> QuarterWork:
+    return QuarterWork(
+        selectable=partial(quarter_selection, quarter_ports(research, companies, kpis)),
+        refresh=partial(refresh_and_wait, companies, wait=time.sleep),
+        read_kpis_by_rule=partial(read_kpis_text, kpis),
+        kpis_waiting=partial(waiting_kpis, kpis),
+        withhold=partial(withhold_named, research),
+        panels=partial(shown_panels, panels),
     )
 
 

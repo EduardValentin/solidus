@@ -245,6 +245,20 @@ def test_a_projection_is_proposed_only_for_a_researched_company():
     assert proposing.refusals("NONE", {}) == ["NONE is not researched; run research first"]
 
 
+def test_a_quarter_update_is_refused_with_the_reason_of_its_preview():
+    storage = InMemoryStorage()
+    with closing(storage.open()) as store:
+        store.register_company(Company("ACME", "0000000002", "ACME", "1231"))
+    updating = run_plans(storage)["quarter_update"]
+
+    assert updating.default_budget_usd == 5.0
+    for company in ("ACME", "NONE", "not a ticker"):
+        assert updating.refusals(company, {}) == []
+    with closing(storage.open()) as store:
+        store.mark_loaded("ACME", datetime.now(UTC))
+    assert updating.refusals("ACME", {}) == ["ACME has no research yet; start a research run first"]
+
+
 def test_a_judgment_on_an_unknown_company_adds_no_reason_of_its_own():
     storage = InMemoryStorage()
     with closing(storage.open()) as store:
