@@ -13,9 +13,10 @@ type Props = {
 export function ShowMore({ more, pending, target, onMore, children }: Props) {
   const requested = useRef(false)
   useLayoutEffect(() => {
-    if (!more && requested.current && document.activeElement === document.body) target.current?.focus()
-    if (!pending) requested.current = false
-  }, [more, pending, target])
+    if (more || !requested.current) return
+    requested.current = false
+    if (document.activeElement === document.body) target.current?.focus()
+  }, [more, target])
   if (!more) return null
   return (
     <Button

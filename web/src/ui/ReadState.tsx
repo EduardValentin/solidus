@@ -14,7 +14,19 @@ export function ReadFailure({ what, error, onRetry, retained }: Failure) {
       <span>{error.message}</span>
     </>
   )
-  const retry = <Button onClick={() => onRetry()}>Try again</Button>
+  const retry = (
+    <Button
+      onClick={(event) => {
+        if (!retained) {
+          const content = event.currentTarget.closest<HTMLElement>('[tabindex="-1"]')
+          content?.focus({ preventScroll: true })
+        }
+        onRetry()
+      }}
+    >
+      Try again
+    </Button>
+  )
   return retained ? (
     <Notice tone="loss" action={retry}>
       {message}
@@ -31,20 +43,21 @@ type Read<T> = { data: T | undefined; error: Error | null; refetch: () => unknow
 export function ReadState<T>({
   read,
   what,
+  skeleton,
   children,
 }: {
   read: Read<T>
   what?: string
+  skeleton?: ReactNode
   children: (data: T) => ReactNode
 }) {
   const failure = read.error && (
     <ReadFailure error={read.error} what={what} onRetry={read.refetch} retained={read.data !== undefined} />
   )
-  if (read.data === undefined) return failure ?? <Skeleton label="Loading" />
   return (
-    <>
+    <div tabIndex={-1} className="min-w-0">
       {failure}
-      {children(read.data)}
-    </>
+      {read.data === undefined ? !failure && (skeleton ?? <Skeleton label="Loading" />) : children(read.data)}
+    </div>
   )
 }

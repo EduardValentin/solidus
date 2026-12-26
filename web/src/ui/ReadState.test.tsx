@@ -52,7 +52,24 @@ it.each([true, false])('recovers focus when the last page arrives unless focus m
   rerender(<List more pending />)
   await userEvent.click(screen.getByRole('button', { name: 'Show more' }))
   expect(onMore).toHaveBeenCalledOnce()
+  rerender(<List more />)
+  rerender(<List more pending />)
   if (moved) await userEvent.tab()
   rerender(<List more={false} />)
   expect(screen.getByText(moved ? 'Elsewhere' : 'Results')).toHaveFocus()
+})
+
+it('focuses the recovered content on retry, including after a custom skeleton', async () => {
+  const view = (error: Error | null, data?: string) => (
+    <ReadState read={{ error, data, refetch: vi.fn() }} skeleton={<p>Loading totals</p>}>
+      {(text) => <p>{text}</p>}
+    </ReadState>
+  )
+  const { rerender } = render(view(new Error('Offline')))
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  rerender(view(null))
+  expect(screen.getByText('Loading totals')).toBeVisible()
+  rerender(view(null, 'Totals'))
+  expect(document.activeElement).not.toBe(document.body)
+  expect(document.activeElement).toHaveTextContent('Totals')
 })
