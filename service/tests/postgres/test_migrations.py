@@ -50,7 +50,8 @@ def test_an_empty_database_gets_every_table(empty_database):
         "0001_initial.sql", "0002_jobs_and_known_companies.sql", "0003_no_breakdown_declarations.sql",
         "0004_panels.sql", "0005_research_items.sql", "0006_projection_trees.sql",
         "0007_runs.sql", "0008_kpis.sql", "0009_panel_order_and_level.sql",
-        "0010_run_steps.sql", "0011_thread_message.sql"]
+        "0010_run_steps.sql", "0011_thread_message.sql",
+        "0012_projection_reasoning.sql"]
     assert relations(empty_database, "BASE TABLE") == TABLES
     assert relations(empty_database, "VIEW") == VIEWS
     assert applied(empty_database) == migration_names()
@@ -59,7 +60,7 @@ def test_an_empty_database_gets_every_table(empty_database):
 def test_applying_twice_changes_nothing(empty_database):
     migrate(empty_database)
     assert migrate(empty_database) == [] and pending(empty_database) == []
-    assert empty_database.execute("SELECT count(*) FROM schema_migrations").fetchall() == [(11,)]
+    assert empty_database.execute("SELECT count(*) FROM schema_migrations").fetchall() == [(12,)]
 
 
 def test_two_migrations_started_together_apply_each_file_once(empty_database, database_url):
@@ -108,7 +109,7 @@ def test_the_migrate_mode_applies_what_is_pending_and_says_so(empty_database, da
         "applied 0003_no_breakdown_declarations.sql", "applied 0004_panels.sql",
         "applied 0005_research_items.sql", "applied 0006_projection_trees.sql", "applied 0007_runs.sql",
         "applied 0008_kpis.sql", "applied 0009_panel_order_and_level.sql",
-        "applied 0010_run_steps.sql", "applied 0011_thread_message.sql"]
+        "applied 0010_run_steps.sql", "applied 0011_thread_message.sql", "applied 0012_projection_reasoning.sql"]
     seeded = standard_panels(empty_database)
     assert {key for _, key in seeded} == STANDARD_KEYS
     assert main(["migrate"]) == 0
@@ -131,7 +132,8 @@ def test_the_second_migration_applies_to_a_database_at_the_first(empty_database)
     assert migrate(empty_database) == [
         "0002_jobs_and_known_companies.sql", "0003_no_breakdown_declarations.sql", "0004_panels.sql",
         "0005_research_items.sql", "0006_projection_trees.sql", "0007_runs.sql",
-        "0008_kpis.sql", "0009_panel_order_and_level.sql", "0010_run_steps.sql", "0011_thread_message.sql"]
+        "0008_kpis.sql", "0009_panel_order_and_level.sql", "0010_run_steps.sql", "0011_thread_message.sql",
+        "0012_projection_reasoning.sql"]
     assert empty_database.execute("SELECT ticker, sic FROM company").fetchall() == [("NKE", None)]
     assert migrate(empty_database) == []
 
@@ -159,7 +161,8 @@ def test_stored_panels_get_a_place_and_a_level(empty_database):
             "VALUES (%s, %s, %s, %s, %s, %s, %s, 6, 4, '{}')", (template_id, company, key, panel_type, key, x, y))
     ids = dict(empty_database.execute("SELECT key, id FROM panel").fetchall())
 
-    assert migrate(empty_database) == ["0009_panel_order_and_level.sql", "0010_run_steps.sql", "0011_thread_message.sql"]
+    assert migrate(empty_database) == ["0009_panel_order_and_level.sql", "0010_run_steps.sql", "0011_thread_message.sql",
+        "0012_projection_reasoning.sql"]
 
     found = empty_database.execute("SELECT key, place, level FROM panel ORDER BY company NULLS FIRST, place").fetchall()
     assert found == [

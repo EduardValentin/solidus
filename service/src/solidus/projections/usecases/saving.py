@@ -63,7 +63,7 @@ def with_case_values(held: StoredProjection, case: str, given: ValuesByYear, com
     return _recalculated(held, tree, {case: given}, company, tracked_series(figures, tree.nodes), at)
 
 
-def _assumptions(tree: ProjectionTree) -> list[str]:
+def assumptions_of(tree: ProjectionTree) -> list[str]:
     return list(dict.fromkeys(node.name for node in tree.nodes if node.formula is None))
 
 
@@ -80,7 +80,7 @@ def _lost_years_problems(held: StoredProjection | None, tree: ProjectionTree,
 
 
 def _reasons_values_no_longer_fit(before: ProjectionTree, after: ProjectionTree) -> list[str]:
-    old, new = _assumptions(before), _assumptions(after)
+    old, new = assumptions_of(before), assumptions_of(after)
     reasons = []
     if before.base_fiscal_year != after.base_fiscal_year:
         reasons.append(f"the base year changes from FY{before.base_fiscal_year} to FY{after.base_fiscal_year}")
@@ -89,7 +89,7 @@ def _reasons_values_no_longer_fit(before: ProjectionTree, after: ProjectionTree)
 
 
 def _is_complete(tree: ProjectionTree, given: ValuesByYear) -> bool:
-    return all(_has_every_year(tree, given.get(name, {})) for name in _assumptions(tree))
+    return all(_has_every_year(tree, given.get(name, {})) for name in assumptions_of(tree))
 
 
 def _has_every_year(tree: ProjectionTree, by_year: Mapping[int, float]) -> bool:
@@ -117,11 +117,21 @@ def _recalculated(held: StoredProjection | None, tree: ProjectionTree, given: Ma
         price_as_of=company.price.as_of,
         changed_at=at,
         settled_at=None if held is None else held.settled_at,
+        lens=None if held is None else held.lens,
+        rationale=None if held is None else held.rationale,
+        basis=_kept_basis(held, tree),
     )
 
 
+def _kept_basis(held: StoredProjection | None, tree: ProjectionTree) -> dict[str, str]:
+    if held is None:
+        return {}
+    assumptions = assumptions_of(tree)
+    return {name: text for name, text in held.basis.items() if name in assumptions}
+
+
 def _merged(held: StoredProjection | None, tree: ProjectionTree, case: str, given: ValuesByYear) -> CaseValues:
-    assumptions = _assumptions(tree)
+    assumptions = assumptions_of(tree)
     merged = {name: by_year for name, by_year in _held_by_year(held, case).items() if name in assumptions}
     for name, by_year in given.items():
         merged[name] = {**merged.get(name, {}), **by_year}
