@@ -2,12 +2,15 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from solidus.run_plans.plans.defaults import PlanDefaults
+from solidus.run_plans.plans.judgment import judge_step
 from solidus.run_plans.plans.read_kpis import BY_RULE, ReadKpisPlan, WaitingKpi
-from solidus.run_plans.plans.section_reviews import Withhold
-from solidus.run_plans.ports.facade import ServiceStep, Step, StepResult
+from solidus.run_plans.plans.research import CALL_TRENDS, call_subject, JUDGED_AFTER_THE_TRENDS, subject_steps
+from solidus.run_plans.plans.section_reviews import passed_keys, settled, Subject, withheld_keys, Withhold
+from solidus.run_plans.ports.facade import AgentStep, ServiceStep, Step, StepResult
 
 REFRESH = "refresh"
-CALL_TRENDS_KEY = "call_trends"
+(CALL_TRENDS_KEY,) = CALL_TRENDS.keys
+GUIDANCE = f"statement:{JUDGED_AFTER_THE_TRENDS}"
 SECTION_LINE, JUDGMENT_LINE = "section ", "judgment "
 NOT_LISTS = "request.sections and request.judgments must be lists of text"
 KPIS_NOT_A_CHOICE = "request.kpis must be true or false"
@@ -60,10 +63,28 @@ class QuarterUpdatePlan(PlanDefaults):
     def steps(self, request: Mapping[str, object], done: Mapping[str, StepResult]) -> list[Step]:
         if REFRESH not in done:
             return [ServiceStep(REFRESH, lambda: self._refresh(request))]
-        return self._kpi_steps(request, done)
+        return [
+            *self._kpi_steps(request, done),
+            *self._section_steps(request["company"], done),
+            *_judge_steps(request["company"], done),
+        ]
 
     def result(self, request: Mapping[str, object], done: Mapping[str, StepResult]) -> str:
-        return self._read_kpis.result(request, done)
+        company = request["company"]
+        subjects = _subjects(done)
+        passed = [key for subject in subjects for key in passed_keys(company, subject, done)]
+        withheld = [key for subject in subjects for key in withheld_keys(subject, done)]
+        found = self._work.selectable(company)
+        renewed = [target for target in _selected(done, JUDGMENT_LINE)
+                   if _renew_step(company, target).key in done and target not in found.judgments]
+        left = [*_writable(found), *found.judgments]
+        return "\n".join([
+            self._read_kpis.result(request, done),
+            f"sections passed: {', '.join(passed) or 'none'}",
+            f"sections withheld: {', '.join(withheld) or 'none'}",
+            f"judgments renewed: {len(renewed)}",
+            f"still needing renewal: {', '.join(left)}" if left else "nothing needs renewal",
+        ])
 
     def _refresh(self, request: Mapping[str, object]) -> str:
         company = request["company"]
@@ -84,6 +105,32 @@ class QuarterUpdatePlan(PlanDefaults):
         if BY_RULE in done and request.get("kpis") is False:
             return []
         return self._read_kpis.steps(request, done)
+
+    def _section_steps(self, company: str, done: Mapping[str, StepResult]) -> list[Step]:
+        subjects = _subjects(done)
+        calls = [subject for subject in subjects if subject != CALL_TRENDS]
+        ready = subjects if all(settled(company, call, done) for call in calls) else calls
+        return subject_steps(company, ready, done, self._work.withhold, self._work.panels(company))
+
+
+def _selected(done: Mapping[str, StepResult], line_start: str) -> list[str]:
+    lines = done[REFRESH].text.split("\n") if REFRESH in done else []
+    return [line.removeprefix(line_start) for line in lines if line.startswith(line_start)]
+
+
+def _subjects(done: Mapping[str, StepResult]) -> list[Subject]:
+    return [CALL_TRENDS if key == CALL_TRENDS_KEY else call_subject(key) for key in _selected(done, SECTION_LINE)]
+
+
+def _judge_steps(company: str, done: Mapping[str, StepResult]) -> list[Step]:
+    trends_settled = CALL_TRENDS not in _subjects(done) or settled(company, CALL_TRENDS, done)
+    steps = [_renew_step(company, target) for target in _selected(done, JUDGMENT_LINE)
+             if target != GUIDANCE or trends_settled]
+    return [step for step in steps if step.key not in done]
+
+
+def _renew_step(company: str, target: str) -> AgentStep:
+    return judge_step(company, target, "renew")
 
 
 def _is_choice(value: object) -> bool:

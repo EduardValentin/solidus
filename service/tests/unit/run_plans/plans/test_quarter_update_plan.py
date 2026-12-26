@@ -1,7 +1,9 @@
+import ast
 from collections.abc import Sequence
 from contextlib import closing
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
@@ -15,6 +17,7 @@ from fakes import (
 from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import Company, KpiDefinition, WrittenPeriod
 from solidus.run_plans.engine.facade import EnginePorts, RunEngine
+from solidus.run_plans.plans import quarter_update
 from solidus.run_plans.plans.facade import QuarterUpdatePlan, QuarterWork
 from solidus.run_plans.ports.facade import StepResult
 from solidus.runs.ports.facade import AgentDefinition, AgentResult, RunRefused
@@ -30,6 +33,7 @@ CALL = "calls/FY2026Q1"
 GUIDANCE = "statement:guidance_against_results"
 INSIDERS = "statement:insider_transactions"
 WITH_A_COMMA = "line:breakdown:regions/Asia Pacific, Latin America"
+CLEAN = StepResult("", (), None)
 NOT_LISTS = "request.sections and request.judgments must be lists of text"
 
 
@@ -155,6 +159,18 @@ def refreshed(*selected: str) -> dict[str, StepResult]:
     return {"refresh": StepResult("\n".join(["collected through 2025-08-31", *selected]), (), None)}
 
 
+def passed(subject: str) -> dict[str, StepResult]:
+    return {f"write.{subject}": CLEAN, **{f"review.{subject}.0.{reviewer}": CLEAN for reviewer in REVIEWERS}}
+
+
+def reported(subject: str, finding: str) -> dict[str, StepResult]:
+    done = {f"write.{subject}": CLEAN, f"fix.{subject}.1": CLEAN, f"fix.{subject}.2": CLEAN}
+    for number in range(3):
+        done[f"review.{subject}.{number}.prose-reviewer"] = CLEAN
+        done[f"review.{subject}.{number}.fact-checker"] = StepResult("", (finding,), None)
+    return done
+
+
 def test_nothing_starts_before_the_refresh_is_done():
     world = World(waiting=(STORES,))
 
@@ -265,3 +281,128 @@ def test_a_field_left_out_takes_what_the_refresh_brought_and_a_given_one_is_kept
 
     assert run["steps"][0].text.split("\n")[1:] == [
         f"section {CALL}", "section call_trends", f"judgment {INSIDERS}"]
+
+
+def test_only_selected_items_get_an_agent():
+    world = World()
+    runner = Analysts(world)
+
+    world.work(runner, sections=[CALL], judgments=[INSIDERS])
+
+    assert runner.steps == [
+        *passed("calls.FY2026Q1"), "judge.statement.insider_transactions"]
+    assert (runner.tasks[0].agent, runner.tasks[0].input) == (
+        "call-analyst", f"Company: ACME\nTask: write\nSections: {CALL}\nPanels: 3 Revenue")
+
+
+def test_call_trends_waits_for_the_new_call_section():
+    world = World()
+    both = refreshed(f"section {CALL}", "section call_trends")
+    left_with_findings = both | reported("calls.FY2026Q1", f"{CALL}: 1: source: wrong")
+
+    assert keys(world, both) == ["kpis_by_rule", "write.calls.FY2026Q1"]
+    assert keys(world, left_with_findings) == ["kpis_by_rule", "withhold.calls.FY2026Q1"]
+    assert keys(world, left_with_findings | {"withhold.calls.FY2026Q1": CLEAN}) == [
+        "kpis_by_rule", "write.call_trends"]
+    assert keys(world, both | passed("calls.FY2026Q1")) == ["kpis_by_rule", "write.call_trends"]
+    assert keys(world, refreshed("section call_trends")) == ["kpis_by_rule", "write.call_trends"]
+
+
+def test_the_guidance_judgment_waits_for_call_trends():
+    world = World()
+    guidance = "judge.statement.guidance_against_results"
+    both = refreshed("section call_trends", f"judgment {GUIDANCE}", f"judgment {INSIDERS}")
+
+    assert guidance not in keys(world, both) and "judge.statement.insider_transactions" in keys(world, both)
+    assert guidance not in keys(world, both | {"write.call_trends": CLEAN})
+    assert guidance in keys(world, both | passed("call_trends"))
+    assert guidance in keys(world, refreshed(f"judgment {GUIDANCE}"))
+
+
+def test_each_selected_judgment_is_renewed_once():
+    world = World(Offer(judgments=(GUIDANCE, WITH_A_COMMA)))
+    runner = Analysts(world)
+
+    world.work(runner)
+
+    assert sorted(task.input for task in runner.tasks if task.agent == "judgment-analyst") == [
+        f"Company: ACME\nTask: renew\nTarget: {WITH_A_COMMA}",
+        f"Company: ACME\nTask: renew\nTarget: {GUIDANCE}"]
+
+
+def test_a_saved_section_keeps_its_review_and_the_trends_that_wait_for_it():
+    world = World()
+    runner = Analysts(world)
+
+    world.work(runner, judgments=[])
+
+    assert world.offer.call_section is None
+    assert runner.steps == [*passed("calls.FY2026Q1"), *passed("call_trends")]
+
+
+def test_a_section_with_findings_after_two_fixes_is_withheld():
+    world = World()
+    finding = f"{CALL}: 2: source: the filing says otherwise"
+    runner = Analysts(world, findings={"calls.FY2026Q1": [finding]})
+
+    run = world.work(runner)
+
+    assert [step for step in runner.steps if step.startswith("fix.")] == [
+        "fix.calls.FY2026Q1.1", "fix.calls.FY2026Q1.2"]
+    assert world.withheld == [("ACME", (CALL,), (f"fact-checker: {finding}",))]
+    assert "write.call_trends" in runner.steps
+    assert run["result"].splitlines()[-4:] == [
+        "sections passed: call_trends", f"sections withheld: {CALL}", "judgments renewed: 2",
+        "nothing needs renewal"]
+
+
+def test_the_result_names_what_still_needs_renewal():
+    world = World(Offer(judgments=(GUIDANCE, INSIDERS, WITH_A_COMMA)))
+
+    run = world.work(Analysts(world, leaves=(WITH_A_COMMA,)), sections=[], judgments=[INSIDERS, WITH_A_COMMA])
+
+    assert run["result"].splitlines() == [
+        "read by rule", "every KPI has a value for its latest period", "sections passed: none",
+        "sections withheld: none", "judgments renewed: 1",
+        f"still needing renewal: {CALL}, call_trends, {GUIDANCE}, {WITH_A_COMMA}"]
+
+
+def test_a_run_that_failed_after_the_refresh_still_has_a_result():
+    world = World(Offer(judgments=()))
+
+    run = world.work(Analysts(world, fails_at="write.calls.FY2026Q1"))
+
+    assert run["status"] == "failed"
+    assert run["result"].splitlines()[-4:] == [
+        "sections passed: none", "sections withheld: none", "judgments renewed: 0",
+        f"still needing renewal: {CALL}, call_trends"]
+    assert world.plan.result({"company": "ACME"}, refreshed(f"section {CALL}")).endswith(
+        f"still needing renewal: {CALL}, call_trends")
+
+
+@pytest.mark.parametrize("fails_at", [
+    "kpi_reader", "review.calls.FY2026Q1.0.fact-checker", "write.call_trends",
+    "judge.statement.insider_transactions"])
+def test_a_continued_run_keeps_its_selection_and_repeats_no_done_step(fails_at):
+    world = World(waiting=(STORES,))
+    first = Analysts(world, fails_at=fails_at)
+    failed = world.work(first)
+
+    second = Analysts(world)
+    continued = world.carry_on(failed["id"], second)
+
+    assert (failed["status"], first.steps[-1]) == ("failed", fails_at)
+    assert (continued["status"], second.steps.count(fails_at)) == ("completed", 1)
+    assert set(first.steps[:-1]).isdisjoint(second.steps)
+    assert world.done.count("refresh") == 1
+    assert continued["result"].splitlines()[-4:] == [
+        f"sections passed: {CALL}, call_trends", "sections withheld: none", "judgments renewed: 2",
+        "nothing needs renewal"]
+
+
+def test_the_plan_imports_only_the_engine_and_other_plans():
+    source = Path(quarter_update.__file__).read_text()
+    imported = {node.module for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ImportFrom)}
+
+    assert {module for module in imported if module.startswith("solidus.")
+            and not module.startswith(("solidus.run_plans.plans.", "solidus.run_plans.ports."))} == set()
