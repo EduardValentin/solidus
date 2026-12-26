@@ -7,8 +7,19 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 const rootBlock = (css: string) => /^:root \{\n[\s\S]*?^\}\n/m.exec(css)?.[0]
 
 describe('tokens', () => {
-  it('holds the root block of the mockups and nothing else', () => {
-    expect(read('./tokens.css')).toBe(rootBlock(read('../../../designs/mockups/mockups.css')))
+  it('holds one root block and nothing else', () => {
+    const tokens = read('./tokens.css')
+
+    expect(tokens).toBe(rootBlock(tokens))
+  })
+
+  it('has every value the visual spec states', () => {
+    const spec = read('../../../designs/visual-spec.md')
+    const unstated = [...read('./tokens.css').matchAll(/^\s*(--[\w-]+):\s*([^;]+);/gm)]
+      .map(([, name, value]) => `\`${name}\` ${value}`)
+      .filter((token) => !spec.includes(token))
+
+    expect(unstated).toEqual([])
   })
 
   it('gives the Tailwind scales no value of their own', () => {

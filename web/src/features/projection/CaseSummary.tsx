@@ -64,7 +64,7 @@ function Column({ label, found, last }: { label: string; found: ProjectionCase |
   )
 }
 
-// A loss reads as one in any case; of the gains, only the bull case is coloured, as in the mockup.
+// A loss reads as one in any case; of the gains, only the bull case is coloured.
 function tone(label: string, yearly: number | null) {
   if (yearly === null) return ''
   if (yearly < 0) return 'text-concern'
