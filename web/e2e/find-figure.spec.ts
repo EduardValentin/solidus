@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
-import { answerFromTheMocks, NO_RESEARCH, sidewaysScroll } from './support.ts'
+import { LOADED, NO_QUESTIONS, NO_RESEARCH, answerFromTheMocks, sidewaysScroll } from './support.ts'
 
 type Schemas = components['schemas']
 type Line = Schemas['PanelLine']
@@ -90,6 +90,7 @@ const open = (page: Page, origin: string) =>
     'GET /api/companies/NKE': () => ({
       ticker: 'NKE',
       name: 'NIKE, Inc.',
+      ...LOADED,
       jobs: [],
       warning: null,
       gaps: { line_items: [], breakdowns: [] },
@@ -97,6 +98,8 @@ const open = (page: Page, origin: string) =>
     }),
     'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/NKE/research': () => NO_RESEARCH,
+    'GET /api/companies/NKE/thread': () => NO_QUESTIONS,
+    'GET /api/companies': () => [],
     'GET /api/companies/NKE/layout': () => ({
       company: 'NKE',
       template: { id: 1, name: 'Standard', is_default: true },

@@ -147,10 +147,9 @@ test('asks for a panel and sees it on the company page', async ({ page, baseURL 
   await expect(newPanel).toHaveCount(0)
   await page.evaluate(() => Object.assign(window, { sameDocument: true }))
 
-  await main.getByRole('link', { name: 'Companies' }).click()
-  await page.getByRole('link', { name: 'Questions about NKE' }).click()
   await page.getByRole('textbox', { name: 'Ask a new question about NIKE, Inc.' }).fill(ASKED)
   await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page).toHaveURL(/\/companies\/NKE\/questions#question-3$/)
   await expect(page.getByText(ANSWER)).toBeVisible()
 
   await main.getByRole('link', { name: 'NKE' }).click()

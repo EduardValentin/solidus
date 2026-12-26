@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
-import { answerFromTheMocks, run, sidewaysScroll, tabTo } from './support.ts'
+import { LOADED, NO_QUESTIONS, answerFromTheMocks, run, sidewaysScroll, tabTo } from './support.ts'
 
 type Schemas = components['schemas']
 type Panel = Schemas['PanelAnswer']
@@ -121,11 +121,14 @@ async function openNike(page: Page, baseURL: string, width: number) {
     'GET /api/companies/NKE': () => ({
       ticker: 'NKE',
       name: 'NIKE, Inc.',
+      ...LOADED,
       jobs: [],
       warning: null,
       gaps: { line_items: [], breakdowns: [] },
       waiting: [],
     }),
+    'GET /api/companies': () => [],
+    'GET /api/companies/NKE/thread': () => NO_QUESTIONS,
     'GET /api/runs': () => ({ runs: started ? [{ ...run(9, 'queued'), kind: 'judgment' }] : [], more: 0 }),
     'GET /api/runs/9': () => ({ ...run(9, 'queued'), kind: 'judgment' }),
     'GET /api/runs/9/events': () => ({ events: [], more: 0 }),
