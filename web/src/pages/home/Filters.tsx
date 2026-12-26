@@ -12,9 +12,8 @@ export function Filters({ filter, onChange }: Props) {
       title="Filter companies"
       value={filter}
       onChange={onChange}
-      filtered={filter.depth !== '' || filter.attentionOnly}
       reset={{ ...NO_FILTER, text: filter.text }}
-      fields={(next, change, inline) => (
+      fields={({ value: next, onChange: change, inline }) => (
         <>
           <Depth value={next.depth} onChange={(depth) => change({ ...next, depth })} hideLabel={inline} />
           <div className="medium:ml-auto">

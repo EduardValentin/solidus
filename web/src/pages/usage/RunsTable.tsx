@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
-import { Link } from 'react-router'
 
 import { useRereadUsage, useUsagePages, type UsageRun } from '../../api/usage.ts'
 import { RunBadge } from '../../features/runs/RunBadge.tsx'
 import { workName } from '../../features/runs/runTitle.ts'
+import { TextLink } from '../../ui/Text.tsx'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { runTime } from '../../ui/format.ts'
 import { Panel } from '../../ui/Panel.tsx'
@@ -22,9 +22,7 @@ const row = (run: UsageRun) =>
   usageRow({
     key: String(run.run_id),
     label: (
-      <Link to={`/runs?run=${run.run_id}`} className="hit rounded-control text-accent">
-        {run.company}
-      </Link>
+      <TextLink to={`/runs?run=${run.run_id}`}>{run.company}</TextLink>
     ),
     of: `run ${run.run_id}, ${run.company}`,
     cells: {

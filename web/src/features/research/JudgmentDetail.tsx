@@ -46,13 +46,13 @@ export function JudgmentDetail({ ticker, judgment, onStarted }: Props) {
           <p className="whitespace-pre-line text-ink">{text}</p>
         </Prose>
         {sources.length > 0 && (
-          <ul aria-label="Sources" className="grid gap-1 text-caption text-quiet">
+          <Text as="ul" aria-label="Sources" kind="quiet">
             {sources.map((source, place) => (
-              <li key={place}>
+              <li className="mt-1 first:mt-0" key={place}>
                 {`${SOURCE_KINDS[source.kind]}: ${sourceName(source, labels)}${source.note && `, ${source.note}`}`}
               </li>
             ))}
-          </ul>
+          </Text>
         )}
         {needs_renewal ? (
           <RenewalMark restsOn={rests_on} />

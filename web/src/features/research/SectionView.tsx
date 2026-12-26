@@ -1,4 +1,5 @@
 import type { SectionItem } from '../../api/research.ts'
+import { Text } from '../../ui/Text.tsx'
 import { SectionHeading } from '../../ui/Panel.tsx'
 import { sectionAnchor } from './anchors.ts'
 import { RenewalMark } from './RenewalMark.tsx'
@@ -15,8 +16,8 @@ export function SectionView({ ticker, section }: { ticker: string; section: Sect
     <div id={sectionAnchor(sectionKey(section))} data-report="" tabIndex={-1} className="grid min-w-0 gap-4 focus:outline-none">
       <div className="grid gap-2">
         <SectionHeading size="subject" title={title} />
-        <div className="flex flex-wrap items-center gap-3 text-control text-secondary">
-          {rests_on && !needs_renewal && state !== 'missing' && <span>{rests_on}</span>}
+        <div className="flex flex-wrap items-center gap-3">
+          {rests_on && !needs_renewal && state !== 'missing' && <Text kind="support">{rests_on}</Text>}
           <StateMark state={state} />
           {needs_renewal && <RenewalMark restsOn={rests_on} />}
         </div>

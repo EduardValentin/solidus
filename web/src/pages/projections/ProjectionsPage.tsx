@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { Link } from 'react-router'
 
 import { useProjections, type CaseName, type ProjectionFilters, type ProjectionList } from '../../api/projections.ts'
 import { CASES } from '../../features/projection/cases.ts'
@@ -12,7 +11,7 @@ import { ReadFailure } from '../../ui/ReadState.tsx'
 import { ShowMore } from '../../ui/ShowMore.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
 import { Status } from '../../ui/Status.tsx'
-import { Text } from '../../ui/Text.tsx'
+import { Text, TextLink } from '../../ui/Text.tsx'
 import { useDebounced } from '../../ui/useDebounced.ts'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 import { ProjectionFilterBar, TRACKING, type Filter } from './ProjectionFilterBar.tsx'
@@ -110,12 +109,7 @@ function Projections({ rows, shown }: { rows: Listed[]; shown: CaseName }) {
             key: row.company,
             label: (
               <span className="grid">
-                <Link
-                  to={`/companies/${encodeURIComponent(row.company)}/projection`}
-                  className="rounded-control text-accent"
-                >
-                  {row.company}
-                </Link>
+                <TextLink to={`/companies/${encodeURIComponent(row.company)}/projection`}>{row.company}</TextLink>
                 <span className="truncate">
                   <Text kind="quiet">{row.name}</Text>
                 </span>

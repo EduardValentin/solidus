@@ -1,3 +1,4 @@
+import { Text } from '../../ui/Text.tsx'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
@@ -52,16 +53,16 @@ function JobProgress({ jobId, match, onRetry }: { jobId: number; match: SearchMa
   if (job.status === 'done') return <Loaded ticker={match.ticker} />
 
   return (
-    <div aria-live="polite" className="grid gap-1 text-caption text-secondary">
+    <Text as="div" aria-live="polite" kind="note">
       <JobStatus jobs={[job]} />
       {steps.length > 0 && (
-        <ol aria-label={`Progress of ${match.name}`}>
+        <ol className="mt-1" aria-label={`Progress of ${match.name}`}>
           {steps.map((step) => (
             <li key={step}>{step}</li>
           ))}
         </ol>
       )}
-    </div>
+    </Text>
   )
 }
 

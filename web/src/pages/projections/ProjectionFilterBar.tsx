@@ -19,9 +19,8 @@ export function ProjectionFilterBar({ filter, onChange }: Props) {
       title="Filter projections"
       value={filter}
       reset={{ ...filter, status: '', least: '' }}
-      filtered={filter.status !== '' || filter.least !== ''}
       onChange={onChange}
-      fields={(next, edit, inline) => <Narrowing filter={next} onChange={edit} inline={inline} />}
+      fields={({ value, ...rest }) => <Narrowing filter={value} {...rest} />}
     >
       <Field
         type="search"

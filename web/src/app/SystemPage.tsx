@@ -25,7 +25,7 @@ import { FilterBar } from '../ui/FilterBar.tsx'
 import { ReadState, ReadFailure } from '../ui/ReadState.tsx'
 import { Refusal } from '../ui/Refusal.tsx'
 import { ShowMore } from '../ui/ShowMore.tsx'
-import { Text } from '../ui/Text.tsx'
+import { Text, TextLink } from '../ui/Text.tsx'
 import { VisuallyHidden } from '../ui/VisuallyHidden.tsx'
 import { Button, ButtonLink, IconButton } from '../ui/Button.tsx'
 import { ChartTooltip, PanelSkeleton, type ChartSeries } from '../ui/ChartFrame.tsx'
@@ -508,9 +508,7 @@ function Rows() {
             title="Financial statements"
             detail="FY2025"
             trailing={
-              <ButtonLink variant="plain" to="?view=company">
-                View
-              </ButtonLink>
+              <TextLink to="?view=company">View</TextLink>
             }
           />
         </RecordList>
@@ -624,9 +622,8 @@ function Workflows() {
           title="Filter lists"
           value={filter}
           reset={{ onlyActive: false }}
-          filtered={filter.onlyActive}
           onChange={setFilter}
-          fields={(value, change) => (
+          fields={({ value, onChange: change }) => (
             <Check
               label="Active only"
               checked={value.onlyActive}

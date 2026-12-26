@@ -1,5 +1,5 @@
 import { SlidersHorizontal } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 
 import { Button, IconButton } from './Button.tsx'
 import { Dialog } from './Dialog.tsx'
@@ -9,14 +9,15 @@ type Props<T> = {
   title: string
   value: T
   reset: T
-  filtered: boolean
   onChange: (next: T) => void
-  fields: (value: T, change: (next: T) => void, inline: boolean) => ReactNode
+  fields: (props: { value: T; onChange: (next: T) => void; inline: boolean }) => ReactNode
   children: ReactNode
 }
 
-export function FilterBar<T extends object>({ title, value, reset, filtered, onChange, fields, children }: Props<T>) {
+export function FilterBar<T extends object>({ title, value, reset, onChange, fields, children }: Props<T>) {
   const phone = useIsPhone()
+  const form = useId()
+  const filtered = Object.keys(reset).some((key) => value[key as keyof T] !== reset[key as keyof T])
   const [draft, setDraft] = useState<T>()
   const close = () => setDraft(undefined)
   function apply(next: T) {
@@ -43,18 +44,27 @@ export function FilterBar<T extends object>({ title, value, reset, filtered, onC
               footer={
                 <>
                   <Button onClick={() => apply(reset)}>Reset</Button>
-                  <Button variant="primary" onClick={() => apply(draft)}>
+                  <Button variant="primary" type="submit" form={form}>
                     Apply
                   </Button>
                 </>
               }
             >
-              <div className="grid gap-4">{fields(draft, setDraft, false)}</div>
+              <form
+                id={form}
+                className="grid gap-4"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  apply(draft)
+                }}
+              >
+                {fields({ value: draft, onChange: setDraft, inline: false })}
+              </form>
             </Dialog>
           )}
         </>
       ) : (
-        fields(value, onChange, true)
+        fields({ value, onChange, inline: true })
       )}
     </div>
   )
