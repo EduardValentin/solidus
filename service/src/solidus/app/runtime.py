@@ -379,6 +379,7 @@ def research_work(research: ResearchPorts, companies: CompanyPorts, panels: Pane
         panels=partial(shown_panels, panels),
         withhold=partial(withhold_named, research),
         close=partial(close_named, research),
+        states=partial(section_states, research),
     )
 
 
@@ -392,6 +393,7 @@ def quarter_work(
         kpis_waiting=partial(waiting_kpis, kpis),
         withhold=partial(withhold_named, research),
         close=partial(close_named, research),
+        states=partial(section_states, research),
         panels=partial(shown_panels, panels),
     )
 
@@ -405,13 +407,18 @@ def latest_quarters(research: ResearchPorts, company: str) -> Sequence[str]:
     return reported_quarters(research, company)[:LATEST_QUARTERS]
 
 
-def withhold_named(research: ResearchPorts, company: str, keys: Sequence[str], findings: Sequence[str]) -> str:
-    return ", ".join(withhold_sections(research, company, keys, findings))
+def section_states(research: ResearchPorts, company: str) -> dict[str, str]:
+    return {section.key: section.status for section in research.research.sections(company)}
+
+
+def withhold_named(research: ResearchPorts, company: str, keys: Sequence[str], findings: Sequence[str],
+                   already_cut: bool = False) -> str:
+    return ", ".join(withhold_sections(research, company, keys, findings, already_cut))
 
 
 def close_named(research: ResearchPorts, company: str, keys: Sequence[str], findings: Sequence[str],
-                points: Sequence[str]) -> str:
-    return ", ".join(close_sections(research, company, keys, findings, points))
+                points: Sequence[str], broken: Sequence[str] = ()) -> str:
+    return ", ".join(close_sections(research, company, keys, findings, points, broken))
 
 
 def judgment_target_refusals(research: ResearchPorts, company: str, target: str) -> list[str]:

@@ -22,7 +22,7 @@ from solidus.runs.usecases.facade import RunPorts, RunScope, RunService
 
 AGENTS = tuple(AgentDefinition(name, "Works.", "You work.", (), "small", "low", False) for name in (
     "business-analyst", "call-analyst", "call-trend-analyst", "competitor-analyst", "data-collector",
-    "fact-checker", "judgment-analyst", "management-analyst", "prose-reviewer"))
+    "coherence-reviewer", "fact-checker", "judgment-analyst", "management-analyst", "prose-reviewer"))
 REVIEWERS = ("prose-reviewer", "fact-checker")
 NO_GAPS = {"line_items": [], "breakdowns": []}
 EIGHT_QUARTERS = ("FY2026Q2", "FY2026Q1", "FY2025Q4", "FY2025Q3", "FY2025Q2", "FY2025Q1", "FY2024Q4", "FY2024Q3")
@@ -42,11 +42,12 @@ class World:
                  load_error: str | None = None, stuck: Sequence[str] = ()) -> None:
         self.linked, self.gaps, self.load_error = list(linked), list(gaps), load_error
         self.stuck = stuck
+        self.unsaved: set[str] = set()
         self.done: list[str] = []
         self.closed: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = []
         self.withheld: list[tuple[str, tuple[str, ...], tuple[str, ...]]] = []
         work = ResearchWork(self._link, self._load, lambda company: tuple(self.linked), lambda company: quarters,
-                            lambda company: panels, self._withhold, self._close)
+                            lambda company: panels, self._withhold, self._close, self._states)
         self.plan = ResearchPlan(work, CloseGapsPlan(self._gaps_of, lambda company: tuple(self.linked)))
         self.runs, self.storage, self.jobs = InMemoryRunStore(), InMemoryStorage(), InMemoryJobQueue()
         with closing(self.storage.open()) as store:
@@ -85,12 +86,18 @@ class World:
     def _gaps_of(self, ticker: str) -> dict:
         return {"line_items": [], "breakdowns": ["segments"]} if ticker in self.gaps else NO_GAPS
 
+    def _states(self, company: str) -> dict[str, str]:
+        calls = [f"calls/{quarter}" for quarter in EIGHT_QUARTERS]
+        return {key: "has_findings" if key in self.stuck else "passed"
+                for key in [*calls, *(entry.key for entry in SECTIONS)] if key not in self.unsaved}
+
     def _withhold(self, company: str, keys: Sequence[str], findings: Sequence[str]) -> str:
         self.withheld.append((company, tuple(keys), tuple(findings)))
         return ", ".join(key for key in keys if any(f": {key}: " in finding for finding in findings))
 
 
-    def _close(self, company: str, keys: Sequence[str], findings: Sequence[str], points: Sequence[str]) -> str:
+    def _close(self, company: str, keys: Sequence[str], findings: Sequence[str], points: Sequence[str],
+               broken: Sequence[str] = ()) -> str:
         self.closed.append((company, tuple(keys), tuple(findings), tuple(points)))
         return ", ".join(key for key in keys if key in self.stuck)
 
@@ -112,6 +119,8 @@ class Researchers(FakeAgentRunner):
             self.world.linked += [peer for peer in picked if peer not in self.world.linked]
         if task.step == self.fails_at:
             return AgentResult("", "failed", "broke", (), 0.0, None)
+        if task.agent == "coherence-reviewer":
+            self.run_scope.report_findings(run_id=task.run_id, step=task.step, findings=[])
         if task.agent in REVIEWERS:
             subject = task.step.removeprefix("review.").rsplit(".", 2)[0]
             found = (self.findings if task.agent == "fact-checker" else self.points).get(subject, [])
@@ -140,7 +149,8 @@ def reported(subject: str, finding: str) -> dict[str, StepResult]:
 
 def ended(subject: str) -> dict[str, StepResult]:
     """The steps that end a reported review, with nothing left withheld."""
-    return {f"withhold.{subject}": StepResult("kept", (), None), f"cut.{subject}": CLEAN, f"close.{subject}": CLEAN}
+    return {f"withhold.{subject}": StepResult("kept", (), None), f"cut.{subject}": CLEAN,
+            f"check.{subject}.0": CLEAN, f"settle.{subject}": CLEAN}
 
 
 def keys(world: World, done: dict[str, StepResult]) -> list[str]:
@@ -325,6 +335,7 @@ def test_a_finding_left_after_two_fixes_is_cut_and_the_result_names_it():
 
     assert [step for step in runner.steps if step.startswith(("fix.", "cut."))] == [
         "fix.management.1", "fix.management.2", "cut.management"]
+    assert "check.management.0" in runner.steps
     assert "review.management.2.prose-reviewer" not in runner.steps
     assert world.withheld == [
         ("ACME", ("management", "capital_allocation"), (f"fact-checker: {FINDING}",))]
@@ -358,8 +369,26 @@ def test_prose_points_left_withhold_nothing_and_are_counted():
                              "Open prose points: 2.\nNo section was withheld.\n9 judgments were asked for.")
 
 
+@pytest.mark.parametrize("stored, lines", [
+    (("business",), "Shown as passed, but not through every review: explain_simply, competitive_position, "
+                    "customers, strategy, risks.\nWithheld with findings: business."),
+    ((), "Shown as passed, but not through every review: explain_simply, competitive_position, business, "
+         "customers, strategy, risks.\nNo section was withheld."),
+])
+def test_the_result_of_a_run_stopped_during_a_cut_says_what_is_stored(stored, lines):
+    world = World(linked=("LULU",), stuck=stored)
+    done = READY | reported("business", "business: 1: source: wrong") | {
+        "withhold.business": StepResult("business", (), None)}
+    passed_count = 0
+
+    assert world.plan.result({"company": "ACME"}, done) == (
+        f"Peers: LULU.\n{passed_count} of 11 sections passed their reviews.\n{lines}\n"
+        "0 judgments were asked for.")
+
+
 def test_a_section_that_was_never_saved_does_not_count_as_passed():
     world = World(linked=("LULU",))
+    world.unsaved.add("competitors")
     done = READY | reported("competitors", "competitors: 0: missing: it is not saved") | {
         "withhold.competitors": CLEAN, "close.competitors": CLEAN}
 

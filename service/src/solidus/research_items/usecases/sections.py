@@ -1,4 +1,5 @@
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 
 from solidus.kernel.facade import ticker_symbol
 from solidus.research_items.ports.facade import ItemRefused, Section
@@ -6,7 +7,14 @@ from solidus.research_items.usecases.catalogue import CALL_KEY, section_entry, S
 from solidus.research_items.usecases.cited_figures import reported_quarters
 from solidus.research_items.usecases.panel_references import misplaced_references, unknown_references
 from solidus.research_items.usecases.research_ports import ResearchPorts
-from solidus.research_items.usecases.saving import calling_run_id, checked, latest_stamp_of, no_period
+from solidus.research_items.usecases.saving import (
+    calling_run_id,
+    checked,
+    HELD,
+    latest_stamp_of,
+    no_period,
+    UNREAD,
+)
 
 VERDICT_KEY = "verdict"
 
@@ -41,8 +49,19 @@ def _check_and_save(ports: ResearchPorts, company: str, key: str, body: str, fie
         raise ItemRefused(refusals)
     status, findings = checked(ports, company, body, entry.word_limit)
     section = Section(company, key, entry.title, body, fields, status, findings, stamp, calling_run_id(), ports.now())
-    ports.research.save_section(section)
+    ports.research.save_section(_held(ports, section))
     return section
+
+
+def _held(ports: ResearchPorts, section: Section) -> Section:
+    """What is stored: the run that had a section withheld sees its check, but the section stays withheld until
+    that run closes it. Any other writer's text stands on its own."""
+    kept = next((each.fields.get(HELD) for each in ports.research.sections(section.company)
+                 if each.key == section.key), None)
+    if kept is None or kept["run"] != section.run_id:
+        return section
+    return replace(section, status="has_findings", findings=(*section.findings, UNREAD),
+                   fields={**section.fields, HELD: {**kept, "saved": True}})
 
 
 def _unknown_key(key: str) -> str:

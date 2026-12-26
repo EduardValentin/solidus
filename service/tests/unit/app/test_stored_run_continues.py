@@ -15,7 +15,7 @@ from fakes import (
     InMemoryStorage,
 )
 from fakes.verdict_inputs import FakeVerdictInputs
-from solidus.app.runtime import close_named, withhold_named
+from solidus.app.runtime import close_named, section_states, withhold_named
 from solidus.figure_addresses.usecases.facade import store_figure_sources
 from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import Company, LineItemValue
@@ -27,7 +27,7 @@ from solidus.runs.usecases.facade import RunPorts, RunScope, RunService
 
 AGENTS = tuple(AgentDefinition(name, "Works.", "You work.", (), "small", "low", False) for name in (
     "business-analyst", "call-analyst", "call-trend-analyst", "competitor-analyst", "data-collector",
-    "fact-checker", "judgment-analyst", "management-analyst", "prose-reviewer"))
+    "coherence-reviewer", "fact-checker", "judgment-analyst", "management-analyst", "prose-reviewer"))
 REVIEWED = ("FY2026Q3", "FY2026Q2", "FY2026Q1", "FY2025Q4")
 QUARTERS = (*REVIEWED, "FY2025Q3")
 FACT_OPEN = {"FY2026Q3": "9: source: the call limits the point to the year's end",
@@ -45,7 +45,7 @@ class Writers(FakeAgentRunner):
 
     def run(self, task, on_event, cancelled) -> AgentResult:
         self.tasks.append(task)
-        if task.agent in ("prose-reviewer", "fact-checker"):
+        if task.agent in ("prose-reviewer", "fact-checker", "coherence-reviewer"):
             self.run_scope.report_findings(run_id=task.run_id, step=task.step, findings=[])
         if task.step.startswith("cut."):
             [key] = re.findall(r"^Sections: (.+)$", task.input, re.M)
@@ -117,7 +117,8 @@ def test_a_stopped_run_goes_on_under_the_new_rule_without_writing_or_reviewing_a
     work = ResearchWork(
         link_peers=lambda company, peers: "", await_peer_loads=lambda company: "", peers_of=lambda company: (),
         latest_quarters=lambda company: QUARTERS, panels=lambda company: (),
-        withhold=partial(withhold_named, research), close=partial(close_named, research))
+        withhold=partial(withhold_named, research), close=partial(close_named, research),
+        states=partial(section_states, research))
     plan = ResearchPlan(work, CloseGapsPlan(lambda ticker: {"line_items": [], "breakdowns": []},
                                             lambda company: ()))
     service = RunService(RunPorts(runs, storage, jobs, (plan,), 50, "subscription"))
@@ -131,7 +132,8 @@ def test_a_stopped_run_goes_on_under_the_new_rule_without_writing_or_reviewing_a
     run = service.run(run_id=run_id)
     assert run["status"] == "completed"
     of_reviewed = [task.step for task in runner.tasks if any(quarter in task.step for quarter in REVIEWED)]
-    assert sorted(of_reviewed) == ["cut.calls.FY2026Q1", "cut.calls.FY2026Q3"]
+    assert sorted(of_reviewed) == ["check.calls.FY2026Q1.0", "check.calls.FY2026Q3.0",
+                                   "cut.calls.FY2026Q1", "cut.calls.FY2026Q3"]
     assert [sections[f"calls/{quarter}"].status for quarter in REVIEWED] == ["passed"] * 4
     assert [sections[f"calls/{quarter}"].body for quarter in REVIEWED] == [CUT_BODY, BODY, CUT_BODY, BODY]
     assert sections["calls/FY2026Q2"].findings == ()
