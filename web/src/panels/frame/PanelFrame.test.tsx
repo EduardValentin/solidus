@@ -89,6 +89,7 @@ describe('PanelFrame', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('the service answered 500; try again')
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(props.onRetry).toHaveBeenCalledOnce()
+    expect(screen.getByRole('region', { name: 'Revenue' })).toHaveFocus()
   })
 
   it('opens an unavailable panel from the one short cue in the headline strip', async () => {

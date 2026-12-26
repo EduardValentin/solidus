@@ -46,6 +46,10 @@ function rememberPress(event: MouseEvent) {
 if (typeof document !== 'undefined') document.addEventListener('click', rememberPress, true)
 if (import.meta.hot) import.meta.hot.dispose(() => document.removeEventListener('click', rememberPress, true))
 
+function focusInput(field?: RefObject<HTMLElement | null>) {
+  field?.current?.focus()
+}
+
 export function Dialog({
   trigger,
   open,
@@ -70,7 +74,7 @@ export function Dialog({
       if (!node) return
       invoker.current = pressed ?? (document.activeElement as HTMLElement | null)
       // Focus while the opening gesture can still bring up the phone keyboard.
-      initialFocus?.current?.focus()
+      focusInput(initialFocus)
     },
     [initialFocus],
   )

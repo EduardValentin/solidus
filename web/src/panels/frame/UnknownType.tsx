@@ -1,7 +1,11 @@
+import { Text } from '../../ui/Text.tsx'
+
 export function UnknownType({ type }: { type: string }) {
   return (
-    <p className="inset-panel py-3 text-control text-secondary">
-      This app cannot draw a “{type}” panel. Reload the page to get the latest version.
-    </p>
+    <div className="inset-panel py-3">
+      <Text as="p" kind="support">
+        This app cannot draw a “{type}” panel. Reload the page to get the latest version.
+      </Text>
+    </div>
   )
 }

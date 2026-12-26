@@ -4,6 +4,7 @@ import type { Level, Panel, PanelData } from '../../api/panels.ts'
 import { PanelSkeleton } from '../../ui/ChartFrame.tsx'
 import { ReadFailure } from '../../ui/ReadState.tsx'
 import { State } from '../../ui/State.tsx'
+import { Text } from '../../ui/Text.tsx'
 import { componentFor, hasPlot, kindOf, type PanelProps } from '../registry.ts'
 import { Glance } from './Glance.tsx'
 import { TableNotes } from './PanelNotes.tsx'
@@ -64,8 +65,10 @@ const hasNoValue = ({ points }: PanelData['series'][number]) => points.every((po
 
 export function NotAvailable({ reason }: { reason: string }) {
   return (
-    <p role="status" className="inset-panel pb-4 text-control text-secondary">
-      {reason.toLowerCase() === NOT_AVAILABLE.toLowerCase() ? NOT_AVAILABLE : reason}
-    </p>
+    <div className="inset-panel pb-4">
+      <Text as="p" role="status" kind="support">
+        {reason.toLowerCase() === NOT_AVAILABLE.toLowerCase() ? NOT_AVAILABLE : reason}
+      </Text>
+    </div>
   )
 }

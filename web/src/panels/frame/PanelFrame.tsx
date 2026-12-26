@@ -11,6 +11,7 @@ import { Menu, type MenuItem } from '../../ui/Menu.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Panel } from '../../ui/Panel.tsx'
 import { useIsPhone } from '../../ui/useIsPhone.ts'
+import { Text } from '../../ui/Text.tsx'
 import { ChartDialogs } from '../chart/chartDialogs.ts'
 import { rangeWords } from '../chart/chartRange.ts'
 import { DetailChoice } from './DetailChoice.tsx'
@@ -67,7 +68,7 @@ export function PanelFrame(props: Props) {
   if (arrange) items.push({ label: 'Arrange panel', icon: PanelsTopLeft, to: arrange })
   items.push(...actions)
   const compact = level === 'glance' && (data || panel.broken || !body.error)
-  const status = mark && <span className="text-caption font-normal text-quiet">{mark}</span>
+  const status = mark && <Text kind="quiet">{mark}</Text>
   const error = saveError && <Notice tone="loss">{saveError}</Notice>
   return (
     <>
@@ -146,30 +147,31 @@ export function PanelFrame(props: Props) {
               <Button icon={Info} variant="plain" onClick={explain}>
                 Explain
               </Button>
+              {arrange && (
+                <ButtonLink variant="plain" to={arrange}>
+                  Arrange panel
+                </ButtonLink>
+              )}
               {actions.map((action) =>
                 'to' in action ? (
                   <ButtonLink key={action.label} variant="plain" icon={action.icon} to={action.to} onClick={close}>
                     {action.label}
                   </ButtonLink>
                 ) : (
-                  <Button
-                    key={action.label}
-                    variant="plain"
-                    icon={action.icon}
-                    unavailable={action.unavailable}
-                    onClick={() => {
-                      close()
-                      action.onSelect()
-                    }}
-                  >
-                    {action.label}
-                  </Button>
+                  <div key={action.label} className="flex items-center gap-2">
+                    <Button
+                      variant="plain"
+                      icon={action.icon}
+                      unavailable={action.unavailable}
+                      onClick={() => {
+                        close()
+                        action.onSelect()
+                      }}
+                    >
+                      {action.label}
+                    </Button>
+                  </div>
                 ),
-              )}
-              {arrange && (
-                <ButtonLink variant="plain" to={arrange}>
-                  Arrange panel
-                </ButtonLink>
               )}
             </>
           }
@@ -200,7 +202,7 @@ function DetailBody(props: BodyProps) {
   return (
     <>
       {period && (missing || !drawsPlot(panel, 'trend', data)) && (
-        <p className="text-caption text-secondary">{period}</p>
+        <Text as="p" kind="note">{period}</Text>
       )}
       {data.headline && <Headline title={panel.title} headline={data.headline} />}
       {!missing && trend}

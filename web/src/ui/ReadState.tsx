@@ -54,10 +54,12 @@ export function ReadState<T>({
   const failure = read.error && (
     <ReadFailure error={read.error} what={what} onRetry={read.refetch} retained={read.data !== undefined} />
   )
+  const loading = read.data === undefined && !failure
   return (
     <div tabIndex={-1} className="min-w-0">
       {failure}
-      {read.data === undefined ? !failure && (skeleton ?? <Skeleton label="Loading" />) : children(read.data)}
+      {loading && (skeleton ?? <Skeleton label="Loading" />)}
+      {read.data !== undefined && children(read.data)}
     </div>
   )
 }

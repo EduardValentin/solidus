@@ -4,6 +4,7 @@ import { createContext, useContext, useState } from 'react'
 import type { Level, PanelData } from '../../api/panels.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
+import { Text } from '../../ui/Text.tsx'
 import { DEFAULT_RANGE } from '../chart/chartRange.ts'
 import { notDrawn } from '../chart/notDrawn.ts'
 import type { Chart } from '../chart/useChart.ts'
@@ -24,16 +25,18 @@ type Notes = NonNullable<ReturnType<typeof notesFor>>
 
 export function NotesList({ notes }: { notes: Notes }) {
   return (
-    <ul className="grid gap-3 text-control text-secondary">
+    <Text as="ul" kind="support">
       {notes.missing.map((each) => (
-        <li key={each.key}>
+        <li key={each.key} className="mt-3 first:mt-0">
           <span className="font-medium">{each.label}</span>: <span>{each.missing}</span>
         </li>
       ))}
       {notes.notes.map((note) => (
-        <li key={note}>{note}</li>
+        <li key={note} className="mt-3 first:mt-0">
+          {note}
+        </li>
       ))}
-    </ul>
+    </Text>
   )
 }
 
