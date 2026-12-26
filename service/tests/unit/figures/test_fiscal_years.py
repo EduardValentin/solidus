@@ -112,6 +112,25 @@ def test_the_period_a_year_before_is_found_by_its_date(ended, before):
     assert a_year_before((2023, 1), {**known, (2023, 1): date(2022, 6, 30)}) == before
 
 
+def dated_quarters(*ends: str) -> dict[tuple[int, int], date]:
+    names = [(2016, 1), (2016, 2), (2016, 3), (2016, 4), (2017, 1)]
+    return {name: date.fromisoformat(end) for name, end in zip(names, ends)}
+
+
+def test_quarters_that_follow_on_are_compared_though_their_ends_drift():
+    ends = dated_quarters("2016-03-19", "2016-06-11", "2016-09-03", "2016-12-31", "2017-03-31")
+    assert a_year_before((2017, 1), ends) == (2016, 1)
+
+
+@pytest.mark.parametrize("ends", [
+    pytest.param(("2015-08-31", "2015-11-30", "2016-02-29", "2016-05-31", "2016-09-30"), id="a month missing"),
+    pytest.param(("2015-10-31", "2016-01-31", "2016-04-30", "2016-07-31", "2016-09-30"), id="a month counted twice"),
+])
+def test_quarters_that_do_not_follow_on_are_not_compared(ends):
+    ends = dated_quarters(*ends)
+    assert a_year_before((2017, 1), ends) is None
+
+
 def test_a_period_without_a_date_is_read_by_its_name():
     assert a_year_before((2027, None), {(2027, None): None}) == (2026, None)
 

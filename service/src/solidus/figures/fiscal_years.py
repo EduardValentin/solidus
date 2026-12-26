@@ -2,6 +2,7 @@ from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
+from itertools import pairwise
 from types import MappingProxyType
 
 from solidus.kernel.facade import ANNUAL_SPAN_MIN_DAYS, Fact, is_annual
@@ -14,7 +15,8 @@ TRANSITION_REPORT_FORM = "10-KT"
 PRESENTED_SHARE_OF_A_REPORT = 0.25
 RECAST_YEAR_MAX_SHIFT_DAYS = 270
 QUARTERS_IN_YEAR = 4
-FOUR_QUARTERS_MAX_DAYS_BETWEEN_ENDS = 300
+SHORTEST_QUARTER_DAYS = 9 * 7
+LONGEST_QUARTER_DAYS = 17 * 7
 DatedPeriod = tuple[int, int | None]
 NO_REPORTED_FISCAL_YEARS: Mapping[str, int] = MappingProxyType({})
 
@@ -53,8 +55,25 @@ def years_between(earlier: date, later: date) -> int | None:
     return offset
 
 
+def follow_on(ended: date, end: date) -> bool:
+    """Whether one quarter lies between the two ends: a month left out or counted twice is outside these lengths."""
+    return SHORTEST_QUARTER_DAYS <= (end - ended).days <= LONGEST_QUARTER_DAYS
+
+
+def _quarters_in_a_row(last: DatedPeriod, count: int, ends: Mapping[DatedPeriod, date | None]) -> list[DatedPeriod] | None:
+    """The `count` quarters up to `last`, oldest first; nothing when they do not follow on from each other by date."""
+    dated = sorted((quarter for quarter, end in ends.items() if quarter[1] is not None and end is not None),
+                   key=ends.__getitem__)
+    place = dated.index(last) + 1
+    found = dated[max(place - count, 0):place]
+    if len(found) < count or not all(follow_on(ends[before], ends[after]) for before, after in pairwise(found)):
+        return None
+    return found
+
+
 def a_year_before(period: DatedPeriod, ends: Mapping[DatedPeriod, date | None]) -> DatedPeriod | None:
-    """The period that ended a year earlier, by its date. A period with no stored date is read by its name."""
+    """The period that ended a year earlier, by its date; else the fourth quarter before, when the quarters follow on
+    from each other. A period with no stored date is read by its name."""
     year, quarter = period
     named = (year - 1, quarter)
     end = ends.get(period)
@@ -62,18 +81,23 @@ def a_year_before(period: DatedPeriod, ends: Mapping[DatedPeriod, date | None]) 
         return named
     dated = (other for other, ended in ends.items()
              if ended is not None and (other[1] is None) == (quarter is None) and years_between(ended, end) == 1)
-    return next(dated, named if named in ends and ends[named] is None else None)
+    found = next(dated, None)
+    if found is not None:
+        return found
+    if named in ends and ends[named] is None:
+        return named
+    in_a_row = None if quarter is None else _quarters_in_a_row(period, QUARTERS_IN_YEAR + 1, ends)
+    return None if in_a_row is None else in_a_row[0]
 
 
-def four_quarters_a_year_before(end: date, quarter_ends: Mapping[DatedPeriod, date]) -> list[DatedPeriod] | None:
-    """The four quarters in a row up to the one that ended a year before `end`, oldest first."""
-    ending = sorted(quarter_ends, key=quarter_ends.__getitem__)
-    last = next((place for place, quarter in enumerate(ending) if years_between(quarter_ends[quarter], end) == 1), -1)
-    window = ending[max(last + 1 - QUARTERS_IN_YEAR, 0):last + 1]
-    if len(window) < QUARTERS_IN_YEAR or \
-            (quarter_ends[window[-1]] - quarter_ends[window[0]]).days > FOUR_QUARTERS_MAX_DAYS_BETWEEN_ENDS:
+def four_quarters_a_year_before(
+    quarter: DatedPeriod, quarter_ends: Mapping[DatedPeriod, date | None],
+) -> list[DatedPeriod] | None:
+    """The four quarters in a row up to the one a year before `quarter`, oldest first."""
+    last = a_year_before(quarter, quarter_ends)
+    if last is None or quarter_ends.get(last) is None:
         return None
-    return window
+    return _quarters_in_a_row(last, QUARTERS_IN_YEAR, quarter_ends)
 
 
 def _presented_ends(ends: Counter[date]) -> list[date]:

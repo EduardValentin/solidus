@@ -1,7 +1,6 @@
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import date
 
 from solidus.explanations.usecases.catalogue import entry
 from solidus.figure_addresses.ports.facade import FigureSource
@@ -77,7 +76,7 @@ def _year_before(sources: Sequence[FigureSource], address: FigureAddress, row: M
     point = _NO_POINT if before is None else _point_at(series, *before)
     if point.value is None and address.period_type == "TTM":
         quarters = _input_series(sources, replace(address, period_type="Q"), figure)
-        return _Input(series, label, _sum_of_four_quarters(quarters, ends.get(period)), "computed")
+        return _Input(series, label, _sum_of_four_quarters(quarters, period), "computed")
     return _Input(series, label, point.value, point.status)
 
 
@@ -91,9 +90,9 @@ def _point_at(series: FigureSeries, fiscal_year: int, fiscal_quarter: int | None
     return next(found, FigurePoint(fiscal_year, fiscal_quarter, None, None, "unmapped"))
 
 
-def _sum_of_four_quarters(series: FigureSeries, end: date | None) -> float | None:
+def _sum_of_four_quarters(series: FigureSeries, period: tuple[int, int | None]) -> float | None:
     ends = {(point.fiscal_year, point.fiscal_quarter): point.period_end for point in series.points if point.period_end}
-    quarters = None if end is None else four_quarters_a_year_before(end, ends)
+    quarters = four_quarters_a_year_before(period, ends)
     if quarters is None:
         return None
     values = [_point_at(series, *quarter).value for quarter in quarters]

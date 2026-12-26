@@ -682,18 +682,74 @@ MAY_THEN_SEPTEMBER = [
 ]
 
 
-def test_a_month_between_two_quarters_is_counted_by_rolling_the_last_year_forward():
+def trailing_after_a_missing_month(*a_year_earlier: Fact) -> LineItemValue:
     quarters, facts = moved_quarters("revenue", [20.0, 21.0, 22.0, 23.0, 24.0], MAY_THEN_SEPTEMBER)
     facts += [
-        fact(REVENUE, "2025-06-01", "2026-05-31", 86.0, form="10-K"),
-        fact(REVENUE, "2025-06-01", "2025-09-30", 27.0),
-        fact(REVENUE, "2026-06-01", "2026-09-30", 31.0),
+        fact(REVENUE, "2025-06-01", "2026-05-31", 86.0, form="10-K", filed="2026-07-20", accession="year"),
+        fact(REVENUE, "2026-06-01", "2026-09-30", 31.0, filed="2026-10-28", accession="new"),
+        *a_year_earlier,
     ]
-
     [trailing] = trailing_twelve_months(quarters, [], facts)
+    return trailing
+
+
+def four_months_of_2025(value: float, filed: str, accession: str) -> Fact:
+    return fact(REVENUE, "2025-06-01", "2025-09-30", value, filed=filed, accession=accession)
+
+
+def test_a_month_between_two_quarters_is_counted_by_rolling_the_last_year_forward():
+    trailing = trailing_after_a_missing_month(
+        four_months_of_2025(27.0, "2025-10-28", "old"), four_months_of_2025(27.0, "2026-10-28", "new"))
 
     assert (trailing.value, trailing.status) == (90.0, "computed")
     assert trailing.detail == "last fiscal year plus the year to date, minus the year to date a year earlier"
+
+
+@pytest.mark.parametrize("a_year_earlier", [
+    pytest.param([], id="never filed"),
+    pytest.param([four_months_of_2025(27.0, "2026-10-28", "new")], id="first filed after the annual report"),
+    pytest.param([four_months_of_2025(27.0, "2025-10-28", "old")], id="not filed beside the year to date"),
+    pytest.param([four_months_of_2025(27.0, "2025-10-28", "old"), four_months_of_2025(25.0, "2026-10-28", "new")],
+                 id="recast after the annual report"),
+])
+def test_the_last_year_is_not_rolled_forward_on_two_bases(a_year_earlier):
+    trailing = trailing_after_a_missing_month(*a_year_earlier)
+
+    assert (trailing.value, trailing.status) == (None, "unmapped")
+    assert trailing.detail == "the four latest quarters are not twelve months in a row"
+
+
+def test_a_missing_quarter_is_named_as_the_reason():
+    quarters, facts = moved_quarters("revenue", [21.0, 22.0, 23.0, 24.0], MAY_THEN_SEPTEMBER[1:])
+
+    [trailing] = trailing_twelve_months(quarters[1:], [], facts)
+
+    assert (trailing.value, trailing.detail) == (None, "fewer than four quarters with a value")
+
+
+@pytest.mark.parametrize("ends", [
+    pytest.param(("2024-12-28", "2025-03-22", "2025-06-14", "2025-09-06", "2026-01-03"), id="12, 12, 12 and 17 weeks"),
+    pytest.param(("2016-03-19", "2016-06-11", "2016-09-03", "2016-12-31", "2017-03-31"), id="weeks, then calendar quarters"),
+])
+def test_uneven_quarters_that_follow_on_are_summed(ends):
+    names = [(2024, 4), (2025, 1), (2025, 2), (2025, 3), (2025, 4)]
+    quarters = [quarter_value("revenue", year, number, end, 10.0) for (year, number), end in zip(names, ends)]
+
+    [trailing] = trailing_twelve_months(quarters, [])
+
+    assert (trailing.value, trailing.detail) == (40.0, "sum of four quarters")
+
+
+def test_a_note_about_part_of_a_quarter_leaves_trailing_shares_as_they_are():
+    ends = [("2025-02-01", "2025-04-30", 2025, 4), ("2025-05-01", "2025-07-31", 2026, 1),
+            ("2025-08-01", "2025-10-31", 2026, 2), ("2025-11-01", "2026-01-31", 2026, 3),
+            ("2026-02-01", "2026-04-30", 2026, 4)]
+    quarters, facts = moved_quarters("diluted_shares", [113.0] * 5, ends)
+    facts.append(fact(REVENUE, "2025-05-14", "2025-07-31", 3.0))
+
+    [trailing] = trailing_twelve_months(quarters, [], facts)
+
+    assert trailing.value == pytest.approx(113.0)
 
 
 def test_four_months_to_date_are_not_the_value_of_a_three_month_quarter():
@@ -735,3 +791,29 @@ def test_a_comparative_on_the_years_own_calendar_displaces_a_quarter_of_another_
     found = values_for(facts, "revenue", reference=reference_at("2018-03-31"))
 
     assert [(v.period_end, v.value) for v in found if v.fiscal_quarter == 1] == [(day("2017-07-01"), 20.0)]
+
+
+def test_months_to_date_beyond_a_quarter_are_not_the_value_of_a_first_quarter():
+    facts = [
+        fact(REVENUE, "2019-06-29", "2020-07-03", 80.0, form="10-K"),
+        fact(REVENUE, "2020-07-04", "2020-10-02", 20.0),
+        fact(CFO, "2020-01-04", "2020-10-02", 60.0),
+    ]
+
+    found = values_for(facts, "revenue", "cfo", reference=reference_at("2020-07-03"))
+
+    assert {v.line_item: v.value for v in found if v.fiscal_quarter == 1} == {"revenue": 20.0, "cfo": None}
+
+
+def test_a_later_end_that_fewer_lines_report_never_replaces_a_quarter():
+    facts = [
+        fact(REVENUE, "2015-12-27", "2016-12-31", 86.0, form="10-K"),
+        fact(REVENUE, "2015-12-27", "2016-03-19", 20.0),
+        fact(CFO, "2015-12-27", "2016-03-19", 6.0),
+        fact(REVENUE, "2016-01-01", "2016-03-31", 19.0),
+    ]
+
+    found = values_for(facts, "revenue", "cfo", reference=reference_at("2016-12-31"))
+
+    assert {(v.line_item, v.period_end, v.value) for v in found if v.fiscal_quarter == 1} == {
+        ("revenue", day("2016-03-19"), 20.0), ("cfo", day("2016-03-19"), 6.0)}

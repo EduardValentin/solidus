@@ -41,8 +41,8 @@ def _ends_by_type(values: Sequence[LineItemValue]) -> dict[str, dict[tuple[int, 
     return ends
 
 
-def _trailing_year_before(series: Series, end: date, quarter_ends: Ends) -> float | None:
-    window = four_quarters_a_year_before(end, quarter_ends)
+def _trailing_year_before(series: Series, quarter: tuple[int, int | None], quarter_ends: Ends) -> float | None:
+    window = four_quarters_a_year_before(quarter, quarter_ends)
     if window is None:
         return None
     quarters = [series.get(("Q", *quarter)) for quarter in window]
@@ -55,7 +55,7 @@ def _prior_year_growth(series: Series, period: Period, ends: Mapping[str, Ends])
     before = a_year_before(tuple(dated), of_type)
     earlier = None if before is None else series.get((period_type, *before))
     if earlier is None and period_type == "TTM" and tuple(dated) in of_type:
-        earlier = _trailing_year_before(series, of_type[tuple(dated)], ends.get("Q", {}))
+        earlier = _trailing_year_before(series, tuple(dated), ends.get("Q", {}))
     return _growth_pct(series.get(period), earlier)
 
 
