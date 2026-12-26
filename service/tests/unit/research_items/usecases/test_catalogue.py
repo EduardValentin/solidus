@@ -52,6 +52,6 @@ def test_a_call_section_is_named_for_its_quarter():
         "calls/FY2026Q1", "Earnings call FY2026Q1", 12, 400, "never")
 
 
-@pytest.mark.parametrize("key", ["swot", "calls/", "calls/2026Q1", "calls/FY2026Q5", "calls/FY2026Q1x", "Business"])
+@pytest.mark.parametrize("key", ["outlook", "calls/", "calls/2026Q1", "calls/FY2026Q5", "calls/FY2026Q1x", "Business"])
 def test_any_other_key_has_no_entry(key):
     assert section_entry(key) is None

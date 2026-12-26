@@ -195,8 +195,8 @@ def test_a_quarter_the_company_has_not_reported_is_refused(ports):
 
 
 def test_an_unknown_key_is_refused_with_the_keys(ports):
-    assert refusals(ports, key="swot") == (
-        "key swot is not a section key; use one of explain_simply, competitive_position, business, customers, "
+    assert refusals(ports, key="outlook") == (
+        "key outlook is not a section key; use one of explain_simply, competitive_position, business, customers, "
         "competitors, strategy, risks, management, capital_allocation, call_trends, "
         "or calls/<quarter> such as calls/FY2026Q1",)
 
@@ -216,7 +216,7 @@ def test_a_refusal_lists_every_reason(ports):
     with closing(ports.storage.open()) as store, store.transaction():
         store.upsert_company(Company("NEW", "0000000003", "New Corp", "1231"), ports.now())
     with pytest.raises(ItemRefused) as refused:
-        save(ports, company="NEW", key="swot", body=" \n")
+        save(ports, company="NEW", key="outlook", body=" \n")
     assert refused.value.reasons[1:] == (
         "body is empty; write the section's prose", "NEW has no reported period yet; refresh it first")
     assert str(refused.value) == "; ".join(refused.value.reasons)
@@ -225,7 +225,7 @@ def test_a_refusal_lists_every_reason(ports):
 
 def test_an_unknown_company_is_not_found(ports):
     with pytest.raises(NotFound, match="^NOPE is not loaded; load it with request_load first$"):
-        save(ports, company="nope", key="swot")
+        save(ports, company="nope", key="outlook")
 
 
 def test_a_ticker_that_is_no_symbol_is_refused(ports):

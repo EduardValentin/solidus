@@ -44,7 +44,7 @@ def test_a_refused_save_is_a_422_with_every_reason():
     research = RecordingOperations()
     research.failure = ItemRefused(["first reason", "second reason"])
 
-    response = client_of(research).put(SECTIONS, json={"key": "swot", "body": ""})
+    response = client_of(research).put(SECTIONS, json={"key": "outlook", "body": ""})
 
     assert response.status_code == 422
     assert response.json() == {"error": "first reason; second reason", "reasons": ["first reason", "second reason"]}

@@ -34,7 +34,7 @@ ALLOWED = {
     "companies.ports": {"kernel", "companies.ports"},
     "companies.usecases": {"kernel", "companies.ports", "collection.ports", "jobs.ports", "companies.usecases"},
     "collection.usecases": {
-        "kernel", "sources.text", "figures", "reports.citations", "collection.ports", "collection.usecases",
+        "kernel", "sources.text", "figures", "collection.ports", "collection.usecases",
     },
     "research_items.ports": {"kernel", "research_items.ports"},
     "research_items.usecases": {
@@ -63,10 +63,9 @@ ALLOWED = {
     "agent_runtimes.claude_sdk": {"kernel", "runs.ports", "agent_runtimes.claude_sdk"},
     "agent_runtimes.definition_files": {"kernel", "runs.ports", "agent_runtimes.definition_files"},
     "interfaces.wire": {"kernel", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports", "kpis.ports", "threads.ports", "quarter_updates.ports", "interfaces.wire"},
-    "interfaces.http": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports", "kpis.ports", "threads.ports", "quarter_updates.ports", "interfaces.wire", "interfaces.http"},
-    "interfaces.mcp": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports", "kpis.ports", "threads.ports", "quarter_updates.ports", "interfaces.wire", "interfaces.mcp"},
+    "interfaces.http": {"kernel", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports", "kpis.ports", "threads.ports", "quarter_updates.ports", "interfaces.wire", "interfaces.http"},
+    "interfaces.mcp": {"kernel", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports", "kpis.ports", "threads.ports", "quarter_updates.ports", "interfaces.wire", "interfaces.mcp"},
     "interfaces.worker": {"kernel", "jobs.ports", "interfaces.worker"},
-    "portfolio": {"kernel", "portfolio"},
 }
 PORT_LEAVES = {
     "collection.ports", "jobs.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports",
@@ -114,7 +113,7 @@ def _breaks(leaf: str, module: str) -> bool:
     return _leaf(module) not in ALLOWED[leaf]
 
 
-@pytest.mark.parametrize("leaf", sorted(set(ALLOWED) - {"portfolio"}))
+@pytest.mark.parametrize("leaf", sorted(ALLOWED))
 def test_each_leaf_imports_only_the_leaves_it_may_use(leaf):
     breaks = [
         f"{path.relative_to(PACKAGE)} imports {module}"
@@ -309,27 +308,6 @@ def test_an_import_from_figures_into_reports_is_a_break():
 def test_an_import_from_reports_into_figures_is_not_a_break():
     source = "from solidus.figures.annual import fiscal_year_of\n"
     assert [module for module, _ in _imports(source, "solidus.reports.tables") if _breaks("reports.tables", module)] == []
-
-
-@pytest.mark.parametrize("neighbour", ["storage.postgres", "collection.usecases", "sources.sec.fetch", "sources.sec.parse"])
-def test_the_portfolio_importing_company_research_code_is_a_break(neighbour):
-    source = f"from solidus.{neighbour}.anything import Something\n"
-    found = [module for module, _ in _imports(source, "solidus.portfolio") if _breaks("portfolio", module)]
-    assert found == [f"solidus.{neighbour}.anything"]
-
-
-@pytest.mark.parametrize("leaf", ["storage.postgres", "collection.usecases", "sources.sec.fetch", "sources.sec.parse"])
-def test_company_research_code_importing_the_portfolio_is_a_break(leaf):
-    source = "from solidus.portfolio.holdings import Holding\n"
-    found = [module for module, _ in _imports(source, f"solidus.{leaf}") if _breaks(leaf, module)]
-    assert found == ["solidus.portfolio.holdings"]
-
-
-def test_the_portfolio_may_import_the_kernel_and_the_interfaces_may_import_the_portfolio():
-    kernel = "from solidus.kernel.records import Period\n"
-    portfolio = "from solidus.portfolio.holdings import Holding\n"
-    assert [m for m, _ in _imports(kernel, "solidus.portfolio") if _breaks("portfolio", m)] == []
-    assert [m for m, _ in _imports(portfolio, "solidus.interfaces.http") if _breaks("interfaces.http", m)] == []
 
 
 def test_an_entry_point_naming_a_use_case_module_is_a_break():
