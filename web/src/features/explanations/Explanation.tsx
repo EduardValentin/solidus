@@ -4,11 +4,17 @@ import { HistoryPlace } from './HistoryPlace.tsx'
 import { PeerValues } from './PeerValues.tsx'
 import { WorkedFormula } from './WorkedFormula.tsx'
 
-export function Explanation({ explanation }: { explanation: FigureExplanation }) {
+type Props = {
+  explanation: FigureExplanation
+  /** What the place around the explanation already calls it, so that the name is not printed twice. */
+  named?: string
+}
+
+export function Explanation({ explanation, named }: Props) {
   const { address, label, unit, entry, formula, history, peers } = explanation
   return (
     <>
-      <h3 className="font-heading">{label}</h3>
+      {label.trim() !== named?.trim() && <h3 className="font-heading">{label}</h3>}
       {entry && <EntryParts entry={entry} />}
       {formula && (
         <WorkedFormula ticker={address.company} periodType={address.period_type} unit={unit} formula={formula} />

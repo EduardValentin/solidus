@@ -59,7 +59,7 @@ def test_the_share_of_the_largest_member_leads_a_breakdown(storage):
 
     headline = data_of(storage, panel("bar", BY_SEGMENT), table_data=lambda company, spec: table([]))["headline"]
 
-    assert headline == {"label": "North America", "unit": "percent", "period": "FY2026", "value": 67.0, "last_known": None,
+    assert headline == {"label": "North America, share of revenue in FY2026", "unit": "percent", "period": "FY2026", "value": 67.0, "last_known": None,
                         "previous_period": "FY2025", "previous": 40.0, "change_pct": None, "history": [40.0, 67.0]}
 
 
@@ -114,8 +114,25 @@ def test_a_table_with_no_period_or_no_value_has_no_headline(storage):
     assert headline_of_table(storage, table(["FY2026"], ("Revenue", [None]))) is None
 
 
-def test_a_missing_leading_series_leaves_no_headline(with_two_items):
-    assert data_of(with_two_items, panel("line", series("inventory"), series()))["headline"] is None
+def test_the_first_series_with_a_value_leads(with_two_items):
+    headline = data_of(with_two_items, panel("line", series("inventory"), series()))["headline"]
+
+    assert (headline["label"], headline["value"]) == ("Revenue", 110.0)
+
+
+def test_no_series_with_a_value_leaves_no_headline(with_two_items):
+    assert data_of(with_two_items, panel("line", series("inventory")))["headline"] is None
+
+
+def test_a_balance_without_quarters_gives_way_to_the_next_bar_against_the_quarter_before(storage):
+    store(storage, annual("long_term_debt", {2026: 9.0}), quarterly("cash", {(2026, 1): 2.0, (2026, 2): 3.0}))
+    payload = panel("bar_line", series("long_term_debt", axis="bar"), series("cash", axis="bar"),
+                    formula("cash / revenue * 100", "cash", "revenue", axis="line"))
+
+    headline = data_of(storage, payload, period_type="Q")["headline"]
+
+    assert (headline["label"], headline["value"]) == ("Cash and cash equivalents", 3.0)
+    assert (headline["previous_period"], headline["previous"]) == ("FY2026 Q1", 2.0)
 
 
 def test_a_figure_with_no_value_in_the_latest_period_shows_the_last_one_known(storage):
@@ -161,6 +178,7 @@ def test_a_breakdown_that_stops_early_has_no_current_share(storage):
     headline = data_of(storage, panel("bar", BY_SEGMENT), table_data=lambda company, spec: table([]))["headline"]
 
     assert (headline["period"], headline["value"]) == ("FY2025", None)
+    assert headline["label"] == "Europe, share of revenue"
     assert headline["last_known"] == {"period": "FY2024", "value": 100.0}
 
 

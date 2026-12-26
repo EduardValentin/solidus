@@ -1,3 +1,4 @@
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
@@ -33,13 +34,19 @@ def worked_formula(sources: Sequence[FigureSource], metrics: Sequence[MetricValu
     else:
         inputs = [_input(sources, address, row, figure), _year_before(sources, address, row, figure)]
     return {
-        "text": text,
+        "text": _in_words(text, {each.series.address.name: each.series.label for each in inputs}),
         "fiscal_year": row.fiscal_year,
         "fiscal_quarter": row.fiscal_quarter,
         "inputs": [_input_answer(each) for each in inputs],
         "result": row.value,
         "result_text": figure_text(row.value, resolve(sources, address).unit),
     }
+
+
+def _in_words(formula: str, labels: dict[str, str]) -> str:
+    spelled = re.sub(r"prior\((\w+)\)", lambda found: f"{labels[found[1]]} a year before", formula)
+    spelled = re.sub(r"\b[a-z_]+\b", lambda found: labels.get(found[0], found[0]), spelled)
+    return spelled.replace(" * ", " × ").replace(" / ", " ÷ ").replace(" - ", " − ")
 
 
 def _latest_valued_row(metrics: Sequence[MetricValue], address: FigureAddress) -> MetricValue | None:

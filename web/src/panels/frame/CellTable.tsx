@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import type { TableData } from '../../api/panels.ts'
 import { ExplainRow } from '../../features/explanations/ExplainRow.tsx'
 import { withMinusSign } from '../../ui/format.ts'
@@ -18,11 +20,17 @@ type Props = Pick<PanelProps, 'rowMarkers' | 'rowActions'> & {
   table: TableData
   corner: string
   newest?: number
+  /** A mark drawn before a row's name, such as the swatch of its series. */
+  markOf?: (name: string) => ReactNode
+  /** Narrower cells on a phone, so that every column stays in view. */
+  compact?: boolean
 }
 
 /** A table the service built, cell for cell; `corner` heads the column of row names, `newest` marks one. */
-export function CellTable({ ticker, table, corner, newest = 1, rowMarkers, rowActions }: Props) {
+export function CellTable(props: Props) {
+  const { ticker, table, corner, newest = 1, markOf, compact = false, rowMarkers, rowActions } = props
   const periodType = QUARTERLY_TABLES.includes(table.name) ? 'Q' : 'FY'
+  const tight = compact ? 'max-tablet:px-4' : ''
   return (
     <ScrollRegion label={table.title}>
       <thead className="text-muted">
@@ -32,7 +40,9 @@ export function CellTable({ ticker, table, corner, newest = 1, rowMarkers, rowAc
               key={column}
               scope="col"
               className={
-                index === 0 ? ROW_HEADING : `${CELL} font-label ${wrapped(column)} ${index === newest ? NEWEST : ''}`
+                index === 0
+                  ? `${ROW_HEADING} ${tight}`
+                  : `${CELL} ${tight} font-label ${wrapped(column)} ${index === newest ? NEWEST : ''}`
               }
             >
               {index === 0 ? corner : column}
@@ -46,13 +56,19 @@ export function CellTable({ ticker, table, corner, newest = 1, rowMarkers, rowAc
             key={place}
             explained={figure && { ticker, figure, periodType }}
             label={name.text}
+            heading={
+              <>
+                {markOf?.(name.text)}
+                {name.text}
+              </>
+            }
             marker={figure && rowMarkers?.[rowKey(figure)]}
             action={figure && rowActions?.[rowKey(figure)]}
-            headingClass={ROW_HEADING}
+            headingClass={`${ROW_HEADING} ${tight}`}
             columns={table.columns.length}
           >
             {values.map((cell, index) => (
-              <td key={index} className={`${CELL} ${index + 1 === newest ? NEWEST : ''}`}>
+              <td key={index} className={`${CELL} ${tight} ${index + 1 === newest ? NEWEST : ''}`}>
                 {withMinusSign(cell.text)}
               </td>
             ))}

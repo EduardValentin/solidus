@@ -35,9 +35,9 @@ export function ExplainRow(props: Props) {
   return (
     <>
       <tr>
-        <th scope="row" className={headingClass}>
+        <th scope="row" data-label={label.trim()} className={headingClass}>
           <span className="flex items-center">
-            <span className="min-w-0">
+            <span className={`min-w-0 ${explained ? 'max-tablet:min-w-phone-label' : ''}`}>
               {heading}
               {marker && <> {marker}</>}
             </span>
@@ -66,7 +66,7 @@ export function ExplainRow(props: Props) {
               onKeyDown={closeOnEscape}
               className="sticky left-0 w-[100cqw] whitespace-normal p-14 text-left text-size-body"
             >
-              <FigureExplanationContent {...explained} />
+              <FigureExplanationContent {...explained} named={label} />
               {action && <div className="mt-14">{action}</div>}
             </div>
           </td>

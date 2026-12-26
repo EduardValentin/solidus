@@ -5,7 +5,6 @@ import { Button } from '../../ui/Button.tsx'
 import { Spinner } from '../../ui/Spinner.tsx'
 import { componentFor, hasPlot, type PanelProps } from '../registry.ts'
 import { Glance } from './Glance.tsx'
-import { Headline } from './Headline.tsx'
 import { MissingSeries } from './MissingSeries.tsx'
 import { TableNotes } from './TableNotes.tsx'
 import { UnknownType } from './UnknownType.tsx'
@@ -61,15 +60,10 @@ export function PanelBody({ panel, level, data, error, onRetry, ...drawing }: Bo
   if (level === 'glance') return <Glance title={panel.title} data={data} />
 
   const Drawing = componentFor(panel.type)
-  return (
-    <>
-      {data.headline && <Headline title={panel.title} headline={data.headline} />}
-      {Drawing ? (
-        createElement(Drawing, { data, level, stacked: panel.stacked, ...drawing })
-      ) : (
-        <UnknownType type={panel.type} />
-      )}
-    </>
+  return Drawing ? (
+    createElement(Drawing, { data, level, stacked: panel.stacked, ...drawing })
+  ) : (
+    <UnknownType type={panel.type} />
   )
 }
 

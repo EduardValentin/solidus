@@ -2338,6 +2338,8 @@ export interface components {
             text: string;
             /** Growth Pct */
             growth_pct: number | null;
+            /** Share Pct */
+            share_pct: number | null;
             /** Compared With */
             compared_with: string | null;
         };
