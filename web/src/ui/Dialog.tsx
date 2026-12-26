@@ -1,81 +1,42 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { Dialog as Base } from '@base-ui/react/dialog'
+import { cx } from 'class-variance-authority'
+import { X } from 'lucide-react'
+import { useRef, type ReactElement, type ReactNode, type RefObject } from 'react'
 
-import { Button } from './Button.tsx'
+import { IconButton } from './Button.tsx'
 
 type Props = {
+  trigger?: ReactElement
   open: boolean
   title: string
+  onOpen?: () => void
   onClose: () => void
-  /** Puts the close button beside the title, with these words, in place of "Close" below. */
-  closeBesideTitle?: string
-  /** As wide as the page, for what needs the room. */
   wide?: boolean
+  initialFocus?: RefObject<HTMLElement | null>
+  finalFocus?: RefObject<HTMLElement | null> | false
+  footer?: ReactNode
   children: ReactNode
+  closeBesideTitle?: string
 }
 
-export function Dialog({ open, title, onClose, closeBesideTitle, wide = false, children }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const told = useRef(false)
-  const titleId = useId()
+export function Dialog({ trigger, open, title, onOpen, onClose, wide, initialFocus, finalFocus, footer, children, closeBesideTitle }: Props) {
   const heading = useRef<HTMLHeadingElement>(null)
-
-  // Closed when the effect ends as well: a modal dialog in a hidden part of the page would block the rest of it.
-  useEffect(() => {
-    const element = dialog.current!
-    const title = heading.current!
-    if (!open) return
-    element.showModal()
-    // The browser scrolls to the first control; in a long dialog that hides the title, so the title takes the focus.
-    if (element.scrollTop > 0) {
-      title.tabIndex = -1
-      title.focus({ preventScroll: true })
-      element.scrollTop = 0
-    }
-    return () => {
-      title.removeAttribute('tabindex')
-      if (element.open) element.close()
-    }
-  }, [open])
-
-  // The browser sends the close event later, so the owner of `open` is told at once: it may open the dialog again.
-  function close() {
-    told.current = true
-    dialog.current?.close()
-    onClose()
-  }
-
-  function closed(byDialog: HTMLDialogElement) {
-    if (!told.current && !byDialog.open) onClose()
-    told.current = false
-  }
-
-  const size = wide ? 'w-[min(var(--size-content),98%)] p-12' : 'w-[min(var(--size-popover),94%)] p-22'
-
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby={titleId}
-      // React passes on the cancel and close events of a dialog opened inside this one.
-      onCancel={(event) => {
-        if (event.target !== event.currentTarget) return
-        event.preventDefault()
-        close()
-      }}
-      onClose={(event) => event.target === event.currentTarget && closed(event.currentTarget)}
-      className={`m-auto rounded-panel border border-border bg-panel text-text backdrop:bg-scrim ${size}`}
-    >
-      <div className="mb-14 flex items-center justify-between gap-12">
-        <h2 ref={heading} id={titleId} className="m-0">
-          {title}
-        </h2>
-        {closeBesideTitle && <Button onClick={close}>{closeBesideTitle}</Button>}
-      </div>
-      {children}
-      {!closeBesideTitle && (
-        <Button className="mt-14" onClick={close}>
-          Close
-        </Button>
-      )}
-    </dialog>
+    <Base.Root disablePointerDismissal open={open} onOpenChange={(next) => next ? onOpen?.() : onClose()}>
+      {trigger && <Base.Trigger render={trigger} />}
+      <Base.Portal>
+        <Base.Backdrop onClick={onClose} data-testid="backdrop" className="fixed inset-0 z-50 bg-scrim" />
+        <Base.Popup initialFocus={initialFocus ?? heading} finalFocus={finalFocus}
+          className={cx('fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] flex-col rounded-t-sheet border border-rule bg-surface pb-[env(safe-area-inset-bottom)] text-ink shadow-floating medium:inset-x-4 medium:bottom-auto medium:top-1/2 medium:max-h-[80dvh] medium:-translate-y-1/2 medium:rounded-panel',
+            wide ? 'medium:max-w-[67.5rem]' : 'medium:max-w-[30rem]')}>
+          <header className="inset-panel flex min-h-15 shrink-0 items-center justify-between gap-2 border-b border-rule py-2">
+            <Base.Title ref={heading} tabIndex={-1} className="text-heading font-semibold tracking-[-.025em]">{title}</Base.Title>
+            <Base.Close render={<IconButton icon={X} label={closeBesideTitle ?? 'Close'} />} />
+          </header>
+          <div data-dialog-body="" className="inset-panel min-h-0 overflow-auto overscroll-contain py-4 medium:py-5">{children}</div>
+          {footer && <footer className="inset-panel flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-rule py-3">{footer}</footer>}
+        </Base.Popup>
+      </Base.Portal>
+    </Base.Root>
   )
 }

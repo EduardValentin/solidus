@@ -1,5 +1,3 @@
-import { useRef, useState } from 'react'
-
 import { useDeleteTemplate, useLayoutTemplate, type TemplateSummary } from '../../api/templates.ts'
 import { Refusal } from '../../features/runs/Refusal.tsx'
 import { Button } from '../../ui/Button.tsx'
@@ -17,8 +15,6 @@ type Props = {
 export function DeleteTemplateDialog({ template, defaultName, announce, onClose }: Props) {
   const detail = useLayoutTemplate(template.id)
   const remove = useDeleteTemplate()
-  const [open, setOpen] = useState(true)
-  const deleted = useRef(false)
 
   function confirm() {
     if (remove.isPending) return
@@ -28,15 +24,14 @@ export function DeleteTemplateDialog({ template, defaultName, announce, onClose 
         announce(
           `${template.name} was deleted. ${companies.length ? returned(companies, defaultName) : 'No company followed it.'}`,
         )
-        deleted.current = true
-        setOpen(false)
+        onClose(true)
       },
       () => {},
     )
   }
 
   return (
-    <Dialog open={open} title={`Delete ${template.name}?`} onClose={() => onClose(deleted.current)}>
+    <Dialog open title={`Delete ${template.name}?`} onClose={() => onClose(false)}>
       <p className="mb-14">
         {detail.data ? (
           returned(detail.data.companies, `the default template, ${defaultName}`)

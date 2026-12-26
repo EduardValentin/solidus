@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 
 import { useSaveAsTemplate } from '../../../api/templates.ts'
 import { Refusal } from '../../../features/runs/Refusal.tsx'
@@ -18,12 +18,9 @@ type Props = {
 
 const takeFocus = (element: HTMLElement | null) => element?.focus()
 
-/** Mounted while it is open; it closes itself first, so the focus returns to the button that opened it. */
 export function SaveAsTemplateDialog({ ticker, unsaved, hiddenCount, onClose }: Props) {
   const save = useSaveAsTemplate(ticker)
   const [name, setName] = useState('')
-  const [open, setOpen] = useState(true)
-  const use = useRef<number>(undefined)
   const saved = save.data
 
   function submit(event: FormEvent) {
@@ -31,13 +28,8 @@ export function SaveAsTemplateDialog({ ticker, unsaved, hiddenCount, onClose }: 
     if (!save.isPending) save.mutate(name)
   }
 
-  function useSaved() {
-    use.current = saved!.id
-    setOpen(false)
-  }
-
   return (
-    <Dialog open={open} title="Save this page as a template" onClose={() => onClose(use.current)}>
+    <Dialog open title="Save this page as a template" onClose={() => onClose()}>
       {saved ? (
         <>
           <p ref={takeFocus} tabIndex={-1} className="mb-14 focus:outline-none">
@@ -61,7 +53,7 @@ export function SaveAsTemplateDialog({ ticker, unsaved, hiddenCount, onClose }: 
             </p>
           )}
           {unsaved && <p className="mb-14">Using it discards the unsaved changes on this page.</p>}
-          <Button className="mr-9" onClick={useSaved}>
+          <Button className="mr-9" onClick={() => onClose(saved.id)}>
             Use this template for {ticker}
           </Button>
         </>

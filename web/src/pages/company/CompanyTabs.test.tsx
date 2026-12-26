@@ -183,7 +183,7 @@ describe('the tabs of the company page', () => {
 
     await act(() => router.navigate(-1))
 
-    await vi.waitFor(() => expect(dialog.open).toBe(false))
+    await vi.waitFor(() => expect(dialog).not.toBeVisible())
   })
 
   it('shows the latest quarter before the first chart on a phone', async () => {

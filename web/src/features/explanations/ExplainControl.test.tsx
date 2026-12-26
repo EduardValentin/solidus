@@ -41,7 +41,7 @@ describe('ExplainControl', () => {
     renderWithClient(<ExplainControl label="Return on equity" target={FIGURE} />)
 
     await open()
-    expect(screen.getByRole('dialog', { name: 'Return on equity' })).toHaveAttribute('open')
+    expect(screen.getByRole('dialog', { name: 'Return on equity' })).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
 
     expect(screen.queryByRole('dialog')).toBeNull()

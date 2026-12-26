@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 
 import { usePanelLines, type PanelLine } from '../../api/panels.ts'
 import { Button } from '../../ui/Button.tsx'
@@ -15,6 +15,7 @@ type Props = { ticker: string; tabs: PageTab[]; onChoose: (line: PanelLine) => v
 
 /** The button at the end of the bar of tabs, and the search over every tab's panels, series and table rows. */
 export function FindFigure({ ticker, tabs, onChoose }: Props) {
+  const search = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
 
   return (
@@ -28,8 +29,9 @@ export function FindFigure({ ticker, tabs, onChoose }: Props) {
         {TITLE}
       </Button>
       {open && (
-        <Dialog open title={TITLE} onClose={() => setOpen(false)}>
+        <Dialog open initialFocus={search} title={TITLE} onClose={() => setOpen(false)}>
           <Search
+            input={search}
             ticker={ticker}
             tabs={tabs}
             onChoose={(line) => {
@@ -43,18 +45,13 @@ export function FindFigure({ ticker, tabs, onChoose }: Props) {
   )
 }
 
-function Search({ ticker, tabs, onChoose }: Props) {
+function Search({ ticker, tabs, onChoose, input }: Props & { input: React.RefObject<HTMLInputElement | null> }) {
   const { data, error, refetch } = usePanelLines(ticker)
   const [query, setQuery] = useState('')
   const results = findLines(data?.lines ?? [], query)
   const tabLabel = (line: PanelLine) => tabs.find((tab) => tab.key === line.tab)?.label
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    // A search field takes the first Escape to clear itself. Closing the dialog gives the focus back.
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      event.currentTarget.closest('dialog')!.close()
-    }
     if (event.key === 'Enter' && results[0]) {
       event.preventDefault()
       onChoose(results[0])
@@ -64,6 +61,7 @@ function Search({ ticker, tabs, onChoose }: Props) {
   return (
     <>
       <TextField
+        ref={input}
         label="Figure name"
         hideLabel
         type="search"

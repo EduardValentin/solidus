@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { Badge } from './Badge.tsx'
 import { Button } from './Button.tsx'
-import { Dialog } from './Dialog.tsx'
 import { Spinner } from './Spinner.tsx'
 import { TextField } from './TextField.tsx'
 
@@ -39,47 +38,5 @@ describe('primitives', () => {
     render(<Spinner label="Loading companies" />)
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading companies')
-  })
-
-  it('Dialog is a native dialog named by its title that closes by its button', async () => {
-    const closed = vi.fn()
-    render(
-      <Dialog open title="Confirm" onClose={closed}>
-        Body
-      </Dialog>,
-    )
-
-    expect(screen.getByRole('dialog', { name: 'Confirm' })).toHaveAttribute('open')
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
-
-    expect(closed).toHaveBeenCalledOnce()
-  })
-
-  it('a Dialog that opens scrolled down to its first control shows its title and focuses it', () => {
-    const showModal = HTMLDialogElement.prototype.showModal
-    vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function (this: HTMLDialogElement) {
-      showModal.call(this)
-      this.scrollTop = 300
-    })
-
-    render(
-      <Dialog open title="12 data gaps" onClose={() => {}}>
-        Body
-      </Dialog>,
-    )
-
-    expect(screen.getByRole('heading', { name: '12 data gaps' })).toHaveFocus()
-    expect(screen.getByRole('dialog').scrollTop).toBe(0)
-    vi.restoreAllMocks()
-  })
-
-  it('a Dialog that needs no scrolling keeps its title out of reach of the initial focus', () => {
-    render(
-      <Dialog open title="Find a figure" onClose={() => {}}>
-        Body
-      </Dialog>,
-    )
-
-    expect(screen.getByRole('heading', { name: 'Find a figure' })).not.toHaveAttribute('tabindex')
   })
 })

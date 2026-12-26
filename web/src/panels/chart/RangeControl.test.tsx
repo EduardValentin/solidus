@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
@@ -101,8 +101,7 @@ describe('RangeControl', () => {
 
   it.each([
     ['Cancel', (dialog: HTMLElement) => userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))],
-    // jsdom closes no dialog on Escape; a browser does it by calling close.
-    ['Escape', async (dialog: HTMLElement) => act(() => (dialog as HTMLDialogElement).close())],
+    ['Escape', () => userEvent.keyboard('{Escape}')],
   ])('keeps the range and returns the focus on %s', async (_, leave) => {
     draw(history(years(12)))
 

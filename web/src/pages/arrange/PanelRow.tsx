@@ -46,7 +46,7 @@ export function PanelRow({
       className={`flex items-center gap-8 rounded-control border px-6 py-5 text-size-control max-tablet:p-4 max-tablet:text-size-note ${surface} ${outline}`}
     >
       <Button
-        variant="row"
+        variant="secondary"
         data-control="handle"
         aria-label={`Move ${title}`}
         aria-keyshortcuts="ArrowUp ArrowDown"
@@ -73,7 +73,7 @@ export function PanelRow({
       <b className="min-w-0">{title}</b>
       <div className="ml-auto flex shrink-0 items-center gap-8">
         <Button
-          variant="row"
+          variant="secondary"
           data-control="up"
           aria-label={`Move ${title} up`}
           disabled={index === 0}
@@ -82,7 +82,7 @@ export function PanelRow({
           ↑
         </Button>
         <Button
-          variant="row"
+          variant="secondary"
           data-control="down"
           aria-label={`Move ${title} down`}
           disabled={index === count - 1}

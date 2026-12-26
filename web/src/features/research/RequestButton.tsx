@@ -26,7 +26,7 @@ export function RequestButton({ ticker, label, plain = false, onClick }: Props) 
   return (
     <div className="flex flex-col items-start gap-4">
       <Button
-        variant={plain ? 'plain' : 'outline'}
+        variant={plain ? 'plain' : 'secondary'}
         className={`${plain ? 'px-4 text-size-note text-accent' : ''} aria-disabled:cursor-default aria-disabled:text-muted`}
         aria-disabled={disabled}
         aria-describedby={working ? reasonId : undefined}

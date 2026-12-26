@@ -73,7 +73,7 @@ describe('Gaps', () => {
     await userEvent.click(within(confirmation).getByRole('button', { name: 'Close' }))
 
     expect(screen.queryByRole('dialog', { name: 'Close gaps' })).toBeNull()
-    expect(screen.getByRole('dialog', { name: '1 data gap' })).toHaveAttribute('open')
+    expect(screen.getByRole('dialog', { name: '1 data gap' })).toBeVisible()
   })
 
   it.each([null, { groups: [] }])('is absent without gaps, %j', (gaps) => {

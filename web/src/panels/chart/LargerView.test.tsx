@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -70,8 +70,8 @@ describe('the larger view', () => {
 
     await userEvent.click(within(dialog).getByRole('button', { name: /^Cost/ }))
     await userEvent.click(within(dialog).getByRole('button', { name: /^Chart range/ }))
-    await userEvent.click(within(dialog).getByRole('button', { name: '3 years' }))
-    expect(dialog).toHaveAttribute('open')
+    await userEvent.click(screen.getByRole('button', { name: '3 years' }))
+    expect(dialog).toBeVisible()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
 
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -84,9 +84,9 @@ describe('the larger view', () => {
     draw()
     const dialog = await open()
     await userEvent.click(within(dialog).getByRole('button', { name: /^Chart range/ }))
-    const range = within(dialog).getByRole<HTMLDialogElement>('dialog', { name: 'Chart range' })
+    screen.getByRole('dialog', { name: 'Chart range' })
 
-    act(() => range.close())
+    await userEvent.keyboard('{Escape}')
 
     expect(screen.getByRole('dialog', { name: 'Revenue' })).toBeInTheDocument()
   })
