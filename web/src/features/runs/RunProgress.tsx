@@ -1,13 +1,15 @@
-import { useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
 import { isActive, useRun, useRunEvents, type Run } from '../../api/runs.ts'
 import { Notice } from '../../ui/Notice.tsx'
 import { Spinner } from '../../ui/Spinner.tsx'
+import { RunDates } from './RunDates.tsx'
 import { RunActions } from './RunActions.tsx'
 import { RunBadge } from './RunBadge.tsx'
 import { RunOutcome } from './RunOutcome.tsx'
 import { runTitle } from './runTitle.ts'
 import { StepList } from './StepList.tsx'
+import { stepName } from './stepName.ts'
 import { UsageSummary } from './UsageSummary.tsx'
 import { useRunEnded } from './useRunEnded.ts'
 
@@ -37,6 +39,18 @@ export function RunDetails({ runId }: { runId: number }) {
   const { data: run, error } = useRun(runId)
   const { events } = useRunEvents(runId)
   useRunEnded(runId, run?.company ?? '')
+  const outcome = useRef<HTMLDivElement>(null)
+  const stopGone = useRef(false)
+  const onStopGone = useCallback(() => {
+    stopGone.current = true
+  }, [])
+
+  // The Stop button left with the focus on it: the run's ending takes it over.
+  useEffect(() => {
+    if (!stopGone.current || !outcome.current) return
+    stopGone.current = false
+    outcome.current.focus()
+  })
 
   if (!run) {
     return error ? (
@@ -52,10 +66,10 @@ export function RunDetails({ runId }: { runId: number }) {
 
   return (
     <div className="min-w-0 wrap-anywhere">
+      <RunDates run={run} />
+      <RunOutcome ref={outcome} run={run} actions={<RunActions run={run} onStopGone={onStopGone} />} />
       <UsageSummary run={run} />
       <StepList steps={run.steps} events={events} />
-      <RunOutcome run={run} />
-      <RunActions run={run} />
       <Announcement run={run} />
     </div>
   )
@@ -71,7 +85,7 @@ function news(before: Run, now: Run) {
   const held = new Map(before.steps.map((step) => [step.key, stepState(step)]))
   const said = now.steps
     .filter((step) => step.status !== 'waiting' && held.get(step.key) !== stepState(step))
-    .map((step) => `${step.label}: ${stepState(step)}`)
+    .map((step) => `${stepName(step)}: ${stepState(step)}`)
   if (isActive(before) && !isActive(now)) said.push(`Run ${now.status_label}`)
   return said.join('. ')
 }

@@ -162,3 +162,8 @@ export function day(moment: string): string {
 }
 
 export const counted = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
+
+/** When a run did something, to the minute, in the reader's time zone. */
+export function runTime(moment: string): string {
+  return new Date(moment).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+}
