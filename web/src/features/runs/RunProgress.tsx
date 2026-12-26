@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react'
+import { useEffect, useId, useRef, type RefObject } from 'react'
 
 import { SectionHeading } from '../../ui/Panel.tsx'
 import { Notice } from '../../ui/Notice.tsx'
@@ -8,11 +8,23 @@ import { RunBody } from './RunBody.tsx'
 import { runTitle } from './runTitle.ts'
 import { useRunView } from './useRunView.ts'
 
+type Props = {
+  runId: number
+  /** Names the run whose heading is to take the focus; the run that takes it clears the request. */
+  focusRequestRef?: RefObject<number | undefined>
+}
+
 /** One run shown within another page, under a heading of its own. */
-export function RunProgress({ runId }: { runId: number }) {
+export function RunProgress({ runId, focusRequestRef }: Props) {
   const { run, error, events, outcomeRef, onStopGone } = useRunView(runId)
   const titleId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    if (focusRequestRef?.current !== runId) return
+    focusRequestRef.current = undefined
+    heading.current?.focus()
+  })
 
   return (
     <section aria-labelledby={titleId} className="mb-6 grid min-w-0 gap-3 wrap-anywhere">

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react'
+import { useRef } from 'react'
 
 import type { Run } from '../../api/runs.ts'
 import { RunProgress } from '../../features/runs/RunProgress.tsx'
@@ -13,24 +13,8 @@ export function useRunViews(ticker: string) {
     startedRunRef.current = run.id
     nameRun(run.id)
   }
-  const views = runIds.map((runId) => <ShownRun key={runId} runId={runId} startedRunRef={startedRunRef} />)
+  // The button of the run just started is gone, so the focus goes to the run's heading.
+  const views = runIds.map((runId) => <RunProgress key={runId} runId={runId} focusRequestRef={startedRunRef} />)
 
   return { views, follow }
-}
-
-/** Takes the focus to the heading of the run just started, whose button is gone. */
-function ShownRun({ runId, startedRunRef }: { runId: number; startedRunRef: RefObject<number | undefined> }) {
-  const box = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (startedRunRef.current !== runId) return
-    startedRunRef.current = undefined
-    box.current?.querySelector('h2')?.focus()
-  })
-
-  return (
-    <div ref={box}>
-      <RunProgress runId={runId} />
-    </div>
-  )
 }

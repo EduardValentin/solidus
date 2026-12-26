@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react'
 
 import { useCompany } from '../../api/companies.ts'
 import { invalidateProjection } from '../../api/projections.ts'
-import { CompanyRunAction } from './CompanyRunAction.tsx'
+import { CompanyRunAction } from '../runs/CompanyRunAction.tsx'
 
 const LABELS = { first: 'Propose a projection', again: 'Propose again' }
 

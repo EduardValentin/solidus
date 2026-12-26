@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 
 import { verdictKey, type Projection } from '../../api/projections.ts'
-import { CompanyRunAction } from './CompanyRunAction.tsx'
+import { CompanyRunAction } from '../runs/CompanyRunAction.tsx'
 
 type Props = { ticker: string; state: Projection['state'] }
 

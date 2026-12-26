@@ -1,7 +1,5 @@
-import { useState } from 'react'
-
 import { isActive, useActiveRuns, useLastRun, type Run } from '../../api/runs.ts'
-import { StartRunDialog } from '../../features/runs/StartRunDialog.tsx'
+import { useRunAsk } from '../../features/runs/useRunAsk.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { day } from '../../ui/format.ts'
 
@@ -10,7 +8,7 @@ const KIND = 'close_gaps'
 export function useCloseGaps(ticker: string, onStarted: (run: Run) => void) {
   const { data: active } = useActiveRuns(ticker)
   const { data: last } = useLastRun(ticker, KIND)
-  const [asking, setAsking] = useState(false)
+  const { ask, dialog } = useRunAsk(onStarted)
   const offered = active !== undefined && !active.some((run) => run.kind === KIND)
 
   return {
@@ -21,23 +19,21 @@ export function useCloseGaps(ticker: string, onStarted: (run: Run) => void) {
       </p>
     ),
     action: offered && (
-      <Button variant="primary" onClick={() => setAsking(true)}>
+      <Button
+        variant="primary"
+        onClick={() =>
+          ask({
+            title: 'Close gaps',
+            sentence: `The collector reads the filed statements of ${ticker} and its peers and proposes a source for each gap. The service tests each proposal and keeps only what passes.`,
+            kind: KIND,
+            company: ticker,
+            request: {},
+          })
+        }
+      >
         Close gaps
       </Button>
     ),
-    confirmation: asking && (
-      <StartRunDialog
-        title="Close gaps"
-        sentence={`The collector reads the filed statements of ${ticker} and its peers and proposes a source for each gap. The service tests each proposal and keeps only what passes.`}
-        kind={KIND}
-        company={ticker}
-        request={{}}
-        onStarted={(run) => {
-          setAsking(false)
-          onStarted(run)
-        }}
-        onClose={() => setAsking(false)}
-      />
-    ),
+    confirmation: dialog,
   }
 }

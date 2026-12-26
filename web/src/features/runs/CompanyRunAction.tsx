@@ -1,11 +1,11 @@
 import { Plus } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 
-import { isActive, useActiveRuns, useRun, type Run } from '../../api/runs.ts'
+import { isActive, useActiveRuns, useRun } from '../../api/runs.ts'
 import { Button } from '../../ui/Button.tsx'
-import { RunProgress } from '../runs/RunProgress.tsx'
-import { StartRunDialog } from '../runs/StartRunDialog.tsx'
-import { useRunEnded } from '../runs/useRunEnded.ts'
+import { RunProgress } from './RunProgress.tsx'
+import { useRunAsk } from './useRunAsk.tsx'
+import { useRunEnded } from './useRunEnded.ts'
 
 type Props = {
   ticker: string
@@ -31,9 +31,7 @@ export function CompanyRunAction({ ticker, kind, label, blocked, title, sentence
   const { data: active } = useActiveRuns(ticker)
   const [followed, setFollowed] = useState<number>()
   const { data: run } = useRun(followed)
-  const [asking, setAsking] = useState(false)
   const startedRunRef = useRef<number>(undefined)
-  const progress = useRef<HTMLDivElement>(null)
   const reasonId = useId()
 
   const working = active?.find((each) => each.kind === kind)
@@ -43,17 +41,10 @@ export function CompanyRunAction({ ticker, kind, label, blocked, title, sentence
   useRunEnded(followed, ticker, onEnded)
 
   // The button of the run just started is gone, so the focus goes to the run's heading.
-  useEffect(() => {
-    if (startedRunRef.current === undefined || startedRunRef.current !== followed) return
-    startedRunRef.current = undefined
-    progress.current?.querySelector('h2')?.focus()
-  })
-
-  const follow = (started: Run) => {
-    setAsking(false)
+  const { ask, dialog } = useRunAsk((started) => {
     startedRunRef.current = started.id
     setFollowed(started.id)
-  }
+  })
 
   const button = label && offered && (
     <div className="flex min-w-0 flex-wrap items-center gap-3">
@@ -63,7 +54,7 @@ export function CompanyRunAction({ ticker, kind, label, blocked, title, sentence
         icon={primary ? Plus : undefined}
         aria-disabled={blocked !== undefined}
         aria-describedby={blocked === undefined ? undefined : reasonId}
-        onClick={() => blocked === undefined && setAsking(true)}
+        onClick={() => blocked === undefined && ask({ title, sentence, kind, company: ticker, request: {} })}
       >
         {label}
       </Button>
@@ -76,20 +67,10 @@ export function CompanyRunAction({ ticker, kind, label, blocked, title, sentence
   )
   const progressed = (
     <>
-      {asking && (
-        <StartRunDialog
-          title={title}
-          sentence={sentence}
-          kind={kind}
-          company={ticker}
-          request={{}}
-          onStarted={follow}
-          onClose={() => setAsking(false)}
-        />
-      )}
+      {dialog}
       {followed !== undefined && (
-        <div ref={progress} className="w-full min-w-0">
-          <RunProgress runId={followed} />
+        <div className="w-full min-w-0">
+          <RunProgress runId={followed} focusRequestRef={startedRunRef} />
         </div>
       )}
     </>

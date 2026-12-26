@@ -9,7 +9,7 @@ import { Panel } from '../../ui/Panel.tsx'
 import { RenewalMark } from '../research/RenewalMark.tsx'
 import { StateMark } from '../research/StateMark.tsx'
 import { useTitledResearch } from '../research/useTitledResearch.ts'
-import { StartRunDialog } from '../runs/StartRunDialog.tsx'
+import { useRunAsk } from '../runs/useRunAsk.tsx'
 import { KPIS, updateRequest, updateTitle } from './request.ts'
 
 type Props = { ticker: string; onStarted: (run: Run) => void; onClose: () => void }
@@ -20,13 +20,13 @@ export function QuarterUpdateChecklist({ ticker, onStarted, onClose }: Props) {
   const { data: active } = useActiveRuns(ticker)
   const { items } = useTitledResearch(ticker)
   const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set())
-  const [asking, setAsking] = useState(false)
+  const { ask, dialog } = useRunAsk(onStarted)
   const heading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => heading.current?.focus(), [])
 
   // A run hides the form as it hides the offer, but not the dialog of the start that is being confirmed.
-  if (!update?.offered || (active?.length !== 0 && !asking)) return null
+  if (!update?.offered || (active?.length !== 0 && !dialog)) return null
 
   const { sections, judgments, kpis_waiting, annual_report_note, budget_usd } = update
   const title = updateTitle(update)
@@ -42,7 +42,13 @@ export function QuarterUpdateChecklist({ ticker, onStarted, onClose }: Props) {
         aria-label={title}
         onSubmit={(submit) => {
           submit.preventDefault()
-          setAsking(true)
+          ask({
+            title,
+            sentence: `The service refreshes ${ticker}, reads the KPIs it can by rule, and starts agents only for what is checked.`,
+            kind: 'quarter_update',
+            company: ticker,
+            request: updateRequest(update, unchecked),
+          })
         }}
       >
         <Panel title={title} headingRef={heading}>
@@ -83,17 +89,7 @@ export function QuarterUpdateChecklist({ ticker, onStarted, onClose }: Props) {
           </div>
         </Panel>
       </form>
-      {asking && (
-        <StartRunDialog
-          title={title}
-          sentence={`The service refreshes ${ticker}, reads the KPIs it can by rule, and starts agents only for what is checked.`}
-          kind="quarter_update"
-          company={ticker}
-          request={updateRequest(update, unchecked)}
-          onStarted={onStarted}
-          onClose={() => setAsking(false)}
-        />
-      )}
+      {dialog}
     </>
   )
 }

@@ -5,7 +5,7 @@ import type { Run } from '../../api/runs.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { Select } from '../../ui/Field.tsx'
-import { StartRunDialog } from '../runs/StartRunDialog.tsx'
+import { useRunAsk } from '../runs/useRunAsk.tsx'
 import { targetOf } from './anchors.ts'
 import { judgeSentence } from './judgeSentence.ts'
 import { standardJudgments } from './standardJudgments.ts'
@@ -19,7 +19,7 @@ type Props = { ticker: string; items: ResearchItem[]; onStarted?: (run: Run) => 
  * caller mounts it while it is asked for.
  */
 export function JudgeAgain({ ticker, items, onStarted, onClose }: Props) {
-  const [confirming, setConfirming] = useState(false)
+  const { ask, dialog: confirmation } = useRunAsk(onStarted, onClose)
   const [picked, setPicked] = useState<string>()
   const form = useId()
   const judgments = standardJudgments(items).toSorted(
@@ -31,25 +31,16 @@ export function JudgeAgain({ ticker, items, onStarted, onClose }: Props) {
   const choose = (submit: FormEvent) => {
     submit.preventDefault()
     setPicked(chosen.item)
-    setConfirming(true)
+    ask({
+      title: JUDGE_AGAIN,
+      sentence: judgeSentence(chosen.title),
+      kind: 'judgment',
+      company: ticker,
+      request: { target: targetOf(chosen.item) },
+    })
   }
 
-  if (confirming) {
-    return (
-      <StartRunDialog
-        title={JUDGE_AGAIN}
-        sentence={judgeSentence(chosen.title)}
-        kind="judgment"
-        company={ticker}
-        request={{ target: targetOf(chosen.item) }}
-        onStarted={(run) => {
-          onClose()
-          onStarted?.(run)
-        }}
-        onClose={onClose}
-      />
-    )
-  }
+  if (confirmation) return confirmation
 
   return (
     <Dialog

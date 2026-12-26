@@ -1,7 +1,5 @@
-import { useState } from 'react'
-
 import type { Run } from '../../api/runs.ts'
-import { StartRunDialog } from '../runs/StartRunDialog.tsx'
+import { useRunAsk } from '../runs/useRunAsk.tsx'
 import { RequestButton } from './RequestButton.tsx'
 
 type Props = {
@@ -16,25 +14,17 @@ type Props = {
 
 /** A button that starts one kind of research run, once the owner has confirmed its budget. */
 export function RunRequest({ ticker, label, sentence, kind, request, plain, onStarted }: Props) {
-  const [asking, setAsking] = useState(false)
+  const { ask, dialog } = useRunAsk(onStarted)
 
   return (
     <>
-      <RequestButton ticker={ticker} label={label} plain={plain} onClick={() => setAsking(true)} />
-      {asking && (
-        <StartRunDialog
-          title={label}
-          sentence={sentence}
-          kind={kind}
-          company={ticker}
-          request={request}
-          onStarted={(run) => {
-            setAsking(false)
-            onStarted?.(run)
-          }}
-          onClose={() => setAsking(false)}
-        />
-      )}
+      <RequestButton
+        ticker={ticker}
+        label={label}
+        plain={plain}
+        onClick={() => ask({ title: label, sentence, kind, company: ticker, request })}
+      />
+      {dialog}
     </>
   )
 }
