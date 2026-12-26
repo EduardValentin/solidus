@@ -16,6 +16,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 const tones = {
   neutral: 'text-quiet',
@@ -63,7 +64,7 @@ type Props = {
   status: StatusName
   period?: string
   /** The service's own word, or a count, in place of the status's word. */
-  label?: string
+  label?: ReactNode
   /** Makes the status a button that shows what is behind it. */
   onOpen?: () => void
 }
@@ -77,7 +78,7 @@ export function Status({ status, period, label, onOpen }: Props) {
       {period && ' · ' + period}
     </>
   )
-  const style = cx('inline-flex items-center gap-1.5 text-caption font-medium', tones[tone])
+  const style = cx('inline-flex items-center gap-1.5 text-caption font-medium whitespace-nowrap', tones[tone])
   return onOpen ? (
     <button data-ui="" type="button" className={cx('hit rounded-control over:bg-hover', style)} onClick={onOpen}>
       {content}

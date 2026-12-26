@@ -16,14 +16,14 @@ const tickers = () =>
   screen.queryAllByRole('rowheader').map((header) => within(header).getByText(/^[A-Z]+$/).textContent)
 
 const inRouter = (ui: ReactNode) => renderWithClient(<MemoryRouter>{ui}</MemoryRouter>)
-const renderTable = (companies: CompanyEntry[]) => inRouter(<CompanyTable companies={companies} />)
+const loads = { loads: {}, load: () => {} }
+const renderTable = (companies: CompanyEntry[]) => inRouter(<CompanyTable companies={companies} loads={loads} />)
 
 describe('CompanyTable', () => {
   it('keeps the order the service answers', () => {
     renderTable([ZIBB, BLOP, FLUM])
 
     expect(screen.getByRole('table', { name: 'Favourites first' })).toBeVisible()
-    expect(screen.getByRole('table').querySelector('caption')).toHaveTextContent('Favourites first · Revenue')
     expect(tickers()).toEqual(['ZIBB', 'BLOP', 'FLUM'])
     expect(screen.getByRole('status')).toHaveTextContent('3 companies')
   })
@@ -31,7 +31,7 @@ describe('CompanyTable', () => {
   it('filters by text, depth and attention', async () => {
     renderTable([ZIBB, BLOP, FLUM])
     const user = userEvent.setup()
-    const search = screen.getByRole('searchbox', { name: 'Search name or ticker' })
+    const search = screen.getByRole('searchbox', { name: 'Name or ticker' })
     const depth = screen.getByRole('combobox', { name: 'Depth' })
     const attention = screen.getByRole('checkbox', { name: 'Needs attention' })
 
@@ -45,7 +45,7 @@ describe('CompanyTable', () => {
 
     await user.selectOptions(depth, 'Projected')
     expect(tickers()).toEqual(['FLUM'])
-    await user.selectOptions(depth, 'All')
+    await user.selectOptions(depth, 'All depths')
 
     await user.click(attention)
     expect(tickers()).toEqual(['BLOP'])
@@ -68,7 +68,7 @@ describe('CompanyTable', () => {
     })
     function Listed() {
       const { data } = useCompanies()
-      return data ? <CompanyTable companies={data} /> : null
+      return data ? <CompanyTable companies={data} loads={loads} /> : null
     }
     inRouter(<Listed />)
     await screen.findByRole('table')

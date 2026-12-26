@@ -1,14 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
-import { useCompanies, useJob, type SearchMatch } from '../../api/companies.ts'
 import { ApiError } from '../../api/client.ts'
-import { Badge } from '../../ui/Badge.tsx'
+import { useCompanies, useJob, type SearchMatch } from '../../api/companies.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
-import { Spinner } from '../../ui/Spinner.tsx'
+import { Status } from '../../ui/Status.tsx'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
-import { JobBadge } from '../../ui/JobBadge.tsx'
 
 export type Load = { match: SearchMatch; jobId?: number; error?: Error }
 
@@ -23,7 +21,7 @@ export function LoadProgress({ load, onRetry }: { load: Load; onRetry: () => voi
       </Failure>
     )
   }
-  if (jobId === undefined) return <Spinner label="Asking for the load" />
+  if (jobId === undefined) return <Status status="loading" label="Asking for the load" />
   return <JobProgress key={jobId} jobId={jobId} match={match} onRetry={onRetry} />
 }
 
@@ -40,10 +38,10 @@ function JobProgress({ jobId, match, onRetry }: { jobId: number; match: SearchMa
   }, [ended, client])
 
   if (!job) {
-    if (!error) return <Spinner label="Asking for the load" />
+    if (!error) return <Status status="loading" label="Asking for the load" />
     return (
-      <Notice role="alert" tone="concern">
-        The progress could not be read: {error.message} <Button onClick={() => refetch()}>Try again</Button>
+      <Notice tone="concern" action={<Button onClick={() => refetch()}>Try again</Button>}>
+        The progress could not be read: {error.message}
       </Notice>
     )
   }
@@ -53,10 +51,12 @@ function JobProgress({ jobId, match, onRetry }: { jobId: number; match: SearchMa
         {[job.error ?? 'the load failed']}
       </Failure>
     )
+  if (job.status === 'done') return <Loaded ticker={match.ticker} />
+
   return (
-    <div aria-live="polite" className="text-size-note text-muted">
-      {job.status === 'done' ? <Loaded ticker={match.ticker} /> : <JobBadge job={job} />}
-      {job.status !== 'done' && steps.length > 0 && (
+    <div aria-live="polite" className="grid gap-1 text-caption text-secondary">
+      <Status status={job.status === 'running' ? 'running' : 'waiting'} />
+      {steps.length > 0 && (
         <ol aria-label={`Progress of ${match.name}`}>
           {steps.map((step) => (
             <li key={step}>{step}</li>
@@ -71,12 +71,10 @@ function Loaded({ ticker }: { ticker: string }) {
   const warning = useCompanies().data?.find((company) => company.ticker === ticker)?.warning
 
   return (
-    <>
-      <Badge tone="fine" symbol="✓">
-        Loaded
-      </Badge>
-      {warning && <p className="mt-4 text-watch">{warning}</p>}
-    </>
+    <div aria-live="polite" className="grid gap-1">
+      <Status status="done" label="Loaded" />
+      {warning && <p className="text-caption text-warn">{warning}</p>}
+    </div>
   )
 }
 
@@ -84,22 +82,20 @@ type FailureProps = { word: string; match: SearchMatch; onRetry?: () => void; ch
 
 function Failure({ word, match, onRetry, children }: FailureProps) {
   return (
-    <div className="flex flex-wrap items-center gap-10">
-      <div role="alert" className="text-size-note text-muted">
-        <Badge tone="concern" symbol="×">
-          {word}
-        </Badge>
-        {children.map((sentence) => (
-          <p key={sentence} className="mt-4">
-            {sentence}
-          </p>
-        ))}
-      </div>
-      {onRetry && (
-        <Button onClick={onRetry}>
-          Load <VisuallyHidden>{match.name}</VisuallyHidden> again
-        </Button>
-      )}
-    </div>
+    <Notice
+      tone="concern"
+      action={
+        onRetry && (
+          <Button onClick={onRetry}>
+            Retry <VisuallyHidden>loading {match.name}</VisuallyHidden>
+          </Button>
+        )
+      }
+    >
+      <strong className="font-semibold">{word}</strong>
+      {children.map((sentence) => (
+        <p key={sentence}>{sentence}</p>
+      ))}
+    </Notice>
   )
 }

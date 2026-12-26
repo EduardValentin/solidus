@@ -78,7 +78,7 @@ const places: Record<Place, string> = {
   middle: 'col-start-4 row-start-1 self-center @max-[22rem]:hidden',
   end: 'col-start-5 row-start-1 justify-self-end text-right',
   below: 'col-start-2 col-span-2 row-start-2 self-center',
-  belowEnd: 'col-start-4 col-span-2 row-start-2 justify-self-end self-center',
+  belowEnd: 'col-start-4 col-span-2 row-start-2 justify-self-end self-center @max-2xl:-my-2.5',
   none: '@max-2xl:hidden',
 }
 
@@ -92,7 +92,7 @@ const inColumns = '@2xl:col-span-1 @2xl:col-start-auto @2xl:row-start-auto @2xl:
 const template = <Key extends string>(columns: Column<Key>[]) =>
   columns.map(({ share }) => (share ? `minmax(0,${share}fr)` : 'auto')).join(' ')
 
-const stackedRow = 'grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] gap-x-3 gap-y-1'
+const stackedRow = 'grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] gap-x-2 gap-y-1'
 const columnRow = '@2xl:col-span-full @2xl:grid-cols-subgrid @2xl:gap-x-4 @2xl:px-5'
 
 /**
@@ -115,7 +115,7 @@ export function RowTable<Key extends string>({
   const headsStacked = columns.some((column) => column.stackedHead)
   const place = (column: Column<Key>) =>
     cx(
-      'min-w-0',
+      'min-w-0 text-left',
       (!hasLead && placesWithoutLead[column.stacked]) || places[column.stacked],
       inColumns,
       column.align === 'end' ? '@2xl:justify-self-end @2xl:text-right' : '@2xl:justify-self-start @2xl:text-left',
@@ -150,7 +150,7 @@ export function RowTable<Key extends string>({
                 role="columnheader"
                 scope="col"
                 className={cx(
-                  'font-medium',
+                  'font-medium whitespace-nowrap',
                   place(column),
                   !column.stackedHead && '@max-2xl:sr-only',
                 )}
@@ -175,7 +175,7 @@ export function RowTable<Key extends string>({
               className={cx(
                 stackedRow,
                 columnRow,
-                'relative min-h-16 content-center border-t border-rule py-3 text-control first:border-t-0 focus-within:bg-raised hover:bg-raised @2xl:first:border-t',
+                'relative min-h-16 content-center border-t border-rule py-2.5 text-control first:border-t-0 focus-within:bg-raised hover:bg-raised @2xl:first:border-t',
               )}
             >
               {columns.map((column) =>

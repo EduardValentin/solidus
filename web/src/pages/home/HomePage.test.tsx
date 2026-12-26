@@ -43,20 +43,23 @@ describe('HomePage', () => {
     serveCompanies(() => [])
     renderPage()
 
-    expect(await screen.findByText('No company yet. Add one below.')).toBeVisible()
+    expect(await screen.findByText('No company yet')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Add company' })).toBeVisible()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
-    expect(screen.queryByRole('searchbox', { name: 'Search name or ticker' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('searchbox', { name: 'Name or ticker' })).not.toBeInTheDocument()
   })
 
-  it("adds each company's projection to its row and links to all of them", async () => {
+  it("adds each company's base case return to its row", async () => {
     const fetched = serveCompanies(
       () => [company()],
       () => projectionList(),
     )
     renderPage()
 
-    expect(await screen.findByText('Base case +8.4% a year')).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Projections' })).toHaveAttribute('href', '/projections')
+    expect(await screen.findByRole('link', { name: /\+8\.4% a year\s*base case of NKE/ })).toHaveAttribute(
+      'href',
+      '/companies/NKE/projection',
+    )
     expect(fetched).toHaveBeenCalledWith('/api/projections?limit=200&offset=0', expect.anything())
   })
 

@@ -1,52 +1,121 @@
-import type { CompanyEntry } from '../../api/companies.ts'
-import { Checkbox } from '../../ui/Checkbox.tsx'
-import { Select } from '../../ui/Select.tsx'
-import { TextField } from '../../ui/TextField.tsx'
+import { SlidersHorizontal } from 'lucide-react'
+import { useState } from 'react'
+
+import { Button, IconButton } from '../../ui/Button.tsx'
+import { Check } from '../../ui/Check.tsx'
+import { Dialog } from '../../ui/Dialog.tsx'
+import { Field, Select } from '../../ui/Field.tsx'
+import { useMediaQuery } from '../../ui/useMediaQuery.ts'
 import { DEPTH_WORDS } from './depth.ts'
+import { NO_FILTER, type Filter } from './filter.ts'
 
-export type Filter = { text: string; depth: keyof typeof DEPTH_WORDS | ''; attentionOnly: boolean }
+type Props = { filter: Filter; onChange: (filter: Filter) => void }
 
-export const NO_FILTER: Filter = { text: '', depth: '', attentionOnly: false }
+export function Filters({ filter, onChange }: Props) {
+  const phone = useMediaQuery('(max-width: 760px)')
 
-export function matches(company: CompanyEntry, { text, depth, attentionOnly }: Filter): boolean {
   return (
-    `${company.ticker} ${company.name}`.toLowerCase().includes(text.trim().toLowerCase()) &&
-    (depth === '' || company.depth === depth) &&
-    (!attentionOnly || company.attention.length > 0)
+    <div role="search" className="flex flex-wrap items-center gap-3">
+      <Field
+        type="search"
+        label="Name or ticker"
+        hideLabel
+        placeholder="Name or ticker"
+        className="flex-1 medium:max-w-80"
+        value={filter.text}
+        onChange={(event) => onChange({ ...filter, text: event.target.value })}
+      />
+      {phone ? (
+        <FilterSheet filter={filter} onChange={onChange} />
+      ) : (
+        <>
+          <Depth value={filter.depth} onChange={(depth) => onChange({ ...filter, depth })} hideLabel />
+          <div className="ml-auto">
+            <Attention checked={filter.attentionOnly} onChange={(attentionOnly) => onChange({ ...filter, attentionOnly })} />
+          </div>
+        </>
+      )}
+    </div>
   )
 }
 
-export function Filters({ filter, onChange }: { filter: Filter; onChange: (filter: Filter) => void }) {
+function FilterSheet({ filter, onChange }: Props) {
+  const [draft, setDraft] = useState<Filter>()
+  const narrowed = filter.depth !== '' || filter.attentionOnly
+  const close = () => setDraft(undefined)
+
   return (
-    <div className="mb-20 flex flex-wrap items-center gap-16">
-      <div className="max-tablet:w-full">
-        <TextField
-          label="Search name or ticker"
-          hideLabel
-          type="search"
-          placeholder="Search name or ticker"
-          className="w-search max-tablet:w-full"
-          value={filter.text}
-          onChange={(event) => onChange({ ...filter, text: event.target.value })}
-        />
-      </div>
-      <Select
-        label="Depth"
-        value={filter.depth}
-        onChange={(event) => onChange({ ...filter, depth: event.target.value as Filter['depth'] })}
-      >
-        <option value="">All</option>
-        {Object.entries(DEPTH_WORDS).map(([depth, word]) => (
-          <option key={depth} value={depth}>
-            {word}
-          </option>
-        ))}
-      </Select>
-      <Checkbox
-        label="Needs attention"
-        checked={filter.attentionOnly}
-        onChange={(event) => onChange({ ...filter, attentionOnly: event.target.checked })}
+    <>
+      <IconButton
+        icon={SlidersHorizontal}
+        label={narrowed ? 'Filter companies, filtered' : 'Filter companies'}
+        pressed={narrowed}
+        aria-haspopup="dialog"
+        onClick={() => setDraft(filter)}
       />
-    </div>
+      <Dialog
+        open={draft !== undefined}
+        title="Filter companies"
+        onClose={close}
+        footer={
+          <>
+            <Button
+              onClick={() => {
+                onChange({ ...NO_FILTER, text: filter.text })
+                close()
+              }}
+            >
+              Reset
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                if (draft) onChange(draft)
+                close()
+              }}
+            >
+              Apply
+            </Button>
+          </>
+        }
+      >
+        {draft && (
+          <div className="grid gap-4">
+            <Depth value={draft.depth} onChange={(depth) => setDraft({ ...draft, depth })} />
+            <Attention checked={draft.attentionOnly} onChange={(attentionOnly) => setDraft({ ...draft, attentionOnly })} />
+          </div>
+        )}
+      </Dialog>
+    </>
   )
+}
+
+function Depth({
+  value,
+  onChange,
+  hideLabel,
+}: {
+  value: Filter['depth']
+  onChange: (depth: Filter['depth']) => void
+  hideLabel?: boolean
+}) {
+  return (
+    <Select
+      label="Depth"
+      hideLabel={hideLabel}
+      value={value}
+      onChange={(event) => onChange(event.target.value as Filter['depth'])}
+    >
+      <option value="">All depths</option>
+      {Object.entries(DEPTH_WORDS).map(([depth, word]) => (
+        <option key={depth} value={depth}>
+          {word}
+        </option>
+      ))}
+    </Select>
+  )
+}
+
+function Attention({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  return <Check label="Needs attention" checked={checked} onChange={(event) => onChange(event.target.checked)} />
 }
