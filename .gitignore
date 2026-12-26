@@ -17,5 +17,6 @@ __pycache__/
 # The frontend: what it installs, builds and records while testing.
 web/node_modules/
 web/dist/
+web/*.tsbuildinfo
 web/test-results/
 web/playwright-report/
