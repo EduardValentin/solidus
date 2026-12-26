@@ -1,5 +1,6 @@
+from contextlib import closing
 from dataclasses import replace
-from datetime import timedelta, timezone
+from datetime import date, timedelta, timezone
 
 import pytest
 
@@ -112,3 +113,78 @@ def test_a_body_of_900_words_passes_and_901_is_a_finding(service):
     assert (save(service, body=padded)["words"], save(service, body=padded)["status"]) == (900, "passed")
     answer = save(service, body=f"{padded} word")
     assert (answer["status"], [finding["rule"] for finding in answer["findings"]]) == ("has_findings", ["too_long"])
+
+
+def read(service):
+    return service.read_verdict(company="mini")
+
+
+def test_a_saved_verdict_is_read_with_its_judgments(service):
+    save(service, management="fails")
+    assert read(service) == {
+        "company": "MINI", "state": "passed", "conclusion": "uninvestable", "business_fundamentals": "passes",
+        "management": "fails", "lens": "compounder", "body": BODY, "findings": [], "needs_renewal": False,
+        "rests_on": "FY2025", "returns": {"bull": 14.0, "base": 9.5, "bear": -2.0},
+        "returns_note": "The projected returns inform the reader and never change the conclusion.",
+        "projection_changed_since": False,
+    }
+
+
+def test_the_returns_are_read_from_the_projection_now(ports, service):
+    save(service)
+    project(ports, returns={"bull": 20.0, "base": None, "bear": 1.0})
+    assert read(service)["returns"] == {"bull": 20.0, "base": None, "bear": 1.0}
+    ports.verdict_inputs.by_company.clear()
+    without_projection = read(service)
+    assert without_projection["returns"] == {"bull": None, "base": None, "bear": None}
+    assert (without_projection["conclusion"], without_projection["projection_changed_since"]) == ("investable", False)
+
+
+def test_changing_a_value_changes_the_returns_and_not_the_conclusion(ports, service):
+    save(service)
+    project(ports, state="changed_since_settled", changed_at=SETTLED_AT + timedelta(days=1),
+            returns={"bull": -5.0, "base": -10.0, "bear": -20.0})
+    answer = read(service)
+    assert (answer["returns"]["base"], answer["conclusion"]) == (-10.0, "investable")
+
+
+def test_a_projection_changed_afterwards_is_marked(ports, service):
+    save(service)
+    changed_at = SETTLED_AT + timedelta(microseconds=1)
+    project(ports, state="changed_since_settled", changed_at=changed_at)
+    assert read(service)["projection_changed_since"] is True
+    project(ports, settled_at=changed_at + timedelta(days=1), changed_at=changed_at)
+    assert read(service)["projection_changed_since"] is True
+    save(service)
+    assert read(service)["projection_changed_since"] is False
+
+
+def test_a_company_without_a_verdict_reads_missing(service):
+    assert read(service) == {
+        "company": "MINI", "state": "missing", "conclusion": None, "business_fundamentals": None,
+        "management": None, "lens": None, "body": None, "findings": [], "needs_renewal": False,
+        "rests_on": None, "returns": {"bull": 14.0, "base": 9.5, "bear": -2.0},
+        "returns_note": "The projected returns inform the reader and never change the conclusion.",
+        "projection_changed_since": False,
+    }
+
+
+def test_a_verdict_with_findings_is_read_with_them_and_its_conclusion(service):
+    save(service, body=UNSUPPORTED)
+    answer = read(service)
+    assert (answer["state"], answer["conclusion"]) == ("has_findings", "investable")
+    assert [finding["rule"] for finding in answer["findings"]] == ["unsupported_figure"]
+
+
+def test_a_later_annual_report_makes_it_need_renewal(ports, service):
+    save(service)
+    with closing(ports.storage.open()) as store, store.transaction():
+        values = store.line_item_values("MINI")
+        annual = next(value for value in values if value.period_type == "FY")
+        store.replace_values("MINI", [*values, replace(annual, fiscal_year=2026, period_end=date(2026, 12, 28))])
+    assert (read(service)["needs_renewal"], read(service)["rests_on"]) == (True, "FY2025")
+
+
+def test_reading_an_unknown_company_is_not_found(service):
+    with pytest.raises(NotFound):
+        service.read_verdict(company="nope")

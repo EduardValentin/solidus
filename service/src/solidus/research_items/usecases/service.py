@@ -8,7 +8,7 @@ from solidus.research_items.usecases.panel_references import word_count
 from solidus.research_items.usecases.reading import read_research, read_research_item
 from solidus.research_items.usecases.research_ports import ResearchPorts
 from solidus.research_items.usecases.sections import save_section
-from solidus.research_items.usecases.verdicts import save_verdict
+from solidus.research_items.usecases.verdicts import read_verdict, save_verdict
 
 
 class ResearchService:
@@ -22,6 +22,9 @@ class ResearchService:
         section = save_verdict(self._ports, company, business_fundamentals, management, body)
         judged = {name: section.fields[name] for name in ("business_fundamentals", "management", "conclusion")}
         return {**_section_answer(section), **judged}
+
+    def read_verdict(self, *, company: str) -> dict:
+        return read_verdict(self._ports, company)
 
     def save_judgment(self, *, company: str, target: str, level: str, text: str, sources: list[dict]) -> dict:
         return _judgment_answer(save_judgment(self._ports, company, target, level, text, sources))
