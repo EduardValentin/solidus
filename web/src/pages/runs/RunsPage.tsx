@@ -12,6 +12,7 @@ import { dollars, runTime } from '../../ui/format.ts'
 import { RowTable, type Columns, type Row } from '../../ui/RowTable.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Page } from '../../ui/Page.tsx'
+import { ShowMore } from '../../ui/ShowMore.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
 import { useReturnFocus } from '../../ui/useReturnFocus.ts'
 import { RunPage } from './RunPage.tsx'
@@ -55,12 +56,6 @@ function RunList() {
   const remember = useReturnFocus('runs', runs !== undefined)
   const list = useRef<HTMLDivElement>(null)
 
-  const older = async () => {
-    const { hasNextPage: more } = await fetchNextPage()
-    // The button that was pressed has gone with the last page.
-    if (!more) list.current?.focus()
-  }
-
   return (
     <Page
       title="Runs"
@@ -87,13 +82,11 @@ function RunList() {
           />
         </div>
       )}
-      {hasNextPage && (
-        <div className="flex justify-center">
-          <Button pending={isFetchingNextPage} onClick={() => void older()}>
-            Show older runs
-          </Button>
-        </div>
-      )}
+      <div className="flex justify-center empty:hidden">
+        <ShowMore more={hasNextPage} pending={isFetchingNextPage} target={list} onMore={() => void fetchNextPage()}>
+          Show older runs
+        </ShowMore>
+      </div>
     </Page>
   )
 }

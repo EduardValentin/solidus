@@ -1,21 +1,28 @@
-import { SlidersHorizontal } from 'lucide-react'
-import { useState } from 'react'
-
-import { Button, IconButton } from '../../ui/Button.tsx'
 import { Check } from '../../ui/Check.tsx'
-import { Dialog } from '../../ui/Dialog.tsx'
+import { FilterBar } from '../../ui/FilterBar.tsx'
 import { Field, Select } from '../../ui/Field.tsx'
-import { useIsPhone } from '../../ui/useIsPhone.ts'
 import { DEPTH_WORDS } from './depth.ts'
 import { NO_FILTER, type Filter } from './filter.ts'
 
 type Props = { filter: Filter; onChange: (filter: Filter) => void }
 
 export function Filters({ filter, onChange }: Props) {
-  const phone = useIsPhone()
-
   return (
-    <div role="search" className="flex flex-wrap items-center gap-3">
+    <FilterBar
+      title="Filter companies"
+      value={filter}
+      onChange={onChange}
+      filtered={filter.depth !== '' || filter.attentionOnly}
+      reset={{ ...NO_FILTER, text: filter.text }}
+      fields={(next, change, inline) => (
+        <>
+          <Depth value={next.depth} onChange={(depth) => change({ ...next, depth })} hideLabel={inline} />
+          <div className="medium:ml-auto">
+            <Attention checked={next.attentionOnly} onChange={(attentionOnly) => change({ ...next, attentionOnly })} />
+          </div>
+        </>
+      )}
+    >
       <Field
         type="search"
         label="Name or ticker"
@@ -25,68 +32,7 @@ export function Filters({ filter, onChange }: Props) {
         value={filter.text}
         onChange={(event) => onChange({ ...filter, text: event.target.value })}
       />
-      {phone ? (
-        <FilterSheet filter={filter} onChange={onChange} />
-      ) : (
-        <>
-          <Depth value={filter.depth} onChange={(depth) => onChange({ ...filter, depth })} hideLabel />
-          <div className="ml-auto">
-            <Attention checked={filter.attentionOnly} onChange={(attentionOnly) => onChange({ ...filter, attentionOnly })} />
-          </div>
-        </>
-      )}
-    </div>
-  )
-}
-
-function FilterSheet({ filter, onChange }: Props) {
-  const [draft, setDraft] = useState<Filter>()
-  const narrowed = filter.depth !== '' || filter.attentionOnly
-  const close = () => setDraft(undefined)
-
-  return (
-    <>
-      <IconButton
-        icon={SlidersHorizontal}
-        label={narrowed ? 'Filter companies, filtered' : 'Filter companies'}
-        pressed={narrowed}
-        aria-haspopup="dialog"
-        onClick={() => setDraft(filter)}
-      />
-      <Dialog
-        open={draft !== undefined}
-        title="Filter companies"
-        onClose={close}
-        footer={
-          <>
-            <Button
-              onClick={() => {
-                onChange({ ...NO_FILTER, text: filter.text })
-                close()
-              }}
-            >
-              Reset
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                if (draft) onChange(draft)
-                close()
-              }}
-            >
-              Apply
-            </Button>
-          </>
-        }
-      >
-        {draft && (
-          <div className="grid gap-4">
-            <Depth value={draft.depth} onChange={(depth) => setDraft({ ...draft, depth })} />
-            <Attention checked={draft.attentionOnly} onChange={(attentionOnly) => setDraft({ ...draft, attentionOnly })} />
-          </div>
-        )}
-      </Dialog>
-    </>
+    </FilterBar>
   )
 }
 
