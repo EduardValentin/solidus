@@ -1,7 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import {
-  age,
   axisTick,
   calendarDay,
   changeWords,
@@ -165,15 +164,6 @@ describe('format', () => {
     expect(withMinusSign('-3.2%')).toBe('−3.2%')
     expect(withMinusSign('31 May 2026')).toBe('31 May 2026')
     expect(withMinusSign('—')).toBe('—')
-  })
-
-  it('words the age of a moment', () => {
-    vi.useFakeTimers({ now: new Date('2026-12-25T12:00:00Z') })
-
-    expect(age('2026-12-25T11:59:30+00:00')).toBe('just now')
-    expect(age('2026-12-25T11:55:00+00:00')).toBe('5m ago')
-    expect(age('2026-12-25T09:00:00+00:00')).toBe('3h ago')
-    expect(age('2026-12-23T11:00:00+00:00')).toBe('2d ago')
   })
 })
 

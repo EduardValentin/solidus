@@ -40,7 +40,7 @@ import { Status, statuses, type StatusName } from '../ui/Status.tsx'
 import { NavTabs, Tabs } from '../ui/Tabs.tsx'
 import { Notice } from '../ui/Notice.tsx'
 import { Timeline } from '../ui/Timeline.tsx'
-import { useToast } from '../ui/Toast.tsx'
+import { ToastProvider, useToast } from '../ui/Toast.tsx'
 import { Comparison } from '../ui/Comparison.tsx'
 import { ConfirmDialog } from '../ui/ConfirmDialog.tsx'
 import { NavList } from '../ui/NavList.tsx'
@@ -64,8 +64,8 @@ const history = [
   { year: '2025', sales: 51, margin: 18, amount: '$51M', percent: '18%' },
 ]
 const series: ChartSeries[] = [
-  { label: 'Revenue', key: 'sales', color: 'series', mark: 'bar' },
-  { label: 'Net margin', key: 'margin', color: 'teal', mark: 'dashed' },
+  { label: 'Revenue', key: 'sales', swatch: <span aria-hidden className="size-3 shrink-0 rounded-[2px] bg-series" /> },
+  { label: 'Net margin', key: 'margin', swatch: <span aria-hidden className="w-5 shrink-0 border-t-2 border-dashed border-teal" /> },
 ]
 const trend = history.map((item) => item.sales)
 const options = (values: string[]) => values.map((value) => ({ value, label: value }))
@@ -644,7 +644,7 @@ function States() {
           values={[
             { ...series[0], value: '$51M' },
             { ...series[1], value: '18%' },
-            { key: 'assumed', label: 'Projected', color: 'warn', mark: 'line', value: '$55M' },
+            { key: 'assumed', label: 'Projected', swatch: <span aria-hidden className="w-5 shrink-0 border-t-2 border-warn" />, value: '$55M' },
           ]}
         />
       </Panel>
@@ -679,6 +679,14 @@ function States() {
 }
 
 export default function SystemPage() {
+  return (
+    <ToastProvider>
+      <Gallery />
+    </ToastProvider>
+  )
+}
+
+function Gallery() {
   const [params] = useSearchParams()
   const view = params.get('view')
   const [gaps, setGaps] = useState(false)

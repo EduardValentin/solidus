@@ -8,30 +8,7 @@ export type ChartSeries = {
   fullLabel?: string
   key: string
   label: string
-} & (
-  | { swatch: ReactNode }
-  | {
-      color: 'series' | 'teal' | 'warn' | 'accent' | 'gain'
-      mark: 'bar' | 'line' | 'dashed'
-    }
-)
-
-const colors = { series: 'text-series', teal: 'text-teal', warn: 'text-warn', accent: 'text-accent', gain: 'text-gain' }
-
-function Swatch({ series, hidden }: { series: ChartSeries; hidden?: boolean }) {
-  if ('swatch' in series) return series.swatch
-  return (
-    <span
-      aria-hidden
-      className={cx(
-        colors[series.color],
-        'inline-block shrink-0',
-        series.mark === 'bar' ? 'size-3 rounded-[2px] border' : 'w-5 border-t-2',
-        series.mark === 'bar' && !hidden && 'bg-current',
-        series.mark === 'dashed' && 'border-dashed',
-      )}
-    />
-  )
+  swatch: ReactNode
 }
 
 type LegendProps = { series: ChartSeries[]; hidden: readonly string[]; onChange: (hidden: string[]) => void }
@@ -61,7 +38,7 @@ export function Legend({ series, hidden, onChange }: LegendProps) {
                 if (!last) onChange(off ? hidden.filter((key) => key !== item.key) : [...hidden, item.key])
               }}
             >
-              <Swatch series={item} hidden={off} />
+              {item.swatch}
               {item.label}
             </button>
           )
@@ -90,7 +67,7 @@ export function ChartTooltip({ period, values }: { period: string; values: (Char
         {values.map((item) => (
           <div key={item.key} className="contents">
             <dt className="flex items-center gap-2 text-secondary">
-              <Swatch series={item} />
+              {item.swatch}
               {item.label}
             </dt>
             <dd className="text-right font-medium">{item.value}</dd>

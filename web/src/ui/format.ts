@@ -1,21 +1,9 @@
-const MINUTE = 60_000
-const HOUR = 60 * MINUTE
-const DAY = 24 * HOUR
-
 const SCALES = [
   { size: 1, letter: '', decimals: 0 },
   { size: 1e3, letter: 'K', decimals: 0 },
   { size: 1e6, letter: 'M', decimals: 0 },
   { size: 1e9, letter: 'B', decimals: 1 },
 ]
-
-export function age(moment: string): string {
-  const elapsed = Date.now() - new Date(moment).getTime()
-  if (elapsed < MINUTE) return 'just now'
-  if (elapsed < HOUR) return `${Math.floor(elapsed / MINUTE)}m ago`
-  if (elapsed < DAY) return `${Math.floor(elapsed / HOUR)}h ago`
-  return `${Math.floor(elapsed / DAY)}d ago`
-}
 
 export function shortFigure(value: number, unit: string): string {
   const amount = Math.abs(value)

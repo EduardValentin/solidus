@@ -3,7 +3,6 @@ import { Outlet, useLocation, useMatch } from 'react-router'
 
 import { useActiveRuns } from '../api/runs.ts'
 import { Masthead, MastheadSlot } from '../ui/Masthead.tsx'
-import { ToastProvider } from '../ui/Toast.tsx'
 
 export function Shell() {
   const main = useRef<HTMLElement>(null)
@@ -12,7 +11,7 @@ export function Shell() {
   const active = useActiveRuns().data?.length
   const company = useMatch('/companies/:ticker/*')?.params.ticker?.toUpperCase()
   return (
-    <ToastProvider>
+    <>
       <Masthead
         onSkip={() => main.current?.focus()}
         destinations={[
@@ -28,6 +27,6 @@ export function Shell() {
           <Outlet />
         </MastheadSlot.Provider>
       </main>
-    </ToastProvider>
+    </>
   )
 }

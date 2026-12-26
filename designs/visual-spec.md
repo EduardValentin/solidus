@@ -84,6 +84,10 @@ These are the public component contracts. The variants share typography and stat
 
 ### Inputs, layers and feedback
 
+Use a State when a failed read replaces a body. Use a Notice only when usable content remains beside it. ReadFailure makes this choice from `retained`. ReadState also keeps the last successful data through a failed refresh. Use Refusal for a rejected change and put each reason on its own line.
+
+The gallery reserves in-place Tabs, Toast, the stale State and the resolved, unmapped, mismatch, not_reported and projected statuses. Mount the toast provider only where a transient confirmation is used.
+
 | Primitive | Slots and variants | Interaction and limits |
 | --- | --- | --- |
 | Field | Persistent label, input or textarea, optional unit, error. Search variant with leading icon, accessible name and native clear. Desktop min 40, touch 44 with 16px text. | Native editing, Enter submits single-line forms. Preserve multiline returns. Focus outlines the field. Read-only stays selectable. Associate errors, set invalid and focus first failed field on submit. Decimal keypad with signed input path where valid. No placeholder-only data-entry labels. |

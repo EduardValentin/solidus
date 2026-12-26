@@ -10,8 +10,8 @@ import { ListRow } from './ListRow.tsx'
 import { Stat, StatStrip } from './Stat.tsx'
 
 const series: ChartSeries[] = [
-  { key: 'r', label: 'Revenue', color: 'series', mark: 'bar' },
-  { key: 'm', label: 'Margin', color: 'teal', mark: 'dashed' },
+  { key: 'r', label: 'Revenue', swatch: null },
+  { key: 'm', label: 'Margin', swatch: null },
 ]
 
 it('keeps a series visible and shares inspection values and the range action', async () => {
