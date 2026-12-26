@@ -353,7 +353,7 @@ def _derive(fetched: _FetchedCompany, saved: Corrections, extra: Corrections) ->
     quarters = quarterly_values(
         facts=facts, expressions_by_item=expressions_by_item, reference=annual.reference,
         quarters=max(QUARTERS_PER_YEAR * fetched.years, MINIMUM_QUARTERS_STORED))
-    trailing = trailing_twelve_months(quarters, values)
+    trailing = trailing_twelve_months(quarters, values, facts)
     absences = quarterly_absences(
         values, quarters, facts=facts, mappings=stored_mappings,
         quarterly_reports=[filing.statements for filing in parsed.values() if filing.fiscal_year > latest_year])

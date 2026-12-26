@@ -11,6 +11,7 @@ class YearEndChange:
     ended: date
     year_after: int
     started: date
+    ended_after: date
 
     @property
     def transition_start(self) -> date:
@@ -31,7 +32,7 @@ class YearEndChange:
     def sentence(self) -> str:
         before, after = period_name(self.year_before, None), period_name(self.year_after, None)
         moved = (f"The fiscal year end moved from {self.ended.day} {self.ended:%B} "
-                 f"to {self.transition_end.day} {self.transition_end:%B}")
+                 f"to {self.ended_after.day} {self.ended_after:%B}")
         if self.transition is None:
             return f"{moved} between {before} and {after}. No growth of annual figures is given across the change."
         return (f"{moved}. The transition period, {self.transition}, lies between {before} and {after} and is part of "
@@ -40,6 +41,8 @@ class YearEndChange:
     @property
     def short_sentence(self) -> str:
         before, after = period_name(self.year_before, None), period_name(self.year_after, None)
+        if self.transition is None:
+            return f"The year end moved between {before} and {after}, so no growth is given from one to the other."
         return f"The year end moved: {self.transition} is in neither {before} nor {after}."
 
     def lies_between(self, earlier: date, later: date) -> bool:

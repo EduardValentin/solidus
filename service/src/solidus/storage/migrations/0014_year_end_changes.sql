@@ -4,5 +4,6 @@ CREATE TABLE year_end_change (
     ended DATE NOT NULL,
     year_after INTEGER NOT NULL,
     started DATE NOT NULL,
+    ended_after DATE NOT NULL,
     PRIMARY KEY (ticker, year_after)
 );

@@ -8,7 +8,7 @@ from solidus.kernel.facade import BreakdownFigure, REGISTRY, written_period
 from solidus.panels.ports.facade import SeriesSpec
 from solidus.panels.usecases.panel_rules import ASSUMPTION_ACTUAL, BAR_LINE
 from solidus.panels.usecases.periods import Ends, Period, period_label, quarter_before, time_order
-from solidus.reports.tables.facade import figure_text
+from solidus.reports.tables.facade import figure_text, NO_QUARTER_A_YEAR_EARLIER
 
 PERIODS_OF_HISTORY = 5
 DAYS_A_52_OR_53_WEEK_YEAR_MAY_RUN_OVER = timedelta(days=7)
@@ -93,20 +93,22 @@ def breakdown_summary(figures: Sequence[BreakdownFigure], company_latest: Period
 
 
 def table_headline(table: Mapping, company_latest: Period | None, ends: Ends = NO_ENDS) -> dict | None:
-    headings = [heading.partition(", ended ")[0] for heading in table["columns"][1:]]
+    columns = [(position, heading) for position, heading in enumerate(table["columns"]) if position > 0
+               and heading != NO_QUARTER_A_YEAR_EARLIER]
+    headings = [heading.partition(", ended ")[0] for _, heading in columns]
     periods = [_period_of(heading) for heading in headings]
     if None in periods or len(set(periods)) < len(periods):
         return None
     if not all(written_period(heading) and period[1] is None for heading, period in zip(headings, periods)):
         company_latest = None
-        ends = {period: _day_in(heading) for heading, period in zip(headings, periods)}
+    dated = {period: end for heading, period in zip(headings, periods) if (end := _day_in(heading)) is not None}
     for row in table["rows"]:
-        name, *cells = row["cells"]
+        name, cells = row["cells"][0], [row["cells"][position] for position, _ in columns]
         unit = next((cell["unit"] for cell in cells if cell["value"] is not None), None)
         if unit is not None:
             values = {period: cell["value"] for period, cell in zip(periods, cells, strict=True)}
             return headline_of(name["text"].strip(), unit, values, dict(zip(periods, headings)), company_latest,
-                               ends=ends)
+                               ends=dated or ends)
     return None
 
 

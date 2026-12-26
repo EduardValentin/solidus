@@ -76,7 +76,7 @@ def test_a_breakdown_that_was_never_proposed_is_named_as_not_stored():
 
 
 def test_a_change_of_year_end_within_the_years_shown_is_named():
-    change = YearEndChange(2025, date(2025, 5, 31), 2026, date(2026, 1, 1))
+    change = YearEndChange(2025, date(2025, 5, 31), 2026, date(2026, 1, 1), date(2026, 12, 31))
     figures = [figure("Europe", 1, year, MILLION, 100.0, None) for year in (2025, 2026)]
 
     assert revenue_breakdown("regions", figures, {"regions"}, [change]).notes == (change.sentence,)

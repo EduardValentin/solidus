@@ -348,7 +348,7 @@ def test_each_row_names_its_figure():
     assert "Research and development" not in named
 
 
-MOVED = YearEndChange(2023, date(2023, 12, 31), 2025, date(2024, 4, 1))
+MOVED = YearEndChange(2023, date(2023, 12, 31), 2025, date(2024, 4, 1), date(2025, 3, 31))
 
 
 def moved_company(values):
@@ -380,3 +380,15 @@ def test_a_quarter_is_set_beside_the_one_that_ended_a_year_earlier_whatever_its_
 
     assert [heading.partition(",")[0] for heading in table.columns[1:]] == ["FY2025 Q1", "FY2023 Q2"]
     assert texts(table)[0][1:] == ["12", "10"]
+
+
+def test_a_quarter_with_none_a_year_earlier_stands_beside_an_empty_column():
+    def ended(year, number, end, value):
+        return LineItemValue("revenue", "Q", year, number, end, value * MILLION, "resolved", None, "")
+
+    table = quarter_results(moved_company([
+        ended(2024, 3, date(2024, 3, 29), 10), ended(2025, 3, date(2025, 10, 2), 12)]), "FY2025Q3")
+
+    assert table.columns[1:] == ("FY2025 Q3, ended 2 Oct 2025", "A year earlier")
+    assert texts(table)[0][1:] == ["12", "—"]
+    assert "No quarter ended a year before FY2025 Q3, because the company's quarters moved." in table.notes

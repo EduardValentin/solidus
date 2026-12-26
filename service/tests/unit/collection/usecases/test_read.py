@@ -129,7 +129,7 @@ def test_the_readable_tables_and_their_columns_are_pinned():
         "text_figures": (("ticker", "name", "period", "value", "unit", "document", "passage", "passage_sha256",
                           "source_url", "saved_at"), ("ticker", "name", "period")),
         "price": (("ticker", "as_of", "close", "source"), ("ticker",)),
-        "year_end_changes": (("ticker", "year_before", "ended", "year_after", "started"), ("ticker", "year_after")),
+        "year_end_changes": (("ticker", "year_before", "ended", "year_after", "started", "ended_after"), ("ticker", "year_after")),
         "filings": (("ticker", "accession", "form", "filed", "period_end", "primary_document", "items"),
                     ("ticker", "filed", "accession")),
         "facts": (("ticker", "concept", "unit", "period_start", "period_end", "value", "accession", "form", "filed"),

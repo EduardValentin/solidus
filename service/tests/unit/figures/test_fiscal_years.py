@@ -43,7 +43,7 @@ def test_the_years_on_both_sides_of_a_move_are_full_years_under_their_own_names(
     annual = AnnualFacts(MOVED_TO_MARCH, years=10)
     assert ends(annual) == {2019: "2019-12-31", 2020: "2020-12-31", 2021: "2021-12-31",
                             2023: "2023-03-31", 2024: "2024-03-31"}
-    assert annual.year_end_changes() == [YearEndChange(2021, date(2021, 12, 31), 2023, date(2022, 4, 1))]
+    assert annual.year_end_changes() == [YearEndChange(2021, date(2021, 12, 31), 2023, date(2022, 4, 1), date(2023, 3, 31))]
     assert (annual.year_before(2024), annual.year_before(2023), annual.year_before(2021)) == (2023, None, 2020)
 
 
@@ -114,3 +114,28 @@ def test_the_period_a_year_before_is_found_by_its_date(ended, before):
 
 def test_a_period_without_a_date_is_read_by_its_name():
     assert a_year_before((2027, None), {(2027, None): None}) == (2026, None)
+
+
+def test_a_twelve_month_column_of_a_transition_report_never_replaces_a_reported_year():
+    facts = [
+        *report("2021-02-24", year("2020-12-31"), year("2019-12-31")),
+        *report("2022-02-23", year("2021-12-31"), year("2020-12-31")),
+        *report("2022-05-20", year("2022-03-31"), year("2021-12-31"), form="10-KT"),
+        *report("2023-05-24", year("2023-03-31", start="2022-04-01"), year("2022-03-31"), year("2021-12-31")),
+    ]
+
+    assert ends(AnnualFacts(facts, years=10)) == {
+        2019: "2019-12-31", 2020: "2020-12-31", 2021: "2021-12-31", 2023: "2023-03-31"}
+
+
+def test_a_transition_report_has_no_vote_on_the_names_of_the_years():
+    facts = [
+        *report("2021-02-24", year("2020-12-31"), year("2019-12-31")),
+        *report("2022-05-20", year("2021-12-31"), year("2020-12-31"), form="10-KT"),
+        *report("2022-06-20", year("2021-12-31"), form="10-KT"),
+    ]
+
+    annual = AnnualFacts(facts, years=10, reported_fiscal_years={
+        "A-2021-02-24": 2020, "A-2022-05-20": 2022, "A-2022-06-20": 2022})
+
+    assert ends(annual) == {2019: "2019-12-31", 2020: "2020-12-31", 2021: "2021-12-31"}

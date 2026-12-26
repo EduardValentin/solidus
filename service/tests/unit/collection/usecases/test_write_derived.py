@@ -46,7 +46,7 @@ def test_a_check_that_fails_on_the_new_derivation_stores_nothing(collected_mini)
 
 
 def test_a_change_of_year_end_found_in_the_facts_is_stored(collected_mini, monkeypatch):
-    change = YearEndChange(2023, date(2023, 12, 31), 2025, date(2024, 4, 1))
+    change = YearEndChange(2023, date(2023, 12, 31), 2025, date(2024, 4, 1), date(2025, 3, 31))
     derived = derive_company(collected_mini, ticker="MINI")
     monkeypatch.setattr(derived.annual, "year_end_changes", lambda: [change])
 

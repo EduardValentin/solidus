@@ -1,13 +1,11 @@
 from collections.abc import Mapping, Sequence
 from datetime import date
 
-from solidus.figures.fiscal_years import a_year_before, years_between
+from solidus.figures.fiscal_years import a_year_before, four_quarters_a_year_before, years_between
 from solidus.kernel.facade import LineItemValue, MetricValue
 
 GROWTH_FIGURES = ("revenue", "operating_income", "net_income", "eps", "fcf")
 COMPOUND_YEARS = (3, 5)
-QUARTERS_IN_YEAR = 4
-FOUR_QUARTERS_MAX_DAYS_BETWEEN_ENDS = 300
 
 Period = tuple[str, int, int | None]
 Series = Mapping[Period, float]
@@ -44,11 +42,8 @@ def _ends_by_type(values: Sequence[LineItemValue]) -> dict[str, dict[tuple[int, 
 
 
 def _trailing_year_before(series: Series, end: date, quarter_ends: Ends) -> float | None:
-    ending = sorted(quarter_ends, key=quarter_ends.__getitem__)
-    last = next((place for place, quarter in enumerate(ending) if years_between(quarter_ends[quarter], end) == 1), -1)
-    window = ending[max(last + 1 - QUARTERS_IN_YEAR, 0):last + 1]
-    if len(window) < QUARTERS_IN_YEAR or \
-            (quarter_ends[window[-1]] - quarter_ends[window[0]]).days > FOUR_QUARTERS_MAX_DAYS_BETWEEN_ENDS:
+    window = four_quarters_a_year_before(end, quarter_ends)
+    if window is None:
         return None
     quarters = [series.get(("Q", *quarter)) for quarter in window]
     return None if any(q is None for q in quarters) else sum(quarters)

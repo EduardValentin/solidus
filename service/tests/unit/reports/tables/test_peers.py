@@ -89,7 +89,7 @@ def test_with_no_peers_the_subject_stands_alone():
 
 
 def test_growth_beside_peers_names_a_peers_change_of_year_end():
-    change = YearEndChange(2024, date(2024, 12, 31), 2026, date(2025, 4, 1))
+    change = YearEndChange(2024, date(2024, 12, 31), 2026, date(2025, 4, 1), date(2026, 3, 31))
     moved = replace(company("UAA", {2024: date(2024, 12, 31), 2026: date(2026, 3, 31)}), year_end_changes=(change,))
 
     table = peer_growth(company("NKE", {2026: date(2026, 5, 31)}), [moved])

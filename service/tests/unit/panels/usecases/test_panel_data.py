@@ -296,7 +296,7 @@ def moved(storage):
     ends = {2020: date(2020, 12, 31), 2021: date(2021, 12, 31), 2023: date(2023, 3, 31), 2024: date(2024, 3, 31)}
     store(storage, [LineItemValue("revenue", "FY", year, None, end, value, "resolved", None, "")
                     for (year, end), value in zip(ends.items(), (100.0, 110.0, 120.0, 150.0))])
-    change = YearEndChange(2021, date(2021, 12, 31), 2023, date(2022, 4, 1))
+    change = YearEndChange(2021, date(2021, 12, 31), 2023, date(2022, 4, 1), date(2023, 3, 31))
     with closing(storage.open()) as writer:
         writer.replace_year_end_changes("MINI", [change])
     return storage
@@ -327,3 +327,31 @@ def test_no_growth_is_given_across_a_change_of_year_end(moved):
 
     for each in answer["series"]:
         assert values_of(each) == [None, pytest.approx(10.0), None, pytest.approx(25.0)]
+
+
+def test_a_change_that_leaves_no_transition_still_gives_the_reason_for_the_missing_growth(storage):
+    ends = {2021: date(2021, 12, 31), 2022: date(2022, 12, 17)}
+    store(storage, [LineItemValue("revenue", "FY", year, None, end, 100.0, "resolved", None, "")
+                    for year, end in ends.items()])
+    with closing(storage.open()) as writer:
+        writer.replace_year_end_changes("MINI", [
+            YearEndChange(2021, ends[2021], 2022, date(2022, 1, 1), ends[2022])])
+
+    answer = data_of(storage, panel("line", series(transform="yoy_growth")))
+
+    assert values_of(answer["series"][0]) == [None, None]
+    assert answer["gap"] == "The year end moved between FY2021 and FY2022, so no growth is given from one to the other."
+
+
+def test_no_growth_of_a_figure_read_from_a_document_is_given_across_a_change_of_year_end(storage):
+    ends = {2019: date(2019, 6, 28), 2020: date(2021, 1, 1), 2021: date(2021, 12, 31)}
+    store(storage, [LineItemValue("revenue", "FY", year, None, end, 100.0, "resolved", None, "")
+                    for year, end in ends.items()])
+    with closing(storage.open()) as writer:
+        for year, value in ((2019, 100.0), (2020, 200.0), (2021, 220.0)):
+            writer.add_text_figure("MINI", TextFigure(
+                "stores", f"FY{year}", value, "count", "MINI/a.md", None, "0" * 64))
+
+    answer = data_of(storage, panel("line", series("stores", "text_figure", transform="yoy_growth")))
+
+    assert values_of(answer["series"][0]) == [None, None, pytest.approx(10.0)]

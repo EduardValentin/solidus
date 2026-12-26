@@ -13,6 +13,8 @@ ANNUAL_REPORT_FORM = "10-K"
 TRANSITION_REPORT_FORM = "10-KT"
 PRESENTED_SHARE_OF_A_REPORT = 0.25
 RECAST_YEAR_MAX_SHIFT_DAYS = 270
+QUARTERS_IN_YEAR = 4
+FOUR_QUARTERS_MAX_DAYS_BETWEEN_ENDS = 300
 DatedPeriod = tuple[int, int | None]
 NO_REPORTED_FISCAL_YEARS: Mapping[str, int] = MappingProxyType({})
 
@@ -63,6 +65,17 @@ def a_year_before(period: DatedPeriod, ends: Mapping[DatedPeriod, date | None]) 
     return next(dated, named if named in ends and ends[named] is None else None)
 
 
+def four_quarters_a_year_before(end: date, quarter_ends: Mapping[DatedPeriod, date]) -> list[DatedPeriod] | None:
+    """The four quarters in a row up to the one that ended a year before `end`, oldest first."""
+    ending = sorted(quarter_ends, key=quarter_ends.__getitem__)
+    last = next((place for place, quarter in enumerate(ending) if years_between(quarter_ends[quarter], end) == 1), -1)
+    window = ending[max(last + 1 - QUARTERS_IN_YEAR, 0):last + 1]
+    if len(window) < QUARTERS_IN_YEAR or \
+            (quarter_ends[window[-1]] - quarter_ends[window[0]]).days > FOUR_QUARTERS_MAX_DAYS_BETWEEN_ENDS:
+        return None
+    return window
+
+
 def _presented_ends(ends: Counter[date]) -> list[date]:
     """The years a report presents, without those a note only mentions."""
     most = max(ends.values())
@@ -74,12 +87,15 @@ def _full_year_ends(facts: Sequence[Fact]) -> list[date]:
     same months as a year with an annual report of its own is that year recast, and is left out."""
     ends_in: dict[str, Counter[date]] = defaultdict(Counter)
     filed: dict[str, date] = {}
+    transition_reports: set[str] = set()
     for fact in facts:
         if is_annual_report_duration(fact):
             ends_in[fact.accession][fact.period.end] += 1
             filed[fact.accession] = max(fact.filed, filed.get(fact.accession, fact.filed))
+            if fact.form.startswith(TRANSITION_REPORT_FORM):
+                transition_reports.add(fact.accession)
     presented = {accession: _presented_ends(ends) for accession, ends in ends_in.items()}
-    reported_on = {max(ends) for ends in presented.values()}
+    reported_on = {max(ends) for accession, ends in presented.items() if accession not in transition_reports}
     accepted: list[date] = []
 
     def fits(end: date) -> bool:

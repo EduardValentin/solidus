@@ -514,3 +514,13 @@ def test_growth_after_a_year_end_change_shows_the_quarter_that_ended_a_year_befo
         store.replace_metrics("MINI", [MetricValue("revenue_growth_pct", *quarter(2026, 1), 25.0, ("revenue",))])
 
     assert [each["value"] for each in formula_of(storage, "revenue_growth_pct", "Q")["inputs"]] == [100.0, 80.0]
+
+
+def test_growth_with_no_quarter_a_year_before_shows_no_other_quarter_in_its_place(storage):
+    with closing(storage.open()) as store:
+        store.replace_values("MINI", [
+            LineItemValue("revenue", "Q", year, 3, end, value, "resolved", None, "")
+            for year, end, value in ((2025, date(2025, 3, 29), 80.0), (2026, date(2026, 10, 2), 100.0))])
+        store.replace_metrics("MINI", [MetricValue("revenue_growth_pct", *quarter(2026, 3), 25.0, ("revenue",))])
+
+    assert [each["value"] for each in formula_of(storage, "revenue_growth_pct", "Q")["inputs"]] == [100.0, None]

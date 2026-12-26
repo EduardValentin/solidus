@@ -633,9 +633,78 @@ def test_quarters_on_each_side_of_a_year_end_change_are_numbered_in_their_own_ye
     assert (named["2022-06-30"], named["2022-09-30"]) == ((2023, 1), (2023, 2))
 
 
-def test_trailing_shares_of_a_fourth_quarter_with_no_quarter_before_its_year_are_the_fiscal_years():
-    quarters = [quarter_value("diluted_shares", 2025, number, end, 100.0) for number, end in QUARTER_ENDS_2025]
+def test_a_quarter_before_the_move_is_numbered_from_the_year_end_of_its_own_time():
+    facts = [
+        fact(REVENUE, "2021-07-01", "2021-09-30", 10.0),
+        fact(REVENUE, "2022-04-01", "2023-03-31", 44.0, form="10-K"),
+    ]
 
-    [trailing] = trailing_twelve_months(quarters, [annual_value("diluted_shares", 2025, "2025-12-31", 101.0)])
+    [value] = [v for v in values_for(facts, "revenue", reference=MOVED_TO_MARCH) if v.period_end == day("2021-09-30")]
 
-    assert (trailing.period_type, trailing.fiscal_quarter, trailing.value) == ("TTM", 4, 101.0)
+    assert (value.fiscal_year, value.fiscal_quarter) == (2021, 3)
+
+
+JUNE_TO_DECEMBER = [
+    ("2018-12-29", "2019-03-29", 2019, 3), ("2019-03-30", "2019-06-28", 2019, 4),
+    ("2020-01-04", "2020-04-03", 2020, 1), ("2020-04-04", "2020-07-03", 2020, 2),
+    ("2020-07-04", "2020-10-02", 2020, 3), ("2020-10-03", "2021-01-01", 2020, 4),
+]
+
+
+def moved_quarters(item: str, values: list[float], periods=JUNE_TO_DECEMBER):
+    quarters = [quarter_value(item, year, number, end, value) for (_, end, year, number), value in zip(periods, values)]
+    return quarters, [fact(EXPRESSIONS[item], start, end, value) for (start, end, *_), value in zip(periods, values)]
+
+
+def test_the_first_quarter_after_a_transition_weighs_its_own_days():
+    quarters, facts = moved_quarters("diluted_shares", [119.0, 118.0, 220.0, 217.0, 215.0, 212.0])
+
+    [trailing] = trailing_twelve_months(quarters, [], facts)
+
+    assert trailing.value == pytest.approx(216.0)
+
+
+def test_quarters_on_both_sides_of_a_transition_are_never_summed():
+    periods = [("2021-04-01", "2021-06-30", 2021, 2), ("2021-07-01", "2021-09-30", 2021, 3),
+               ("2021-10-01", "2021-12-31", 2021, 4), ("2022-04-01", "2022-06-30", 2022, 1)]
+    quarters, facts = moved_quarters("revenue", [10.0] * 4, periods)
+
+    [trailing] = trailing_twelve_months(quarters, [], facts)
+
+    assert (trailing.value, trailing.status) == (None, "unmapped")
+    assert trailing.detail == "the four latest quarters are not twelve months in a row"
+
+
+MAY_THEN_SEPTEMBER = [
+    ("2025-06-01", "2025-08-31", 2026, 1), ("2025-09-01", "2025-11-30", 2026, 2),
+    ("2025-12-01", "2026-02-28", 2026, 3), ("2026-03-01", "2026-05-31", 2026, 4),
+    ("2026-07-01", "2026-09-30", 2027, 1),
+]
+
+
+def test_a_month_between_two_quarters_is_counted_by_rolling_the_last_year_forward():
+    quarters, facts = moved_quarters("revenue", [20.0, 21.0, 22.0, 23.0, 24.0], MAY_THEN_SEPTEMBER)
+    facts += [
+        fact(REVENUE, "2025-06-01", "2026-05-31", 86.0, form="10-K"),
+        fact(REVENUE, "2025-06-01", "2025-09-30", 27.0),
+        fact(REVENUE, "2026-06-01", "2026-09-30", 31.0),
+    ]
+
+    [trailing] = trailing_twelve_months(quarters, [], facts)
+
+    assert (trailing.value, trailing.status) == (90.0, "computed")
+    assert trailing.detail == "last fiscal year plus the year to date, minus the year to date a year earlier"
+
+
+def test_four_months_to_date_are_not_the_value_of_a_three_month_quarter():
+    facts = [
+        fact(REVENUE, "2025-06-01", "2026-05-31", 86.0, form="10-K"),
+        fact(REVENUE, "2026-07-01", "2026-09-30", 24.0),
+        fact(REVENUE, "2026-06-01", "2026-09-30", 31.0),
+        fact(CFO, "2025-06-01", "2026-05-31", 9.0, form="10-K"),
+        fact(CFO, "2026-06-01", "2026-09-30", 2.5),
+    ]
+
+    found = values_for(facts, "revenue", "cfo", reference=reference_at("2026-05-31"))
+
+    assert {v.line_item: v.value for v in found if v.period_end == day("2026-09-30")} == {"revenue": 24.0, "cfo": None}

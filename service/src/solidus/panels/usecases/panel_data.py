@@ -26,7 +26,7 @@ from solidus.panels.usecases.headline import (
     table_headline,
 )
 from solidus.panels.usecases.held_figures import HeldFigures
-from solidus.panels.usecases.latest_periods import annual_ends, latest_period
+from solidus.panels.usecases.latest_periods import latest_period, period_ends
 from solidus.panels.usecases.panel_rules import (
     BUILT_TABLE,
     EVERY_MEMBER,
@@ -101,8 +101,9 @@ def panel_data(stored: StoredPanel, *, company: str, reader: StoreReader, source
     if basis == ANNUAL or basis == SWITCHES and period_type == "FY":
         answer |= {"gap": gap_line(shown, line_item_gaps(reader, company), reader.metrics(company))}
     if answer["table"] is None:
+        ends = [date.fromisoformat(period["period_end"]) for period in answer["periods"] if period["period_end"]]
         crossed = [change.short_sentence for change in reader.year_end_changes(company)
-                   if any(period["after_transition"] == change.transition is not None for period in answer["periods"])]
+                   if any(change.lies_between(*each) for each in pairwise(ends))]
         answer |= {"gap": " ".join(filter(None, [answer["gap"], *crossed])) or None}
     return answer
 
@@ -116,7 +117,7 @@ def _table_answer(panel: PanelDescription, company: str, reader: StoreReader, ta
     except ValueError as cannot_build:
         return {"unavailable": str(cannot_build)}
     return {"headline": table_headline(table, latest_period(reader, company, "FY"),
-                                       annual_ends(reader, company)), "table": table}
+                                       period_ends(reader, company)), "table": table}
 
 
 def table_name(panel: PanelDescription, reader: StoreReader, company: str) -> str | None:

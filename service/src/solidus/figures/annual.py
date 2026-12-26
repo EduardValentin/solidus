@@ -98,7 +98,7 @@ class AnnualFacts:
 
     def year_end_changes(self) -> list[YearEndChange]:
         return [
-            YearEndChange(before, self._year_ends[before], after, self._start_of(after))
+            YearEndChange(before, self._year_ends[before], after, self._start_of(after), self._year_ends[after])
             for before, after in pairwise(self.fiscal_years)
             if reference_at(self._year_ends[before], self.reference) != reference_at(self._year_ends[after], self.reference)
         ]

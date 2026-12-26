@@ -90,7 +90,7 @@ READABLE_TABLES: Mapping[str, ReadableTable] = MappingProxyType({
         ("ticker", "name", "period")),
     "price": ReadableTable(("ticker", "as_of", "close", "source"), ("ticker",)),
     "year_end_changes": ReadableTable(
-        ("ticker", "year_before", "ended", "year_after", "started"), ("ticker", "year_after")),
+        ("ticker", "year_before", "ended", "year_after", "started", "ended_after"), ("ticker", "year_after")),
     "filings": ReadableTable(
         ("ticker", "accession", "form", "filed", "period_end", "primary_document", "items"),
         ("ticker", "filed", "accession")),

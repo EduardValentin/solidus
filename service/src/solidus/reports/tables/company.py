@@ -4,8 +4,9 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from solidus.figures.facade import a_year_before, GROWTH_FIGURES, is_split_restatement
-from solidus.reports.tables.model import BuiltTable, Cell, figure_cell, RowFigure
+from solidus.reports.tables.model import BuiltTable, Cell, figure_cell, RowFigure, UNRESOLVED_TEXT
 from solidus.kernel.facade import (
+    ANNUAL_SPAN_MAX_DAYS,
     CompanyData,
     concepts,
     LINE_ITEM_NAMES,
@@ -24,6 +25,7 @@ Period = tuple[str, int, int | None]
 METRIC_PREFIX = "m:"
 LATEST_QUARTERS = 8
 QUARTER_NAME = re.compile(r"^FY(\d+)Q([1-4])$")
+NO_QUARTER_A_YEAR_EARLIER = "A year earlier"
 SHARE_SPLIT_NOTE = "Share counts from before a share split are restated on today's share basis."
 OTHER_UNIT_TITLES = {"percent": "percentages", "shares": "share counts", "USD per share": "per-share amounts"}
 
@@ -286,10 +288,20 @@ def quarter_results(data: CompanyData, quarter: str) -> BuiltTable:
     year, number = (int(match.group(1)), int(match.group(2))) if match else (0, 0)
     if (year, number) not in _quarters(data):
         raise ValueError(f"{quarter} is not a stored quarter of {data.ticker}")
-    a_year_earlier = a_year_before((year, number), _quarter_ends(data)) or (year - 1, number)
-    columns = [_Column(("Q", *quarter), _quarter_heading(data, *quarter)) for quarter in ((year, number), a_year_earlier)]
-    return _table(data, "quarter_results", _money_title(f"FY{year} Q{number} results", QUARTER_ROWS),
-                  QUARTER_ROWS, columns)
+    ends = _quarter_ends(data)
+    a_year_earlier = a_year_before((year, number), ends)
+    moved = a_year_earlier is None and (ends[year, number] - min(ends.values())).days > ANNUAL_SPAN_MAX_DAYS
+    shown = [(year, number)] if moved else [(year, number), a_year_earlier or (year - 1, number)]
+    columns = [_Column(("Q", *each), _quarter_heading(data, *each)) for each in shown]
+    table = _table(data, "quarter_results", _money_title(f"FY{year} Q{number} results", QUARTER_ROWS),
+                   QUARTER_ROWS, columns)
+    if not moved:
+        return table
+    return replace(
+        table,
+        columns=(*table.columns, NO_QUARTER_A_YEAR_EARLIER),
+        rows=tuple((*row, Cell(UNRESOLVED_TEXT)) for row in table.rows),
+        notes=(*table.notes, f"No quarter ended a year before FY{year} Q{number}, because the company's quarters moved."))
 
 
 def unresolved_line_items(data: CompanyData) -> BuiltTable:

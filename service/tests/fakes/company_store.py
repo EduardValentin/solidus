@@ -531,7 +531,7 @@ _ROW_BUILDERS: Mapping[str, Callable[[_Database], list[dict]]] = {
         for ticker, f in _each(d.breakdown_figures)],
     "year_end_changes": lambda d: [
         {"ticker": ticker, "year_before": c.year_before, "ended": _plain(c.ended), "year_after": c.year_after,
-         "started": _plain(c.started)}
+         "started": _plain(c.started), "ended_after": _plain(c.ended_after)}
         for ticker, c in _each(d.year_end_changes)],
     "checks": lambda d: [
         {"ticker": ticker, "name": c.name, "fiscal_year": c.fiscal_year, "status": c.status, "detail": c.detail}

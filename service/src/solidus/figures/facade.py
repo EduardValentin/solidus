@@ -36,6 +36,7 @@ from solidus.figures.fiscal_years import (
     fiscal_year_of,
     fiscal_year_reference,
     FiscalYearReference,
+    four_quarters_a_year_before,
     years_between,
 )
 from solidus.figures.formulas import evaluate, Formula, FormulaError, names, parse
@@ -118,6 +119,7 @@ __all__ = [
     "FiscalYearReference",
     "Formula",
     "FormulaError",
+    "four_quarters_a_year_before",
     "GROWTH_FIGURES",
     "growth_metrics",
     "identity_arithmetic",

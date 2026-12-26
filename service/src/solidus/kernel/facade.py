@@ -26,7 +26,7 @@ from solidus.kernel.numbers import (
     SCALE_WORDS,
     SCALES,
 )
-from solidus.kernel.periods import ANNUAL_SPAN_MIN_DAYS, is_annual
+from solidus.kernel.periods import ANNUAL_SPAN_MAX_DAYS, ANNUAL_SPAN_MIN_DAYS, is_annual
 from solidus.kernel.projection_trees import (
     Better,
     CASE_FIGURES,
@@ -91,6 +91,7 @@ from solidus.kernel.year_end_changes import YearEndChange
 from solidus.kernel.year_range import YearRange
 
 __all__ = [
+    "ANNUAL_SPAN_MAX_DAYS",
     "ANNUAL_SPAN_MIN_DAYS",
     "alternatives",
     "ASSUMPTION_NAMES",

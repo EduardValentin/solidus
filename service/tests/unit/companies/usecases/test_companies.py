@@ -460,7 +460,7 @@ class TestRevenue:
     def test_a_change_of_year_end_is_told_and_leaves_no_empty_year(self, world):
         world.store_loaded(MINI)
         _store(world, [_revenue(2021, 1.0), _revenue(2023, 3.0), _revenue(2024, 4.0)])
-        change = YearEndChange(2021, date(2021, 12, 31), 2023, date(2022, 4, 1))
+        change = YearEndChange(2021, date(2021, 12, 31), 2023, date(2022, 4, 1), date(2023, 3, 31))
         with closing(world.storage.open()) as store:
             store.replace_year_end_changes("MINI", [change])
 

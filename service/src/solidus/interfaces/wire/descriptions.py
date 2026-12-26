@@ -43,7 +43,7 @@ TABLE_CONTENTS = (
     "by fiscal year",
     "checks: results of the checks against the filed statements",
     "year_end_changes: each move of the fiscal year end, with the fiscal years on either side, the day the first ended "
-    "and the day the second started; the days in between are the transition period and are in no fiscal year",
+    "and the days the second started and ended; the days in between are the transition period and are in no fiscal year",
     "insider_transactions: insider buys and sells",
     "documents: the documents saved (annual report sections and notes to the financial statements, press releases, "
     "executive-change filings, proxy statement), with the address and the time saved for a web page",

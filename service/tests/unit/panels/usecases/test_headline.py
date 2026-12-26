@@ -302,3 +302,32 @@ def test_a_balance_is_not_compared_across_the_transition_period(storage):
     headline = data_of(storage, panel("line", series("inventory")), period_type="Q")["headline"]
 
     assert (headline["value"], headline["previous"]) == (95.0, None)
+
+
+def quarters_ended(storage, *ends: tuple[int, int, date]):
+    store(storage, [LineItemValue("revenue", "Q", year, quarter, end, 1.0, "resolved", None, "")
+                    for year, quarter, end in ends])
+
+
+def test_a_table_of_quarters_is_compared_by_date_and_not_by_name(storage):
+    quarters_ended(storage, (2019, 4, date(2019, 6, 28)), (2020, 4, date(2021, 1, 1)))
+
+    found = headline_of_table(storage, table(["FY2019 Q4", "FY2020 Q4"], ("Revenue", [100.0, 250.0])))
+
+    assert (found["period"], found["value"], found["previous"], found["change_pct"]) == ("FY2020 Q4", 250.0, None, None)
+
+
+def test_a_table_of_quarters_finds_the_one_a_year_earlier_under_another_number(storage):
+    quarters_ended(storage, (2021, 2, date(2021, 6, 30)), (2023, 1, date(2022, 6, 30)))
+
+    found = headline_of_table(storage, table(["FY2021 Q2", "FY2023 Q1"], ("Revenue", [100.0, 110.0])))
+
+    assert (found["previous_period"], found["change_pct"]) == ("FY2021 Q2", pytest.approx(10.0))
+
+
+def test_a_column_left_empty_keeps_the_headline_of_the_quarter(storage):
+    built = table(["FY2020 Q3, ended 2 Oct 2020", "A year earlier"], ("Revenue", [100.0, None]))
+
+    found = headline_of_table(storage, built)
+
+    assert (found["period"], found["value"], found["previous"]) == ("FY2020 Q3", 100.0, None)

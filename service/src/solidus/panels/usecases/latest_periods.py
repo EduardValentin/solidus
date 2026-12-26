@@ -11,9 +11,9 @@ def latest_period(reader: StoreReader, company: str, period_type: str) -> Period
     return max(periods, key=time_order, default=None)
 
 
-def annual_ends(reader: StoreReader, company: str) -> dict[Period, date]:
-    return {(row.fiscal_year, None): row.period_end for row in reader.line_item_values(company)
-            if row.period_type == "FY"}
+def period_ends(reader: StoreReader, company: str) -> dict[Period, date]:
+    return {(row.fiscal_year, row.fiscal_quarter): row.period_end for row in reader.line_item_values(company)
+            if row.period_type in ("FY", "Q")}
 
 
 def latest_periods(reader: StoreReader, company: str) -> dict[str, dict | None]:
