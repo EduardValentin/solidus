@@ -71,6 +71,17 @@ describe('ResearchOverview', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['section', section('business', { state: 'has_findings', findings_count: 1 })],
+    ['judgment', judgment('panel:5', { state: 'has_findings', findings_count: 1 })],
+  ])('keeps the request when the only item of a loaded company is a withheld %s', async (_kind, withheld) => {
+    open([withheld, section('risks', { state: 'missing', text: null })], 'loaded')
+
+    expect(await screen.findByRole('button', { name: 'Research this company' })).toBeVisible()
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Read research →' })).toHaveAttribute('href', PAGE)
+  })
+
   it('says why the research could not be read', async () => {
     serve(() => new Response('{"error":"the database is down"}', { status: 500 }))
     vi.spyOn(console, 'error').mockImplementation(() => {})

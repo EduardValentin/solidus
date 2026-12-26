@@ -20,6 +20,7 @@ export function ResearchOverview({ company, onStarted }: Props) {
   const { ticker, name, depth } = company
   const { data, error } = useResearch(ticker)
   const written = data?.items.some((item) => item.state !== 'missing') ?? false
+  const researched = depth !== 'loaded'
 
   return (
     <section aria-label="Research" className="mt-20">
@@ -41,13 +42,13 @@ export function ResearchOverview({ company, onStarted }: Props) {
             <Spinner label="Loading research" />
           </Notice>
         )
-      ) : written ? (
+      ) : researched && written ? (
         <div className="grid items-start gap-x-16 desktop:grid-cols-2">
           <ReportLinks ticker={ticker} items={data.items} />
           <JudgmentLinks ticker={ticker} items={data.items} />
         </div>
       ) : (
-        <ResearchAction ticker={ticker} researched={depth !== 'loaded'} onStarted={onStarted} />
+        <ResearchAction ticker={ticker} researched={researched} onStarted={onStarted} />
       )}
     </section>
   )
