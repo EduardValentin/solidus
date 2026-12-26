@@ -2,7 +2,7 @@
 
 Read it before changing anything under `web/`.
 
-The API serves the built app under the base path, and any address below it that is not under `/api` or `/mcp` answers the app's page, so the same image works under any base path: links, assets and calls are relative to the page's `<base>` tag, which the API rewrites. Every colour, size and space is a token of `web/src/ui/tokens.css`; a value `designs/visual-spec.md` lacks is one to ask the owner for.
+The API serves the built app under the base path, and any address below it that is not under `/api` or `/mcp` answers the app's page, so the same image works under any base path: links, assets and calls are relative to the page's `<base>` tag, which the API rewrites. The shared Tailwind theme lives in `web/src/ui/tokens.css`. The [visual spec](../designs/visual-spec.md) defines its roles and interaction rules.
 
 | To | Do |
 |---|---|
@@ -11,6 +11,18 @@ The API serves the built app under the base path, and any address below it that 
 | Build into `web/dist` | `make web-build` |
 | Lint, type-check, test, check the API types and build | `make web-check` |
 | Run the browser path, its API mocked | `make web-end-to-end` |
+
+## Composing a page
+
+Open `/system` in development for live examples with invented data. Import primitives directly from `web/src/ui/`. Use Tailwind for placement, with four pixels per spacing step at the default text size. Set colour, type, internal padding and interaction states inside the primitive. Remove each migrated file from `legacyPages` in `web/eslint.config.js`. An untouched main still uses pixel spacing through `web/src/ui/legacy.css`. Wrap the entire migrated screen in `Page` to opt into the new scale.
+
+- Start with `Page` and its title, meta and actions. Use the reading layout for standalone prose and the company layout with `CompanyLayout` for the responsive subject index, picker, search and period controls. `Reading` limits the line length. Use `SectionHeading` inside the page, `NavTabs` for routes, `Tabs` for local views and `SegmentedControl` for short choices.
+- Use `ButtonLink` to navigate, `Button` or a named `IconButton` for an action and `Menu` for occasional actions. Use `Field`, `Select` and `Check` in a native form. A controlled `Dialog` takes a title, body and optional fixed footer. Supply `initialFocus` for search and `finalFocus` when navigation replaces the invoker.
+- Inside a list use `ListRow` with independent leading and trailing controls. Use `Status` for a known state, `Disclosure` for details, `Notice` for persistent feedback and `useToast()` for a brief confirmation. Replace just the affected body with `State` or `Skeleton`.
+- Register a new panel as described below. Keep its header, actions and footer in `Panel`. Glance uses `Stat` with optional `onOpen`, grouped in `StatStrip`. Use `inset="flush"` for charts or `DataTable`. Supply the table caption, unit, keyed columns, formatted values and per-row info controls. The table owns scrolling, pinned cells and space for explanations.
+- Keep period selection, mark placement, collision handling and series visibility in the shared chart code. Compose `ChartFrame` with a controlled `Legend`, a responsive plot, `RangeTrigger` and an inspection action. Feed `ChartTooltip` and spoken inspection from the same observations. Share the chart state with its wide dialog. Use `web/src/ui/format.ts` for supplied values and preserve missing observations.
+
+## Existing routes and data
 
 The types in `web/src/api/` are generated from the service's OpenAPI description, which `python -m solidus.app openapi` prints with no database and no setting. After a change to a route or to its answer, run `pnpm --dir web generate-api-types`; `make web-check` fails until the committed files match. Node is version 26, and `packageManager` in `web/package.json` names the pnpm that `make`, CI and the image use.
 

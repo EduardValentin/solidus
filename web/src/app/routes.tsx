@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router'
 
 import { ArrangePage } from '../pages/arrange/ArrangePage.tsx'
@@ -13,10 +14,22 @@ import { NotFoundPage } from '../pages/notFound/NotFoundPage.tsx'
 import { RunsPage } from '../pages/runs/RunsPage.tsx'
 import { Shell } from './Shell.tsx'
 
+const SystemPage = import.meta.env.DEV ? lazy(() => import('./SystemPage.tsx')) : null
+
 export function AppRoutes() {
   return (
     <Routes>
       <Route element={<Shell />}>
+        {SystemPage && (
+          <Route
+            path="/system"
+            element={
+              <Suspense>
+                <SystemPage />
+              </Suspense>
+            }
+          />
+        )}
         <Route path="/" element={<HomePage />} />
         <Route path="/companies/:ticker" element={<CompanyPage />} />
         <Route path="/companies/:ticker/arrange" element={<ArrangePage />} />
