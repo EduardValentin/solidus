@@ -199,18 +199,28 @@ def test_an_arranged_company_keeps_its_page_and_its_panels_start_on_their_tabs(e
         empty_database.execute(
             "INSERT INTO panel (template_id, key, type, title, place, level, description) "
             "VALUES (%s, %s, 'line', 'Title', %s, 'trend', '{}')", (template, standard["key"], place))
+    copied = empty_database.execute("INSERT INTO layout_template (name) VALUES ('Copied') RETURNING id").fetchone()[0]
+    empty_database.execute(
+        "INSERT INTO panel (template_id, key, type, title, place, level, description) "
+        "SELECT %s, key, type, title, place, level, description FROM panel WHERE template_id = %s", (copied, template))
+    empty_database.execute("INSERT INTO panel (template_id, key, type, title, place, level, description) "
+                           "VALUES (%s, 'added', 'line', 'Added', 50, 'trend', '{}')", (copied,))
     empty_database.execute("INSERT INTO panel (company, key, type, title, place, level, description) "
                            "VALUES ('NKE', 'own', 'line', 'Own', 40, 'glance', '{}')")
     empty_database.execute(
         "INSERT INTO panel_override (company, panel_id, place, level, title, hidden) "
-        "SELECT 'NKE', id, 3, 'all_data', 'Payback', true FROM panel WHERE key = 'returns'")
+        "SELECT 'NKE', id, 3, 'all_data', 'Payback', true FROM panel WHERE key = 'returns' AND template_id = %s", (template,))
     arranged = empty_database.execute("SELECT * FROM panel_override").fetchall()
 
     assert migrate(empty_database) == ["0012_panel_tabs.sql"]
 
-    found = empty_database.execute("SELECT key, place, tab FROM panel WHERE template_id IS NOT NULL "
-                                   "ORDER BY place").fetchall()
+    found = empty_database.execute("SELECT key, place, tab FROM panel WHERE template_id = %s ORDER BY place",
+                                   (template,)).fetchall()
     assert found == [(each["key"], place, each["tab"]) for place, each in enumerate(STANDARD_PANELS, 1)]
+    assert empty_database.execute("SELECT key, place, tab FROM panel WHERE template_id = %s ORDER BY place",
+                                  (copied,)).fetchall() == [
+        *((each["key"], place, each["tab"]) for place, each in enumerate(reversed(STANDARD_PANELS), 1)),
+        ("added", 50, "overview")]
     assert empty_database.execute("SELECT place, level, tab FROM panel WHERE key = 'own'").fetchall() == [
         (40, "glance", "overview")]
     assert empty_database.execute(

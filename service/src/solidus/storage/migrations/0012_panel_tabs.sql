@@ -1,7 +1,8 @@
 ALTER TABLE panel ADD COLUMN tab TEXT CHECK (tab IN ('overview', 'growth-returns', 'cash-debt', 'sales-mix', 'statements', 'peers', 'insiders'));
 
 UPDATE panel
-SET tab = standard.tab, place = standard.place
+SET tab = standard.tab,
+    place = CASE WHEN layout_template.name = 'Standard' THEN standard.place ELSE panel.place END
 FROM layout_template, (VALUES
     ('tile_revenue', 1, 'overview'),
     ('tile_operating_margin', 2, 'overview'),
@@ -34,7 +35,7 @@ FROM layout_template, (VALUES
     ('peer_returns', 29, 'peers'),
     ('insider_transactions', 30, 'insiders')
 ) AS standard (key, place, tab)
-WHERE layout_template.id = panel.template_id AND layout_template.name = 'Standard' AND standard.key = panel.key;
+WHERE layout_template.id = panel.template_id AND standard.key = panel.key;
 
 UPDATE panel SET tab = 'overview' WHERE tab IS NULL;
 
