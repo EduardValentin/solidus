@@ -375,3 +375,15 @@ for (const { width, height } of [
     }
   })
 }
+
+for (const width of [393, 1440]) {
+  test(`Arrange panel opens the chosen panel's editor at ${width}px`, async ({ page, baseURL }) => {
+    await answerFromTheMocks(page, new URL(baseURL!).origin, { more: MORE_PANELS.slice(0, 1) })
+    await page.setViewportSize({ width, height: 852 })
+    await page.goto('/companies/NKE?period=quarterly')
+    await page.getByRole('button', { name: 'Panel 2 actions' }).click()
+    await page.getByRole('link', { name: 'Arrange panel' }).click()
+    await expect(page).toHaveURL(/arrange\?period=quarterly#panel-2$/)
+    await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Panel 2')
+  })
+}

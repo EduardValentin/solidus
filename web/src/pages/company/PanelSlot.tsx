@@ -32,7 +32,7 @@ export function PanelSlot(props: Props) {
   } = useLevel(panel.level, (next) => arrange.mutateAsync({ panels: [{ panel_id: panel.id, level: next }] }))
   const visit = useContext(AllDataVisit)
   const shown = visit.panels.has(panel.id) ? 'all_data' : level
-  const { search, hash } = useLocation()
+  const { search } = useLocation()
 
   return (
     <PanelFrame
@@ -48,7 +48,7 @@ export function PanelSlot(props: Props) {
         choose(next)
       }}
       saveError={saveError}
-      arrange={{ pathname: '/companies/' + ticker + '/arrange', search, hash }}
+      arrange={{ pathname: '/companies/' + ticker + '/arrange', search, hash: 'panel-' + panel.id }}
       {...panelJudgments({ ticker, panel, data, judgments, onRunStarted })}
       mark={amongQuarters && panel.basis === 'annual' ? 'Annual' : null}
     />

@@ -41,16 +41,18 @@ export function Arranging({ ticker, start, template, onUnsaved, actions }: Props
   const draft = useArrangementDraft(start)
   const save = useSaveArrangement(ticker, template?.id)
   const done = template ? `Save for ${counted(template.companies.length, 'company', 'companies')}` : 'Done'
-  const [picked, setPicked] = useState<number | null>(null)
   const [announced, announce] = useState('')
   const { hash } = useLocation()
+  const [picked, setPicked] = useState<number | null>(() =>
+    template ? null : start.panels.find((panel) => '#panel-' + panel.id === hash)?.id ?? null,
+  )
   const [tab, setTab] = useState<Tab>(() => tabNamed(tabsOf(start), hash)?.key ?? start.tabs[0].key)
   const rest = useRef<HTMLDivElement>(null)
   // The row whose handle takes the focus once the draft is drawn, or the first Restore past the last row.
   // With neither on the page, the focus goes to the tab chooser.
   const focusRow = useRef<number | null>(null)
   const sheet = useMediaQuery('(max-width: 760px)')
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(() => sheet && picked !== null)
   const focusAfterSheet = useRef<HTMLElement | null>(null)
   const rows = onTab(draft.shown, tab)
   const selected = rows.find((panel) => panel.id === picked) ?? rows[0]
