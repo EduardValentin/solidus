@@ -15,9 +15,19 @@ export function SegmentedControl<T extends string>({ label, options, value, onCh
     <fieldset className={cx('flex min-w-0 items-center rounded-control bg-raised px-[3px]', !equal && 'w-fit')}>
       <legend className="sr-only">{label}</legend>
       {options.map((option) => (
-        <label key={option.value} className={cx('hit flex items-stretch py-[3px] has-disabled:opacity-50', equal && 'flex-1')}>
-          <input className="peer sr-only" type="radio" name={name} value={option.value}
-            checked={value === option.value} disabled={option.disabled} onChange={() => onChange(option.value)} />
+        <label
+          key={option.value}
+          className={cx('hit flex items-stretch py-[3px] has-disabled:opacity-50', equal && 'flex-1')}
+        >
+          <input
+            className="peer sr-only"
+            type="radio"
+            name={name}
+            value={option.value}
+            checked={value === option.value}
+            disabled={option.disabled}
+            onChange={() => onChange(option.value)}
+          />
           <span className="flex flex-1 items-center justify-center rounded-inner px-3 text-control font-[550] text-secondary peer-enabled:cursor-pointer peer-checked:bg-selected peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
             {option.label}
           </span>

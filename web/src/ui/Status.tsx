@@ -1,7 +1,20 @@
 import { cx } from 'class-variance-authority'
 import {
-  ArrowDown, ArrowUp, ArrowUpRight, Ban, Circle, CircleCheck, CircleDashed, CircleX, Clock,
-  Equal, LoaderCircle, OctagonAlert, RefreshCw, TriangleAlert, type LucideIcon,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpRight,
+  Ban,
+  Circle,
+  CircleCheck,
+  CircleDashed,
+  CircleX,
+  Clock,
+  Equal,
+  LoaderCircle,
+  OctagonAlert,
+  RefreshCw,
+  TriangleAlert,
+  type LucideIcon,
 } from 'lucide-react'
 
 const tones = {
@@ -49,7 +62,8 @@ export function Status({ status, period }: { status: StatusName; period?: string
   return (
     <span data-ui="" className={cx('inline-flex items-center gap-1.5 text-caption font-medium', tones[tone])}>
       <Icon aria-hidden size={16} className={Icon === LoaderCircle ? 'animate-spin' : undefined} />
-      {word}{period && ' · ' + period}
+      {word}
+      {period && ' · ' + period}
     </span>
   )
 }

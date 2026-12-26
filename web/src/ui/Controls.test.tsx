@@ -15,7 +15,11 @@ it('keeps focus and blocks a second submission while pending', async () => {
   const { rerender } = render(<Button onClick={click}>Save</Button>)
   const button = screen.getByRole('button', { name: 'Save' })
   await userEvent.click(button)
-  rerender(<Button onClick={click} pending>Save</Button>)
+  rerender(
+    <Button onClick={click} pending>
+      Save
+    </Button>,
+  )
   await userEvent.keyboard('{Enter}')
   expect(button).toHaveFocus()
   expect(button).toHaveAttribute('aria-busy', 'true')
@@ -24,21 +28,28 @@ it('keeps focus and blocks a second submission while pending', async () => {
 
 it('preserves links and announces icon toggles', async () => {
   const click = vi.fn()
-  render(<MemoryRouter>
-    <ButtonLink to="/runs">Runs</ButtonLink>
-    <IconButton icon={Plus} label="Add peer" pressed onClick={click} />
-  </MemoryRouter>)
+  render(
+    <MemoryRouter>
+      <ButtonLink to="/runs">Runs</ButtonLink>
+      <IconButton icon={Plus} label="Add peer" pressed onClick={click} />
+    </MemoryRouter>,
+  )
   expect(screen.getByRole('link', { name: 'Runs' })).toHaveAttribute('href', '/runs')
   await userEvent.click(screen.getByRole('button', { name: 'Add peer', pressed: true }))
   expect(click).toHaveBeenCalledOnce()
 })
 
 it('associates units and errors, retains line breaks and supports native selects', async () => {
-  render(<>
-    <Field type="number" label="Budget" unit="USD" error="Above limit" />
-    <Field type="textarea" label="Notes" />
-    <Select label="From"><option>2025</option><option>2026</option></Select>
-  </>)
+  render(
+    <>
+      <Field type="number" label="Budget" unit="USD" error="Above limit" />
+      <Field type="textarea" label="Notes" />
+      <Select label="From">
+        <option>2025</option>
+        <option>2026</option>
+      </Select>
+    </>,
+  )
   const budget = screen.getByRole('spinbutton', { name: 'Budget' })
   expect(budget).toHaveAccessibleDescription('Above limit USD')
   expect(budget).toBeInvalid()
@@ -53,13 +64,21 @@ it('associates units and errors, retains line breaks and supports native selects
 it('labels the mixed checkbox and supports native keyboard selection', async () => {
   function Example() {
     const [value, setValue] = useState('annual')
-    return <>
-      <Check label="All" mixed />
-      <SegmentedControl label="Period" value={value} onChange={setValue} options={[
-        { value: 'annual', label: 'Annual' }, { value: 'other', label: 'Other', disabled: true },
-        { value: 'quarterly', label: 'Quarterly' },
-      ]} />
-    </>
+    return (
+      <>
+        <Check label="All" mixed />
+        <SegmentedControl
+          label="Period"
+          value={value}
+          onChange={setValue}
+          options={[
+            { value: 'annual', label: 'Annual' },
+            { value: 'other', label: 'Other', disabled: true },
+            { value: 'quarterly', label: 'Quarterly' },
+          ]}
+        />
+      </>
+    )
   }
   render(<Example />)
   const check = screen.getByRole('checkbox', { name: 'All' })

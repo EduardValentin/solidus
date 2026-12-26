@@ -12,13 +12,28 @@ import { ToastProvider, useToast } from './Toast.tsx'
 
 it.each([false, true])('navigates enabled menu rows, selects and dismisses (phone %s)', async (phone) => {
   vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: phone }))
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} })
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  )
   const choose = vi.fn()
-  render(<MemoryRouter>
-    <Menu title="Actions" trigger={<Button>Open</Button>} items={[
-      { label: 'First', to: '/' }, { label: 'Disabled', disabled: true, onSelect: choose }, { label: 'Last', onSelect: choose },
-    ]} />
-  </MemoryRouter>)
+  render(
+    <MemoryRouter>
+      <Menu
+        title="Actions"
+        trigger={<Button>Open</Button>}
+        items={[
+          { label: 'First', to: '/' },
+          { label: 'Disabled', disabled: true, onSelect: choose },
+          { label: 'Last', onSelect: choose },
+        ]}
+      />
+    </MemoryRouter>,
+  )
   const user = userEvent.setup()
   const trigger = screen.getByRole('button', { name: 'Open' })
   await user.click(trigger)
@@ -37,15 +52,24 @@ it.each([false, true])('navigates enabled menu rows, selects and dismisses (phon
 it('keeps tab form state while switching panels and uses links for routes', async () => {
   function Example() {
     const [value, setValue] = useState('a')
-    return <Tabs value={value} onChange={setValue} label="Items" items={[
-      { value: 'a', label: 'First', content: <input aria-label="Draft" /> },
-      { value: 'b', label: 'Last', content: 'Other' },
-    ]} />
+    return (
+      <Tabs
+        value={value}
+        onChange={setValue}
+        label="Items"
+        items={[
+          { value: 'a', label: 'First', content: <input aria-label="Draft" /> },
+          { value: 'b', label: 'Last', content: 'Other' },
+        ]}
+      />
+    )
   }
-  render(<MemoryRouter>
-    <Example />
-    <NavTabs label="Pages" items={[{ value: 'runs', label: 'Runs', to: '/runs' }]} value="runs" />
-  </MemoryRouter>)
+  render(
+    <MemoryRouter>
+      <Example />
+      <NavTabs label="Pages" items={[{ value: 'runs', label: 'Runs', to: '/runs' }]} value="runs" />
+    </MemoryRouter>,
+  )
   expect(screen.getByRole('link', { name: 'Runs' })).toHaveAttribute('aria-current', 'page')
   await userEvent.type(screen.getByLabelText('Draft'), 'Keep')
   await userEvent.click(screen.getByRole('tab', { name: 'First' }))
@@ -56,7 +80,11 @@ it('keeps tab form state while switching panels and uses links for routes', asyn
 })
 
 it('returns from a disclosure to its summary with Escape', async () => {
-  render(<Disclosure title="More"><Button>Inside</Button></Disclosure>)
+  render(
+    <Disclosure title="More">
+      <Button>Inside</Button>
+    </Disclosure>,
+  )
   const summary = screen.getByText('More')
   await userEvent.click(summary)
   await userEvent.click(screen.getByRole('button', { name: 'Inside' }))
@@ -70,7 +98,11 @@ it('announces confirmation without stealing focus', async () => {
     const toast = useToast()
     return <Button onClick={() => toast('Saved')}>Save</Button>
   }
-  render(<ToastProvider><Action /></ToastProvider>)
+  render(
+    <ToastProvider>
+      <Action />
+    </ToastProvider>,
+  )
   const action = screen.getByRole('button', { name: 'Save' })
   await userEvent.click(action)
   expect(await screen.findByText('Saved')).toBeVisible()

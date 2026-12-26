@@ -18,11 +18,13 @@ it('keeps a series visible and shares inspection values and the range action', a
   const open = vi.fn()
   function Chart() {
     const [hidden, setHidden] = useState<string[]>([])
-    return <>
-      <Legend series={series} hidden={hidden} onChange={setHidden} />
-      <ChartTooltip period="FY2025" values={[{ ...series[1], value: '10%' }]} />
-      <RangeTrigger range="FY2025" onOpen={open} />
-    </>
+    return (
+      <>
+        <Legend series={series} hidden={hidden} onChange={setHidden} />
+        <ChartTooltip period="FY2025" values={[{ ...series[1], value: '10%' }]} />
+        <RangeTrigger range="FY2025" onOpen={open} />
+      </>
+    )
   }
   render(<Chart />)
   await userEvent.click(screen.getByRole('button', { name: 'Revenue' }))
@@ -38,10 +40,17 @@ it('keeps a series visible and shares inspection values and the range action', a
 
 it('distinguishes zero from missing data and keeps row actions independent of links', async () => {
   const open = vi.fn()
-  render(<MemoryRouter>
-    <StatStrip><Stat label="Sales" value="$0" /><Stat label="Debt" value={null} onOpen={open} /></StatStrip>
-    <ul><ListRow title="Example" to="/example" trailing={<button onClick={open}>Remove</button>} /></ul>
-  </MemoryRouter>)
+  render(
+    <MemoryRouter>
+      <StatStrip>
+        <Stat label="Sales" value="$0" />
+        <Stat label="Debt" value={null} onOpen={open} />
+      </StatStrip>
+      <ul>
+        <ListRow title="Example" to="/example" trailing={<button onClick={open}>Remove</button>} />
+      </ul>
+    </MemoryRouter>,
+  )
   expect(screen.getByText('$0')).toBeVisible()
   await userEvent.click(screen.getByRole('button', { name: 'Debt Data gaps' }))
   expect(screen.getByRole('link', { name: 'Example' })).toHaveAttribute('href', '/example')
@@ -50,8 +59,14 @@ it('distinguishes zero from missing data and keeps row actions independent of li
 })
 
 it('names the scroll region and scoped headers and preserves zero', async () => {
-  render(<DataTable caption="Income" unit="USD" columns={[{ key: 'date', label: '2025' }]}
-    rows={[{ key: 'sales', label: 'Sales', values: [0] }]} />)
+  render(
+    <DataTable
+      caption="Income"
+      unit="USD"
+      columns={[{ key: 'date', label: '2025' }]}
+      rows={[{ key: 'sales', label: 'Sales', values: [0] }]}
+    />,
+  )
   await userEvent.tab()
   const region = screen.getByRole('region', { name: 'Income' })
   expect(region).toHaveFocus()

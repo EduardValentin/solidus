@@ -15,7 +15,7 @@
     transition: color 120ms ease-out, background-color 120ms ease-out, border-color 120ms ease-out;
   }
   :disabled { cursor: default; opacity: .5; }
-  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  :focus-visible, [data-focus-visible] { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   :is(h1,h2,h3,main)[tabindex="-1"]:focus { outline: none; }
   ::placeholder { color: var(--color-quiet); opacity: 1; }
   .lucide { flex: none; stroke-width: 1.75; }
@@ -27,6 +27,9 @@
     :is([aria-current], [aria-pressed=true], [data-active], label:has(input:checked)) { outline: 1px solid Highlight; }
   }
 }
+
+@custom-variant over (&:is(:hover, [data-hover]));
+@custom-variant pressing (&:is(:active, [data-pressed]));
 
 @utility hit {
   @apply min-h-11 min-w-11 wide:min-h-9 wide:min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11;

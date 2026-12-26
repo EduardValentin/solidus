@@ -19,20 +19,20 @@
   --color-caution: #382c21;
   --color-negative: #3c2330;
   --color-neutral: #302843;
-  --color-series-one: #896bdb;
-  --color-series-two: #56c2af;
-  --color-series-three: #ffc577;
-  --color-latest-one: #c8a9ff;
-  --color-latest-two: #80f8e5;
-  --color-latest-three: #ffcf85;
-  --color-margin: #79f5dd;
-  --color-dividend: #ffcd87;
-  --color-axis: #c4bfd5;
-  --color-grid: #484552;
-  --color-label: #e6deff;
-  --color-backing: #211c30;
-  --color-outline: #171421;
-  --color-brand: #9870fa;
+  --color-series-one: var(--color-series);
+  --color-series-two: var(--color-teal);
+  --color-series-three: var(--color-warn);
+  --color-latest-one: var(--color-accent);
+  --color-latest-two: var(--color-gain);
+  --color-latest-three: var(--color-warn);
+  --color-margin: var(--color-teal);
+  --color-dividend: var(--color-warn);
+  --color-axis: var(--color-quiet);
+  --color-grid: var(--color-rule);
+  --color-label: var(--color-ink);
+  --color-backing: var(--color-surface);
+  --color-outline: var(--color-canvas);
+  --color-brand: var(--color-series);
   --color-thumb: #c4a4ff;
   --color-track: #aaa2bb;
   --color-handle: #2c293a;
@@ -282,7 +282,10 @@ tr[data-found] > * {
     max-width: 100%;
   }
 
-  :where(main:not(:has([data-page])), body:not(:has(main [data-page])) [data-dialog-body]) textarea:not([data-ui]) {
+  :where(main:not(:has([data-page])), body:not(:has(main [data-page])) [data-dialog-body])
+    :is(textarea, select, input:not([type='checkbox'], [type='radio'], [type='range'])):not([data-ui]) {
+    background: var(--color-legacy-control);
+    border-radius: var(--radius-control);
     border: 1px solid var(--color-edge);
     padding: var(--space-9);
   }

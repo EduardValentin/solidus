@@ -24,13 +24,22 @@ export function FindFigure({ ticker, tabs, onChoose }: Props) {
       <Button
         variant="plain"
         aria-haspopup="dialog"
-        onClick={() => { chosen.current = false; setOpen(true) }}
+        onClick={() => {
+          chosen.current = false
+          setOpen(true)
+        }}
         className="px-5 text-size-note text-accent focus-visible:[outline-offset:calc(-1*var(--size-focus))] desktop:px-12 desktop:text-size-control max-[800px]:px-2 max-[800px]:text-size-caption max-[800px]:leading-title"
       >
         {TITLE}
       </Button>
       {open && (
-        <Dialog open initialFocus={search} finalFocus={() => !chosen.current} title={TITLE} onClose={() => setOpen(false)}>
+        <Dialog
+          open
+          initialFocus={search}
+          finalFocus={() => !chosen.current}
+          title={TITLE}
+          onClose={() => setOpen(false)}
+        >
           <Search
             input={search}
             ticker={ticker}

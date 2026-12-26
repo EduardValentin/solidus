@@ -4,14 +4,14 @@ import type { ComponentProps } from 'react'
 import { Link } from 'react-router'
 
 const action = cva(
-  'hit relative inline-flex max-w-full items-center justify-center gap-2 rounded-control px-3 py-2 text-control font-[550] active:bg-tint active:text-accent',
+  'hit relative inline-flex max-w-full items-center justify-center gap-2 rounded-control px-3 py-2 text-control font-[550] pressing:bg-tint pressing:text-ink pressing:ring-2 pressing:ring-accent pressing:ring-inset',
   {
     variants: {
       variant: {
-        primary: 'bg-accent text-canvas hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-canvas',
-        secondary: 'bg-raised hover:bg-hover',
-        plain: 'text-accent hover:bg-hover',
-        destructive: 'text-loss hover:bg-hover',
+        primary: 'bg-accent text-canvas over:bg-accent-hover focus-visible:ring-2 focus-visible:ring-canvas',
+        secondary: 'bg-raised over:bg-hover',
+        plain: 'text-accent over:bg-hover',
+        destructive: 'bg-raised text-loss over:bg-hover',
       },
     },
     defaultVariants: { variant: 'secondary' },
@@ -21,7 +21,16 @@ const action = cva(
 type Action = VariantProps<typeof action> & { icon?: LucideIcon; trailing?: LucideIcon }
 type Props = Action & ComponentProps<'button'> & { pending?: boolean }
 
-export function Button({ variant, icon: Icon, trailing: End, pending, className, children, type = 'button', ...rest }: Props) {
+export function Button({
+  variant,
+  icon: Icon,
+  trailing: End,
+  pending,
+  className,
+  children,
+  type = 'button',
+  ...rest
+}: Props) {
   return (
     <button
       data-ui=""
@@ -42,7 +51,14 @@ export function Button({ variant, icon: Icon, trailing: End, pending, className,
   )
 }
 
-export function ButtonLink({ variant, icon: Icon, trailing: End, className, children, ...rest }: Action & ComponentProps<typeof Link>) {
+export function ButtonLink({
+  variant,
+  icon: Icon,
+  trailing: End,
+  className,
+  children,
+  ...rest
+}: Action & ComponentProps<typeof Link>) {
   return (
     <Link data-ui="" className={action({ variant, className })} {...rest}>
       {Icon && <Icon aria-hidden size={18} />}
@@ -61,9 +77,19 @@ type IconProps = Omit<ComponentProps<'button'>, 'children'> & {
 
 export function IconButton({ label, icon: Icon, variant = 'quiet', pressed, className, ...rest }: IconProps) {
   return (
-    <button data-ui="" type="button" aria-label={label} title={label} aria-pressed={pressed} {...rest}
-      className={cx('hit inline-grid shrink-0 place-items-center rounded-control hover:bg-hover active:bg-tint aria-pressed:bg-tint aria-pressed:text-accent',
-        variant === 'quiet' ? 'text-secondary hover:text-ink' : 'text-loss', className)}>
+    <button
+      data-ui=""
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={pressed}
+      {...rest}
+      className={cx(
+        'hit inline-grid shrink-0 place-items-center rounded-control over:bg-hover pressing:bg-tint aria-pressed:bg-tint aria-pressed:text-accent',
+        variant === 'quiet' ? 'text-secondary over:text-ink' : 'text-loss',
+        className,
+      )}
+    >
       <Icon aria-hidden size={20} />
     </button>
   )

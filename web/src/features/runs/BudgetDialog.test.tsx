@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -15,6 +15,7 @@ const open = (onConfirm = vi.fn(), pending = false) => {
 describe('BudgetDialog', () => {
   it('confirms the amount typed', async () => {
     const onConfirm = open()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Close gaps' })).toHaveFocus())
 
     await userEvent.clear(screen.getByRole('spinbutton', { name: 'Budget' }))
     await userEvent.type(screen.getByRole('spinbutton', { name: 'Budget' }), '1.5{Enter}')
@@ -24,6 +25,7 @@ describe('BudgetDialog', () => {
 
   it('says which amounts pass instead of confirming another', async () => {
     const onConfirm = open()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Close gaps' })).toHaveFocus())
 
     await userEvent.clear(screen.getByRole('spinbutton', { name: 'Budget' }))
     await userEvent.click(screen.getByRole('button', { name: 'Start' }))

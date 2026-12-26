@@ -17,8 +17,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 function Confirmations() {
   const { toasts } = Toast.useToastManager()
-  return toasts.map(toast => (
-    <Toast.Root key={toast.id} toast={toast} className="flex items-center gap-2 rounded-control border border-rule bg-raised px-4 py-3 text-control shadow-floating">
+  return toasts.map((toast) => (
+    <Toast.Root
+      key={toast.id}
+      toast={toast}
+      className="flex items-center gap-2 rounded-control border border-rule bg-raised px-4 py-3 text-control shadow-floating"
+    >
       <CircleCheck size={18} aria-hidden className="text-gain" />
       <Toast.Title />
     </Toast.Root>

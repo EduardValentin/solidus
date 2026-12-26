@@ -39,10 +39,16 @@ const legacyPages = [
 ]
 
 const boundaries = [
-  { selector: 'JSXOpeningElement[name.name=/^(button|select|input|textarea|dialog)$/]', message: 'Use a shared control from src/ui.' },
-  ...['Literal[value', 'TemplateElement[value.raw'].flatMap(node => [
+  {
+    selector: 'JSXOpeningElement[name.name=/^(button|select|input|textarea|dialog)$/]',
+    message: 'Use a shared control from src/ui.',
+  },
+  ...['Literal[value', 'TemplateElement[value.raw'].flatMap((node) => [
     { selector: node + String.raw`=/-\[/]`, message: 'Use Tailwind theme values or a shared primitive.' },
-    { selector: node + String.raw`=/#(?:[a-fA-F0-9]{3,4}|[a-fA-F0-9]{6}|[a-fA-F0-9]{8})\b/]`, message: 'Use a colour role from the theme.' },
+    {
+      selector: node + String.raw`=/#(?:[a-fA-F0-9]{3,4}|[a-fA-F0-9]{6}|[a-fA-F0-9]{8})\b/]`,
+      message: 'Use a colour role from the theme.',
+    },
   ]),
 ]
 
