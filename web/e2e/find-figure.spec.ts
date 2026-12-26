@@ -77,7 +77,10 @@ const data = (id: number, names: string[]): Schemas['PanelDataAnswer'] => ({
     name: 'statement',
     title: PANELS[id - 1].title,
     columns: ['', 'FY2025', 'FY2026'],
-    rows: names.map((name) => ({ figure: null, cells: [name, '1', '2'].map((text) => ({ text, value: null, unit: null })) })),
+    rows: names.map((name) => ({
+      figure: null,
+      cells: [name, '1', '2'].map((text) => ({ text, value: null, unit: null })),
+    })),
     preview_rows: [0, 1, 2].filter((place) => place < names.length),
     notes: [],
   },
@@ -95,7 +98,8 @@ const open = (page: Page, origin: string) =>
       jobs: [],
       warning: null,
       gaps: { groups: [] },
-      waiting: [], year_end_changes: [],
+      waiting: [],
+      year_end_changes: [],
     }),
     'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/NKE/research': () => NO_RESEARCH,
@@ -141,7 +145,8 @@ async function expectClearOfTheBar(page: Page, name: RegExp) {
   const target = page.getByRole('row', { name })
   await expect(target).toBeFocused()
   await expect(target).toBeInViewport({ ratio: 1 })
-  const bar = (await page.getByRole('tab', { selected: true }).boundingBox())!
+  if (page.viewportSize()!.width >= 1001) return
+  const bar = (await page.getByRole('button', { name: 'Statements', exact: true }).boundingBox())!
   expect((await target.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height)
 }
 
@@ -172,19 +177,30 @@ for (const { width, height } of [
     await page.keyboard.press('Enter')
     await expectClearOfTheBar(page, /Diluted earnings per share/)
     await expect(page).toHaveURL(/#statements$/)
-    await expect(page.getByRole('slider', { name: 'Income statement detail' })).toHaveAttribute(
-      'aria-valuetext',
-      'All data',
-    )
+    await page.getByRole('button', { name: 'Income statement actions' }).click()
+    await expect(page.getByRole('radio', { name: 'All data' })).toBeChecked()
+    await page.keyboard.press('Escape')
 
     const again = await search(page, 'total debt')
     await again.getByRole('button', { name: /Balance sheet/ }).press('Enter')
     await expectClearOfTheBar(page, /Total debt/)
     await expect(page.locator('tr[data-found]')).toHaveCount(1)
-    await expect(page.getByText('Total debt: not found in FY2026')).toBeVisible()
+    await page.locator('#panel-4').getByRole('button', { name: 'Data gaps' }).click()
+    await expect(page.getByText(/Total debt: not found in FY2026/)).toBeVisible()
     expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0)
 
     expect(elsewhere, 'requests to another origin').toEqual([])
     expect(unmocked, 'api calls without a mock').toEqual([])
   })
 }
+
+test('opens a statement row from Questions without saving a change of level', async ({ page, baseURL }) => {
+  const { elsewhere, unmocked } = await open(page, new URL(baseURL!).origin)
+  await page.goto('/companies/NKE/questions')
+  await search(page, 'eps')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/companies\/NKE#statements$/)
+  await expectClearOfTheBar(page, /Diluted earnings per share/)
+  expect(elsewhere).toEqual([])
+  expect(unmocked).toEqual([])
+})

@@ -9,7 +9,13 @@ type Panel = Schemas['PanelAnswer']
 const YEARS = [2022, 2023, 2024, 2025, 2026]
 const REVENUE = { source: 'line_item', name: 'revenue' }
 
-const panel = (id: number, type: string, title: string, level: Panel['level'], changes: Partial<Panel> = {}): Panel => ({
+const panel = (
+  id: number,
+  type: string,
+  title: string,
+  level: Panel['level'],
+  changes: Partial<Panel> = {},
+): Panel => ({
   id,
   key: `panel_${id}`,
   type,
@@ -44,7 +50,13 @@ const data = ({ id, type, title }: Panel): Schemas['PanelDataAnswer'] => ({
   title,
   period_type: 'FY',
   follows_period_switch: true,
-  periods: YEARS.map((year) => ({ fiscal_year: year, fiscal_quarter: null, period_end: null, label: `FY${year}`, after_transition: null })),
+  periods: YEARS.map((year) => ({
+    fiscal_year: year,
+    fiscal_quarter: null,
+    period_end: null,
+    label: `FY${year}`,
+    after_transition: null,
+  })),
   more_periods: 0,
   series: [
     {
@@ -55,7 +67,11 @@ const data = ({ id, type, title }: Panel): Schemas['PanelDataAnswer'] => ({
       role: null,
       figure: REVENUE,
       missing: null,
-      points: YEARS.map((year) => ({ value: year * 2e7, status: 'resolved', text: (year * 20).toLocaleString('en-US') })),
+      points: YEARS.map((year) => ({
+        value: year * 2e7,
+        status: 'resolved',
+        text: (year * 20).toLocaleString('en-US'),
+      })),
     },
   ],
   headline: {
@@ -88,7 +104,11 @@ const data = ({ id, type, title }: Panel): Schemas['PanelDataAnswer'] => ({
   unavailable: null,
 })
 
-const judgment = (target: string, title: string, changes: Partial<Schemas['ResearchItem']>): Schemas['ResearchItem'] => ({
+const judgment = (
+  target: string,
+  title: string,
+  changes: Partial<Schemas['ResearchItem']>,
+): Schemas['ResearchItem'] => ({
   item: `judgment:${target}`,
   kind: 'judgment',
   title,
@@ -114,7 +134,11 @@ async function openNike(page: Page, baseURL: string, width: number) {
   let started = false
   const items = () => [
     judgment('statement:income_statement', 'Income statement', { shown_with: 'income_statement', level: 'watch' }),
-    judgment('line:line_item:revenue', 'line_item:revenue', { level: 'concern', needs_renewal: true, rests_on: 'FY2025 Q4' }),
+    judgment('line:line_item:revenue', 'line_item:revenue', {
+      level: 'concern',
+      needs_renewal: true,
+      rests_on: 'FY2025 Q4',
+    }),
     judgment('panel:1', '1', { needs_renewal: !confirmed, rests_on: confirmed ? 'FY2027 Q1' : 'FY2026 Q4' }),
   ]
   const asked = await answerFromTheMocks(page, new URL(baseURL).origin, {
@@ -125,7 +149,8 @@ async function openNike(page: Page, baseURL: string, width: number) {
       jobs: [],
       warning: null,
       gaps: { groups: [] },
-      waiting: [], year_end_changes: [],
+      waiting: [],
+      year_end_changes: [],
     }),
     'GET /api/companies': () => [],
     'GET /api/companies/NKE/quarter-update': () => NO_UPDATE,
@@ -185,7 +210,7 @@ async function openNike(page: Page, baseURL: string, width: number) {
 const marker = (page: Page, level: string, title: string) =>
   page.getByRole('button', { name: `${level} judgment of ${title}`, exact: true })
 
-test("a marker opens its reason by keyboard, and Escape closes only what is on top", async ({ page, baseURL }) => {
+test('a marker opens its reason by keyboard, and Escape closes only what is on top', async ({ page, baseURL }) => {
   const { unmocked } = await openNike(page, baseURL!, 1440)
   const button = marker(page, 'Fine', 'Revenue')
   const reason = page.getByRole('dialog', { name: 'Revenue', exact: true })
@@ -250,21 +275,23 @@ test('a run started from a reason closes it and takes the focus to the run', asy
 
   await expect(reason).toBeHidden()
   await expect(page.locator('h2:focus')).toBeVisible()
-  await expect(page.locator('#panel-2').getByText('A run is working for this company')).toBeVisible()
+  await page.locator('#panel-2').getByRole('button').first().click()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Judge this' })).toHaveAccessibleDescription(
+    'A run is working for this company',
+  )
 })
 
 test('Escape in the dialog over an opened row leaves the row open', async ({ page, baseURL }) => {
   await openNike(page, baseURL!, 1440)
   const table = page.locator('#panel-6')
   await table.getByRole('button', { name: 'Explain Cost of sales' }).click()
-  await table.getByRole('cell').getByRole('button', { name: 'Judge this' }).click()
+  await page.getByRole('dialog', { name: 'Cost of sales' }).getByRole('button', { name: 'Judge this' }).click()
   await expect(page.getByRole('spinbutton')).toHaveValue('2')
   await page.getByRole('spinbutton').focus()
 
   await page.keyboard.press('Escape')
 
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(table.getByRole('button', { name: 'Explain Cost of sales' })).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByRole('dialog', { name: 'Cost of sales' })).toBeVisible()
 })
 
 for (const width of [390, 1440]) {

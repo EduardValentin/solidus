@@ -13,11 +13,25 @@ const LAYOUT = layoutOf([
 
 const LINES = [
   line({ panel_id: 1, label: 'Revenue', panel: 'Revenue' }),
-  line({ panel_id: 3, tab: 'growth-returns', label: 'Return on invested capital', panel: 'Return on invested capital', abbreviations: ['roic'], annual_only: true }),
+  line({
+    panel_id: 3,
+    tab: 'growth-returns',
+    label: 'Return on invested capital',
+    panel: 'Return on invested capital',
+    abbreviations: ['roic'],
+    annual_only: true,
+  }),
   line({ panel_id: 5, tab: 'statements', label: 'Total debt', panel: 'Balance sheet', kind: 'row', row: 1 }),
 ]
 
-const STATEMENT = table(['', 'FY2026'], [['Cash', 1], ['Total debt', 2]], { preview_rows: [0] })
+const STATEMENT = table(
+  ['', 'FY2026'],
+  [
+    ['Cash', 1],
+    ['Total debt', 2],
+  ],
+  { preview_rows: [0] },
+)
 
 function open(path = '/companies/NKE') {
   return openCompany((method, url) => {
@@ -42,7 +56,13 @@ async function find(query: string, result: RegExp) {
 
 describe('Find a figure', () => {
   beforeEach(() => {
-    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    )
   })
 
   it('reads the lines only when it is opened, and names the tab of each result', async () => {
@@ -52,7 +72,9 @@ describe('Find a figure', () => {
 
     await userEvent.click(await button())
 
-    expect(await screen.findByRole('button', { name: /Return on invested capital\s*Growth & returns/ })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: /Return on invested capital\s*Growth & returns/ }),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Total debt/ })).toBeNull()
   })
 
@@ -72,7 +94,9 @@ describe('Find a figure', () => {
 
     await userEvent.type(screen.getByRole('searchbox'), 'zzz')
 
-    expect(await screen.findByText('No matching figure.')).toHaveAttribute('role', 'status')
+    expect(await screen.findByText(/No matching figure for “zzz”/)).toHaveAttribute('role', 'status')
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect(screen.getByRole('searchbox')).toHaveFocus()
   })
 
   it('opens the tab of a row, shows the table at all data, and marks and focuses the row', async () => {
@@ -84,13 +108,20 @@ describe('Find a figure', () => {
     await waitFor(() => expect(row).toHaveFocus())
     expect(row).toHaveAttribute('data-found')
     expect(address()).toBe('#statements')
-    expect(screen.getByRole('slider', { name: 'Balance sheet detail' })).toHaveAttribute('aria-valuetext', 'All data')
+    await userEvent.click(screen.getByRole('button', { name: 'Balance sheet actions' }))
+    expect(screen.getByRole('radio', { name: 'All data' })).toBeChecked()
     expect(fetched.mock.calls.filter(([, init]) => init?.method === 'PUT')).toEqual([])
   })
 
   it('marks the row of a breakdown member, and only the row of exactly that name', async () => {
     const member = line({ panel_id: 1, label: 'Europe', panel: 'Revenue', key: 'regions/Europe', kind: 'series' })
-    const rows = table(['', 'FY2026'], [['Europe and Africa', 1], ['Europe', 2]])
+    const rows = table(
+      ['', 'FY2026'],
+      [
+        ['Europe and Africa', 1],
+        ['Europe', 2],
+      ],
+    )
     openCompany((method, url) => {
       if (url.includes('/layout/lines')) return { company: 'NKE', lines: [member], more: 0 }
       if (url.includes('/layout') && method === 'GET') return layoutOf([panel({ id: 1, type: 'bar' })])

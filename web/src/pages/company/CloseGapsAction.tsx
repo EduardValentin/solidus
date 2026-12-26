@@ -26,13 +26,13 @@ function CloseGaps({ ticker, onStarted }: { ticker: string; onStarted: (run: Run
   return (
     <div>
       {last && !isActive(last) && (
-        <p className="my-4 whitespace-pre-line text-muted">
+        <p className="my-4 whitespace-pre-line text-control text-secondary">
           Closing was last tried on {day(last.finished_at ?? last.created_at)}:{' '}
           {last.result ?? last.error ?? last.status_label}
         </p>
       )}
       {offered && (
-        <Button className="my-4" onClick={() => setAsking(true)}>
+        <Button variant="primary" className="mt-3" onClick={() => setAsking(true)}>
           Close gaps
         </Button>
       )}

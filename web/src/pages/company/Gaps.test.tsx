@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
@@ -17,7 +18,11 @@ const listed = (heading: string) =>
 
 function show(gaps: CompanyStatus['gaps']) {
   serve((_, url) => (url.includes('/run-kinds') ? { kinds: [], budget_limit_usd: 50 } : { runs: [], more: 0 }))
-  return renderWithClient(<Gaps company={{ ...calm, gaps }} onStarted={() => {}} />)
+  function Example() {
+    const [open, setOpen] = useState(false)
+    return <Gaps open={open} setOpen={setOpen} company={{ ...calm, gaps }} onStarted={() => {}} />
+  }
+  return renderWithClient(<Example />)
 }
 
 describe('Gaps', () => {
@@ -39,8 +44,11 @@ describe('Gaps', () => {
     await userEvent.click(count)
 
     const dialog = screen.getByRole('dialog', { name: '5 data gaps' })
-    expect(within(dialog).getAllByRole('heading', { level: 3 }).map((each) => each.textContent)).toEqual(sentences)
-    expect(listed(sentences[0]!)).toEqual(['Cash flow from operations (FY2017 – FY2019, FY2026)', 'Debt repaid (FY2021)'])
+    expect([...dialog.querySelectorAll('summary')].map((each) => each.textContent)).toEqual(sentences)
+    expect(listed(sentences[0]!)).toEqual([
+      'Cash flow from operations (FY2017 – FY2019, FY2026)',
+      'Debt repaid (FY2021)',
+    ])
     expect(listed(sentences[1]!)).toEqual(['Debt repaid (FY2020)'])
     expect(listed(sentences[2]!)).toEqual(['No revenue breakdown by region', 'No revenue breakdown by sales channel'])
     expect(await within(dialog).findByRole('button', { name: 'Close gaps' })).toBeInTheDocument()
@@ -50,18 +58,16 @@ describe('Gaps', () => {
     expect(count).toHaveFocus()
   })
 
-  it('folds a long list under its sentence', async () => {
+  it('opens the first group and folds its list under its sentence', async () => {
     const entries = Array.from({ length: 6 }, (_, place) => entry(`Item ${place}`, 2026))
     show({ groups: [group('6 line items have no source', ...entries)] })
 
     await userEvent.click(screen.getByRole('button', { name: '6 data gaps' }))
 
-    const fold = screen.getByText('Show all 6')
-    expect(screen.getByRole('heading', { level: 3, name: '6 line items have no source' })).toBeVisible()
-    expect(screen.getByText('Item 0 (FY2026)')).not.toBeVisible()
-    expect(fold).toHaveAccessibleDescription('6 line items have no source')
-    await userEvent.click(fold)
+    const fold = screen.getByText('6 line items have no source')
     expect(screen.getByText('Item 0 (FY2026)')).toBeVisible()
+    await userEvent.click(fold)
+    expect(screen.getByText('Item 0 (FY2026)')).not.toBeVisible()
   })
 
   it('stays open when closing them is not confirmed', async () => {

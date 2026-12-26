@@ -12,21 +12,12 @@ export function Shell() {
   const { pathname } = useLocation()
   const active = useActiveRuns().data?.length
   const company = useMatch('/companies/:ticker/*')?.params.ticker?.toUpperCase()
-  const reading = /\/(research|questions)$/.test(pathname)
-  const legacyLinks = company
-    ? [
-        { label: company, to: '/companies/' + company, current: !reading },
-        { label: 'Research', to: '/companies/' + company + '/research', current: reading },
-      ]
-    : []
-
   return (
     <ToastProvider>
       <Masthead
         onSkip={() => main.current?.focus()}
         destinations={[
           { label: 'Companies', to: '/', current: pathname === '/' || !!company },
-          ...legacyLinks,
           { label: 'Projections', to: '/projections', current: pathname === '/projections' },
           { label: 'Runs', to: '/runs', current: pathname === '/runs' || pathname === '/usage', activity: active },
         ]}

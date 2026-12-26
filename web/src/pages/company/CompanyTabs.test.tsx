@@ -21,7 +21,13 @@ const LAYOUT = layoutOf([
 ])
 
 function open(at = '/companies/NKE', layout: Layout = LAYOUT) {
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
   const fetched = serve((_, url) => {
     if (url.endsWith('/api/companies/NKE')) return calm
     if (url.includes('/api/runs?')) return { runs: [], more: 0 }
@@ -34,16 +40,19 @@ function open(at = '/companies/NKE', layout: Layout = LAYOUT) {
     if (url.endsWith('/api/companies')) return [company()]
     return panelData()
   })
-  const router = createMemoryRouter([{ path: '/companies/:ticker', element: <CompanyPage /> }], { initialEntries: [at] })
+  const router = createMemoryRouter([{ path: '/companies/:ticker', element: <CompanyPage /> }], {
+    initialEntries: [at],
+  })
   renderWithClient(<RouterProvider router={router} />)
   const asked = () => fetched.mock.calls.map(([url]) => /panels\/(\d+)\/data/.exec(url)?.[1]).filter(Boolean)
   const address = () => router.state.location.search + router.state.location.hash
   return { router, asked, address, fetched }
 }
 
-const tab = (name: string) => screen.getByRole('tab', { name })
-const selected = () => screen.getByRole('tab', { selected: true }).textContent
-const heading = (name: string) => screen.findByRole('heading', { level: 2, name })
+const index = () => within(screen.getByRole('navigation', { name: 'Company' }))
+const tab = (name: string) => index().getByRole('link', { name })
+const selected = () => index().getByRole('link', { current: 'page' }).textContent
+const heading = (name: string) => index().findByRole('link', { name, current: 'page' })
 const region = (name: string) => screen.findByRole('region', { name })
 
 describe('the tabs of the company page', () => {
@@ -51,12 +60,13 @@ describe('the tabs of the company page', () => {
     open()
     await region('Revenue')
 
-    expect(within(screen.getByRole('tablist', { name: 'Company figures' })).getAllByRole('tab').map((each) => each.textContent)).toEqual([
-      'Overview', 'Cash & debt', 'Sales mix', 'Statements', 'Peers',
-    ])
-    expect(screen.getByRole('tabpanel', { name: 'Overview' })).toHaveAttribute('id', tab('Overview').getAttribute('aria-controls'))
+    expect(
+      index()
+        .getAllByRole('link')
+        .map((each) => each.textContent),
+    ).toEqual(['Overview', 'Cash & debt', 'Sales mix', 'Statements', 'Peers', 'Research', 'Questions', 'Projection'])
+    expect(selected()).toBe('Overview')
     expect(screen.queryByRole('region', { name: 'Debt and cash' })).toBeNull()
-    expect(screen.getAllByRole('tabpanel')).toHaveLength(1)
   })
 
   it('writes the chosen tab in the address once, keeps the period, and goes back and forward', async () => {
@@ -118,7 +128,7 @@ describe('the tabs of the company page', () => {
     act(() => tab('Overview').focus())
 
     await userEvent.keyboard('{ArrowLeft}')
-    expect(tab('Peers')).toHaveFocus()
+    expect(tab('Projection')).toHaveFocus()
     await userEvent.keyboard('{ArrowRight}')
     expect(tab('Overview')).toHaveFocus()
     await userEvent.keyboard('{End}{Home}{ArrowRight}')
@@ -127,7 +137,7 @@ describe('the tabs of the company page', () => {
 
     await userEvent.keyboard('{Enter}')
     expect(selected()).toBe('Cash & debt')
-    expect(screen.getAllByRole('tab').map((each) => each.tabIndex)).toEqual([-1, 0, -1, -1, -1])
+    expect(tab('Cash & debt')).toHaveAttribute('aria-current', 'page')
   })
 
   it('keeps the period across a tab where nothing switches, which says what it shows', async () => {
@@ -164,7 +174,7 @@ describe('the tabs of the company page', () => {
     await userEvent.selectOptions(list, 'Quarterly results')
 
     expect(await region('Quarterly results')).toHaveFocus()
-    expect(list).toHaveDisplayValue('Choose a table')
+    expect(list).toHaveDisplayValue('Jump to statement')
   })
 
   it('edits the peers at the top of Peers, also without panels there', async () => {
@@ -178,7 +188,8 @@ describe('the tabs of the company page', () => {
     await region('Revenue')
     await userEvent.click(tab('Cash & debt'))
     await region('Debt and cash')
-    await userEvent.click(screen.getByRole('button', { name: 'Explain Debt and cash' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Debt and cash actions' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Explain' }))
     const dialog = screen.getByRole<HTMLDialogElement>('dialog')
 
     await act(() => router.navigate(-1))
@@ -186,14 +197,15 @@ describe('the tabs of the company page', () => {
     await vi.waitFor(() => expect(dialog).not.toBeVisible())
   })
 
-  it('shows the latest quarter before the first chart on a phone', async () => {
+  it('keeps the first chart before the latest quarter on a phone', async () => {
     vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: true }))
     const quarter = panel({ id: 2, title: 'Latest quarter', type: 'built_table', table: 'quarter_results' })
     open('/companies/NKE', layoutOf([panel({ id: 1, title: 'Revenue and margins' }), quarter]))
 
     await region('Latest quarter')
     expect(screen.getAllByRole('heading', { level: 3 }).map((each) => each.textContent)).toEqual([
-      'Latest quarter', 'Revenue and margins',
+      'Revenue and margins',
+      'Latest quarter',
     ])
   })
 })

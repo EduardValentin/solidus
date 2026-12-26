@@ -4,7 +4,7 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
 import { renderWithClient, serve } from '../testing.tsx'
-import { PageHeading } from './PageHeading.tsx'
+import { Page } from '../ui/Page.tsx'
 import { Shell } from './Shell.tsx'
 
 function renderShell(path = '/') {
@@ -17,15 +17,15 @@ function renderShell(path = '/') {
             path="/"
             element={
               <>
-                <PageHeading title="Companies" />
+                <Page children={null} title="Companies" />
                 <Link to="/other">Elsewhere</Link>
               </>
             }
           />
-          <Route path="/other" element={<PageHeading title="Elsewhere" />} />
-          <Route path="/companies/:ticker" element={<PageHeading title="NIKE, Inc." />} />
-          <Route path="/companies/:ticker/research" element={<PageHeading title="NIKE, Inc. research" />} />
-          <Route path="/companies/:ticker/questions" element={<PageHeading title="NIKE, Inc. questions" />} />
+          <Route path="/other" element={<Page children={null} title="Elsewhere" />} />
+          <Route path="/companies/:ticker" element={<Page children={null} title="NIKE, Inc." />} />
+          <Route path="/companies/:ticker/research" element={<Page children={null} title="NIKE, Inc. research" />} />
+          <Route path="/companies/:ticker/questions" element={<Page children={null} title="NIKE, Inc. questions" />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -61,24 +61,10 @@ describe('Shell', () => {
     expect(document.title).toBe('Elsewhere · Solidus')
   })
 
-  it("links to the company's page only while on it", () => {
-    renderShell('/companies/nke')
-
-    const link = screen.getByRole('link', { name: 'NKE' })
-    expect(link).toHaveAttribute('href', '/investing-research/companies/NKE')
-    expect(link).toHaveAttribute('aria-current', 'page')
-  })
-
-  it('holds no company link on the home page', () => {
-    renderShell()
-
+  it.each(['', '/research', '/questions'])('keeps global navigation on company routes %s', (suffix) => {
+    renderShell('/companies/nke' + suffix)
+    expect(screen.getByRole('link', { name: 'Companies' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByRole('link', { name: 'Research' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'NKE' })).toBeNull()
-  })
-
-  it.each(['research', 'questions'])('marks Research as current on the %s page of a company', (page) => {
-    renderShell(`/companies/nke/${page}`)
-
-    expect(screen.getByRole('link', { name: 'Research' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: 'NKE' })).not.toHaveAttribute('aria-current')
   })
 })

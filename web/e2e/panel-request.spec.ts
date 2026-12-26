@@ -16,7 +16,12 @@ const NIKE: Schemas['CompanyEntry'] = {
   warning: null,
   jobs: [],
   attention: [],
-  revenue: { years: [{ fiscal_year: 2026, value: 46_400_000_000 }], growth_pct: 0.2, compared_with: 2025, last_known: null },
+  revenue: {
+    years: [{ fiscal_year: 2026, value: 46_400_000_000 }],
+    growth_pct: 0.2,
+    compared_with: 2025,
+    last_known: null,
+  },
 }
 
 const ASKED = 'Add a chart of the gross margin'
@@ -47,7 +52,9 @@ const data = (id: number, title: string): Schemas['PanelDataAnswer'] => ({
   title,
   period_type: 'FY',
   follows_period_switch: true,
-  periods: [{ fiscal_year: 2026, fiscal_quarter: null, period_end: '2026-05-31', label: 'FY2026', after_transition: null }],
+  periods: [
+    { fiscal_year: 2026, fiscal_quarter: null, period_end: '2026-05-31', label: 'FY2026', after_transition: null },
+  ],
   more_periods: 0,
   series: [
     {
@@ -140,7 +147,7 @@ test('asks for a panel and sees it on the company page', async ({ page, baseURL 
       return { message: message(), question_id: 3, run_id: 103 }
     },
   })
-  const main = page.getByRole('navigation', { name: 'Main' })
+  const main = page.getByRole('navigation', { name: 'Company' })
   const newPanel = page.getByRole('region', { name: 'Gross margin', exact: true })
 
   await page.goto('/companies/NKE')
@@ -153,7 +160,7 @@ test('asks for a panel and sees it on the company page', async ({ page, baseURL 
   await expect(page).toHaveURL(/\/companies\/NKE\/questions#question-3$/)
   await expect(page.getByText(ANSWER)).toBeVisible()
 
-  await main.getByRole('link', { name: 'NKE' }).click()
+  await main.getByRole('link', { name: 'Overview' }).click()
   await expect(newPanel).toBeVisible()
   expect(await page.evaluate(() => 'sameDocument' in window), 'the document was not reloaded').toBe(true)
 

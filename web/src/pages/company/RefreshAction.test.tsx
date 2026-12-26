@@ -4,6 +4,11 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { calm, job, openCompany } from './testing.tsx'
 
+async function refreshAction() {
+  await userEvent.click(screen.getByRole('button', { name: 'Company actions' }))
+  return screen.findByRole('button', { name: 'Refresh' })
+}
+
 describe('RefreshAction', () => {
   it("shows the job's progress and reads the page again when it ends", async () => {
     let jobs = [job({ status: 'running', progress: 'Collecting documents' })]
@@ -17,12 +22,12 @@ describe('RefreshAction', () => {
       if (url.endsWith('/api/companies/NKE') && asked_) return { ...calm, jobs }
     })
     await screen.findAllByText('FY2024 – FY2026')
-    const refresh = screen.getByRole('button', { name: 'Refresh' })
+    const refresh = await refreshAction()
 
     await userEvent.click(refresh)
 
     expect(await screen.findByRole('region', { name: 'Status' })).toHaveTextContent('Refreshing: waiting')
-    expect(refresh).toHaveAttribute('aria-disabled', 'true')
+    expect(await refreshAction()).toBeDisabled()
     await act(() => client.refetchQueries({ queryKey: ['company', 'NKE'] }))
     await vi.waitFor(() =>
       expect(screen.getByRole('region', { name: 'Status' })).toHaveTextContent('Refreshing: Collecting documents'),
@@ -35,7 +40,7 @@ describe('RefreshAction', () => {
     await vi.waitFor(() => expect(asked('/layout').length).toBeGreaterThan(layouts))
     expect(asked('/panels/1/data').length).toBeGreaterThan(panels)
     expect(screen.queryByRole('region', { name: 'Status' })).toBeNull()
-    expect(refresh).toHaveAttribute('aria-disabled', 'false')
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled()
   })
 
   it('refreshes beside an agent run and reads the page again before the run ends', async () => {
@@ -50,13 +55,13 @@ describe('RefreshAction', () => {
       if (url.endsWith('/api/companies/NKE')) return { ...calm, jobs }
     })
     await screen.findAllByText('FY2024 – FY2026')
-    const refresh = screen.getByRole('button', { name: 'Refresh' })
-    expect(refresh).toHaveAttribute('aria-disabled', 'false')
+    const refresh = await refreshAction()
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled()
 
     await userEvent.click(refresh)
 
     expect(fetched).toHaveBeenCalledWith('/api/companies/NKE/refresh', expect.objectContaining({ method: 'POST' }))
-    await vi.waitFor(() => expect(refresh).toHaveAttribute('aria-disabled', 'true'))
+    expect(await refreshAction()).toBeDisabled()
     const [layouts, panels] = [asked('/layout').length, asked('/panels/1/data').length]
 
     jobs = [run]
@@ -65,7 +70,7 @@ describe('RefreshAction', () => {
     await vi.waitFor(() => expect(asked('/layout').length).toBeGreaterThan(layouts))
     expect(asked('/panels/1/data').length).toBeGreaterThan(panels)
     expect(screen.getByRole('region', { name: 'Status' })).toHaveTextContent('Agent run')
-    expect(refresh).toHaveAttribute('aria-disabled', 'false')
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled()
   })
 
   it('says why a refresh failed', async () => {
@@ -74,7 +79,8 @@ describe('RefreshAction', () => {
       if (url.includes('/jobs/7')) return job({ status: 'failed', error: 'the SEC did not answer' })
     })
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Refresh' }))
+    await screen.findAllByText('FY2024 – FY2026')
+    await userEvent.click(await refreshAction())
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The refresh failed: the SEC did not answer')
   })

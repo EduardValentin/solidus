@@ -2,12 +2,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 
 import { useAddPeer, useCompanySearch, useJob, usePeers, useRemovePeer } from '../../api/companies.ts'
-import { boxStyle } from '../../ui/boxStyle.ts'
+import { Panel } from '../../ui/Panel.tsx'
 import { Button } from '../../ui/Button.tsx'
-import { JobBadge } from '../../ui/JobBadge.tsx'
+import { Status } from '../../ui/Status.tsx'
 import { Notice } from '../../ui/Notice.tsx'
-import { Spinner } from '../../ui/Spinner.tsx'
-import { TextField } from '../../ui/TextField.tsx'
+import { Skeleton } from '../../ui/State.tsx'
+import { Field } from '../../ui/Field.tsx'
 import { useDebounced } from '../../ui/useDebounced.ts'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 
@@ -46,10 +46,8 @@ export function PeersEditor({ ticker }: { ticker: string }) {
   }
 
   return (
-    <section aria-labelledby="edit-peers" className={boxStyle}>
-      <h3 id="edit-peers" className="m-0">
-        Edit peers
-      </h3>
+    <Panel title="Edit peers" as="h3">
+      {peers.isPending && <Skeleton label="Loading peers" />}
       {peers.isError && (
         <Notice role="alert" tone="concern">
           The peers could not be read: {peers.error.message} <Button onClick={() => peers.refetch()}>Try again</Button>
@@ -58,29 +56,33 @@ export function PeersEditor({ ticker }: { ticker: string }) {
       {peers.data?.length === 0 && <Notice>No peer yet.</Notice>}
       <ul>
         {linked.map((peer) => (
-          <li key={peer} className="flex flex-wrap items-center justify-between gap-10 border-t border-border py-10">
+          <li key={peer} className="flex flex-wrap items-center justify-between gap-3 border-t border-rule py-2">
             <span>{peer}</span>
             {loads[peer] !== undefined && <PeerLoad ticker={ticker} jobId={loads[peer]} />}
-            <Button onClick={() => remove(peer)}>
+            <Button
+              variant="destructive"
+              pending={removePeer.isPending && removePeer.variables === peer}
+              onClick={() => remove(peer)}
+            >
               Remove <VisuallyHidden>{peer}</VisuallyHidden>
             </Button>
           </li>
         ))}
       </ul>
       <div ref={field}>
-        <TextField
+        <Field
           label="Find a peer"
           hideLabel
           type="search"
           placeholder="Find a peer"
-          className="w-search max-tablet:w-full"
+          className="max-w-md"
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
       </div>
       {search.isLoading && (
         <Notice>
-          <Spinner label="Searching" />
+          <Skeleton label="Searching" />
         </Notice>
       )}
       {search.isError && (
@@ -91,7 +93,10 @@ export function PeersEditor({ ticker }: { ticker: string }) {
       {search.data?.length === 0 && <Notice role="status">No company at the SEC matches “{query}”.</Notice>}
       <ul>
         {offered.map((match) => (
-          <li key={match.ticker} className="flex flex-wrap items-center justify-between gap-10 border-t border-border py-10">
+          <li
+            key={match.ticker}
+            className="flex flex-wrap items-center justify-between gap-3 border-t border-rule py-2"
+          >
             <span>
               {match.name} · {match.ticker}
             </span>
@@ -106,7 +111,7 @@ export function PeersEditor({ ticker }: { ticker: string }) {
           {failure.message}
         </Notice>
       )}
-    </section>
+    </Panel>
   )
 }
 
@@ -124,12 +129,12 @@ function PeerLoad({ ticker, jobId }: { ticker: string; jobId: number }) {
 
   if (!job || job.status === 'done') return null
   return (
-    <span aria-live="polite" className="flex flex-wrap items-center gap-6 text-size-note text-muted">
+    <span aria-live="polite" className="flex flex-wrap items-center gap-2 text-caption text-secondary">
       {job.status === 'failed' ? (
-        <span className="text-concern">The load failed: {job.error}</span>
+        <span className="text-loss">The load failed: {job.error}</span>
       ) : (
         <>
-          <JobBadge job={job} />
+          <Status status={job.status === 'running' ? 'running' : 'waiting'} />
           {job.progress}
         </>
       )}

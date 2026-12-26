@@ -1,6 +1,7 @@
 import {
   ArrowRightLeft,
   BookOpen,
+  CalendarClock,
   ChartLine,
   ChartNoAxesCombined,
   ChartPie,
@@ -28,7 +29,10 @@ import {
   type CompanyStatus,
 } from '../../api/companies.ts'
 import { useLayout, type PanelLine } from '../../api/panels.ts'
-import type { Run } from '../../api/runs.ts'
+import { useQuarterUpdate } from '../../api/quarterUpdate.ts'
+import { updateTitle } from '../../features/quarter-update/request.ts'
+import { OpenGaps } from '../../panels/frame/PanelFrame.tsx'
+import { useActiveRuns, type Run } from '../../api/runs.ts'
 import { Button, ButtonLink, IconButton } from '../../ui/Button.tsx'
 import { Menu, type MenuItem } from '../../ui/Menu.tsx'
 import { Notice } from '../../ui/Notice.tsx'
@@ -55,7 +59,7 @@ type Props = {
   children: ReactNode | ((company: CompanyStatus | undefined) => ReactNode)
   onFind?: (line: PanelLine) => void
   onStarted?: (run: Run) => void
-  update?: MenuItem
+  update?: () => void
 }
 
 export function CompanyFrame({ ticker, current, controls, children, onFind, onStarted, update }: Props) {
@@ -66,10 +70,12 @@ export function CompanyFrame({ ticker, current, controls, children, onFind, onSt
   const { data: job } = useJob(refresh.data?.id ?? null)
   const navigate = useNavigate()
   const location = useLocation()
+  const [gaps, setGaps] = useState(false)
   const actions = useRef<HTMLButtonElement>(null)
   const [finding, setFinding] = useState(false)
   const pathname = '/companies/' + ticker
-  const { search, hash } = location.pathname === pathname ? location : { search: '', hash: '' }
+  const { search, hash } =
+    location.pathname.toLowerCase() === pathname.toLowerCase() ? location : { search: '', hash: '' }
   const tabs = layout.data ? tabsOf(layout.data) : []
   const subjects: Subject[] = [
     ...tabs.map(({ key, label }) => ({ label, to: { pathname, search, hash: key }, icon: icons[key] })),
@@ -110,9 +116,9 @@ export function CompanyFrame({ ticker, current, controls, children, onFind, onSt
       },
     )
   }
-  if (update) items.push(update)
   items.push({ label: 'Arrange panels', icon: PanelsTopLeft, to: { pathname: pathname + '/arrange', search, hash } })
 
+  const trigger = <IconButton ref={actions} label="Company actions" icon={Ellipsis} />
   return (
     <Page
       layout="company"
@@ -120,11 +126,31 @@ export function CompanyFrame({ ticker, current, controls, children, onFind, onSt
       meta={data?.name}
       actions={
         <>
-          {data && <Gaps company={data} onStarted={onStarted ?? ((run) => navigate(pathname + '?run=' + run.id))} />}
+          {data && (
+            <Gaps
+              open={gaps}
+              setOpen={setGaps}
+              company={data}
+              onStarted={onStarted ?? ((run) => navigate(pathname + '?run=' + run.id))}
+            />
+          )}
           <Menu
             title="Company actions"
-            trigger={<IconButton ref={actions} label="Company actions" icon={Ellipsis} />}
+            trigger={trigger}
             items={items}
+            header={
+              update && data?.loaded_at
+                ? (close) => (
+                    <UpdateAction
+                      ticker={ticker}
+                      onChoose={() => {
+                        close()
+                        update()
+                      }}
+                    />
+                  )
+                : undefined
+            }
           />
         </>
       }
@@ -142,7 +168,9 @@ export function CompanyFrame({ ticker, current, controls, children, onFind, onSt
         </Notice>
       )}
       <CompanyLayout current={current} subjects={subjects} controls={controls} onSearch={() => setFinding(true)}>
-        {typeof children === 'function' ? children(data) : children}
+        <OpenGaps value={data?.gaps?.groups.length ? () => setGaps(true) : undefined}>
+          {typeof children === 'function' ? children(data) : children}
+        </OpenGaps>
       </CompanyLayout>
       {finding && (
         <FigureDialog
@@ -153,5 +181,16 @@ export function CompanyFrame({ ticker, current, controls, children, onFind, onSt
         />
       )}
     </Page>
+  )
+}
+
+function UpdateAction({ ticker, onChoose }: { ticker: string; onChoose: () => void }) {
+  const { data: offer } = useQuarterUpdate(ticker)
+  const { data: active } = useActiveRuns(ticker)
+  if (!offer?.offered || active?.length !== 0) return null
+  return (
+    <Button icon={CalendarClock} variant="plain" onClick={onChoose}>
+      {updateTitle(offer)}
+    </Button>
   )
 }

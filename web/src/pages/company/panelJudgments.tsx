@@ -15,12 +15,10 @@ type Given = {
   data: PanelData | undefined
   judgments: JudgmentLookup
   onRunStarted: (run: Run) => void
-  /** On a phone a compact panel has no room to offer a judgment; it does at its other levels. */
-  compact: boolean
 }
 
 /** What a panel shows of its judgments and offers to judge: in its title row, its footer and its rows. */
-export function panelJudgments({ ticker, panel, data, judgments, onRunStarted, compact }: Given) {
+export function panelJudgments({ ticker, panel, data, judgments, onRunStarted }: Given) {
   const frame = judgments.frame[panel.id] ?? []
   const rows = judgments.rows[panel.id] ?? {}
 
@@ -57,14 +55,8 @@ export function panelJudgments({ ticker, panel, data, judgments, onRunStarted, c
   const outdated = new Set(frame.filter((each) => each.needs_renewal).map((each) => each.rests_on))
 
   return {
-    controls: (
-      <>
-        {frame.map(markerOf)}
-        {panel.broken === null && (
-          <div className={compact ? 'max-tablet:hidden' : ''}>{judge(`panel:${panel.id}`, panel.title, true)}</div>
-        )}
-      </>
-    ),
+    markers: frame.length > 0 ? frame.map(markerOf) : null,
+    controls: panel.broken === null && judge('panel:' + panel.id, panel.title, true),
     renewal: outdated.size > 0 && [...outdated].map((restsOn) => <RenewalMark key={restsOn} restsOn={restsOn} />),
     rowMarkers,
     rowActions,

@@ -14,20 +14,21 @@ export function useOpenTab(tabs: PageTab[]) {
   const open = tabNamed(tabs, hash)?.key
   const [opened, setOpened] = useState<Tab[]>([])
   const barStart = useRef<HTMLDivElement>(null)
-  const chosen = useRef<Tab>(undefined)
+  const previous = useRef(open)
 
   if (open && !opened.includes(open)) setOpened([...opened, open])
 
   useLayoutEffect(() => {
-    if (!open || chosen.current !== open) return
-    chosen.current = undefined
+    const last = previous.current
+    previous.current = open
+    if (!last || !open || last === open) return
     const above = barStart.current?.getBoundingClientRect().top ?? 0
-    if (above < 0) window.scrollBy(0, above)
+    const inset = parseFloat(document.documentElement.style.scrollPaddingTop) || 0
+    if (above < inset) window.scrollBy(0, above - inset)
   }, [open])
 
   function choose(tab: Tab, nextSearch = search) {
     if (tab === open && nextSearch === search) return
-    if (tab !== open) chosen.current = tab
     navigate({ search: nextSearch, hash: tab }, { replace: tab === open })
   }
 

@@ -1,16 +1,26 @@
-import type { CSSProperties } from 'react'
+import type { Panel } from '../../api/panels.ts'
+import { hasPlot } from '../../panels/registry.ts'
 
-const GLANCE_COLUMNS = 3
+type Row = { kind: 'stats' | 'pair' | 'feature' | 'single'; panels: Panel[] }
 
-/**
- * A panel's width: its columns out of the grid's on a wide screen, half or all of the row on a middle one, all
- * of it on a phone, where a compact one takes half. Panels of a row share what is spare and are as tall as the tallest.
- */
-export function gridPlace({ w }: { w: number }, columns: number, compact = false) {
-  return {
-    className:
-      (compact ? 'basis-[calc(50%-var(--space-6))] ' : 'basis-full ') +
-      'flex min-w-0 grow flex-col *:flex-1 tablet:basis-[calc(var(--middle-share)*(100%+var(--space-16))-var(--space-16))] desktop:basis-[calc(var(--share)*(100%+var(--space-16))-var(--space-16))]',
-    style: { '--share': w / columns, '--middle-share': w === GLANCE_COLUMNS ? 0.5 : 1 } as CSSProperties,
+export function panelRows(panels: Panel[], allData: ReadonlySet<number>): Row[] {
+  const rows: Row[] = []
+  const trend = (p: Panel) => p.level === 'trend' && !allData.has(p.id)
+  const chart = (p: Panel) => trend(p) && hasPlot(p.type)
+  for (const panel of panels) {
+    const last = rows.at(-1)
+    if (panel.level === 'glance' && !allData.has(panel.id)) {
+      if (last?.kind === 'stats' && last.panels.length < 4) last.panels.push(panel)
+      else rows.push({ kind: 'stats', panels: [panel] })
+    } else if (
+      last?.kind === 'single' &&
+      chart(last.panels[0]) &&
+      trend(panel) &&
+      (hasPlot(panel.type) || (panel.tab === 'overview' && panel.table === 'quarter_results'))
+    ) {
+      last.kind = panel.table === 'quarter_results' ? 'feature' : 'pair'
+      last.panels.push(panel)
+    } else rows.push({ kind: 'single', panels: [panel] })
   }
+  return rows
 }

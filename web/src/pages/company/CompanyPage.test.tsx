@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -29,6 +29,13 @@ type Answers = {
 }
 
 function open({ status = calm, data = () => panelData(), save = () => ({}), path = '/companies/nke' }: Answers = {}) {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
   const fetched = serve((method, url) => {
     if (method === 'PUT') return save()
     if (url.endsWith('/api/companies/NKE')) return status instanceof Response ? status.clone() : status
@@ -52,12 +59,11 @@ function open({ status = calm, data = () => panelData(), save = () => ({}), path
   return fetched
 }
 
-const titles = () => screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
-const slider = (title: string) => screen.getByRole<HTMLInputElement>('slider', { name: `${title} detail` })
-
-function choose(title: string, value: number) {
-  fireEvent.input(slider(title), { target: { value: String(value) } })
-  fireEvent.change(slider(title))
+const panelMenu = (title: string) => screen.getByRole('button', { name: title + ' actions' })
+const companyMenu = () => panelMenu('Company')
+async function choose(title: string, level: string) {
+  await userEvent.click(panelMenu(title))
+  await userEvent.click(screen.getByRole('radio', { name: level }))
 }
 
 describe('CompanyPage', () => {
@@ -67,25 +73,27 @@ describe('CompanyPage', () => {
     expect(screen.getByRole('link', { name: 'Projection' })).toHaveAttribute('href', '/companies/NKE/projection')
   })
 
-  it('links to the arranging of its page, before the company has answered, keeping the period', () => {
+  it('links to the arranging of its page, before the company has answered, keeping the period', async () => {
     open({ status: new Promise<CompanyStatus>(() => {}), path: '/companies/nke?period=quarterly' })
 
-    const link = screen.getByRole('link', { name: 'Arrange' })
+    await userEvent.click(companyMenu())
+    const link = screen.getByRole('link', { name: 'Arrange panels' })
     expect(link).toHaveAttribute('href', '/companies/NKE/arrange?period=quarterly')
   })
 
-  it('keeps the tab in the link to arranging', () => {
+  it('keeps the tab in the link to arranging', async () => {
     open({ path: '/companies/nke?period=quarterly#cash-debt' })
 
-    const link = screen.getByRole('link', { name: 'Arrange' })
+    await userEvent.click(companyMenu())
+    const link = screen.getByRole('link', { name: 'Arrange panels' })
     expect(link).toHaveAttribute('href', '/companies/NKE/arrange?period=quarterly#cash-debt')
   })
 
   it('takes the focus to Arrange when arranging ends here', async () => {
     open({ path: { pathname: '/companies/NKE', state: { focus: 'arrange' } } })
 
-    await screen.findByRole('heading', { level: 1, name: 'NIKE, Inc.' })
-    expect(screen.getByRole('link', { name: 'Arrange' })).toHaveFocus()
+    await screen.findByText('NIKE, Inc.')
+    expect(companyMenu()).toHaveFocus()
   })
 
   it('draws the other panels when one fails', async () => {
@@ -102,15 +110,16 @@ describe('CompanyPage', () => {
   it('keeps the order of the layout', async () => {
     open()
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'NIKE, Inc.' })).toBeInTheDocument()
+    expect(await screen.findByText('NIKE, Inc.')).toBeInTheDocument()
     await screen.findByRole('region', { name: 'Growth' })
-    expect(titles()).toEqual(['Revenue', 'Returns', 'Growth'])
+    const regions = screen.getAllByRole('region', { name: /^(Revenue|Returns|Growth)$/ })
+    expect(regions.map((region) => region.id)).toEqual(['panel-1', 'panel-2', 'panel-3'])
   })
 
   it('shows the banner only when there is something to say', async () => {
     open()
     await screen.findByRole('region', { name: 'Growth' })
-    await screen.findByRole('heading', { level: 1, name: 'NIKE, Inc.' })
+    await screen.findByText('NIKE, Inc.')
 
     expect(screen.queryByRole('region', { name: 'Status' })).toBeNull()
   })
@@ -128,25 +137,29 @@ describe('CompanyPage', () => {
     })
     await screen.findByRole('region', { name: 'Revenue' })
 
-    choose('Revenue', 2)
+    await choose('Revenue', 'All data')
 
     await vi.waitFor(() =>
-      expect(fetched).toHaveBeenCalledWith('/api/companies/NKE/layout', expect.objectContaining({
-        method: 'PUT',
-        body: JSON.stringify({ panels: [{ panel_id: 1, level: 'all_data' }] }),
-      })),
+      expect(fetched).toHaveBeenCalledWith(
+        '/api/companies/NKE/layout',
+        expect.objectContaining({
+          method: 'PUT',
+          body: JSON.stringify({ panels: [{ panel_id: 1, level: 'all_data' }] }),
+        }),
+      ),
     )
-    expect(slider('Revenue')).toHaveAttribute('aria-valuetext', 'All data')
+    await userEvent.click(panelMenu('Revenue'))
+    expect(screen.getByRole('radio', { name: 'All data' })).toBeChecked()
   })
 
   it('sizes a panel by its level', async () => {
-    open({ save: () => new Promise(() => {}) })
+    open({ save: () => layoutOf([{ ...PANELS[0], level: 'all_data' }, ...PANELS.slice(1)]) })
     const slot = (await screen.findByRole('region', { name: 'Revenue' })).parentElement!
-    expect(slot.style.getPropertyValue('--share')).toBe('0.5')
-
-    choose('Revenue', 2)
-
-    await vi.waitFor(() => expect(slot.style.getPropertyValue('--share')).toBe('1'))
+    expect(slot.children).toHaveLength(2)
+    await choose('Revenue', 'All data')
+    await vi.waitFor(() =>
+      expect(screen.getByRole('region', { name: 'Revenue' }).parentElement!.children).toHaveLength(1),
+    )
   })
 
   it("leaves the focus where the owner put it when the company's name arrives late", async () => {
@@ -154,23 +167,24 @@ describe('CompanyPage', () => {
     open({ status: new Promise((resolve) => (answer = resolve)) })
     await screen.findByRole('region', { name: 'Revenue' })
     expect(screen.getByRole('heading', { level: 1, name: 'NKE' })).toHaveFocus()
-    act(() => slider('Revenue').focus())
+    act(() => panelMenu('Revenue').focus())
 
     answer(calm)
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'NIKE, Inc.' })).toBeInTheDocument()
-    expect(document.title).toBe('NIKE, Inc. · Solidus')
-    expect(slider('Revenue')).toHaveFocus()
+    expect(await screen.findByText('NIKE, Inc.')).toBeInTheDocument()
+    expect(document.title).toBe('NKE · Solidus')
+    expect(panelMenu('Revenue')).toHaveFocus()
   })
 
   it('returns to the stored level when the save fails', async () => {
     open({ save: () => new Response('{"error":"the database is down"}', { status: 503 }) })
-    const revenue = await screen.findByRole('region', { name: 'Revenue' })
+    await screen.findByRole('region', { name: 'Revenue' })
 
-    choose('Revenue', 0)
+    await choose('Revenue', 'Glance')
 
-    expect(await within(revenue).findByRole('alert')).toHaveTextContent('The level was not saved')
-    expect(slider('Revenue')).toHaveAttribute('aria-valuetext', 'Trend')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The level was not saved')
+    await userEvent.click(panelMenu('Revenue'))
+    expect(screen.getByRole('radio', { name: 'Trend' })).toBeChecked()
   })
 
   it('says that a company is unknown and links to the list', async () => {
@@ -180,7 +194,17 @@ describe('CompanyPage', () => {
     expect(screen.getByRole('link', { name: 'Companies' })).toHaveAttribute('href', '/')
   })
 
-  const gapped: CompanyStatus = { ...calm, gaps: { groups: [{ sentence: '1 revenue breakdown is missing', entries: [{ label: 'No revenue breakdown by region', fiscal_years: [] }] }] } }
+  const gapped: CompanyStatus = {
+    ...calm,
+    gaps: {
+      groups: [
+        {
+          sentence: '1 revenue breakdown is missing',
+          entries: [{ label: 'No revenue breakdown by region', fiscal_years: [] }],
+        },
+      ],
+    },
+  }
   const runView = () => screen.findByRole('region', { name: 'NKE · Close gaps' })
 
   function openRuns({ runs, active = () => [], path }: { runs: () => Run[]; active?: () => Run[]; path?: string }) {
@@ -192,7 +216,8 @@ describe('CompanyPage', () => {
       }
       if (url.includes('active=true')) return { runs: listed(), more: 0 }
       if (url.includes('/api/runs?')) return { runs: [], more: 0 }
-      if (url.endsWith('/run-kinds')) return { kinds: [{ kind: 'close_gaps', default_budget_usd: 3 }], budget_limit_usd: 50 }
+      if (url.endsWith('/run-kinds'))
+        return { kinds: [{ kind: 'close_gaps', default_budget_usd: 3 }], budget_limit_usd: 50 }
       const id = /\/api\/runs\/(\d+)$/.exec(url)?.[1]
       if (id) return runs().find((each) => each.id === Number(id))
       if (url.endsWith('/api/companies/NKE')) return gapped
@@ -287,7 +312,10 @@ describe('CompanyPage', () => {
 
   it('keeps the period in the address and moves to the run it starts', async () => {
     fakeStreams()
-    openRuns({ runs: () => [run({ id: 9, status: 'queued', status_label: 'queued' })], path: '/companies/NKE?period=quarterly#overview' })
+    openRuns({
+      runs: () => [run({ id: 9, status: 'queued', status_label: 'queued' })],
+      path: '/companies/NKE?period=quarterly#overview',
+    })
 
     await userEvent.click(await screen.findByRole('button', { name: '1 data gap' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Close gaps' }))
@@ -301,7 +329,8 @@ describe('CompanyPage', () => {
 
   const questions: Parameters<typeof openCompany>[0] = (method, url) => {
     if (url === '/api/companies') return [company()]
-    if (method === 'POST') return { message: message(2, 'What about debt?', 'waiting', null), question_id: 2, run_id: 102 }
+    if (method === 'POST')
+      return { message: message(2, 'What about debt?', 'waiting', null), question_id: 2, run_id: 102 }
     if (url.includes('/thread?')) return thread([group(message(1, 'Did cash cover it?'))])
     if (url.includes('/research?')) return { latest: {}, items: [], more: 0 }
   }
@@ -346,7 +375,7 @@ describe('CompanyPage', () => {
       if (url.includes('/thread?')) return thread([])
       if (url === '/api/companies') return [company()]
     })
-    const arrange = screen.getByRole('link', { name: 'Arrange' })
+    const arrange = companyMenu()
     await screen.findByRole('button', { name: 'Research this company' })
     arrange.focus()
 
@@ -368,7 +397,8 @@ describe('CompanyPage', () => {
         if (url.endsWith('/quarter-update')) return shown?.status === 'completed' ? notOffered : quarterUpdate()
         if (url.includes('/api/runs?')) return { runs: shown?.status === 'running' ? [shown] : [], more: 0 }
         if (url.endsWith('/api/runs/9')) return shown
-        if (url.endsWith('/run-kinds')) return { kinds: [{ kind: 'quarter_update', default_budget_usd: 5 }], budget_limit_usd: 50 }
+        if (url.endsWith('/run-kinds'))
+          return { kinds: [{ kind: 'quarter_update', default_budget_usd: 5 }], budget_limit_usd: 50 }
       })
       const end = () => {
         shown = { ...updateRun, status: 'completed', status_label: 'completed', result: 'nothing needs renewal' }
@@ -382,10 +412,11 @@ describe('CompanyPage', () => {
     it('is offered beside Refresh, opens and gives the focus back when cancelled', async () => {
       openOffered()
       const button = await offer()
-      expect(screen.getByRole('button', { name: 'Refresh' }).compareDocumentPosition(button)).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      )
-
+      await userEvent.click(companyMenu())
+      const menu = within(screen.getByRole('dialog', { name: 'Company actions' }))
+      expect(menu.getByRole('button', { name: 'Refresh' })).toBeVisible()
+      expect(menu.getByRole('button', { name: 'Update for FY2027Q1' })).toBeVisible()
+      await userEvent.keyboard('{Escape}')
       await userEvent.click(button)
       expect(button).toHaveAttribute('aria-expanded', 'true')
       expect(screen.getByRole('heading', { level: 2, name: 'Update for FY2027Q1' })).toHaveFocus()

@@ -20,13 +20,3 @@ export function tabNamed(tabs: PageTab[], hash: string): PageTab | undefined {
     tabs[0]
   )
 }
-
-/** On a phone the latest quarter comes before the first chart, unless the owner has ordered the panels. */
-export function phoneOrder(panels: Panel[], defaults: Layout['defaults'], isChart: (type: string) => boolean): Panel[] {
-  const usual = defaults.map(({ id }) => id).filter((id) => panels.some((panel) => panel.id === id))
-  const quarter = panels.find((panel) => panel.table === 'quarter_results')
-  const chart = panels.findIndex((panel) => isChart(panel.type))
-  if (!quarter || chart < 0 || panels.indexOf(quarter) < chart) return panels
-  if (panels.some((panel, place) => panel.id !== usual[place])) return panels
-  return [...panels.slice(0, chart), quarter, ...panels.slice(chart).filter((panel) => panel !== quarter)]
-}

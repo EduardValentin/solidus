@@ -4,24 +4,15 @@ import { usePanelLines, type PanelLine } from '../../api/panels.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { Notice } from '../../ui/Notice.tsx'
-import { Spinner } from '../../ui/Spinner.tsx'
-import { TextField } from '../../ui/TextField.tsx'
+import { Skeleton, State } from '../../ui/State.tsx'
+import { ListRow } from '../../ui/ListRow.tsx'
+import { Field } from '../../ui/Field.tsx'
 import { findLines } from './findLines.ts'
 import type { PageTab } from './pageTabs.ts'
 
 const TITLE = 'Find a figure'
 
 type Props = { ticker: string; tabs: PageTab[]; onChoose: (line: PanelLine) => void }
-
-export function FindFigure(props: Props) {
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <Button onClick={() => setOpen(true)}>{TITLE}</Button>
-      {open && <FigureDialog {...props} onClose={() => setOpen(false)} />}
-    </>
-  )
-}
 
 export function FigureDialog({ ticker, tabs, onChoose, onClose }: Props & { onClose: () => void }) {
   const chosen = useRef(false)
@@ -57,7 +48,7 @@ function Search({ ticker, tabs, onChoose, input }: Props & { input: React.RefObj
 
   return (
     <>
-      <TextField
+      <Field
         ref={input}
         label="Figure name"
         hideLabel
@@ -70,34 +61,41 @@ function Search({ ticker, tabs, onChoose, input }: Props & { input: React.RefObj
       />
       {error && !data ? (
         <Notice role="alert" tone="concern">
-          <p className="mb-8">The figures could not be listed: {error.message}</p>
+          <p className="mb-2">The figures could not be listed: {error.message}</p>
           <Button onClick={() => refetch()}>Try again</Button>
         </Notice>
       ) : !data ? (
-        <Spinner label="Loading figures" />
+        <Skeleton label="Loading figures" />
       ) : (
         <>
-          <p role="status" className="my-8 text-size-note text-muted">
-            {results.length === 0 ? 'No matching figure.' : ''}
-          </p>
-          <ul className="m-0 list-none p-0">
-            {results.map((line) => (
-              <li key={`${line.panel_id} ${line.kind} ${line.key} ${line.row} ${line.label}`}>
-                <button
-                  type="button"
-                  onClick={() => onChoose(line)}
-                  className="flex w-full items-center justify-between gap-12 border-b border-border px-6 py-12 text-left font-label hover:bg-hover"
+          {results.length === 0 && (
+            <State
+              kind="empty"
+              action={
+                <Button
+                  onClick={() => {
+                    setQuery('')
+                    input.current?.focus()
+                  }}
                 >
-                  <span>{line.label}</span>{' '}
-                  <span className="text-right text-size-caption font-body text-muted">
-                    {tabLabel(line)}
-                    {line.label !== line.panel && ` · ${line.panel}`}
-                  </span>
-                </button>
-              </li>
+                  Clear search
+                </Button>
+              }
+            >
+              No matching figure{query && ' for “' + query + '”'}.
+            </State>
+          )}
+          <ul className="mt-2">
+            {results.map((line) => (
+              <ListRow
+                key={[line.panel_id, line.kind, line.key, line.row, line.label].join(' ')}
+                title={line.label}
+                detail={[tabLabel(line), line.label !== line.panel && line.panel].filter(Boolean).join(' · ')}
+                onChoose={() => onChoose(line)}
+              />
             ))}
           </ul>
-          {data.more > 0 && <p className="text-size-caption text-muted">{data.more} more lines are not searched.</p>}
+          {data.more > 0 && <p className="text-caption text-secondary">{data.more} more lines are not searched.</p>}
         </>
       )}
     </>

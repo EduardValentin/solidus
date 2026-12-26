@@ -16,9 +16,11 @@ type PageProps = {
   actions?: ReactNode
   children: ReactNode
   layout?: 'global' | 'reading' | 'company'
+  /** The way back to what this page was opened from, above the title. */
+  back?: ReactNode
 }
 
-export function Page({ title, meta, actions, children, layout = 'global' }: PageProps) {
+export function Page({ title, meta, actions, children, layout = 'global', back }: PageProps) {
   const { pathname } = useLocation()
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
@@ -31,10 +33,11 @@ export function Page({ title, meta, actions, children, layout = 'global' }: Page
     <div
       data-page=""
       className={cx(
-        'inset-page mx-auto grid min-w-0 gap-5 pt-5 pb-[calc(3rem+env(safe-area-inset-bottom))] medium:gap-6 medium:pt-8',
+        'inset-page mx-auto grid min-w-0 gap-3 pt-5 pb-[calc(3rem+env(safe-area-inset-bottom))] medium:gap-6 medium:pt-8',
         { global: 'max-w-[74rem]', reading: 'max-w-[55rem]', company: 'max-w-[84rem]' }[layout],
       )}
     >
+      {back && <div className="-mx-3 -mb-3 flex justify-between gap-2">{back}</div>}
       <SectionHeading
         size="page"
         headingRef={heading}
@@ -57,9 +60,7 @@ export function Reading({ children, contents }: { children: ReactNode; contents?
           : 'justify-items-center',
       )}
     >
-      <article className="w-full min-w-0 max-w-[65ch]">
-        {children}
-      </article>
+      <article className="w-full min-w-0 max-w-[65ch]">{children}</article>
       {contents && <aside className="self-start wide:sticky wide:top-4">{contents}</aside>}
     </div>
   )
@@ -75,6 +76,25 @@ export function CompanyIndex({ subjects, current, onChoose }: IndexProps & { onC
         <div key={label} className={divider ? 'mt-2 border-t border-rule pt-3' : undefined}>
           <Link
             to={to}
+            onKeyDown={(event) => {
+              const links = [...event.currentTarget.closest('nav')!.querySelectorAll('a')]
+              const index = links.indexOf(event.currentTarget)
+              const key = event.key
+              const next =
+                key === 'Home'
+                  ? 0
+                  : key === 'End'
+                    ? links.length - 1
+                    : ['ArrowUp', 'ArrowLeft'].includes(key)
+                      ? (index + links.length - 1) % links.length
+                      : ['ArrowDown', 'ArrowRight'].includes(key)
+                        ? (index + 1) % links.length
+                        : undefined
+              if (next !== undefined) {
+                event.preventDefault()
+                links[next].focus()
+              }
+            }}
             onClick={onChoose}
             aria-current={label === current ? 'page' : undefined}
             className="flex min-h-12 items-center gap-3 rounded-control px-3 py-2 font-medium text-secondary hover:bg-hover focus-visible:-outline-offset-2 aria-[current=page]:bg-tint aria-[current=page]:text-accent wide:min-h-10 wide:text-control pointer-coarse:min-h-11"
@@ -149,14 +169,19 @@ export function CompanyLayout({ subjects, current, onSearch, controls, children 
   }, [])
   return (
     <div className="grid min-w-0 gap-5 wide:grid-cols-[10.75rem_1fr] large:grid-cols-[12rem_1fr] large:gap-8">
-      {host && onSearch && createPortal(<IconButton icon={Search} label="Find a figure" onClick={onSearch} />, host)}
+      {onSearch &&
+        (host ? (
+          createPortal(<IconButton icon={Search} label="Find a figure" onClick={onSearch} />, host)
+        ) : (
+          <IconButton icon={Search} label="Find a figure" onClick={onSearch} />
+        ))}
       <div className="sticky top-4 max-h-[calc(100dvh-2rem)] self-start overflow-auto max-wide:hidden">
         <CompanyIndex {...{ subjects, current }} />
       </div>
       <div className="min-w-0">
         <div
           ref={toolbar}
-          className="top-0 z-40 mb-3 flex flex-wrap items-center justify-between gap-2 bg-canvas py-1 [@media(max-width:1000px)_and_(min-height:30rem)]:sticky"
+          className="top-0 z-40 mb-2 flex flex-wrap items-center justify-between gap-2 bg-canvas py-1 [@media(max-width:1000px)_and_(min-height:30rem)]:sticky"
         >
           <div className="wide:hidden">
             <SubjectPicker {...{ subjects, current, onSearch }} />
@@ -168,6 +193,20 @@ export function CompanyLayout({ subjects, current, onSearch, controls, children 
         </div>
         {children}
       </div>
+    </div>
+  )
+}
+
+export function PanelRow({ kind, children }: { kind: 'single' | 'pair' | 'feature'; children: ReactNode }) {
+  return (
+    <div
+      className={cx(
+        'grid min-w-0 gap-3 medium:gap-4',
+        kind === 'pair' && '@min-[56rem]:grid-cols-2',
+        kind === 'feature' && 'large:grid-cols-[3fr_minmax(22.5rem,2fr)]',
+      )}
+    >
+      {children}
     </div>
   )
 }
