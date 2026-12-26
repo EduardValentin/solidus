@@ -212,7 +212,7 @@ function PeriodTick({ periods, breaks, x = 0, y = 0, index = 0 }: TickProps) {
       data-period-tick
       x={x}
       y={y}
-      dy="0.9em"
+      dy="1.25em"
       textAnchor="middle"
       className={`text-size-axis ${index === last ? 'fill-year font-title' : 'fill-axis font-label'}`}
     >

@@ -63,11 +63,11 @@ test('search, load a company, see it in the list', async ({ page, baseURL }) => 
   await expect(page.getByRole('rowheader', { name: /NKE/ })).toBeVisible()
   await expect(page.getByRole('cell', { name: /\$46\.4B/ })).toBeVisible()
 
-  const interLoaded = await page.evaluate(async () => {
+  const geistLoaded = await page.evaluate(async () => {
     await document.fonts.ready
-    return [...document.fonts].some((face) => face.family.replaceAll('"', '') === 'Inter' && face.status === 'loaded')
+    return [...document.fonts].some((face) => face.family.replaceAll('"', '') === 'Geist Variable' && face.status === 'loaded')
   })
-  expect(interLoaded, 'document.fonts holds a loaded Inter').toBe(true)
+  expect(geistLoaded, 'document.fonts holds a loaded Geist Variable').toBe(true)
   expect(elsewhere, 'requests to another origin').toEqual([])
   expect(unmocked, 'api calls without a mock').toEqual([])
 })

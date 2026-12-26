@@ -191,7 +191,7 @@ test('open the explanation of return on invested capital on NKE by keyboard, rea
   expect(explained()).toEqual([ROIC_URL])
 
   await page.keyboard.press('Escape')
-  await expect(page.locator('dialog')).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(control).toBeFocused()
 
   await page.keyboard.press('Space')

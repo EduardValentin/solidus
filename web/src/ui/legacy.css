@@ -246,7 +246,7 @@ tr[data-found] > * {
     @media (min-width: 1091px) { padding-inline: 32px; }
   }
 
-  main:not(:has([data-page])), body:has(main:not(:has([data-page]))) [data-dialog-body] {
+  main:not(:has([data-page])), body:not(:has(main [data-page])) [data-dialog-body] {
     --spacing: 1px;
     font-size: var(--font-body);
     line-height: var(--leading-body);
@@ -276,13 +276,13 @@ tr[data-found] > * {
     letter-spacing: -0.015em;
   }
 
-  :where(main:not(:has([data-page])), [data-dialog-body]) :is(a, button, input, select, textarea, summary):not([data-ui]) {
+  :where(main:not(:has([data-page])), body:not(:has(main [data-page])) [data-dialog-body]) :is(a, button, input, select, textarea, summary):not([data-ui]) {
     min-height: var(--size-target);
     min-width: var(--size-target);
     max-width: 100%;
   }
 
-  :where(main:not(:has([data-page])), [data-dialog-body]) textarea:not([data-ui]) {
+  :where(main:not(:has([data-page])), body:not(:has(main [data-page])) [data-dialog-body]) textarea:not([data-ui]) {
     border: 1px solid var(--color-edge);
     padding: var(--space-9);
   }

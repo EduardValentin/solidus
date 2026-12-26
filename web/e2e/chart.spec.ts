@@ -181,7 +181,7 @@ const rangeOf = (inside: Locator) => inside.getByRole('button', { name: /^Chart 
 
 async function choose(inside: Locator, preset: string) {
   await rangeOf(inside).click()
-  await inside.getByRole('dialog', { name: 'Chart range' }).getByRole('button', { name: preset, exact: true }).click()
+  await inside.page().getByRole('dialog', { name: 'Chart range' }).getByRole('button', { name: preset, exact: true }).click()
 }
 
 /** The labels, period ticks and axis numbers of a plot that cover each other, by their boxes on the screen. */
@@ -259,7 +259,7 @@ test('series, range and exact values work by keyboard', async ({ page, baseURL }
 
   await tabTo(page, rangeOf(panel))
   await page.keyboard.press('Enter')
-  const dialog = panel.getByRole('dialog', { name: 'Chart range' })
+  const dialog = page.getByRole('dialog', { name: 'Chart range' })
   await tabTo(page, dialog.getByRole('button', { name: '3 years' }))
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
@@ -276,16 +276,12 @@ test('series, range and exact values work by keyboard', async ({ page, baseURL }
 test('the range opens again at once after Escape', async ({ page, baseURL }) => {
   await openCompany(page, baseURL!)
   const panel = region(page, 'Revenue and margin')
-  const dialog = panel.getByRole('dialog', { name: 'Chart range' })
+  const dialog = page.getByRole('dialog', { name: 'Chart range' })
   await rangeOf(panel).click()
   await expect(dialog).toBeVisible()
 
-  // The press comes before the browser sends the dialog's close event, which it queues as a task of its own.
-  await rangeOf(panel).evaluate(async (button: HTMLButtonElement) => {
-    button.parentElement!.querySelector('dialog')!.requestClose()
-    await Promise.resolve()
-    button.click()
-  })
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Enter')
 
   await expect(dialog.getByRole('button', { name: '3 years' })).toBeVisible()
   await page.keyboard.press('Escape')
@@ -310,7 +306,7 @@ test('the larger view shares the settings, and a drag changes the level on the p
   const saved = await openCompany(page, baseURL!)
   const panel = region(page, 'Revenue and margin')
   const opener = panel.getByRole('button', { name: 'Larger view' })
-  const larger = panel.getByRole('dialog', { name: 'Revenue and margin' })
+  const larger = page.getByRole('dialog', { name: 'Revenue and margin' })
 
   await opener.click()
   expect((await plotOf(larger).boundingBox())!.height).toBe(380)
@@ -321,7 +317,7 @@ test('the larger view shares the settings, and a drag changes the level on the p
   await expect(larger.locator('[data-exact-values]')).toHaveCount(0)
   await rangeOf(larger).click()
   await page.keyboard.press('Escape')
-  await expect(larger.getByRole('dialog', { name: 'Chart range' })).toBeHidden()
+  await expect(page.getByRole('dialog', { name: 'Chart range' })).toBeHidden()
   await expect(larger).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(larger).toBeHidden()

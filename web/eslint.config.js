@@ -12,7 +12,6 @@ const legacyPages = [
   'src/features/projection/CaseSummary.tsx',
   'src/features/projection/Reasoning.tsx',
   'src/features/research/JudgmentList.tsx',
-  'src/features/research/JudgmentMarker.tsx',
   'src/features/research/SectionProse.tsx',
   'src/features/research/WithheldSection.tsx',
   'src/features/runs/BudgetDialog.tsx',

@@ -15,6 +15,7 @@ type Props = { ticker: string; tabs: PageTab[]; onChoose: (line: PanelLine) => v
 
 /** The button at the end of the bar of tabs, and the search over every tab's panels, series and table rows. */
 export function FindFigure({ ticker, tabs, onChoose }: Props) {
+  const chosen = useRef(false)
   const search = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
 
@@ -23,18 +24,19 @@ export function FindFigure({ ticker, tabs, onChoose }: Props) {
       <Button
         variant="plain"
         aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
+        onClick={() => { chosen.current = false; setOpen(true) }}
         className="px-5 text-size-note text-accent focus-visible:[outline-offset:calc(-1*var(--size-focus))] desktop:px-12 desktop:text-size-control max-[800px]:px-2 max-[800px]:text-size-caption max-[800px]:leading-title"
       >
         {TITLE}
       </Button>
       {open && (
-        <Dialog open initialFocus={search} title={TITLE} onClose={() => setOpen(false)}>
+        <Dialog open initialFocus={search} finalFocus={() => !chosen.current} title={TITLE} onClose={() => setOpen(false)}>
           <Search
             input={search}
             ticker={ticker}
             tabs={tabs}
             onChoose={(line) => {
+              chosen.current = true
               setOpen(false)
               onChoose(line)
             }}

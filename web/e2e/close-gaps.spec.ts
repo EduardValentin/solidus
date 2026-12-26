@@ -187,8 +187,11 @@ test('start closing gaps, see a step work and end, see the count of gaps fall', 
   await expect(view.getByRole('heading', { level: 2 })).toBeFocused()
   await expect(view.getByRole('log', { name: 'Events of Collect NKE' })).toContainText('Reading the income statement.')
   await expect(view.getByText('Running')).toBeVisible()
-  const marked = page.getByRole('link', { name: 'Runs, 1 waiting or working' })
+  const marked = page.getByRole('button', { name: 'Menu, Run in progress' })
   await expect(marked).toBeVisible()
+  await marked.click()
+  await expect(page.getByRole('link', { name: 'Runs, 1 waiting or working' })).toBeVisible()
+  await page.keyboard.press('Escape')
   expect(await overflow(page), 'sideways scroll while the run works').toBeLessThanOrEqual(0)
 
   finish()
@@ -206,7 +209,9 @@ test('start closing gaps, see a step work and end, see the count of gaps fall', 
   expect(streams.slice(0, 2), 'the broken stream is taken up').toEqual(['?after=0', '?after=0'])
   await expect(view.locator('[role="log"] li')).toHaveText(['Reading the income statement.', 'Called propose_mapping'])
 
-  await tabTo(page, page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Runs' }), 'Shift+Tab')
+  await tabTo(page, page.getByRole('button', { name: 'Menu' }), 'Shift+Tab')
+  await page.keyboard.press('Enter')
+  await tabTo(page, page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Runs' }))
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { level: 1, name: 'Agent runs' })).toBeFocused()
   const entry = page.locator('summary', { hasText: 'NKE · Close gaps' })

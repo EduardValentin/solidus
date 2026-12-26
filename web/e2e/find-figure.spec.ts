@@ -156,7 +156,7 @@ for (const { width, height } of [
 
     await search(page, 'total debt')
     await page.keyboard.press('Escape')
-    await expect(page.locator('dialog')).toHaveCount(0)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Find a figure' })).toBeFocused()
 
     const dialog = await search(page, 'total debt')
