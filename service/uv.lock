@@ -911,7 +911,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "claude-agent-sdk", specifier = "==0.2.205" },
+    { name = "claude-agent-sdk", specifier = ">=0.2.205,<0.3" },
     { name = "fastapi" },
     { name = "lxml", specifier = "==6.1.1" },
     { name = "mcp", specifier = ">=2,<3" },
