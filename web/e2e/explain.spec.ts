@@ -27,7 +27,7 @@ const COMPANY = {
   year_end_changes: [],
 }
 
-const panel = (id: number, type: string, title: string, level: Panel['level']): Panel => ({
+const panel = (id: number, type: Panel['type'], title: string, level: Panel['level']): Panel => ({
   id,
   key: `panel_${id}`,
   type,

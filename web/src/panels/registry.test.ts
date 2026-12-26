@@ -6,13 +6,7 @@ import { PanelFrame } from './frame/PanelFrame.tsx'
 import { componentFor } from './registry.ts'
 import { panel, panelData } from './testing.ts'
 
-const TYPES = ['line', 'bar', 'bar_line', 'table', 'figure', 'assumption_actual', 'built_table']
-
 describe('registry', () => {
-  it('finds a component for each of the seven types', () => {
-    expect(TYPES.filter((type) => componentFor(type) === undefined)).toEqual([])
-  })
-
   it('draws the unknown-type notice for any other', () => {
     expect(componentFor('pie')).toBeUndefined()
     expect(componentFor('toString')).toBeUndefined()

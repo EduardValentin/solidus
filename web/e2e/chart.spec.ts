@@ -16,7 +16,7 @@ const QUARTERS = 40
 const wave = (middle: number, swing: number, pace: number) => (step: number) =>
   Math.round((middle + swing * Math.sin(step * pace)) * 100) / 100
 
-const PANELS: { id: number; title: string; type: string; stacked: boolean; series: Named[] }[] = [
+const PANELS: { id: number; title: string; type: Panel['type']; stacked: boolean; series: Named[] }[] = [
   {
     id: 1,
     title: 'Revenue and margin',
@@ -79,7 +79,7 @@ const layout = (level: Level): Schemas['LayoutAnswer'] => ({
   grid: { columns: 12 },
   latest_periods: { FY: null, Q: null },
   tabs: [{ key: 'overview', label: 'Overview' }],
-  panels: PANELS.map(({ id, title, type, stacked }) => ({
+  panels: PANELS.map<Panel>(({ id, title, type, stacked }) => ({
     id,
     key: `panel_${id}`,
     type,

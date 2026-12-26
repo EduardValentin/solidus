@@ -11,7 +11,7 @@ const REVENUE = { source: 'line_item', name: 'revenue' }
 
 const panel = (
   id: number,
-  type: string,
+  type: Panel['type'],
   title: string,
   level: Panel['level'],
   changes: Partial<Panel> = {},

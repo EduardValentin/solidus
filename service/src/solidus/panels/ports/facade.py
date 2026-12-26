@@ -6,6 +6,7 @@ from solidus.panels.ports.descriptions import (
     PanelDescription,
     PanelNotFound,
     PanelRefused,
+    PanelType,
     SeriesSpec,
     Tab,
 )
@@ -23,6 +24,7 @@ __all__ = [
     "PanelOperations",
     "PanelOverride",
     "PanelRefused",
+    "PanelType",
     "PanelStore",
     "SeriesSpec",
     "StoredPanel",

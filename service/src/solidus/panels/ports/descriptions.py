@@ -2,6 +2,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Literal
 
+PanelType = Literal["line", "bar", "bar_line", "table", "figure", "assumption_actual", "built_table"]
 Level = Literal["glance", "trend", "all_data"]
 Tab = Literal["overview", "growth-returns", "cash-debt", "sales-mix", "statements", "peers", "insiders"]
 Basis = Literal["switches", "annual", "quarterly", "as_filed", "trades"]

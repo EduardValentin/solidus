@@ -2,7 +2,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from solidus.panels.ports.facade import Basis, Level, Tab
+from solidus.panels.ports.facade import Basis, Level, PanelType, Tab
 
 
 class Size(BaseModel):
@@ -36,7 +36,7 @@ class SeriesDescription(BaseModel):
 class PanelAnswer(BaseModel):
     id: int
     key: str
-    type: str
+    type: PanelType
     title: str
     level: Level
     tab: Tab

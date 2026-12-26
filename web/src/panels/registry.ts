@@ -46,7 +46,7 @@ const charted = (panel: WorkingPanel, level: Level) =>
 const hasNothing = ({ periods, table, members, headline }: PanelData) =>
   periods.length === 0 && !table?.rows.length && !members?.length && !headline
 
-const KINDS: Record<string, PanelKind> = {
+const KINDS: Record<WorkingPanel['type'], PanelKind> = {
   line: { component: Line, plot: true, skeleton: charted, isEmpty: hasNothing },
   bar: { component: Bar, plot: true, skeleton: charted, isEmpty: hasNothing },
   bar_line: { component: BarLine, plot: true, skeleton: charted, isEmpty: hasNothing },
@@ -59,7 +59,7 @@ const KINDS: Record<string, PanelKind> = {
 /** A type this app does not know loads as a table and says so once its data arrives. */
 const UNKNOWN: Omit<PanelKind, 'component'> = { plot: false, skeleton: listed, isEmpty: hasNothing }
 
-const known = (type: string) => (Object.hasOwn(KINDS, type) ? KINDS[type] : undefined)
+const known = (type: string) => (Object.hasOwn(KINDS, type) ? KINDS[type as keyof typeof KINDS] : undefined)
 
 export const kindOf = (type: string): Omit<PanelKind, 'component'> => known(type) ?? UNKNOWN
 

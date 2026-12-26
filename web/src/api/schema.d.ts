@@ -2454,8 +2454,11 @@ export interface components {
             id: number;
             /** Key */
             key: string;
-            /** Type */
-            type: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "line" | "bar" | "bar_line" | "table" | "figure" | "assumption_actual" | "built_table";
             /** Title */
             title: string;
             /**
