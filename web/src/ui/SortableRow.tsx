@@ -57,7 +57,6 @@ export function SortableRow({ title, index, count, selected, offset, destination
       />
       <button
         type="button"
-        data-ui=""
         aria-current={selected || undefined}
         className="hit min-w-0 flex-1 rounded-control px-2 py-2 text-left text-control font-[550] focus-visible:-outline-offset-2"
         onClick={onOpen}

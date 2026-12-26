@@ -5,27 +5,6 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
-const legacyPages = [
-  'src/features/explanations/ExplainRow.tsx',
-  'src/features/explanations/HistoryPlace.tsx',
-  'src/features/runs/BudgetDialog.tsx',
-  'src/features/runs/StartRunDialog.test.tsx',
-  'src/pages/company/FindFigure.tsx',
-  'src/pages/company/TabBar.tsx',
-  'src/pages/company/gridPlace.test.ts',
-  'src/pages/company/gridPlace.ts',
-  'src/pages/home/CompanyRow.tsx',
-  'src/pages/notFound/NotFoundPage.tsx',
-  'src/pages/usage/UsageTable.tsx',
-  'src/panels/chart/ChartPanel.tsx',
-  'src/panels/chart/Inspect.tsx',
-  'src/panels/frame/DetailSlider.tsx',
-  'src/panels/frame/Headline.tsx',
-  'src/panels/frame/PanelFrame.test.tsx',
-  'src/panels/frame/PanelFrame.tsx',
-  'src/panels/frame/tableParts.tsx',
-]
-
 const boundaries = [
   {
     selector: 'JSXOpeningElement[name.name=/^(button|select|input|textarea|dialog)$/]',
@@ -51,7 +30,7 @@ export default defineConfig(
   },
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/ui/**', ...legacyPages],
+    ignores: ['src/ui/**'],
     rules: {
       'no-restricted-syntax': ['error', ...boundaries],
       'no-restricted-imports': ['error', { patterns: ['@base-ui/react', '@base-ui/react/*'] }],

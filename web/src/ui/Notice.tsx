@@ -15,7 +15,6 @@ export function Notice({ tone = 'info', className, children, action, role, ...re
   const [Icon, color] = tones[tone]
   return (
     <div
-      data-ui=""
       role={role ?? (tone === 'concern' ? 'alert' : tone === 'info' ? undefined : 'status')}
       {...rest}
       className={cx(

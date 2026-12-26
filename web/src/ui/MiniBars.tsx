@@ -8,7 +8,7 @@ const rounded = (value: number) => Number(value.toFixed(2))
 
 export function MiniBars({
   values,
-  className = 'w-mini-phone tablet:w-mini',
+  className = 'w-20 medium:w-24',
 }: {
   values: (number | null)[]
   className?: string

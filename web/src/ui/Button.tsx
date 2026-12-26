@@ -33,7 +33,6 @@ export function Button({
 }: Props) {
   return (
     <button
-      data-ui=""
       type={type}
       className={action({ variant, className })}
       {...rest}
@@ -60,7 +59,7 @@ export function ButtonLink({
   ...rest
 }: Action & ComponentProps<typeof Link>) {
   return (
-    <Link data-ui="" className={action({ variant, className })} {...rest}>
+    <Link className={action({ variant, className })} {...rest}>
       {Icon && <Icon aria-hidden size={18} />}
       {children}
       {End && <End aria-hidden size={18} />}
@@ -78,7 +77,6 @@ type IconProps = Omit<ComponentProps<'button'>, 'children'> & {
 export function IconButton({ label, icon: Icon, variant = 'quiet', pressed, className, ...rest }: IconProps) {
   return (
     <button
-      data-ui=""
       type="button"
       aria-label={label}
       title={label}

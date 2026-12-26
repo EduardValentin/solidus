@@ -10,7 +10,7 @@ type FieldProps = Label & { unit?: string } & (
 
 function FieldLabel({ label, hideLabel, className, error, id, children }: Label & { id: string; children: ReactNode }) {
   return (
-    <div data-ui="" className={cx('grid content-start min-w-0 max-w-full gap-1 text-control', className)}>
+    <div className={cx('grid content-start min-w-0 max-w-full gap-1 text-control', className)}>
       <label id={id + '-label'} htmlFor={id} className={hideLabel ? 'sr-only' : 'font-medium text-secondary'}>
         {label}
       </label>
@@ -49,9 +49,9 @@ export function Field({ label, hideLabel, className, error, unit, ...props }: Fi
         <Search aria-hidden size={18} className="pointer-events-none absolute left-3 text-quiet" />
       )}
       {props.type === 'textarea' ? (
-        <textarea data-ui="" {...props} {...common} className={control} />
+        <textarea {...props} {...common} className={control} />
       ) : (
-        <input data-ui="" {...props} {...common} className={cx(control, props.type === 'search' && 'pl-10')} />
+        <input {...props} {...common} className={cx(control, props.type === 'search' && 'pl-10')} />
       )}
       {unit && (
         <span id={id + '-unit'} className="shrink-0 pr-3 text-control text-secondary">
@@ -75,7 +75,6 @@ export function Select({
   return (
     <FieldLabel {...{ label, hideLabel, error, className, id }}>
       <select
-        data-ui=""
         {...props}
         id={id}
         aria-busy={loading}

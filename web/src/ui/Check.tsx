@@ -10,9 +10,8 @@ type Props = Omit<ComponentProps<'input'>, 'type' | 'ref'> & {
 export function Check({ label, detail, type = 'checkbox', mixed = false, ...props }: Props) {
   const id = useId()
   return (
-    <label data-ui="" className="flex min-h-11 items-center gap-3 text-control has-disabled:text-quiet">
+    <label className="flex min-h-11 items-center gap-3 text-control has-disabled:text-quiet">
       <input
-        data-ui=""
         type={type}
         className="size-5 shrink-0 accent-accent"
         {...props}

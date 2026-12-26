@@ -102,7 +102,7 @@ export function Inspect({ title, chart, children }: Props) {
       aria-valuemax={periods.length}
       aria-valuenow={period + 1}
       aria-valuetext={`${periods[period].label}: ${values.map(({ label, text }) => `${label} ${text}`).join('; ')}`}
-      className="relative h-full min-w-0"
+      className="relative h-full min-w-0 cursor-ew-resize touch-pan-y select-none"
       onFocus={(event) => !pressedAt.current && event.currentTarget.matches(':focus-visible') && show(last)}
       onBlur={hide}
       onKeyDown={onKeyDown}

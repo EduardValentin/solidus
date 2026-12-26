@@ -1,7 +1,6 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/geist';
 @import './tokens.css';
-@import './legacy.css';
 
 @layer base {
   body {

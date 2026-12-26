@@ -31,7 +31,6 @@ export function Page({ title, meta, actions, children, layout = 'global', back }
   }, [pathname])
   return (
     <div
-      data-page=""
       className={cx(
         'inset-page mx-auto grid min-w-0 gap-3 pt-5 pb-[calc(3rem+env(safe-area-inset-bottom))] medium:gap-6 medium:pt-8',
         { global: 'max-w-[74rem]', reading: 'max-w-[55rem]', company: 'max-w-[84rem]' }[layout],
