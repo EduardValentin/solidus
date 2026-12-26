@@ -1,6 +1,8 @@
 import type { TableData } from '../../api/panels.ts'
 import { ExplainRow } from '../../features/explanations/ExplainRow.tsx'
 import { withMinusSign } from '../../ui/format.ts'
+import type { PanelProps } from '../registry.ts'
+import { rowKey } from './rowKey.ts'
 import { CELL, NEWEST, ROW_HEADING, ScrollRegion } from './tableParts.tsx'
 
 const LONGEST_HEADING_ON_ONE_LINE = 14
@@ -11,10 +13,15 @@ const wrapped = (heading: string) =>
 
 const QUARTERLY_TABLES = ['quarterly_results', 'quarter_results']
 
-type Props = { ticker: string; table: TableData; corner: string; newest?: number }
+type Props = Pick<PanelProps, 'rowMarkers' | 'rowActions'> & {
+  ticker: string
+  table: TableData
+  corner: string
+  newest?: number
+}
 
 /** A table the service built, cell for cell; `corner` heads the column of row names, `newest` marks one. */
-export function CellTable({ ticker, table, corner, newest = 1 }: Props) {
+export function CellTable({ ticker, table, corner, newest = 1, rowMarkers, rowActions }: Props) {
   const periodType = QUARTERLY_TABLES.includes(table.name) ? 'Q' : 'FY'
   return (
     <ScrollRegion label={table.title}>
@@ -39,6 +46,8 @@ export function CellTable({ ticker, table, corner, newest = 1 }: Props) {
             key={place}
             explained={figure && { ticker, figure, periodType }}
             label={name.text}
+            marker={figure && rowMarkers?.[rowKey(figure)]}
+            action={figure && rowActions?.[rowKey(figure)]}
             headingClass={ROW_HEADING}
             columns={table.columns.length}
           >

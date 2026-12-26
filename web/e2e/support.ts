@@ -9,6 +9,12 @@ export const NO_PROJECTIONS: components['schemas']['ProjectionListAnswer'] = {
   more: 0,
 }
 
+export const NO_RESEARCH: components['schemas']['ResearchList'] = {
+  latest: null,
+  items: [],
+  more: 0,
+}
+
 export const run = (id: number, status: components['schemas']['Run']['status']): components['schemas']['Run'] => ({
   id,
   kind: 'single_agent',

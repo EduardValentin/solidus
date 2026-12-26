@@ -10,7 +10,7 @@ import type { PanelProps } from '../registry.ts'
 
 const isAssumed = (each: { role: string | null }) => each.role === 'assumed'
 
-export function AssumptionActual({ data: answer, level, larger }: PanelProps) {
+export function AssumptionActual({ data: answer, level, larger, rowActions }: PanelProps) {
   const data = namedByRole(answer)
   const chart = useChart(data, (each) =>
     isAssumed(each)
@@ -25,8 +25,9 @@ export function AssumptionActual({ data: answer, level, larger }: PanelProps) {
       level={level}
       chart={chart}
       larger={larger}
+      rowActions={rowActions}
       beside={
-        level === 'trend' && <DataTable title={`${data.title}, two latest years`} data={twoLatestYears(data)} />
+        level === 'trend' && <DataTable title={`${data.title}, two latest years`} data={twoLatestYears(data)} rowActions={rowActions} />
       }
     >
       <LineChart {...chartProps(plot)}>

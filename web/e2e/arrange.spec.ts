@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
+import { NO_RESEARCH } from './support.ts'
 
 type Schemas = components['schemas']
 
@@ -89,6 +90,7 @@ async function answerFromTheMocks(page: Page) {
     if (part === 'panels') return route.fulfill({ status: 500, json: { error: 'no data in this path' } })
     if (pathname === '/api/runs') return route.fulfill({ json: { runs: [], more: 0 } })
     if (pathname === '/api/tables/peer_links') return route.fulfill({ json: { rows: [] } })
+    if (part === 'research') return route.fulfill({ json: NO_RESEARCH })
     unmocked.push(pathname)
     return route.abort()
   })

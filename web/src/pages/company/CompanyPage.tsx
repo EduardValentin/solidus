@@ -4,8 +4,10 @@ import { Link, useLocation, useParams } from 'react-router'
 import { useCompany } from '../../api/companies.ts'
 import { ApiError } from '../../api/client.ts'
 import { useLayout } from '../../api/panels.ts'
+import { useResearch } from '../../api/research.ts'
 import type { Run } from '../../api/runs.ts'
 import { PageHeading } from '../../app/PageHeading.tsx'
+import { judgmentLookup } from '../../features/research/judgmentLookup.ts'
 import { RunProgress } from '../../features/runs/RunProgress.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
@@ -38,10 +40,15 @@ export function CompanyPage() {
 function Company({ ticker }: { ticker: string }) {
   const company = useCompany(ticker)
   const layout = useLayout(ticker)
+  const research = useResearch(ticker)
   const [periodType, choosePeriodType] = usePeriodType()
   useScrollToPanel(layout.data !== undefined)
   const { arrangeLink, search, hash } = useArrangeLink()
   const tabs = useMemo(() => (layout.data ? tabsOf(layout.data) : []), [layout.data])
+  const judgments = useMemo(
+    () => judgmentLookup(research.data?.items ?? [], layout.data?.panels ?? []),
+    [research.data, layout.data],
+  )
   const { open, opened, choose, barStart } = useOpenTab(tabs)
   const shown = tabs.find((tab) => tab.key === open)
   const found = useFoundFigure(layout.data?.panels, periodType, choose)
@@ -119,7 +126,14 @@ function Company({ ticker }: { ticker: string }) {
               >
                 {opened.includes(tab.key) && (
                   <Activity mode={tab.key === open ? 'visible' : 'hidden'}>
-                    <TabContent ticker={ticker} tab={tab} layout={layout.data} periodType={periodType} />
+                    <TabContent
+                      ticker={ticker}
+                      tab={tab}
+                      layout={layout.data}
+                      periodType={periodType}
+                      judgments={judgments}
+                      onRunStarted={follow}
+                    />
                   </Activity>
                 )}
               </div>

@@ -1,4 +1,6 @@
 import type { Layout, PeriodType } from '../../api/panels.ts'
+import type { Run } from '../../api/runs.ts'
+import type { JudgmentLookup } from '../../features/research/judgmentLookup.ts'
 import { isChart } from '../../panels/registry.ts'
 import { useIsPhone } from '../../ui/useIsPhone.ts'
 import { JumpToStatement } from './JumpToStatement.tsx'
@@ -7,10 +9,17 @@ import { PanelGrid } from './PanelGrid.tsx'
 import { PeersEditor } from './PeersEditor.tsx'
 import { periodWords } from './tabPeriods.ts'
 
-type Props = { ticker: string; tab: PageTab; layout: Layout; periodType: PeriodType }
+type Props = {
+  ticker: string
+  tab: PageTab
+  layout: Layout
+  periodType: PeriodType
+  judgments: JudgmentLookup
+  onRunStarted: (run: Run) => void
+}
 
 /** One tab: its heading with the periods it shows, what is fixed on it, and its panels. */
-export function TabContent({ ticker, tab, layout, periodType }: Props) {
+export function TabContent({ ticker, tab, layout, periodType, judgments, onRunStarted }: Props) {
   const isPhone = useIsPhone()
   const panels =
     isPhone && tab.key === 'overview' ? phoneOrder(tab.panels, layout.defaults, isChart) : tab.panels
@@ -24,7 +33,14 @@ export function TabContent({ ticker, tab, layout, periodType }: Props) {
       </div>
       {tab.key === 'statements' && <JumpToStatement panels={panels} />}
       {tab.key === 'peers' && <PeersEditor ticker={ticker} />}
-      <PanelGrid ticker={ticker} panels={panels} columns={layout.grid.columns} periodType={periodType} />
+      <PanelGrid
+        ticker={ticker}
+        panels={panels}
+        columns={layout.grid.columns}
+        periodType={periodType}
+        judgments={judgments}
+        onRunStarted={onRunStarted}
+      />
     </>
   )
 }

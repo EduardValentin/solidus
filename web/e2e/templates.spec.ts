@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
+import { NO_RESEARCH } from './support.ts'
 import { sidewaysScroll, tabTo } from './support'
 
 type Schemas = components['schemas']
@@ -100,6 +101,7 @@ async function answerFromTheMocks(page: Page) {
       follows[company] = request.postDataJSON().template_id
       return route.fulfill({ json: layout(company) })
     }
+    if (asked === `GET /api/companies/${company}/research`) return route.fulfill({ json: NO_RESEARCH })
     if (asked === `GET /api/companies/${company}/layout`) return route.fulfill({ json: layout(company) })
     if (asked === `GET /api/companies/${company}`) {
       return route.fulfill({

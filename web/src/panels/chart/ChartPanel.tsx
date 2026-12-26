@@ -16,6 +16,7 @@ type Props = {
   data: PanelData
   level: PanelProps['level']
   larger: PanelProps['larger']
+  rowActions: PanelProps['rowActions']
   chart: Chart
   beside?: ReactNode
   table?: ReactNode
@@ -23,7 +24,7 @@ type Props = {
 }
 
 /** What every chart has around it: the legend, what is not drawn, and at All data the exact values. */
-export function ChartPanel({ data, level, larger, chart, beside, table, children }: Props) {
+export function ChartPanel({ data, level, larger, rowActions, chart, beside, table, children }: Props) {
   const { legend, shown } = chart
   const allData = level === 'all_data'
   const names = <Legend entries={legend} onToggle={chart.toggle} onShowAll={chart.showAll} />
@@ -62,7 +63,7 @@ export function ChartPanel({ data, level, larger, chart, beside, table, children
       )}
       {!allData && <NotDrawn shown={shown} />}
       <MissingSeries series={data.series} />
-      {allData && (table ?? <DataTable title={`${data.title}, exact values`} data={data} />)}
+      {allData && (table ?? <DataTable title={`${data.title}, exact values`} data={data} rowActions={rowActions} />)}
     </>
   )
 }

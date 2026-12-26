@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
-import { answerFromTheMocks, tabTo } from './support.ts'
+import { answerFromTheMocks, NO_RESEARCH, tabTo } from './support.ts'
 
 type Schemas = components['schemas']
 type Panel = Schemas['PanelAnswer']
@@ -153,6 +153,7 @@ async function openCompany(page: Page, baseURL: string, { width = 1440, quarterl
     'GET /api/companies/NKE': () => ({ ...COMPANY, gaps: { line_items: [], breakdowns: [] }, waiting: [] }),
     'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/tables/peer_links': () => ({ rows: [] }),
+    'GET /api/companies/NKE/research': () => NO_RESEARCH,
     'GET /api/companies/NKE/layout': () => layout(level),
     'PUT /api/companies/NKE/layout': () => {
       saved.levels += 1
