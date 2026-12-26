@@ -126,6 +126,11 @@ def test_only_the_api_joins_the_edge_network():
     assert "ports:" not in text_of(APPLICATION) + text_of(INFRASTRUCTURE)
 
 
+def test_the_api_joins_its_own_proxy_network():
+    networks = blocks_under("networks", text_of(APPLICATION))
+    assert "    external: true\n    name: investing-research-${DEPLOY_ENV}-edge\n" in networks["edge"]
+
+
 def test_each_container_has_its_memory_limit():
     blocks = service_blocks(text_of(APPLICATION)) | service_blocks(text_of(INFRASTRUCTURE))
     limits = {

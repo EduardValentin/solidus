@@ -74,7 +74,7 @@ services:
 networks:
   edge:
     external: true
-    name: edge_default
+    name: investing-research-${DEPLOY_ENV}-edge
   internal:
     external: true
     name: investing-research-${DEPLOY_ENV}-internal
