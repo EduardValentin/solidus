@@ -20,7 +20,8 @@ export function DetailChoice({ label, level, onChoose }: Props) {
 
   function onKeyDown(event: KeyboardEvent) {
     arrowing.current = event.key.startsWith('Arrow')
-    if (event.key !== 'Enter') return
+    // A browser sends no click for Space on a checked radio, which the radio an arrow moved to is.
+    if (event.key !== 'Enter' && event.key !== ' ') return
     event.preventDefault()
     take(event.target)
   }

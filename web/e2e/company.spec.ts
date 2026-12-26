@@ -224,6 +224,60 @@ test('focus follows a panel into the headline strip and back to its chart', asyn
   await expect(page.getByRole('button', { name: 'Inspect' })).toBeVisible()
 })
 
+test('Space takes the detail an arrow key moved to', async ({ page, baseURL }) => {
+  const { asked } = await answerFromTheMocks(page, new URL(baseURL!).origin)
+  await page.goto('/companies/NKE')
+
+  await page.getByRole('button', { name: 'Revenue actions' }).press('Enter')
+  await expect(page.getByRole('radio', { name: 'Trend' })).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Space')
+
+  await expect(page.getByRole('table', { name: 'Revenue, exact values' })).toBeVisible()
+  expect(asked.filter((each) => each === 'PUT /api/companies/NKE/layout')).toHaveLength(1)
+})
+
+test('the insiders table shows a figure beside each name on a phone', async ({ page, baseURL }) => {
+  const insiders = panel('trend', 2, 'Insider trades', { type: 'built_table', table: 'insider_transactions' })
+  await answerFromTheMocks(page, new URL(baseURL!).origin, { more: [insiders] })
+  await page.route('**/api/companies/NKE/panels/2/data*', (route) =>
+    route.fulfill({
+      json: {
+        ...data('FY'),
+        panel_id: 2,
+        type: 'built_table',
+        title: 'Insider trades',
+        periods: [],
+        series: [],
+        table: {
+          name: 'insider_transactions',
+          title: 'Insider trades',
+          columns: ['Person', 'Role', 'Shares bought on the open market', 'Average price paid'],
+          rows: [
+            {
+              figure: null,
+              cells: ['Alexandra Example-Longname', 'Executive Vice President and Chief Financial Officer']
+                .map((text) => ({ text, value: null }))
+                .concat([
+                  { text: '12,500', value: null },
+                  { text: '71.20', value: null },
+                ]),
+            },
+          ],
+          notes: [],
+          preview_rows: [0],
+        },
+      },
+    }),
+  )
+  await page.setViewportSize({ width: 393, height: 852 })
+  await page.goto('/companies/NKE')
+
+  const row = page.getByRole('row', { name: /Alexandra Example-Longname/ })
+  await expect(row.getByRole('rowheader')).toContainText('Chief Financial Officer')
+  await expect(row.getByText('12,500')).toBeInViewport({ ratio: 1 })
+})
+
 test("open NKE from the home list, change a panel's level, switch to quarterly, add a peer", async ({
   page,
   baseURL,

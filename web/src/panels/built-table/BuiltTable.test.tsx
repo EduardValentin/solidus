@@ -70,6 +70,18 @@ describe('BuiltTable', () => {
     ).toBeInTheDocument()
   })
 
+  it('writes an insider’s role under the person’s name, so that the first column of the table is a figure', () => {
+    const insiders = table(
+      ['Person', 'Role', 'Shares bought on the open market'],
+      [['A. Person', 'Director', 100]],
+      { name: 'insider_transactions', preview_rows: [0] },
+    )
+    render(<BuiltTable data={{ ...data, table: insiders }} level="trend" stacked={false} />)
+
+    expect(headings()).toEqual(['Shares bought on the open market'])
+    expect(screen.getByRole('rowheader', { name: 'A. Person Director' })).toBeInTheDocument()
+  })
+
   it.each(['trend', 'all_data'] as const)('draws a marker in the row of its figure at %s', (level) => {
     const marked = {
       ...statement,
