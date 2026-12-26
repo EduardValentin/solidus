@@ -5,8 +5,29 @@ services:
     image: postgres:17
     container_name: investing-research-${DEPLOY_ENV}-postgres
     restart: unless-stopped
-    mem_limit: 192m
-    memswap_limit: 192m
+    command:
+      - postgres
+      - -c
+      - shared_buffers=48MB
+      - -c
+      - maintenance_work_mem=16MB
+      - -c
+      - autovacuum_max_workers=1
+      - -c
+      - work_mem=4MB
+      - -c
+      - max_parallel_workers_per_gather=0
+      - -c
+      - max_parallel_maintenance_workers=0
+      - -c
+      - jit=off
+      - -c
+      - max_connections=100
+      # Written pages count against the memory limit until the kernel has put them on disk
+      - -c
+      - backend_flush_after=256kB
+    mem_limit: 320m
+    memswap_limit: 448m
     env_file: ["${SRV_ROOT:-/srv}/postgres/investing-research.env"]
     environment:
       PGDATA: /var/lib/postgresql/data/pgdata
