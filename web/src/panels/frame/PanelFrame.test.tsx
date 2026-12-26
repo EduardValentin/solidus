@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -6,7 +6,8 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Panel } from '../../api/panels.ts'
 import { explanation } from '../../features/explanations/testing.ts'
 import { renderWithClient, serve } from '../../testing.tsx'
-import { panel, panelData, series, table } from '../testing.ts'
+import { chartViewKey, chooseRange, forgetChartViews } from '../chart/chartViews.ts'
+import { panel, panelData, series, table, years } from '../testing.ts'
 import { PanelFrame } from './PanelFrame.tsx'
 
 function draw(changes: Partial<ComponentProps<typeof PanelFrame>> = {}) {
@@ -33,8 +34,8 @@ describe('PanelFrame', () => {
   })
 
   it('names the periods the level draws in a panel with no chart', () => {
-    const years = [2020, 2021, 2022, 2023, 2024, 2025, 2026]
-    const periods = years.map((year) => ({
+    const fiscalYears = [2020, 2021, 2022, 2023, 2024, 2025, 2026]
+    const periods = fiscalYears.map((year) => ({
       fiscal_year: year,
       fiscal_quarter: null,
       period_end: null,
@@ -161,10 +162,16 @@ describe('PanelFrame', () => {
     expect(screen.getByText('The latest annual report has no income statement.')).toBeInTheDocument()
   })
 
-  it('says which gap affects its figures', () => {
-    draw({ data: panelData({ gap: 'Debt repaid: mismatch in FY2020' }) })
+  it('says which gap affects the years it draws, and follows the range', () => {
+    const gap_notes = [{ text: 'Debt repaid: mismatch in FY2016.', fiscal_years: [2016], kind: 'line_item' as const }]
+    const data = panelData({ periods: years(11), gap: gap_notes[0]!.text, gap_notes })
+    draw({ level: 'trend', data })
+    expect(screen.queryByText(/Debt repaid/)).toBeNull()
 
-    expect(screen.getByText('Debt repaid: mismatch in FY2020')).toBeInTheDocument()
+    act(() => chooseRange(chartViewKey(data), 'all'))
+
+    expect(screen.getByText('Debt repaid: mismatch in FY2016.')).toBeInTheDocument()
+    forgetChartViews()
   })
 
   it('holds the level slider and says when a level was not saved', () => {

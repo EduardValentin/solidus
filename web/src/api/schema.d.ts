@@ -385,7 +385,7 @@ export interface paths {
         /**
          * Shows a company's status, and queues a refresh when its data is more than seven days old.
          * @description Shows a company's status, and queues a refresh when its data is more than seven days old.
-         *     Returns the company's list entry, with its attention sentences and revenue, then its gaps and the sentences that sum them up, what waits for the owner, a sentence for each move of its fiscal year end, and why no projection can be proposed yet.
+         *     Returns the company's list entry, with its attention sentences and revenue, then its gaps, grouped under the sentences that sum them up, what waits for the owner, a sentence for each move of its fiscal year end, and why no projection can be proposed yet.
          */
         get: operations["open_company_api_companies__ticker__get"];
         put?: never;
@@ -1929,21 +1929,36 @@ export interface components {
             /** After */
             after: string;
         };
+        /** GapEntry */
+        GapEntry: {
+            /** Label */
+            label: string;
+            /** Fiscal Years */
+            fiscal_years: number[];
+        };
+        /** GapGroup */
+        GapGroup: {
+            /** Sentence */
+            sentence: string;
+            /** Entries */
+            entries: components["schemas"]["GapEntry"][];
+        };
         /** GapNote */
         GapNote: {
             /** Text */
             text: string;
             /** Fiscal Years */
             fiscal_years: number[];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "line_item" | "year_end";
         };
         /** Gaps */
         Gaps: {
-            /** Line Items */
-            line_items: components["schemas"]["LineItemGap"][];
-            /** Breakdowns */
-            breakdowns: string[];
-            /** Sentences */
-            sentences?: string[];
+            /** Groups */
+            groups: components["schemas"]["GapGroup"][];
         };
         /** Grid */
         Grid: {
@@ -2229,17 +2244,6 @@ export interface components {
             glance: components["schemas"]["Size"];
             trend: components["schemas"]["Size"];
             all_data: components["schemas"]["Size"];
-        };
-        /** LineItemGap */
-        LineItemGap: {
-            /** Line Item */
-            line_item: string;
-            /** Label */
-            label: string;
-            /** Problem */
-            problem: string;
-            /** Fiscal Years */
-            fiscal_years: number[];
         };
         /** ListedCase */
         ListedCase: {

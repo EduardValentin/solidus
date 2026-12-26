@@ -129,7 +129,7 @@ async function answerFromTheMocks(page: Page, origin: string, { more = [], statu
   const mocks: Record<string, () => unknown> = {
     'GET /api/companies': () => [NIKE],
     'GET /api/projections': () => NO_PROJECTIONS,
-    'GET /api/companies/NKE': () => ({ ...NIKE, gaps: { line_items: [], breakdowns: [] }, waiting: [], year_end_changes: [] }),
+    'GET /api/companies/NKE': () => ({ ...NIKE, gaps: { groups: [] }, waiting: [], year_end_changes: [] }),
     'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/NKE/research': () => NO_RESEARCH,
     'GET /api/companies/NKE/quarter-update': () => NO_UPDATE,

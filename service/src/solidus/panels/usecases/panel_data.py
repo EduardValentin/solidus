@@ -106,7 +106,8 @@ def panel_data(stored: StoredPanel, *, company: str, reader: StoreReader, source
     crossed = []
     if answer["table"] is None:
         ends = [date.fromisoformat(period["period_end"]) for period in answer["periods"] if period["period_end"]]
-        crossed = [{"text": change.short_sentence, "fiscal_years": [change.year_before, change.year_after]}
+        crossed = [{"text": change.short_sentence, "fiscal_years": [change.year_before, change.year_after],
+                    "kind": "year_end"}
                    for change in reader.year_end_changes(company)
                    if any(change.lies_between(*each) for each in pairwise(ends))]
     line = " ".join(filter(None, [gap_line(answer["gap_notes"]), *(note["text"] for note in crossed)]))

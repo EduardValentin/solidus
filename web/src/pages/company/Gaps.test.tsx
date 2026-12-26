@@ -7,12 +7,13 @@ import { renderWithClient, serve } from '../../testing.tsx'
 import { Gaps } from './Gaps.tsx'
 import { calm } from './testing.tsx'
 
-const cfo = {
-  line_item: 'cfo',
-  label: 'Cash flow from operations',
-  problem: 'no source found',
-  fiscal_years: [2017, 2018, 2019, 2026],
-}
+const entry = (label: string, ...fiscal_years: number[]) => ({ label, fiscal_years })
+const group = (sentence: string, ...entries: ReturnType<typeof entry>[]) => ({ sentence, entries })
+
+const listed = (heading: string) =>
+  within(screen.getByRole('list', { name: heading, hidden: true }))
+    .getAllByRole('listitem', { hidden: true })
+    .map((item) => item.textContent)
 
 function show(gaps: CompanyStatus['gaps']) {
   serve((_, url) => (url.includes('/run-kinds') ? { kinds: [], budget_limit_usd: 50 } : { runs: [], more: 0 }))
@@ -20,18 +21,28 @@ function show(gaps: CompanyStatus['gaps']) {
 }
 
 describe('Gaps', () => {
-  it('counts the gaps and lists them in a dialog, where they are closed', async () => {
-    show({ line_items: [cfo], breakdowns: ['regions', 'channels'] })
-    const count = screen.getByRole('button', { name: '3 data gaps' })
+  it('lists the groups as the service gives them, and counts their entries', async () => {
+    const sentences = [
+      '2 line items have no source',
+      '1 line item differs from the filed statement',
+      '2 revenue breakdowns are missing',
+    ]
+    show({
+      groups: [
+        group(sentences[0]!, entry('Cash flow from operations', 2017, 2018, 2019, 2026), entry('Debt repaid', 2021)),
+        group(sentences[1]!, entry('Debt repaid', 2020)),
+        group(sentences[2]!, entry('No revenue breakdown by region'), entry('No revenue breakdown by sales channel')),
+      ],
+    })
+    const count = screen.getByRole('button', { name: '5 data gaps' })
 
     await userEvent.click(count)
 
-    const dialog = screen.getByRole('dialog', { name: '3 data gaps' })
-    expect(within(dialog).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Cash flow from operations: no source found (FY2017 – FY2019, FY2026)',
-      'No revenue breakdown by region',
-      'No revenue breakdown by sales channel',
-    ])
+    const dialog = screen.getByRole('dialog', { name: '5 data gaps' })
+    expect(within(dialog).getAllByRole('heading', { level: 3 }).map((each) => each.textContent)).toEqual(sentences)
+    expect(listed(sentences[0]!)).toEqual(['Cash flow from operations (FY2017 – FY2019, FY2026)', 'Debt repaid (FY2021)'])
+    expect(listed(sentences[1]!)).toEqual(['Debt repaid (FY2020)'])
+    expect(listed(sentences[2]!)).toEqual(['No revenue breakdown by region', 'No revenue breakdown by sales channel'])
     expect(await within(dialog).findByRole('button', { name: 'Close gaps' })).toBeInTheDocument()
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
@@ -39,8 +50,22 @@ describe('Gaps', () => {
     expect(count).toHaveFocus()
   })
 
+  it('folds a long list under its sentence', async () => {
+    const entries = Array.from({ length: 6 }, (_, place) => entry(`Item ${place}`, 2026))
+    show({ groups: [group('6 line items have no source', ...entries)] })
+
+    await userEvent.click(screen.getByRole('button', { name: '6 data gaps' }))
+
+    const fold = screen.getByText('Show all 6')
+    expect(screen.getByRole('heading', { level: 3, name: '6 line items have no source' })).toBeVisible()
+    expect(screen.getByText('Item 0 (FY2026)')).not.toBeVisible()
+    expect(fold).toHaveAccessibleDescription('6 line items have no source')
+    await userEvent.click(fold)
+    expect(screen.getByText('Item 0 (FY2026)')).toBeVisible()
+  })
+
   it('stays open when closing them is not confirmed', async () => {
-    show({ line_items: [], breakdowns: ['regions'] })
+    show({ groups: [group('1 revenue breakdown is missing', entry('No revenue breakdown by region'))] })
     await userEvent.click(screen.getByRole('button', { name: '1 data gap' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Close gaps' }))
 
@@ -51,7 +76,7 @@ describe('Gaps', () => {
     expect(screen.getByRole('dialog', { name: '1 data gap' })).toHaveAttribute('open')
   })
 
-  it.each([null, { line_items: [], breakdowns: [] }])('is absent without gaps, %j', (gaps) => {
+  it.each([null, { groups: [] }])('is absent without gaps, %j', (gaps) => {
     expect(show(gaps).container).toBeEmptyDOMElement()
   })
 })

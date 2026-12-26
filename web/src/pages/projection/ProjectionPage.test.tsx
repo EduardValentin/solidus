@@ -17,9 +17,11 @@ const openPage = () =>
   )
 
 const NO_RUNS = { runs: [], more: 0 }
+const COMPANY = { ticker: 'NKE', jobs: [], proposal_refusal: null }
 
 const answerWith = (changes: Parameters<typeof projection>[0] = {}, stored = noVerdict()) =>
   serve((_, url) => {
+    if (url.endsWith('/companies/NKE')) return COMPANY
     if (url.startsWith('/api/runs')) return NO_RUNS
     if (url.endsWith('/verdict')) return stored
     return url.endsWith('/tracking') ? tracking([tracked('growth')]) : projection(changes)
@@ -27,9 +29,10 @@ const answerWith = (changes: Parameters<typeof projection>[0] = {}, stored = noV
 
 describe('ProjectionPage', () => {
   it('a company without a projection shows No projection yet', async () => {
-    const fetched = serve((_, url) =>
-      url.startsWith('/api/runs') ? NO_RUNS : Response.json({ error: 'NKE has no projection' }, { status: 404 }),
-    )
+    const fetched = serve((_, url) => {
+      if (url.endsWith('/companies/NKE')) return COMPANY
+      return url.startsWith('/api/runs') ? NO_RUNS : Response.json({ error: 'NKE has no projection' }, { status: 404 })
+    })
     openPage()
 
     expect(await screen.findByText('No projection yet.')).toBeVisible()
@@ -37,7 +40,7 @@ describe('ProjectionPage', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Propose a projection' })).toBeVisible()
     expect(screen.queryByRole('link', { name: 'Settle it by asking' })).toBeNull()
-    expect(fetched).toHaveBeenCalledTimes(2)
+    expect(fetched).toHaveBeenCalledTimes(3)
   })
 
   it('a projection is settled by asking and can be proposed again', async () => {
@@ -58,6 +61,7 @@ describe('ProjectionPage', () => {
     const proposing = () =>
       run({ kind: 'propose_projection', status: ended ? 'completed' : 'running' })
     serve((_, url) => {
+      if (url.endsWith('/companies/NKE')) return COMPANY
       if (url.includes('active=true')) return { runs: ended ? [] : [proposing()], more: 0 }
       if (url.startsWith('/api/runs')) return proposing()
       if (url.endsWith('/tracking')) return tracking([])
@@ -94,13 +98,14 @@ describe('ProjectionPage', () => {
     openPage()
 
     expect(await screen.findByText('Investable')).toBeVisible()
-    expect(await screen.findByRole('button', { name: 'Get the verdict' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Get the verdict' })).toHaveAttribute('aria-disabled', 'false')
     const order = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
     expect(order.slice(0, 3)).toEqual(['Annual return', 'Verdict', 'Reasoning'])
   })
 
   it('says why the verdict could not be read, and shows the rest', async () => {
     serve((_, url) => {
+      if (url.endsWith('/companies/NKE')) return COMPANY
       if (url.startsWith('/api/runs')) return NO_RUNS
       if (url.endsWith('/verdict')) return Response.json({ error: 'the verdict is locked' }, { status: 503 })
       return url.endsWith('/tracking') ? tracking([]) : projection()
@@ -134,6 +139,7 @@ describe('ProjectionPage', () => {
   it('says why the projection could not be read and tries again', async () => {
     let failing = true
     serve((_, url) => {
+      if (url.endsWith('/companies/NKE')) return COMPANY
       if (url.startsWith('/api/runs')) return NO_RUNS
       if (failing) return new Response('{"error":"the database is down"}', { status: 503 })
       if (url.endsWith('/verdict')) return noVerdict()

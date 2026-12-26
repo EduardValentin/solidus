@@ -9,7 +9,7 @@ import { renderWithClient, serve } from '../../testing.tsx'
 import { CloseGapsAction } from './CloseGapsAction.tsx'
 import { calm } from './testing.tsx'
 
-const gapped: CompanyStatus = { ...calm, gaps: { line_items: [], breakdowns: ['regions'] } }
+const gapped: CompanyStatus = { ...calm, gaps: { groups: [{ sentence: '1 revenue breakdown is missing', entries: [{ label: 'No revenue breakdown by region', fiscal_years: [] }] }] } }
 const completed = run({
   status: 'completed',
   status_label: 'completed',

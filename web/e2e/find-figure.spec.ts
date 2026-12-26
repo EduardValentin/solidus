@@ -81,7 +81,8 @@ const data = (id: number, names: string[]): Schemas['PanelDataAnswer'] => ({
     preview_rows: [0, 1, 2].filter((place) => place < names.length),
     notes: [],
   },
-  gap: id === 4 ? 'Total debt: not found in FY2019' : null,
+  gap: null,
+  gap_notes: id === 4 ? [{ text: 'Total debt: not found in FY2026', fiscal_years: [2026], kind: 'line_item' }] : [],
   unavailable: null,
 })
 
@@ -93,7 +94,7 @@ const open = (page: Page, origin: string) =>
       ...LOADED,
       jobs: [],
       warning: null,
-      gaps: { line_items: [], breakdowns: [] },
+      gaps: { groups: [] },
       waiting: [], year_end_changes: [],
     }),
     'GET /api/runs': () => ({ runs: [], more: 0 }),
@@ -180,7 +181,7 @@ for (const { width, height } of [
     await again.getByRole('button', { name: /Balance sheet/ }).press('Enter')
     await expectClearOfTheBar(page, /Total debt/)
     await expect(page.locator('tr[data-found]')).toHaveCount(1)
-    await expect(page.getByText('Total debt: not found in FY2019')).toBeVisible()
+    await expect(page.getByText('Total debt: not found in FY2026')).toBeVisible()
     expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0)
 
     expect(elsewhere, 'requests to another origin').toEqual([])

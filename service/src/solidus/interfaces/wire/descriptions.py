@@ -293,7 +293,7 @@ REQUEST_REFRESH = (
     "Follow the job with the job operation. A company that is not known is refused as not found.")
 OPEN_COMPANY = (
     "Shows a company's status, and queues a refresh when its data is more than seven days old.\n"
-    "Returns the company's list entry, with its attention sentences and revenue, then its gaps and the sentences "
+    "Returns the company's list entry, with its attention sentences and revenue, then its gaps, grouped under the sentences "
     "that sum them up, what waits for the owner, a sentence for each move of its fiscal year end, and why no "
     "projection can be proposed yet.")
 SET_FAVOURITE = (

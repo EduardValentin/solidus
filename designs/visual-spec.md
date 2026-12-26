@@ -107,7 +107,7 @@ Keep the native select. Reserve 40 on the right and centre the chevron verticall
 
 ## Company page
 
-Keep company name, ticker, the data-gap count, Arrange and the period choice in the same header on every tab. Keep Research and Questions on their own pages. Show the count in amber. Open a dialog listing affected figures and periods on request. Put Close gaps there with the result and date of any previous attempt. Offer it only when gaps remain and no closing run is active. Confirm the estimated dollar budget before Start, using the existing run dialog. Show progress when a run starts. Put the specific warning next to the affected figure as well. A long list of gaps never pushes the figures down.
+Keep company name, ticker, the data-gap count, Arrange and the period choice in the same header on every tab. Keep Research and Questions on their own pages. Show the count in amber. Open a dialog listing affected figures and periods on request. List each line item or breakdown with its years under the sentence that says what is wrong with it, and count the entries. Show a group of up to five in full; fold a longer one behind Show all with its count. Put Close gaps there with the result and date of any previous attempt. Offer it only when gaps remain and no closing run is active. Confirm the estimated dollar budget before Start, using the existing run dialog. Show progress when a run starts. Put the specific warning next to the affected figure as well. A long list of gaps never pushes the figures down.
 
 ### One subject per tab
 

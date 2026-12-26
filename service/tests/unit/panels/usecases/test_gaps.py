@@ -89,5 +89,6 @@ def test_a_note_names_the_years_it_concerns_and_one_about_years_not_answered_is_
     latest = data_of(storage, shown, gaps=[old], limit=2)
 
     assert every["gap_notes"] == [
-        {"text": "Operating income: differs from the filed statement in FY2020.", "fiscal_years": [2020]}]
+        {"text": "Operating income: differs from the filed statement in FY2020.", "fiscal_years": [2020],
+         "kind": "line_item"}]
     assert (latest["gap"], latest["gap_notes"]) == (None, [])

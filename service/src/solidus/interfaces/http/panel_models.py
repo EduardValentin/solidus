@@ -194,6 +194,7 @@ class Member(BaseModel):
 class GapNote(BaseModel):
     text: str
     fiscal_years: list[int]
+    kind: Literal["line_item", "year_end"]
 
 
 class PanelDataAnswer(BaseModel):

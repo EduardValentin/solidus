@@ -10,9 +10,15 @@ import { ProposeAction } from './ProposeAction.tsx'
 const KINDS = { kinds: [{ kind: 'propose_projection', default_budget_usd: 5 }], budget_limit_usd: 50 }
 const proposing = (changes: Partial<Run> = {}) => run({ id: 9, kind: 'propose_projection', ...changes })
 
-function show({ offer = 'first' as 'first' | 'again', active = [] as Run[], start = (): unknown => proposing() } = {}) {
+function show({
+  offer = 'first' as 'first' | 'again',
+  active = [] as Run[],
+  start = (): unknown => proposing(),
+  proposal_refusal = null as string | null,
+} = {}) {
   const fetched = serve((method, url) => {
     if (method === 'POST') return start()
+    if (url.endsWith('/companies/NKE')) return { ticker: 'NKE', jobs: [], proposal_refusal }
     if (url.includes('/run-kinds')) return KINDS
     if (url.includes('active=true')) return { runs: active, more: 0 }
     return proposing()
@@ -60,6 +66,19 @@ describe('ProposeAction', () => {
 
     expect(await screen.findByText(reason)).toBeVisible()
     expect(screen.getByRole('dialog')).toBeVisible()
+  })
+
+  it('cannot be pressed while the service would refuse, and says why', async () => {
+    const reason = 'NKE is not researched; run research first'
+    show({ proposal_refusal: reason })
+
+    const button = await screen.findByRole('button', { name: 'Propose a projection' })
+    await vi.waitFor(() => expect(button).toHaveAccessibleDescription(reason))
+    await userEvent.click(button)
+
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByText(reason)).toBeVisible()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('reads Propose again when a projection exists', async () => {

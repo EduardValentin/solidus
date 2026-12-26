@@ -31,7 +31,8 @@ def list_entry(ports: CompanyPorts, known: KnownCompany) -> dict:
 
 def company_status(ports: CompanyPorts, known: KnownCompany) -> dict:
     signs, figures = _signs(ports, known), _figures(ports, known)
-    return {**_entry(ports, known, signs, figures), "gaps": figures.gaps, "waiting": list(signs.waiting),
+    gaps = None if figures.gaps is None else {"groups": figures.gaps["groups"]}
+    return {**_entry(ports, known, signs, figures), "gaps": gaps, "waiting": list(signs.waiting),
             "year_end_changes": figures.year_end_changes,
             "proposal_refusal": proposal_refusal(known.company.ticker, signs.depth)}
 
@@ -83,7 +84,8 @@ def _entry(ports: CompanyPorts, known: KnownCompany, signs: CompanySigns, figure
 def _attention(ports: CompanyPorts, known: KnownCompany, signs: CompanySigns, figures: _Figures,
                has_waiting_job: bool) -> list[str]:
     # A missing breakdown alone asks nothing of the owner; beside a line item gap it is counted as the page lists it
-    sentences = [*figures.gaps["sentences"]] if figures.gaps is not None and figures.gaps["line_items"] else []
+    sentences = ([group["sentence"] for group in figures.gaps["groups"]]
+                 if figures.gaps is not None and figures.gaps["line_items"] else [])
     if known.loaded_at is None and not has_waiting_job:
         sentences.append(NOT_LOADED_SENTENCE)
     if is_stale(known, ports.now()):

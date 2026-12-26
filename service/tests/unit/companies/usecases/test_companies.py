@@ -318,13 +318,18 @@ class TestStatus:
 
         gaps = world.service.open_company(ticker="MINI")["gaps"]
 
-        assert gaps["line_items"] == [
-            {"line_item": "revenue", "label": "Revenue", "problem": "no source found", "fiscal_years": [2024, 2025]},
-            {"line_item": "cost_of_revenue", "label": "Cost of revenue", "problem": "differs from the filed statement", "fiscal_years": [2025]},
-            {"line_item": "operating_income", "label": "Operating income", "problem": "differs from the filed statement; no source found",
-             "fiscal_years": [2024, 2025]},
-        ]
-        assert gaps["breakdowns"] == ["segments", "regions", "channels"]
+        def entry(label, *fiscal_years):
+            return {"label": label, "fiscal_years": list(fiscal_years)}
+
+        assert gaps == {"groups": [
+            {"sentence": "2 line items have no source",
+             "entries": [entry("Revenue", 2024, 2025), entry("Operating income", 2025)]},
+            {"sentence": "2 line items differ from the filed statement",
+             "entries": [entry("Cost of revenue", 2025), entry("Operating income", 2024)]},
+            {"sentence": "3 revenue breakdowns are missing",
+             "entries": [entry("No revenue breakdown by segment"), entry("No revenue breakdown by region"),
+                         entry("No revenue breakdown by sales channel")]},
+        ]}
 
     def test_a_sign_source_deepens_the_status_and_says_what_waits(self, world):
         world.store_loaded(MINI)
@@ -394,9 +399,9 @@ class TestAttention:
 
         status = world.service.open_company(ticker="MINI")
 
-        assert status["gaps"]["sentences"] == [
-            "2 line items differ from the filed statement", "4 revenue breakdowns are missing"]
-        assert status["attention"] == status["gaps"]["sentences"]
+        sentences = [group["sentence"] for group in status["gaps"]["groups"]]
+        assert sentences == ["2 line items differ from the filed statement", "4 revenue breakdowns are missing"]
+        assert status["attention"] == sentences
 
     def test_line_item_gaps_stale_data_and_a_company_never_loaded_need_attention(self, world):
         world.store_loaded(MINI, days_old=8)
@@ -435,7 +440,7 @@ class TestAttention:
 
         status = world.service.open_company(ticker="MINI")
 
-        assert status["gaps"]["breakdowns"] != []
+        assert status["gaps"]["groups"] != []
         assert status["attention"] == []
 
     def test_what_a_sign_source_says_waits_needs_attention(self, world):

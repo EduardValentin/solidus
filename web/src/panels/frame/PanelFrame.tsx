@@ -4,8 +4,10 @@ import type { Level, Panel, PanelData } from '../../api/panels.ts'
 import { ExplainControl, type ExplainTarget } from '../../features/explanations/ExplainControl.tsx'
 import { descriptionOf, shownPeriodType } from '../../features/explanations/shownPeriodType.ts'
 import { rangeWords } from '../chart/chartRange.ts'
+import { chartViewKey, useChartView } from '../chart/chartViews.ts'
 import { Button } from '../../ui/Button.tsx'
 import { DetailSlider } from './DetailSlider.tsx'
+import { gapWords } from './gapNotes.ts'
 import { periodsAt } from './levels.ts'
 import { drawsPlot, PanelBody, type BodyProps } from './PanelBody.tsx'
 import { hasPlot } from '../registry.ts'
@@ -37,6 +39,8 @@ export function PanelFrame(props: Props) {
   const drag = useLevelDrag(level, choose)
   const pinned = level === 'all_data' ? 'sticky bottom-0 pb-[max(var(--space-6),env(safe-area-inset-bottom))]' : ''
 
+  const { range } = useChartView(data ? chartViewKey(data) : '')
+  const gap = data && gapWords(data, panel.type, level, range)
   const [isLarger, setIsLarger] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
 
@@ -87,10 +91,10 @@ export function PanelFrame(props: Props) {
       <div className="flex flex-1 flex-col" {...drag}>
         <PanelBody {...body} larger={isLarger ? { onClose: closeLarger } : undefined} />
       </div>
-      {data?.gap && (
+      {gap && (
         <p className="mt-12 text-size-caption text-watch">
           <span aria-hidden="true">△ </span>
-          {data.gap}
+          {gap}
         </p>
       )}
       <div

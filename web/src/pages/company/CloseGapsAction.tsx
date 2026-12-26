@@ -13,7 +13,7 @@ type Props = { company: CompanyStatus; onStarted: (run: Run) => void }
 /** Offers to close a company's gaps, and says when that was last tried; nothing without gaps. */
 export function CloseGapsAction({ company, onStarted }: Props) {
   const { gaps } = company
-  if (!gaps || gaps.line_items.length + gaps.breakdowns.length === 0) return null
+  if (!gaps || gaps.groups.length === 0) return null
   return <CloseGaps ticker={company.ticker} onStarted={onStarted} />
 }
 
