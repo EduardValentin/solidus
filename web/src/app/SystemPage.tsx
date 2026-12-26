@@ -37,6 +37,12 @@ import { Status, statuses, type StatusName } from '../ui/Status.tsx'
 import { NavTabs, Tabs } from '../ui/Tabs.tsx'
 import { Notice } from '../ui/Notice.tsx'
 import { useToast } from '../ui/Toast.tsx'
+import { Comparison } from '../ui/Comparison.tsx'
+import { ConfirmDialog } from '../ui/ConfirmDialog.tsx'
+import { ContentsList } from '../ui/ContentsList.tsx'
+import { PinnedControls } from '../ui/PinnedControls.tsx'
+import { Cite, Prose } from '../ui/Prose.tsx'
+import { SortableList, SortableRow } from '../ui/SortableRow.tsx'
 
 const subjects = [
   { label: 'Overview', icon: LayoutGrid, to: '?view=company' },
@@ -228,6 +234,7 @@ function Navigation() {
             { value: 'judgments', label: 'Judgments', to: '?view=reading' },
           ]}
           value="reports"
+          end={<Button variant="plain">Contents</Button>}
         />
         <Tabs
           label="Navigation"
@@ -508,6 +515,91 @@ function Rows() {
   )
 }
 
+function LongForms() {
+  const [confirming, setConfirming] = useState(false)
+  const [shown, setShown] = useState('Base')
+  const names = ['Revenue', 'Net margin']
+  return (
+    <div className={split}>
+      <Panel title="Arranging" actions={<Button onClick={() => setConfirming(true)}>Confirm</Button>}>
+        <div className={stack}>
+          <SortableList aria-label="Panels">
+            {names.map((name, index) => (
+              <SortableRow
+                key={name}
+                title={name}
+                index={index}
+                count={names.length}
+                selected={index === 0}
+                offset={null}
+                destination={false}
+                handleProps={{}}
+                onPick={() => {}}
+                onOpen={() => {}}
+                onMove={() => {}}
+              />
+            ))}
+          </SortableList>
+          <RecordList aria-label="Saved records">
+            <ListRow title="Standard" detail="Default · 30 panels" />
+            <ListRow title="Dividend companies" detail="8 panels" />
+          </RecordList>
+        </div>
+        <ConfirmDialog
+          open={confirming}
+          title="Delete template"
+          action="Delete"
+          destructive
+          onConfirm={() => setConfirming(false)}
+          onClose={() => setConfirming(false)}
+        >
+          Two companies follow it.
+        </ConfirmDialog>
+      </Panel>
+      <Panel title="Long reading">
+        <div className={stack}>
+          <ContentsList
+            label="Contents"
+            current="verdict"
+            items={[
+              { key: 'verdict', label: 'Verdict', to: '?view=reading' },
+              { key: 'risks', label: 'Risks', to: '?view=reading' },
+            ]}
+          />
+          <Prose>
+            <p>
+              Sales rose while margins held. <Cite>[Annual report]</Cite>
+            </p>
+          </Prose>
+        </div>
+      </Panel>
+      <Panel title="Side by side">
+        <PinnedControls
+          controls={
+            <SegmentedControl label="Shown case" options={options(['Bull', 'Base', 'Bear'])} value={shown} onChange={setShown} />
+          }
+        >
+          <Comparison
+            caption="Example cases"
+            columns={[
+              { key: 'bull', label: 'Bull', tone: 'gain' },
+              { key: 'base', label: 'Base' },
+              { key: 'bear', label: 'Bear', tone: 'loss' },
+            ]}
+            rows={[
+              { label: 'Annual return', values: ['+12.0%', '+8.4%', '−2.0%'] },
+              { label: 'EPS', values: ['$2.60', '$2.40', '$1.90'] },
+            ]}
+          />
+        </PinnedControls>
+      </Panel>
+      <State framed kind="empty" action={<Button variant="primary">Propose a projection</Button>}>
+        No projection yet.
+      </State>
+    </div>
+  )
+}
+
 function States() {
   return (
     <div className={split}>
@@ -534,6 +626,9 @@ function States() {
         </Disclosure>
         <Disclosure title="Failure">
           <State kind="failure">Could not load</State>
+        </Disclosure>
+        <Disclosure title="No match">
+          <State kind="unmatched">No matching questions</State>
         </Disclosure>
         <Disclosure title="Unavailable">
           <State kind="unavailable">No figures</State>
@@ -639,6 +734,7 @@ export default function SystemPage() {
         </div>
         <Charts />
         <Rows />
+        <LongForms />
         <States />
       </div>
       <Dialog open={gaps} title="Free cash flow" onClose={() => setGaps(false)}>

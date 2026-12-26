@@ -65,7 +65,7 @@ function Results({ filters, shown }: { filters: ProjectionFilters; shown: CaseNa
       ) : (
         data &&
         !isPlaceholderData && (
-          <State kind="empty">{filtered ? 'No projection matches these filters.' : 'No projection yet.'}</State>
+          <State kind={filtered ? 'unmatched' : 'empty'}>{filtered ? 'No projection matches these filters.' : 'No projection yet.'}</State>
         )
       )}
       {error ? (

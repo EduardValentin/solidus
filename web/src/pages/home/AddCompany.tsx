@@ -1,3 +1,4 @@
+import { cx } from 'class-variance-authority'
 import { Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 
@@ -36,8 +37,9 @@ function Search({ input, loads }: { input: React.RefObject<HTMLInputElement | nu
   )
   const rows = [...matches, ...elsewhere.map((load) => load.match)]
 
+  // The room for results opens with the first search and stays, so that the field does not move between searches.
   return (
-    <div className="grid min-h-80 content-start gap-2">
+    <div className={cx('grid content-start gap-2', query && 'min-h-80')}>
       <Field
         ref={input}
         type="search"
@@ -49,7 +51,7 @@ function Search({ input, loads }: { input: React.RefObject<HTMLInputElement | nu
       />
       {search.isLoading && <State kind="loading">Searching</State>}
       {search.isError && <Notice tone="concern">The search failed: {search.error.message}</Notice>}
-      {search.data?.length === 0 && <State kind="empty">No company at the SEC matches “{query}”.</State>}
+      {search.data?.length === 0 && <State kind="unmatched">No company at the SEC matches “{query}”.</State>}
       {rows.length > 0 && (
         <RecordList frame="plain">
           {rows.map((match) => (

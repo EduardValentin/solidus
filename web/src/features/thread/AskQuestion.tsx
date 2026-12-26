@@ -36,7 +36,6 @@ export function AskQuestion({ ticker, onSent }: { ticker: string; onSent: (quest
         label={`Ask a new question about ${name}`}
         rows={2}
         required
-        placeholder="Ask a factual question"
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
       />

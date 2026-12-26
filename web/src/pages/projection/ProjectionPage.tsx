@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, ChartNoAxesCombined } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router'
 
@@ -20,10 +20,10 @@ import { TrackingStatus } from '../../features/projection/TrackingStatus.tsx'
 import { VerdictAction } from '../../features/projection/VerdictAction.tsx'
 import { VerdictSummary } from '../../features/projection/VerdictSummary.tsx'
 import { Button, ButtonLink } from '../../ui/Button.tsx'
-import { EmptyPanel } from '../../ui/EmptyPanel.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Panel } from '../../ui/Panel.tsx'
-import { Skeleton } from '../../ui/State.tsx'
+import { PinnedControls } from '../../ui/PinnedControls.tsx'
+import { Skeleton, State } from '../../ui/State.tsx'
 import { CompanyFrame } from '../company/CompanyFrame.tsx'
 
 export function ProjectionPage() {
@@ -45,26 +45,34 @@ function CompanyProjection({ ticker }: { ticker: string }) {
         </ButtonLink>
       }
     >
-      <div className="grid min-w-0 gap-4">
-        <EmptyPanel empty={missing} title="No projection yet.">
-          {data && (
-            <>
-              <ProjectionState state={data.state} settledAt={data.settled_at} />
-              <ButtonLink to={`/companies/${ticker}/questions`} variant="plain">
-                Settle it by asking
-              </ButtonLink>
-            </>
-          )}
-          <ProposeAction ticker={ticker} offer={data ? 'again' : missing ? 'first' : undefined} />
-        </EmptyPanel>
-        {data ? (
-          <Stored ticker={ticker} projection={data} />
-        ) : error && !missing ? (
-          <Failure what="The projection" error={error} retry={refetch} />
-        ) : (
-          !missing && <Skeleton label="Loading the projection" lines={6} />
+      <ProposeAction ticker={ticker} offer={data ? 'again' : missing ? 'first' : undefined}>
+        {(propose, progress) => (
+          <div className="grid min-w-0 gap-4">
+            {missing && (
+              <State framed kind="empty" icon={ChartNoAxesCombined} action={propose}>
+                No projection yet.
+              </State>
+            )}
+            {data && (
+              <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+                <ProjectionState state={data.state} settledAt={data.settled_at} />
+                <ButtonLink to={`/companies/${ticker}/questions`} variant="plain">
+                  Settle it by asking
+                </ButtonLink>
+                {propose}
+              </div>
+            )}
+            {progress}
+            {data ? (
+              <Stored ticker={ticker} projection={data} />
+            ) : error && !missing ? (
+              <Failure what="The projection" error={error} retry={refetch} />
+            ) : (
+              !missing && <Skeleton label="Loading the projection" lines={6} />
+            )}
+          </div>
         )}
-      </div>
+      </ProposeAction>
     </CompanyFrame>
   )
 }
@@ -78,14 +86,16 @@ function Stored({ ticker, projection }: { ticker: string; projection: Projection
       <CaseSummary projection={projection} />
       <CompanyVerdict ticker={ticker} state={projection.state} />
       <Reasoning projection={projection} />
-      <Panel title="Projection" inset="flush" actions={<CaseSwitch value={shown} onChange={setShown} />}>
-        <ProjectionTable projection={projection} case={shown} />
-      </Panel>
-      {tracking.data ? (
-        <TrackingStatus projection={projection} tracking={tracking.data} case={shown} />
-      ) : (
-        tracking.error && <Failure what="The tracking" error={tracking.error} retry={tracking.refetch} />
-      )}
+      <PinnedControls controls={<CaseSwitch value={shown} onChange={setShown} />}>
+        <Panel title="Projection" inset="flush">
+          <ProjectionTable projection={projection} case={shown} />
+        </Panel>
+        {tracking.data ? (
+          <TrackingStatus projection={projection} tracking={tracking.data} case={shown} />
+        ) : (
+          tracking.error && <Failure what="The tracking" error={tracking.error} retry={tracking.refetch} />
+        )}
+      </PinnedControls>
     </>
   )
 }

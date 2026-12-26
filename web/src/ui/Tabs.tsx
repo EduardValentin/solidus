@@ -9,7 +9,9 @@ import { Menu, type MenuItem } from './Menu.tsx'
 const tab =
   'inline-flex min-h-11 items-center border-b-2 border-transparent text-control font-medium text-secondary hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-ink data-active:border-accent data-active:text-ink'
 
-function ResponsiveList({ label, items, children }: { label: string; items: MenuItem[]; children: ReactNode }) {
+type ListProps = { label: string; items: MenuItem[]; children: ReactNode; end?: ReactNode }
+
+function ResponsiveList({ label, items, children, end }: ListProps) {
   const box = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const [collapsed, setCollapsed] = useState(false)
@@ -23,19 +25,22 @@ function ResponsiveList({ label, items, children }: { label: string; items: Menu
     return () => observer.disconnect()
   }, [])
   return (
-    <div ref={box} className="relative min-w-0 border-b border-rule">
+    <div className="flex min-w-0 items-end gap-2 border-b border-rule">
+      <div ref={box} className="relative min-w-0 flex-1">
       <div className={collapsed ? 'invisible absolute inset-x-0 overflow-hidden' : undefined} inert={collapsed}>
         <div ref={list} className="flex w-max gap-4 medium:gap-6">
           {children}
         </div>
       </div>
-      {collapsed && (
-        <Menu
-          title={label}
-          items={items}
-          trigger={<Button trailing={ChevronDown}>{items.find((i) => i.selected)?.label ?? label}</Button>}
-        />
-      )}
+        {collapsed && (
+          <Menu
+            title={label}
+            items={items}
+            trigger={<Button trailing={ChevronDown}>{items.find((i) => i.selected)?.label ?? label}</Button>}
+          />
+        )}
+      </div>
+      {end}
     </div>
   )
 }
@@ -46,10 +51,15 @@ export function NavTabs<T extends string>({
   label,
   value,
   items,
-}: Options<T> & { items: (Options<T> & { to: To })[] }) {
+  end,
+}: Options<T> & {
+  items: (Options<T> & { to: To })[]
+  /** A control at the far end of the row, over the same rule. */
+  end?: ReactNode
+}) {
   return (
     <nav aria-label={label}>
-      <ResponsiveList label={label} items={items.map((item) => ({ ...item, selected: item.value === value }))}>
+      <ResponsiveList label={label} items={items.map((item) => ({ ...item, selected: item.value === value }))} end={end}>
         {items.map((item) => (
           <Link className={tab} key={item.value} to={item.to} aria-current={item.value === value ? 'page' : undefined}>
             {item.label}

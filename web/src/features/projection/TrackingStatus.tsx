@@ -51,7 +51,10 @@ function assumptionRows(node: Node, tracked: Tracked | undefined) {
   const inProgress =
     running &&
     row('running', [
-      `in progress, trailing twelve months through Q${running.fiscal_quarter} FY${running.fiscal_year}`,
+      <span key="period">
+        TTM to Q{running.fiscal_quarter} FY{running.fiscal_year}
+        <span className="block text-caption text-secondary">In progress</span>
+      </span>,
       formatFigure(running.assumed, unit),
       formatFigure(running.reported, unit),
       <Status key="status" status={running.status} />,

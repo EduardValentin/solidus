@@ -37,7 +37,7 @@ describe('TrackingStatus', () => {
     show(tracking([tracked('growth', { status, completed: { ...completed, status } })]))
 
     expect(cells(growth())).toEqual(['FY2027', '3.0%', '4.0%', word])
-    expect(within(growth()).getByText(word).querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    expect(within(growth()).getByText(word).closest('td')!.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('a year in progress is labelled', () => {
@@ -46,7 +46,7 @@ describe('TrackingStatus', () => {
     const [first, second] = rows()
     expect(cells(first)).toEqual(['FY2027', '3.0%', '4.0%', 'Ahead'])
     expect(cells(second)).toEqual([
-      'in progress, trailing twelve months through Q2 FY2028',
+      'TTM to Q2 FY2028In progress',
       '3.0%',
       '1.0%',
       'Behind',
@@ -56,7 +56,7 @@ describe('TrackingStatus', () => {
   it('shows a year in progress alone when no year has completed', () => {
     show(tracking([tracked('growth', { status: 'behind', in_progress: inProgress })]))
 
-    expect(cells(growth())[0]).toBe('in progress, trailing twelve months through Q2 FY2028')
+    expect(cells(growth())[0]).toBe('TTM to Q2 FY2028In progress')
     expect(screen.getAllByRole('rowheader', { name: /^Growth/ })).toHaveLength(1)
   })
 

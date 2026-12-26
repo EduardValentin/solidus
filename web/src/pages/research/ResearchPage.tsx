@@ -85,19 +85,15 @@ function Written({ ticker, items, judging, onStarted }: Props) {
 
   return (
     <>
-      <div className="flex items-end gap-2">
-        <div className="min-w-0 flex-1">
-          <NavTabs
-            label="Research views"
-            value={judging ? 'judgments' : 'reports'}
-            items={[
-              { label: 'Reports', value: 'reports', to: { search } },
-              { label: 'Judgments', value: 'judgments', to: { search, hash: '#judgments' } },
-            ]}
-          />
-        </div>
-        {!judging && !beside && <ContentsButton sections={sections} current={section} />}
-      </div>
+      <NavTabs
+        label="Research views"
+        value={judging ? 'judgments' : 'reports'}
+        items={[
+          { label: 'Reports', value: 'reports', to: { search } },
+          { label: 'Judgments', value: 'judgments', to: { search, hash: '#judgments' } },
+        ]}
+        end={!judging && !beside && <ContentsButton sections={sections} current={section} />}
+      />
       {judging ? (
         <JudgmentList ticker={ticker} items={items} onStarted={onStarted} />
       ) : (

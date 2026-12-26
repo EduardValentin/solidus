@@ -171,7 +171,7 @@ export function Arranging({ ticker, start, template, onUnsaved, actions }: Props
         ) : (
           <PanelList
             panels={rows}
-            selected={selected?.id ?? null}
+            selected={sheet && !editing ? null : selected?.id ?? null}
             onSelect={setPicked}
             onOpen={open}
             onMove={draft.move}

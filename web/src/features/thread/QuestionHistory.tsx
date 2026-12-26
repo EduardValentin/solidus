@@ -28,6 +28,8 @@ export function QuestionHistory({ ticker }: { ticker: string }) {
   const groups = [...new Map(pages.flatMap((page) => page.groups).map((group) => [group.question_id, group])).values()]
   const searched = pages[0]?.search ?? ''
   const disclosures = useDisclosures(searched)
+  // Before the first question there is no history to head or filter.
+  const hasHistory = groups.length > 0 || typed !== '' || searched !== ''
   // Kept here, so that a draft outlasts a filter that hides its group.
   const [drafts, setDrafts] = useState<Record<number, string>>({})
 
@@ -58,7 +60,7 @@ export function QuestionHistory({ ticker }: { ticker: string }) {
     <div className="grid min-w-0 gap-6">
       <AskQuestion ticker={ticker} onSent={(questionId) => showSent(questionId, questionId)} />
       <div className="grid min-w-0 gap-3">
-        <HistoryFilter value={filter} onChange={setFilter} />
+        {hasHistory && <HistoryFilter value={filter} onChange={setFilter} />}
         {history.isError && (
           <Notice tone="concern" action={<Button onClick={() => history.refetch()}>Try again</Button>}>
             The questions could not be read: {history.error.message}
@@ -66,7 +68,7 @@ export function QuestionHistory({ ticker }: { ticker: string }) {
         )}
         {history.isPending && <Skeleton label="Loading questions" lines={4} />}
         {history.data && groups.length === 0 && (
-          <State kind="empty">{searched ? 'No matching questions' : 'No question yet.'}</State>
+          <State kind={searched ? 'unmatched' : 'empty'}>{searched ? 'No matching questions' : 'No question yet.'}</State>
         )}
         {groups.length > 0 && (
           <RecordList aria-label="Questions">

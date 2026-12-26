@@ -35,18 +35,12 @@ export function LayoutTemplatesPage() {
     <Page
       layout="reading"
       title="Layout templates"
-      actions={
-        <>
-          <ButtonLink
-            variant="plain"
-            icon={ArrowLeft}
-            to={company ? `/companies/${encodeURIComponent(company)}/arrange` : '/'}
-          >
-            {company ? `Arrange ${company}` : 'Companies'}
-          </ButtonLink>
-          <CreateTemplate announce={setAnnounced} />
-        </>
+      back={
+        <ButtonLink variant="plain" icon={ArrowLeft} to={company ? `/companies/${encodeURIComponent(company)}/arrange` : '/'}>
+          {company ? `Arrange ${company}` : 'Companies'}
+        </ButtonLink>
       }
+      actions={<CreateTemplate announce={setAnnounced} />}
     >
       <Notice role="status">{announced}</Notice>
       {data && (
