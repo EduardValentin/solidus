@@ -22,6 +22,19 @@ async function openDialog() {
 }
 
 describe('SaveAsTemplateDialog', () => {
+  it('says every panel is saved when none is hidden', async () => {
+    openArrange((method, url) => {
+      if (method === 'POST') return { ...retail(), not_copied: [] }
+      return url.includes('/layout?') ? { ...layout(), hidden: [] } : undefined
+    })
+    const dialog = await openDialog()
+
+    await userEvent.type(dialog.getByRole('textbox', { name: 'Name' }), 'Retail{Enter}')
+
+    expect(await dialog.findByText('Retail was saved with every panel of the page.')).toBeVisible()
+    expect(dialog.queryByText(/hidden panel/)).toBeNull()
+  })
+
   it('lists the panels that were not copied', async () => {
     const { writes } = open()
     const dialog = await openDialog()
@@ -40,12 +53,23 @@ describe('SaveAsTemplateDialog', () => {
     expect(writes().at(-1)).toEqual(['PUT', '/companies/NKE/layout-template', { template_id: 2 }])
   })
 
+  it('says that the hidden panel is left out, before and after saving', async () => {
+    open(() => ({ ...retail(), not_copied: [] }))
+    const dialog = await openDialog()
+    expect(dialog.getByText('1 hidden panel is left out of the template. To include it, restore it and press Done first.')).toBeVisible()
+
+    await userEvent.type(dialog.getByRole('textbox', { name: 'Name' }), 'Retail{Enter}')
+
+    expect(await dialog.findByText('Retail was saved with every panel the page shows.')).toHaveFocus()
+    expect(dialog.getByText('1 hidden panel was left out.')).toBeVisible()
+  })
+
   it('keeps the template of the company when it is closed', async () => {
     const { writes } = open(() => ({ ...retail(), not_copied: [] }))
     const dialog = await openDialog()
 
     await userEvent.type(dialog.getByRole('textbox', { name: 'Name' }), 'Retail{Enter}')
-    await dialog.findByText('Retail was saved with every panel of the page.')
+    await dialog.findByText('Retail was saved with every panel the page shows.')
     await userEvent.click(dialog.getByRole('button', { name: 'Close' }))
 
     expect(writes()).toHaveLength(1)

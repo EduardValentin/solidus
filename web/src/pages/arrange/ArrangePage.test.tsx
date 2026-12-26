@@ -102,7 +102,7 @@ describe('ArrangePage', () => {
           reset: true,
           panels: [
             { panel_id: 2, title: 'Cash' },
-            { panel_id: 3, level: 'all_data' },
+            { panel_id: 3, level: 'all_data' }, { panel_id: 4, hidden: false },
           ],
         },
       ],

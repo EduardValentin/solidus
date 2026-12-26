@@ -89,7 +89,14 @@ export function LayoutTemplate({ ticker, layout, scope, unsaved, onScope, onChos
           Manage templates
         </Link>
       </div>
-      {saving && <SaveAsTemplateDialog ticker={ticker} unsaved={unsaved} onClose={closeSaving} />}
+      {saving && (
+        <SaveAsTemplateDialog
+          ticker={ticker}
+          unsaved={unsaved}
+          hiddenCount={layout.hidden.length}
+          onClose={closeSaving}
+        />
+      )}
     </section>
   )
 }
