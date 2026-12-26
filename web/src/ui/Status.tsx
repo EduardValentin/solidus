@@ -53,17 +53,38 @@ export const statuses = {
   no_data: ['No data', CircleDashed, 'neutral'],
   computed: ['Computed', Equal, 'neutral'],
   projected: ['Projected', ArrowUpRight, 'accent'],
+  notes: ['Notes', CircleDashed, 'neutral'],
+  warning: ['Warning', TriangleAlert, 'warn'],
 } as const satisfies Record<string, [string, LucideIcon, keyof typeof tones]>
 
 export type StatusName = keyof typeof statuses
 
-export function Status({ status, period }: { status: StatusName; period?: string }) {
+type Props = {
+  status: StatusName
+  period?: string
+  /** The service's own word, or a count, in place of the status's word. */
+  label?: string
+  /** Makes the status a button that shows what is behind it. */
+  onOpen?: () => void
+}
+
+export function Status({ status, period, label, onOpen }: Props) {
   const [word, Icon, tone] = statuses[status]
-  return (
-    <span data-ui="" className={cx('inline-flex items-center gap-1.5 text-caption font-medium', tones[tone])}>
+  const content = (
+    <>
       <Icon aria-hidden size={16} className={Icon === LoaderCircle ? 'animate-spin' : undefined} />
-      {word}
+      {label ?? word}
       {period && ' · ' + period}
+    </>
+  )
+  const style = cx('inline-flex items-center gap-1.5 text-caption font-medium', tones[tone])
+  return onOpen ? (
+    <button data-ui="" type="button" className={cx('hit rounded-control over:bg-hover', style)} onClick={onOpen}>
+      {content}
+    </button>
+  ) : (
+    <span data-ui="" className={style}>
+      {content}
     </span>
   )
 }
