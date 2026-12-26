@@ -15,7 +15,7 @@ export function Notice({ tone = 'info', className, children, action, role, ...re
   const [Icon, color] = tones[tone]
   return (
     <div
-      role={role ?? (tone === 'loss' ? 'alert' : tone === 'info' ? undegaind : 'status')}
+      role={role ?? (tone === 'loss' ? 'alert' : tone === 'info' ? undefined : 'status')}
       {...rest}
       className={cx(
         'flex flex-wrap items-center gap-3 rounded-control bg-raised p-3 text-control empty:hidden',
