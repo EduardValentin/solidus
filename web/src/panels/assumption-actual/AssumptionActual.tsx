@@ -2,7 +2,7 @@ import type { PanelData } from '../../api/panels.ts'
 import { ChartPanel } from '../chart/ChartPanel.tsx'
 import { ASSUMED_MARK, lineMark } from '../chart/marks.ts'
 import { useChart } from '../chart/useChart.ts'
-import { DataTable } from '../frame/DataTable.tsx'
+import { SeriesTable } from '../frame/SeriesTable.tsx'
 import type { PanelProps } from '../registry.ts'
 
 const isAssumed = (each: { role: string | null }) => each.role === 'assumed'
@@ -23,7 +23,7 @@ export function AssumptionActual(props: PanelProps) {
       chart={chart}
       beside={
         level === 'trend' && (
-          <DataTable
+          <SeriesTable
             title={`${data.title}, two latest years`}
             data={twoLatestYears(data)}
             rowMarkers={rowMarkers}

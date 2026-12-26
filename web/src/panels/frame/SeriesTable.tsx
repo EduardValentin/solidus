@@ -1,19 +1,19 @@
 import type { PanelData } from '../../api/panels.ts'
 import { shownPeriodType } from '../../features/explanations/shownPeriodType.ts'
-import { DataTable as Table } from '../../ui/DataTable.tsx'
+import { DataTable } from '../../ui/DataTable.tsx'
 import { unitWords, withMinusSign } from '../../ui/format.ts'
 import type { PanelProps } from '../registry.ts'
 import { figureRow } from './figureRow.tsx'
 
 type Props = Pick<PanelProps, 'rowMarkers' | 'rowActions'> & { title: string; data: PanelData }
 
-export function DataTable({ title, data, ...actions }: Props) {
+export function SeriesTable({ title, data, ...actions }: Props) {
   const series = data.series.filter((each) => each.missing === null)
   const units = new Set(series.map((each) => unitWords(each.unit)))
   const periodType = shownPeriodType(data)
   const shared = units.size === 1 ? [...units][0] : null
   return (
-    <Table
+    <DataTable
       caption={title}
       unit={shared || 'Figure'}
       columns={data.periods.toReversed().map(({ label, period_end }, index) => ({

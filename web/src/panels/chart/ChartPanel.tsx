@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { Button } from '../../ui/Button.tsx'
 import { ChartFrame } from '../../ui/ChartFrame.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
-import { DataTable } from '../frame/DataTable.tsx'
+import { SeriesTable } from '../frame/SeriesTable.tsx'
 import { MissingSeries } from '../frame/MissingSeries.tsx'
 import type { PanelProps } from '../registry.ts'
 import { Inspect } from './Inspect.tsx'
@@ -40,7 +40,7 @@ export function ChartPanel(props: Props) {
       <MissingSeries series={data.series} notes={allData ? [] : notDrawn(chart.shown)} />
       {allData &&
         (table ?? (
-          <DataTable
+          <SeriesTable
             title={data.title + ', exact values'}
             data={data}
             rowActions={rowActions}
@@ -72,7 +72,7 @@ function ChartView({ chart, data, stacked, enlarged, rowActions, rowMarkers }: P
       </ChartFrame>
       {inspecting && (
         <Dialog open wide title={caption} onClose={() => setInspecting(false)}>
-          <DataTable
+          <SeriesTable
             title={caption}
             data={{ ...data, ...chart.shown }}
             rowActions={rowActions}
