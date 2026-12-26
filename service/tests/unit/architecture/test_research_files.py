@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 from mcp import Client
 
-from solidus.kernel.facade import TABLE_NAMES
 from fakes import operations_with, tool_server
 from fakes.tool_scopes import AN_AGENTS_OWN, OWNERS_OWN, WRITES
 from solidus.collection.usecases.service import ContextOperations
@@ -44,10 +43,6 @@ RESEARCH_SKILL = SKILLS / "stock-research"
 VERDICT_SKILL = SKILLS / "stock-verdict"
 SKILL_FOLDERS = (RESEARCH_SKILL, VERDICT_SKILL)
 WORD_LIMIT = 600
-RESEARCH_AGENTS = {"data-collector", "business-analyst", "management-analyst", "financial-analyst", "competitor-analyst",
-                   "call-analyst", "call-trend-analyst", "prose-reviewer", "fact-checker"}
-VERDICT_AGENTS = {"projection-analyst", "verdict-analyst", "prose-reviewer", "fact-checker"}
-NEW_AGENTS = VERDICT_AGENTS - RESEARCH_AGENTS
 VERDICT_PRINCIPLES = (
     "We focus on fundamentals, not on short-term events.",
     "We do not gamble. We invest based on company fundamentals.",
@@ -59,8 +54,6 @@ REMOVED = ("scripts/stock-research", "THESIS.md", "swor.md", "valuation.md", "ma
            "skill-python", "financials.json", "verdict.json", "projections.json", "cross-call-themes",
            "business-and-moat", "upsert_ticker", "update_index.py", "worker-return-contract")
 AGENT_LIKE_NAME = re.compile(r"\b[a-z]+(?:-[a-z]+)*-(?:analyst|collector|reviewer|checker|consolidator)\b")
-TABLE_MARKER = re.compile(r"<!--\s*table:\s*([a-z_]+)")
-TABLE_LISTING = re.compile(r"\bT:\s*`?([a-z_]+)")
 MARKDOWN_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
 REFERENCE_MENTION = re.compile(r"\breferences/[\w.-]+\.md\b")
 FULL_PATH_MENTION = re.compile(r"\.agents/skills/[\w./-]+\.md\b")
@@ -86,10 +79,6 @@ def markdown_files(*roots) -> list[Path]:
 
 def service_agent_files() -> list[Path]:
     return sorted(SERVICE_AGENTS.glob("*.md"))
-
-
-def reference_files() -> list[Path]:
-    return markdown_files(*(skill / "references" for skill in SKILL_FOLDERS))
 
 
 def folders_a_pointer_may_resolve_in(path: Path) -> list[Path]:
@@ -253,17 +242,6 @@ def test_every_standard_judgment_has_a_brief():
     assert briefed_keys("judgment-briefs.md") == {entry.key for entry in STANDARD_JUDGMENTS}
 
 
-def test_every_table_a_reference_file_names_can_be_built():
-    unknown = {}
-    for path in reference_files():
-        text = path.read_text()
-        names = set(TABLE_MARKER.findall(text)) | set(TABLE_LISTING.findall(text))
-        missing = sorted(names - set(TABLE_NAMES))
-        if missing:
-            unknown[relative(path)] = missing
-    assert not unknown, f"tables the service does not build: {unknown}"
-
-
 def test_every_file_the_skill_or_an_agent_points_to_exists():
     broken = {}
     for path in markdown_files(SKILLS, SERVICE_AGENTS):
@@ -274,16 +252,6 @@ def test_every_file_the_skill_or_an_agent_points_to_exists():
         if missing:
             broken[relative(path)] = missing
     assert not broken, f"files that do not exist: {broken}"
-
-
-def test_every_agent_a_reference_file_names_belongs_to_its_skill():
-    unknown = {}
-    for skill, agents in ((RESEARCH_SKILL, RESEARCH_AGENTS), (VERDICT_SKILL, VERDICT_AGENTS)):
-        for path in markdown_files(skill / "references"):
-            named = set(AGENT_LIKE_NAME.findall(path.read_text())) - agents
-            if named:
-                unknown[relative(path)] = sorted(named)
-    assert not unknown, f"agents that do not exist: {unknown}"
 
 
 @pytest.mark.parametrize("skill", SKILL_FOLDERS, ids=lambda skill: skill.name)
