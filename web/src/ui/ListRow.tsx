@@ -22,6 +22,7 @@ type Props = {
   title: ReactNode
   detail?: ReactNode
   to?: To
+  onChoose?: () => void
   trend?: ReactNode
   amount?: ReactNode
   change?: ReactNode
@@ -34,6 +35,7 @@ export function ListRow({
   title,
   detail,
   to,
+  onChoose,
   leading,
   trend,
   amount,
@@ -55,6 +57,10 @@ export function ListRow({
           <Link to={to} className="after:absolute after:inset-0">
             {identity}
           </Link>
+        ) : onChoose ? (
+          <button type="button" className="text-left after:absolute after:inset-0" onClick={onChoose}>
+            {identity}
+          </button>
         ) : (
           identity
         )}

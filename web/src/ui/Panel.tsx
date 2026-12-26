@@ -43,14 +43,18 @@ export function SectionHeading({ title, size = 'panel', as, id, headingRef, meta
 type PanelProps = Omit<HeadingProps, 'size' | 'headingRef'> & {
   children: ReactNode
   footer?: ReactNode
+  ref?: Ref<HTMLElement>
+  tabIndex?: number
   inset?: 'normal' | 'flush'
   className?: string
 }
 
-export function Panel({ title, as, id, meta, actions, children, footer, inset = 'normal', className }: PanelProps) {
+export function Panel({ title, as, id, meta, actions, children, footer, inset = 'normal', className, ref, tabIndex }: PanelProps) {
   const label = useId()
   return (
     <section
+      ref={ref}
+      tabIndex={tabIndex}
       id={id}
       aria-labelledby={label}
       className={cx('min-w-0 rounded-panel border border-rule bg-surface', className)}
