@@ -21,8 +21,8 @@ export type ValueEdit = { case: CaseName; node: string; fiscal_year: number; val
 
 const MOST_RETRIES = 3
 
-const projectionKey = (ticker: string) => ['projection', ticker]
-const trackingKey = (ticker: string) => ['projection-tracking', ticker]
+export const projectionKey = (ticker: string) => ['projection', ticker]
+export const trackingKey = (ticker: string) => ['projection-tracking', ticker]
 const projectionPath = (ticker: string) => `/companies/${encodeURIComponent(ticker)}/projection`
 
 /** The service refused the value and says why; anything else, FastAPI's own 422 included, is a failure. */

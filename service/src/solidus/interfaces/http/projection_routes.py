@@ -7,6 +7,7 @@ from solidus.interfaces.http.projection_models import (
     ProjectionAnswer,
     ProjectionListAnswer,
     ProjectionTrackingAnswer,
+    ReasoningChanges,
     TreeProposal,
     ValueChanges,
 )
@@ -35,6 +36,12 @@ def build_router(operations: ProjectionOperations) -> APIRouter:
     ) -> Result:
         return answer("set_projection_values", lambda: operations.set_projection_values(
             company=ticker, case=case, **changes.model_dump()))
+
+    @router.put(f"{PROJECTION_PATH}/reasoning", response_model=ProjectionAnswer,
+                **described(descriptions.SET_PROJECTION_REASONING))
+    def set_projection_reasoning(ticker: Company, changes: ReasoningChanges) -> Result:
+        return answer("set_projection_reasoning", lambda: operations.set_projection_reasoning(
+            company=ticker, **changes.model_dump()))
 
     @router.post(f"{PROJECTION_PATH}/settle", response_model=ProjectionAnswer,
                  **described(descriptions.SETTLE_PROJECTION))

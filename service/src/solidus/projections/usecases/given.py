@@ -7,6 +7,7 @@ from solidus.figures.facade import TRACKING_STATUSES
 from solidus.kernel.facade import (
     FigureAddress,
     FigureSourceName,
+    LENSES,
     NODE_UNITS,
     PERIOD_TYPES,
     PROJECTION_CASES,
@@ -18,6 +19,8 @@ OPTIONAL_NODE_KEYS = ("formula", "reported", "better", "base_value")
 ADDRESS_KEYS = ("source", "name", "period_type")
 ENTRY_KEYS = ("node", "fiscal_year", "value")
 MAXIMUM_LIMIT = 200
+RATIONALE_WORDS = 300
+BASIS_WORDS = 60
 REPORTED_SOURCES = tuple(source for source in get_args(FigureSourceName) if source != "projection")
 
 ValuesByYear = Mapping[str, Mapping[int, float]]
@@ -38,6 +41,44 @@ def list_problems(case: object, status: object, limit: int, offset: int) -> list
     if offset < 0:
         problems.append("offset must be 0 or more")
     return problems
+
+
+def reasoning_problems(lens: object, rationale: object, basis: object) -> list[str]:
+    if lens is None and rationale is None and (basis is None or basis == {}):
+        return ["give a lens, a rationale or a basis"]
+    problems = [] if lens is None or lens in LENSES else [
+        f"{_shown(lens)} is not a lens; use one of {', '.join(LENSES)}"]
+    if rationale is not None:
+        problems += _written_problems("the rationale", rationale, RATIONALE_WORDS)
+    if basis is None:
+        return problems
+    if not isinstance(basis, dict):
+        return [*problems, "basis is not an object; give one text for each assumption"]
+    return problems + [problem for name, text in basis.items()
+                       for problem in _written_problems(f"the basis of {_shown(name)}", text, BASIS_WORDS)]
+
+
+def basis_problems(basis: object, assumptions: Sequence[str]) -> list[str]:
+    if not isinstance(basis, dict):
+        return []
+    return [f"{_shown(name)} is not an assumption of the tree; a basis is written for an assumption"
+            for name in basis if name not in assumptions]
+
+
+def written_texts(rationale: object, basis: object) -> dict[str, str]:
+    given = {"rationale": rationale}
+    if isinstance(basis, dict):
+        given.update({f"basis of {_shown(name)}": text for name, text in basis.items()})
+    return {what: text for what, text in given.items() if _is_text(text)}
+
+
+def _written_problems(what: str, text: object, limit: int) -> list[str]:
+    if isinstance(text, str) and not text.strip():
+        return [f"{what} is empty; write it or leave it out"]
+    if not _is_text(text):
+        return [f"{what} is not text"]
+    words = len(text.split())
+    return [] if words <= limit else [f"{what} has {words} words; write at most {limit}"]
 
 
 def base_year_problems(base_fiscal_year: object) -> list[str]:

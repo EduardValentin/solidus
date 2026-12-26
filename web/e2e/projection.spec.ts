@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import { projection, tracked, tracking, valuedCase } from '../src/features/projection/testing.ts'
-import { answerFromTheMocks, sidewaysScroll, tabTo } from './support.ts'
+import { answerFromTheMocks, run, sidewaysScroll, tabTo } from './support.ts'
 
 const edited = projection({
   cases: [valuedCase('bull'), { ...valuedCase('base'), yearly_return_pct: 6.2 }, valuedCase('bear')],
@@ -48,6 +48,71 @@ test('open a stored projection and change an assumption by keyboard', async ({ p
       labels.x + labels.width,
     )
   }
+  expect(elsewhere, 'requests to another origin').toEqual([])
+  expect(unmocked, 'api calls without a mock').toEqual([])
+})
+
+test('have a projection proposed at phone width', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  let started = false
+  let ended = false
+  let finish = () => {}
+  const released = new Promise<void>((resolve) => (finish = resolve))
+  const proposing = () => ({ ...run(9, ended ? 'completed' : 'running'), kind: 'propose_projection' })
+  const reasoned = projection({
+    lens: 'quality-growth',
+    rationale: 'Returns on capital stay above the cost of the money the company borrows to open its stores.',
+    nodes: projection().nodes.map((node) =>
+      node.name === 'growth' ? { ...node, basis: 'Stores open at the pace the annual report gives.' } : node,
+    ),
+  })
+  const { elsewhere, unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, {
+    'GET /api/runs': () => ({ runs: started && !ended ? [proposing()] : [], more: 0 }),
+    'GET /api/runs/9': proposing,
+    'GET /api/run-kinds': () => ({
+      kinds: [{ kind: 'propose_projection', default_budget_usd: 5 }],
+      budget_limit_usd: 50,
+    }),
+    'POST /api/runs': () => {
+      started = true
+      return proposing()
+    },
+    'GET /api/companies/NKE/projection/tracking': () => tracking([tracked('growth')]),
+  })
+  await page.route('**/api/companies/NKE/projection', (route) =>
+    ended ? route.fulfill({ json: reasoned }) : route.fulfill({ status: 404, json: { error: 'NKE has no projection' } }),
+  )
+  await page.route('**/api/runs/9/events/stream**', async (route) => {
+    await released
+    ended = true
+    await route.fulfill({ contentType: 'text/event-stream', body: 'event: end\ndata: {}\n\n' })
+  })
+
+  await page.goto('/companies/NKE/projection')
+  await expect(page.getByText('No projection yet.')).toBeVisible()
+  await tabTo(page, page.getByRole('button', { name: 'Propose a projection' }))
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Propose a projection' })
+  await expect(dialog.getByRole('spinbutton', { name: 'Budget, in estimated dollars' })).toHaveValue('5')
+  await tabTo(page, dialog.getByRole('button', { name: 'Start' }))
+  await page.keyboard.press('Enter')
+
+  const progress = page.getByRole('region', { name: /^NKE/ })
+  await expect(progress.getByRole('heading', { level: 2 })).toBeFocused()
+  expect(await sidewaysScroll(page), 'sideways scroll while the run works').toBeLessThanOrEqual(0)
+
+  finish()
+
+  await expect(page.getByText('Lens: quality-growth')).toBeVisible()
+  await expect(page.getByText('Stores open at the pace the annual report gives.')).toBeVisible()
+  await expect(progress).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Propose again' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Settle it by asking' })).toHaveAttribute(
+    'href',
+    '/companies/NKE/questions',
+  )
+  expect(await sidewaysScroll(page), 'sideways scroll with the reasoning').toBeLessThanOrEqual(0)
+
   expect(elsewhere, 'requests to another origin').toEqual([])
   expect(unmocked, 'api calls without a mock').toEqual([])
 })

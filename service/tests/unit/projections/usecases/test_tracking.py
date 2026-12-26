@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from fakes import InMemoryKpiStore, InMemoryProjectionStore, InMemoryStorage
+from fakes import FakeProseCheck, InMemoryKpiStore, InMemoryProjectionStore, InMemoryStorage
 from port_contracts.projection_store import ALFA, ALL_CASES, LATER, node, nodes_of, projection, save
 from solidus.companies.ports.facade import NotFound
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
@@ -124,7 +124,7 @@ class Desk:
         company.replace_values(ALFA, values)
         self.store = InMemoryProjectionStore()
         self.figures = CountingFigures(storage, sources_of)
-        self.service = ProjectionService(self.store, storage, self.figures, lambda: LATER)
+        self.service = ProjectionService(self.store, storage, self.figures, lambda: LATER, FakeProseCheck())
 
     def track(self, saved):
         save(self.store, saved)

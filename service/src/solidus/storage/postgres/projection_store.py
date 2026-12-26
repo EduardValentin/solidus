@@ -27,11 +27,11 @@ SELECT_NODES = f"SELECT * FROM projection_node {ONE_OR_EVERY} ORDER BY company, 
 SELECT_VALUES = f"SELECT * FROM projection_value {ONE_OR_EVERY} ORDER BY company, scenario, node, year_offset"
 SELECT_YEARS = f"SELECT * FROM projected_year {ONE_OR_EVERY} ORDER BY company, scenario, year_offset"
 DELETE_TREE = "DELETE FROM projection_tree WHERE company = %s"
-INSERT_TREE = ("INSERT INTO projection_tree (company, base_fiscal_year, price, price_as_of, changed_at, settled_at) "
-               "VALUES (%s, %s, %s, %s, %s, %s)")
+INSERT_TREE = ("INSERT INTO projection_tree (company, base_fiscal_year, price, price_as_of, changed_at, settled_at, "
+               "lens, rationale) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)")
 INSERT_NODE = ("INSERT INTO projection_node (company, position, name, label, unit, formula, better, base_value, "
-               "reported_source, reported_name, reported_period_type) "
-               "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)")
+               "reported_source, reported_name, reported_period_type, basis) "
+               "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)")
 INSERT_VALUE = "INSERT INTO projection_value (company, scenario, node, year_offset, value) VALUES (%s, %s, %s, %s, %s)"
 INSERT_YEAR = ("INSERT INTO projected_year (company, scenario, year_offset, fiscal_year, figure, value) "
                "VALUES (%s, %s, %s, %s, %s, %s)")
@@ -101,14 +101,18 @@ def _projection(tree: dict, nodes: list[dict], values: list[dict], years: list[d
         price_as_of=tree["price_as_of"],
         changed_at=tree["changed_at"],
         settled_at=tree["settled_at"],
+        lens=tree["lens"],
+        rationale=tree["rationale"],
+        basis={row["name"]: row["basis"] for row in nodes if row["basis"] is not None},
     )
 
 
-def _node_rows(tree: ProjectionTree) -> list[tuple]:
+def _node_rows(tree: ProjectionTree, basis: Mapping[str, str]) -> list[tuple]:
     return [
         (tree.company, position, node.name, node.label, node.unit, node.formula, node.better, node.base_value,
          *((None, None, None) if node.reported is None
-           else (node.reported.source, node.reported.name, node.reported.period_type)))
+           else (node.reported.source, node.reported.name, node.reported.period_type)),
+         basis.get(node.name))
         for position, node in enumerate(tree.nodes)
     ]
 
@@ -149,8 +153,9 @@ class _PostgresProjectionWriter:
         tree = projection.tree
         self._cursor.execute(DELETE_TREE, (self._company,))
         self._cursor.execute(INSERT_TREE, (tree.company, tree.base_fiscal_year, projection.price,
-                                           projection.price_as_of, projection.changed_at, projection.settled_at))
-        self._cursor.executemany(INSERT_NODE, _node_rows(tree))
+                                           projection.price_as_of, projection.changed_at, projection.settled_at,
+                                           projection.lens, projection.rationale))
+        self._cursor.executemany(INSERT_NODE, _node_rows(tree, projection.basis))
         self._cursor.executemany(INSERT_VALUE, _value_rows(projection))
         self._cursor.executemany(INSERT_YEAR, _year_rows(projection))
 

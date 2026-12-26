@@ -22,11 +22,12 @@ AGENTS = REPO / ".claude" / "agents"
 SERVICE_AGENTS = REPO / "service" / "agents"
 SERVICE_AGENT_NAMES = {"data-collector", "kpi-reader", "company-assistant",
                        "business-analyst", "competitor-analyst", "management-analyst", "call-analyst",
-                       "call-trend-analyst", "judgment-analyst",
+                       "call-trend-analyst", "judgment-analyst", "projection-analyst",
                        "prose-reviewer", "fact-checker"}
 REVIEWERS = ("prose-reviewer", "fact-checker")
 ASSISTANT_WRITING_TOOLS = frozenset({"start_run", "save_panel", "replace_panel", "remove_panel", "define_kpi",
-                                     "record_kpi_value"})
+                                     "record_kpi_value", "set_projection_values", "set_projection_reasoning",
+                                     "settle_projection"})
 TOOL_LIMIT = 12
 MAY_LIST_MORE_THAN_TWELVE_TOOLS = frozenset({"company-assistant"})
 SERVICE_WEB_SEARCHERS = frozenset({"business-analyst", "management-analyst", "call-analyst"})
@@ -43,7 +44,7 @@ RESEARCH_AGENTS = {"data-collector", "business-analyst", "management-analyst", "
                    "call-analyst", "call-trend-analyst", "prose-reviewer", "fact-checker"}
 VERDICT_AGENTS = {"projection-analyst", "verdict-analyst", "prose-reviewer", "fact-checker"}
 AGENT_NAMES = RESEARCH_AGENTS | VERDICT_AGENTS
-CLAUDE_CODE_AGENTS = {"projection-analyst", "verdict-analyst"}
+CLAUDE_CODE_AGENTS = {"verdict-analyst"}
 NEW_AGENTS = VERDICT_AGENTS - RESEARCH_AGENTS
 VERDICT_PRINCIPLES = (
     "We focus on fundamentals, not on short-term events.",
@@ -62,14 +63,13 @@ TABLE_LISTING = re.compile(r"\bT:\s*`?([a-z_]+)")
 MARKDOWN_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
 REFERENCE_MENTION = re.compile(r"\breferences/[\w.-]+\.md\b")
 FULL_PATH_MENTION = re.compile(r"\.agents/skills/[\w./-]+\.md\b")
-RETURNED_LINE_NAME = re.compile(r"`([A-Z][\w ]*:)`")
 BRIEF_ROW = re.compile(r"^\| `([^`]+)` \|", re.M)
 WRITTEN_SECTIONS = re.compile(r"^Sections you write: (.+)$", re.M)
 INCLUDE_TARGET = re.compile(r"^@include[ \t]+(\S+)", re.M)
 BACKTICKED_SNAKE_CASE = re.compile(r"`([a-z]+(?:_[a-z]+)+)`")
 FIELD_NAMES_A_SKILL_MAY_QUOTE = frozenset({"status_label", "estimate_note", "follow_up_to"})
-VERDICT_READERS = (VERDICT_SKILL / "SKILL.md", VERDICT_SKILL / "references" / "settling-assumptions.md")
-VERDICT_WRITERS = ("projection-analyst", "verdict-analyst")
+PROJECTION_FILES = (SERVICE_AGENTS / "projection-analyst.md", SERVICE_AGENTS / "shared" / "lens.md",
+                    SERVICE_AGENTS / "shared" / "settling.md")
 
 
 def front_matter(path) -> dict:
@@ -164,22 +164,7 @@ def anti_goal_words_in(path: Path) -> list[str]:
 
 def verdict_files(agents_directory=AGENTS) -> list[Path]:
     new_agents = [agents_directory / f"{name}.md" for name in sorted(NEW_AGENTS)]
-    return [*markdown_files(VERDICT_SKILL), *(path for path in new_agents if path.exists())]
-
-
-def section_of(path: Path, heading: str) -> str:
-    match = re.search(rf"^## {re.escape(heading)}\n(.*?)(?=^## |\Z)", path.read_text(), re.M | re.S)
-    return match.group(1) if match else ""
-
-
-def names_in(text: str, name: str) -> bool:
-    return re.search(rf"(?<!\w){re.escape(name)}", text) is not None
-
-
-def lines_read_but_not_returned(readers, agent_paths) -> list[str]:
-    returned = "\n".join(section_of(path, "Return") for path in agent_paths)
-    read = {name for path in readers for name in RETURNED_LINE_NAME.findall(path.read_text())}
-    return sorted(name for name in read if not names_in(returned, name))
+    return [*markdown_files(VERDICT_SKILL), *(path for path in new_agents if path.exists()), *PROJECTION_FILES]
 
 
 def service_definitions() -> list[AgentDefinition]:
@@ -216,10 +201,10 @@ def test_every_skill_agent_and_reference_file_is_at_most_600_words():
     assert not too_long, f"files over {WORD_LIMIT} words: {too_long}"
 
 
-def test_the_two_claude_code_agents_exist_and_are_named_after_their_files():
+def test_the_one_claude_code_agent_exists_and_is_named_after_its_file():
     present = {path.stem for path in agent_files()}
     problems = [f".claude/agents/{name}.md is missing" for name in sorted(CLAUDE_CODE_AGENTS - present)]
-    problems += [f"{relative(path)} is not one of the two agents" for path in agent_files()
+    problems += [f"{relative(path)} is not a Claude Code agent of this repository" for path in agent_files()
                  if path.stem not in CLAUDE_CODE_AGENTS]
     for path in agent_files():
         fields = front_matter(path)
@@ -258,6 +243,15 @@ def test_the_assistant_has_the_panel_and_kpi_tools_and_no_research_write():
     assert {"save_panel", "replace_panel", "remove_panel", "company_layout", "define_kpi", "record_kpi_value",
             "list_kpis"} <= tools
     assert not tools & {"save_section", "save_judgment", "confirm_judgment"}
+
+
+def test_the_assistant_settles_a_projection_and_builds_none():
+    definition = DefinitionFiles(SERVICE_AGENTS, tool_names()).get("company-assistant")
+    assert {"read_projection", "read_projection_tracking", "set_projection_values", "set_projection_reasoning",
+            "settle_projection"} <= set(definition.tools)
+    assert "save_projection_tree" not in definition.tools
+    assert {"shared/settling.md", "shared/lens.md"} <= set(
+        INCLUDE_TARGET.findall((SERVICE_AGENTS / "company-assistant.md").read_text()))
 
 
 def test_a_reviewer_writes_nothing_but_its_findings():
@@ -431,24 +425,6 @@ def test_the_anti_goal_check_reads_an_existing_new_agent_file(tmp_path):
     assert [anti_goal_words_in(path) for path in files if path.parent == tmp_path] == [["conviction"]]
 
 
-def test_every_line_the_verdict_skill_reads_from_an_agent_is_one_it_returns():
-    writers = [AGENTS / f"{name}.md" for name in VERDICT_WRITERS]
-    missing = lines_read_but_not_returned(VERDICT_READERS, writers)
-    assert not missing, f"lines the verdict skill reads that no analyst returns: {missing}"
-    handed = section_of(AGENTS / "projection-analyst.md", "What you are handed")
-    assert names_in(handed, "`Settled:`") and names_in(handed, "`Settled: as stored`"), \
-        "projection-analyst.md does not say what it does with the Settled: lines it is handed"
-
-
-def test_a_line_read_but_not_returned_is_reported(tmp_path):
-    reader, agent = tmp_path / "SKILL.md", tmp_path / "agent.md"
-    reader.write_text("Print the `Lens:` and `Verdict:` lines, and `lowercase:` is no line.\n")
-    agent.write_text("## Return\n\n    Lens: <lens>\n\n## Never\n\n- Never return `Verdict:`.\n")
-    assert lines_read_but_not_returned([reader], [agent]) == ["Verdict:"]
-    agent.write_text("## Return\n\n    Lens: <lens>\n    Verdict: <verdict>\n")
-    assert lines_read_but_not_returned([reader], [agent]) == []
-
-
 def test_a_pointer_may_cross_to_the_other_skill_only_by_its_full_path(tmp_path):
     text = "See references/review.md and .agents/skills/stock-research/references/review.md and [x](a/b.md)."
     assert pointers_of(text) == {"references/review.md", ".agents/skills/stock-research/references/review.md", "a/b.md"}
@@ -550,6 +526,9 @@ WEB_WRITER = (*READS_AND_SAVES_SECTIONS, "record_text_figure", "save_web_documen
     ("judgment-analyst", ("read_research", "read_research_item", "save_judgment", "confirm_judgment", "list_figures",
                           "resolve_figure", "read_table", "read_statement_as_filed", "explain_figure",
                           "search_documents", "read_document", "panel_data"), "large", "high", False),
+    ("projection-analyst", ("read_research", "read_research_item", "list_figures", "resolve_figure", "read_table",
+                            "read_projection", "save_projection_tree", "set_projection_values",
+                            "set_projection_reasoning"), "large", "high", False),
     ("prose-reviewer", ("read_research", "read_research_item", "report_findings"), "medium", "medium", False),
     ("fact-checker", ("read_research", "read_research_item", "list_figures", "resolve_figure", "read_table",
                       "read_statement_as_filed", "list_documents", "search_documents", "read_document",

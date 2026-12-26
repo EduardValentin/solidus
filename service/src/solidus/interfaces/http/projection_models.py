@@ -19,6 +19,15 @@ class ValueChanges(BaseModel):
         description=descriptions.PROJECTION_ENTRIES)
 
 
+class ReasoningChanges(BaseModel):
+    lens: Annotated[Any, WithJsonSchema({"anyOf": [{"type": "string"}, {"type": "null"}]})] = Field(
+        default=None, description=descriptions.LENS)
+    rationale: Annotated[Any, WithJsonSchema({"anyOf": [{"type": "string"}, {"type": "null"}]})] = Field(
+        default=None, description=descriptions.RATIONALE)
+    basis: Annotated[Any, WithJsonSchema(descriptions.BASIS_SCHEMA)] = Field(
+        default=None, description=descriptions.BASIS)
+
+
 class ReportedAddress(BaseModel):
     source: str
     name: str
@@ -35,6 +44,7 @@ class NodeAnswer(BaseModel):
     better: str
     reported: ReportedAddress | None
     base_value: float | None
+    basis: str | None
 
 
 class DerivedAnswer(BaseModel):
@@ -67,6 +77,8 @@ class ProjectionAnswer(BaseModel):
     changed_at: str
     price: float | None
     price_as_of: str | None
+    lens: str | None
+    rationale: str | None
     nodes: list[NodeAnswer]
     derived: list[DerivedAnswer]
     base_year: dict[str, float]
