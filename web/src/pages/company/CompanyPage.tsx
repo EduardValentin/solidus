@@ -1,3 +1,4 @@
+import { Text } from '../../ui/Text.tsx'
 import { Activity, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useNavigate, useLocation, useParams } from 'react-router'
 
@@ -63,7 +64,7 @@ function Company({ ticker }: { ticker: string }) {
         <PeriodSwitch periodType={periodType} onChange={choosePeriodType} />
       </PeriodControls>
     ) : (
-      <span className="text-caption text-secondary">{basisWords(shown.panels)}</span>
+      <Text kind="note">{basisWords(shown.panels)}</Text>
     ))
 
   return (

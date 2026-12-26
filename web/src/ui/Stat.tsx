@@ -46,13 +46,13 @@ export function Stat({ label, fullLabel, value, comparison, trend, status, onOpe
         )}
         {status}
       </Label>{' '}
-      <Value className="col-span-full flex min-h-7.5 flex-wrap items-center justify-between gap-2 @min-[14rem]:min-h-10">
+      <Value className="col-span-full flex min-h-7.5 flex-wrap items-center justify-between gap-2 @stat:min-h-10">
         {value == null ? (
           <span className="text-control text-warn">{onOpen ? 'Data gaps' : '—'}</span>
         ) : (
           <>
-            <span className="text-section font-[550] tracking-[-.03em] @min-[14rem]:text-display">{value}</span>
-            {trend && <MiniBars values={trend.slice(-5)} className="hidden w-11 @min-[9rem]:block @min-[14rem]:w-16" />}
+            <span className="text-section font-strong @stat:text-display">{value}</span>
+            {trend && <MiniBars values={trend.slice(-5)} className="hidden w-11 @spark:block @stat:w-16" />}
           </>
         )}
       </Value>{' '}
@@ -76,8 +76,8 @@ export function StatPeriod({ period }: { period: string }) {
   if (!quarter) return period
   return (
     <>
-      <span className="@max-[12rem]:sr-only">{period}</span>
-      <span aria-hidden className="@min-[12rem]:hidden">
+      <span className="@max-period:sr-only">{period}</span>
+      <span aria-hidden className="@period:hidden">
         {quarter[2]} ’{quarter[1]}
       </span>
     </>
@@ -106,7 +106,7 @@ export function StatSkeleton({ label, status }: Pick<Props, 'label' | 'status'>)
 export function StatStrip({ children }: { children: ReactNode }) {
   return (
     <div className="@container overflow-hidden rounded-panel border border-rule">
-      <div className="grid gap-px bg-rule @min-[20rem]:grid-cols-2 @min-[52rem]:grid-cols-4 [&>:only-child]:col-span-full @max-[52rem]:[&>:nth-child(3):last-child]:col-span-full @min-[52rem]:has-[>:nth-child(2):last-child]:grid-cols-2 @min-[52rem]:has-[>:nth-child(3):last-child]:grid-cols-3">
+      <div className="grid gap-px bg-rule @two-stats:grid-cols-2 @four-stats:grid-cols-4 [&>:only-child]:col-span-full @max-four-stats:[&>:nth-child(3):last-child]:col-span-full @four-stats:has-[>:nth-child(2):last-child]:grid-cols-2 @four-stats:has-[>:nth-child(3):last-child]:grid-cols-3">
         {children}
       </div>
     </div>

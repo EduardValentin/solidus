@@ -1,6 +1,6 @@
 import type { FigureExplanation } from '../../api/explanations.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
-import { PART_HEADING } from './styles.ts'
+import { SectionHeading } from '../../ui/Panel.tsx'
 import { withUnit } from './withUnit.ts'
 
 type Peer = FigureExplanation['peers'][number]
@@ -8,7 +8,9 @@ type Peer = FigureExplanation['peers'][number]
 export function PeerValues({ unit, peers }: { unit: string; peers: Peer[] }) {
   return (
     <section>
-      <h4 className={PART_HEADING}>Peers</h4>
+      <div className="mt-4 mb-1">
+        <SectionHeading as="h4" size="group" title="Peers" />
+      </div>
       <DataTable
         unit="Peer"
         caption="Peer values"

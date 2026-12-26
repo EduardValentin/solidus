@@ -7,7 +7,7 @@ export function Meter({ label, words, value, max }: { label: string; words: stri
     <div className="grid gap-2">
       <div aria-hidden className="flex flex-wrap items-baseline justify-between gap-x-4 text-control">
         <span className="text-secondary">{label}</span>
-        <span className="font-[550]">{words}</span>
+        <span className="font-strong">{words}</span>
       </div>
       <progress
         id={id}

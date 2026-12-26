@@ -1,7 +1,7 @@
 import type { FigureExplanation } from '../../api/explanations.ts'
 import { periodLabel } from './periodLabel.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
-import { PART_HEADING } from './styles.ts'
+import { SectionHeading } from '../../ui/Panel.tsx'
 import { withUnit } from './withUnit.ts'
 
 type Formula = NonNullable<FigureExplanation['formula']>
@@ -11,9 +11,17 @@ export function WorkedFormula({ ticker, periodType, unit, formula }: Props) {
   const period = periodLabel(formula.fiscal_year, formula.fiscal_quarter, periodType)
   return (
     <section>
-      <h4 className={PART_HEADING}>
-        How it was worked out for {ticker}, {period}
-      </h4>
+      <div className="mt-4 mb-1">
+        <SectionHeading
+          as="h4"
+          size="group"
+          title={
+            <>
+              How it was worked out for {ticker}, {period}
+            </>
+          }
+        />
+      </div>
       <p>{formula.text}</p>
       <DataTable
         unit="Input"

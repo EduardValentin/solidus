@@ -16,7 +16,7 @@ function FieldLabel({ label, hideLabel, className, error, id, children }: Label 
       </label>
       <div
         className={cx(
-          'relative flex min-h-11 items-center gap-2 rounded-control border bg-canvas text-body focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent wide:min-h-10 pointer-coarse:min-h-11',
+          'relative flex field-height items-center gap-2 rounded-control border bg-canvas text-body focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent',
           error ? 'border-loss' : 'border-edge',
         )}
       >

@@ -104,7 +104,7 @@ export function Dialog({
           )}
         >
           <header className="inset-panel flex min-h-15 shrink-0 items-center justify-between gap-2 border-b border-rule py-2">
-            <Base.Title ref={heading} tabIndex={-1} className="text-heading font-semibold tracking-[-.025em]">
+            <Base.Title ref={heading} tabIndex={-1} className="text-heading font-semibold">
               {title}
             </Base.Title>
             <Base.Close render={<IconButton icon={X} label={closeBesideTitle ?? 'Close'} />} />

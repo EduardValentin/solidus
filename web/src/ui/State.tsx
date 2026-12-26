@@ -33,7 +33,7 @@ export function State({ kind, children, action, icon, framed }: Props) {
       )}
     >
       <Glyph kind={kind} icon={icon} />
-      {framed ? <p className="text-heading font-semibold tracking-[-.025em] text-ink">{children}</p> : children}
+      {framed ? <p className="text-heading font-semibold text-ink">{children}</p> : children}
       {action && <div className="flex max-w-full flex-wrap justify-center gap-3 [&>*]:justify-center">{action}</div>}
     </div>
   )

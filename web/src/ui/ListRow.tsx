@@ -32,7 +32,7 @@ export function ListRow({ density, leading, title, detail, to, onChoose, trailin
   const compact = density === 'compact'
   const identity = (
     <>
-      <span className={cx('block font-[550]', !compact && 'text-body')}>{title}</span>
+      <span className={cx('block font-strong', !compact && 'text-body')}>{title}</span>
       {detail && <span className="block text-caption text-secondary">{detail}</span>}
     </>
   )

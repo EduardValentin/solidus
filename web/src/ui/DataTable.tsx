@@ -20,12 +20,12 @@ type Props = {
   fit?: boolean
 }
 
-const regular = 'min-w-[4.875rem] px-2 py-3 text-right whitespace-nowrap last:pr-4 @min-[30rem]:min-w-16'
+const regular = 'min-w-[4.875rem] px-2 py-3 text-right whitespace-nowrap last:pr-4 @pinned:min-w-16'
 const pinned = 'sticky left-0 z-10 w-(--pinned) min-w-(--pinned) max-w-(--pinned) border-r border-rule pl-4 text-left'
-const latest = 'font-[550] text-accent'
+const latest = 'font-strong text-accent'
 
 export function DataTable({ caption, unit, columns, rows, notes, fit }: Props) {
-  const numeric = fit ? 'min-w-15 px-1 py-3 text-right whitespace-nowrap last:pr-3 @min-[30rem]:px-2' : regular
+  const numeric = fit ? 'min-w-15 px-1 py-3 text-right whitespace-nowrap last:pr-3 @pinned:px-2' : regular
   return (
     <>
       <div className="@container">
@@ -35,11 +35,11 @@ export function DataTable({ caption, unit, columns, rows, notes, fit }: Props) {
           // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- keyboard scrolling
           tabIndex={0}
           className={cx(
-            'max-h-[72dvh] scroll-pt-12 scroll-pl-(--pinned) overflow-auto rounded-b-panel focus-visible:-outline-offset-2 @min-[30rem]:[--pinned:clamp(12rem,34cqi,23rem)]',
+            'max-h-[72dvh] scroll-pt-12 scroll-pl-(--pinned) overflow-auto rounded-b-panel focus-visible:-outline-offset-2 @pinned:[--pinned:clamp(12rem,34cqi,23rem)]',
             fit ? '[--pinned:min(8.5rem,37cqi)]' : '[--pinned:min(10.25rem,44vw)]',
           )}
         >
-          <table className="w-full border-separate border-spacing-0 pb-px text-caption @min-[34rem]:text-control">
+          <table className="w-full border-separate border-spacing-0 pb-px text-caption @table:text-control">
             <caption className="sr-only">{caption}</caption>
             <thead className="text-secondary">
               <tr>

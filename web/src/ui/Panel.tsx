@@ -2,10 +2,10 @@ import { cx } from 'class-variance-authority'
 import { useId, type ReactNode, type Ref } from 'react'
 
 const sizes = {
-  page: 'text-[1.625rem]/8 tracking-[-.035em] medium:text-display',
-  subject: 'text-heading tracking-[-.025em] wide:text-section',
-  panel: 'text-heading tracking-[-.025em]',
-  group: 'text-body',
+  page: 'text-title medium:text-display',
+  subject: 'text-heading wide:text-section',
+  panel: 'text-heading',
+  group: 'text-control text-secondary',
 }
 
 type HeadingProps = {

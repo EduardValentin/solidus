@@ -1,5 +1,5 @@
 import type { FigureExplanation } from '../../api/explanations.ts'
-import { PART_HEADING } from './styles.ts'
+import { SectionHeading } from '../../ui/Panel.tsx'
 
 export function EntryParts({ entry }: { entry: NonNullable<FigureExplanation['entry']> }) {
   const parts = [
@@ -11,7 +11,9 @@ export function EntryParts({ entry }: { entry: NonNullable<FigureExplanation['en
     ([heading, text]) =>
       text && (
         <section key={heading}>
-          <h4 className={PART_HEADING}>{heading}</h4>
+          <div className="mt-4 mb-1">
+            <SectionHeading as="h4" size="group" title={heading} />
+          </div>
           <p>{text}</p>
         </section>
       ),

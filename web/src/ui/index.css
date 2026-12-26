@@ -30,8 +30,14 @@
 @custom-variant over (&:is(:hover, [data-hover]));
 @custom-variant pressing (&:is(:active, [data-pressed]));
 
+@utility hit-height {
+  @apply min-h-11 wide:min-h-9 pointer-coarse:min-h-11;
+}
+@utility field-height {
+  @apply min-h-11 wide:min-h-10 pointer-coarse:min-h-11;
+}
 @utility hit {
-  @apply min-h-11 min-w-11 wide:min-h-9 wide:min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11;
+  @apply hit-height min-w-11 wide:min-w-9 pointer-coarse:min-w-11;
 }
 @utility inset-page {
   @apply px-4 medium:px-6 wide:px-8;

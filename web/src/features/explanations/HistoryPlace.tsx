@@ -1,5 +1,6 @@
+import { Facts } from '../../ui/Facts.tsx'
 import type { FigureExplanation } from '../../api/explanations.ts'
-import { PART_HEADING } from './styles.ts'
+import { SectionHeading } from '../../ui/Panel.tsx'
 import { withUnit } from './withUnit.ts'
 
 const POSITIONS: Record<string, string> = {
@@ -15,7 +16,7 @@ type Props = { ticker: string; unit: string; history: NonNullable<FigureExplanat
 export function HistoryPlace({ ticker, unit, history }: Props) {
   const { lowest, highest, latest, median_text, position, periods, period_type } = history
   const dated = ({ text, fiscal_year }: typeof latest) => `${withUnit(text, unit)} (FY${fiscal_year})`
-  const points = [
+  const points: [string, string][] = [
     ['Lowest', dated(lowest)],
     ['Median', withUnit(median_text, unit)],
     ['Highest', dated(highest)],
@@ -23,15 +24,10 @@ export function HistoryPlace({ ticker, unit, history }: Props) {
   ]
   return (
     <section>
-      <h4 className={PART_HEADING}>In {ticker}'s own history</h4>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-control">
-        {points.map(([name, text]) => (
-          <div key={name} className="contents">
-            <dt className="text-secondary">{name}</dt>
-            <dd>{text}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="mt-4 mb-1">
+        <SectionHeading as="h4" size="group" title={<>In {ticker}'s own history</>} />
+      </div>
+      <Facts facts={points} />
       <p className="mt-2">
         The latest value is {POSITIONS[position]} the last {periods} {period_type === 'FY' ? 'years' : 'quarters'}.
       </p>

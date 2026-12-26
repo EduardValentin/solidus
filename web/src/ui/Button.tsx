@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react'
 import { Link } from 'react-router'
 
 const action = cva(
-  'hit relative inline-flex max-w-full items-center justify-center gap-2 rounded-control px-3 py-2 text-control font-[550] aria-disabled:cursor-default aria-disabled:opacity-50 aria-busy:opacity-100 pressing:bg-tint pressing:text-ink pressing:ring-2 pressing:ring-accent pressing:ring-inset',
+  'hit relative inline-flex max-w-full items-center justify-center gap-2 rounded-control px-3 py-2 text-control font-strong aria-disabled:cursor-default aria-disabled:opacity-50 aria-busy:opacity-100 pressing:bg-tint pressing:text-ink pressing:ring-2 pressing:ring-accent pressing:ring-inset',
   {
     variants: {
       variant: {

@@ -115,7 +115,7 @@ export function SubjectPicker({ current, subjects, onSearch }: PickerProps) {
       <h2>
         <button
           type="button"
-          className="hit flex items-center gap-2 rounded-control text-heading font-semibold tracking-[-.025em] hover:bg-hover max-[23rem]:gap-1 max-[23rem]:text-control"
+          className="hit flex items-center gap-2 rounded-control text-heading font-semibold hover:bg-hover max-small:gap-1 max-small:text-control"
           aria-expanded={open}
           aria-haspopup="dialog"
           onClick={() => setOpen(true)}
@@ -166,11 +166,11 @@ function FindFigureButton({ onSearch, ref }: { onSearch: () => void; ref?: Ref<H
 
 export function PeriodControls({ date, children }: { date?: string | null; children: ReactNode }) {
   return (
-    <div className="@container flex min-w-41 flex-1 items-center justify-end max-[23rem]:min-w-36">
+    <div className="@container flex min-w-41 flex-1 items-center justify-end max-small:min-w-36">
       {date && (
         <span className="text-caption text-secondary">
           <span className="max-wide:sr-only wide:mr-2">{date}</span>
-          <span aria-hidden className="mr-2 hidden @min-[15.5rem]:max-wide:inline">
+          <span aria-hidden className="mr-2 hidden @dated:max-wide:inline">
             {date.split(' · ')[0]}
           </span>
         </span>
@@ -233,7 +233,7 @@ export function PanelRow({ kind, children }: { kind: 'single' | 'pair' | 'featur
     <div
       className={cx(
         'grid min-w-0 items-start gap-3 medium:gap-4',
-        kind === 'pair' && '@min-[56rem]:grid-cols-2',
+        kind === 'pair' && '@pair:grid-cols-2',
         kind === 'feature' && 'large:grid-cols-[3fr_minmax(22.5rem,2fr)]',
       )}
     >

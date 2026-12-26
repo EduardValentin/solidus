@@ -35,7 +35,7 @@ const places: Record<Place, string> = {
   lead: 'col-start-1 row-start-1 self-center',
   title: 'col-start-2 row-start-1',
   beside: 'col-start-3 row-start-1 self-center',
-  middle: 'col-start-4 row-start-1 self-center @max-[22rem]:hidden',
+  middle: 'col-start-4 row-start-1 self-center @max-middle:hidden',
   end: 'col-start-5 row-start-1 justify-self-end text-right',
   below: 'col-start-2 col-span-2 row-start-2 self-center',
   belowEnd: 'col-start-4 col-span-2 row-start-2 justify-self-end self-center @max-2xl:-my-2.5',

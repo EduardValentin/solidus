@@ -35,7 +35,7 @@ export function Comparison({ caption, columns, rows }: Props) {
                 key={column.key}
                 className={cx(
                   'py-2 text-right wrap-anywhere',
-                  index === 0 && 'text-heading font-semibold tracking-[-.025em] wide:text-section',
+                  index === 0 && 'text-heading font-semibold wide:text-section',
                   index === 0 && column.tone === 'gain' && 'text-gain',
                   index === 0 && column.tone === 'loss' && 'text-loss',
                 )}

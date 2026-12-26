@@ -36,7 +36,7 @@ function Swatch({ series, hidden }: { series: ChartSeries; hidden?: boolean }) {
 
 type LegendProps = { series: ChartSeries[]; hidden: readonly string[]; onChange: (hidden: string[]) => void }
 
-const legendLayout = 'grid grid-cols-2 gap-x-3 @min-[26rem]:flex @min-[26rem]:flex-wrap'
+const legendLayout = 'grid grid-cols-2 gap-x-3 @legend:flex @legend:flex-wrap'
 export function Legend({ series, hidden, onChange }: LegendProps) {
   const list = useRef<HTMLDivElement>(null)
   const visible = series.filter((item) => !hidden.includes(item.key))
@@ -141,15 +141,15 @@ export function ChartFrame({ legend, children, range, inspection, notes, enlarge
       <div
         className={cx(
           'relative mx-3 my-2 touch-pan-y touch-pinch-zoom',
-          enlarged ? 'h-[min(46dvh,28.75rem)]' : 'h-59 @min-[28rem]:h-[17.875rem]',
+          enlarged ? 'h-[min(46dvh,28.75rem)]' : 'h-59 @plot:h-[17.875rem]',
         )}
       >
         {children}
       </div>
       <div
         className={cx(
-          'flex flex-wrap items-center justify-between border-t border-rule px-2 py-2 @max-[23rem]:px-1 @max-[23rem]:[&_button]:px-2 @max-[21rem]:[&_button>span>svg:first-child]:hidden',
-          notes && inspection && '@max-[28rem]:[&_button>span>svg:first-child]:hidden @max-[28rem]:[&_button]:px-1',
+          'flex flex-wrap items-center justify-between border-t border-rule px-2 py-2 @max-actions:px-1 @max-actions:[&_button]:px-2 @max-range:[&_button>span>svg:first-child]:hidden',
+          notes && inspection && '@max-plot:[&_button>span>svg:first-child]:hidden @max-plot:[&_button]:px-1',
         )}
       >
         {range}
@@ -207,7 +207,7 @@ export function PanelSkeleton({
             </div>
           )}
           <div className="@container pb-px">
-            <div className="bg-raised py-3 text-caption @min-[34rem]:text-control">
+            <div className="bg-raised py-3 text-caption @table:text-control">
               <div className="h-lh" />
             </div>
           </div>

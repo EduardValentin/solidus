@@ -1,3 +1,4 @@
+import { Text } from '../../ui/Text.tsx'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 
 import { usePanelLines, type PanelLine } from '../../api/panels.ts'
@@ -117,7 +118,7 @@ function Search({ ticker, tabs, onChoose, input }: Props & { input: React.RefObj
               />
             ))}
           </RecordList>
-          {data.more > 0 && <p className="text-caption text-secondary">{data.more} more lines are not searched.</p>}
+          {data.more > 0 && <Text kind="note" as="p">{data.more} more lines are not searched.</Text>}
         </>
       )}
     </>

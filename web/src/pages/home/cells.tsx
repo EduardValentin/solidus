@@ -1,3 +1,4 @@
+import { Text } from '../../ui/Text.tsx'
 import type { CompanyEntry } from '../../api/companies.ts'
 import type { ProjectionList } from '../../api/projections.ts'
 import { ButtonLink } from '../../ui/Button.tsx'
@@ -14,7 +15,7 @@ type Listed = ProjectionList['projections'][number]
 export function Identity({ ticker, name }: { ticker: string; name: string }) {
   return (
     <>
-      <span className="block text-body font-medium">{ticker}</span>
+      <Text kind="strong" className="block">{ticker}</Text>
       <span className="block text-caption text-secondary">{name}</span>
     </>
   )
@@ -28,7 +29,7 @@ export function RevenueFigure({ revenue }: { revenue: Revenue }) {
 
   return (
     <>
-      <span className="block text-body font-medium">{shortFigure(latest?.value ?? known!.value!, 'USD')}</span>
+      <Text kind="strong" className="block">{shortFigure(latest?.value ?? known!.value!, 'USD')}</Text>
       {known ? (
         <span className="block text-caption text-quiet">
           <VisuallyHidden>No FY{latest?.fiscal_year} figure. </VisuallyHidden>
@@ -87,10 +88,10 @@ export function Depth({ company }: { company: CompanyEntry }) {
         {updated && <span className="block text-caption text-quiet">{calendarDay(updated)}</span>}
       </WhenColumns>
       <WhenStacked>
-        <span className="text-caption text-quiet">
+        <Text kind="quiet">
           {DEPTH_WORDS[depth]}
           {year && ` · FY${year}`}
-        </span>
+        </Text>
       </WhenStacked>
     </>
   )
@@ -124,7 +125,7 @@ function Named({ word, ticker }: { word: string; ticker: string }) {
 
 export function BaseReturn({ projection }: { projection: Listed }) {
   const yearly = projection.cases.find((each) => each.case === 'base')?.yearly_return_pct
-  if (yearly === undefined) return <span className="text-caption text-quiet">Not valued</span>
+  if (yearly === undefined) return <Text kind="quiet">Not valued</Text>
   return (
     <ButtonLink variant="plain" to={`/companies/${projection.company}/projection`}>
       {yearly === null ? '—' : `${signedPercent(yearly)} a year`}

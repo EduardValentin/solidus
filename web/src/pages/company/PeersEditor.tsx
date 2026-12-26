@@ -1,3 +1,4 @@
+import { Text } from '../../ui/Text.tsx'
 import { useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -135,7 +136,7 @@ function PeerLoad({ ticker, jobId }: { ticker: string; jobId: number }) {
   return (
     <span aria-live="polite" className="flex flex-wrap items-center gap-2 text-caption text-secondary">
       {job.status === 'failed' ? (
-        <span className="text-loss">The load failed: {job.error}</span>
+        <Text kind="problem">The load failed: {job.error}</Text>
       ) : (
         <>
           <Status status={job.status === 'running' ? 'running' : 'waiting'} />

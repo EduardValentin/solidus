@@ -1,3 +1,4 @@
+import { Text } from '../../ui/Text.tsx'
 import { ChartNoAxesColumn, ChevronRight } from 'lucide-react'
 import { useRef } from 'react'
 import { useSearchParams } from 'react-router'
@@ -39,7 +40,7 @@ const row = (run: Run): Row<Cell> => ({
   key: String(run.id),
   to: href(run.id),
   cells: {
-    company: <span className="text-body font-semibold">{run.company}</span>,
+    company: <Text kind="strong">{run.company}</Text>,
     kind: kindName(run.kind),
     outcome: <RunBadge run={run} />,
     created: <time dateTime={run.created_at}>{runTime(run.created_at)}</time>,
