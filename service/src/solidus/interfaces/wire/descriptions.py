@@ -512,6 +512,20 @@ READ_RESEARCH = (
 READ_RESEARCH_ITEM = (
     "Shows one research item with its text, sources, findings and fields.\n"
     "Name it as read_research does. A catalogue item not yet saved answers as missing.")
+SAVE_VERDICT = (
+    "Saves a company's verdict from two judgments, replacing the earlier one, and checks its text.\n"
+    "The service computes the conclusion. Refused unless the projection is settled and the body holds the ten "
+    "questions. Returns the status, every finding and the conclusion.")
+READ_VERDICT = (
+    "Shows a company's verdict with the projected yearly returns of this moment.\n"
+    "Returns its state, missing, passed or has_findings, the conclusion, both judgments, the body, findings, "
+    "renewal, and whether the projection changed afterwards.")
+BUSINESS_FUNDAMENTALS = "passes or fails, as the first five questions decide it."
+VERDICT_MANAGEMENT = "passes or fails, as the last five questions decide it."
+VERDICT_BODY = (
+    "At most 900 words with no heading or table. Each of the ten questions opens a paragraph in bold, in their "
+    "order, and a paragraph opening **Judgment:** follows the fifth and the tenth."
+)
 SECTION_KEY = "The section's key, such as business or calls/FY2026Q1; a refused key lists the allowed ones."
 SECTION_BODY = "The section's whole prose, without tables or headings."
 JUDGMENT_TARGET = (
@@ -675,7 +689,7 @@ RUN_ID = "The id of the run."
 RUN_KIND = "The kind of run, such as single_agent; list_run_kinds names them."
 RUN_REQUEST = (
     "What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier "
-    "conversation, conversation. close_gaps and read_kpis take {}. research takes {} or peers, a list of at most "
+    "conversation, conversation. close_gaps, read_kpis and verdict take {}. research takes {} or peers, a list of at most "
     "four tickers. judgment takes target: statement:<key>, line:<source>:<name>, panel:<id> or kpi:<name>."
 )
 RUN_BUDGET = "The most the run may spend, as an estimate in US dollars; null takes the kind's default."

@@ -5,12 +5,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fakes import InMemoryResearchStore, InMemoryStorage, RecordingOperations, operations_with
-from fakes.verdict_inputs import FakeVerdictInputs
+from fakes.verdict_inputs import FakeVerdictInputs, SETTLED_PROJECTION
 from solidus.figure_addresses.usecases.facade import store_figure_sources
 from solidus.interfaces.http.app import build_app
 from solidus.kernel.facade import Company, LineItemValue
 from solidus.research_items.ports.facade import ItemRefused
-from solidus.research_items.usecases.facade import ResearchPorts, ResearchService
+from solidus.research_items.usecases.facade import ResearchPorts, ResearchService, VERDICT_QUESTIONS
 
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
 RESEARCH = "/api/companies/MINI/research"
@@ -18,6 +18,10 @@ SECTIONS = "/api/companies/MINI/sections"
 JUDGMENTS = "/api/companies/MINI/judgments"
 ON_BALANCE_SHEET = {"target": "statement:balance_sheet", "level": "watch", "text": "Debt is rising.",
                     "sources": [{"kind": "table", "ref": "balance_sheet", "note": "long-term debt"}]}
+VERDICT = "/api/companies/MINI/verdict"
+ASKED = [f"**{question}** Yes." for question in VERDICT_QUESTIONS]
+JUDGED = {"business_fundamentals": "passes", "management": "fails",
+          "body": "\n\n".join([*ASKED[:5], "**Judgment:** sound.", *ASKED[5:], "**Judgment:** weak."])}
 
 
 def client_of(research):
@@ -33,7 +37,7 @@ def client():
             LineItemValue("revenue", "FY", 2025, None, date(2025, 12, 28), 900_000_000.0, "resolved", None, "")])
     return client_of(ResearchService(
         ResearchPorts(InMemoryResearchStore(), storage, store_figure_sources, lambda: NOW, lambda company: (),
-                      FakeVerdictInputs())))
+                      FakeVerdictInputs(MINI=SETTLED_PROJECTION))))
 
 
 def test_a_refused_save_is_a_422_with_every_reason():
@@ -81,6 +85,23 @@ def test_the_list_leaves_out_text_unless_asked(client):
     assert detailed["items"][0]["text"] is None and detailed["items"][0]["findings"] == []
 
 
+def test_a_conclusion_sent_with_a_verdict_is_never_stored(client):
+    saved = client.put(VERDICT, json={**JUDGED, "conclusion": "investable"})
+    read = client.get(VERDICT).json()
+
+    assert saved.status_code == 200 and saved.json()["conclusion"] == "uninvestable"
+    assert (read["state"], read["conclusion"], read["business_fundamentals"], read["management"]) == (
+        "passed", "uninvestable", "passes", "fails")
+    assert read["returns"] == {"bull": 14.0, "base": 9.5, "bear": -2.0}
+
+
+def test_a_company_without_a_verdict_answers_the_declared_shape(client):
+    read = client.get(VERDICT)
+
+    assert read.status_code == 200
+    assert (read.json()["state"], read.json()["conclusion"], read.json()["body"]) == ("missing", None, None)
+
+
 def test_each_route_declares_its_answer(client):
     paths = client.get("/openapi.json").json()["paths"]
     declared = {
@@ -89,6 +110,8 @@ def test_each_route_declares_its_answer(client):
         ("post", "/api/companies/{ticker}/judgments/confirm"): "ConfirmedJudgment",
         ("get", "/api/companies/{ticker}/research"): "ResearchList",
         ("get", "/api/companies/{ticker}/research/item"): "ResearchItem",
+        ("put", "/api/companies/{ticker}/verdict"): "SavedVerdict",
+        ("get", "/api/companies/{ticker}/verdict"): "Verdict",
     }
     for (method, path), model in declared.items():
         schema = paths[path][method]["responses"]["200"]["content"]["application/json"]["schema"]
