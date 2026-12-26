@@ -13,7 +13,6 @@ HOST_SECRETS = (
     "RESEARCH_DATABASE_URL", "SR_SEC_USER_AGENT", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY",
     "POSTGRES_PASSWORD", "BACKUP_RESTIC_PASSWORD",
 )
-MEMORY_FOR_ALL_THREE = 1050 * 1024 * 1024
 
 
 def text_of(path):
@@ -115,12 +114,37 @@ def test_only_the_api_joins_the_edge_network():
     assert "ports:" not in text_of(APPLICATION) + text_of(INFRASTRUCTURE)
 
 
-def test_the_containers_together_leave_memory_for_the_other_apps():
+def test_each_container_has_its_memory_limit():
     blocks = service_blocks(text_of(APPLICATION)) | service_blocks(text_of(INFRASTRUCTURE))
-    assert sorted(blocks) == ["api", "postgres", "worker"]
-    limits = [re.search(r" mem_limit: (\d+)m\n +memswap_limit: (\d+)m\n", block).groups() for block in blocks.values()]
-    assert all(memory == with_swap for memory, with_swap in limits)
-    assert sum(int(memory) for memory, _ in limits) * 1024 * 1024 <= MEMORY_FOR_ALL_THREE
+    limits = {
+        name: re.search(r" mem_limit: (\d+)m\n +memswap_limit: (\d+)m\n", block).groups()
+        for name, block in blocks.items()
+    }
+    # Only Postgres may swap: a killed Postgres process restarts them all and fails every open run
+    assert limits == {"api": ("320", "320"), "worker": ("512", "512"), "postgres": ("320", "448")}
+
+
+POOL_SIZE = 4
+POOLS_OF_THE_API, POOLS_OF_THE_WORKER = 13, 9
+# Superuser's reserved slots, the migration's two, the backup and a psql session
+OTHER_CONNECTIONS = 3 + 2 + 2
+
+
+def postgres_settings():
+    postgres = service_blocks(text_of(INFRASTRUCTURE))["postgres"]
+    return dict(re.findall(r"^      - (\w+)=(\w+)$", postgres, re.M))
+
+
+def test_postgres_is_set_to_stay_well_under_its_memory_limit():
+    settings = postgres_settings()
+    megabytes = {name: int(settings[name].removesuffix("MB")) for name in ("shared_buffers", "maintenance_work_mem")}
+    assert megabytes["shared_buffers"] * 4 <= 320
+    assert int(settings["autovacuum_max_workers"]) * megabytes["maintenance_work_mem"] <= 16
+    assert settings["max_parallel_workers_per_gather"] == settings["max_parallel_maintenance_workers"] == "0"
+    assert settings["jit"] == "off"
+    assert settings["backend_flush_after"] == "256kB"
+    every_connection = (POOLS_OF_THE_API + POOLS_OF_THE_WORKER) * POOL_SIZE + OTHER_CONNECTIONS
+    assert int(settings["max_connections"]) >= every_connection
 
 
 def test_the_server_works_one_step_of_a_run_at_a_time():
