@@ -17,10 +17,7 @@ export function VerdictAction({ ticker, state }: Props) {
       blocked={state === 'settled' ? undefined : 'Settle the projection first'}
       title="Get the verdict"
       sentence={`An agent answers the ten questions for ${ticker} from its research and its settled projection.`}
-      onEnded={() => {
-        client.invalidateQueries({ queryKey: verdictKey(ticker) })
-        client.invalidateQueries({ queryKey: ['research', ticker] })
-      }}
+      onEnded={() => client.invalidateQueries({ queryKey: verdictKey(ticker) })}
     />
   )
 }

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
-import { answerFromTheMocks, NO_PROJECTIONS, run } from './support.ts'
+import { answerFromTheMocks, NO_PROJECTIONS, NO_RESEARCH, run } from './support.ts'
 
 type Schemas = components['schemas']
 type Reply = Schemas['ThreadMessage']['reply']
@@ -128,6 +128,7 @@ test('asks for a panel and sees it on the company page', async ({ page, baseURL 
     'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/runs/103': () => run(103, runReads++ === 0 ? 'running' : 'completed'),
     'GET /api/companies/NKE': () => ({ ...NIKE, gaps: { line_items: [], breakdowns: [] }, waiting: [] }),
+    'GET /api/companies/NKE/research': () => NO_RESEARCH,
     'GET /api/companies/NKE/layout': layout,
     'GET /api/companies/NKE/panels/1/data': () => data(1, 'Revenue'),
     'GET /api/companies/NKE/panels/2/data': () => data(2, 'Gross margin'),
@@ -146,10 +147,9 @@ test('asks for a panel and sees it on the company page', async ({ page, baseURL 
   await expect(newPanel).toHaveCount(0)
   await page.evaluate(() => Object.assign(window, { sameDocument: true }))
 
-  await main.getByRole('link', { name: 'Companies' }).click()
-  await page.getByRole('link', { name: 'Questions about NKE' }).click()
   await page.getByRole('textbox', { name: 'Ask a new question about NIKE, Inc.' }).fill(ASKED)
   await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page).toHaveURL(/\/companies\/NKE\/questions#question-3$/)
   await expect(page.getByText(ANSWER)).toBeVisible()
 
   await main.getByRole('link', { name: 'NKE' }).click()

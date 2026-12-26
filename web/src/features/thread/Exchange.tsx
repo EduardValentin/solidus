@@ -1,8 +1,10 @@
 import { useId } from 'react'
+import { Link } from 'react-router'
 
 import { useRetryMessage, type Message } from '../../api/thread.ts'
 import { Button } from '../../ui/Button.tsx'
 import { day } from '../../ui/format.ts'
+import { linkStyle } from '../../ui/linkStyle.ts'
 import { Notice } from '../../ui/Notice.tsx'
 import { BusyNote } from './BusyNote.tsx'
 import { ReplyBadge } from './ReplyBadge.tsx'
@@ -37,6 +39,9 @@ export function Exchange({ ticker, message, position, busy, onSent }: Props) {
         </h3>
       )}
       <Outcome reply={message.reply} />
+      <Link to={`/runs?run=${message.reply.run_id}`} className={`${linkStyle} text-size-note`}>
+        View run
+      </Link>
       {started_runs.map((run) => (
         <p key={run.run_id} className="my-8 text-size-note text-muted">
           Started run {run.run_id}: {run.kind}, {run.status_label}

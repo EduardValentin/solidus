@@ -3,12 +3,14 @@ import { shownAt } from '../frame/levels.ts'
 import { MissingSeries } from '../frame/MissingSeries.tsx'
 import type { PanelProps } from '../registry.ts'
 
-export function Table({ data, level }: PanelProps) {
+export function Table({ data, level, rowMarkers, rowActions }: PanelProps) {
   return (
     <>
       <DataTable
         title={level === 'all_data' ? `${data.title}, exact values` : data.title}
         data={shownAt(level, data)}
+        rowMarkers={rowMarkers}
+        rowActions={rowActions}
       />
       <MissingSeries series={data.series} />
     </>

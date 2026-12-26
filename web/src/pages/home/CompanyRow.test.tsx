@@ -123,16 +123,17 @@ describe('CompanyRow', () => {
     expect(container.querySelector('rect')).toBeNull()
   })
 
-  it('links to the questions', () => {
-    renderRow({})
+  it('shows the renewal sentence the service gives', () => {
+    renderRow({ depth: 'researched', attention: ['2 research items need renewal'] })
 
-    expect(screen.getByRole('link', { name: 'Questions about NKE' })).toHaveAttribute('href', '/companies/NKE/questions')
+    expect(row()).toHaveTextContent('Needs attention')
+    expect(row()).toHaveTextContent('2 research items need renewal')
   })
 
-  it('links to no questions for a company not loaded', () => {
-    renderRow({ depth: null, loaded_at: null })
+  it('links to no questions, which the company page does', () => {
+    renderRow({})
 
-    expect(screen.queryByRole('link', { name: 'Questions about NKE' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Questions/ })).not.toBeInTheDocument()
   })
 
   it('marks and unmarks a favourite, and says why when that fails', async () => {

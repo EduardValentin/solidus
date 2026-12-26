@@ -112,8 +112,7 @@ async function answerFromTheMocks(page: Page, origin: string) {
 test('asks a question, reads the reply and follows up on an older one', async ({ page, baseURL }) => {
   const { elsewhere, unmocked, sent } = await answerFromTheMocks(page, new URL(baseURL!).origin)
 
-  await page.goto('/')
-  await page.getByRole('link', { name: 'Questions' }).click()
+  await page.goto('/companies/NKE/questions')
   await expect(page.getByRole('heading', { level: 1, name: 'NIKE, Inc. questions' })).toBeFocused()
 
   await page.getByRole('textbox', { name: 'Ask a new question about NIKE, Inc.' }).fill('What was revenue?')
