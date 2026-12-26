@@ -1,6 +1,6 @@
 import { Info } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router'
+import { useLocation } from 'react-router'
 
 import type { CaseName, Projection } from '../../api/projections.ts'
 import { IconButton } from '../../ui/Button.tsx'
@@ -8,9 +8,9 @@ import { DataTable } from '../../ui/DataTable.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { formatFigure, rowUnitWords, sentence } from '../../ui/format.ts'
 import { State } from '../../ui/State.tsx'
+import { Text, TextLink } from '../../ui/Text.tsx'
 import { AssumptionCell } from './AssumptionCell.tsx'
 import { projectionRows, type ProjectionRow } from './rows.ts'
-import { Text } from '../../ui/Text.tsx'
 
 const INDENTS = ['', 'pl-2', 'pl-4', 'pl-6', 'pl-8']
 
@@ -110,17 +110,16 @@ function RowExplanation({ row }: { row: ProjectionRow }) {
                 {row.inputs.map((input) => (
                   <li key={input.name}>
                     {/* The <base> tag would send a bare "#row" to the home page, so the link keeps the address. */}
-                    <Link
+                    <TextLink
                       to={{ pathname, search, hash: `#${rowId(input.name)}` }}
                       replace
                       onClick={() => {
                         chosen.current = document.getElementById(rowId(input.name))
                         setOpen(false)
                       }}
-                      className="hit relative text-accent underline"
                     >
                       {input.label}
-                    </Link>
+                    </TextLink>
                   </li>
                 ))}
               </ul>

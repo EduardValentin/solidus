@@ -17,5 +17,5 @@ export function Text({ kind, as: Tag = 'span', className, ...rest }: Props) {
 }
 
 export function TextLink({ className, ...rest }: ComponentProps<typeof Link>) {
-  return <Link className={cx('hit rounded-control text-accent underline-offset-2 hover:underline', className)} {...rest} />
+  return <Link className={cx('hit inline-flex max-w-full items-center rounded-control text-accent underline-offset-2 hover:underline', className)} {...rest} />
 }

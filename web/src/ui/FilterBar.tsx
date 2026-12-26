@@ -17,7 +17,7 @@ type Props<T> = {
 export function FilterBar<T extends object>({ title, value, reset, onChange, fields, children }: Props<T>) {
   const phone = useIsPhone()
   const form = useId()
-  const filtered = Object.keys(reset).some((key) => value[key as keyof T] !== reset[key as keyof T])
+  const filtered = (Object.keys(reset) as (keyof T)[]).some((key) => value[key] !== reset[key])
   const [draft, setDraft] = useState<T>()
   const close = () => setDraft(undefined)
   function apply(next: T) {

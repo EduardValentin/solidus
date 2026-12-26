@@ -13,6 +13,7 @@ import { Skeleton, State } from '../../ui/State.tsx'
 import { Status } from '../../ui/Status.tsx'
 import { Text, TextLink } from '../../ui/Text.tsx'
 import { useDebounced } from '../../ui/useDebounced.ts'
+import { useIsPhone } from '../../ui/useIsPhone.ts'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 import { ProjectionFilterBar, TRACKING, type Filter } from './ProjectionFilterBar.tsx'
 
@@ -23,7 +24,8 @@ type Listed = ProjectionList['projections'][number]
 export function ProjectionsPage() {
   const [filter, setFilter] = useState<Filter>({ text: '', shown: 'base', status: '', least: '' })
   const query = useDebounced(filter.text, TYPING_PAUSE_MS).trim()
-  const least = useDebounced(filter.least, TYPING_PAUSE_MS).trim()
+  const typed = useDebounced(filter.least, TYPING_PAUSE_MS)
+  const least = (useIsPhone() ? filter.least : typed).trim()
   const minimum = least === '' ? NaN : Number(least)
 
   return (
@@ -108,12 +110,14 @@ function Projections({ rows, shown }: { rows: Listed[]; shown: CaseName }) {
           return {
             key: row.company,
             label: (
-              <span className="grid">
-                <TextLink to={`/companies/${encodeURIComponent(row.company)}/projection`}>{row.company}</TextLink>
-                <span className="truncate">
-                  <Text kind="quiet">{row.name}</Text>
+              <TextLink to={`/companies/${encodeURIComponent(row.company)}/projection`}>
+                <span className="grid min-w-0">
+                  {row.company}{' '}
+                  <span className="truncate">
+                    <Text kind="quiet">{row.name}</Text>
+                  </span>
                 </span>
-              </span>
+              </TextLink>
             ),
             values: {
               return: yearly === null ? null : signedPercent(yearly),
