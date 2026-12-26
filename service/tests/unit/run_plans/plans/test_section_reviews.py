@@ -1,29 +1,42 @@
 import pytest
 
 from solidus.run_plans.plans.facade import (
+    end_step,
     review_state,
     review_steps,
     section_review,
     settled,
     Subject,
-    withhold_step,
 )
 from solidus.run_plans.ports.facade import StepResult
+from solidus.runs.ports.facade import AgentResult
 
 SUBJECT = Subject("management", "management-analyst", ("management", "capital_allocation"))
 CLEAN = StepResult("", (), None)
 WRITTEN = {"write.management": CLEAN}
 
 
-def reviewed(number: int, *facts: str) -> dict[str, StepResult]:
-    return {f"review.management.{number}.prose-reviewer": CLEAN,
+def reviewed(number: int, *facts: str, prose: tuple[str, ...] = ()) -> dict[str, StepResult]:
+    return {f"review.management.{number}.prose-reviewer": StepResult("", prose, None),
             f"review.management.{number}.fact-checker": StepResult("", facts, None)}
 
 
+FACT = "management: 1: source: c"
 PASSED = WRITTEN | reviewed(0)
 REPORTED = (WRITTEN | reviewed(0, "management: 1: source: a") | {"fix.management.1": CLEAN}
             | reviewed(1, "management: 1: source: b") | {"fix.management.2": CLEAN}
-            | reviewed(2, "management: 1: source: c"))
+            | {"review.management.2.fact-checker": StepResult("", (FACT,), None)})
+WITHHELD = REPORTED | {"withhold.management": StepResult("management", (), None)}
+CUT = WITHHELD | {"cut.management": CLEAN}
+
+
+def never(*_) -> str:
+    raise AssertionError("no step is run")
+
+
+def ending(done) -> str | None:
+    step = end_step("ACME", SUBJECT, done, never, never)
+    return None if step is None else step.key
 
 
 def test_a_subject_is_written_then_reviewed_by_both():
@@ -47,27 +60,69 @@ def test_the_writer_is_told_the_panels_of_the_page():
     assert "Panels:" not in review.review_input
 
 
-def test_a_reported_subject_gets_a_withhold_step():
+def test_findings_left_are_withheld_then_cut_then_closed():
+    assert [ending(done) for done in (REPORTED, WITHHELD, CUT, CUT | {"close.management": CLEAN})] == [
+        "withhold.management", "cut.management", "close.management", None]
+
+
+def test_the_withhold_step_is_given_the_findings_of_the_service_and_the_fact_checker():
     asked = []
 
     def withhold(company, keys, findings) -> str:
         asked.append((company, keys, findings))
         return "management"
 
-    step = withhold_step("ACME", SUBJECT, REPORTED, withhold)
+    step = end_step("ACME", SUBJECT, REPORTED, withhold, never)
 
-    assert step.key == "withhold.management"
     assert step.action() == "management"
-    assert asked == [("ACME", SUBJECT.keys, ("fact-checker: management: 1: source: c",))]
+    assert asked == [("ACME", SUBJECT.keys, (f"fact-checker: {FACT}",))]
 
 
-@pytest.mark.parametrize("done", [{}, WRITTEN, PASSED, REPORTED | {"withhold.management": CLEAN}])
-def test_a_subject_with_nothing_to_withhold_gets_no_withhold_step(done):
-    assert withhold_step("ACME", SUBJECT, done, lambda *_: "") is None
+def test_the_writer_cuts_only_what_the_findings_name_in_its_own_conversation():
+    fixed = WITHHELD | {"fix.management.2": StepResult(
+        "", (), AgentResult("", "completed", None, (), 0.0, "conversation-7"))}
+
+    step = end_step("ACME", SUBJECT, fixed, never, never)
+
+    assert (step.agent, step.conversation) == ("management-analyst", "conversation-7")
+    assert step.input.splitlines() == [
+        "Company: ACME", "Sections: management, capital_allocation", "Task: cut",
+        "Delete the sentence or item that each finding below names. Rewrite nothing and add nothing, also where "
+        "another of your rules says to keep the sentence. Save each named section with save_section.",
+        f"fact-checker: {FACT}"]
 
 
-def test_a_subject_is_settled_when_passed_or_withheld():
+@pytest.mark.parametrize("facts, withheld", [
+    ("management: 0: missing: it is not saved", "management"),
+    (FACT, ""),
+])
+def test_nothing_is_cut_where_nothing_was_saved(facts, withheld):
+    done = REPORTED | {"review.management.2.fact-checker": StepResult("", (facts,), None),
+                       "withhold.management": StepResult(withheld, (), None)}
+
+    assert ending(done) == "close.management"
+
+
+@pytest.mark.parametrize("done", [{}, WRITTEN, PASSED, CUT | {"close.management": CLEAN}])
+def test_a_subject_with_nothing_left_to_end_gets_no_step(done):
+    assert ending(done) is None
+
+
+def test_open_points_are_closed_onto_a_passed_subject():
+    done = WRITTEN | reviewed(0, prose=("management: 1: clarity: d",)) | {"fix.management.1": CLEAN} | reviewed(
+        1, prose=("management: 1: clarity: e",)) | {"fix.management.2": CLEAN} | {
+        "review.management.2.fact-checker": CLEAN}
+    asked = []
+
+    step = end_step("ACME", SUBJECT, done, never, lambda *given: asked.append(given) or "")
+    step.action()
+
+    assert step.key == "close.management"
+    assert asked == [("ACME", SUBJECT.keys, (), ("management: 1: clarity: e",))]
+
+
+def test_a_subject_is_settled_when_passed_or_closed():
     assert review_state(section_review("ACME", SUBJECT), REPORTED) == "reported"
     assert [settled("ACME", SUBJECT, done) for done in (
-        {}, WRITTEN, PASSED, REPORTED, REPORTED | {"withhold.management": CLEAN})] == [
-        False, False, True, False, True]
+        {}, WRITTEN, PASSED, REPORTED, WITHHELD, CUT, CUT | {"close.management": CLEAN})] == [
+        False, False, True, False, False, False, True]

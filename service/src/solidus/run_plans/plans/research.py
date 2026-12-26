@@ -7,13 +7,16 @@ from solidus.run_plans.plans.defaults import PlanDefaults
 from solidus.run_plans.plans.judgment import judge_step
 from solidus.run_plans.plans.review import review_steps
 from solidus.run_plans.plans.section_reviews import (
+    Close,
+    cut_findings,
+    end_step,
     passed_keys,
+    point_count,
     section_review,
     settled,
     Subject,
     withheld_keys,
     Withhold,
-    withhold_step,
 )
 from solidus.run_plans.ports.facade import AgentStep, ServiceStep, Step, StepResult
 
@@ -44,6 +47,7 @@ class ResearchWork:
     # id and title of every panel on the page that is not hidden
     panels: Callable[[str], Sequence[tuple[int, str]]]
     withhold: Withhold
+    close: Close
 
 
 class ResearchPlan(PlanDefaults):
@@ -95,6 +99,7 @@ class ResearchPlan(PlanDefaults):
         return "\n".join([
             f"Peers: {', '.join(peers)}." if peers else "No peer is linked.",
             f"{len(passed)} of {len(keys)} sections passed their reviews.",
+            *review_lines(company, subjects, done),
             f"Withheld with findings: {', '.join(withheld)}." if withheld else "No section was withheld.",
             f"{sum(key.startswith('judge.') for key in done)} judgments were asked for.",
         ])
@@ -118,7 +123,8 @@ class ResearchPlan(PlanDefaults):
             BUSINESS,
             COMPETITORS,
         ]
-        return subject_steps(company, subjects, done, self._work.withhold, self._work.panels(company))
+        return subject_steps(company, subjects, done, self._work.withhold, self._work.close,
+                             self._work.panels(company))
 
 
 def call_subject(key: str) -> Subject:
@@ -126,12 +132,22 @@ def call_subject(key: str) -> Subject:
 
 
 def subject_steps(company: str, subjects: Sequence[Subject], done: Mapping[str, StepResult], withhold: Withhold,
-                  panels: Sequence[tuple[int, str]]) -> list[Step]:
-    """The next steps of each subject, with the withholding ones first."""
-    withholding = [withhold_step(company, subject, done, withhold) for subject in subjects]
+                  close: Close, panels: Sequence[tuple[int, str]]) -> list[Step]:
+    """The next steps of each subject, with the ones that end a review first."""
+    ending = [end_step(company, subject, done, withhold, close) for subject in subjects]
     return [
-        *(step for step in withholding if step is not None),
+        *(step for step in ending if step is not None),
         *(step for subject in subjects for step in review_steps(section_review(company, subject, panels), done)),
+    ]
+
+
+def review_lines(company: str, subjects: Sequence[Subject], done: Mapping[str, StepResult]) -> list[str]:
+    """What the reviews of a run cut, and how many prose points they left open; nothing when neither happened."""
+    cut = [finding for subject in subjects for finding in cut_findings(company, subject, done)]
+    points = point_count(company, subjects, done)
+    return [
+        *(["Cut what these findings name:", *cut] if cut else []),
+        *([f"Open prose points: {points}."] if points else []),
     ]
 
 

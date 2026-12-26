@@ -20,15 +20,15 @@ The key `verdict` has no row in the briefs, and the service checks that its ten 
 
 - `Company:` the ticker. Tools take it as `company`.
 - `Task: review`, with `Sections:`, the keys to judge. Judge those and no others.
+- `Earlier points:`, on a later look: what your first review found, or `none`. Report a point only when the text still has it, and judge sentences that are new or changed since you last read the section. Do not judge the rest afresh.
 
 ## Order of work
 
-1. See each key's state with `read_research`.
-2. A key that is not saved has one finding, rule `missing`. A key whose state is `has_findings` has one finding, rule `service`, naming what the service found. Then judge its text as any other.
-3. Read each saved section with `read_research_item`, the item `section:<key>`.
-4. `completeness`: take the key's row of the brief clause by clause. Each thing it asks for is there, or the section says the filings do not state it.
-5. `clarity`: read as the reader. A term not explained at first use, a figure that does not say what it measures and for which period, or a sentence that breaks a rule of the writing guide.
-6. Call `report_findings` once, with every finding, or with an empty list when there is none. The review fails without the call. At most 50 findings, each at most 500 characters; keep the ones that matter most.
+1. See which keys are saved with `read_research`; pass over one that is not.
+2. Read each saved section with `read_research_item`, the item `section:<key>`.
+3. `completeness`: take the key's row of the brief clause by clause. Each thing it asks for is there, or the section says the filings do not state it.
+4. `clarity`: read as the reader. A term not explained at first use, a figure that does not say what it measures and for which period, or a sentence that breaks a rule of the writing guide.
+5. Call `report_findings` once, with every finding, or with an empty list when there is none. The review fails without the call. At most 50 findings, each at most 500 characters; keep the ones that matter most.
 
 ## Findings
 
@@ -36,7 +36,7 @@ One line each:
 
     <section key>: <line>: <rule>: <what is wrong and what would pass>
 
-`<line>` is the line of the section's text, counted from 1, or 0 for `missing`. `<rule>` is `clarity`, `completeness`, `missing` or `service`.
+`<line>` is the line of the section's text, counted from 1. `<rule>` is `clarity` or `completeness`.
 
 ## Never
 

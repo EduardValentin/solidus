@@ -1,13 +1,25 @@
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
-from solidus.run_plans.plans.review import open_findings, Review, review_state
-from solidus.run_plans.ports.facade import ServiceStep, StepResult
+from solidus.run_plans.plans.review import (
+    ADVISER,
+    open_findings,
+    open_points,
+    Review,
+    review_state,
+    writer_conversation,
+)
+from solidus.run_plans.ports.facade import AgentStep, ServiceStep, Step, StepResult
 
-REVIEWERS = ("prose-reviewer", "fact-checker")
+REVIEWERS = (ADVISER, "fact-checker")
+CUT = ("Task: cut\n"
+       "Delete the sentence or item that each finding below names. Rewrite nothing and add nothing, also where "
+       "another of your rules says to keep the sentence. Save each named section with save_section.")
 
 # (company, the subject's keys, the open findings) -> the keys withheld, joined by ", "
 Withhold = Callable[[str, Sequence[str], Sequence[str]], str]
+# (company, the subject's keys, the open findings, the open points) -> the keys still withheld, joined by ", "
+Close = Callable[[str, Sequence[str], Sequence[str], Sequence[str]], str]
 
 
 @dataclass(frozen=True)
@@ -29,25 +41,45 @@ def section_review(company: str, subject: Subject, panels: Sequence[tuple[int, s
                   f"Company: {company}\nTask: review\n{sections}")
 
 
-def withhold_step(company: str, subject: Subject, done: Mapping[str, StepResult],
-                  withhold: Withhold) -> ServiceStep | None:
-    """The step that withholds what the last review still names; None when there is nothing left to withhold."""
+def end_step(company: str, subject: Subject, done: Mapping[str, StepResult], withhold: Withhold,
+             close: Close) -> Step | None:
+    """What a reviewed subject still needs: findings left after the last fix are withheld, then cut, and the
+    service settles what stays withheld and keeps the open points. None when there is nothing left to do."""
     review = section_review(company, subject)
-    key = _withhold_key(subject)
-    if key in done or review_state(review, done) != "reported":
+    state = review_state(review, done)
+    if state == "working":
         return None
-    findings = open_findings(review, done)
-    return ServiceStep(key, lambda: withhold(company, subject.keys, findings))
+    findings, points = open_findings(review, done), open_points(review, done)
+    withholding, cutting, closing = (f"{each}.{subject.name}" for each in ("withhold", "cut", "close"))
+    if state == "reported" and withholding not in done:
+        return ServiceStep(withholding, lambda: withhold(company, subject.keys, findings))
+    if closing in done or (withholding not in done and not points):
+        return None
+    cuttable = _cuttable(findings)
+    if cuttable and done[withholding].text and cutting not in done:
+        text = "\n".join([f"Company: {company}", f"Sections: {', '.join(subject.keys)}", CUT, *cuttable])
+        return AgentStep(cutting, subject.writer, text, (withholding,),
+                         conversation=writer_conversation(review, done))
+    return ServiceStep(closing, lambda: close(company, subject.keys, findings, points))
 
 
 def settled(company: str, subject: Subject, done: Mapping[str, StepResult]) -> bool:
-    state = review_state(section_review(company, subject), done)
-    return state == "passed" or (state == "reported" and _withhold_key(subject) in done)
+    return (review_state(section_review(company, subject), done) != "working"
+            and end_step(company, subject, done, _not_run, _not_run) is None)
 
 
 def withheld_keys(subject: Subject, done: Mapping[str, StepResult]) -> tuple[str, ...]:
-    step = done.get(_withhold_key(subject))
+    step = done.get(f"close.{subject.name}") or done.get(f"withhold.{subject.name}")
     return tuple(step.text.split(", ")) if step and step.text else ()
+
+
+def cut_findings(company: str, subject: Subject, done: Mapping[str, StepResult]) -> list[str]:
+    """The findings whose statement a cut deleted, of the keys no longer withheld, without the reviewer's name."""
+    if f"cut.{subject.name}" not in done:
+        return []
+    given = _cuttable(open_findings(section_review(company, subject), done))
+    cut = {*done[f"withhold.{subject.name}"].text.split(", ")} - {*withheld_keys(subject, done)}
+    return [finding.partition(": ")[2] for finding in given if _parts(finding)[1] in cut]
 
 
 def passed_keys(company: str, subject: Subject, done: Mapping[str, StepResult]) -> tuple[str, ...]:
@@ -58,11 +90,29 @@ def passed_keys(company: str, subject: Subject, done: Mapping[str, StepResult]) 
     return tuple(key for key in subject.keys if key not in left_out)
 
 
+def point_count(company: str, subjects: Sequence[Subject], done: Mapping[str, StepResult]) -> int:
+    return sum(len(open_points(section_review(company, subject), done))
+               for subject in subjects if settled(company, subject, done))
+
+
 def _missing_keys(company: str, subject: Subject, done: Mapping[str, StepResult]) -> set[str]:
+    return {_parts(finding)[1] for finding in open_findings(section_review(company, subject), done)
+            if _is_missing(finding)}
+
+
+def _cuttable(findings: Sequence[str]) -> list[str]:
+    return [finding for finding in findings if not _is_missing(finding)]
+
+
+def _is_missing(finding: str) -> bool:
+    parts = _parts(finding)
+    return len(parts) > 3 and parts[3] == "missing"
+
+
+def _parts(finding: str) -> list[str]:
     # An open finding reads `<reviewer>: <key>: <line>: <rule>: <text>`
-    named = [finding.split(": ", 4) for finding in open_findings(section_review(company, subject), done)]
-    return {parts[1] for parts in named if len(parts) > 3 and parts[3] == "missing"}
+    return finding.split(": ", 4)
 
 
-def _withhold_key(subject: Subject) -> str:
-    return f"withhold.{subject.name}"
+def _not_run(*_: object) -> str:
+    return ""

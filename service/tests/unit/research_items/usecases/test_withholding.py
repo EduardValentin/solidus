@@ -2,7 +2,12 @@ from dataclasses import replace
 from datetime import timedelta
 
 from solidus.research_items.ports.facade import Finding
-from solidus.research_items.usecases.facade import ResearchService, withhold_sections
+from solidus.research_items.usecases.facade import (
+    close_sections,
+    note_open_points,
+    ResearchService,
+    withhold_sections,
+)
 
 KEYS = ("business", "customers")
 
@@ -79,3 +84,48 @@ def test_saving_the_section_again_clears_it(ports):
     save(ports, "business", "It sells boots.")
 
     assert (saved(ports)["business"].status, saved(ports)["business"].findings) == ("passed", ())
+
+
+POINT = "business: 2: clarity: explain the term"
+
+
+def test_a_section_withheld_for_prose_points_only_passes_when_closed(ports):
+    save(ports, "business")
+    before = saved(ports)["business"]
+    withhold_sections(ports, "MINI", KEYS, [f"prose-reviewer: {POINT}"])
+
+    withheld = close_sections(ports, "MINI", KEYS, [], [POINT])
+
+    assert withheld == ()
+    assert saved(ports)["business"] == replace(
+        before, fields={"open_points": [{"rule": "clarity", "line": 2, "text": "explain the term"}]})
+
+
+def test_closing_keeps_a_section_an_open_finding_names_as_it_was_saved(ports):
+    save(ports, "business")
+    withhold_sections(ports, "MINI", KEYS, ["fact-checker: business: 1: source: wrong"])
+
+    withheld = close_sections(ports, "MINI", KEYS, ["fact-checker: business: 1: source: wrong"], [])
+
+    assert withheld == ("business",)
+    assert saved(ports)["business"].findings == (Finding("source", 1, "wrong"),)
+
+
+def test_closing_keeps_what_the_service_itself_refuses(ports):
+    save(ports, "business", "Sales were $5 billion.")
+
+    withheld = close_sections(ports, "MINI", KEYS, [], [])
+
+    assert withheld == ("business",)
+    assert [finding.rule for finding in saved(ports)["business"].findings] == ["unsupported_figure"]
+
+
+def test_open_points_change_no_state_and_leave_no_trace_once_gone(ports):
+    save(ports, "business")
+
+    note_open_points(ports, "MINI", KEYS, [POINT])
+    noted = saved(ports)["business"]
+    note_open_points(ports, "MINI", KEYS, [])
+
+    assert (noted.status, noted.findings, list(noted.fields)) == ("passed", (), ["open_points"])
+    assert saved(ports)["business"].fields == {}
