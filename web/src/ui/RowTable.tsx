@@ -176,7 +176,7 @@ export function RowTable<Key extends string>({
                   role="cell"
                   colSpan={columns.length}
                   className={cx(
-                    'relative z-10 row-start-3 -col-end-1 min-w-0 @2xl:col-span-full @2xl:row-start-auto',
+                    'relative z-10 row-start-3 -col-end-1 min-w-0 @2xl:row-start-auto',
                     hasLead ? 'col-start-2' : 'col-start-1',
                   )}
                 >
