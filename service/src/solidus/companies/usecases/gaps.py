@@ -12,7 +12,22 @@ from solidus.kernel.facade import (
 
 
 def company_gaps(reader: StoreReader, ticker: str, values: Sequence[LineItemValue]) -> dict:
-    return {"line_items": _line_item_gaps(values), "breakdowns": _missing_breakdowns(reader, ticker)}
+    line_items, breakdowns = _line_item_gaps(values), _missing_breakdowns(reader, ticker)
+    return {"line_items": line_items, "breakdowns": breakdowns,
+            "sentences": _sentences(line_items, len(breakdowns))}
+
+
+def _sentences(line_items: Sequence[dict], breakdowns: int) -> list[str]:
+    """What the list of companies and a company's page both say is missing."""
+    unsourced, differing = (sum(UNRESOLVED_PROBLEMS[status] in gap["problem"] for gap in line_items)
+                            for status in ("unmapped", "mismatch"))
+    return [sentence for count, sentence in (
+        (unsourced, "1 line item has no source" if unsourced == 1 else f"{unsourced} line items have no source"),
+        (differing, "1 line item differs from the filed statement" if differing == 1
+         else f"{differing} line items differ from the filed statement"),
+        (breakdowns, "1 revenue breakdown is missing" if breakdowns == 1
+         else f"{breakdowns} revenue breakdowns are missing"),
+    ) if count]
 
 
 def _line_item_gaps(values: Sequence[LineItemValue]) -> list[dict]:

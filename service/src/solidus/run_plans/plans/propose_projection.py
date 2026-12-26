@@ -18,14 +18,15 @@ class ProposeProjectionPlan(PlanDefaults):
     kind = "propose_projection"
     default_budget_usd = 5.0
 
-    def __init__(self, problems: Callable[[str], list[str]], researched: Callable[[str], bool],
+    def __init__(self, problems: Callable[[str], list[str]], refusal: Callable[[str], str | None],
                  changed_at: Callable[[str], datetime | None]) -> None:
         self._problems = problems
-        self._researched = researched
+        self._refusal = refusal
         self._changed_at = changed_at
 
     def refusals(self, company: str, request: Mapping[str, object]) -> list[str]:
-        return [] if self._researched(company) else [f"{company} is not researched; run research first"]
+        reason = self._refusal(company)
+        return [] if reason is None else [reason]
 
     def steps(self, request: Mapping[str, object], done: Mapping[str, StepResult]) -> list[Step]:
         if CONFIRM in done:

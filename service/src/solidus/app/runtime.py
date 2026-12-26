@@ -42,6 +42,7 @@ from solidus.companies.usecases.facade import (
     await_peer_loads,
     company_depth,
     company_gaps,
+    proposal_refusal,
     CompanyPorts,
     CompanyService,
     link_peers,
@@ -346,7 +347,7 @@ def build_run_plans(
         ReadKpisPlan(partial(read_kpis_text, kpis), partial(waiting_kpis, kpis)),
         ResearchPlan(research_work(research, companies, panels), close_gaps),
         JudgmentPlan(partial(judgment_target_refusals, research)),
-        ProposeProjectionPlan(partial(proposal_problems, projections), partial(is_researched, companies),
+        ProposeProjectionPlan(partial(proposal_problems, projections), partial(proposal_refusal_of, companies),
                               partial(projection_changed_at, projections)),
         VerdictPlan(partial(has_passed_research, research), research.verdict_inputs.inputs,
                     partial(verdict_saved_at, research),
@@ -358,6 +359,10 @@ def build_run_plans(
 
 def is_researched(companies: CompanyPorts, company: str) -> bool:
     return company_depth(companies, company) in ("researched", "projected")
+
+
+def proposal_refusal_of(companies: CompanyPorts, company: str) -> str | None:
+    return proposal_refusal(company, company_depth(companies, company))
 
 
 def projection_changed_at(projections: ProjectionStore, company: str) -> datetime | None:

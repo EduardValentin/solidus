@@ -863,7 +863,7 @@
     "/api/companies/{ticker}": {
       "get": {
         "summary": "Shows a company's status, and queues a refresh when its data is more than seven days old.",
-        "description": "Shows a company's status, and queues a refresh when its data is more than seven days old.\nReturns the company's list entry, with its attention sentences and revenue, then its gaps, what waits for the owner, and a sentence for each move of its fiscal year end.",
+        "description": "Shows a company's status, and queues a refresh when its data is more than seven days old.\nReturns the company's list entry, with its attention sentences and revenue, then its gaps and the sentences that sum them up, what waits for the owner, a sentence for each move of its fiscal year end, and why no projection can be proposed yet.",
         "operationId": "open_company_api_companies__ticker__get",
         "parameters": [
           {
@@ -4801,6 +4801,17 @@
             },
             "type": "array",
             "title": "Year End Changes"
+          },
+          "proposal_refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Refusal"
           }
         },
         "type": "object",
@@ -4817,7 +4828,8 @@
           "revenue",
           "gaps",
           "waiting",
-          "year_end_changes"
+          "year_end_changes",
+          "proposal_refusal"
         ],
         "title": "CompanyStatus"
       },
@@ -5594,12 +5606,20 @@
             },
             "type": "array",
             "title": "Breakdowns"
+          },
+          "sentences": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sentences"
           }
         },
         "type": "object",
         "required": [
           "line_items",
-          "breakdowns"
+          "breakdowns",
+          "sentences"
         ],
         "title": "Gaps"
       },

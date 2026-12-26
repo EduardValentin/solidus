@@ -50,12 +50,14 @@ class LineItemGap(BaseModel):
 class Gaps(BaseModel):
     line_items: list[LineItemGap]
     breakdowns: list[str]
+    sentences: list[str]
 
 
 class CompanyStatus(CompanyEntry):
     gaps: Gaps | None
     waiting: list[str]
     year_end_changes: list[str]
+    proposal_refusal: str | None
 
 
 class SearchMatch(BaseModel):

@@ -32,7 +32,8 @@ def list_entry(ports: CompanyPorts, known: KnownCompany) -> dict:
 def company_status(ports: CompanyPorts, known: KnownCompany) -> dict:
     signs, figures = _signs(ports, known), _figures(ports, known)
     return {**_entry(ports, known, signs, figures), "gaps": figures.gaps, "waiting": list(signs.waiting),
-            "year_end_changes": figures.year_end_changes}
+            "year_end_changes": figures.year_end_changes,
+            "proposal_refusal": proposal_refusal(known.company.ticker, signs.depth)}
 
 
 def company_depth(ports: CompanyPorts, ticker: str) -> str | None:
@@ -42,6 +43,13 @@ def company_depth(ports: CompanyPorts, ticker: str) -> str | None:
     except InvalidTicker:
         return None
     return None if known is None else _signs(ports, known).depth
+
+
+def proposal_refusal(company: str, depth: str | None) -> str | None:
+    """Why no projection can be proposed, so it is known before a run is started."""
+    if depth in ("researched", "projected"):
+        return None
+    return f"{company} is not researched; run research first"
 
 
 def industry_warning(sic: str | None) -> str | None:
@@ -74,10 +82,8 @@ def _entry(ports: CompanyPorts, known: KnownCompany, signs: CompanySigns, figure
 
 def _attention(ports: CompanyPorts, known: KnownCompany, signs: CompanySigns, figures: _Figures,
                has_waiting_job: bool) -> list[str]:
-    sentences = []
-    missing = 0 if figures.gaps is None else len(figures.gaps["line_items"])
-    if missing:
-        sentences.append("1 line item has no source" if missing == 1 else f"{missing} line items have no source")
+    # A missing breakdown alone asks nothing of the owner; beside a line item gap it is counted as the page lists it
+    sentences = [*figures.gaps["sentences"]] if figures.gaps is not None and figures.gaps["line_items"] else []
     if known.loaded_at is None and not has_waiting_job:
         sentences.append(NOT_LOADED_SENTENCE)
     if is_stale(known, ports.now()):
