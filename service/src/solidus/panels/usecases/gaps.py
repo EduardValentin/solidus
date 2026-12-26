@@ -23,7 +23,7 @@ def gap_notes(figures: Iterable[FigureName], gaps: Sequence[Mapping], metrics: S
             for year in years for item in _line_items(figure.name, year, inputs)}
     return [
         {"text": f"{gap['label']}: {gap['problem'].replace('; ', ' or ')} in {_year_ranges(affected)}.",
-         "fiscal_years": affected}
+         "fiscal_years": affected, "kind": "line_item"}
         for gap in gaps
         if (affected := [year for year in gap["fiscal_years"] if (gap["line_item"], year) in used])
     ]

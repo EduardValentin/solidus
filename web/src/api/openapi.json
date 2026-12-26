@@ -5644,12 +5644,21 @@
             },
             "type": "array",
             "title": "Fiscal Years"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "line_item",
+              "year_end"
+            ],
+            "title": "Kind"
           }
         },
         "type": "object",
         "required": [
           "text",
-          "fiscal_years"
+          "fiscal_years",
+          "kind"
         ],
         "title": "GapNote"
       },

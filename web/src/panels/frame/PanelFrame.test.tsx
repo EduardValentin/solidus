@@ -163,7 +163,7 @@ describe('PanelFrame', () => {
   })
 
   it('says which gap affects the years it draws, and follows the range', () => {
-    const gap_notes = [{ text: 'Debt repaid: mismatch in FY2016.', fiscal_years: [2016] }]
+    const gap_notes = [{ text: 'Debt repaid: mismatch in FY2016.', fiscal_years: [2016], kind: 'line_item' as const }]
     const data = panelData({ periods: years(11), gap: gap_notes[0]!.text, gap_notes })
     draw({ level: 'trend', data })
     expect(screen.queryByText(/Debt repaid/)).toBeNull()

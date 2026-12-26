@@ -4,7 +4,6 @@ import { hasPlot } from '../registry.ts'
 import { periodsAt } from './levels.ts'
 
 const MOST_NAMED = 3
-const YEAR_END_NOTE = 'The year end moved'
 
 /** The notes that concern a year the panel draws; every one when it draws no year at all. */
 export function gapWords(data: PanelData, type: string, level: Level, range: ChartRange): string | null {
@@ -12,16 +11,17 @@ export function gapWords(data: PanelData, type: string, level: Level, range: Cha
   const shown = (data.gap_notes ?? []).filter(
     ({ fiscal_years }) => drawn.size === 0 || fiscal_years.some((year) => drawn.has(year)),
   )
-  return gapLine(shown.map(({ text }) => text)) || null
+  return gapLine(shown) || null
 }
 
 /** The service's own line: three line items by name and the rest counted, then every year end that moved. */
-function gapLine(notes: string[]) {
-  const items = notes.filter((note) => !note.startsWith(YEAR_END_NOTE)).map((note) => note.replace(/\.$/, ''))
+function gapLine(notes: NonNullable<PanelData['gap_notes']>) {
+  const textsOf = (kind: string) => notes.filter((note) => note.kind === kind).map(({ text }) => text)
+  const items = textsOf('line_item').map((text) => text.replace(/\.$/, ''))
   const left = items.length - MOST_NAMED
   const named = left > 0 ? [...items.slice(0, MOST_NAMED), `${left} more line item${left === 1 ? '' : 's'}`] : items
   const line = named.length > 0 ? [`${named.join('; ')}.`] : []
-  return [...line, ...notes.filter((note) => note.startsWith(YEAR_END_NOTE))].join(' ')
+  return [...line, ...textsOf('year_end')].join(' ')
 }
 
 function drawnYears(data: PanelData, type: string, level: Level, range: ChartRange) {

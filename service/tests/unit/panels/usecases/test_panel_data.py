@@ -341,6 +341,7 @@ def test_a_change_that_leaves_no_transition_still_gives_the_reason_for_the_missi
 
     assert values_of(answer["series"][0]) == [None, None]
     assert answer["gap"] == "The year end moved between FY2021 and FY2022, so no growth is given from one to the other."
+    assert [note["kind"] for note in answer["gap_notes"]] == ["year_end"]
 
 
 def test_no_growth_of_a_figure_read_from_a_document_is_given_across_a_change_of_year_end(storage):

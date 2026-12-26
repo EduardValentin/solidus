@@ -82,7 +82,7 @@ const data = (id: number, names: string[]): Schemas['PanelDataAnswer'] => ({
     notes: [],
   },
   gap: null,
-  gap_notes: id === 4 ? [{ text: 'Total debt: not found in FY2026', fiscal_years: [2026] }] : [],
+  gap_notes: id === 4 ? [{ text: 'Total debt: not found in FY2026', fiscal_years: [2026], kind: 'line_item' }] : [],
   unavailable: null,
 })
 

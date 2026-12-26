@@ -1949,6 +1949,11 @@ export interface components {
             text: string;
             /** Fiscal Years */
             fiscal_years: number[];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "line_item" | "year_end";
         };
         /** Gaps */
         Gaps: {

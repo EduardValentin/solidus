@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { panelData, quarters, table, years } from '../testing.ts'
 import { gapWords } from './gapNotes.ts'
 
-const note = (text: string, ...fiscal_years: number[]) => ({ text, fiscal_years })
+const note = (text: string, ...fiscal_years: number[]) => ({ text, fiscal_years, kind: 'line_item' as const })
 const line = 'Revenue: differs in FY2016; Debt: no source in FY2025.'
 const old = note('Revenue: differs in FY2016.', 2016)
 const current = note('Debt: no source in FY2025.', 2025)
@@ -44,7 +44,7 @@ describe('gapWords', () => {
 
   it('names three line items and counts the rest, and keeps every year end that moved', () => {
     const items = ['Revenue', 'Debt', 'Cash', 'Inventory', 'Goodwill'].map((label) => note(`${label}: gap.`, 2025))
-    const moved = note('The year end moved: the months between are in neither year.', 2024, 2025)
+    const moved = { ...note('No growth is given from FY2024 to FY2025.', 2024, 2025), kind: 'year_end' as const }
 
     expect(words('trend', { gap_notes: [...items.slice(0, 4), moved] })).toBe(
       `Revenue: gap; Debt: gap; Cash: gap; 1 more line item. ${moved.text}`,
