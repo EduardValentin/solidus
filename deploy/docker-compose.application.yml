@@ -4,7 +4,7 @@ x-app: &app
   image: ${APP_IMAGE:?APP_IMAGE is required}
   restart: unless-stopped
   env_file: ["${SRV_ROOT:-/srv}/apps/investing-research/.env"]
-  environment:
+  environment: &environment
     APP_BASE_PATH: ${APP_BASE_PATH?APP_BASE_PATH is required}
     RESEARCH_ALLOWED_HOSTS: ${EDGE_HOSTNAME:?EDGE_HOSTNAME is required},api
     RESEARCH_API_HOST: 0.0.0.0
@@ -29,6 +29,10 @@ services:
     <<: *app
     container_name: investing-research-${DEPLOY_ENV}-api
     command: ["api"]
+    # The env file holds the Claude token, which only the worker may have
+    environment:
+      <<: *environment
+      CLAUDE_CODE_OAUTH_TOKEN: ""
     mem_limit: 320m
     memswap_limit: 320m
     healthcheck:

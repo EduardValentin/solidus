@@ -164,7 +164,8 @@ jobs:
     timeout-minutes: 5
     permissions: {}
     needs: [unit-tests, postgres-tests, frontend-tests, frontend-e2e, image]
-    if: always() && github.event_name == 'pull_request'
+    # GitHub counts a skipped required check as passed
+    if: always()
     steps:
       - name: Fail unless every check succeeded
         env:
@@ -212,14 +213,18 @@ jobs:
           mask() {
             if ((${#1} >= 4)); then echo "::add-mask::$1"; fi
           }
+          mask_name() {
+            mask "$1"
+            mask "$(tr '[:lower:]' '[:upper:]' <<< "$1")"
+          }
           mask_host() {
             local name="${1%.}" domain
-            mask "${name}"
-            mask "${name%%.*}"
+            mask_name "${name}"
+            mask_name "${name%%.*}"
             if [[ "${name}" == *.* ]]; then
               domain="${name#*.}"
-              mask "${domain}"
-              mask "${domain%%.*}"
+              mask_name "${domain}"
+              mask_name "${domain%%.*}"
             fi
           }
 
@@ -229,12 +234,20 @@ jobs:
           for address in ${addresses[@]+"${addresses[@]}"}; do
             mask "${address}"
           done
-          while read -r hosts _ key _; do
+          while read -r hosts type key _; do
+            [[ -n "${key}" && "${hosts}" != \#* ]] || continue
             IFS=, read -r -a names <<< "${hosts}"
             for name in ${names[@]+"${names[@]}"}; do
               mask_host "${name}"
             done
             mask "${key}"
+            # ssh names a host key by its fingerprint
+            if ! fingerprint="$(ssh-keygen -lf - <<< "${type} ${key}" 2> /dev/null)"; then
+              echo "::error::a line of TEST_SSH_KNOWN_HOSTS holds no readable host key"
+              exit 1
+            fi
+            read -r _ fingerprint _ <<< "${fingerprint}"
+            mask "${fingerprint#SHA256:}"
           done <<< "${TEST_SSH_KNOWN_HOSTS}"
 
       - name: Check the deploy configuration

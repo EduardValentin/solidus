@@ -31,7 +31,7 @@ require_match() {
 }
 
 require_file() {
-  [[ -s "$1" ]] || refuse "$1 is missing or empty; the owner's the host configuration writes it"
+  [[ -s "$1" ]] || refuse "$1 is missing or empty; the host's configuration writes it"
 }
 
 # Prints the owner's addresses as a list of /32 ranges.
@@ -134,6 +134,12 @@ set -a
 source "${environment_file}"
 set +a
 export SRV_ROOT APP_IMAGE EDGE_HOSTNAME HOST_LABEL
+
+# Compose prints the line of an env file it cannot read, and this log is public
+for file in infrastructure application; do
+  compose "${file}" config --quiet > /dev/null 2>&1 \
+    || refuse "Docker Compose cannot read the ${file} configuration; on the host, check the two secret files it reads"
+done
 
 IFS= read -r ghcr_token || true
 [[ -n "${ghcr_token}" ]] || refuse "the GHCR token must be on standard input"

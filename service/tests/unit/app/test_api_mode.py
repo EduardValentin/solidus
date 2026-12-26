@@ -58,6 +58,17 @@ def test_the_api_mode_migrates_before_it_serves(monkeypatch, caplog):
         "applied 0001_first.sql", "applied 0002_second.sql"]
 
 
+def test_the_api_mode_starts_without_the_claude_token(monkeypatch):
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "")
+    monkeypatch.setenv("SR_SEC_USER_AGENT", "Stand In stand-in@example.com")
+    monkeypatch.setenv("RESEARCH_DATABASE_URL", "postgresql://nobody@127.0.0.1:1/none")
+    monkeypatch.setattr("solidus.app.__main__.migrate_database", lambda: [])
+    served = []
+    monkeypatch.setattr("uvicorn.run", lambda app, **options: served.append(app))
+    assert main(["api"]) == 0
+    assert served
+
+
 def test_a_failed_migration_serves_nothing(monkeypatch):
     def migrate_database():
         raise RuntimeError("the migration failed")

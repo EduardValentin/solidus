@@ -65,9 +65,13 @@ def deploy_files():
     return [path for path in (ROOT / "deploy").rglob("*") if path.is_file()]
 
 
+NO_TOKEN = 'CLAUDE_CODE_OAUTH_TOKEN: ""\n'
+
+
 def test_no_deploy_file_names_a_secret():
     assert deploy_files()
-    named = [(path.name, secret) for path in deploy_files() for secret in HOST_SECRETS if secret in path.read_text()]
+    named = [(path.name, secret) for path in deploy_files()
+             for secret in HOST_SECRETS if secret in path.read_text().replace(NO_TOKEN, "")]
     assert named == []
 
 
@@ -78,6 +82,14 @@ def test_only_the_configuration_and_its_tests_name_the_billed_key():
     ).stdout.split()
     tests = ("service/tests/unit/app/", "service/tests/unit/interfaces/http/test_http_api.py")
     assert [path for path in listed if not path.startswith(tests)] == ["service/src/solidus/app/config.py"]
+
+
+def test_only_the_worker_receives_the_claude_token():
+    application = text_of(APPLICATION)
+    blocks = service_blocks(application)
+    assert f"    environment:\n      <<: *environment\n      {NO_TOKEN}" in blocks["api"]
+    assert "environment" not in blocks["worker"]
+    assert "CLAUDE_CODE_OAUTH_TOKEN" not in application.split("\nservices:\n")[0] + blocks["worker"]
 
 
 def test_the_worker_waits_for_a_healthy_api():
@@ -293,6 +305,18 @@ def test_too_little_space_is_refused_before_anything_is_replaced(host):
     assert not route_of(host).exists()
 
 
+@pytest.mark.parametrize("file", ["infrastructure", "application"])
+def test_a_configuration_compose_cannot_read_is_refused_without_its_words(host, file):
+    docker = host.parent / "bin/docker"
+    docker.write_text(STUB_DOCKER.replace(
+        'case "$*" in\n', f'case "$*" in\n  *"{file}.yml config"*) echo "bad line stand-in-secret" | tee /dev/stderr; exit 1 ;;\n'))
+    ran, calls = deploy(host)
+    assert ran.returncode != 0
+    assert f"deploy refused: Docker Compose cannot read the {file} configuration" in ran.stderr
+    assert "stand-in-secret" not in ran.stdout + ran.stderr
+    assert not [call for call in calls if " up " in call or call.startswith(("image ", "pull ", "login "))]
+
+
 def route_of(host):
     return host / "edge/dynamic/investing-research-test.yml"
 
@@ -312,7 +336,7 @@ def test_the_deploy_script_fails_without_the_secret_files(host, secret, state):
 def test_the_deploy_script_starts_the_stack_and_writes_the_route(host):
     ran, calls = deploy(host)
     assert ran.returncode == 0, ran.stderr
-    order = ["login ghcr.io", "infrastructure.yml up", "pull --quiet ghcr.io/owner/", "application.yml up", "exec -T api", "logout ghcr.io"]
+    order = ["infrastructure.yml config --quiet", "application.yml config --quiet", "login ghcr.io", "infrastructure.yml up", "pull --quiet ghcr.io/owner/", "application.yml up", "exec -T api", "logout ghcr.io"]
     positions = [next(place for place, call in enumerate(calls) if step in call) for step in order]
     assert positions == sorted(positions)
     route = route_of(host).read_text()
@@ -461,10 +485,10 @@ def test_the_gate_and_the_deploy_wait_for_every_check(job):
     assert sorted(needed.split(", ")) == sorted(CHECKS)
 
 
-def test_the_gate_runs_on_a_pull_request_even_when_a_check_failed():
+def test_the_gate_runs_on_every_event_even_when_a_check_failed():
     gate = jobs()["all_checks"]
     assert "    name: All checks passed\n" in gate
-    assert "    if: always() && github.event_name == 'pull_request'\n" in gate
+    assert "    if: always()\n" in gate
 
 
 def test_no_failure_is_ignored():
@@ -602,19 +626,38 @@ def test_the_addresses_are_masked_before_any_other_step_reads_them():
     assert not [name for name in names[:names.index(MASKING)] if "secrets." in deploy_steps()[name]]
 
 
-def test_each_part_of_each_address_is_masked_by_itself():
+def host_key(folder, name):
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(folder / name)], check=True)
+    kind, key, *_ = (folder / f"{name}.pub").read_text().split()
+    listed = subprocess.run(["ssh-keygen", "-lf", str(folder / f"{name}.pub")], capture_output=True, text=True, check=True)
+    return kind, key, listed.stdout.split()[1].removeprefix("SHA256:")
+
+
+def test_each_part_of_each_address_is_masked_by_itself(tmp_path):
+    kind, first, first_print = host_key(tmp_path, "one")
+    _, second, second_print = host_key(tmp_path, "two")
     masked = run_masking(
         TEST_NODE_HOSTNAME="node-one.example-net.example.",
         TEST_EDGE_HOSTNAME="edge-one.example-net.example",
         TEST_OWNER_SOURCE_IPS="100.64.0.1, 100.64.0.2,\n100.64.0.3",
-        TEST_SSH_KNOWN_HOSTS="node-one,100.64.0.9 ssh-ed25519 AAAAkeyone\nalias-two ssh-ed25519 AAAAkeytwo",
+        TEST_SSH_KNOWN_HOSTS=f"# a comment line\nnode-one,100.64.0.9 {kind} {first}\nalias-two {kind} {second}\n",
     )
     assert masked >= {
         "node-one.example-net.example", "node-one", "example-net.example", "example-net",
         "edge-one.example-net.example", "edge-one", "100.64.0.1", "100.64.0.2", "100.64.0.3",
-        "100.64.0.9", "AAAAkeyone", "alias-two", "AAAAkeytwo",
+        "100.64.0.9", first, first_print, "alias-two", second, second_print,
+        "NODE-ONE.EXAMPLE-NET.EXAMPLE", "NODE-ONE", "EXAMPLE-NET.EXAMPLE", "EXAMPLE-NET", "EDGE-ONE", "ALIAS-TWO",
     }
     assert "ssh-ed25519" not in masked
+
+
+def test_a_host_key_that_cannot_be_read_fails_the_masking():
+    script = step_script(deploy_steps()[MASKING], "        ")
+    environment = {"PATH": os.environ["PATH"]} | dict.fromkeys(ADDRESS_SECRETS, "")
+    environment["TEST_SSH_KNOWN_HOSTS"] = "node-one ssh-ed25519 AAAAnotakey"
+    ran = subprocess.run(["bash", "-e", "-c", script], env=environment, capture_output=True, text=True)
+    assert ran.returncode == 1
+    assert "holds no readable host key" in ran.stdout
 
 
 def test_masking_nothing_is_no_error():
