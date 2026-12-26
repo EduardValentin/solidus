@@ -10,8 +10,8 @@ describe('MiniBars', () => {
 
     expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
     expect([...bars].map((bar) => bar.getAttribute('height'))).toEqual(['8.5', '17', '34'])
-    expect(bars[0]).toHaveClass('fill-series-one')
-    expect(bars[2]).toHaveClass('fill-latest-one')
+    expect(bars[0]).toHaveClass('fill-series')
+    expect(bars[2]).toHaveClass('fill-accent')
   })
 
   it('leaves a gap for a year without an amount', () => {

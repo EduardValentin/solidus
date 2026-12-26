@@ -5,15 +5,15 @@ import { StatusMarker } from './StatusMarker.tsx'
 
 describe('StatusMarker', () => {
   it.each([
-    ['ahead', '↑', 'Ahead', 'text-fine'],
-    ['on_track', '✓', 'On track', 'text-fine'],
-    ['behind', '↓', 'Behind', 'text-concern'],
-    ['no_data', '∅', 'No data', 'text-info'],
-  ] as const)('shows %s with its word, cue and colour', (status, cue, word, colour) => {
+    ['ahead', 'Ahead', 'text-gain'],
+    ['on_track', 'On track', 'text-gain'],
+    ['behind', 'Behind', 'text-loss'],
+    ['no_data', 'No data', 'text-quiet'],
+  ] as const)('shows %s with its word, cue and colour', (status, word, colour) => {
     render(<StatusMarker status={status} />)
 
     const marker = screen.getByText(word)
     expect(marker).toHaveClass(colour)
-    expect(screen.getByText(cue)).toHaveAttribute('aria-hidden', 'true')
+    expect(marker.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   })
 })

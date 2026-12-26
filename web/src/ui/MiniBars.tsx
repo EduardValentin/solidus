@@ -32,11 +32,11 @@ export function MiniBars({
             y={rounded(value < 0 ? zero : zero - height)}
             width={rounded(slot * BAR_SHARE)}
             height={rounded(height)}
-            className={index === values.length - 1 ? 'fill-latest-one' : 'fill-series-one'}
+            className={index === values.length - 1 ? 'fill-accent' : 'fill-series'}
           />
         )
       })}
-      {lowest < 0 && <line x1={0} x2={WIDTH} y1={rounded(zero)} y2={rounded(zero)} className="stroke-grid" />}
+      {lowest < 0 && <line x1={0} x2={WIDTH} y1={rounded(zero)} y2={rounded(zero)} className="stroke-edge" />}
     </svg>
   )
 }
