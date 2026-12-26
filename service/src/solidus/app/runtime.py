@@ -66,9 +66,11 @@ from solidus.projections.ports.facade import ProjectionOperations, ProjectionSto
 from solidus.projections.usecases.facade import ProjectionFigureSource, ProjectionService, ProjectionSigns
 from solidus.research_items.ports.facade import DocumentOperations, ResearchOperations
 from solidus.research_items.usecases.facade import (
+    findings_of,
     ResearchPorts,
     ResearchService,
     ResearchSignSource,
+    supporting_figures,
     SavedDocumentService,
     reported_quarters,
     target_refusals,
@@ -132,6 +134,16 @@ class ServiceOperations:
     threads: ThreadOperations
 
 
+class ResearchProseCheck:
+    def __init__(self, research: ResearchPorts) -> None:
+        self._research = research
+
+    def findings(self, company: str, texts: Sequence[str]) -> list[list[str]]:
+        supporting = supporting_figures(self._research, company)
+        # The text's own length as the word limit: the projection counts its words itself.
+        return [[finding.text for finding in findings_of(text, len(text), supporting, company)] for text in texts]
+
+
 @dataclass(frozen=True)
 class DomainPorts:
     """What the operations of the API and the plans of the worker's runs are both built on."""
@@ -176,7 +188,7 @@ def build_operations() -> ServiceOperations:
         ExplanationService(context.storage, ports.sources_of, (KpiMeanings(ports.kpis.store.definition),)),
         ports.panels,
         research,
-        build_projection_service(ports.projections, ports.reported_sources_of, context.now),
+        build_projection_service(ports.projections, ports.reported_sources_of, context.now, ports.research),
         SavedDocumentService(context.storage, context.files),
         runs,
         KpiService(ports.kpis),
@@ -380,10 +392,11 @@ def build_panel_service(
 
 def build_projection_service(
     store: ProjectionStore, sources_of: Callable[[StoreReader], Sequence[FigureSource]], now: Callable[[], datetime],
+    research: ResearchPorts,
 ) -> ProjectionService:
     # Its own pool: a writer holds the lock's connection while it reads figures, so sharing one could run dry.
     storage = PostgresStorage(PooledConnections(config.database_url()))
-    return ProjectionService(store, storage, FigureService(storage, sources_of), now)
+    return ProjectionService(store, storage, FigureService(storage, sources_of), now, ResearchProseCheck(research))
 
 
 def build_run_scope() -> RunScopeOperations:

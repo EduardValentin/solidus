@@ -11,7 +11,7 @@ from solidus.kernel.facade import (
     StoredProjection,
     TreeProjection,
 )
-from solidus.projections.ports.facade import ReportedFigures
+from solidus.projections.ports.facade import NoProjection, ReportedFigures
 from solidus.projections.usecases.base_year import (
     base_values,
     choose_base_year,
@@ -31,6 +31,12 @@ NO_BASE_YEAR = 0
 def refuse_any(problems: Sequence[str]) -> None:
     if problems:
         raise ProjectionRefused(list(dict.fromkeys(problems)))
+
+
+def required_projection(company: str, held: StoredProjection | None) -> StoredProjection:
+    if held is None:
+        raise NoProjection(f"{company} has no projection")
+    return held
 
 
 def saved_tree(held: StoredProjection | None, nodes: tuple[ProjectionNode, ...], base_fiscal_year: int | None,

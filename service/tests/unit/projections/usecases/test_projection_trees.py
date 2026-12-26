@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from fakes import InMemoryProjectionStore, InMemoryStorage
+from fakes import FakeProseCheck, InMemoryProjectionStore, InMemoryStorage
 from solidus.companies.ports.facade import NotFound
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
 from solidus.kernel.facade import (
@@ -190,7 +190,7 @@ class Desk:
         self.storage = storage
         self.store = InMemoryProjectionStore()
         figures = FigureService(storage, store_figure_sources)
-        self.service = ProjectionService(self.store, storage, figures, Clock())
+        self.service = ProjectionService(self.store, storage, figures, Clock(), FakeProseCheck())
 
     def save(self, nodes=None, *, base_fiscal_year=None, values=None):
         return self.service.save_projection_tree(
@@ -360,7 +360,7 @@ def test_a_company_that_is_not_loaded_stores_no_tree():
 
 
 def test_an_unknown_unit_is_refused_before_the_company_is_locked_or_read():
-    service = ProjectionService(None, None, None, None)
+    service = ProjectionService(None, None, None, None, None)
     nodes = [given_node("revenue", unit="euros"), given_node("net_income", unit="pounds")]
     allowed = "use one of USD, USD per share, percent, ratio, shares, days, count"
 
@@ -602,7 +602,7 @@ def test_reading_describes_each_node_and_derived_figure(desk):
 
     assert nodes["revenue"] == {
         "name": "revenue", "label": "revenue", "unit": "USD", "kind": "assumption", "formula": None, "inputs": [],
-        "better": "higher", "reported": REVENUE, "base_value": None}
+        "better": "higher", "reported": REVENUE, "base_value": None, "basis": None}
     assert (nodes["gross_profit"]["kind"], nodes["gross_profit"]["inputs"]) == ("computed", ["revenue", "gross_margin"])
     assert answer["derived"][0] == {"name": "gross_margin_pct", "label": "Gross margin", "unit": "percent"}
     assert [each["name"] for each in answer["derived"]] == list(DERIVED_FIGURES)
