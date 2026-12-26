@@ -53,7 +53,6 @@ function Search({ ticker, tabs, onChoose, input }: Props & { input: React.RefObj
         label="Figure name"
         hideLabel
         type="search"
-        placeholder="Try debt, dividends or earnings"
         className="w-full"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
@@ -70,7 +69,7 @@ function Search({ ticker, tabs, onChoose, input }: Props & { input: React.RefObj
         <>
           {results.length === 0 && (
             <State
-              kind="empty"
+              kind="unmatched"
               action={
                 <Button
                   onClick={() => {

@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { createPortal } from 'react-dom'
 import { Link, useLocation, type To } from 'react-router'
 
-import { Button, IconButton } from './Button.tsx'
+import { Button } from './Button.tsx'
 import { Dialog } from './Dialog.tsx'
 import { SectionHeading } from './Panel.tsx'
 
@@ -55,9 +55,7 @@ export function Reading({ children, contents }: { children: ReactNode; contents?
     <div
       className={cx(
         'grid min-w-0 gap-6',
-        contents
-          ? 'wide:grid-cols-[minmax(0,1fr)_12.5rem] large:grid-cols-[minmax(0,1fr)_16rem]'
-          : 'justify-items-center',
+        contents && 'wide:grid-cols-[minmax(0,1fr)_12.5rem] large:grid-cols-[minmax(0,1fr)_16rem]',
       )}
     >
       <article className="w-full min-w-0 max-w-[65ch]">{children}</article>
@@ -118,7 +116,7 @@ export function SubjectPicker({ current, subjects, onSearch }: PickerProps) {
       <h2>
         <button
           type="button"
-          className="hit flex items-center gap-2 rounded-control text-heading font-semibold tracking-[-.025em] hover:bg-hover"
+          className="hit flex items-center gap-2 rounded-control text-heading font-semibold tracking-[-.025em] hover:bg-hover max-[23rem]:gap-1 max-[23rem]:text-control"
           aria-expanded={open}
           aria-haspopup="dialog"
           onClick={() => setOpen(true)}
@@ -151,6 +149,36 @@ type CompanyProps = PickerProps & {
   children: ReactNode
 }
 
+function FindFigureButton({ onSearch }: { onSearch: () => void }) {
+  return (
+    <button
+      className="hit inline-flex items-center justify-center gap-2 rounded-control text-control text-secondary hover:bg-hover wide:border wide:border-rule wide:px-3"
+      type="button"
+      aria-haspopup="dialog"
+      onClick={onSearch}
+    >
+      <Search aria-hidden size={18} />
+      <span className="max-wide:sr-only">Find a figure</span>
+    </button>
+  )
+}
+
+export function PeriodControls({ date, children }: { date?: string | null; children: ReactNode }) {
+  return (
+    <div className="@container flex min-w-41 flex-1 items-center justify-end max-[23rem]:min-w-36">
+      {date && (
+        <span className="text-caption text-secondary">
+          <span className="max-wide:sr-only wide:mr-2">{date}</span>
+          <span aria-hidden className="mr-2 hidden @min-[15.5rem]:max-wide:inline">
+            {date.split(' · ')[0]}
+          </span>
+        </span>
+      )}
+      {children}
+    </div>
+  )
+}
+
 export function CompanyLayout({ subjects, current, onSearch, controls, children }: CompanyProps) {
   const host = useContext(MastheadSlot)
   const toolbar = useRef<HTMLDivElement>(null)
@@ -160,20 +188,22 @@ export function CompanyLayout({ subjects, current, onSearch, controls, children 
     const resize = new ResizeObserver(() => {
       const sticky = getComputedStyle(element).position === 'sticky'
       document.documentElement.style.scrollPaddingTop = sticky ? Math.max(84, element.offsetHeight + 8) + 'px' : ''
+      document.documentElement.style.setProperty('--pinned-subject', sticky ? element.offsetHeight + 'px' : '0px')
     })
     resize.observe(element)
     return () => {
       resize.disconnect()
       document.documentElement.style.scrollPaddingTop = ''
+      document.documentElement.style.removeProperty('--pinned-subject')
     }
   }, [])
   return (
     <div className="grid min-w-0 gap-5 wide:grid-cols-[10.75rem_1fr] large:grid-cols-[12rem_1fr] large:gap-8">
       {onSearch &&
         (host ? (
-          createPortal(<IconButton icon={Search} label="Find a figure" onClick={onSearch} />, host)
+          createPortal(<FindFigureButton onSearch={onSearch} />, host)
         ) : (
-          <IconButton icon={Search} label="Find a figure" onClick={onSearch} />
+          <FindFigureButton onSearch={onSearch} />
         ))}
       <div className="sticky top-4 max-h-[calc(100dvh-2rem)] self-start overflow-auto max-wide:hidden">
         <CompanyIndex {...{ subjects, current }} />
@@ -201,7 +231,7 @@ export function PanelRow({ kind, children }: { kind: 'single' | 'pair' | 'featur
   return (
     <div
       className={cx(
-        'grid min-w-0 gap-3 medium:gap-4',
+        'grid min-w-0 items-start gap-3 medium:gap-4',
         kind === 'pair' && '@min-[56rem]:grid-cols-2',
         kind === 'feature' && 'large:grid-cols-[3fr_minmax(22.5rem,2fr)]',
       )}

@@ -9,6 +9,7 @@ import { useTitledResearch } from '../../features/research/useTitledResearch.ts'
 import { ResearchAnnouncer } from '../../features/research/ResearchAnnouncer.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
+import { PeriodControls } from '../../ui/Page.tsx'
 import { Skeleton } from '../../ui/State.tsx'
 import { AllDataVisit } from './allDataVisit.ts'
 import { CompanyFrame } from './CompanyFrame.tsx'
@@ -58,17 +59,9 @@ function Company({ ticker }: { ticker: string }) {
   const controls =
     shown &&
     (followsSwitch(shown.panels) ? (
-      <div className="flex items-center gap-2">
-        {date && (
-          <span className="text-caption text-secondary">
-            <span className="max-wide:sr-only">{date}</span>
-            <span aria-hidden className="wide:hidden">
-              {date.split(' · ')[0]}
-            </span>
-          </span>
-        )}
+      <PeriodControls date={date}>
         <PeriodSwitch periodType={periodType} onChange={choosePeriodType} />
-      </div>
+      </PeriodControls>
     ) : (
       <span className="text-caption text-secondary">{basisWords(shown.panels)}</span>
     ))
