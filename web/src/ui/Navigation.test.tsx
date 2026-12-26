@@ -108,3 +108,12 @@ it('announces confirmation without stealing focus', async () => {
   expect(await screen.findByText('Saved')).toBeVisible()
   expect(action).toHaveFocus()
 })
+
+it('keeps the anchor, focus target and action of a disclosure without content', async () => {
+  const request = vi.fn()
+  render(<Disclosure id="entry" tabIndex={-1} title="Entry" action={<Button onClick={request}>Judge</Button>} />)
+  document.getElementById('entry')!.focus()
+  expect(document.getElementById('entry')).toHaveFocus()
+  await userEvent.click(screen.getByRole('button',{name:'Judge'}))
+  expect(request).toHaveBeenCalledOnce()
+})

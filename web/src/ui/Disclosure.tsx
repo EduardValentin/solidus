@@ -2,9 +2,9 @@ import { cx } from 'class-variance-authority'
 import { ChevronDown } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 
-type Props = Omit<ComponentProps<'details'>, 'title'> & { title: ReactNode; meta?: ReactNode }
+type Props = Omit<ComponentProps<'details'>, 'title'> & { title: ReactNode; meta?: ReactNode; action?: ReactNode }
 
-export function Disclosure({ title, meta, children, ...rest }: Props) {
+export function Disclosure({ title, meta, action, children, ...rest }: Props) {
   const label = (
     <>
       <span className="min-w-0 flex-1 font-medium">{title}</span>
@@ -14,9 +14,9 @@ export function Disclosure({ title, meta, children, ...rest }: Props) {
   const row = 'flex min-h-11 items-center gap-2 py-2 text-control'
   if (children == null || children === false) {
     return (
-      <div className={row}>
+      <div id={rest.id} tabIndex={rest.tabIndex} className={cx(row, rest.className)}>
         {label}
-        <span aria-hidden className="w-4.5 shrink-0" />
+        {action ?? <span aria-hidden className="w-4.5 shrink-0" />}
       </div>
     )
   }

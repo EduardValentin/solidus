@@ -27,25 +27,35 @@ export function JudgmentList({ ticker, items, onStarted }: Props) {
   )
 }
 
-function Entry({ ticker, judgment, onStarted }: { ticker: string; judgment: JudgmentItem; onStarted?: (run: Run) => void }) {
+function Entry({
+  ticker,
+  judgment,
+  onStarted,
+}: {
+  ticker: string
+  judgment: JudgmentItem
+  onStarted?: (run: Run) => void
+}) {
   const { item, title, state, level } = judgment
   const anchor = judgmentAnchor(item)
 
   if (state !== 'passed' || !level) {
     return (
-      <div id={anchor} tabIndex={-1} className="flex min-h-13 items-center gap-3 py-2">
-        <div className="min-w-0 flex-1 text-control font-medium">
-          <TitleWithState title={title} state={<JudgmentState judgment={judgment} />} />
-        </div>
-        <JudgeAction
-          ticker={ticker}
-          target={targetOf(item)}
-          title={title}
-          exists={state === 'has_findings'}
-          plain
-          onStarted={onStarted}
-        />
-      </div>
+      <Disclosure
+        id={anchor}
+        tabIndex={-1}
+        title={<TitleWithState title={title} state={<JudgmentState judgment={judgment} />} />}
+        action={
+          <JudgeAction
+            ticker={ticker}
+            target={targetOf(item)}
+            title={title}
+            exists={state === 'has_findings'}
+            plain
+            onStarted={onStarted}
+          />
+        }
+      />
     )
   }
 
