@@ -24,6 +24,7 @@ type Props = {
   onOpen?: () => void
   onClose: () => void
   wide?: boolean
+  pending?: boolean
   initialFocus?: RefObject<HTMLElement | null>
   finalFocus?: ComponentProps<typeof Base.Popup>['finalFocus']
   footer?: ReactNode
@@ -31,16 +32,19 @@ type Props = {
   closeBesideTitle?: string
 }
 
-/**
- * Base UI focuses a tick later, when the first letters typed are lost and a phone keeps its keyboard shut. What
- * had focus is kept, to give it back. Only such a dialog names it: a named element takes the focus back even from
- * whatever has it by then.
- */
-function focusAtOnce(target: RefObject<HTMLElement | null> | undefined, invoker: RefObject<HTMLElement | null>) {
-  if (!target?.current) return
-  invoker.current = document.activeElement as HTMLElement | null
-  target.current.focus()
+// WebKit leaves focus where it was when a button is pressed. Keep the opener only for this click.
+let pressed: HTMLElement | null = null
+function rememberPress(event: MouseEvent) {
+  if (!(event.target instanceof Element)) return
+  const control = event.target.closest<HTMLElement>('button, a[href], summary')
+  if (!control) return
+  pressed = control
+  setTimeout(() => {
+    if (pressed === control) pressed = null
+  }, 0)
 }
+if (typeof document !== 'undefined') document.addEventListener('click', rememberPress, true)
+if (import.meta.hot) import.meta.hot.dispose(() => document.removeEventListener('click', rememberPress, true))
 
 export function Dialog({
   trigger,
@@ -49,6 +53,7 @@ export function Dialog({
   onOpen,
   onClose,
   wide,
+  pending,
   initialFocus,
   finalFocus,
   footer,
@@ -62,10 +67,16 @@ export function Dialog({
   const attach = useCallback(
     (node: HTMLDivElement | null) => {
       popup.current = node
-      if (node) focusAtOnce(initialFocus, invoker)
+      if (!node) return
+      invoker.current = pressed ?? (document.activeElement as HTMLElement | null)
+      // Focus while the opening gesture can still bring up the phone keyboard.
+      initialFocus?.current?.focus()
     },
     [initialFocus],
   )
+  const dismiss = () => {
+    if (!pending) onClose()
+  }
   useLayoutEffect(() => {
     const viewport = window.visualViewport
     if (!open || !viewport) return
@@ -85,19 +96,29 @@ export function Dialog({
     }
   }, [open])
   return (
-    <Base.Root disablePointerDismissal open={open} onOpenChange={(next) => (next ? onOpen?.() : onClose())}>
+    <Base.Root disablePointerDismissal open={open} onOpenChange={(next) => (next ? onOpen?.() : dismiss())}>
       {trigger && <Base.Trigger render={trigger} />}
       <Base.Portal>
         <Base.Backdrop
           forceRender
-          onClick={onClose}
+          onClick={dismiss}
           data-testid="backdrop"
           className={cx('fixed inset-0 z-50', !nested && 'bg-scrim')}
         />
         <Base.Popup
           ref={attach}
           initialFocus={initialFocus ?? heading}
-          finalFocus={finalFocus ?? (initialFocus ? invoker : undefined)}
+          finalFocus={(type) => {
+            const target = typeof finalFocus === 'function' ? finalFocus(type) : (finalFocus ?? true)
+            if (target !== true) return target && 'current' in target ? target.current : target
+            const opener = invoker.current
+            if (!opener?.isConnected || opener === document.body) return true
+            // A new route, dialog or run may take focus in the same commit.
+            queueMicrotask(() => {
+              if (document.activeElement === document.body) opener.focus({ preventScroll: true })
+            })
+            return false
+          }}
           className={cx(
             'data-nested-dialog-open:invisible fixed inset-x-0 bottom-[var(--keyboard,0px)] z-50 mx-auto flex max-h-[min(88dvh,var(--visible-height,100dvh))] flex-col rounded-t-sheet border border-rule bg-surface pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] text-ink shadow-floating medium:inset-x-4 medium:bottom-auto medium:top-[calc(50%-var(--keyboard,0px)/2)] medium:max-h-[min(80dvh,var(--visible-height,100dvh))] medium:-translate-y-1/2 medium:rounded-panel',
             wide ? 'medium:max-w-[67.5rem]' : 'medium:max-w-[30rem]',
@@ -107,7 +128,7 @@ export function Dialog({
             <Base.Title ref={heading} tabIndex={-1} className="text-heading font-semibold">
               {title}
             </Base.Title>
-            <Base.Close render={<IconButton icon={X} label={closeBesideTitle ?? 'Close'} />} />
+            <IconButton icon={X} label={closeBesideTitle ?? 'Close'} unavailable={pending} onClick={dismiss} />
           </header>
           <div data-dialog-body="" className="inset-panel min-h-0 overflow-auto overscroll-contain py-4 medium:py-5">
             <InDialog.Provider value>{children}</InDialog.Provider>

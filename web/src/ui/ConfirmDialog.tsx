@@ -33,10 +33,13 @@ export function ConfirmDialog({
     <Dialog
       open={open}
       title={title}
+      pending={pending}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button unavailable={pending} onClick={onClose}>
+            Cancel
+          </Button>
           <Button
             pending={pending}
             unavailable={unavailable}

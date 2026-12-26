@@ -7,6 +7,7 @@ import { expect, it, vi } from 'vitest'
 
 import { Button, ButtonLink, IconButton } from './Button.tsx'
 import { Check } from './Check.tsx'
+import { FilterBar } from './FilterBar.tsx'
 import { Field, Select } from './Field.tsx'
 import { SegmentedControl } from './SegmentedControl.tsx'
 
@@ -109,4 +110,53 @@ it('keeps an unavailable action focusable, explains it and blocks submission', a
   await userEvent.click(button)
   expect(click).not.toHaveBeenCalled()
   expect(submit).not.toHaveBeenCalled()
+})
+
+it('makes the reason for an unavailable plain action visible by default', () => {
+  const action = (hideReason?: boolean) => (
+    <Button variant="plain" unavailable="Finish the current run first" hideReason={hideReason}>Start</Button>
+  )
+  const { rerender } = render(action())
+  const button = screen.getByRole('button', { name: 'Start' })
+  expect(button).toHaveAccessibleDescription('Finish the current run first')
+  expect(screen.getByText('Finish the current run first')).toBeVisible()
+  rerender(action(true))
+  expect(screen.getByText('Finish the current run first')).not.toBeVisible()
+  expect(button).toHaveAccessibleDescription('Finish the current run first')
+})
+
+it('keeps an icon action unavailable through a pending request and explains a refusal', async () => {
+  const click = vi.fn()
+  const props = { onClick: click, icon: Plus, label: 'Add' }
+  const { rerender } = render(<IconButton {...props} pending />)
+  const button = screen.getByRole('button', { name: 'Add' })
+  await userEvent.click(button)
+  expect(button).toHaveAttribute('aria-busy', 'true')
+  rerender(<IconButton {...props} unavailable="Already included" />)
+  expect(button).toHaveAccessibleDescription('Already included')
+  await userEvent.click(button)
+  expect(click).not.toHaveBeenCalled()
+})
+
+it('applies the phone filter draft once with Enter and returns to the filter button', async () => {
+  vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: true }))
+  const change = vi.fn()
+  render(
+    <FilterBar
+      title="Filters"
+      value={{ least: '4' }}
+      reset={{ least: '' }}
+      onChange={change}
+      fields={({ value, onChange }) => (
+        <Field label="Minimum" value={value.least} onChange={(event) => onChange({ least: event.target.value })} />
+      )}
+    >
+      Search
+    </FilterBar>,
+  )
+  const button = screen.getByRole('button', { name: 'Filters, filtered' })
+  await userEvent.click(button)
+  await userEvent.type(screen.getByRole('textbox'), '5{Enter}')
+  expect(change).toHaveBeenCalledExactlyOnceWith({ least: '45' })
+  expect(button).toHaveFocus()
 })

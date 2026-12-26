@@ -19,7 +19,28 @@ const action = cva(
 )
 
 type Action = VariantProps<typeof action> & { icon?: LucideIcon; trailing?: LucideIcon }
-type Props = Action & ComponentProps<'button'> & { pending?: boolean; unavailable?: boolean | string; size?: 'compact' }
+type Control = ComponentProps<'button'> & { pending?: boolean; unavailable?: boolean | string; hideReason?: boolean }
+type Props = Action & Control & { size?: 'compact' }
+
+function useControl({ pending, unavailable, hideReason, ...rest }: Control) {
+  const id = useId()
+  const reason = typeof unavailable === 'string' && unavailable
+  const blocked = pending || !!unavailable || rest['aria-disabled'] === true || rest['aria-disabled'] === 'true'
+  return {
+    button: {
+      ...rest,
+      'aria-busy': pending || undefined,
+      'aria-disabled': blocked || rest['aria-disabled'],
+      'aria-describedby': [rest['aria-describedby'], reason && id].filter(Boolean).join(' ') || undefined,
+      onClick: blocked ? (event: React.MouseEvent) => event.preventDefault() : rest.onClick,
+    },
+    description: reason && (
+      <span id={id} hidden={hideReason} className="text-caption text-quiet">
+        {reason}
+      </span>
+    ),
+  }
+}
 
 export function Button({
   variant,
@@ -33,9 +54,7 @@ export function Button({
   type = 'button',
   ...rest
 }: Props) {
-  const reasonId = useId()
-  const reason = typeof unavailable === 'string' && unavailable
-  const blocked = pending || !!unavailable || rest['aria-disabled'] === true || rest['aria-disabled'] === 'true'
+  const { button, description } = useControl({ pending, unavailable, ...rest })
   const compact = size === 'compact'
   return (
     <>
@@ -45,11 +64,7 @@ export function Button({
           variant,
           className: cx(compact && '@max-actions:px-2 @max-plot:group-[.packed]:px-1', className),
         })}
-        {...rest}
-        aria-busy={pending || undefined}
-        aria-disabled={blocked || rest['aria-disabled']}
-        aria-describedby={[rest['aria-describedby'], reason && reasonId].filter(Boolean).join(' ') || undefined}
-        onClick={blocked ? (event) => event.preventDefault() : rest.onClick}
+        {...button}
       >
         {pending && <LoaderCircle aria-hidden size={18} className="absolute animate-spin" />}
         <span className={cx('inline-flex items-center gap-2', pending && 'opacity-0')}>
@@ -64,11 +79,7 @@ export function Button({
           {End && <End aria-hidden size={18} />}
         </span>
       </button>
-      {reason && (
-        <span id={reasonId} className={variant === 'plain' ? 'sr-only' : 'block text-caption text-quiet'}>
-          {reason}
-        </span>
-      )}
+      {description}
     </>
   )
 }
@@ -90,28 +101,32 @@ export function ButtonLink({
   )
 }
 
-type IconProps = Omit<ComponentProps<'button'>, 'children'> & {
+type IconProps = Omit<Control, 'children'> & {
   label: string
   icon: LucideIcon
   variant?: 'quiet' | 'destructive'
   pressed?: boolean
 }
 
-export function IconButton({ label, icon: Icon, variant = 'quiet', pressed, className, ...rest }: IconProps) {
+export function IconButton({ label, icon: Icon, variant = 'quiet', pressed, className, pending, ...rest }: IconProps) {
+  const { button, description } = useControl({ pending, ...rest })
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      aria-pressed={pressed}
-      {...rest}
-      className={cx(
-        'hit inline-grid shrink-0 place-items-center rounded-control over:bg-hover pressing:bg-tint aria-pressed:bg-tint aria-pressed:text-accent',
-        variant === 'quiet' ? 'text-secondary over:text-ink' : 'text-loss',
-        className,
-      )}
-    >
-      <Icon aria-hidden size={20} />
-    </button>
+    <>
+      <button
+        type="button"
+        aria-label={label}
+        title={label}
+        aria-pressed={pressed}
+        {...button}
+        className={cx(
+          'hit inline-grid shrink-0 place-items-center rounded-control over:bg-hover pressing:bg-tint aria-pressed:bg-tint aria-pressed:text-accent aria-disabled:cursor-default aria-disabled:opacity-50 aria-busy:opacity-100',
+          variant === 'quiet' ? 'text-secondary over:text-ink' : 'text-loss',
+          className,
+        )}
+      >
+        {pending ? <LoaderCircle aria-hidden size={20} className="animate-spin" /> : <Icon aria-hidden size={20} />}
+      </button>
+      {description}
+    </>
   )
 }

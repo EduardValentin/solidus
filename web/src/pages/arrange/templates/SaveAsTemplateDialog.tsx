@@ -15,8 +15,6 @@ type Props = {
   onClose: (use?: number) => void
 }
 
-const takeFocus = (element: HTMLElement | null) => element?.focus()
-
 export function SaveAsTemplateDialog({ ticker, unsaved, hiddenCount, onClose }: Props) {
   const save = useSaveAsTemplate(ticker)
   const [name, setName] = useState('')
@@ -39,14 +37,16 @@ export function SaveAsTemplateDialog({ ticker, unsaved, hiddenCount, onClose }: 
               Use this template for {ticker}
             </Button>
           ),
-          content: (
+          message: (
             <>
-              <p ref={takeFocus} tabIndex={-1}>
                 {saved.name} was saved
                 {saved.not_copied.length === 0
                   ? ` with every panel ${hiddenCount > 0 ? 'the page shows' : 'of the page'}.`
                   : `. ${counted(saved.not_copied.length, 'panel was', 'panels were')} not copied:`}
-              </p>
+            </>
+          ),
+          detail: (
+            <>
               {saved.not_copied.length > 0 && (
                 <ul className="list-disc pl-5">
                   {saved.not_copied.map(({ key, reason }) => (
