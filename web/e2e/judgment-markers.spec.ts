@@ -124,7 +124,7 @@ async function openNike(page: Page, baseURL: string, width: number) {
       ...LOADED,
       jobs: [],
       warning: null,
-      gaps: { line_items: [], breakdowns: [] },
+      gaps: { groups: [] },
       waiting: [], year_end_changes: [],
     }),
     'GET /api/companies': () => [],

@@ -863,7 +863,7 @@
     "/api/companies/{ticker}": {
       "get": {
         "summary": "Shows a company's status, and queues a refresh when its data is more than seven days old.",
-        "description": "Shows a company's status, and queues a refresh when its data is more than seven days old.\nReturns the company's list entry, with its attention sentences and revenue, then its gaps and the sentences that sum them up, what waits for the owner, a sentence for each move of its fiscal year end, and why no projection can be proposed yet.",
+        "description": "Shows a company's status, and queues a refresh when its data is more than seven days old.\nReturns the company's list entry, with its attention sentences and revenue, then its gaps, grouped under the sentences that sum them up, what waits for the owner, a sentence for each move of its fiscal year end, and why no projection can be proposed yet.",
         "operationId": "open_company_api_companies__ticker__get",
         "parameters": [
           {
@@ -5590,6 +5590,48 @@
         ],
         "title": "FoundPassage"
       },
+      "GapEntry": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "fiscal_years": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Fiscal Years"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "fiscal_years"
+        ],
+        "title": "GapEntry"
+      },
+      "GapGroup": {
+        "properties": {
+          "sentence": {
+            "type": "string",
+            "title": "Sentence"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/GapEntry"
+            },
+            "type": "array",
+            "title": "Entries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sentence",
+          "entries"
+        ],
+        "title": "GapGroup"
+      },
       "GapNote": {
         "properties": {
           "text": {
@@ -5613,32 +5655,17 @@
       },
       "Gaps": {
         "properties": {
-          "line_items": {
+          "groups": {
             "items": {
-              "$ref": "#/components/schemas/LineItemGap"
+              "$ref": "#/components/schemas/GapGroup"
             },
             "type": "array",
-            "title": "Line Items"
-          },
-          "breakdowns": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Breakdowns"
-          },
-          "sentences": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Sentences"
+            "title": "Groups"
           }
         },
         "type": "object",
         "required": [
-          "line_items",
-          "breakdowns"
+          "groups"
         ],
         "title": "Gaps"
       },
@@ -6439,37 +6466,6 @@
           "all_data"
         ],
         "title": "LevelSizes"
-      },
-      "LineItemGap": {
-        "properties": {
-          "line_item": {
-            "type": "string",
-            "title": "Line Item"
-          },
-          "label": {
-            "type": "string",
-            "title": "Label"
-          },
-          "problem": {
-            "type": "string",
-            "title": "Problem"
-          },
-          "fiscal_years": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Fiscal Years"
-          }
-        },
-        "type": "object",
-        "required": [
-          "line_item",
-          "label",
-          "problem",
-          "fiscal_years"
-        ],
-        "title": "LineItemGap"
       },
       "ListedCase": {
         "properties": {

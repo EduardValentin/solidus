@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from solidus.collection.ports.facade import StoreReader
 from solidus.kernel.facade import (
@@ -10,39 +10,50 @@ from solidus.kernel.facade import (
     UNRESOLVED_PROBLEMS,
 )
 
+BREAKDOWN_WORDS = {"segments": "segment", "regions": "region", "products": "product", "channels": "sales channel"}
+
 
 def company_gaps(reader: StoreReader, ticker: str, values: Sequence[LineItemValue]) -> dict:
-    line_items, breakdowns = _line_item_gaps(values), _missing_breakdowns(reader, ticker)
-    return {"line_items": line_items, "breakdowns": breakdowns,
-            "sentences": _sentences(line_items, len(breakdowns))}
+    """The line items and breakdowns with a gap, and `groups`: what a company is shown of them."""
+    unresolved, breakdowns = _unresolved_years(values), _missing_breakdowns(reader, ticker)
+    return {"line_items": _line_item_gaps(unresolved), "breakdowns": breakdowns,
+            "groups": _groups(unresolved, breakdowns)}
 
 
-def _sentences(line_items: Sequence[dict], breakdowns: int) -> list[str]:
-    """What the list of companies and a company's page both say is missing."""
-    unsourced, differing = (sum(UNRESOLVED_PROBLEMS[status] in gap["problem"] for gap in line_items)
-                            for status in ("unmapped", "mismatch"))
-    return [sentence for count, sentence in (
-        (unsourced, "1 line item has no source" if unsourced == 1 else f"{unsourced} line items have no source"),
-        (differing, "1 line item differs from the filed statement" if differing == 1
-         else f"{differing} line items differ from the filed statement"),
-        (breakdowns, "1 revenue breakdown is missing" if breakdowns == 1
-         else f"{breakdowns} revenue breakdowns are missing"),
-    ) if count]
-
-
-def _line_item_gaps(values: Sequence[LineItemValue]) -> list[dict]:
-    problems: dict[str, dict[str, None]] = {}
-    years: dict[str, set[int]] = {}
+def _unresolved_years(values: Sequence[LineItemValue]) -> dict[str, dict[str, list[int]]]:
+    """For each line item with a gap, in the registry's order, the fiscal years of each of its problems."""
+    years: dict[str, dict[str, set[int]]] = {}
     for value in values:
-        if value.period_type != "FY" or value.status not in UNRESOLVED_PROBLEMS:
-            continue
-        problems.setdefault(value.line_item, {})[UNRESOLVED_PROBLEMS[value.status]] = None
-        years.setdefault(value.line_item, set()).add(value.fiscal_year)
+        if value.period_type == "FY" and value.status in UNRESOLVED_PROBLEMS:
+            years.setdefault(value.line_item, {}).setdefault(value.status, set()).add(value.fiscal_year)
+    return {item: {status: sorted(found) for status, found in years[item].items()}
+            for item in REGISTRY if item in years}
+
+
+def _line_item_gaps(unresolved: Mapping[str, Mapping[str, Sequence[int]]]) -> list[dict]:
     return [
-        {"line_item": item, "label": short_label(LINE_ITEM_NAMES[item]), "problem": "; ".join(problems[item]),
-         "fiscal_years": sorted(years[item])}
-        for item in REGISTRY if item in problems
+        {"line_item": item, "label": short_label(LINE_ITEM_NAMES[item]),
+         "problem": "; ".join(UNRESOLVED_PROBLEMS[status] for status in problems),
+         "fiscal_years": sorted(set().union(*problems.values()))}
+        for item, problems in unresolved.items()
     ]
+
+
+def _groups(unresolved: Mapping[str, Mapping[str, Sequence[int]]], breakdowns: Sequence[str]) -> list[dict]:
+    """One group for each kind of gap there is, under the sentence that the list of companies says too."""
+    groups = []
+    for status, one, many in (
+        ("unmapped", "line item has no source", "line items have no source"),
+        ("mismatch", "line item differs from the filed statement", "line items differ from the filed statement"),
+    ):
+        entries = [{"label": short_label(LINE_ITEM_NAMES[item]), "fiscal_years": problems[status]}
+                   for item, problems in unresolved.items() if status in problems]
+        groups.append((one, many, entries))
+    groups.append(("revenue breakdown is missing", "revenue breakdowns are missing",
+                   [{"label": f"No revenue breakdown by {BREAKDOWN_WORDS[name]}", "fiscal_years": []}
+                    for name in breakdowns]))
+    return [{"sentence": f"{len(entries)} {one if len(entries) == 1 else many}", "entries": entries}
+            for one, many, entries in groups if entries]
 
 
 def _missing_breakdowns(reader: StoreReader, ticker: str) -> list[str]:

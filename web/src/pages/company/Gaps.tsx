@@ -6,7 +6,6 @@ import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { CloseGapsAction } from './CloseGapsAction.tsx'
 
-type Found = NonNullable<CompanyStatus['gaps']>
 type Props = { company: CompanyStatus; onStarted: (run: Run) => void }
 
 const MOST_IN_THE_OPEN = 5
@@ -14,7 +13,7 @@ const MOST_IN_THE_OPEN = 5
 /** The company's gaps as a count of entries; it opens them all, from which they are closed. */
 export function Gaps({ company, onStarted }: Props) {
   const [open, setOpen] = useState(false)
-  const groups = company.gaps ? gapGroups(company.gaps) : []
+  const groups = company.gaps?.groups ?? []
   const entries = groups.reduce((total, group) => total + group.entries.length, 0)
   if (entries === 0) return null
   const count = `${entries} data gap${entries === 1 ? '' : 's'}`
@@ -46,13 +45,14 @@ export function Gaps({ company, onStarted }: Props) {
   )
 }
 
-function GapGroup({ sentence, entries }: ReturnType<typeof gapGroups>[number]) {
+function GapGroup({ sentence, entries }: NonNullable<CompanyStatus['gaps']>['groups'][number]) {
   const headingId = useId()
   const list = (
     <ul aria-labelledby={headingId} className="m-0 list-none p-0 text-muted">
-      {entries.map((entry) => (
-        <li key={entry} className="my-8">
-          {entry}
+      {entries.map(({ label, fiscal_years }) => (
+        <li key={label} className="my-8">
+          {label}
+          {fiscal_years.length > 0 && ` (${yearRanges(fiscal_years)})`}
         </li>
       ))}
     </ul>
@@ -84,27 +84,4 @@ function yearRanges(years: number[]) {
     else ranges.push([year, year])
   }
   return ranges.map(([from, to]) => (from === to ? `FY${from}` : `FY${from} – FY${to}`)).join(', ')
-}
-
-/**
- * The entries under each of the service's sentences. It gives a sentence for each kind that has any, in this
- * order, and names a line item's problems in its `problem`.
- */
-function gapGroups({ line_items, breakdowns, sentences = [] }: Found) {
-  const withProblem = (problem: string) =>
-    line_items
-      .filter((gap) => gap.problem.includes(problem))
-      .map((gap) => {
-        const years = yearRanges(gap.fiscal_years)
-        return `${gap.label}: ${gap.problem}${years && ` (${years})`}`
-      })
-  const kinds = breakdowns.map((name) => (name === 'channels' ? 'sales channel' : name.replace(/s$/, '')))
-
-  return [
-    withProblem('no source found'),
-    withProblem('differs from the filed statement'),
-    kinds.map((kind) => `No revenue breakdown by ${kind}`),
-  ]
-    .filter((entries) => entries.length > 0)
-    .map((entries, place) => ({ sentence: sentences[place]!, entries }))
 }

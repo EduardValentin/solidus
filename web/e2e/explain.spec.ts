@@ -22,7 +22,7 @@ const COMPANY = {
   jobs: [],
   attention: [],
   revenue: null,
-  gaps: { line_items: [], breakdowns: [] },
+  gaps: { groups: [] },
   waiting: [], year_end_changes: [],
 }
 

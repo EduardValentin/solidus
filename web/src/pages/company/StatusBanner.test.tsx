@@ -34,7 +34,7 @@ describe('StatusBanner', () => {
   })
 
   it('leaves the gaps to the count beside the name', () => {
-    const { container } = renderWithClient(<StatusBanner company={{ ...calm, gaps: { line_items: [], breakdowns: ['regions'] } }} />)
+    const { container } = renderWithClient(<StatusBanner company={{ ...calm, gaps: { groups: [{ sentence: '1 revenue breakdown is missing', entries: [{ label: 'No revenue breakdown by region', fiscal_years: [] }] }] } }} />)
 
     expect(container).toBeEmptyDOMElement()
   })

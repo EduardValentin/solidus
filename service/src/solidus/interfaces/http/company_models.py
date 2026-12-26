@@ -40,17 +40,18 @@ class CompanyEntry(BaseModel):
     revenue: Revenue | None
 
 
-class LineItemGap(BaseModel):
-    line_item: str
+class GapEntry(BaseModel):
     label: str
-    problem: str
     fiscal_years: list[int]
 
 
+class GapGroup(BaseModel):
+    sentence: str
+    entries: list[GapEntry]
+
+
 class Gaps(BaseModel):
-    line_items: list[LineItemGap]
-    breakdowns: list[str]
-    sentences: list[str] = Field(default_factory=list)
+    groups: list[GapGroup]
 
 
 class CompanyStatus(CompanyEntry):

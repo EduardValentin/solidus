@@ -71,7 +71,7 @@ async function openNike(page: Page, baseURL: string) {
   })
   const asked = await answerFromTheMocks(page, new URL(baseURL).origin, {
     'GET /api/companies': () => [COMPANY],
-    'GET /api/companies/NKE': () => ({ ...COMPANY, gaps: { line_items: [], breakdowns: [] }, waiting: [], year_end_changes: [] }),
+    'GET /api/companies/NKE': () => ({ ...COMPANY, gaps: { groups: [] }, waiting: [], year_end_changes: [] }),
     'GET /api/companies/NKE/quarter-update': () =>
       done() ? { ...OFFERED, sections: [], judgments: [renewal(SHEET, 'Balance sheet')], kpis_waiting: [] } : OFFERED,
     'GET /api/companies/NKE/thread': () => NO_QUESTIONS,

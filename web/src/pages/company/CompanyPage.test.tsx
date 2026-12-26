@@ -14,7 +14,7 @@ import { company, renderWithClient, serve } from '../../testing.tsx'
 import { CompanyPage } from './CompanyPage.tsx'
 import { layoutOf, openCompany } from './testing.tsx'
 
-const calm: CompanyStatus = { ...company(), gaps: { line_items: [], breakdowns: [] }, waiting: [], year_end_changes: [] }
+const calm: CompanyStatus = { ...company(), gaps: { groups: [] }, waiting: [], year_end_changes: [] }
 const PANELS = [
   panel({ id: 1, key: 'revenue', title: 'Revenue' }),
   panel({ id: 2, key: 'returns', title: 'Returns' }),
@@ -180,7 +180,7 @@ describe('CompanyPage', () => {
     expect(screen.getByRole('link', { name: 'Companies' })).toHaveAttribute('href', '/')
   })
 
-  const gapped: CompanyStatus = { ...calm, gaps: { line_items: [], breakdowns: ['regions'] } }
+  const gapped: CompanyStatus = { ...calm, gaps: { groups: [{ sentence: '1 revenue breakdown is missing', entries: [{ label: 'No revenue breakdown by region', fiscal_years: [] }] }] } }
   const runView = () => screen.findByRole('region', { name: 'NKE · Close gaps' })
 
   function openRuns({ runs, active = () => [], path }: { runs: () => Run[]; active?: () => Run[]; path?: string }) {
