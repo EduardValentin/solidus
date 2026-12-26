@@ -62,7 +62,7 @@ class ProjectionService:
     def set_projection_reasoning(
         self, *, company: str, lens: str | None, rationale: str | None, basis: dict | None,
     ) -> dict:
-        changed = set_reasoning(self._store, self._prose, ticker_symbol(company), self._now(), lens=lens,
+        changed = set_reasoning(self._store, self._prose, ticker_symbol(company), self._now, lens=lens,
                                 rationale=rationale, basis=basis)
         return self._answer(changed)
 

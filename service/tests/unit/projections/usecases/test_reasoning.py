@@ -17,8 +17,9 @@ class Desk:
         storage = InMemoryStorage()
         self.store = InMemoryProjectionStore()
         self.prose = FakeProseCheck()
+        self.at = LATER
         figures = FigureService(storage, store_figure_sources)
-        self.service = ProjectionService(self.store, storage, figures, lambda: LATER, self.prose)
+        self.service = ProjectionService(self.store, storage, figures, lambda: self.at, self.prose)
         save(self.store, projection())
 
     def set(self, lens=None, rationale=None, basis=None):
@@ -67,6 +68,23 @@ def test_setting_the_reasoning_of_a_settled_projection_changes_it_and_recalculat
 
     assert (answer["state"], answer["changed_at"]) == ("changed_since_settled", LATER.isoformat())
     assert (answer["cases"], answer["price"]) == (before["cases"], before["price"])
+
+
+def test_a_projection_settled_during_the_prose_check_reads_changed_since_settled(desk, monkeypatch):
+    settled_at = LATER + timedelta(minutes=1)
+
+    def settle_meanwhile(company, texts):
+        with desk.store.writing(company) as writer:
+            writer.mark_settled(settled_at)
+        desk.at = settled_at + timedelta(minutes=1)
+        return [[] for _ in texts]
+
+    monkeypatch.setattr(desk.prose, "findings", settle_meanwhile)
+
+    answer = desk.set(rationale="Sales slow.")
+
+    assert (answer["state"], answer["settled_at"]) == ("changed_since_settled", settled_at.isoformat())
+    assert answer["changed_at"] == desk.at.isoformat()
 
 
 def test_an_unknown_lens_is_refused_with_the_five(desk):

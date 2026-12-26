@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import datetime
 
@@ -8,8 +8,8 @@ from solidus.projections.usecases.given import basis_problems, reasoning_problem
 from solidus.projections.usecases.saving import assumptions_of, refuse_any, required_projection
 
 
-def set_reasoning(store: ProjectionStore, prose: ProseCheck, company: str, at: datetime, *, lens: object,
-                  rationale: object, basis: object) -> StoredProjection:
+def set_reasoning(store: ProjectionStore, prose: ProseCheck, company: str, now: Callable[[], datetime], *,
+                  lens: object, rationale: object, basis: object) -> StoredProjection:
     required_projection(company, store.stored(company))
     # Before the lock: the check builds every table of the company.
     prose_problems = _prose_problems(prose, company, written_texts(rationale, basis))
@@ -25,7 +25,7 @@ def set_reasoning(store: ProjectionStore, prose: ProseCheck, company: str, at: d
             lens=held.lens if lens is None else lens,
             rationale=held.rationale if rationale is None else rationale,
             basis={**held.basis, **(basis or {})},
-            changed_at=at,
+            changed_at=now(),
         )
         writer.replace(changed)
     return changed
