@@ -5,8 +5,8 @@ import { run } from './testing.ts'
 import { UsageSummary } from './UsageSummary.tsx'
 
 const usage = [
-  { model: 'claude-haiku-5-5', input_tokens: 12000, output_tokens: 300, cache_read_tokens: 5000, cache_write_tokens: 200 },
-  { model: 'claude-sonnet-5-6', input_tokens: 40, output_tokens: 5, cache_read_tokens: 0, cache_write_tokens: 0 },
+  { model: 'alpha-model', input_tokens: 12000, output_tokens: 300, cache_read_tokens: 5000, cache_write_tokens: 200 },
+  { model: 'beta-model', input_tokens: 40, output_tokens: 5, cache_read_tokens: 0, cache_write_tokens: 0 },
 ]
 
 describe('UsageSummary', () => {
@@ -15,8 +15,8 @@ describe('UsageSummary', () => {
 
     expect(screen.getByRole('progressbar', { name: '$0.42 of $3.00 estimated' })).toHaveAttribute('value', '0.42')
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'claude-haiku-5-5: 12,000 input, 300 output, 5,000 cache read, 200 cache write tokens',
-      'claude-sonnet-5-6: 40 input, 5 output, 0 cache read, 0 cache write tokens',
+      'alpha-model: 12,000 input, 300 output, 5,000 cache read, 200 cache write tokens',
+      'beta-model: 40 input, 5 output, 0 cache read, 0 cache write tokens',
     ])
     expect(screen.getByText(run().estimate_note)).toBeVisible()
   })

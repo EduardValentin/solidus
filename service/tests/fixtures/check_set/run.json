@@ -4,7 +4,7 @@
   "error": null,
   "usage": [
     {
-      "model": "claude-sonnet-5-6",
+      "model": "beta-model",
       "input_tokens": 1000,
       "output_tokens": 200,
       "cache_read_tokens": 5000,

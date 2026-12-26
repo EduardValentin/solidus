@@ -53,13 +53,13 @@ def test_a_tier_is_mapped_to_its_model(scripted, tier, model):
 
 
 def test_usage_names_the_model_that_answered_not_the_family_asked_for(tmp_path):
-    answered = ModelUsage("claude-opus-5-6", 1, 2, 3, 4)
-    settings = RunnerSettings({"large": "opus"}, SERVICE_TOOLS, URL, "X-Research-Run", tmp_path)
+    answered = ModelUsage("gamma-model", 1, 2, 3, 4)
+    settings = RunnerSettings({"large": "gamma"}, SERVICE_TOOLS, URL, "X-Research-Run", tmp_path)
     runtime = ScriptedRuntime(Spend(answered, 0.5), serves=SERVICE_TOOLS)
 
     result, events = play(ClaudeAgentRunner(runtime, settings, IMPATIENT), a_task(tier="large"))
 
-    assert runtime.requests[-1].model == "opus"
+    assert runtime.requests[-1].model == "gamma"
     assert result.usage == (answered,)
     assert [event.usage for event in events if event.kind == "usage"][-1] == (answered,)
 

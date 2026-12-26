@@ -374,10 +374,10 @@ def test_insider_transactions_that_differ_only_in_price_come_back_cheapest_first
 
 
 def test_the_text_figures_of_one_company_come_back_by_name_and_period(store):
-    web = TextFigure("guidance", "FY2027", 1.5e9, "USD", "tickers/NKE/.raw/web/call.md", None, "ab" * 32,
+    web = TextFigure("guidance", "FY2027", 1.5e9, "USD", "NKE/web/call.md", None, "ab" * 32,
                      "https://investor.example.com/call", "2026-11-19T09:30:00+00:00")
-    quoted = TextFigure("buyback", "FY2026", 2e9, "USD", "tickers/NKE/.raw/q4.md", "a passage of the text", "cd" * 32)
-    lulu = TextFigure("guidance", "FY2026", 3e9, "USD", "tickers/LULU/.raw/q4.md", None, "ef" * 32)
+    quoted = TextFigure("buyback", "FY2026", 2e9, "USD", "NKE/q4.md", "a passage of the text", "cd" * 32)
+    lulu = TextFigure("guidance", "FY2026", 3e9, "USD", "LULU/q4.md", None, "ef" * 32)
     store.add_text_figure("NKE", web)
     store.add_text_figure("NKE", quoted)
     store.add_text_figure("LULU", lulu)

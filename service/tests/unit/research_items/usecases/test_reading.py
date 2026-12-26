@@ -156,7 +156,7 @@ def _saved_section(ports, service):
 
 @pytest.mark.parametrize(("item", "reason"), [
     ("business", "item business is not an item; write section:<key> or judgment:<target>"),
-    ("section:swot", "item section:swot is not an item; write section:<key> or judgment:<target>"),
+    ("section:outlook", "item section:outlook is not an item; write section:<key> or judgment:<target>"),
     ("section:calls/FY2027Q1", "MINI has reported no quarter FY2027Q1; its latest is FY2026Q1"),
     ("judgment:balance_sheet",
      "target balance_sheet is not a target; write statement:<key>, line:<source>:<name>, panel:<id> or kpi:<name>"),

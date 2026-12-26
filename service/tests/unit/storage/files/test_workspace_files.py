@@ -20,9 +20,9 @@ def test_a_file_is_replaced_with_its_text_and_nothing_else_is_left(tmp_path, fil
 
 
 def test_the_folders_of_a_new_file_are_created(tmp_path, files):
-    files.save("tickers/MINI/.raw/page.md", "text\n")
+    files.save("MINI/web/page.md", "text\n")
 
-    assert (tmp_path / "tickers" / "MINI" / ".raw" / "page.md").read_text(encoding="utf-8") == "text\n"
+    assert (tmp_path / "MINI" / "web" / "page.md").read_text(encoding="utf-8") == "text\n"
 
 
 def test_a_new_file_is_readable_by_everyone_on_the_machine(tmp_path, files):

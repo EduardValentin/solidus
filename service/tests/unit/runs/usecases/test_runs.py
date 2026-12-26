@@ -119,8 +119,8 @@ class TestStarting:
         assert [job.payload["run_id"] for job in world.jobs.waiting("ACME")] == [first["id"], second["id"]]
 
     def test_a_refused_start_lists_every_reason(self, world):
-        assert refusals(world, kind="opus", company="BETA", budget_usd=51) == (
-            "kind opus is not a kind of run; use one of single_agent",
+        assert refusals(world, kind="sing", company="BETA", budget_usd=51) == (
+            "kind sing is not a kind of run; use one of single_agent",
             "BETA is not loaded; load it with request_load first",
             "budget_usd must be above 0 and at most 50, the limit set by RESEARCH_RUN_BUDGET_USD",
         )
