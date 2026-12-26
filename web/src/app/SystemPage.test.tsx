@@ -1,11 +1,13 @@
 import { Route, Routes } from 'react-router'
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { renderWithRouter, serve } from '../testing.tsx'
 import { Shell } from './Shell.tsx'
 import SystemPage from './SystemPage.tsx'
 
-const modules = import.meta.glob<Record<string, unknown>>(['../ui/*.tsx', '!../ui/*.test.tsx'], { eager: true })
+const modules = import.meta.glob<Record<string, unknown>>(['../ui/**/*.tsx', '!../ui/**/*.test.tsx'], { eager: true })
+
+afterEach(() => vi.restoreAllMocks())
 
 it('renders every public UI component in the gallery or its shell', () => {
   const components = Object.values(modules).flatMap((module) =>

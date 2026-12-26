@@ -2,6 +2,8 @@
 @import '@fontsource-variable/geist';
 @import './tokens.css';
 
+@source not '../../scripts/boundaries.test.mjs';
+
 @layer base {
   body {
     @apply bg-canvas text-ink font-sans text-body tabular-nums wrap-anywhere;

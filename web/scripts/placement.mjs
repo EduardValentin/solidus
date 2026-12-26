@@ -13,7 +13,7 @@ export const placementOnly = {
     const primitives = new Set()
     return {
       ImportDeclaration(node) {
-        if (/(^|\/)ui\//.test(node.source.value)) {
+        if (/(^|\/)ui(\/|$)/.test(node.source.value)) {
           for (const specifier of node.specifiers) primitives.add(specifier.local.name)
         }
       },

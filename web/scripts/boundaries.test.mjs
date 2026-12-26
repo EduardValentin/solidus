@@ -74,7 +74,11 @@ it.each([
   [page, button('"w-full medium:max-w-80 -ml-3 flex-1 col-span-2 max-wide:hidden"')],
   [page, "import '../../ui/useIsPhone.ts'"],
   [ui, "import 'class-variance-authority'; import '@base-ui/react/popover'"],
-  [ui, 'export const example = <details><summary>More</summary><table /></details>'],
+  [ui, 'export const example = <details><summary>More</summary><table /><dl /><fieldset /></details>'],
+  [ui, 'export const control = <button style={{ padding: 13 }} className="w-(--size) [&_svg]:hidden" />'],
+  [ui, 'export const phone = window.matchMedia("(max-width: 760px)")'],
+  ['src/features/research/Example.tsx', "import '../../panels/registry.ts'"],
+  ['src/panels/frame/Example.tsx', "import '../../explanations/ExplainControl.tsx'"],
   [chart, "import 'recharts'"],
 ])('accepts %s using %s', async (file, source) => {
   expect(await rules(file, source)).toEqual([])
