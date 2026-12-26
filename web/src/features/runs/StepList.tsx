@@ -23,7 +23,7 @@ export function StepList({ steps, events }: { steps: Steps; events: RunEvent[] }
       {open.length > 0 && <Rows label="Steps" steps={open} events={events} />}
       {folds && (
         <details className="border-t border-border">
-          <summary className="flex min-h-target cursor-pointer items-center font-label">
+          <summary className="py-12 font-label">
             {counted(done.length, 'step', 'steps')} done
           </summary>
           <Rows label="Done steps" steps={done} events={events} />

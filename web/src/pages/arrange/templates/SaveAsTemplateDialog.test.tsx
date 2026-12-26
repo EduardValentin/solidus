@@ -87,6 +87,17 @@ describe('SaveAsTemplateDialog', () => {
     expect(dialog.getByText('Using it discards the unsaved changes on this page.')).toBeVisible()
   })
 
+  it('says the count is of the saved page while there are unsaved changes', async () => {
+    open(() => ({ ...retail(), not_copied: [] }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Move Returns up' }))
+    const dialog = await openDialog()
+
+    expect(dialog.getByText('The saved page hides 1 panel, which is left out of the template.')).toBeVisible()
+    await userEvent.type(dialog.getByRole('textbox', { name: 'Name' }), 'Retail{Enter}')
+
+    expect(await dialog.findByText('The saved page hid 1 panel, which was left out.')).toBeVisible()
+  })
+
   it("shows the service's refusal for a name that exists", async () => {
     const reason = 'a layout template named Retail exists; choose another name'
     open(() => Response.json({ error: 'the template was refused', reasons: [reason] }, { status: 422 }))

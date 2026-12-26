@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 
 import { calendarDay } from '../ui/format.ts'
 
@@ -31,7 +31,7 @@ function writableOrWritten(items: ResearchItem[]) {
   return items.filter(({ item, state }) => state !== 'missing' || !left.has(item))
 }
 
-const isCall = ({ item }: ResearchItem) => item.startsWith('section:calls/')
+export const isCall = ({ item }: ResearchItem) => item.startsWith('section:calls/')
 
 const A_DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -51,6 +51,16 @@ function useQuarterNames(ticker: string, enabled: boolean) {
   })
 }
 
+/** What an item rests on in words: the service dates it, and the company names its quarters. */
+export function useInQuarters(ticker: string, restsOn: (string | null | undefined)[]) {
+  const { data: names } = useQuarterNames(ticker, restsOn.some((each) => A_DATE.test(each ?? '')))
+  return useCallback(
+    <Value extends string | null | undefined>(value: Value) =>
+      value && A_DATE.test(value) ? (names?.get(value) ?? `quarter ended ${calendarDay(value)}`) : value,
+    [names],
+  )
+}
+
 /** A company's research with every item's text, in the catalogue's order, each period in words. */
 export function useResearch(ticker: string) {
   const research = useQuery({
@@ -59,19 +69,16 @@ export function useResearch(ticker: string) {
       request<Schemas['ResearchList']>('GET', `${researchPath(ticker)}/research?include_text=true&limit=${MOST_ITEMS}`),
     select: ({ latest, items }): Research => ({ latest, items: writableOrWritten(items) }),
   })
-  const dated = research.data?.items.some((item) => A_DATE.test(item.rests_on ?? '')) ?? false
-  const { data: names } = useQuarterNames(ticker, dated)
-  const data = useMemo(() => research.data && inQuarters(research.data, names), [research.data, names])
+  const inWords = useInQuarters(ticker, research.data?.items.map((item) => item.rests_on) ?? [])
+  const data = useMemo(
+    () =>
+      research.data && {
+        ...research.data,
+        items: research.data.items.map((item) => ({ ...item, rests_on: inWords(item.rests_on) })),
+      },
+    [research.data, inWords],
+  )
   return { ...research, data }
-}
-
-function inQuarters(research: Research, names: Map<string | null, string> | undefined): Research {
-  const items = research.items.map((item) => {
-    const restsOn = item.rests_on
-    if (!restsOn || !A_DATE.test(restsOn)) return item
-    return { ...item, rests_on: names?.get(restsOn) ?? `quarter ended ${calendarDay(restsOn)}` }
-  })
-  return { ...research, items }
 }
 
 type ListedFigure = { address: { source: string; name: string; period_type: string }; label: string }

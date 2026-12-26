@@ -54,7 +54,11 @@ export function SaveAsTemplateDialog({ ticker, unsaved, hiddenCount, onClose }: 
             </ul>
           )}
           {hiddenCount > 0 && (
-            <p className="mb-14">{`${counted(hiddenCount, 'hidden panel was', 'hidden panels were')} left out.`}</p>
+            <p className="mb-14">
+              {unsaved
+                ? `The saved page hid ${counted(hiddenCount, 'panel, which was', 'panels, which were')} left out.`
+                : `${counted(hiddenCount, 'hidden panel was', 'hidden panels were')} left out.`}
+            </p>
           )}
           {unsaved && <p className="mb-14">Using it discards the unsaved changes on this page.</p>}
           <Button className="mr-9" onClick={useSaved}>
@@ -68,7 +72,9 @@ export function SaveAsTemplateDialog({ ticker, unsaved, hiddenCount, onClose }: 
           )}
           {hiddenCount > 0 && (
             <p className="mb-14">
-              {hiddenCount === 1
+              {unsaved
+                ? `The saved page hides ${counted(hiddenCount, 'panel, which is', 'panels, which are')} left out of the template.`
+                : hiddenCount === 1
                 ? '1 hidden panel is left out of the template. To include it, restore it and press Done first.'
                 : `${hiddenCount} hidden panels are left out of the template. To include them, restore them and press Done first.`}
             </p>

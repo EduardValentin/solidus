@@ -22,7 +22,7 @@ function figureName(ref: string, labels: ReadonlyMap<string, string>) {
 }
 
 function documentName(ref: string) {
-  const path = ref.replace(/\.md$/, '').split('/').slice(1)
+  const path = ref.replace(/\.(md|json)$/, '').split('/').slice(1)
   const [first = ref, second] = path
   const annual = /^annual-report-(\d{4})$/.exec(first)
   if (annual && second) return `Annual report ${annual[1]}, ${words(second)}`

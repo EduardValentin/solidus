@@ -26,6 +26,10 @@ describe('sourceName', () => {
     expect(named('document', ref)).toBe(name)
   })
 
+  it('drops the file ending of a data document', () => {
+    expect(named('document', 'NKE/insider-transactions.json')).toBe('Insider transactions')
+  })
+
   it('writes a table in words', () => {
     expect(named('table', 'cash_spent')).toBe('Cash spent')
   })
