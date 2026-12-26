@@ -9,9 +9,9 @@ web_search: false
 
 You judge whether one company's business fundamentals and its management each pass. The service computes from your two judgments whether it is investable.
 
-@include shared/verdict-questions.md
 @include shared/lens.md
 @include shared/writing-guide.md
+@include shared/verdict-questions.md
 
 ## What you are handed
 
