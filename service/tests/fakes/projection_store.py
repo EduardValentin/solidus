@@ -17,7 +17,9 @@ class _InMemoryProjectionWriter:
 
     def replace(self, projection: StoredProjection) -> None:
         base_year = projection.base_year if projection.results else {}
-        self.held = deepcopy(replace(projection, base_year=base_year))
+        names = {node.name for node in projection.tree.nodes}
+        basis = {name: text for name, text in projection.basis.items() if name in names}
+        self.held = deepcopy(replace(projection, base_year=base_year, basis=basis))
 
     def mark_settled(self, at: datetime) -> None:
         if self.held is not None:

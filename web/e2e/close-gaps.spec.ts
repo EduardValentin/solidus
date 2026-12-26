@@ -94,8 +94,11 @@ async function answerFromTheMocks(page: Page, origin: string) {
       company: 'NKE',
       template: { id: 1, name: 'Standard', is_default: true },
       grid: { columns: 12 },
+      latest_periods: { FY: { label: 'FY2026', period_end: '2026-05-31' }, Q: null },
+      tabs: [{ key: 'overview', label: 'Overview' }],
       panels: [],
       hidden: [],
+      defaults: [],
       more: 0,
     }),
     'GET /api/tables/peer_links': () => ({ rows: [] }),
@@ -151,17 +154,16 @@ async function tabTo(page: Page, target: Locator, key = 'Tab') {
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 
-test('start closing gaps, see a step work and end, see the banner shrink', async ({ page, baseURL }) => {
+test('start closing gaps, see a step work and end, see the count of gaps fall', async ({ page, baseURL }) => {
   const { elsewhere, unmocked, streams, finish } = await answerFromTheMocks(page, new URL(baseURL!).origin)
   await page.setViewportSize({ width: 390, height: 844 })
 
   await page.goto('/companies/NKE')
   await expect(page.getByRole('heading', { level: 1, name: 'NIKE, Inc.' })).toBeFocused()
-  const banner = page.getByRole('region', { name: 'Status' })
-  await tabTo(page, banner.locator('summary', { hasText: '1 line item and 1 revenue breakdown have gaps.' }))
+  await tabTo(page, page.getByRole('button', { name: '2 data gaps' }))
   await page.keyboard.press('Enter')
-  const closed = banner.getByText('Operating income: unmapped (FY2026)')
-  await expect(closed).toBeVisible()
+  const gapList = page.getByRole('dialog', { name: /data gap/ })
+  await expect(gapList.getByText('Operating income: unmapped (FY2026)')).toBeVisible()
 
   await tabTo(page, page.getByRole('button', { name: 'Close gaps' }))
   await page.keyboard.press('Enter')
@@ -171,6 +173,7 @@ test('start closing gaps, see a step work and end, see the banner shrink', async
   await page.keyboard.press('Enter')
 
   await expect(page).toHaveURL(/\/companies\/NKE\?run=7$/)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   const view = page.getByRole('region', { name: 'NKE · Close gaps' })
   await expect(view.getByRole('heading', { level: 2 })).toBeFocused()
   await expect(view.getByRole('log', { name: 'Events of Collect NKE' })).toContainText('Reading the income statement.')
@@ -183,10 +186,13 @@ test('start closing gaps, see a step work and end, see the banner shrink', async
 
   await expect(view.getByText('Closed operating income. Still open: channels.')).toBeVisible()
   await expect(view.getByRole('button', { name: 'Stop run' })).toBeHidden()
-  await expect(closed).toBeHidden()
-  await expect(banner.getByText('No revenue breakdown by sales channel')).toBeVisible()
-  await expect(banner).toContainText('Closing was last tried on 25 Dec 2026: Closed operating income.')
   await expect(marked).toBeHidden()
+  await page.getByRole('button', { name: '1 data gap' }).click()
+  await expect(gapList.getByText('No revenue breakdown by sales channel')).toBeVisible()
+  await expect(gapList.getByText('Operating income: unmapped (FY2026)')).toHaveCount(0)
+  await expect(gapList).toContainText('Closing was last tried on 25 Dec 2026: Closed operating income.')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: '1 data gap' })).toBeFocused()
   // The browser connects again by itself to the same address. Interception hides its Last-Event-ID header.
   expect(streams.slice(0, 2), 'the broken stream is taken up').toEqual(['?after=0', '?after=0'])
   await expect(view.locator('[role="log"] li')).toHaveText(['Reading the income statement.', 'Called propose_mapping'])

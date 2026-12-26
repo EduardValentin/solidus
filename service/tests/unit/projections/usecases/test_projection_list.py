@@ -3,7 +3,7 @@ from datetime import date
 
 import pytest
 
-from fakes import InMemoryProjectionStore, InMemoryStorage
+from fakes import FakeProseCheck, InMemoryProjectionStore, InMemoryStorage
 from port_contracts.projection_store import ALFA, BRAV, LATER, projection, save
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
 from solidus.kernel.facade import Company, LineItemValue, ProjectionRefused
@@ -33,7 +33,8 @@ def desk(*saved, reported=None, unnamed=()):
     store = InMemoryProjectionStore()
     for each in saved:
         save(store, each)
-    return ProjectionService(store, storage, FigureService(storage, store_figure_sources), lambda: LATER)
+    return ProjectionService(store, storage, FigureService(storage, store_figure_sources), lambda: LATER,
+                             FakeProseCheck())
 
 
 def listed(service, **asked):

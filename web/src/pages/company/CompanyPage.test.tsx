@@ -9,7 +9,7 @@ import { fakeStreams, run } from '../../features/runs/testing.ts'
 import { panel, panelData } from '../../panels/testing.ts'
 import { company, renderWithClient, serve } from '../../testing.tsx'
 import { CompanyPage } from './CompanyPage.tsx'
-import { openCompany } from './testing.tsx'
+import { layoutOf, openCompany } from './testing.tsx'
 
 const calm: CompanyStatus = { ...company(), gaps: { line_items: [], breakdowns: [] }, waiting: [] }
 const PANELS = [
@@ -32,7 +32,7 @@ function open({ status = calm, data = () => panelData(), save = () => ({}), path
     if (url.includes('/peer_links')) return { rows: [] }
     if (url.includes('/api/runs?')) return { runs: [], more: 0 }
     if (url.endsWith('/api/run-kinds')) return { kinds: [], budget_limit_usd: 50 }
-    if (url.includes('/layout')) return { company: 'NKE', grid: { columns: 12 }, panels: PANELS, hidden: [], more: 0 }
+    if (url.includes('/layout')) return layoutOf(PANELS)
     return data(Number(/panels\/(\d+)\/data/.exec(url)![1]))
   })
   renderWithClient(
@@ -45,7 +45,7 @@ function open({ status = calm, data = () => panelData(), save = () => ({}), path
   return fetched
 }
 
-const titles = () => screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+const titles = () => screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
 const slider = (title: string) => screen.getByRole<HTMLInputElement>('slider', { name: `${title} detail` })
 
 function choose(title: string, value: number) {
@@ -65,6 +65,13 @@ describe('CompanyPage', () => {
 
     const link = screen.getByRole('link', { name: 'Arrange' })
     expect(link).toHaveAttribute('href', '/companies/NKE/arrange?period=quarterly')
+  })
+
+  it('keeps the tab in the link to arranging', () => {
+    open({ path: '/companies/nke?period=quarterly#cash-debt' })
+
+    const link = screen.getByRole('link', { name: 'Arrange' })
+    expect(link).toHaveAttribute('href', '/companies/NKE/arrange?period=quarterly#cash-debt')
   })
 
   it('takes the focus to Arrange when arranging ends here', async () => {
@@ -90,7 +97,7 @@ describe('CompanyPage', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'NIKE, Inc.' })).toBeInTheDocument()
     await screen.findByRole('region', { name: 'Growth' })
-    expect(titles()).toEqual(['Revenue', 'Returns', 'Growth', 'Peers'])
+    expect(titles()).toEqual(['Revenue', 'Returns', 'Growth'])
   })
 
   it('shows the banner only when there is something to say', async () => {
@@ -110,13 +117,7 @@ describe('CompanyPage', () => {
 
   it('saves a chosen level for this company', async () => {
     const fetched = open({
-      save: () => ({
-        company: 'NKE',
-        grid: { columns: 12 },
-        panels: [{ ...PANELS[0], level: 'all_data' }, ...PANELS.slice(1)],
-        hidden: [],
-        more: 0,
-      }),
+      save: () => layoutOf([{ ...PANELS[0], level: 'all_data' }, ...PANELS.slice(1)]),
     })
     await screen.findByRole('region', { name: 'Revenue' })
 
@@ -135,12 +136,10 @@ describe('CompanyPage', () => {
     open({ save: () => new Promise(() => {}) })
     const slot = (await screen.findByRole('region', { name: 'Revenue' })).parentElement!
     expect(slot.style.getPropertyValue('--share')).toBe('0.5')
-    expect(slot.style.minHeight).toBe('calc(30 * var(--size-row))')
 
     choose('Revenue', 2)
 
     await vi.waitFor(() => expect(slot.style.getPropertyValue('--share')).toBe('1'))
-    expect(slot.style.minHeight).toBe('calc(50 * var(--size-row))')
   })
 
   it("leaves the focus where the owner put it when the company's name arrives late", async () => {
@@ -281,13 +280,15 @@ describe('CompanyPage', () => {
 
   it('keeps the period in the address and moves to the run it starts', async () => {
     fakeStreams()
-    openRuns({ runs: () => [run({ id: 9, status: 'queued', status_label: 'queued' })], path: '/companies/NKE?period=quarterly' })
+    openRuns({ runs: () => [run({ id: 9, status: 'queued', status_label: 'queued' })], path: '/companies/NKE?period=quarterly#overview' })
 
+    await userEvent.click(await screen.findByRole('button', { name: '1 data gap' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Close gaps' }))
     await vi.waitFor(() => expect(screen.getByRole('spinbutton')).toHaveValue(3))
     await userEvent.click(screen.getByRole('button', { name: 'Start' }))
 
+    expect(screen.queryByRole('dialog')).toBeNull()
     await vi.waitFor(async () => expect(within(await runView()).getByRole('heading', { level: 2 })).toHaveFocus())
-    await vi.waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('?period=quarterly&run=9'))
+    await vi.waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('?period=quarterly&run=9#overview'))
   })
 })

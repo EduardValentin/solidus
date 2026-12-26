@@ -8,4 +8,4 @@ export function changedByCompany(layout: Layout, template: Template): boolean {
   return layout.hidden.length > 0 || String(layout.panels.map(look)) !== String(asArranged.map(look))
 }
 
-const look = ({ id, level, title }: Panel) => JSON.stringify([id, level, title])
+const look = ({ id, level, tab, title }: Panel) => JSON.stringify([id, level, tab, title])

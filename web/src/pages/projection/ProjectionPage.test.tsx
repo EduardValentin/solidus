@@ -1,9 +1,10 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { projection, tracked, tracking } from '../../features/projection/testing.ts'
+import { fakeStreams, run } from '../../features/runs/testing.ts'
 import { renderWithRouter, serve } from '../../testing.tsx'
 import { ProjectionPage } from './ProjectionPage.tsx'
 
@@ -15,18 +16,62 @@ const openPage = () =>
     { at: '/companies/nke/projection' },
   )
 
+const NO_RUNS = { runs: [], more: 0 }
+
 const answerWith = (changes: Parameters<typeof projection>[0] = {}) =>
-  serve((_, url) => (url.endsWith('/tracking') ? tracking([tracked('growth')]) : projection(changes)))
+  serve((_, url) => {
+    if (url.startsWith('/api/runs')) return NO_RUNS
+    return url.endsWith('/tracking') ? tracking([tracked('growth')]) : projection(changes)
+  })
 
 describe('ProjectionPage', () => {
   it('a company without a projection shows No projection yet', async () => {
-    const fetched = serve(() => Response.json({ error: 'NKE has no projection' }, { status: 404 }))
+    const fetched = serve((_, url) =>
+      url.startsWith('/api/runs') ? NO_RUNS : Response.json({ error: 'NKE has no projection' }, { status: 404 }),
+    )
     openPage()
 
     expect(await screen.findByText('No projection yet.')).toBeVisible()
     expect(screen.getByRole('heading', { level: 1, name: 'NKE projection' })).toHaveFocus()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
-    expect(fetched).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('button', { name: 'Propose a projection' })).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Settle it by asking' })).toBeNull()
+    expect(fetched).toHaveBeenCalledTimes(2)
+  })
+
+  it('a projection is settled by asking and can be proposed again', async () => {
+    answerWith({ lens: 'value', rationale: 'Cash is returned.' })
+    openPage()
+
+    expect(await screen.findByRole('link', { name: 'Settle it by asking' })).toHaveAttribute(
+      'href',
+      '/companies/NKE/questions',
+    )
+    expect(screen.getByText('Lens: value')).toBeVisible()
+    expect(await screen.findByRole('button', { name: 'Propose again' })).toBeVisible()
+  })
+
+  it('shows the new projection when the run ends', async () => {
+    const streams = fakeStreams()
+    let ended = false
+    const proposing = () =>
+      run({ kind: 'propose_projection', status: ended ? 'completed' : 'running' })
+    serve((_, url) => {
+      if (url.includes('active=true')) return { runs: ended ? [] : [proposing()], more: 0 }
+      if (url.startsWith('/api/runs')) return proposing()
+      if (url.endsWith('/tracking')) return tracking([])
+      return ended ? projection() : Response.json({ error: 'NKE has no projection' }, { status: 404 })
+    })
+    openPage()
+    expect(await screen.findByText('No projection yet.')).toBeVisible()
+    await vi.waitFor(() => expect(streams).toHaveLength(1))
+
+    ended = true
+    streams[0].end()
+
+    expect(await screen.findByRole('region', { name: 'Base case projection' })).toBeVisible()
+    expect(screen.getByRole('heading', { level: 2, name: /NKE/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Propose again' })).toBeVisible()
   })
 
   it('the summary compares the three cases', async () => {
@@ -65,6 +110,7 @@ describe('ProjectionPage', () => {
   it('says why the projection could not be read and tries again', async () => {
     let failing = true
     serve((_, url) => {
+      if (url.startsWith('/api/runs')) return NO_RUNS
       if (failing) return new Response('{"error":"the database is down"}', { status: 503 })
       return url.endsWith('/tracking') ? tracking([]) : projection()
     })

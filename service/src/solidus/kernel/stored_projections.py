@@ -15,3 +15,6 @@ class StoredProjection:
     price_as_of: date | None
     changed_at: datetime
     settled_at: datetime | None
+    lens: str | None
+    rationale: str | None
+    basis: Mapping[str, str]

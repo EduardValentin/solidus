@@ -1,0 +1,30 @@
+import type { Layout, PeriodType } from '../../api/panels.ts'
+import { isChart } from '../../panels/registry.ts'
+import { useIsPhone } from '../../ui/useIsPhone.ts'
+import { JumpToStatement } from './JumpToStatement.tsx'
+import { phoneOrder, type PageTab } from './pageTabs.ts'
+import { PanelGrid } from './PanelGrid.tsx'
+import { PeersEditor } from './PeersEditor.tsx'
+import { periodWords } from './tabPeriods.ts'
+
+type Props = { ticker: string; tab: PageTab; layout: Layout; periodType: PeriodType }
+
+/** One tab: its heading with the periods it shows, what is fixed on it, and its panels. */
+export function TabContent({ ticker, tab, layout, periodType }: Props) {
+  const isPhone = useIsPhone()
+  const panels =
+    isPhone && tab.key === 'overview' ? phoneOrder(tab.panels, layout.defaults, isChart) : tab.panels
+  const periods = periodWords(tab.key, tab.panels, periodType, layout.latest_periods)
+
+  return (
+    <>
+      <div className="my-14 flex flex-wrap items-center justify-between gap-x-16 max-tablet:my-10">
+        <h2 className="m-0 text-size-brand max-tablet:text-size-heading">{tab.label}</h2>
+        {periods && <p className="m-0 text-size-note text-muted">{periods}</p>}
+      </div>
+      {tab.key === 'statements' && <JumpToStatement panels={panels} />}
+      {tab.key === 'peers' && <PeersEditor ticker={ticker} />}
+      <PanelGrid ticker={ticker} panels={panels} columns={layout.grid.columns} periodType={periodType} />
+    </>
+  )
+}

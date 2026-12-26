@@ -12,6 +12,7 @@ const node = (name: string, label: string, unit: string, changes: Partial<Projec
   better: 'higher',
   reported: null,
   base_value: null,
+  basis: null,
   ...changes,
 })
 
@@ -61,6 +62,8 @@ export function projection(changes: Partial<Projection> = {}): Projection {
     changed_at: '2026-12-20T12:00:00+00:00',
     price: 70,
     price_as_of: '2026-12-19',
+    lens: null,
+    rationale: null,
     nodes: [
       node('gross_profit', 'Gross profit', 'USD', computed('revenue * gross_margin / 100', ['revenue', 'gross_margin'])),
       node('revenue', 'Revenue', 'USD', computed('prior(revenue) * (1 + growth / 100)', ['revenue', 'growth'])),

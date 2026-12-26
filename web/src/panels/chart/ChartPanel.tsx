@@ -34,7 +34,7 @@ export function ChartPanel({ data, level, larger, chart, beside, table, children
       {legend.length > 0 && (
         <>
           {names}
-          <div className={beside ? 'my-auto grid items-center gap-x-40 @min-[791px]:grid-cols-[1.55fr_1fr]' : 'my-auto'}>
+          <div className={beside ? 'grid items-center gap-x-40 @min-[791px]:grid-cols-[1.55fr_1fr]' : ''}>
             <Inspect title={data.title} chart={chart} dragsLevel className="h-plot">
               <PlotArea>{children}</PlotArea>
             </Inspect>

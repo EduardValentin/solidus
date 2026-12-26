@@ -6,6 +6,7 @@ from fakes.operations import RecordingOperations, operations_with
 from fakes.panel_service import seeded_panels
 from fakes.panel_store import InMemoryPanelStore
 from fakes.projection_store import InMemoryProjectionStore
+from fakes.prose_check import FakeProseCheck
 from fakes.research_store import InMemoryResearchStore
 from fakes.runs import (
     Call,
@@ -38,6 +39,7 @@ __all__ = [
     "InMemoryJobQueue",
     "InMemoryKpiStore",
     "InMemoryPanelStore",
+    "FakeProseCheck",
     "InMemoryProjectionStore",
     "InMemoryResearchStore",
     "InMemoryRunStore",

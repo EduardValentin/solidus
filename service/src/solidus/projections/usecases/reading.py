@@ -23,7 +23,9 @@ def projection_answer(projection: StoredProjection) -> dict:
         "changed_at": moment(projection.changed_at),
         "price": projection.price,
         "price_as_of": None if projection.price_as_of is None else projection.price_as_of.isoformat(),
-        "nodes": [_node_answer(node) for node in tree.nodes],
+        "lens": projection.lens,
+        "rationale": projection.rationale,
+        "nodes": [_node_answer(node, projection.basis.get(node.name)) for node in tree.nodes],
         "derived": [{"name": name, "label": DERIVED_LABELS[name], "unit": unit}
                     for name, unit in DERIVED_FIGURES.items()],
         "base_year": dict(projection.base_year),
@@ -46,7 +48,7 @@ def moment(at: datetime | None) -> str | None:
     return None if at is None else at.astimezone(UTC).isoformat()
 
 
-def _node_answer(node: ProjectionNode) -> dict:
+def _node_answer(node: ProjectionNode, basis: str | None) -> dict:
     return {
         "name": node.name,
         "label": node.label,
@@ -57,6 +59,7 @@ def _node_answer(node: ProjectionNode) -> dict:
         "better": node.better,
         "reported": None if node.reported is None else address_answer(node.reported),
         "base_value": node.base_value,
+        "basis": basis,
     }
 
 

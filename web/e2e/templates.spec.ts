@@ -7,7 +7,7 @@ type Schemas = components['schemas']
 type Panel = Schemas['PanelAnswer']
 
 const grid = { columns: 12 }
-const sizes = { glance: { w: 3, h: 10 }, trend: { w: 6, h: 30 }, all_data: { w: 12, h: 50 } }
+const sizes = { glance: { w: 3 }, trend: { w: 6 }, all_data: { w: 12 } }
 
 const panel = (id: number, title: string, origin = 'template'): Panel => ({
   id,
@@ -15,6 +15,8 @@ const panel = (id: number, title: string, origin = 'template'): Panel => ({
   type: 'line',
   title,
   level: 'trend',
+  tab: 'overview',
+  basis: 'switches',
   sizes,
   series: [],
   stacked: false,
@@ -58,9 +60,11 @@ async function answerFromTheMocks(page: Page) {
       company,
       template: { id, name, is_default },
       grid,
+      latest_periods: { FY: null, Q: null },
+      tabs: [{ key: 'overview', label: 'Overview' }],
       panels: shown,
       hidden: [],
-      defaults: shown.map((each) => ({ id: each.id, level: each.level })),
+      defaults: shown.map((each) => ({ id: each.id, level: each.level, tab: each.tab })),
       more: 0,
     }
   }
@@ -112,7 +116,7 @@ async function answerFromTheMocks(page: Page) {
   return { unmocked }
 }
 
-const titles = (page: Page) => page.getByRole('main').getByRole('heading', { level: 2 })
+const titles = (page: Page) => page.getByRole('main').getByRole('heading', { level: 3 })
 
 /** Picks an option of a native select by typing its first letters, as a keyboard user does. */
 async function pickByKeyboard(page: Page, label: string, option: string) {
@@ -156,9 +160,9 @@ for (const width of [1440, 390]) {
     await save.press('Enter')
 
     await expect(page.getByRole('link', { name: 'Arrange' })).toBeFocused()
-    await expect(titles(page)).toHaveText(['Returns', 'Revenue', 'Margin', 'Peers'])
+    await expect(titles(page)).toHaveText(['Returns', 'Revenue', 'Margin'])
     await page.goto('/companies/NKE')
-    await expect(titles(page)).toHaveText(['Returns', 'Revenue', 'Margin', 'Stores', 'Peers'])
+    await expect(titles(page)).toHaveText(['Returns', 'Revenue', 'Margin', 'Stores'])
 
     expect(unmocked, 'api calls without a mock').toEqual([])
   })

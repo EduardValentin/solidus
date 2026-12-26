@@ -1,6 +1,9 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useState } from 'react'
 
 import type { Panel, PanelData } from '../../api/panels.ts'
+import { Button } from '../../ui/Button.tsx'
+import { Dialog } from '../../ui/Dialog.tsx'
+import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 import { FigureExplanationContent, type ExplainedFigureRef } from './FigureExplanationContent.tsx'
 import { PanelExplanation } from './PanelExplanation.tsx'
 import { TermExplanation } from './TermExplanation.tsx'
@@ -10,31 +13,22 @@ export type ExplainTarget =
   | { kind: 'term'; entryKind: string; key: string }
   | { kind: 'panel'; ticker: string; panel: Panel; data: PanelData | undefined }
 
-/** An inline disclosure that explains its target; nothing is read before it opens. */
+/** A button that explains its target in a dialog; nothing is read before it opens. */
 export function ExplainControl({ label, target }: { label: string; target: ExplainTarget }) {
-  const [opened, setOpened] = useState(false)
-
-  function closeOnEscape(event: KeyboardEvent<HTMLDetailsElement>) {
-    const disclosure = event.currentTarget
-    if (event.key !== 'Escape' || !disclosure.open) return
-    event.preventDefault()
-    event.stopPropagation()
-    disclosure.open = false
-    disclosure.querySelector('summary')?.focus()
-  }
+  const [open, setOpen] = useState(false)
 
   return (
-    // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions
-    <details
-      onToggle={(event) => setOpened(event.currentTarget.open)}
-      onKeyDown={closeOnEscape}
-      className="mb-14 min-w-0 rounded-panel border border-border bg-panel px-22 text-left open:pb-22 max-tablet:px-14 max-tablet:open:pb-14"
-    >
-      <summary className="py-12 font-heading [details[open]>&]:mb-8">
-        <span aria-hidden="true">ⓘ</span> Explain {label}
-      </summary>
-      {opened && <Content target={target} />}
-    </details>
+    <>
+      <Button variant="plain" className="text-accent" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <span aria-hidden="true">ⓘ</span>
+        <VisuallyHidden>Explain {label}</VisuallyHidden>
+      </Button>
+      {open && (
+        <Dialog open title={label} onClose={() => setOpen(false)}>
+          <Content target={target} />
+        </Dialog>
+      )}
+    </>
   )
 }
 

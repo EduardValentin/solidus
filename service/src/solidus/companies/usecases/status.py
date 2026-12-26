@@ -3,10 +3,10 @@ from dataclasses import dataclass
 from solidus.companies.ports.facade import CompanySigns
 from solidus.companies.usecases.answers import job_answer, moment
 from solidus.companies.usecases.collection_requests import is_stale
-from solidus.companies.usecases.company_ports import CompanyPorts, reading
+from solidus.companies.usecases.company_ports import CompanyPorts, known_company, reading
 from solidus.companies.usecases.gaps import company_gaps
 from solidus.companies.usecases.revenue import recent_revenue
-from solidus.kernel.facade import KnownCompany
+from solidus.kernel.facade import InvalidTicker, KnownCompany, ticker_symbol
 
 DEPTHS = ("loaded", "researched", "projected")
 BANK_CODES = range(6000, 6200)
@@ -31,6 +31,15 @@ def list_entry(ports: CompanyPorts, known: KnownCompany) -> dict:
 def company_status(ports: CompanyPorts, known: KnownCompany) -> dict:
     signs, figures = _signs(ports, known), _figures(ports, known)
     return {**_entry(ports, known, signs, figures), "gaps": figures.gaps, "waiting": list(signs.waiting)}
+
+
+def company_depth(ports: CompanyPorts, ticker: str) -> str | None:
+    """None for a company that is not loaded, also for a ticker that names none. Queues nothing."""
+    try:
+        known = known_company(ports, ticker_symbol(ticker))
+    except InvalidTicker:
+        return None
+    return None if known is None else _signs(ports, known).depth
 
 
 def industry_warning(sic: str | None) -> str | None:

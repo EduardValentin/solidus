@@ -18,11 +18,15 @@ type Props = Omit<BodyProps, 'larger'> & {
   ticker: string
   onLevel: (level: Level) => void
   saveError?: string | null
+  /** A word beside the title, such as what its periods are. */
+  mark?: string | null
   controls?: ReactNode
   hero?: boolean
+  /** Half as wide on a phone, where only the figure and the control stay. */
+  compact?: boolean
 }
 
-export function PanelFrame({ ticker, controls, onLevel, saveError, hero = false, ...body }: Props) {
+export function PanelFrame({ ticker, mark, controls, onLevel, saveError, hero = false, compact = false, ...body }: Props) {
   const { panel, data, level } = body
   const heading = useId()
   const { frame, choose } = useTopKept(level, onLevel)
@@ -37,6 +41,9 @@ export function PanelFrame({ ticker, controls, onLevel, saveError, hero = false,
     opener.current?.focus()
   }
 
+  const room = compact
+    ? 'max-tablet:px-10 max-tablet:pt-6 max-tablet:pb-2'
+    : 'max-tablet:px-14 max-tablet:pt-14 max-tablet:pb-9'
   const surface = hero ? HERO : 'border-border bg-panel'
 
   return (
@@ -44,12 +51,16 @@ export function PanelFrame({ ticker, controls, onLevel, saveError, hero = false,
       ref={frame}
       id={`panel-${panel.id}`}
       aria-labelledby={heading}
-      className={`@container flex h-full min-w-0 flex-col rounded-panel border px-20 pt-18 pb-12 max-tablet:px-14 max-tablet:pt-14 max-tablet:pb-9 ${surface}`}
+      tabIndex={-1}
+      className={`@container flex h-full min-w-0 flex-col rounded-panel border px-20 pt-14 pb-12 ${room} ${surface}`}
     >
-      <div className="flex min-h-target flex-wrap items-center justify-between gap-9">
-        <h2 id={heading} className="m-0">
-          {panel.title}
-        </h2>
+      <div className="flex min-h-target items-center gap-9">
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-9">
+          <h3 id={heading} className={`m-0 ${compact ? 'max-tablet:text-size-note' : ''}`}>
+            {panel.title}
+          </h3>
+          {mark && <span className="text-size-caption text-muted">{mark}</span>}
+        </div>
         {drawsPlot(panel, level, data) && (
           <Button
             ref={opener}
@@ -62,18 +73,22 @@ export function PanelFrame({ ticker, controls, onLevel, saveError, hero = false,
             Larger view
           </Button>
         )}
-        <div className="w-full min-w-0">
-          <ExplainControl label={panel.title} target={explainTarget(ticker, panel, data)} />
-        </div>
         {controls}
+        <ExplainControl label={panel.title} target={explainTarget(ticker, panel, data)} />
       </div>
       <div className="flex flex-1 flex-col" {...drag}>
         <PanelBody {...body} larger={isLarger ? { onClose: closeLarger } : undefined} />
       </div>
+      {data?.gap && (
+        <p className="mt-12 text-size-caption text-watch">
+          <span aria-hidden="true">△ </span>
+          {data.gap}
+        </p>
+      )}
       <div
         className={`mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6 text-size-caption text-muted ${hero ? 'bg-hero' : 'bg-panel'} ${pinned}`}
       >
-        <span>{data && footerWords(panel.type, level, data)}</span>
+        <span className={compact ? 'max-tablet:hidden' : ''}>{data && footerWords(panel.type, level, data)}</span>
         <DetailSlider title={panel.title} level={level} onLevel={choose} />
         {saveError && (
           <p role="alert" className="w-full text-concern">

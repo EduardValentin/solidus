@@ -8,7 +8,7 @@ WRITES = {
     ), "ticker"),
     **dict.fromkeys((
         "compute_projections", "save_section", "save_judgment", "confirm_judgment", "save_projection_tree",
-        "set_projection_values", "settle_projection", "start_run", "define_kpi", "record_kpi_value",
+        "set_projection_values", "set_projection_reasoning", "settle_projection", "start_run", "define_kpi", "record_kpi_value",
         "read_kpis_by_rule",
     ), "company"),
 }
@@ -18,6 +18,7 @@ READ_ONLY = {
     "read_research", "read_research_item", "list_documents", "search_documents", "read_document", "read_projection",
     "read_projection_tracking", "list_projections", "run", "list_runs", "list_run_kinds", "run_events", "list_kpis",
     "thread", "read_usage", "list_layout_templates", "layout_template",
+    "list_panel_lines",
 }
 OWNERS_OWN = {
     "arrange_layout", "cancel_run", "continue_run", "send_message", "retry_message", "create_layout_template",

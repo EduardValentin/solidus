@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   age,
   axisTick,
+  calendarDay,
   changeWords,
   dollars,
   formatFigure,
@@ -121,13 +122,17 @@ describe('format', () => {
     expect(changeWords({ ...headline, previous_period: 'Year ended 31 May 2025' })).toBe(
       'Up 0.2% vs year ended 31 May 2025',
     )
-    expect(changeWords(margin)).toBe('Down from 24.4% in FY2025')
+    expect(changeWords(margin)).toBe('Down from 24.4% vs FY2025')
     expect(changeWords({ ...margin, value: 24.42, previous: 24.38 })).toBe('No change vs FY2025')
-    expect(changeWords({ ...amounts, previous: -1.2e9 })).toBe('Up from −$1.2B in FY2025')
+    expect(changeWords({ ...amounts, previous: -1.2e9 })).toBe('Up from −$1.2B vs FY2025')
     expect(changeWords({ ...amounts, value: -64e6, previous: 15e6, previous_period: 'FY2026 Q1' })).toBe(
-      'Down from $15M in FY2026 Q1',
+      'Down from $15M vs FY2026 Q1',
     )
     expect(changeWords({ ...amounts, previous: null, previous_period: null })).toBe('')
+  })
+
+  it('writes a period end as the same day in every time zone', () => {
+    expect(calendarDay('2026-05-31')).toBe('31 May 2026')
   })
 
   it('words a rise, a fall and no change', () => {

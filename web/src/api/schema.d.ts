@@ -582,15 +582,36 @@ export interface paths {
         /**
          * Shows a company's page: its layout template and every panel on it, in place.
          * @description Shows a company's page: its layout template and every panel on it, in place.
-         *     Use it to find panel ids or see what a page holds. Returns template, grid, panels in order with their level and sizes (broken ones say why), hidden panels, every panel's default order and level, and how many more follow.
+         *     Use it to find panel ids or see what a page holds. Returns template, grid, latest year and quarter, tabs, panels in order with tab, level, sizes and basis (whether they follow the period switch), hidden panels, every panel's defaults, and more, how many follow.
          */
         get: operations["company_layout_api_companies__ticker__layout_get"];
         /**
-         * Stores how one company's page is arranged: the order of its panels, their levels of detail, their titles and which are hidden.
-         * @description Stores how one company's page is arranged: the order of its panels, their levels of detail, their titles and which are hidden.
+         * Stores how one company's page is arranged: the order of its panels, their tabs, their levels of detail, their titles and which are hidden.
+         * @description Stores how one company's page is arranged: the order of its panels, their tabs, their levels of detail, their titles and which are hidden.
          *     What is not named stays as it is. A reset applies before the rest. Changes no template. Returns the layout, or every reason for refusing.
          */
         put: operations["arrange_layout_api_companies__ticker__layout_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{ticker}/layout/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lists what a company's page names: its shown panels, their series and the rows of their tables, without values.
+         * @description Lists what a company's page names: its shown panels, their series and the rows of their tables, without values.
+         *     Use it to find which panel shows a figure. Each line has panel_id, tab, panel, label, kind, key, row, abbreviations and annual_only, true where the figure has no quarters. Returns lines and more, how many follow.
+         */
+        get: operations["list_panel_lines_api_companies__ticker__layout_lines_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -608,7 +629,7 @@ export interface paths {
         /**
          * Computes one panel's data for a company from stored figures.
          * @description Computes one panel's data for a company from stored figures.
-         *     Use it to read what a panel shows. Returns periods, series with points (missing ones say why), members, a table, why nothing is available, and the headline: the latest period's value or the last known. Quarterly balance-sheet amounts compare with the previous quarter's end, all else with a year earlier.
+         *     Returns periods, series with points, members, a table, its gaps in one line, why nothing is available, and the headline: the latest period's value or the last known. Quarterly balance-sheet amounts compare with the previous quarter's end, all else with a year earlier.
          */
         get: operations["panel_data_api_companies__ticker__panels__id__data_get"];
         put?: never;
@@ -706,8 +727,8 @@ export interface paths {
          */
         get: operations["layout_template_api_layout_templates__id__get"];
         /**
-         * Renames a layout template, marks it as the default, or stores the order, levels and titles of its panels.
-         * @description Renames a layout template, marks it as the default, or stores the order, levels and titles of its panels.
+         * Renames a layout template, marks it as the default, or stores the order, levels, tabs and titles of its panels.
+         * @description Renames a layout template, marks it as the default, or stores the order, levels, tabs and titles of its panels.
          *     What is not given stays. Every company following it shows the change. Returns the template, or every reason for refusing.
          */
         put: operations["update_layout_template_api_layout_templates__id__put"];
@@ -880,7 +901,7 @@ export interface paths {
         /**
          * Shows a company's projection: its tree, its three cases and its state.
          * @description Shows a company's projection: its tree, its three cases and its state.
-         *     Returns the base year, price, nodes, each case's values, five years, share price, yearly return and dividends, and warnings.
+         *     Returns the lens, rationale, base year, price, nodes with their bases, each case's values, five years, share price, yearly return and dividends, and warnings.
          */
         get: operations["read_projection_api_companies__ticker__projection_get"];
         /**
@@ -917,6 +938,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{ticker}/projection/reasoning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sets the lens, the rationale and the assumptions' bases of a company's projection.
+         * @description Sets the lens, the rationale and the assumptions' bases of a company's projection.
+         *     Parts left out stay as stored. A figure must be a stored one. Returns the projection as read_projection does. A refused call stores nothing and lists every reason.
+         */
+        put: operations["set_projection_reasoning_api_companies__ticker__projection_reasoning_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/companies/{ticker}/projection/settle": {
         parameters: {
             query?: never;
@@ -929,7 +971,7 @@ export interface paths {
         /**
          * Marks a company's projection as settled by the owner.
          * @description Marks a company's projection as settled by the owner.
-         *     Every case, bull, base and bear, needs values. Returns the projection as read_projection does.
+         *     Every case needs values, and the projection a lens and a basis for every assumption. Returns the projection as read_projection does.
          */
         post: operations["settle_projection_api_companies__ticker__projection_settle_post"];
         delete?: never;
@@ -1369,14 +1411,14 @@ export interface components {
             order?: number[] | null;
             /**
              * Panels
-             * @description The panels to change, each with panel_id (from company_layout) and any of level (glance, trend or all_data), title and hidden (true or false). A null level or title returns to the default.
+             * @description The panels to change, each with panel_id (from company_layout) and any of level (glance, trend or all_data), tab (overview, growth-returns, cash-debt, sales-mix, statements, peers or insiders), title and hidden (true or false). A null level, tab or title returns to the default. A panel that changes tab stands last unless the order names it.
              */
             panels?: {
                 [key: string]: unknown;
             }[] | null;
             /**
              * Reset
-             * @description True returns every panel to its default place and level. Titles and hidden panels stay.
+             * @description True returns every panel to its default place, level and tab. Titles and hidden panels stay.
              * @default false
              */
             reset: boolean;
@@ -1429,7 +1471,7 @@ export interface components {
             order?: number[] | null;
             /**
              * Panels
-             * @description The panels to change, each with panel_id (from layout_template) and any of level (glance, trend or all_data) and title. A null level or title returns to the default.
+             * @description The panels to change, each with panel_id (from layout_template) and any of level (glance, trend or all_data), tab (a key of company_layout's tabs) and title. A null level or tab returns to the default. A panel that changes tab stands last unless order names it.
              */
             panels?: {
                 [key: string]: unknown;
@@ -1481,6 +1523,13 @@ export interface components {
              * @enum {string}
              */
             level: "glance" | "trend" | "all_data";
+            /**
+             * Tab
+             * @enum {string}
+             */
+            tab: "overview" | "growth-returns" | "cash-debt" | "sales-mix" | "statements" | "peers" | "insiders";
+            /** Basis */
+            basis: null;
             sizes: components["schemas"]["LevelSizes"];
             /** Series */
             series: unknown;
@@ -1661,6 +1710,11 @@ export interface components {
              * @enum {string}
              */
             level: "glance" | "trend" | "all_data";
+            /**
+             * Tab
+             * @enum {string}
+             */
+            tab: "overview" | "growth-returns" | "cash-debt" | "sales-mix" | "statements" | "peers" | "insiders";
         };
         /** DeletedTemplateAnswer */
         DeletedTemplateAnswer: {
@@ -1898,6 +1952,11 @@ export interface components {
              * @enum {string}
              */
             level: "glance" | "trend" | "all_data";
+            /**
+             * Tab
+             * @enum {string}
+             */
+            tab: "overview" | "growth-returns" | "cash-debt" | "sales-mix" | "statements" | "peers" | "insiders";
         };
         /** History */
         History: {
@@ -2088,12 +2147,27 @@ export interface components {
             /** Origin */
             origin: string;
         };
+        /** LatestPeriod */
+        LatestPeriod: {
+            /** Label */
+            label: string;
+            /** Period End */
+            period_end: string | null;
+        };
+        /** LatestPeriods */
+        LatestPeriods: {
+            FY: components["schemas"]["LatestPeriod"] | null;
+            Q: components["schemas"]["LatestPeriod"] | null;
+        };
         /** LayoutAnswer */
         LayoutAnswer: {
             /** Company */
             company: string;
             template: components["schemas"]["Template"];
             grid: components["schemas"]["Grid"];
+            latest_periods: components["schemas"]["LatestPeriods"];
+            /** Tabs */
+            tabs: components["schemas"]["TabName"][];
             /** Panels */
             panels: (components["schemas"]["PanelAnswer"] | components["schemas"]["BrokenPanelAnswer"])[];
             /** Hidden */
@@ -2291,6 +2365,8 @@ export interface components {
             reported: components["schemas"]["ReportedAddress"] | null;
             /** Base Value */
             base_value: number | null;
+            /** Basis */
+            basis: string | null;
         };
         /** NotCopiedPanel */
         NotCopiedPanel: {
@@ -2334,6 +2410,13 @@ export interface components {
              * @enum {string}
              */
             level: "glance" | "trend" | "all_data";
+            /**
+             * Tab
+             * @enum {string}
+             */
+            tab: "overview" | "growth-returns" | "cash-debt" | "sales-mix" | "statements" | "peers" | "insiders";
+            /** Basis */
+            basis: ("switches" | "annual" | "quarterly" | "as_filed" | "trades") | null;
             sizes: components["schemas"]["LevelSizes"];
             /** Series */
             series: components["schemas"]["SeriesDescription"][];
@@ -2374,8 +2457,46 @@ export interface components {
             /** Members */
             members: components["schemas"]["Member"][] | null;
             table: components["schemas"]["Table"] | null;
+            /** Gap */
+            gap: string | null;
             /** Unavailable */
             unavailable: string | null;
+        };
+        /** PanelLine */
+        PanelLine: {
+            /** Panel Id */
+            panel_id: number;
+            /**
+             * Tab
+             * @enum {string}
+             */
+            tab: "overview" | "growth-returns" | "cash-debt" | "sales-mix" | "statements" | "peers" | "insiders";
+            /** Panel */
+            panel: string;
+            /** Label */
+            label: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "panel" | "series" | "row";
+            /** Key */
+            key: string | null;
+            /** Row */
+            row: number | null;
+            /** Abbreviations */
+            abbreviations: string[];
+            /** Annual Only */
+            annual_only: boolean;
+        };
+        /** PanelLinesAnswer */
+        PanelLinesAnswer: {
+            /** Company */
+            company: string;
+            /** Lines */
+            lines: components["schemas"]["PanelLine"][];
+            /** More */
+            more: number;
         };
         /** PeerAnswer */
         PeerAnswer: {
@@ -2443,6 +2564,10 @@ export interface components {
             price: number | null;
             /** Price As Of */
             price_as_of: string | null;
+            /** Lens */
+            lens: string | null;
+            /** Rationale */
+            rationale: string | null;
             /** Nodes */
             nodes: components["schemas"]["NodeAnswer"][];
             /** Derived */
@@ -2586,6 +2711,26 @@ export interface components {
             value: number;
             /** Document */
             document: string;
+        };
+        /** ReasoningChanges */
+        ReasoningChanges: {
+            /**
+             * Lens
+             * @description The lens the projection is argued through: one of growth, quality-growth, value, dividend, speculative.
+             */
+            lens?: string | null;
+            /**
+             * Rationale
+             * @description Why this lens and these cases, at most 300 words of prose without tables or headings.
+             */
+            rationale?: string | null;
+            /**
+             * Basis
+             * @description An object from assumption name to the reason behind its values, at most 60 words each; assumptions left out keep theirs.
+             */
+            basis?: {
+                [key: string]: string;
+            } | null;
         };
         /** RecordedKpiValue */
         RecordedKpiValue: {
@@ -3010,8 +3155,6 @@ export interface components {
         Size: {
             /** W */
             w: number;
-            /** H */
-            h: number;
         };
         /** Source */
         Source: {
@@ -3076,6 +3219,16 @@ export interface components {
             /** No Data */
             no_data: number;
         };
+        /** TabName */
+        TabName: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "overview" | "growth-returns" | "cash-debt" | "sales-mix" | "statements" | "peers" | "insiders";
+            /** Label */
+            label: string;
+        };
         /** Table */
         Table: {
             /** Name */
@@ -3086,6 +3239,8 @@ export interface components {
             columns: string[];
             /** Rows */
             rows: components["schemas"]["Row"][];
+            /** Preview Rows */
+            preview_rows: number[];
             /** Notes */
             notes: string[];
         };
@@ -4402,10 +4557,45 @@ export interface operations {
             };
         };
     };
+    list_panel_lines_api_companies__ticker__layout_lines_get: {
+        parameters: {
+            query?: {
+                /** @description The most lines to return, from 1 to 1000. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The company's ticker, such as NKE. */
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelLinesAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     panel_data_api_companies__ticker__panels__id__data_get: {
         parameters: {
             query?: {
-                /** @description FY for fiscal years, Q for quarters or TTM. A series that pins its own period type ignores it. */
+                /** @description FY for fiscal years, Q for quarters or TTM. A series that pins its own period type ignores it, and a panel with only annual figures answers with its years. */
                 period_type?: string;
                 /** @description The most periods to return, the latest ones, from 1 to 200. */
                 limit?: number;
@@ -5057,6 +5247,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ValueChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectionAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_projection_reasoning_api_companies__ticker__projection_reasoning_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company's ticker, such as NKE. */
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasoningChanges"];
             };
         };
         responses: {

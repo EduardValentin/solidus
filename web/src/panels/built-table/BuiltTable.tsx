@@ -5,7 +5,6 @@ import { TableNotes } from '../frame/TableNotes.tsx'
 import type { PanelProps } from '../registry.ts'
 import { isOverPeriods, newestFirst } from './periodOrder.ts'
 
-const TREND_ROWS = 8
 const TREND_PERIODS = 5
 
 /** A table the service built: every cell is its own text. */
@@ -24,13 +23,13 @@ export function BuiltTable({ data, level }: PanelProps) {
   )
 }
 
-/** Periods run from the latest to the oldest. At Trend the first rows and the latest periods are kept. */
+/** Periods run from the latest to the oldest. At Trend the rows the table names and the latest periods are kept. */
 function columnsAt(level: PanelProps['level'], table: TableData) {
   const ordered = newestFirst(table)
   const periods = isOverPeriods(table)
   const trend = level === 'trend'
   const width = periods && trend ? TREND_PERIODS + 1 : ordered.columns.length
-  const rows = trend ? ordered.rows.slice(0, TREND_ROWS) : ordered.rows
+  const rows = trend ? ordered.preview_rows.map((place) => ordered.rows[place]) : ordered.rows
 
   return {
     newest: periods ? 1 : -1,

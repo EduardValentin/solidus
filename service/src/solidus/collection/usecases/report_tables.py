@@ -1,4 +1,5 @@
-from contextlib import closing
+from collections.abc import Sequence
+from contextlib import closing, suppress
 
 from solidus.figures.facade import ANNUAL
 from solidus.kernel.facade import CollectedCompany, CompanyData, FiledRow, REGISTRY, ReportData, ticker_symbol
@@ -14,6 +15,16 @@ def read_table(context: ServiceContext, *, company: str, table: str) -> dict:
 
 def table_data_of(context: ServiceContext, company: str, spec: str) -> dict:
     return context.renderer.data(spec, _read_report_data(context, company))
+
+
+def tables_data_of(context: ServiceContext, company: str, specs: Sequence[str]) -> dict[str, dict]:
+    """Several tables from one read of the company, without those that cannot be built."""
+    data = _read_report_data(context, company)
+    tables = {}
+    for spec in specs:
+        with suppress(ValueError):
+            tables[spec] = context.renderer.data(spec, data)
+    return tables
 
 
 def _read_report_data(context: ServiceContext, company: str) -> ReportData:

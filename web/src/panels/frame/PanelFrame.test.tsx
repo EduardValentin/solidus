@@ -105,10 +105,10 @@ describe('PanelFrame', () => {
     expect(screen.getByText('the series names no figure')).toBeInTheDocument()
   })
 
-  it('has an explain control under its title at every level', () => {
+  it('has an explain control beside its title at every level', () => {
     for (const level of ['glance', 'trend', 'all_data'] as const) {
       const { container, unmount } = draw({ level })
-      const control = screen.getByText('Explain Revenue').closest('details')!
+      const control = screen.getByRole('button', { name: 'Explain Revenue' })
 
       expect(screen.getByRole('heading', { name: 'Revenue' }).compareDocumentPosition(control)).toBe(
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -158,6 +158,12 @@ describe('PanelFrame', () => {
     draw({ data: panelData({ periods: [], series: [], headline: null, table: empty }) })
 
     expect(screen.getByText('The latest annual report has no income statement.')).toBeInTheDocument()
+  })
+
+  it('says which gap affects its figures', () => {
+    draw({ data: panelData({ gap: 'Debt repaid: mismatch in FY2020' }) })
+
+    expect(screen.getByText('Debt repaid: mismatch in FY2020')).toBeInTheDocument()
   })
 
   it('holds the level slider and says when a level was not saved', () => {

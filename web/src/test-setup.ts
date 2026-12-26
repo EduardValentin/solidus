@@ -23,6 +23,11 @@ if (typeof HTMLDialogElement !== 'undefined') {
 // jsdom lays nothing out, so it has nothing to scroll.
 if (typeof Element !== 'undefined') Element.prototype.scrollIntoView ??= () => {}
 
+// jsdom has no screen to ask about; a test about a phone answers for itself.
+if (typeof window !== 'undefined') {
+  window.matchMedia ??= () => Object.assign(new EventTarget(), { matches: false }) as MediaQueryList
+}
+
 afterEach(() => {
   cleanup()
   forgetChartViews()

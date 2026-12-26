@@ -19,7 +19,7 @@ describe('PeriodSwitch', () => {
     expect(screen.getByTestId('address')).toHaveTextContent('?period=quarterly')
   })
 
-  it('does not ask a panel that ignores the switch', async () => {
+  it('does not ask a panel that stays annual', async () => {
     const { asked } = openCompany()
     await drawn()
 
@@ -36,7 +36,6 @@ describe('PeriodSwitch', () => {
     await drawn()
 
     expect(radio('Quarterly')).toBeChecked()
-    expect(asked('period_type=FY')).toEqual([])
-    expect(asked('period_type=Q')).toHaveLength(2)
+    expect(asked('/panels/1/data')).toEqual([expect.stringContaining('period_type=Q')])
   })
 })

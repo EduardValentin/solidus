@@ -1,9 +1,9 @@
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 
-from solidus.panels.ports.facade import Level, PanelOverride, PanelRefused, PanelStore, StoredPanel
+from solidus.panels.ports.facade import Level, PanelOverride, PanelRefused, PanelStore, StoredPanel, Tab
 from solidus.panels.usecases.layouts import in_order, panels_on_page, PlacedPanel
-from solidus.panels.usecases.panel_rules import LEVEL_REASON, LEVELS
+from solidus.panels.usecases.panel_rules import LEVEL_REASON, LEVELS, TAB_REASON, TABS
 from solidus.panels.usecases.validation import is_title, TITLE_REASON
 
 Page = dict[int, PlacedPanel]
@@ -38,11 +38,13 @@ def arranged_template(panels: Sequence[StoredPanel], template: str, *, order: Se
 
 def _rearrange(page: Page, order: Sequence[object] | None, entries: Sequence[Entry], *, not_there: NotThere,
                hidden_reasons: HiddenReasons) -> list[str]:
+    tabs_before = {number: each.tab for number, each in page.items()}
     reasons = _change_panels(page, entries, not_there, hidden_reasons)
     if order is not None:
         reasons += _order_reasons(page, order, not_there)
-        if not reasons:
-            _place_in_order(page, order)
+    moved = {number for number, each in page.items() if each.tab != tabs_before[number] and not each.hidden}
+    if not reasons and (order is not None or moved):
+        _place_in_order(page, order or (), moved)
     return list(dict.fromkeys(reasons))
 
 
@@ -70,6 +72,8 @@ def _entry_reasons(panel: PlacedPanel, entry: Entry) -> list[str]:
         reasons.append(f"panel {key}: {LEVEL_REASON}")
     if "title" in entry and not is_title(entry["title"]) and (panel.is_own or entry["title"] is not None):
         reasons.append(f"panel {key}: {TITLE_REASON}")
+    if entry.get("tab") is not None and entry["tab"] not in TABS:
+        reasons.append(f"panel {key}: {TAB_REASON}")
     return reasons
 
 
@@ -91,6 +95,8 @@ def _no_hidden_panels(panel: PlacedPanel, entry: Entry) -> list[str]:
 def _changed(panel: PlacedPanel, entry: Entry) -> PlacedPanel:
     if "level" in entry:
         panel = _at_level(panel, entry["level"])
+    if "tab" in entry:
+        panel = _on_tab(panel, entry["tab"])
     if "title" in entry:
         panel = _titled(panel, entry["title"])
     if "hidden" in entry and not panel.is_own:
@@ -115,9 +121,11 @@ def _order_reasons(page: Page, order: Sequence[object], not_there: NotThere) -> 
     return reasons
 
 
-def _place_in_order(page: Page, order: Sequence[int]) -> None:
+def _place_in_order(page: Page, order: Sequence[int], moved: Collection[int]) -> None:
+    """A panel left out of the order keeps its turn, unless it changed tab: then it stands last."""
     left_out = [each.stored.id for each in in_order(list(page.values()))
                 if not each.hidden and each.stored.id not in order]
+    left_out.sort(key=lambda number: number in moved)
     for number, panel in page.items():
         if panel.hidden:
             page[number] = _at_place(panel, None)
@@ -126,7 +134,7 @@ def _place_in_order(page: Page, order: Sequence[int]) -> None:
 
 
 def _at_defaults(panel: PlacedPanel) -> PlacedPanel:
-    panel = _at_level(panel, None)
+    panel = _on_tab(_at_level(panel, None), None)
     return panel if panel.is_own else _at_place(panel, None)
 
 
@@ -134,6 +142,12 @@ def _at_level(panel: PlacedPanel, level: Level | None) -> PlacedPanel:
     if panel.is_own:
         return replace(panel, stored=replace(panel.stored, level=level or panel.default_level))
     return replace(panel, override=replace(panel.override, level=level))
+
+
+def _on_tab(panel: PlacedPanel, tab: Tab | None) -> PlacedPanel:
+    if panel.is_own:
+        return replace(panel, stored=replace(panel.stored, tab=tab or panel.default_tab))
+    return replace(panel, override=replace(panel.override, tab=tab))
 
 
 def _at_place(panel: PlacedPanel, place: int | None) -> PlacedPanel:
@@ -159,6 +173,8 @@ def _save(store: PanelStore, before: PlacedPanel, after: PlacedPanel) -> None:
         store.place_panel(panel_id, after.stored.place)
     if after.level != before.level:
         store.set_level(panel_id, after.level)
+    if after.tab != before.tab:
+        store.set_tab(panel_id, after.tab)
     if after.title != before.title:
         store.rename_panel(panel_id, after.title)
 

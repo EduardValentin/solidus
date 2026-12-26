@@ -84,6 +84,7 @@ ROUTES = {
     ("get", "/api/companies/{ticker}/figures/explain"),
     ("get", "/api/explanations"),
     ("get", "/api/companies/{ticker}/layout"),
+    ("get", "/api/companies/{ticker}/layout/lines"),
     ("put", "/api/companies/{ticker}/layout"),
     ("get", "/api/companies/{ticker}/panels/{id}/data"),
     ("post", "/api/companies/{ticker}/panels"),
@@ -103,6 +104,7 @@ ROUTES = {
     ("get", "/api/companies/{ticker}/research/item"),
     ("put", "/api/companies/{ticker}/projection"),
     ("put", "/api/companies/{ticker}/projection/cases/{case}/values"),
+    ("put", "/api/companies/{ticker}/projection/reasoning"),
     ("post", "/api/companies/{ticker}/projection/settle"),
     ("get", "/api/companies/{ticker}/projection"),
     ("get", "/api/companies/{ticker}/projection/tracking"),
@@ -443,7 +445,7 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
                 for operation in operations.values() if "requestBody" in operation]
     schemas = [request["content"]["application/json"]["schema"] for request in requests]
     bodies = [schema["$ref"].rsplit("/", 1)[1] for schema in schemas if "$ref" in schema]
-    assert len(bodies) == 24
+    assert len(bodies) == 25
     plain_objects = [schema for schema in schemas if "$ref" not in schema]
     assert len(plain_objects) == 2 and all(schema["description"].strip() for schema in plain_objects)
     for body in bodies:
@@ -744,6 +746,9 @@ STUB_ROUTES = [
      {"company": "MINI", "nodes": STUB_NODES, "base_fiscal_year": None, "values": None}),
     ("put", f"{COMPANY}/projection/cases/base/values", {"json": {"values": STUB_ENTRIES}}, "set_projection_values",
      {"company": "MINI", "case": "base", "values": STUB_ENTRIES}),
+    ("put", f"{COMPANY}/projection/reasoning", {"json": {"lens": "value", "basis": {"revenue": "Units grow."}}},
+     "set_projection_reasoning",
+     {"company": "MINI", "lens": "value", "rationale": None, "basis": {"revenue": "Units grow."}}),
     ("post", f"{COMPANY}/projection/settle", {}, "settle_projection", {"company": "MINI"}),
     ("get", f"{COMPANY}/projection", {}, "read_projection", {"company": "MINI"}),
     ("get", f"{COMPANY}/projection/tracking", {}, "read_projection_tracking", {"company": "MINI"}),

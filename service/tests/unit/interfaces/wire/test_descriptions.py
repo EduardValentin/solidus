@@ -47,10 +47,12 @@ OPENING_SENTENCES = {
     "company_layout": "Shows a company's page: its layout template and every panel on it, in place.",
     "panel_data": "Computes one panel's data for a company from stored figures.",
     "save_panel": "Saves a panel on a company's page, replacing the company's panel with the same key.",
+    "list_panel_lines": "Lists what a company's page names: its shown panels, their series and the rows of their "
+                        "tables, without values.",
     "replace_panel": "Replaces one panel, of a company or of a layout template, by its id.",
     "remove_panel": "Removes one panel by its id.",
-    "arrange_layout": "Stores how one company's page is arranged: the order of its panels, their levels of detail, "
-                      "their titles and which are hidden.",
+    "arrange_layout": "Stores how one company's page is arranged: the order of its panels, their tabs, their levels of "
+                      "detail, their titles and which are hidden.",
     "save_section": "Saves one research section of a company, replacing the one under that key, and checks it.",
     "save_judgment": "Saves a judgment on one target of a company, replacing the one there, and checks its text.",
     "confirm_judgment": "Confirms that a judgment still holds, stamping it with the company's latest period.",
@@ -61,6 +63,7 @@ OPENING_SENTENCES = {
     "read_document": "Reads a range of numbered lines of one saved document.",
     "save_projection_tree": "Stores a company's projection tree, with values for its cases.",
     "set_projection_values": "Changes values of one projection case and recalculates every valued case.",
+    "set_projection_reasoning": "Sets the lens, the rationale and the assumptions' bases of a company's projection.",
     "settle_projection": "Marks a company's projection as settled by the owner.",
     "read_projection": "Shows a company's projection: its tree, its three cases and its state.",
     "read_projection_tracking": "Shows whether each assumption of a company's projection is on track against what "
@@ -90,8 +93,8 @@ OPENING_SENTENCES = {
         "it.",
     "layout_template": "Shows one layout template with its panels.",
     "create_layout_template": "Creates a layout template, empty or as a copy of another.",
-    "update_layout_template": "Renames a layout template, marks it as the default, or stores the order, levels and "
-        "titles of its panels.",
+    "update_layout_template": "Renames a layout template, marks it as the default, or stores the order, levels, "
+        "tabs and titles of its panels.",
     "delete_layout_template": "Deletes a layout template and returns its companies to the default.",
     "choose_layout_template": "Chooses the layout template a company's page follows.",
     "save_layout_as_template": "Saves a company's page as a new layout template.",
@@ -107,9 +110,10 @@ def test_each_research_description_is_at_most_sixty_words():
     assert [name for name in RESEARCH_DESCRIPTIONS if len(getattr(descriptions, name).split()) > 60] == []
 
 AT_MOST_60_WORDS = (
-    "explain_figure", "list_explanations", "company_layout", "panel_data", "save_panel", "replace_panel",
+    "explain_figure", "list_explanations", "company_layout", "list_panel_lines", "panel_data", "save_panel", "replace_panel",
     "remove_panel", "list_documents", "search_documents", "read_document", "save_projection_tree",
-    "set_projection_values", "settle_projection", "read_projection", "read_projection_tracking",
+    "set_projection_values", "set_projection_reasoning", "settle_projection", "read_projection",
+    "read_projection_tracking",
     "list_projections", "start_run", "run", "list_runs", "list_run_kinds", "run_events", "cancel_run",
     "continue_run", "report_findings", "define_kpi", "record_kpi_value", "list_kpis", "arrange_layout",
     "read_kpis_by_rule", "send_message", "retry_message", "thread",
