@@ -45,6 +45,22 @@ describe('a company row', () => {
     expect(row()).not.toHaveTextContent('Up to date')
   })
 
+  it('keeps the warning beside a job that waits', async () => {
+    renderRow({ warning: 'the figures need a look', jobs: [{ id: 1, status: 'queued' } as Job] })
+
+    expect(row()).toHaveTextContent('Waiting')
+    await userEvent.click(screen.getByRole('button', { name: 'Warning for NKE' }))
+
+    expect(screen.getByRole('dialog')).toHaveTextContent('the figures need a look')
+  })
+
+  it('keeps the notes beside a job that runs', () => {
+    renderRow({ attention: ['2 line items have no source'], jobs: [{ id: 1, status: 'running' } as Job] })
+
+    expect(row()).toHaveTextContent('Running')
+    expect(screen.getByRole('button', { name: '1 note for NKE' })).toBeVisible()
+  })
+
   it('shows a loading company with no figures', () => {
     const { container } = renderRow({ depth: null, loaded_at: null, jobs: [{ id: 1, status: 'running' } as Job] })
 
@@ -78,10 +94,38 @@ describe('a company row', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent("a bank's statements do not fit the standard rows")
   })
 
-  it('says a projection whose base case has no values has none', () => {
+  it('links the base case on a line of its own, for a list with no column for it', () => {
+    renderRow({}, listed())
+
+    expect(screen.getByRole('link', { name: 'Base +8.4% a year for NKE' })).toHaveAttribute(
+      'href',
+      '/companies/NKE/projection',
+    )
+  })
+
+  it('opens the return and every tracking count from a row that is up to date', async () => {
+    renderRow({}, listed())
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Tracking for NKE' })[0])
+
+    const dialog = screen.getByRole('dialog', { name: 'NKE notes' })
+    expect(dialog).toHaveTextContent('Base case+8.4% a year')
+    expect(dialog).toHaveTextContent(/Base case tracking\d+ ahead, \d+ on track, \d+ behind, \d+ no data/)
+  })
+
+  it('offers no tracking action where a warning already opens the notes', async () => {
+    renderRow({ warning: 'the figures need a look' }, listed())
+
+    expect(screen.queryByRole('button', { name: 'Tracking for NKE' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Warning for NKE' }))
+
+    expect(screen.getByRole('dialog')).toHaveTextContent('Base case+8.4% a year')
+  })
+
+  it('says a projection whose base case has no values has none, and links it', () => {
     renderRow({}, listed({ cases: [] }))
 
-    expect(row()).toHaveTextContent('Not valued')
+    expect(screen.getByRole('link', { name: 'Base · Not valued for NKE' })).toBeVisible()
   })
 
   it('shows revenue with its change and bars', () => {

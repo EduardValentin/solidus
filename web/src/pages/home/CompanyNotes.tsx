@@ -5,6 +5,7 @@ import { Dialog } from '../../ui/Dialog.tsx'
 import { Facts } from '../../ui/Facts.tsx'
 import { day, shortFigure } from '../../ui/format.ts'
 import { Notice } from '../../ui/Notice.tsx'
+import { baseCase, yearlyReturn } from './cells.tsx'
 
 type Listed = ProjectionList['projections'][number]
 
@@ -34,7 +35,7 @@ function Notes({ company, projection }: { company: CompanyEntry; projection?: Li
   const { attention, warning, revenue, refreshed_at, loaded_at } = company
   const updated = refreshed_at ?? loaded_at
   const latest = revenue?.years.at(-1)
-  const counts = projection?.cases.find((each) => each.case === 'base')?.counts
+  const counts = projection && baseCase(projection)?.counts
 
   return (
     <div className="grid gap-4">
@@ -52,6 +53,7 @@ function Notes({ company, projection }: { company: CompanyEntry; projection?: Li
           ...(latest?.value != null
             ? [[`Revenue FY${latest.fiscal_year}`, shortFigure(latest.value, 'USD')] as [string, string]]
             : []),
+          ...(projection ? [['Base case', yearlyReturn(projection)] as [string, string]] : []),
           ...(counts
             ? [
                 [

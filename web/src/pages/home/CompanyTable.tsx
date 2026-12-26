@@ -8,8 +8,18 @@ import { RowTable, WhenColumns, WhenStacked, type Columns, type Row } from '../.
 import { MiniBars } from '../../ui/MiniBars.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { State } from '../../ui/State.tsx'
+import { Text } from '../../ui/Text.tsx'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
-import { BaseReturn, CompanyState, Depth, Growth, Identity, NoRevenue, RevenueFigure } from './cells.tsx'
+import {
+  BaseReturn,
+  CompanyState,
+  Depth,
+  Growth,
+  Identity,
+  NoRevenue,
+  RevenueFigure,
+  notesAction,
+} from './cells.tsx'
 import { CompanyNotes } from './CompanyNotes.tsx'
 import { NO_FILTER, matches } from './filter.ts'
 import { Filters } from './Filters.tsx'
@@ -52,6 +62,8 @@ export function CompanyTable({ companies, projections = [], loads, onFollow }: P
     const projection = projected.get(ticker)
     const state = <CompanyState company={company} onNotes={() => setNotes(ticker)} />
     const arriving = !revenue && !loaded_at
+    const tracking = projection && !notesAction(company) ? () => setNotes(ticker) : undefined
+    const noted = failed || jobs.some((job) => job.progress) || (!loaded_at && jobs.length === 0)
 
     return {
       key: ticker,
@@ -77,11 +89,19 @@ export function CompanyTable({ companies, projections = [], loads, onFollow }: P
         growth: revenue && <Growth revenue={revenue} />,
         depth: <Depth company={company} />,
         status: arriving ? <WhenColumns>{state}</WhenColumns> : state,
-        base: projection && <BaseReturn projection={projection} />,
+        base: projection && <BaseReturn projection={projection} onTracking={tracking} />,
         open: <ChevronRight aria-hidden size={18} className="text-quiet" />,
       },
-      note: (failed || jobs.some((job) => job.progress) || (!loaded_at && jobs.length === 0)) && (
-        <Note company={company} loads={loads} error={failed} />
+      note: (noted || projection) && (
+        // Where the base case has no column of its own, it takes a line under the company.
+        <div className={noted ? undefined : '@4xl:hidden'}>
+          {noted && <Note company={company} loads={loads} error={failed} />}
+          {projection && (
+            <div className="@4xl:hidden">
+              <BaseReturn projection={projection} onTracking={tracking} named />
+            </div>
+          )}
+        </div>
       ),
     }
   }
@@ -123,7 +143,11 @@ function Note({ company, loads, error }: NoteProps) {
 
   return (
     <div className="grid gap-2 pt-1">
-      {running && <p className="text-caption text-secondary">{running}</p>}
+      {running && (
+        <Text kind="note" as="p">
+          {running}
+        </Text>
+      )}
       {!loaded_at &&
         jobs.length === 0 &&
         (load ? (

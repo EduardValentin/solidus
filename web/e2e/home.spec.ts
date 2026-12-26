@@ -83,3 +83,36 @@ test('the companies list does not scroll sideways at 390 px', async ({ page, bas
 
   expect(await sidewaysScroll(page)).toBe(0)
 })
+
+const PROJECTED: Schemas['ProjectionListAnswer'] = {
+  rule: '',
+  total: 1,
+  more: 0,
+  projections: [
+    {
+      company: 'NKE',
+      name: 'NIKE, Inc.',
+      state: 'proposed',
+      settled_at: null,
+      base_fiscal_year: 2025,
+      cases: [{ case: 'base', yearly_return_pct: 8.4, share_price: 112, counts: { ahead: 2, on_track: 3, behind: 1, no_data: 0 } }],
+    },
+  ],
+}
+
+for (const width of [393, 800, 1440])
+  test(`an up-to-date row shows its base case and tracking at ${width} px`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 852 })
+    await answerFromTheMocks(page, new URL(baseURL!).origin, {
+      'GET /api/companies': () => [NIKE],
+      'GET /api/projections': () => PROJECTED,
+    })
+
+    await page.goto('/')
+
+    const row = page.getByRole('row', { name: /NKE/ })
+    await expect(row.getByRole('link', { name: /\+8\.4% a year/ })).toBeVisible()
+    await row.getByRole('button', { name: 'Tracking for NKE' }).click()
+    await expect(page.getByRole('dialog', { name: 'NKE notes' })).toContainText('2 ahead, 3 on track, 1 behind')
+    expect(await sidewaysScroll(page)).toBe(0)
+  })

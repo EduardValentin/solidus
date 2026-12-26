@@ -1,12 +1,14 @@
-import { Text } from '../../ui/Text.tsx'
+import { cx } from 'class-variance-authority'
+
 import type { CompanyEntry } from '../../api/companies.ts'
 import type { ProjectionList } from '../../api/projections.ts'
 import { JobStatus } from '../../features/jobs/JobStatus.tsx'
-import { ButtonLink } from '../../ui/Button.tsx'
+import { Button, ButtonLink } from '../../ui/Button.tsx'
 import { calendarDay, changeTone, counted, shortFigure, signedPercent } from '../../ui/format.ts'
 import { WhenColumns, WhenStacked } from '../../ui/RowTable.tsx'
 import { Change } from '../../ui/Stat.tsx'
 import { Status } from '../../ui/Status.tsx'
+import { Text } from '../../ui/Text.tsx'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 import { DEPTH_WORDS } from './depth.ts'
 
@@ -16,8 +18,12 @@ type Listed = ProjectionList['projections'][number]
 export function Identity({ ticker, name }: { ticker: string; name: string }) {
   return (
     <>
-      <Text kind="strong" className="block">{ticker}</Text>
-      <span className="block text-caption text-secondary">{name}</span>
+      <Text kind="strong" className="block">
+        {ticker}
+      </Text>
+      <Text kind="note" className="block">
+        {name}
+      </Text>
     </>
   )
 }
@@ -30,17 +36,19 @@ export function RevenueFigure({ revenue }: { revenue: Revenue }) {
 
   return (
     <>
-      <Text kind="strong" className="block">{shortFigure(latest?.value ?? known!.value!, 'USD')}</Text>
+      <Text kind="strong" className="block">
+        {shortFigure(latest?.value ?? known!.value!, 'USD')}
+      </Text>
       {known ? (
-        <span className="block text-caption text-quiet">
+        <Text kind="quiet" className="block">
           <VisuallyHidden>No FY{latest?.fiscal_year} figure. </VisuallyHidden>
           Last known FY{known.fiscal_year}
-        </span>
+        </Text>
       ) : (
         latest && (
-          <span className="block text-caption text-quiet">
+          <Text kind="quiet" className="block">
             <WhenColumns>FY{latest.fiscal_year}</WhenColumns>
-          </span>
+          </Text>
         )
       )}
       <span className="block text-caption">
@@ -86,7 +94,11 @@ export function Depth({ company }: { company: CompanyEntry }) {
     <>
       <WhenColumns>
         <span className="block">{DEPTH_WORDS[depth]}</span>
-        {updated && <span className="block text-caption text-quiet">{calendarDay(updated)}</span>}
+        {updated && (
+          <Text kind="quiet" className="block">
+            {calendarDay(updated)}
+          </Text>
+        )}
       </WhenColumns>
       <WhenStacked>
         <Text kind="quiet">
@@ -98,20 +110,27 @@ export function Depth({ company }: { company: CompanyEntry }) {
   )
 }
 
+export const notesAction = ({ warning, attention, loaded_at }: CompanyEntry) =>
+  Boolean(warning) || (loaded_at !== null && attention.length > 0)
+
 export function CompanyState({ company, onNotes }: { company: CompanyEntry; onNotes: () => void }) {
   const { jobs, loaded_at, warning, attention, ticker } = company
-  if (jobs.length > 0) return <JobStatus jobs={jobs} firstLoad={!loaded_at} />
-  if (!loaded_at) return <Status status="failed" label="Not loaded" />
-  if (warning) return <Status status="warning" onOpen={onNotes} label={<Named word="Warning" ticker={ticker} />} />
-  if (attention.length > 0)
+  const action = notesAction(company) && (
+    <Status
+      status={warning ? 'warning' : 'notes'}
+      onOpen={onNotes}
+      label={<Named word={warning ? 'Warning' : counted(attention.length, 'note', 'notes')} ticker={ticker} />}
+    />
+  )
+  if (jobs.length > 0)
     return (
-      <Status
-        status="notes"
-        onOpen={onNotes}
-        label={<Named word={counted(attention.length, 'note', 'notes')} ticker={ticker} />}
-      />
+      <span className="inline-flex flex-wrap items-center justify-end gap-x-3 gap-y-1 @2xl:justify-start">
+        <JobStatus jobs={jobs} firstLoad={!loaded_at} />
+        {action}
+      </span>
     )
-  return <Status status="fine" label="Up to date" />
+  if (action) return action
+  return loaded_at ? <Status status="fine" label="Up to date" /> : <Status status="failed" label="Not loaded" />
 }
 
 function Named({ word, ticker }: { word: string; ticker: string }) {
@@ -122,14 +141,39 @@ function Named({ word, ticker }: { word: string; ticker: string }) {
   )
 }
 
-export function BaseReturn({ projection }: { projection: Listed }) {
-  const yearly = projection.cases.find((each) => each.case === 'base')?.yearly_return_pct
-  if (yearly === undefined) return <Text kind="quiet">Not valued</Text>
+export const baseCase = (projection: Listed) => projection.cases.find((each) => each.case === 'base')
+
+export function yearlyReturn(projection: Listed) {
+  const yearly = baseCase(projection)?.yearly_return_pct
+  if (yearly === undefined) return 'Not valued'
+  return yearly === null ? '—' : `${signedPercent(yearly)} a year`
+}
+
+type BaseProps = {
+  projection: Listed
+  /** Offered where nothing else in the row opens its notes. */
+  onTracking?: () => void
+  /** Says which case it is, where no column head does. */
+  named?: boolean
+}
+
+export function BaseReturn({ projection, onTracking, named }: BaseProps) {
+  const { company } = projection
+  const words = yearlyReturn(projection)
+
   return (
-    <ButtonLink variant="plain" to={`/companies/${projection.company}/projection`}>
-      {yearly === null ? '—' : `${signedPercent(yearly)} a year`}
-      {' '}
-      <VisuallyHidden>base case of {projection.company}</VisuallyHidden>
-    </ButtonLink>
+    <span className={cx('flex flex-wrap items-center gap-x-3', named && 'justify-between')}>
+      <ButtonLink variant="plain" className="-ml-3 whitespace-nowrap" to={`/companies/${company}/projection`}>
+        {named && (words === 'Not valued' ? 'Base · ' : 'Base ')}
+        {words}
+        {' '}
+        <VisuallyHidden>{named ? `for ${company}` : `base case of ${company}`}</VisuallyHidden>
+      </ButtonLink>
+      {onTracking && (
+        <Button variant="plain" className={named ? '-mr-3' : '-ml-3'} aria-haspopup="dialog" onClick={onTracking}>
+          Tracking <VisuallyHidden>for {company}</VisuallyHidden>
+        </Button>
+      )}
+    </span>
   )
 }

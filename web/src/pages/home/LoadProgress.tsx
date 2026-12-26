@@ -6,6 +6,7 @@ import { useCompanies, useJob, type SearchMatch } from '../../api/companies.ts'
 import { JobStatus } from '../../features/jobs/JobStatus.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
 import { Status } from '../../ui/Status.tsx'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 
@@ -40,11 +41,7 @@ function JobProgress({ jobId, match, onRetry }: { jobId: number; match: SearchMa
 
   if (!job) {
     if (!error) return <Status status="loading" label="Asking for the load" />
-    return (
-      <Notice tone="loss" action={<Button onClick={() => refetch()}>Try again</Button>}>
-        The progress could not be read: {error.message}
-      </Notice>
-    )
+    return <ReadFailure what="The progress" error={error} onRetry={refetch} retained />
   }
   if (job.status === 'failed')
     return (

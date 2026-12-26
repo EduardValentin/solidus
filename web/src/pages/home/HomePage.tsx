@@ -5,8 +5,8 @@ import { useCompanies } from '../../api/companies.ts'
 import { useProjections } from '../../api/projections.ts'
 import { Button } from '../../ui/Button.tsx'
 import { ListRow, RecordList } from '../../ui/ListRow.tsx'
-import { Notice } from '../../ui/Notice.tsx'
 import { Page } from '../../ui/Page.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
 import { useReturnFocus } from '../../ui/useReturnFocus.ts'
 import { AddCompany } from './AddCompany.tsx'
@@ -38,11 +38,7 @@ export function HomePage() {
         </Button>
       }
     >
-      {error && (
-        <Notice tone="loss" action={<Button onClick={() => refetch()}>Try again</Button>}>
-          The companies could not be read: {error.message}
-        </Notice>
-      )}
+      {error && <ReadFailure what="The companies" error={error} onRetry={refetch} retained={data !== undefined} />}
       {!adding && unlisted.length > 0 && (
         <RecordList frame="plain" aria-label="Being added">
           {unlisted.map(({ match, ...rest }) => (
