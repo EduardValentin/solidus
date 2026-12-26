@@ -41,6 +41,7 @@ function Arrange({ ticker }: { ticker: string }) {
               key={opened.number}
               ticker={ticker}
               templateId={opened.layout.template.id}
+              tabs={opened.layout.tabs}
               onUnsaved={setUnsaved}
             />
           ) : (

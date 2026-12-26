@@ -13,6 +13,7 @@ from solidus.panels.ports.facade import (
     PanelNotFound,
     PanelOverride,
     StoredPanel,
+    Tab,
 )
 from solidus.storage.postgres.connection import ConnectionSource
 
@@ -48,33 +49,38 @@ HIGHEST_PLACE_ON_THE_PAGE = """
             (SELECT id FROM layout_template WHERE is_default))
     ) AS page"""
 SAVE_COMPANY_PANEL = f"""
-    INSERT INTO panel (company, key, type, title, description, place, level)
+    INSERT INTO panel (company, key, type, title, description, place, level, tab)
     VALUES (%(company)s, %(key)s, %(type)s, %(title)s, %(description)s,
             COALESCE(({HIGHEST_PLACE_ON_THE_PAGE}), 0) + 1,
-            COALESCE(%(level)s::text, (SELECT level FROM panel WHERE company = %(company)s AND key = %(key)s)))
+            COALESCE(%(level)s::text, (SELECT level FROM panel WHERE company = %(company)s AND key = %(key)s)),
+            COALESCE(%(tab)s::text, (SELECT tab FROM panel WHERE company = %(company)s AND key = %(key)s)))
     ON CONFLICT (company, key) DO UPDATE SET type = EXCLUDED.type, title = EXCLUDED.title,
-        description = EXCLUDED.description, level = EXCLUDED.level
+        description = EXCLUDED.description, level = EXCLUDED.level, tab = EXCLUDED.tab
     RETURNING *"""
 SAVE_TEMPLATE_PANEL = """
-    INSERT INTO panel (template_id, key, type, title, description, place, level)
+    INSERT INTO panel (template_id, key, type, title, description, place, level, tab)
     VALUES (%(template_id)s, %(key)s, %(type)s, %(title)s, %(description)s, %(place)s,
-            COALESCE(%(level)s::text, (SELECT level FROM panel WHERE template_id = %(template_id)s AND key = %(key)s)))
+            COALESCE(%(level)s::text, (SELECT level FROM panel WHERE template_id = %(template_id)s AND key = %(key)s)),
+            COALESCE(%(tab)s::text, (SELECT tab FROM panel WHERE template_id = %(template_id)s AND key = %(key)s)))
     ON CONFLICT (template_id, key) DO UPDATE SET type = EXCLUDED.type, title = EXCLUDED.title,
-        description = EXCLUDED.description, place = EXCLUDED.place, level = EXCLUDED.level
+        description = EXCLUDED.description, place = EXCLUDED.place, level = EXCLUDED.level, tab = EXCLUDED.tab
     RETURNING *"""
 REPLACE_PANEL = """
     UPDATE panel SET type = %(type)s, title = %(title)s, description = %(description)s,
-        level = COALESCE(%(level)s::text, level)
+        level = COALESCE(%(level)s::text, level), tab = COALESCE(%(tab)s::text, tab)
     WHERE id = %(id)s RETURNING *"""
 SET_LEVEL = "UPDATE panel SET level = %s WHERE id = %s AND company IS NOT NULL RETURNING id"
+SET_TAB = "UPDATE panel SET tab = %s WHERE id = %s AND company IS NOT NULL RETURNING id"
 PLACE_PANEL = "UPDATE panel SET place = %s WHERE id = %s AND company IS NOT NULL RETURNING id"
 RENAME_PANEL = "UPDATE panel SET title = %s WHERE id = %s AND company IS NOT NULL RETURNING id"
 ARRANGE_TEMPLATE_PANEL = """
-    UPDATE panel SET place = %s, level = %s, title = %s WHERE id = %s AND template_id IS NOT NULL RETURNING id"""
+    UPDATE panel SET place = %s, level = %s, tab = %s, title = %s
+    WHERE id = %s AND template_id IS NOT NULL RETURNING id"""
 SAVE_OVERRIDE = """
-    INSERT INTO panel_override (company, panel_id, place, level, title, hidden) VALUES (%s, %s, %s, %s, %s, %s)
+    INSERT INTO panel_override (company, panel_id, place, level, title, hidden, tab)
+    VALUES (%s, %s, %s, %s, %s, %s, %s)
     ON CONFLICT (company, panel_id) DO UPDATE SET place = EXCLUDED.place, level = EXCLUDED.level,
-        title = EXCLUDED.title, hidden = EXCLUDED.hidden"""
+        title = EXCLUDED.title, hidden = EXCLUDED.hidden, tab = EXCLUDED.tab"""
 DELETE_OVERRIDE = "DELETE FROM panel_override WHERE company = %s AND panel_id = %s"
 DELETE_OVERRIDES_OUTSIDE = """
     DELETE FROM panel_override
@@ -93,17 +99,18 @@ def _panel(row: dict | None) -> StoredPanel | None:
         return None
     description = {"type": row["type"], "title": row["title"], **row["description"]}
     return StoredPanel(row["id"], row["template_id"], row["company"], row["key"], row["place"], row["level"],
-                       description)
+                       row["tab"], description)
 
 
 def _override(row: dict) -> PanelOverride:
-    return PanelOverride(row["company"], row["panel_id"], row["place"], row["level"], row["title"], row["hidden"])
+    return PanelOverride(row["company"], row["panel_id"], row["place"], row["level"], row["title"], row["hidden"],
+                         row["tab"])
 
 
 def _columns(panel: PanelDescription) -> dict:
     description = description_fields(panel)
     return {"key": panel.key, "type": description.pop("type"), "title": description.pop("title"),
-            "level": panel.level, "description": Jsonb(description)}
+            "level": panel.level, "tab": panel.tab, "description": Jsonb(description)}
 
 
 class PostgresPanelStore:
@@ -201,6 +208,9 @@ class PostgresPanelStore:
     def set_level(self, panel_id: int, level: Level) -> None:
         self._change_company_panel(SET_LEVEL, level, panel_id)
 
+    def set_tab(self, panel_id: int, tab: Tab) -> None:
+        self._change_company_panel(SET_TAB, tab, panel_id)
+
     def place_panel(self, panel_id: int, place: int) -> None:
         self._change_company_panel(PLACE_PANEL, place, panel_id)
 
@@ -211,13 +221,13 @@ class PostgresPanelStore:
         if self._one(query, (value, panel_id)) is None:
             raise PanelNotFound(f"no company panel {panel_id}")
 
-    def arrange_template_panel(self, panel_id: int, *, place: int, level: Level, title: str) -> None:
-        if self._one(ARRANGE_TEMPLATE_PANEL, (place, level, title, panel_id)) is None:
+    def arrange_template_panel(self, panel_id: int, *, place: int, level: Level, tab: Tab, title: str) -> None:
+        if self._one(ARRANGE_TEMPLATE_PANEL, (place, level, tab, title, panel_id)) is None:
             raise PanelNotFound(f"no template panel {panel_id}")
 
     def save_override(self, override: PanelOverride) -> None:
         self._run(SAVE_OVERRIDE, (override.company, override.panel_id, override.place, override.level,
-                                  override.title, override.hidden))
+                                  override.title, override.hidden, override.tab))
 
     def delete_override(self, company: str, panel_id: int) -> None:
         self._run(DELETE_OVERRIDE, (company, panel_id))

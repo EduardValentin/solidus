@@ -4,23 +4,28 @@ import pytest
 
 from fakes import InMemoryPanelStore
 from solidus.panels.ports.facade import FigureName, PanelDescription, PanelOverride, SeriesSpec, StoredPanel
-from solidus.panels.usecases.layouts import laid_out
+from solidus.panels.usecases.held_figures import HeldFigures
+from solidus.panels.usecases.layouts import CompanyLayout, laid_out as laid_out_with
 from solidus.panels.usecases.panel_rules import sizes_of
 from solidus.panels.usecases.standard_panels import seed_standard_panels, STANDARD_PANELS
 
 
 def revenue(key: str) -> PanelDescription:
     series = (SeriesSpec("revenue", figure=FigureName("line_item", "revenue")),)
-    return PanelDescription(key, "line", key.title(), "trend", series)
+    return PanelDescription(key, "line", key.title(), "trend", series, tab="overview")
 
 
 def segments(*, stacked: bool) -> PanelDescription:
     series = (SeriesSpec("segments", figure=FigureName("breakdown", "segments/*")),)
-    return PanelDescription("segments", "bar", "Segments", "trend", series, stacked)
+    return PanelDescription("segments", "bar", "Segments", "trend", series, stacked, tab="overview")
 
 
-def widths_and_heights(sizes: dict) -> list[tuple[int, int]]:
-    return [(sizes[level]["w"], sizes[level]["h"]) for level in ("glance", "trend", "all_data")]
+def widths(sizes: dict) -> list[int]:
+    return [sizes[level]["w"] for level in ("glance", "trend", "all_data")]
+
+
+def laid_out(store: InMemoryPanelStore, company: str) -> CompanyLayout:
+    return laid_out_with(store, company, HeldFigures((), company))
 
 
 def keys(panels) -> list[str]:
@@ -49,7 +54,9 @@ def test_a_returned_panel_holds_its_whole_description(store):
     assert laid_out(store, "ALFA").panels == ({
         "id": stored.id, "key": "sales", "type": "line", "title": "Sales",
         "level": "trend",
-        "sizes": {"glance": {"w": 3, "h": 32}, "trend": {"w": 6, "h": 50}, "all_data": {"w": 12, "h": 68}},
+        "tab": "overview",
+        "basis": "annual",
+        "sizes": {"glance": {"w": 3}, "trend": {"w": 8}, "all_data": {"w": 12}},
         "series": ({"key": "revenue", "label": None, "figure": {"source": "line_item", "name": "revenue"},
                     "formula": None, "inputs": {}, "unit": None, "transform": None, "period_type": None,
                     "axis": None, "role": None},),
@@ -74,7 +81,7 @@ def test_hiding_a_default_panel_affects_one_company(store):
 
     assert laid_out(store, "ALFA").panels == ()
     assert laid_out(store, "ALFA").hidden == (
-        {"id": panel.id, "key": "sales", "title": "Renamed", "level": "trend"},)
+        {"id": panel.id, "key": "sales", "title": "Renamed", "level": "trend", "tab": "overview"},)
     assert keys(laid_out(store, "BRAV").panels) == ["sales"]
     assert laid_out(store, "BRAV").hidden == ()
 
@@ -89,7 +96,8 @@ def test_the_defaults_name_every_panel_whatever_the_company_changed(store):
 
     page = laid_out(store, "ALFA")
 
-    assert page.defaults == tuple({"id": each.id, "level": "trend"} for each in (first, second, own))
+    assert page.defaults == tuple(
+        {"id": each.id, "level": "trend", "tab": "overview"} for each in (first, second, own))
     assert [each["level"] for each in page.hidden] == ["glance"]
 
 
@@ -104,7 +112,7 @@ def test_an_override_gives_a_level_and_a_title(store):
 
 
 def test_one_broken_panel_does_not_fail_the_layout(store):
-    store.put(StoredPanel(90, store.default_template().id, None, "pie", 1, "trend",
+    store.put(StoredPanel(90, store.default_template().id, None, "pie", 1, "trend", "overview",
                           {"type": "pie", "title": "Pie"}))
     store.save_company_panel("ALFA", revenue("sales"))
 
@@ -159,35 +167,49 @@ def test_a_place_on_another_template_does_not_arrange_this_page(store):
     assert keys(laid_out(store, "ALFA").panels) == ["first", "own"]
 
 
-@pytest.mark.parametrize(("panel_type", "sizes"), [
-    ("line", [(3, 32), (6, 50), (12, 68)]),
-    ("bar", [(3, 32), (6, 50), (12, 68)]),
-    ("bar_line", [(3, 32), (6, 50), (12, 68)]),
-    ("table", [(3, 32), (6, 38), (12, 46)]),
-    ("figure", [(3, 32), (6, 50), (12, 68)]),
-    ("assumption_actual", [(3, 32), (6, 54), (12, 72)]),
-    ("built_table", [(3, 32), (12, 64), (12, 96)]),
+@pytest.mark.parametrize(("panel_type", "table", "tab", "trend"), [
+    ("line", None, "growth-returns", 6),
+    ("bar", None, "growth-returns", 6),
+    ("bar_line", None, "cash-debt", 6),
+    ("assumption_actual", None, "growth-returns", 6),
+    ("figure", None, "growth-returns", 6),
+    ("table", None, "growth-returns", 12),
+    ("built_table", "income_statement", "statements", 12),
+    ("bar_line", None, "overview", 8),
+    ("figure", None, "overview", 6),
+    ("built_table", "quarter_results", "overview", 4),
+    ("built_table", "quarter_results", "statements", 12),
+    ("built_table", "income_statement", "overview", 12),
 ])
-def test_each_panel_answers_its_three_sizes(panel_type, sizes):
-    answered = sizes_of(PanelDescription("sales", panel_type, "Sales"))
+def test_a_panel_is_as_wide_as_its_type_and_tab_ask(panel_type, table, tab, trend):
+    answered = sizes_of(PanelDescription("sales", panel_type, "Sales", table=table), tab)
 
-    assert [(answered[level].w, answered[level].h) for level in ("glance", "trend", "all_data")] == sizes
+    assert [answered[level].w for level in ("glance", "trend", "all_data")] == [3, trend, 12]
 
 
 @pytest.mark.parametrize(("stacked", "width"), [(True, 12), (False, 6)])
-def test_a_bar_with_a_member_table_is_full_width_at_trend(store, stacked, width):
-    store.save_company_panel("ALFA", segments(stacked=stacked))
+def test_a_stacked_bar_is_full_width_at_trend(store, stacked, width):
+    store.save_company_panel("ALFA", replace(segments(stacked=stacked), tab="sales-mix"))
 
     [shown] = laid_out(store, "ALFA").panels
 
-    assert widths_and_heights(shown["sizes"]) == [(3, 32), (width, 50), (12, 68)]
+    assert widths(shown["sizes"]) == [3, width, 12]
 
 
-@pytest.mark.parametrize(("panel_type", "trend"), [("line", (6, 50)), ("pie", (6, 38))])
+def test_a_panel_is_sized_for_the_tab_it_was_moved_to(store):
+    stored = store.save_template_panel(store.default_template().id, revenue("sales"), 1)
+    store.save_override(PanelOverride("ALFA", stored.id, tab="growth-returns"))
+
+    [shown] = laid_out(store, "ALFA").panels
+
+    assert widths(shown["sizes"]) == [3, 6, 12]
+
+
+@pytest.mark.parametrize(("panel_type", "trend"), [("line", 8), ("pie", 12)])
 def test_a_broken_panel_answers_a_level_and_sizes(store, panel_type, trend):
-    store.put(StoredPanel(90, None, "ALFA", "old", 1, "all_data", {"type": panel_type, "title": "", "series": "gone"}))
+    store.put(StoredPanel(90, None, "ALFA", "old", 1, "all_data", "overview", {"type": panel_type, "title": "", "series": "gone"}))
 
     [shown] = laid_out(store, "ALFA").panels
 
     assert shown["broken"] and shown["level"] == "all_data"
-    assert widths_and_heights(shown["sizes"])[1] == trend
+    assert widths(shown["sizes"]) == [3, trend, 12]

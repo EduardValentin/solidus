@@ -375,6 +375,28 @@ def test_the_feature_branch_is_named_once():
     assert "    branches: [main, *feature_branch]\n" in workflow
 
 
+LOCK_USERS = {"unit-tests": "make test", "postgres-tests": "service/tests/postgres", "image": "docker/build-push-action"}
+UPGRADE = "uv lock --project service --upgrade-package claude-agent-sdk"
+
+
+def test_the_newest_agent_sdk_is_resolved_once_for_the_tests_and_the_image():
+    assert text_of(WORKFLOW).count("--upgrade-package") == 1
+    assert UPGRADE in jobs()["agent-sdk"]
+    assert "          name: uv-lock\n          path: service/uv.lock\n" in jobs()["agent-sdk"]
+    for job, use in LOCK_USERS.items():
+        block = jobs()[job]
+        assert "    needs: agent-sdk\n" in block
+        assert block.index("          name: uv-lock\n          path: service\n") < block.index(use)
+
+
+def test_the_agent_sdk_may_move_by_patch_releases_only():
+    assert '"claude-agent-sdk>=0.2.205,<0.3",' in text_of("service/pyproject.toml")
+
+
+def test_a_weekly_run_keeps_clear_of_the_backup():
+    assert '  schedule:\n    - cron: "17 1 * * 0"\n' in text_of(WORKFLOW)
+
+
 def test_the_deploy_job_runs_only_for_the_two_branches():
     assert (
         "      deployable: ${{ github.ref == 'refs/heads/main' "
@@ -424,7 +446,7 @@ def test_the_gate_fails_when_one_check_did_not_succeed(job, result):
 
 
 def test_there_is_no_production_job():
-    assert sorted(jobs()) == ["all_checks", "deploy_test", "frontend-e2e", "frontend-tests", "image", "postgres-tests", "unit-tests"]
+    assert sorted(jobs()) == ["agent-sdk", "all_checks", "deploy_test", "frontend-e2e", "frontend-tests", "image", "postgres-tests", "unit-tests"]
     assert "prod" not in text_of(WORKFLOW).lower()
 
 

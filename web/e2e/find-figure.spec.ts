@@ -1,0 +1,184 @@
+import { expect, test, type Page } from '@playwright/test'
+
+import type { components } from '../src/api/schema'
+import { answerFromTheMocks, sidewaysScroll } from './support.ts'
+
+type Schemas = components['schemas']
+type Line = Schemas['PanelLine']
+
+const sizes = { glance: { w: 3 }, trend: { w: 6 }, all_data: { w: 12 } }
+
+const panel = (id: number, title: string, changes: Partial<Schemas['PanelAnswer']> = {}): Schemas['PanelAnswer'] => ({
+  id,
+  key: title.toLowerCase().replaceAll(' ', '_'),
+  type: 'built_table',
+  title,
+  level: 'trend',
+  tab: 'statements',
+  basis: 'annual',
+  sizes,
+  series: [],
+  stacked: false,
+  table: null,
+  argument: null,
+  origin: 'template',
+  hidden: false,
+  broken: null,
+  ...changes,
+})
+
+const PANELS = [
+  panel(1, 'Revenue', { tab: 'overview', basis: 'switches' }),
+  panel(2, 'Debt and cash', { tab: 'cash-debt' }),
+  panel(3, 'Income statement'),
+  panel(4, 'Balance sheet'),
+]
+
+const line = (panelId: number, label: string, changes: Partial<Line> = {}): Line => {
+  const { tab, title } = PANELS.find((each) => each.id === panelId)!
+  return {
+    panel_id: panelId,
+    tab,
+    panel: title,
+    label,
+    kind: 'row',
+    key: null,
+    row: null,
+    abbreviations: [],
+    annual_only: true,
+    ...changes,
+  }
+}
+
+const NAMES = Array.from({ length: 30 }, (_, place) => `Line ${place + 1}`)
+const EPS = 'Diluted earnings per share'
+const INCOME = [...NAMES, EPS]
+const BALANCE = [...NAMES, 'Total debt']
+
+const LINES = [
+  line(2, 'Total debt', { kind: 'series', key: 'total_debt' }),
+  line(3, EPS, { row: INCOME.indexOf(EPS), abbreviations: ['eps'] }),
+  line(4, 'Total debt', { row: BALANCE.indexOf('Total debt') }),
+]
+
+const data = (id: number, names: string[]): Schemas['PanelDataAnswer'] => ({
+  panel_id: id,
+  company: 'NKE',
+  type: 'built_table',
+  title: PANELS[id - 1].title,
+  period_type: 'FY',
+  follows_period_switch: false,
+  periods: [],
+  more_periods: 0,
+  series: [],
+  headline: null,
+  members: null,
+  table: {
+    name: 'statement',
+    title: PANELS[id - 1].title,
+    columns: ['', 'FY2025', 'FY2026'],
+    rows: names.map((name) => ({ figure: null, cells: [name, '1', '2'].map((text) => ({ text, value: null, unit: null })) })),
+    preview_rows: [0, 1, 2].filter((place) => place < names.length),
+    notes: [],
+  },
+  gap: id === 4 ? 'Total debt: not found in FY2019' : null,
+  unavailable: null,
+})
+
+const open = (page: Page, origin: string) =>
+  answerFromTheMocks(page, origin, {
+    'GET /api/companies/NKE': () => ({
+      ticker: 'NKE',
+      name: 'NIKE, Inc.',
+      jobs: [],
+      warning: null,
+      gaps: { line_items: [], breakdowns: [] },
+      waiting: [],
+    }),
+    'GET /api/runs': () => ({ runs: [], more: 0 }),
+    'GET /api/companies/NKE/layout': () => ({
+      company: 'NKE',
+      template: { id: 1, name: 'Standard', is_default: true },
+      grid: { columns: 12 },
+      latest_periods: { FY: { label: 'FY2026', period_end: '2026-05-31' }, Q: null },
+      tabs: [
+        { key: 'overview', label: 'Overview' },
+        { key: 'growth-returns', label: 'Growth & returns' },
+        { key: 'cash-debt', label: 'Cash & debt' },
+        { key: 'sales-mix', label: 'Sales mix' },
+        { key: 'statements', label: 'Statements' },
+        { key: 'peers', label: 'Peers' },
+        { key: 'insiders', label: 'Insiders' },
+      ],
+      panels: PANELS,
+      hidden: [],
+      defaults: [],
+      more: 0,
+    }),
+    'GET /api/companies/NKE/layout/lines': () => ({ company: 'NKE', lines: LINES, more: 0 }),
+    'GET /api/companies/NKE/panels/1/data': () => data(1, ['Revenue']),
+    'GET /api/companies/NKE/panels/2/data': () => data(2, ['Total debt']),
+    'GET /api/companies/NKE/panels/3/data': () => data(3, INCOME),
+    'GET /api/companies/NKE/panels/4/data': () => data(4, BALANCE),
+  })
+
+async function search(page: Page, query: string) {
+  await page.getByRole('button', { name: 'Find a figure' }).press('Enter')
+  const field = page.getByRole('searchbox', { name: 'Figure name' })
+  await expect(field).toBeFocused()
+  await page.keyboard.type(query)
+  return page.getByRole('dialog', { name: 'Find a figure' })
+}
+
+/** The element stands under the bar of tabs and inside the window. */
+async function expectClearOfTheBar(page: Page, name: RegExp) {
+  const target = page.getByRole('row', { name })
+  await expect(target).toBeFocused()
+  await expect(target).toBeInViewport({ ratio: 1 })
+  const bar = (await page.getByRole('tab', { selected: true }).boundingBox())!
+  expect((await target.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height)
+}
+
+for (const { width, height } of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+]) {
+  test(`finds total debt, eps and a statement row by keyboard, ${width} wide`, async ({ page, baseURL }) => {
+    const { elsewhere, unmocked } = await open(page, new URL(baseURL!).origin)
+    await page.setViewportSize({ width, height })
+    await page.goto('/companies/NKE?period=quarterly')
+
+    await search(page, 'total debt')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('dialog')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Find a figure' })).toBeFocused()
+
+    const dialog = await search(page, 'total debt')
+    await expect(dialog.getByRole('button', { name: /Total debt/ })).toHaveText([
+      /Cash & debt · Debt and cash/,
+      /Statements · Balance sheet/,
+    ])
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#panel-2')).toBeFocused()
+    await expect(page).toHaveURL(/\/companies\/NKE#cash-debt$/)
+
+    await search(page, 'eps')
+    await page.keyboard.press('Enter')
+    await expectClearOfTheBar(page, /Diluted earnings per share/)
+    await expect(page).toHaveURL(/#statements$/)
+    await expect(page.getByRole('slider', { name: 'Income statement detail' })).toHaveAttribute(
+      'aria-valuetext',
+      'All data',
+    )
+
+    const again = await search(page, 'total debt')
+    await again.getByRole('button', { name: /Balance sheet/ }).press('Enter')
+    await expectClearOfTheBar(page, /Total debt/)
+    await expect(page.locator('tr[data-found]')).toHaveCount(1)
+    await expect(page.getByText('Total debt: not found in FY2019')).toBeVisible()
+    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0)
+
+    expect(elsewhere, 'requests to another origin').toEqual([])
+    expect(unmocked, 'api calls without a mock').toEqual([])
+  })
+}

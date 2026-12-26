@@ -40,7 +40,7 @@ def show_template(store: PanelStore, loaded: Collection[str], template_id: int) 
     return asdict(template) | {
         "companies": _companies_on(store, template, loaded),
         "grid": {"columns": GRID_COLUMNS},
-        "panels": [panel_answer(each, level=each.level, title=each.description.get("title"))
+        "panels": [panel_answer(each, None, level=each.level, tab=each.tab, title=each.description.get("title"))
                    for each in _in_order(store, template_id)],
     }
 
@@ -83,7 +83,8 @@ def update_template(store: PanelStore, template_id: int, *, name: object, is_def
     if is_default and not template.is_default:
         store.make_default(template_id)
     for each in changed:
-        store.arrange_template_panel(each.id, place=each.place, level=each.level, title=each.description["title"])
+        store.arrange_template_panel(each.id, place=each.place, level=each.level, tab=each.tab,
+                                     title=each.description["title"])
 
 
 def delete_template(store: PanelStore, template_id: int) -> list[str]:

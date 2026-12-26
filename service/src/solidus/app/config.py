@@ -4,7 +4,7 @@ from pathlib import Path
 PLACEHOLDER_USER_AGENT = "Your Name you@example.com"
 AGENT_AUTHS = ("subscription", "api_key")
 AGENT_RUNTIMES = ("claude_sdk",)
-AGENT_MODELS = {"small": "claude-haiku-5-5", "medium": "claude-sonnet-5-6", "large": "claude-opus-5-6"}
+AGENT_MODELS = {"small": "haiku", "medium": "sonnet", "large": "opus"}
 PARALLEL_STEPS = 3
 
 

@@ -1,47 +1,50 @@
+import { useState } from 'react'
+
 import type { CompanyStatus } from '../../api/companies.ts'
-import { Badge } from '../../ui/Badge.tsx'
+import type { Run } from '../../api/runs.ts'
+import { Button } from '../../ui/Button.tsx'
+import { Dialog } from '../../ui/Dialog.tsx'
+import { CloseGapsAction } from './CloseGapsAction.tsx'
 
 type Found = NonNullable<CompanyStatus['gaps']>
+type Props = { company: CompanyStatus; onStarted: (run: Run) => void }
 
-/** What is missing from a company's figures: one sentence, or a count that opens into the whole list. */
-export function Gaps({ gaps }: { gaps: CompanyStatus['gaps'] }) {
-  const sentences = gaps ? gapSentences(gaps) : []
-  if (!gaps || sentences.length === 0) return null
-  const badge = (
-    <Badge tone="watch" symbol="△">
-      Gaps
-    </Badge>
-  )
-
-  if (sentences.length === 1) {
-    return (
-      <>
-        {badge}
-        <p className="my-4 text-muted">{sentences[0]}</p>
-      </>
-    )
-  }
+/** How many of the company's figures have a gap; it opens the whole list, from which the gaps are closed. */
+export function Gaps({ company, onStarted }: Props) {
+  const [open, setOpen] = useState(false)
+  const sentences = company.gaps ? gapSentences(company.gaps) : []
+  if (sentences.length === 0) return null
+  const count = `${sentences.length} data gap${sentences.length === 1 ? '' : 's'}`
 
   return (
-    <details className="group">
-      <summary className="flex flex-wrap items-center gap-14 rounded-control after:ml-auto after:text-size-brand after:text-accent after:content-['+'] hover:bg-hover hover:text-focus group-open:after:content-['−']">
-        {badge}
-        <span>{countWords(gaps)}</span>
-      </summary>
-      <ul className="m-0 list-none p-0 text-muted">
-        {sentences.map((sentence) => (
-          <li key={sentence} className="my-4">
-            {sentence}
-          </li>
-        ))}
-      </ul>
-    </details>
+    <>
+      <Button
+        variant="plain"
+        className="border border-edge bg-caution px-14 text-size-control text-watch max-tablet:px-8 max-tablet:text-size-note"
+        aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <span aria-hidden="true">△</span>
+        {count}
+      </Button>
+      {open && (
+        <Dialog open title={count} onClose={() => setOpen(false)}>
+          <ul className="m-0 list-none p-0 text-size-note text-muted">
+            {sentences.map((sentence) => (
+              <li key={sentence} className="my-8">
+                {sentence}
+              </li>
+            ))}
+          </ul>
+          <CloseGapsAction
+            company={company}
+            onStarted={(run) => {
+              setOpen(false)
+              onStarted(run)
+            }}
+          />
+        </Dialog>
+      )}
+    </>
   )
-}
-
-function countWords({ line_items, breakdowns }: Found) {
-  const counted = (count: number, thing: string) => (count === 0 ? [] : [`${count} ${thing}${count === 1 ? '' : 's'}`])
-  return `${[...counted(line_items.length, 'line item'), ...counted(breakdowns.length, 'revenue breakdown')].join(' and ')} have gaps.`
 }
 
 /** Consecutive years as one range, such as `FY2017 – FY2019, FY2026`. */

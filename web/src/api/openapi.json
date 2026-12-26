@@ -1398,7 +1398,7 @@
     "/api/companies/{ticker}/layout": {
       "get": {
         "summary": "Shows a company's page: its layout template and every panel on it, in place.",
-        "description": "Shows a company's page: its layout template and every panel on it, in place.\nUse it to find panel ids or see what a page holds. Returns template, grid, panels in order with their level and sizes (broken ones say why), hidden panels, every panel's default order and level, and how many more follow.",
+        "description": "Shows a company's page: its layout template and every panel on it, in place.\nUse it to find panel ids or see what a page holds. Returns template, grid, latest year and quarter, tabs, panels in order with tab, level, sizes and basis (whether they follow the period switch), hidden panels, every panel's defaults, and more, how many follow.",
         "operationId": "company_layout_api_companies__ticker__layout_get",
         "parameters": [
           {
@@ -1461,8 +1461,8 @@
         }
       },
       "put": {
-        "summary": "Stores how one company's page is arranged: the order of its panels, their levels of detail, their titles and which are hidden.",
-        "description": "Stores how one company's page is arranged: the order of its panels, their levels of detail, their titles and which are hidden.\nWhat is not named stays as it is. A reset applies before the rest. Changes no template. Returns the layout, or every reason for refusing.",
+        "summary": "Stores how one company's page is arranged: the order of its panels, their tabs, their levels of detail, their titles and which are hidden.",
+        "description": "Stores how one company's page is arranged: the order of its panels, their tabs, their levels of detail, their titles and which are hidden.\nWhat is not named stays as it is. A reset applies before the rest. Changes no template. Returns the layout, or every reason for refusing.",
         "operationId": "arrange_layout_api_companies__ticker__layout_put",
         "parameters": [
           {
@@ -1510,10 +1510,64 @@
         }
       }
     },
+    "/api/companies/{ticker}/layout/lines": {
+      "get": {
+        "summary": "Lists what a company's page names: its shown panels, their series and the rows of their tables, without values.",
+        "description": "Lists what a company's page names: its shown panels, their series and the rows of their tables, without values.\nUse it to find which panel shows a figure. Each line has panel_id, tab, panel, label, kind, key, row, abbreviations and annual_only, true where the figure has no quarters. Returns lines and more, how many follow.",
+        "operationId": "list_panel_lines_api_companies__ticker__layout_lines_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The company's ticker, such as NKE.",
+              "title": "Ticker"
+            },
+            "description": "The company's ticker, such as NKE."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "The most lines to return, from 1 to 1000.",
+              "default": 1000,
+              "title": "Limit"
+            },
+            "description": "The most lines to return, from 1 to 1000."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanelLinesAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/companies/{ticker}/panels/{id}/data": {
       "get": {
         "summary": "Computes one panel's data for a company from stored figures.",
-        "description": "Computes one panel's data for a company from stored figures.\nUse it to read what a panel shows. Returns periods, series with points (missing ones say why), members, a table, why nothing is available, and the headline: the latest period's value or the last known. Quarterly balance-sheet amounts compare with the previous quarter's end, all else with a year earlier.",
+        "description": "Computes one panel's data for a company from stored figures.\nReturns periods, series with points, members, a table, its gaps in one line, why nothing is available, and the headline: the latest period's value or the last known. Quarterly balance-sheet amounts compare with the previous quarter's end, all else with a year earlier.",
         "operationId": "panel_data_api_companies__ticker__panels__id__data_get",
         "parameters": [
           {
@@ -1544,11 +1598,11 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "FY for fiscal years, Q for quarters or TTM. A series that pins its own period type ignores it.",
+              "description": "FY for fiscal years, Q for quarters or TTM. A series that pins its own period type ignores it, and a panel with only annual figures answers with its years.",
               "default": "FY",
               "title": "Period Type"
             },
-            "description": "FY for fiscal years, Q for quarters or TTM. A series that pins its own period type ignores it."
+            "description": "FY for fiscal years, Q for quarters or TTM. A series that pins its own period type ignores it, and a panel with only annual figures answers with its years."
           },
           {
             "name": "limit",
@@ -1612,7 +1666,7 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "The panel: key, type (line, bar, bar_line, table, figure, assumption_actual or built_table), title, optional level (glance, trend or all_data), and series, each with a key and a figure (source, name) or a formula with inputs, label and unit. A built_table takes table and argument instead of series.",
+                "description": "The panel: key, type (line, bar, bar_line, table, figure, assumption_actual or built_table), title, optional level (glance, trend or all_data), optional tab (overview, growth-returns, cash-debt, sales-mix, statements, peers or insiders; a new panel without one goes to overview), and series, each with a key and a figure (source, name) or a formula with inputs, label and unit. A built_table takes table and argument instead of series.",
                 "title": "Panel"
               }
             }
@@ -1678,7 +1732,7 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "The panel: key, type (line, bar, bar_line, table, figure, assumption_actual or built_table), title, optional level (glance, trend or all_data), and series, each with a key and a figure (source, name) or a formula with inputs, label and unit. A built_table takes table and argument instead of series.",
+                "description": "The panel: key, type (line, bar, bar_line, table, figure, assumption_actual or built_table), title, optional level (glance, trend or all_data), optional tab (overview, growth-returns, cash-debt, sales-mix, statements, peers or insiders; a new panel without one goes to overview), and series, each with a key and a figure (source, name) or a formula with inputs, label and unit. A built_table takes table and argument instead of series.",
                 "title": "Panel"
               }
             }
@@ -1893,8 +1947,8 @@
         }
       },
       "put": {
-        "summary": "Renames a layout template, marks it as the default, or stores the order, levels and titles of its panels.",
-        "description": "Renames a layout template, marks it as the default, or stores the order, levels and titles of its panels.\nWhat is not given stays. Every company following it shows the change. Returns the template, or every reason for refusing.",
+        "summary": "Renames a layout template, marks it as the default, or stores the order, levels, tabs and titles of its panels.",
+        "description": "Renames a layout template, marks it as the default, or stores the order, levels, tabs and titles of its panels.\nWhat is not given stays. Every company following it shows the change. Returns the template, or every reason for refusing.",
         "operationId": "update_layout_template_api_layout_templates__id__put",
         "parameters": [
           {
@@ -4051,12 +4105,12 @@
               }
             ],
             "title": "Panels",
-            "description": "The panels to change, each with panel_id (from company_layout) and any of level (glance, trend or all_data), title and hidden (true or false). A null level or title returns to the default."
+            "description": "The panels to change, each with panel_id (from company_layout) and any of level (glance, trend or all_data), tab (overview, growth-returns, cash-debt, sales-mix, statements, peers or insiders), title and hidden (true or false). A null level, tab or title returns to the default. A panel that changes tab stands last unless the order names it."
           },
           "reset": {
             "type": "boolean",
             "title": "Reset",
-            "description": "True returns every panel to its default place and level. Titles and hidden panels stay.",
+            "description": "True returns every panel to its default place, level and tab. Titles and hidden panels stay.",
             "default": false
           }
         },
@@ -4172,7 +4226,7 @@
               }
             ],
             "title": "Panels",
-            "description": "The panels to change, each with panel_id (from layout_template) and any of level (glance, trend or all_data) and title. A null level or title returns to the default."
+            "description": "The panels to change, each with panel_id (from layout_template) and any of level (glance, trend or all_data), tab (a key of company_layout's tabs) and title. A null level or tab returns to the default. A panel that changes tab stands last unless order names it."
           }
         },
         "type": "object",
@@ -4267,6 +4321,23 @@
             ],
             "title": "Level"
           },
+          "tab": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "growth-returns",
+              "cash-debt",
+              "sales-mix",
+              "statements",
+              "peers",
+              "insiders"
+            ],
+            "title": "Tab"
+          },
+          "basis": {
+            "type": "null",
+            "title": "Basis"
+          },
           "sizes": {
             "$ref": "#/components/schemas/LevelSizes"
           },
@@ -4294,6 +4365,8 @@
           "type",
           "title",
           "level",
+          "tab",
+          "basis",
           "sizes",
           "series",
           "origin",
@@ -4884,12 +4957,26 @@
               "all_data"
             ],
             "title": "Level"
+          },
+          "tab": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "growth-returns",
+              "cash-debt",
+              "sales-mix",
+              "statements",
+              "peers",
+              "insiders"
+            ],
+            "title": "Tab"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "level"
+          "level",
+          "tab"
         ],
         "title": "DefaultPanel"
       },
@@ -5600,6 +5687,19 @@
               "all_data"
             ],
             "title": "Level"
+          },
+          "tab": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "growth-returns",
+              "cash-debt",
+              "sales-mix",
+              "statements",
+              "peers",
+              "insiders"
+            ],
+            "title": "Tab"
           }
         },
         "type": "object",
@@ -5607,7 +5707,8 @@
           "id",
           "key",
           "title",
-          "level"
+          "level",
+          "tab"
         ],
         "title": "HiddenPanel"
       },
@@ -6046,6 +6147,61 @@
         ],
         "title": "LatestKpiValue"
       },
+      "LatestPeriod": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "period_end"
+        ],
+        "title": "LatestPeriod"
+      },
+      "LatestPeriods": {
+        "properties": {
+          "FY": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatestPeriod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "Q": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatestPeriod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "FY",
+          "Q"
+        ],
+        "title": "LatestPeriods"
+      },
       "LayoutAnswer": {
         "properties": {
           "company": {
@@ -6057,6 +6213,16 @@
           },
           "grid": {
             "$ref": "#/components/schemas/Grid"
+          },
+          "latest_periods": {
+            "$ref": "#/components/schemas/LatestPeriods"
+          },
+          "tabs": {
+            "items": {
+              "$ref": "#/components/schemas/TabName"
+            },
+            "type": "array",
+            "title": "Tabs"
           },
           "panels": {
             "items": {
@@ -6096,6 +6262,8 @@
           "company",
           "template",
           "grid",
+          "latest_periods",
+          "tabs",
           "panels",
           "hidden",
           "defaults",
@@ -6790,6 +6958,37 @@
             ],
             "title": "Level"
           },
+          "tab": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "growth-returns",
+              "cash-debt",
+              "sales-mix",
+              "statements",
+              "peers",
+              "insiders"
+            ],
+            "title": "Tab"
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "switches",
+                  "annual",
+                  "quarterly",
+                  "as_filed",
+                  "trades"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
+          },
           "sizes": {
             "$ref": "#/components/schemas/LevelSizes"
           },
@@ -6846,6 +7045,8 @@
           "type",
           "title",
           "level",
+          "tab",
+          "basis",
           "sizes",
           "series",
           "stacked",
@@ -6933,6 +7134,17 @@
               }
             ]
           },
+          "gap": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap"
+          },
           "unavailable": {
             "anyOf": [
               {
@@ -6959,9 +7171,120 @@
           "headline",
           "members",
           "table",
+          "gap",
           "unavailable"
         ],
         "title": "PanelDataAnswer"
+      },
+      "PanelLine": {
+        "properties": {
+          "panel_id": {
+            "type": "integer",
+            "title": "Panel Id"
+          },
+          "tab": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "growth-returns",
+              "cash-debt",
+              "sales-mix",
+              "statements",
+              "peers",
+              "insiders"
+            ],
+            "title": "Tab"
+          },
+          "panel": {
+            "type": "string",
+            "title": "Panel"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "panel",
+              "series",
+              "row"
+            ],
+            "title": "Kind"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "row": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row"
+          },
+          "abbreviations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Abbreviations"
+          },
+          "annual_only": {
+            "type": "boolean",
+            "title": "Annual Only"
+          }
+        },
+        "type": "object",
+        "required": [
+          "panel_id",
+          "tab",
+          "panel",
+          "label",
+          "kind",
+          "key",
+          "row",
+          "abbreviations",
+          "annual_only"
+        ],
+        "title": "PanelLine"
+      },
+      "PanelLinesAnswer": {
+        "properties": {
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PanelLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "more": {
+            "type": "integer",
+            "title": "More"
+          }
+        },
+        "type": "object",
+        "required": [
+          "company",
+          "lines",
+          "more"
+        ],
+        "title": "PanelLinesAnswer"
       },
       "PeerAnswer": {
         "properties": {
@@ -8948,16 +9271,11 @@
           "w": {
             "type": "integer",
             "title": "W"
-          },
-          "h": {
-            "type": "integer",
-            "title": "H"
           }
         },
         "type": "object",
         "required": [
-          "w",
-          "h"
+          "w"
         ],
         "title": "Size"
       },
@@ -9083,6 +9401,33 @@
         ],
         "title": "StatusCounts"
       },
+      "TabName": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "growth-returns",
+              "cash-debt",
+              "sales-mix",
+              "statements",
+              "peers",
+              "insiders"
+            ],
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "TabName"
+      },
       "Table": {
         "properties": {
           "name": {
@@ -9107,6 +9452,13 @@
             "type": "array",
             "title": "Rows"
           },
+          "preview_rows": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Preview Rows"
+          },
           "notes": {
             "items": {
               "type": "string"
@@ -9121,6 +9473,7 @@
           "title",
           "columns",
           "rows",
+          "preview_rows",
           "notes"
         ],
         "title": "Table"

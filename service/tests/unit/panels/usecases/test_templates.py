@@ -21,7 +21,8 @@ def service_over(store: InMemoryPanelStore, *loaded: str, known: tuple[str, ...]
             companies.register_company(Company(ticker, f"{number:010}", ticker, "1231"))
         for ticker in loaded:
             companies.mark_loaded(ticker, datetime(2026, 12, 6, tzinfo=UTC))
-    return PanelService(store, storage, store_figure_sources, lambda company, spec: {})
+    return PanelService(store, storage, store_figure_sources, lambda company, spec: {},
+                        lambda company, specs: {}, lambda reader, company: [])
 
 
 @pytest.fixture
@@ -91,7 +92,7 @@ def test_a_copy_of_a_template_that_does_not_exist_is_not_found(service):
 
 
 def test_a_template_with_a_broken_panel_is_not_copied(store, service):
-    store.put(StoredPanel(900, store.default_template().id, None, "pie", 40, "trend", {"type": "pie", "title": "Pie"}))
+    store.put(StoredPanel(900, store.default_template().id, None, "pie", 40, "trend", "overview", {"type": "pie", "title": "Pie"}))
 
     [reason] = reasons_of(service.create_layout_template, name="Retail", copy_of=store.default_template().id)
 
@@ -104,7 +105,8 @@ def test_a_template_answers_its_companies_grid_and_panels(store, service):
 
     assert (answer["name"], answer["is_default"], answer["companies"]) == ("Standard", True, ["ALFA", "BRAV"])
     assert answer["grid"] == {"columns": 12}
-    assert answer["panels"] == service.company_layout(ticker="ALFA", limit=200, offset=0)["panels"]
+    shown = service.company_layout(ticker="ALFA", limit=200, offset=0)["panels"]
+    assert answer["panels"] == [each | {"basis": None} for each in shown]
 
 
 def test_a_template_is_renamed_and_keeping_its_name_changes_nothing(service):
@@ -329,6 +331,22 @@ def test_arranging_a_template_changes_every_follower_and_no_override(store, serv
     assert service.update_layout_template(template_id=retail["id"], **change) == answer
 
 
+def test_a_panel_moved_to_a_tab_of_a_template_moves_for_its_followers_and_in_a_copy(service, retail):
+    first, second, third = ids(retail)
+    service.choose_layout_template(ticker="ALFA", template_id=retail["id"])
+    service.arrange_layout(ticker="ALFA", panels=[{"panel_id": second, "tab": "peers"}])
+
+    answer = service.update_layout_template(template_id=retail["id"], panels=[
+        {"panel_id": first, "tab": "statements"}, {"panel_id": second, "tab": "insiders"}])
+
+    assert [(each["id"], each["tab"]) for each in answer["panels"]] == [
+        (third, "overview"), (first, "statements"), (second, "insiders")]
+    assert {each["id"]: each["tab"] for each in page(service)["panels"]} == {
+        third: "overview", first: "statements", second: "peers"}
+    copy = service.create_layout_template(name="Shops", copy_of=retail["id"])
+    assert [each["tab"] for each in copy["panels"]] == ["overview", "statements", "insiders"]
+
+
 def test_every_reason_of_a_refused_template_change_is_listed(store, service, retail):
     first, second, third = ids(retail)
     elsewhere = ids(page(service))[0]
@@ -337,13 +355,15 @@ def test_every_reason_of_a_refused_template_change_is_listed(store, service, ret
     reasons = reasons_of(
         service.update_layout_template, template_id=retail["id"], name="Standard", is_default=True,
         order=[third, third, 999], panels=[
-            {"panel_id": first, "level": "huge", "title": None}, {"panel_id": second, "hidden": False},
+            {"panel_id": first, "level": "huge", "title": None}, {"panel_id": second, "hidden": False, "tab": "charts"},
             {"panel_id": elsewhere, "level": "trend"}, {"panel_id": first}])
 
     assert reasons == (
         "a layout template named Standard exists; choose another name",
         f"panel {first_key}: level must be one of glance, trend, all_data",
         f"panel {first_key}: the title must have 1 to 80 characters",
+        f"panel {second_key}: tab must be one of overview, growth-returns, cash-debt, sales-mix, statements, peers, "
+        "insiders",
         f"panel {second_key}: a template has no hidden panels; remove it with remove_panel",
         f"panel {elsewhere} is not in the layout template Retail",
         f"the same panel is named twice: {first}",

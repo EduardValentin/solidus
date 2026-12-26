@@ -18,9 +18,14 @@ export function Dialog({ open, title, onClose, closeBesideTitle, wide = false, c
   const told = useRef(false)
   const titleId = useId()
 
+  // Closed when the effect ends as well: a modal dialog in a hidden part of the page would block the rest of it.
   useEffect(() => {
-    if (open && !dialog.current?.open) dialog.current?.showModal()
-    if (!open && dialog.current?.open) dialog.current.close()
+    const element = dialog.current!
+    if (!open) return
+    element.showModal()
+    return () => {
+      if (element.open) element.close()
+    }
   }, [open])
 
   // The browser sends the close event later, so the owner of `open` is told at once: it may open the dialog again.

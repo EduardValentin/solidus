@@ -101,4 +101,3 @@ class ProjectionService:
         return projection_list(
             self._store.every_stored(), company_names(self._storage), self._figures.series, query=query,
             case=chosen, status=status, min_return_pct=min_return_pct, limit=limit, offset=offset)
-

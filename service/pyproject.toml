@@ -13,7 +13,7 @@ dependencies = [
     "urllib3==2.8.0",
     "psycopg[binary]>=3.2,<4",
     "psycopg-pool>=3.2,<4",
-    "claude-agent-sdk==0.2.205",
+    "claude-agent-sdk>=0.2.205,<0.3",
 ]
 
 [project.scripts]

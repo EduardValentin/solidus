@@ -1,6 +1,7 @@
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 
 import type { CompanyStatus, Job } from '../../api/companies.ts'
+import type { Layout, Panel, PanelLine } from '../../api/panels.ts'
 import { panel, panelData } from '../../panels/testing.ts'
 import { company, renderWithClient, serve } from '../../testing.tsx'
 import { CompanyPage } from './CompanyPage.tsx'
@@ -22,8 +23,46 @@ export const job = (changes: Partial<Job> = {}): Job => ({
 
 export const PANELS = [
   panel({ id: 1, key: 'revenue', title: 'Revenue' }),
-  panel({ id: 2, key: 'statement', title: 'Income statement' }),
+  panel({ id: 2, key: 'statement', title: 'Income statement', basis: 'annual' }),
 ]
+
+export const TABS: Layout['tabs'] = [
+  { key: 'overview', label: 'Overview' },
+  { key: 'growth-returns', label: 'Growth & returns' },
+  { key: 'cash-debt', label: 'Cash & debt' },
+  { key: 'sales-mix', label: 'Sales mix' },
+  { key: 'statements', label: 'Statements' },
+  { key: 'peers', label: 'Peers' },
+  { key: 'insiders', label: 'Insiders' },
+]
+
+export const layoutOf = (panels: Panel[]): Layout => ({
+  company: 'NKE',
+  template: { id: 1, name: 'Standard', is_default: true },
+  grid: { columns: 12 },
+  latest_periods: {
+    FY: { label: 'FY2026', period_end: '2026-05-31' },
+    Q: { label: 'FY2027 Q1', period_end: '2026-08-31' },
+  },
+  tabs: TABS,
+  panels,
+  hidden: [],
+  defaults: panels.map(({ id, level, tab }) => ({ id, level, tab })),
+  more: 0,
+})
+
+export const line = (changes: Partial<PanelLine> = {}): PanelLine => ({
+  panel_id: 1,
+  tab: 'overview',
+  panel: 'Revenue',
+  label: 'Revenue',
+  kind: 'panel',
+  key: null,
+  row: null,
+  abbreviations: [],
+  annual_only: false,
+  ...changes,
+})
 
 type Answer = (method: string, url: string) => unknown
 
@@ -35,7 +74,7 @@ export function openCompany(answer: Answer = () => undefined, path = '/companies
     if (url.endsWith('/api/companies/NKE')) return calm
     if (url.includes('/api/runs?')) return { runs: [], more: 0 }
     if (url.endsWith('/api/run-kinds')) return { kinds: [], budget_limit_usd: 50 }
-    if (url.includes('/layout')) return { company: 'NKE', grid: { columns: 12 }, panels: PANELS, hidden: [], more: 0 }
+    if (url.includes('/layout')) return layoutOf(PANELS)
     if (url.includes('/tables/peer_links')) return { table: 'peer_links', rows: [], row_count: 0, truncated: false }
     return panelData({ follows_period_switch: !url.includes('/panels/2/') })
   })
@@ -59,5 +98,6 @@ export function openCompany(answer: Answer = () => undefined, path = '/companies
 }
 
 function Address() {
-  return <output data-testid="address">{useLocation().search}</output>
+  const { search, hash } = useLocation()
+  return <output data-testid="address">{search + hash}</output>
 }

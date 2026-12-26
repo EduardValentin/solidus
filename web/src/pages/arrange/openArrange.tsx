@@ -41,10 +41,11 @@ const summary = (template: Template) => ({
 })
 
 function Company() {
-  const { search, state } = useLocation()
+  const { search, hash, state } = useLocation()
   return (
     <output data-testid="company">
-      {search} {JSON.stringify(state)}
+      {search}
+      {hash} {JSON.stringify(state)}
     </output>
   )
 }

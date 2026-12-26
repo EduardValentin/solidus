@@ -1,13 +1,12 @@
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from solidus.panels.ports.facade import Level
+from solidus.panels.ports.facade import Basis, Level, Tab
 
 
 class Size(BaseModel):
     w: int
-    h: int
 
 
 class LevelSizes(BaseModel):
@@ -40,6 +39,8 @@ class PanelAnswer(BaseModel):
     type: str
     title: str
     level: Level
+    tab: Tab
+    basis: Basis | None
     sizes: LevelSizes
     series: list[SeriesDescription]
     stacked: bool
@@ -60,6 +61,8 @@ class BrokenPanelAnswer(BaseModel):
     type: Any
     title: Any
     level: Level
+    tab: Tab
+    basis: None
     sizes: LevelSizes
     series: Any
     origin: str
@@ -82,17 +85,36 @@ class HiddenPanel(BaseModel):
     key: str
     title: str | None
     level: Level
+    tab: Tab
 
 
 class DefaultPanel(BaseModel):
     id: int
     level: Level
+    tab: Tab
+
+
+class TabName(BaseModel):
+    key: Tab
+    label: str
+
+
+class LatestPeriod(BaseModel):
+    label: str
+    period_end: str | None
+
+
+class LatestPeriods(BaseModel):
+    FY: LatestPeriod | None
+    Q: LatestPeriod | None
 
 
 class LayoutAnswer(BaseModel):
     company: str
     template: Template
     grid: Grid
+    latest_periods: LatestPeriods
+    tabs: list[TabName]
     panels: list[PanelAnswer | BrokenPanelAnswer]
     hidden: list[HiddenPanel]
     defaults: list[DefaultPanel]
@@ -139,6 +161,7 @@ class Table(BaseModel):
     title: str
     columns: list[str]
     rows: list[Row]
+    preview_rows: list[int]
     notes: list[str]
 
 
@@ -179,7 +202,26 @@ class PanelDataAnswer(BaseModel):
     headline: Headline | None
     members: list[Member] | None
     table: Table | None
+    gap: str | None
     unavailable: str | None
+
+
+class PanelLine(BaseModel):
+    panel_id: int
+    tab: Tab
+    panel: str
+    label: str
+    kind: Literal["panel", "series", "row"]
+    key: str | None
+    row: int | None
+    abbreviations: list[str]
+    annual_only: bool
+
+
+class PanelLinesAnswer(BaseModel):
+    company: str
+    lines: list[PanelLine]
+    more: int
 
 
 class RemovedAnswer(BaseModel):

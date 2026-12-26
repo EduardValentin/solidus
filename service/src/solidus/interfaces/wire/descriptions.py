@@ -402,14 +402,20 @@ EXPLANATION_LIMIT = "How many entries to return, from 1 to 200."
 EXPLANATION_OFFSET = "How many entries to skip."
 COMPANY_LAYOUT = (
     "Shows a company's page: its layout template and every panel on it, in place.\n"
-    "Use it to find panel ids or see what a page holds. Returns template, grid, panels in order with "
-    "their level and sizes (broken ones say why), hidden panels, every panel's default order and level, and how "
-    "many more follow.")
+    "Use it to find panel ids or see what a page holds. Returns template, grid, latest year and quarter, tabs, "
+    "panels in order with tab, level, sizes and basis (whether they follow the period switch), hidden panels, "
+    "every panel's defaults, and more, how many follow.")
+LIST_PANEL_LINES = (
+    "Lists what a company's page names: its shown panels, their series and the rows of their tables, without values.\n"
+    "Use it to find which panel shows a figure. Each line has panel_id, tab, panel, label, kind, key, row, "
+    "abbreviations and annual_only, true where the figure has no quarters. Returns lines and more, how many "
+    "follow.")
+PANEL_LINES_LIMIT = "The most lines to return, from 1 to 1000."
 PANEL_DATA = (
     "Computes one panel's data for a company from stored figures.\n"
-    "Use it to read what a panel shows. Returns periods, series with points (missing ones say why), members, a "
-    "table, why nothing is available, and the headline: the latest period's value or the last known. Quarterly "
-    "balance-sheet amounts compare with the previous quarter's end, all else with a year earlier.")
+    "Returns periods, series with points, members, a table, its gaps in one line, why nothing is available, and "
+    "the headline: the latest period's value or the last known. Quarterly balance-sheet amounts compare with "
+    "the previous quarter's end, all else with a year earlier.")
 SAVE_PANEL = (
     "Saves a panel on a company's page, replacing the company's panel with the same key.\n"
     "Use it to add a table or chart. Returns the stored description; a refusal lists every reason and what "
@@ -423,22 +429,28 @@ REMOVE_PANEL = (
     "Use it to take a panel off a page; a template panel goes for every company following it. Returns the id and "
     "removed true, also when it was already gone.")
 ARRANGE_LAYOUT = (
-    "Stores how one company's page is arranged: the order of its panels, their levels of detail, their titles and "
-    "which are hidden.\n"
+    "Stores how one company's page is arranged: the order of its panels, their tabs, their levels of detail, their "
+    "titles and which are hidden.\n"
     "What is not named stays as it is. A reset applies before the rest. Changes no template. Returns the layout, or "
     "every reason for refusing.")
 ARRANGEMENT = (
     "The panels to change, each with panel_id (from company_layout) and any of level (glance, trend or all_data), "
-    "title and hidden (true or false). A null level or title returns to the default.")
+    "tab (overview, growth-returns, cash-debt, sales-mix, statements, peers or insiders), title and hidden (true or "
+    "false). A null level, tab or title returns to the default. A panel that changes tab stands last unless the "
+    "order names it.")
 PANEL_ORDER = "Panel ids from first to last. Panels shown on the page and left out follow in their present order."
-LAYOUT_RESET = "True returns every panel to its default place and level. Titles and hidden panels stay."
+LAYOUT_RESET = "True returns every panel to its default place, level and tab. Titles and hidden panels stay."
 PANEL = (
     "The panel: key, type (line, bar, bar_line, table, figure, assumption_actual or built_table), title, optional "
-    "level (glance, trend or all_data), and series, each with a key and a figure (source, name) or a formula with "
+    "level (glance, trend or all_data), optional tab (overview, growth-returns, cash-debt, sales-mix, statements, "
+    "peers or insiders; a new panel without one goes to overview), and series, each with a key and a figure (source, name) or a formula with "
     "inputs, label and unit. A built_table takes table and argument instead of series."
 )
 PANEL_ID = "The panel's id, as company_layout gives it."
-PANEL_PERIOD_TYPE = "FY for fiscal years, Q for quarters or TTM. A series that pins its own period type ignores it."
+PANEL_PERIOD_TYPE = (
+    "FY for fiscal years, Q for quarters or TTM. A series that pins its own period type ignores it, and a panel "
+    "with only annual figures answers with its years."
+)
 PANEL_PERIODS = "The most periods to return, the latest ones, from 1 to 200."
 LAYOUT_LIMIT = "The most panels to return, from 1 to 200."
 LAYOUT_OFFSET = "How many panels to skip before the first one returned."
@@ -455,7 +467,7 @@ CREATE_LAYOUT_TEMPLATE = (
     "A name that exists answers with that template and created false. Returns the template, or every reason for "
     "refusing.")
 UPDATE_LAYOUT_TEMPLATE = (
-    "Renames a layout template, marks it as the default, or stores the order, levels and titles of its panels.\n"
+    "Renames a layout template, marks it as the default, or stores the order, levels, tabs and titles of its panels.\n"
     "What is not given stays. Every company following it shows the change. Returns the template, or every reason "
     "for refusing.")
 DELETE_LAYOUT_TEMPLATE = (
@@ -474,8 +486,9 @@ TEMPLATE_NAME = "The template's name, 1 to 60 characters."
 TEMPLATE_COPY_OF = "The id of the template whose panels are copied; without it the new one is empty."
 TEMPLATE_IS_DEFAULT = "True makes it the default template; the earlier default loses the mark."
 TEMPLATE_PANELS = (
-    "The panels to change, each with panel_id (from layout_template) and any of level (glance, trend or all_data) "
-    "and title. A null level or title returns to the default.")
+    "The panels to change, each with panel_id (from layout_template) and any of level (glance, trend or all_data), "
+    "tab (a key of company_layout's tabs) and title. A null level or tab returns to the default. A panel that changes "
+    "tab stands last unless order names it.")
 TEMPLATE_ORDER = "Panel ids from first to last. Panels left out follow in their present order."
 TEMPLATE_LIMIT = "The most templates to return, from 1 to 200."
 TEMPLATE_OFFSET = "How many templates to skip before the first one returned."

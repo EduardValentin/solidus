@@ -15,12 +15,12 @@ def shown(service: PanelService) -> list[dict]:
 
 
 def as_copied(layout: list[dict]) -> list[tuple]:
-    return [(each["key"], each["title"], each["level"], each["type"], each["series"]) for each in layout]
+    return [(each["key"], each["title"], each["level"], each["tab"], each["type"], each["series"]) for each in layout]
 
 
 def put_own(store: InMemoryPanelStore, number: int, key: str, description: dict) -> None:
     """Stored directly: the company lacks some of the figures a test needs, and saving would refuse them."""
-    store.put(StoredPanel(number, None, "ALFA", key, number, "trend", description))
+    store.put(StoredPanel(number, None, "ALFA", key, number, "trend", "sales-mix", description))
 
 
 def chart(title: str, source: str, name: str) -> dict:
@@ -36,7 +36,7 @@ def test_the_page_is_copied_as_shown(panels):
         {"key": "a", "label": "Twice", "unit": "USD", "formula": "r * 2",
          "inputs": {"r": {"source": "line_item", "name": "revenue"}}}]})
     service.arrange_layout(ticker="ALFA", order=[900, second, first],
-                           panels=[{"panel_id": first, "level": "all_data", "title": "Sales"}])
+                           panels=[{"panel_id": first, "level": "all_data", "title": "Sales", "tab": "statements"}])
     page = shown(service)
 
     answer = service.save_layout_as_template(ticker="alfa", name=" Retail ")

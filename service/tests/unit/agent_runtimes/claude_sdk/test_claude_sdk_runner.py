@@ -9,6 +9,7 @@ from fakes import Call, Say, Spend
 from fakes.agent_runtime import ScriptedRuntime, ScriptedSession
 from solidus.agent_runtimes.claude_sdk.runner import ClaudeAgentRunner, Patience, RunnerSettings
 from solidus.agent_runtimes.claude_sdk.session import Said, Started
+from solidus.runs.ports.facade import ModelUsage
 
 MODELS = {"small": "model-s", "medium": "model-m", "large": "model-l"}
 URL = "http://tools.example/mcp"
@@ -49,6 +50,18 @@ def test_a_tier_is_mapped_to_its_model(scripted, tier, model):
     play(runner, a_task(tier=tier, effort="high"))
 
     assert (runner.runtime.requests[-1].model, runner.runtime.requests[-1].effort) == (model, "high")
+
+
+def test_usage_names_the_model_that_answered_not_the_family_asked_for(tmp_path):
+    answered = ModelUsage("claude-opus-5-6", 1, 2, 3, 4)
+    settings = RunnerSettings({"large": "opus"}, SERVICE_TOOLS, URL, "X-Research-Run", tmp_path)
+    runtime = ScriptedRuntime(Spend(answered, 0.5), serves=SERVICE_TOOLS)
+
+    result, events = play(ClaudeAgentRunner(runtime, settings, IMPATIENT), a_task(tier="large"))
+
+    assert runtime.requests[-1].model == "opus"
+    assert result.usage == (answered,)
+    assert [event.usage for event in events if event.kind == "usage"][-1] == (answered,)
 
 
 def test_the_run_id_is_attached_by_the_runner(scripted):

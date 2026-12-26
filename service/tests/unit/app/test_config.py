@@ -190,8 +190,7 @@ def test_a_number_of_parallel_steps_that_is_no_count_is_refused(monkeypatch, ste
 def test_each_tier_has_a_model_that_a_setting_replaces(monkeypatch):
     for tier in ("SMALL", "MEDIUM", "LARGE"):
         monkeypatch.delenv(f"RESEARCH_AGENT_MODEL_{tier}", raising=False)
-    assert config.agent_models() == {
-        "small": "claude-haiku-5-5", "medium": "claude-sonnet-5-6", "large": "claude-opus-5-6"}
+    assert config.agent_models() == {"small": "haiku", "medium": "sonnet", "large": "opus"}
     monkeypatch.setenv("RESEARCH_AGENT_MODEL_SMALL", "other-model")
     assert config.agent_models()["small"] == "other-model"
 

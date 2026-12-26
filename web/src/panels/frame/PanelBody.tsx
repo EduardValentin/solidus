@@ -76,14 +76,6 @@ export function drawsPlot(panel: Panel, level: Level, data: PanelData | undefine
   return data.unavailable === null && !isEmpty(data) && !data.series.every(hasNoValue)
 }
 
-/** Whether the body is a sentence or a few, with no chart and no table: such a panel is only as tall as they need. */
-export function hasOnlyWords(panel: Panel, data: PanelData | undefined) {
-  if (panel.broken !== null) return true
-  if (!data) return false
-  if (data.unavailable !== null || isEmpty(data)) return true
-  return !data.table?.rows.length && !data.members?.length && data.series.every(hasNoValue)
-}
-
 const hasNoValue = ({ points }: PanelData['series'][number]) => points.every((point) => point.value === null)
 
 function isEmpty({ periods, table, members, headline }: PanelData) {

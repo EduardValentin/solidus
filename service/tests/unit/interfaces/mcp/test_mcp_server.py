@@ -55,7 +55,7 @@ TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statemen
          "list_companies", "search_companies", "request_load", "request_refresh", "open_company",
          "set_favourite", "add_peer", "remove_peer", "job", "list_figures", "resolve_figure",
          "explain_figure", "list_explanations",
-         "company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel",
+         "company_layout", "list_panel_lines", "panel_data", "save_panel", "replace_panel", "remove_panel",
          "arrange_layout", "save_section", "save_judgment", "confirm_judgment", "read_research", "read_research_item",
          "list_documents", "search_documents", "read_document",
          "save_projection_tree", "set_projection_values", "set_projection_reasoning", "settle_projection", "read_projection",

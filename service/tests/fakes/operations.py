@@ -223,6 +223,9 @@ class RecordingOperations:
     def company_layout(self, *, ticker, limit, offset):
         return self._call("company_layout", ticker=ticker, limit=limit, offset=offset)
 
+    def list_panel_lines(self, *, ticker, limit):
+        return self._call("list_panel_lines", ticker=ticker, limit=limit)
+
     def panel_data(self, *, ticker, panel_id, period_type, limit):
         return self._call("panel_data", ticker=ticker, panel_id=panel_id, period_type=period_type, limit=limit)
 

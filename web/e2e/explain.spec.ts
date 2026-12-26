@@ -31,7 +31,9 @@ const panel = (id: number, type: string, title: string, level: Panel['level']): 
   type,
   title,
   level,
-  sizes: { glance: { w: 3, h: 10 }, trend: { w: 6, h: 30 }, all_data: { w: 12, h: 50 } },
+  tab: 'overview',
+  basis: 'switches',
+  sizes: { glance: { w: 3 }, trend: { w: 6 }, all_data: { w: 12 } },
   series: [],
   stacked: false,
   table: null,
@@ -85,6 +87,7 @@ const data = ({ id, type, title }: Panel): Data => ({
   },
   members: null,
   table: null,
+  gap: null,
   unavailable: null,
 })
 
@@ -131,8 +134,11 @@ async function openNike(page: Page) {
       company: 'NKE',
       template: { id: 1, name: 'Standard', is_default: true },
       grid: { columns: 12 },
+      latest_periods: { FY: { label: 'FY2026', period_end: '2026-05-31' }, Q: null },
+      tabs: [{ key: 'overview', label: 'Overview' }],
       panels: PANELS,
       hidden: [],
+      defaults: [],
       more: 0,
     },
     '/api/companies/NKE/panels/1/data': data(PANELS[0]),
@@ -157,11 +163,11 @@ test('open the explanation of return on invested capital on NKE by keyboard, rea
 }) => {
   const { explained, unmocked } = await openNike(page)
   const tile = page.getByRole('region', { name: 'Return on invested capital', exact: true })
-  const control = tile.locator('summary')
-  await expect(control).toHaveText('ⓘ Explain Return on invested capital')
+  const control = tile.getByRole('button', { name: 'Explain Return on invested capital' })
+  const dialog = page.getByRole('dialog', { name: 'Return on invested capital' })
 
   await control.hover()
-  await expect(tile.locator('details')).not.toHaveAttribute('open')
+  await expect(dialog).toBeHidden()
   expect(explained()).toEqual([])
 
   await page.getByRole('radio', { name: 'Annual' }).focus()
@@ -173,26 +179,24 @@ test('open the explanation of return on invested capital on NKE by keyboard, rea
   await expect(control).toBeFocused()
   await page.keyboard.press('Enter')
 
-  await expect(tile.getByRole('heading', { name: 'How it was worked out for NKE, FY2026' })).toBeVisible()
-  await expect(tile.getByText('nopat / average invested capital')).toBeVisible()
-  await expect(tile.getByRole('row', { name: 'Operating profit after tax 3,100 USD millions' })).toBeVisible()
-  await expect(tile.getByText('Result, FY2026: 15.3%')).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: 'How it was worked out for NKE, FY2026' })).toBeVisible()
+  await expect(dialog.getByText('nopat / average invested capital')).toBeVisible()
+  await expect(dialog.getByRole('row', { name: 'Operating profit after tax 3,100 USD millions' })).toBeVisible()
+  await expect(dialog.getByText('Result, FY2026: 15.3%')).toBeVisible()
   expect(explained()).toEqual([ROIC_URL])
 
   await page.keyboard.press('Escape')
-  await expect(tile.locator('details')).not.toHaveAttribute('open')
+  await expect(page.locator('dialog')).toHaveCount(0)
   await expect(control).toBeFocused()
 
   await page.keyboard.press('Space')
-  await expect(tile.locator('details')).toHaveAttribute('open')
+  await expect(dialog).toBeVisible()
   expect(unmocked, 'api calls without a mock').toEqual([])
 })
 
-test("a row's explanation opens by keyboard beside another and stays inside a phone's screen", async ({ page }) => {
+test("a row's explanation opens by keyboard and stays inside a phone's screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await openNike(page)
-  const tile = page.getByRole('region', { name: 'Return on invested capital', exact: true })
-  await tile.locator('summary').click()
 
   const scroller = page.getByRole('region', { name: 'Returns, exact values' })
   const control = scroller.getByRole('button', { name: 'Explain Return on invested capital' })
@@ -201,7 +205,6 @@ test("a row's explanation opens by keyboard beside another and stays inside a ph
 
   const heading = scroller.getByRole('heading', { name: 'How it was worked out for NKE, FY2026' })
   await expect(heading).toBeVisible()
-  await expect(tile.getByText('Result, FY2026: 15.3%')).toBeVisible()
 
   await scroller.evaluate((element) => element.scrollTo({ left: element.scrollWidth }))
   const [inside, around] = [(await heading.boundingBox())!, (await scroller.boundingBox())!]

@@ -44,7 +44,8 @@ class World:
         kpis = KpiPorts(self.kpi_store, self.storage, lambda ticker, path: CompanyDocument(
             path, f"Fiscal 2026\n\n{STORES_PASSAGE}\n", "press_release"))
         self.panels = PanelService(self.panel_store, self.storage, self._figure_sources,
-                                   lambda company, spec: {"name": spec})
+                                   lambda company, spec: {"name": spec},
+                                   lambda company, specs: {}, lambda reader, company: [])
         self.assistant = ScriptedAssistant(self.storage, operations_with(
             panels=self.panels, kpis=KpiService(kpis), figures=FigureService(self.storage, self._figure_sources)))
 
