@@ -1,4 +1,11 @@
-import type { CaseName, Projection, ProjectionCase, ProjectionList, ProjectionTracking } from '../../api/projections.ts'
+import type {
+  CaseName,
+  Projection,
+  ProjectionCase,
+  ProjectionList,
+  ProjectionTracking,
+  Verdict,
+} from '../../api/projections.ts'
 
 const YEARS = [2027, 2028, 2029, 2030, 2031]
 
@@ -77,6 +84,37 @@ export function projection(changes: Partial<Projection> = {}): Projection {
     ...changes,
   }
 }
+
+export function verdict(changes: Partial<Verdict> = {}): Verdict {
+  return {
+    company: 'NKE',
+    state: 'passed',
+    conclusion: 'investable',
+    business_fundamentals: 'passes',
+    management: 'passes',
+    lens: 'quality-growth',
+    body: '**Is the team stable?** Yes.',
+    findings: [],
+    needs_renewal: false,
+    rests_on: 'FY2026',
+    returns: { bull: 12, base: 8.4, bear: -2 },
+    returns_note: 'The projected returns inform the reader and never change the conclusion.',
+    projection_changed_since: false,
+    ...changes,
+  }
+}
+
+/** What the service answers for a company without a verdict. */
+export const noVerdict = () =>
+  verdict({
+    state: 'missing',
+    conclusion: null,
+    business_fundamentals: null,
+    management: null,
+    lens: null,
+    body: null,
+    rests_on: null,
+  })
 
 type Tracked = ProjectionTracking['cases'][number]['assumptions'][number]
 

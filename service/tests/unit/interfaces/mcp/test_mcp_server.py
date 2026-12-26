@@ -57,6 +57,7 @@ TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statemen
          "explain_figure", "list_explanations",
          "company_layout", "list_panel_lines", "panel_data", "save_panel", "replace_panel", "remove_panel",
          "arrange_layout", "save_section", "save_judgment", "confirm_judgment", "read_research", "read_research_item",
+         "save_verdict", "read_verdict",
          "list_documents", "search_documents", "read_document",
          "save_projection_tree", "set_projection_values", "set_projection_reasoning", "settle_projection", "read_projection",
          "read_projection_tracking", "list_projections",
@@ -536,6 +537,7 @@ STUB_FIGURE = {"name": "revenue", "period": "FY2025", "number_as_written": "1,00
                "unit": "USD", "document": DOCUMENT, "passage": PASSAGE}
 STUB_RESOLVE = {"company": "MINI", "source": "breakdown", "name": "segments/Europe, Middle East and Africa",
                 "period_type": "FY"}
+STUB_VERDICT = {"company": "MINI", "business_fundamentals": "passes", "management": "fails", "body": "Ten answers."}
 STUB_JUDGMENT = {"company": "MINI", "target": "panel:7", "level": "fine", "text": "Steady.",
                  "sources": [{"kind": "table", "ref": "balance_sheet"}]}
 STUB_NODES = [{"name": "revenue", "label": "Revenue", "unit": "USD"}]
@@ -590,6 +592,8 @@ STUB_TOOLS = [
     ("read_research", {"company": "MINI"}, {"company": "MINI", "include_text": False, "limit": 50, "offset": 0}),
     ("read_research_item", {"company": "MINI", "item": "section:business"},
      {"company": "MINI", "item": "section:business"}),
+    ("save_verdict", STUB_VERDICT, STUB_VERDICT),
+    ("read_verdict", {"company": "MINI"}, {"company": "MINI"}),
     ("list_documents", {"company": "MINI"}, {"company": "MINI", "kind": None, "limit": 50, "offset": 0}),
     ("search_documents", {"company": "MINI", "query": "debt"},
      {"company": "MINI", "query": "debt", "kind": None, "path": None, "limit": 20, "offset": 0}),

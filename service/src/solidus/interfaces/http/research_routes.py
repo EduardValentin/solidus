@@ -11,7 +11,10 @@ from solidus.interfaces.http.research_models import (
     ResearchList,
     SavedItem,
     SavedJudgment,
+    SavedVerdict,
     SectionSave,
+    Verdict,
+    VerdictSave,
 )
 from solidus.interfaces.wire.facade import descriptions
 from solidus.research_items.ports.facade import ResearchOperations
@@ -56,5 +59,15 @@ def build_router(operations: ResearchOperations) -> APIRouter:
         ticker: Company, item: Annotated[str, Query(description=descriptions.RESEARCH_ITEM)],
     ) -> Result:
         return answer("read_research_item", lambda: operations.read_research_item(company=ticker, item=item))
+
+    @router.put("/companies/{ticker}/verdict", response_model=SavedVerdict, **described(descriptions.SAVE_VERDICT))
+    def save_verdict(ticker: Company, request: VerdictSave) -> Result:
+        return answer("save_verdict", lambda: operations.save_verdict(
+            company=ticker, business_fundamentals=request.business_fundamentals, management=request.management,
+            body=request.body))
+
+    @router.get("/companies/{ticker}/verdict", response_model=Verdict, **described(descriptions.READ_VERDICT))
+    def read_verdict(ticker: Company) -> Result:
+        return answer("read_verdict", lambda: operations.read_verdict(company=ticker))
 
     return router

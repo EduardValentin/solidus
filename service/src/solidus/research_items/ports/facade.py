@@ -17,6 +17,7 @@ from solidus.research_items.ports.items import (
 from solidus.research_items.ports.operations import DocumentOperations, ResearchOperations
 from solidus.research_items.ports.panels import PanelsOf
 from solidus.research_items.ports.research_store import ResearchStore
+from solidus.research_items.ports.verdict_inputs import VerdictInputsSource
 
 __all__ = [
     "DocumentOperations",
@@ -38,4 +39,5 @@ __all__ = [
     "SourceKind",
     "Stamp",
     "TargetKind",
+    "VerdictInputsSource",
 ]

@@ -30,6 +30,13 @@ RESEARCH_ANSWERS = {
     "confirm_judgment": {**SAVED_ITEM, "level": "watch", "confirmed_at": "2026-12-06T12:00:00+00:00"},
     "read_research": {"latest": None, "items": [], "more": 0},
     "read_research_item": LISTED_ITEM,
+    "save_verdict": {**SAVED_ITEM, "item": "section:verdict", "title": "Verdict", "word_limit": 900,
+                     "business_fundamentals": "passes", "management": "fails", "conclusion": "uninvestable"},
+    "read_verdict": {
+        "company": "MINI", "state": "missing", "conclusion": None, "business_fundamentals": None,
+        "management": None, "lens": None, "body": None, "findings": [], "needs_renewal": False, "rests_on": None,
+        "returns": {"bull": None, "base": None, "bear": None}, "returns_note": "note",
+        "projection_changed_since": False},
 }
 
 RUN_ANSWER = {
@@ -290,6 +297,13 @@ class RecordingOperations:
 
     def read_research_item(self, *, company, item):
         return self._call("read_research_item", company=company, item=item)
+
+    def save_verdict(self, *, company, business_fundamentals, management, body):
+        return self._call("save_verdict", company=company, business_fundamentals=business_fundamentals,
+                          management=management, body=body)
+
+    def read_verdict(self, *, company):
+        return self._call("read_verdict", company=company)
 
     def define_kpi(self, *, company, name, label, meaning, unit, period_type, where_reported):
         return self._call("define_kpi", company=company, name=name, label=label, meaning=meaning, unit=unit,

@@ -891,6 +891,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{ticker}/verdict": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shows a company's verdict with the projected yearly returns of this moment.
+         * @description Shows a company's verdict with the projected yearly returns of this moment.
+         *     Returns its state, missing, passed or has_findings, the conclusion, both judgments, the body, findings, renewal, and whether the projection changed afterwards.
+         */
+        get: operations["read_verdict_api_companies__ticker__verdict_get"];
+        /**
+         * Saves a company's verdict from two judgments, replacing the earlier one, and checks its text.
+         * @description Saves a company's verdict from two judgments, replacing the earlier one, and checks its text.
+         *     The service computes the conclusion. Refused unless the projection is settled and the body holds the ten questions. Returns the status, every finding and the conclusion.
+         */
+        put: operations["save_verdict_api_companies__ticker__verdict_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/companies/{ticker}/projection": {
         parameters: {
             query?: never;
@@ -3032,7 +3058,7 @@ export interface components {
             company: string;
             /**
              * Request
-             * @description What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier conversation, conversation. close_gaps and read_kpis take {}. research takes {} or peers, a list of at most four tickers. judgment takes target: statement:<key>, line:<source>:<name>, panel:<id> or kpi:<name>.
+             * @description What the kind needs. single_agent takes agent, input (what the agent is to do) and, to go on with an earlier conversation, conversation. close_gaps, read_kpis and verdict take {}. research takes {} or peers, a list of at most four tickers. judgment takes target: statement:<key>, line:<source>:<name>, panel:<id> or kpi:<name>.
              */
             request: {
                 [key: string]: unknown;
@@ -3137,6 +3163,43 @@ export interface components {
             panels: (components["schemas"]["PanelAnswer"] | components["schemas"]["BrokenPanelAnswer"])[];
             /** Not Copied */
             not_copied: components["schemas"]["NotCopiedPanel"][];
+        };
+        /** SavedVerdict */
+        SavedVerdict: {
+            /** Item */
+            item: string;
+            /** Title */
+            title: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "passed" | "has_findings";
+            /** Findings */
+            findings: components["schemas"]["Finding"][];
+            /** Words */
+            words: number;
+            /** Word Limit */
+            word_limit: number;
+            /** Period End */
+            period_end: string;
+            /** Annual Fiscal Year */
+            annual_fiscal_year: number;
+            /**
+             * Business Fundamentals
+             * @enum {string}
+             */
+            business_fundamentals: "passes" | "fails";
+            /**
+             * Management
+             * @enum {string}
+             */
+            management: "passes" | "fails";
+            /**
+             * Conclusion
+             * @enum {string}
+             */
+            conclusion: "investable" | "uninvestable";
         };
         /** SearchMatch */
         SearchMatch: {
@@ -3550,6 +3613,61 @@ export interface components {
                 fiscal_year: number;
                 value: number;
             }[];
+        };
+        /** Verdict */
+        Verdict: {
+            /** Company */
+            company: string;
+            /** State */
+            state: "missing" | ("passed" | "has_findings");
+            /** Conclusion */
+            conclusion: ("investable" | "uninvestable") | null;
+            /** Business Fundamentals */
+            business_fundamentals: ("passes" | "fails") | null;
+            /** Management */
+            management: ("passes" | "fails") | null;
+            /** Lens */
+            lens: string | null;
+            /** Body */
+            body: string | null;
+            /** Findings */
+            findings: components["schemas"]["Finding"][];
+            /** Needs Renewal */
+            needs_renewal: boolean;
+            /** Rests On */
+            rests_on: string | null;
+            returns: components["schemas"]["VerdictReturns"];
+            /** Returns Note */
+            returns_note: string;
+            /** Projection Changed Since */
+            projection_changed_since: boolean;
+        };
+        /** VerdictReturns */
+        VerdictReturns: {
+            /** Bull */
+            bull: number | null;
+            /** Base */
+            base: number | null;
+            /** Bear */
+            bear: number | null;
+        };
+        /** VerdictSave */
+        VerdictSave: {
+            /**
+             * Business Fundamentals
+             * @description passes or fails, as the first five questions decide it.
+             */
+            business_fundamentals: string;
+            /**
+             * Management
+             * @description passes or fails, as the last five questions decide it.
+             */
+            management: string;
+            /**
+             * Body
+             * @description At most 900 words with no heading or table. Each of the ten questions opens a paragraph in bold, in their order, and a paragraph opening **Judgment:** follows the fifth and the tenth.
+             */
+            body: string;
         };
         /** WaitingKpiAnswer */
         WaitingKpiAnswer: {
@@ -5233,6 +5351,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResearchItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_verdict_api_companies__ticker__verdict_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company's ticker, such as NKE. */
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Verdict"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_verdict_api_companies__ticker__verdict_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company's ticker, such as NKE. */
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerdictSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedVerdict"];
                 };
             };
             /** @description Validation Error */

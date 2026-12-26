@@ -74,6 +74,44 @@ class ResearchItem(BaseModel):
     fields: dict[str, Any] = {}
 
 
+class VerdictSave(BaseModel):
+    business_fundamentals: str = Field(description=descriptions.BUSINESS_FUNDAMENTALS)
+    management: str = Field(description=descriptions.VERDICT_MANAGEMENT)
+    body: str = Field(description=descriptions.VERDICT_BODY)
+
+
+Judged = Literal["passes", "fails"]
+Conclusion = Literal["investable", "uninvestable"]
+
+
+class SavedVerdict(SavedItem):
+    business_fundamentals: Judged
+    management: Judged
+    conclusion: Conclusion
+
+
+class VerdictReturns(BaseModel):
+    bull: float | None
+    base: float | None
+    bear: float | None
+
+
+class Verdict(BaseModel):
+    company: str
+    state: Literal["missing"] | ItemStatus
+    conclusion: Conclusion | None
+    business_fundamentals: Judged | None
+    management: Judged | None
+    lens: str | None
+    body: str | None
+    findings: list[Finding]
+    needs_renewal: bool
+    rests_on: str | None
+    returns: VerdictReturns
+    returns_note: str
+    projection_changed_since: bool
+
+
 class ResearchList(BaseModel):
     latest: Stamp | None
     items: list[ResearchItem]

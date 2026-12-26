@@ -7,7 +7,7 @@ WRITES = {
         "request_refresh", "set_favourite", "add_peer", "remove_peer", "save_panel", "replace_panel", "remove_panel",
     ), "ticker"),
     **dict.fromkeys((
-        "compute_projections", "save_section", "save_judgment", "confirm_judgment", "save_projection_tree",
+        "compute_projections", "save_section", "save_judgment", "confirm_judgment", "save_verdict", "save_projection_tree",
         "set_projection_values", "set_projection_reasoning", "settle_projection", "start_run", "define_kpi", "record_kpi_value",
         "read_kpis_by_rule",
     ), "company"),
@@ -15,7 +15,7 @@ WRITES = {
 READ_ONLY = {
     "read_statement_as_filed", "read_data", "read_table", "list_companies", "search_companies", "open_company", "job",
     "list_figures", "resolve_figure", "explain_figure", "list_explanations", "company_layout", "panel_data",
-    "read_research", "read_research_item", "list_documents", "search_documents", "read_document", "read_projection",
+    "read_research", "read_research_item", "read_verdict", "list_documents", "search_documents", "read_document", "read_projection",
     "read_projection_tracking", "list_projections", "run", "list_runs", "list_run_kinds", "run_events", "list_kpis",
     "thread", "read_usage", "list_layout_templates", "layout_template",
     "list_panel_lines", "preview_quarter_update",

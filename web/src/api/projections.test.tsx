@@ -25,7 +25,7 @@ async function failureOfSaving() {
 }
 
 describe('projections', () => {
-  it('saves one entry, keeps the answer and reads the projection and tracking again', async () => {
+  it('saves one entry, keeps the answer and reads the projection, its tracking and the verdict again', async () => {
     const fetched = serve(() => ({ company: 'NKE' }))
     const { result, client, invalidated } = setup(() => useSetProjectionValue('NKE'))
 
@@ -38,6 +38,7 @@ describe('projections', () => {
     expect(client.getQueryData(['projection', 'NKE'])).toEqual({ company: 'NKE' })
     expect(invalidated).toHaveBeenCalledWith({ queryKey: ['projection', 'NKE'] })
     expect(invalidated).toHaveBeenCalledWith({ queryKey: ['projection-tracking', 'NKE'] })
+    expect(invalidated).toHaveBeenCalledWith({ queryKey: ['verdict', 'NKE'] })
   })
 
   it('a 422 carries its reasons', async () => {

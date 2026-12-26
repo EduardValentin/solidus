@@ -2,6 +2,7 @@ from contextlib import closing
 from datetime import UTC, date, datetime
 
 from fakes import InMemoryResearchStore, InMemoryStorage
+from fakes.verdict_inputs import FakeVerdictInputs
 from solidus.app.runtime import ResearchProseCheck
 from solidus.figure_addresses.usecases.facade import store_figure_sources
 from solidus.kernel.facade import Company, LineItemValue
@@ -17,7 +18,7 @@ def test_each_text_gets_its_own_findings_and_none_for_its_length():
         store.replace_values("MINI", [
             LineItemValue("revenue", "FY", 2025, None, date(2025, 12, 31), 900_000_000.0, "resolved", None, "")])
     check = ResearchProseCheck(ResearchPorts(
-        InMemoryResearchStore(), storage, store_figure_sources, lambda: NOW, lambda company: ()))
+        InMemoryResearchStore(), storage, store_figure_sources, lambda: NOW, lambda company: (), FakeVerdictInputs()))
 
     stored, invented, table = check.findings("MINI", [
         " ".join(["Revenue was $900 million."] * 200), "Revenue was $901 million.", "| a |"])

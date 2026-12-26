@@ -71,10 +71,12 @@ from solidus.projections.usecases.facade import (
     ProjectionFigureSource,
     ProjectionService,
     ProjectionSigns,
+    ProjectionVerdictInputs,
 )
 from solidus.research_items.ports.facade import DocumentOperations, ResearchOperations
 from solidus.research_items.usecases.facade import (
     findings_of,
+    has_passed_research,
     ResearchPorts,
     ResearchService,
     ResearchSignSource,
@@ -82,6 +84,7 @@ from solidus.research_items.usecases.facade import (
     SavedDocumentService,
     reported_quarters,
     target_refusals,
+    VERDICT_KEY,
     withhold_sections,
 )
 from solidus.quarter_updates.ports.facade import QuarterUpdateOperations
@@ -97,6 +100,7 @@ from solidus.run_plans.plans.facade import (
     ResearchPlan,
     ResearchWork,
     SingleAgentPlan,
+    VerdictPlan,
     WaitingKpi,
 )
 from solidus.run_plans.ports.facade import RunPlan
@@ -179,7 +183,8 @@ def build_domain_ports(context: ServiceContext) -> DomainPorts:
     sources_of = partial(figure_sources, kpis, projections)
     panels = build_panel_service(context, sources_of)
     research = ResearchPorts(PostgresResearchStore(PooledConnections(config.database_url())), context.storage,
-                             reported_sources_of, context.now, partial(page_panel_ids, panels))
+                             reported_sources_of, context.now, partial(page_panel_ids, panels),
+                             ProjectionVerdictInputs(projections))
     kpi_ports = KpiPorts(kpis, context.storage, partial(company_document, context))
     companies = CompanyPorts(
         sec=context.sec, parser=context.parser, storage=context.storage, jobs=build_job_queue(),
@@ -341,6 +346,8 @@ def build_run_plans(
         JudgmentPlan(partial(judgment_target_refusals, research)),
         ProposeProjectionPlan(partial(proposal_problems, projections), partial(is_researched, companies),
                               partial(has_projection, projections)),
+        VerdictPlan(partial(has_passed_research, research), research.verdict_inputs.inputs,
+                    partial(has_verdict, research)),
         QuarterUpdatePlan(quarter_work(research, companies, kpis, panels)),
     )
     return {plan.kind: plan for plan in plans}
@@ -352,6 +359,10 @@ def is_researched(companies: CompanyPorts, company: str) -> bool:
 
 def has_projection(projections: ProjectionStore, company: str) -> bool:
     return projections.stored(company) is not None
+
+
+def has_verdict(research: ResearchPorts, company: str) -> bool:
+    return any(section.key == VERDICT_KEY for section in research.research.sections(company))
 
 
 def research_work(research: ResearchPorts, companies: CompanyPorts, panels: PanelOperations) -> ResearchWork:
