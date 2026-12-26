@@ -42,9 +42,9 @@ export function ResearchControls({ ticker, items, researched, judging, onStarted
         title="Research actions"
         trigger={<IconButton icon={Ellipsis} label="Research actions" />}
         items={[
-          { label: researchLabel(researched), disabled: unavailable, onSelect: () => research.ask(researchRun(ticker, researched)) },
+          { label: researchLabel(researched), unavailable, onSelect: () => research.ask(researchRun(ticker, researched)) },
           ...(researched
-            ? [{ label: JUDGE_AGAIN, disabled: unavailable, onSelect: () => setJudgingAgain(true) }]
+            ? [{ label: JUDGE_AGAIN, unavailable, onSelect: () => setJudgingAgain(true) }]
             : []),
         ]}
       />

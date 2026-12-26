@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { Button } from '../../ui/Button.tsx'
 import type { Panel } from '../../api/panels.ts'
 import { explanation } from '../../features/explanations/testing.ts'
 import { renderWithClient, serve } from '../../testing.tsx'
@@ -27,12 +26,16 @@ function draw(changes: Partial<ComponentProps<typeof PanelFrame>> = {}) {
 
 describe('PanelFrame', () => {
   it('opens the compact detail and controls without changing the saved level', async () => {
-    const { container, props } = draw({ controls: <Button>Extra</Button> })
+    const onSelect = vi.fn()
+    const { container, props } = draw({ actions: [{ label: 'Extra', onSelect }] })
     expect(screen.getByRole('region', { name: 'Revenue' })).toBe(container.querySelector('#panel-7'))
     await userEvent.click(screen.getByRole('button', { name: /Revenue/ }))
     expect(screen.getByRole('button', { name: 'Extra' })).toBeInTheDocument()
     expect(screen.getByText('FY2024 – FY2026')).toBeVisible()
     expect(props.onLevel).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Extra' }))
+    expect(onSelect).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('puts dates on the range and the actual basis on mixed panels', () => {

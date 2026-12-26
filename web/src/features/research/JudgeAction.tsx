@@ -1,29 +1,14 @@
-import type { Run } from '../../api/runs.ts'
-import { judgeSentence } from './judgeSentence.ts'
-import { RunRequest } from './RunRequest.tsx'
+import { Button } from '../../ui/Button.tsx'
+import { useJudgeItem, type JudgeTarget } from './useJudgeItem.ts'
 
-type Props = {
-  ticker: string
-  /** `statement:<key>`, `line:<source>:<name>`, `panel:<id>` or `kpi:<name>`. */
-  target: string
-  /** What the dialog calls the target, in place of the target itself. */
-  title?: string
-  exists: boolean
-  /** Words alone, for the title row of a panel. */
-  plain?: boolean
-  onStarted?: (run: Run) => void
-}
-
-export function JudgeAction({ ticker, target, title, exists, plain, onStarted }: Props) {
+export function JudgeAction({ plain, ...target }: JudgeTarget & { plain?: boolean }) {
+  const { item, dialog } = useJudgeItem(target)
   return (
-    <RunRequest
-      ticker={ticker}
-      label={exists ? 'Judge again' : 'Judge this'}
-      sentence={judgeSentence(title ?? target)}
-      kind="judgment"
-      request={{ target }}
-      plain={plain}
-      onStarted={onStarted}
-    />
+    <div className="flex flex-col items-start gap-1">
+      <Button variant={plain ? 'plain' : 'secondary'} unavailable={item.unavailable} onClick={item.onSelect}>
+        {item.label}
+      </Button>
+      {dialog}
+    </div>
   )
 }

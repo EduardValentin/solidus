@@ -27,7 +27,7 @@ describe('RefreshAction', () => {
     await userEvent.click(refresh)
 
     expect(await screen.findByRole('region', { name: 'Status' })).toHaveTextContent('Refreshing: waiting')
-    expect(await refreshAction()).toBeDisabled()
+    expect(await refreshAction()).toHaveAttribute('aria-disabled', 'true')
     await act(() => client.refetchQueries({ queryKey: ['company', 'NKE'] }))
     await vi.waitFor(() =>
       expect(screen.getByRole('region', { name: 'Status' })).toHaveTextContent('Refreshing: Collecting documents'),
@@ -61,7 +61,7 @@ describe('RefreshAction', () => {
     await userEvent.click(refresh)
 
     expect(fetched).toHaveBeenCalledWith('/api/companies/NKE/refresh', expect.objectContaining({ method: 'POST' }))
-    expect(await refreshAction()).toBeDisabled()
+    expect(await refreshAction()).toHaveAttribute('aria-disabled', 'true')
     const [layouts, panels] = [asked('/layout').length, asked('/panels/1/data').length]
 
     jobs = [run]

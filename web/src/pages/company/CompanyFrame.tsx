@@ -107,14 +107,14 @@ export function CompanyFrame({ ticker, current, controls, children, onFind, onSt
       {
         label: data.favourite ? 'Remove favourite' : 'Favourite',
         icon: data.favourite ? StarOff : Star,
-        disabled: favourite.isPending,
+        unavailable: favourite.isPending,
         onSelect: () =>
           favourite.mutate({ ticker, favourite: !data.favourite }, { onSuccess: () => void company.refetch() }),
       },
       {
         label: 'Refresh',
         icon: RefreshCw,
-        disabled: refresh.isPending || data.jobs.some(isCollecting),
+        unavailable: refresh.isPending || data.jobs.some(isCollecting),
         onSelect: () => refresh.mutate(),
       },
     )

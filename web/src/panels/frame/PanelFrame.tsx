@@ -25,14 +25,14 @@ type Props = BodyProps & {
   onLevel: (level: Level) => void
   saveError?: string | null
   mark?: string | null
-  controls?: ReactNode
+  actions?: MenuItem[]
   markers?: ReactNode
   renewal?: ReactNode
   arrange?: To
 }
 
 export function PanelFrame(props: Props) {
-  const { ticker, mark, controls, markers, renewal, onLevel, saveError, arrange, ...body } = props
+  const { ticker, mark, actions = [], markers, renewal, onLevel, saveError, arrange, ...body } = props
   const { panel, level, data } = body
   const [dialog, setDialog] = useState<'larger' | 'explain' | 'detail' | 'inspect'>()
   const narrow = useIsPhone()
@@ -65,6 +65,7 @@ export function PanelFrame(props: Props) {
   const items: MenuItem[] = [{ label: 'Explain', icon: Info, onSelect: explain }]
   if (menuInspect) items.unshift({ label: 'Inspect', icon: ScanSearch, onSelect: () => setDialog('inspect') })
   if (arrange) items.push({ label: 'Arrange panel', icon: PanelsTopLeft, to: arrange })
+  items.push(...actions)
   const compact = level === 'glance' && (data || panel.broken || !body.error)
   const status = mark && <span className="text-caption font-normal text-quiet">{mark}</span>
   const error = saveError && <Notice tone="loss">{saveError}</Notice>
@@ -119,7 +120,6 @@ export function PanelFrame(props: Props) {
                 trigger={<IconButton data-panel-actions="" label={title + ' actions'} icon={Ellipsis} />}
                 header={(dismiss) => <div className="mb-2">{detail(dismiss)}</div>}
                 items={items}
-                footer={controls}
               />
             </>
           }
@@ -146,7 +146,26 @@ export function PanelFrame(props: Props) {
               <Button icon={Info} variant="plain" onClick={explain}>
                 Explain
               </Button>
-              {controls}
+              {actions.map((action) =>
+                'to' in action ? (
+                  <ButtonLink key={action.label} variant="plain" icon={action.icon} to={action.to} onClick={close}>
+                    {action.label}
+                  </ButtonLink>
+                ) : (
+                  <Button
+                    key={action.label}
+                    variant="plain"
+                    icon={action.icon}
+                    unavailable={action.unavailable}
+                    onClick={() => {
+                      close()
+                      action.onSelect()
+                    }}
+                  >
+                    {action.label}
+                  </Button>
+                ),
+              )}
               {arrange && (
                 <ButtonLink variant="plain" to={arrange}>
                   Arrange panel

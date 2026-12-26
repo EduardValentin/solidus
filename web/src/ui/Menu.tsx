@@ -1,10 +1,9 @@
 import { Popover } from '@base-ui/react/popover'
 import { cx } from 'class-variance-authority'
 import { Check, type LucideIcon } from 'lucide-react'
-import { createContext, useContext, useId, useState, type ReactElement, type ReactNode } from 'react'
+import { useId, useState, type ReactElement, type ReactNode } from 'react'
 import { Link, type To } from 'react-router'
 
-import { Button } from './Button.tsx'
 import { Dialog } from './Dialog.tsx'
 import { moveFocus } from './moveFocus.ts'
 import { useIsPhone } from './useIsPhone.ts'
@@ -15,45 +14,19 @@ export type MenuItem = {
   selected?: boolean
   end?: ReactNode
   divider?: boolean
-} & ({ to: To } | { onSelect: () => void; unavailable?: boolean | string; disabled?: boolean; destructive?: boolean })
+} & ({ to: To } | { onSelect: () => void; unavailable?: boolean | string; destructive?: boolean })
 
 type Props = {
   title: string
   trigger: ReactElement
   items: MenuItem[]
   header?: (close: () => void) => ReactNode
-  footer?: ReactNode
 }
 
 const itemStyle =
   'flex min-h-12 w-full items-center gap-3 rounded-control px-3 py-2 text-left hover:bg-hover medium:min-h-11 medium:text-control'
-const InsideMenu = createContext(false)
 
-type ActionProps = {
-  icon: LucideIcon
-  label: string
-  unavailable?: boolean
-  describedBy?: string
-  onClick: () => void
-}
-
-export function MenuAction({ icon: Icon, label, unavailable, describedBy, onClick }: ActionProps) {
-  const props = { 'aria-disabled': unavailable, 'aria-describedby': describedBy, onClick }
-  if (!useContext(InsideMenu))
-    return (
-      <Button variant="plain" {...props}>
-        {label}
-      </Button>
-    )
-  return (
-    <button type="button" onKeyDown={moveFocus} className={itemStyle} {...props}>
-      <Icon aria-hidden size={18} />
-      {label}
-    </button>
-  )
-}
-
-export function Menu({ title, trigger, items, header, footer }: Props) {
+export function Menu({ title, trigger, items, header }: Props) {
   const id = useId()
   const sheet = useIsPhone()
   const [open, setOpen] = useState(false)
@@ -104,7 +77,6 @@ export function Menu({ title, trigger, items, header, footer }: Props) {
                   onKeyDown={moveFocus}
                   className={row}
                   type="button"
-                  disabled={item.disabled}
                   aria-disabled={!!blocked || undefined}
                   aria-label={reason ? label : undefined}
                   aria-describedby={reason ? description : undefined}
@@ -121,11 +93,6 @@ export function Menu({ title, trigger, items, header, footer }: Props) {
             </li>
           )
         })}
-        {footer && (
-          <li>
-            <InsideMenu value>{footer}</InsideMenu>
-          </li>
-        )}
       </ul>
     </>
   )

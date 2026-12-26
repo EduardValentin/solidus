@@ -129,7 +129,7 @@ function Actions() {
             items={[
               { label: 'Favourite', icon: Star, selected: pressed, onSelect: () => setPressed(!pressed) },
               { label: 'Refresh', icon: RefreshCw, onSelect: () => toast('Refreshed') },
-              { label: 'Arrange panels', icon: LayoutGrid, disabled: true, onSelect: () => {} },
+              { label: 'Arrange panels', icon: LayoutGrid, unavailable: true, onSelect: () => {} },
               { label: 'Companies', icon: ArrowRight, to: '/', divider: true },
             ]}
           />
