@@ -13,6 +13,7 @@ export function JudgmentLinks({ ticker, items }: { ticker: string; items: Resear
       <RecordList bare aria-label="Financial judgments">
         {standardJudgments(items).map((judgment) => (
           <ListRow
+            density="compact"
             key={judgment.item}
             to={{ pathname: `/companies/${ticker}/research`, hash: `#${judgmentAnchor(judgment.item)}` }}
             title={judgment.title}

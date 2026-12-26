@@ -34,6 +34,7 @@ export function ReportLinks({ ticker, items }: { ticker: string; items: Research
           .filter((section) => !isCall(section))
           .map((report) => (
             <ListRow
+              density="compact"
               key={report.item}
               to={to(report)}
               title={report.title}
@@ -47,6 +48,7 @@ export function ReportLinks({ ticker, items }: { ticker: string; items: Research
           ))}
         {calls.length > 0 && (
           <ListRow
+            density="compact"
             to={to(calls[0]!)}
             title={`Earnings calls · ${calls.length} ${calls.length === 1 ? 'quarter' : 'quarters'}`}
             trailing={stale && <RenewalMark restsOn={stale.rests_on} />}

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Link, type To } from 'react-router'
 
 type ListRowProps = {
+  density?: 'normal' | 'compact'
   leading?: ReactNode
   title: ReactNode
   detail?: ReactNode
@@ -13,15 +14,21 @@ type ListRowProps = {
 }
 
 /** One record of a plain list: who it is, and what can be done with it. */
-export function ListRow({ leading, title, detail, to, onChoose, trailing, note }: ListRowProps) {
+export function ListRow({ density, leading, title, detail, to, onChoose, trailing, note }: ListRowProps) {
+  const compact = density === 'compact'
   const identity = (
     <>
-      <span className="block text-body font-[550]">{title}</span>
+      <span className={cx('block font-[550]', !compact && 'text-body')}>{title}</span>
       {detail && <span className="block text-caption text-secondary">{detail}</span>}
     </>
   )
   return (
-    <li className="relative flex min-h-15 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-rule py-3 text-control not-first:border-t focus-within:bg-raised hover:bg-raised">
+    <li
+      className={cx(
+        'relative flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-rule text-control not-first:border-t focus-within:bg-raised hover:bg-raised',
+        compact ? 'min-h-10 py-2 pointer-coarse:min-h-11' : 'min-h-15 py-3',
+      )}
+    >
       {leading && <div className="relative z-10">{leading}</div>}
       <div className="min-w-0 flex-1">
         {to ? (
