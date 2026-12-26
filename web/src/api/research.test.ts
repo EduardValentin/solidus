@@ -32,6 +32,7 @@ describe('research', () => {
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ target: 'panel:7' }) }),
     )
     expect(invalidated).toHaveBeenCalledWith({ queryKey: ['research', 'NKE'] })
+    expect(invalidated).toHaveBeenCalledWith({ queryKey: ['quarter-update', 'NKE'] })
   })
 
   it('throws the reasons of a refusal', async () => {

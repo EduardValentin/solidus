@@ -15,6 +15,7 @@ from solidus.jobs.ports import operations as job_operations
 from solidus.kpis.ports import operations as kpi_operations
 from solidus.panels.ports import operations as panel_operations
 from solidus.projections.ports import operations as projection_operations
+from solidus.quarter_updates.ports import operations as quarter_update_operations
 from solidus.research_items.ports import operations as research_operations
 from solidus.runs.ports import operations as run_operations
 from solidus.threads.ports import operations as thread_operations
@@ -22,7 +23,7 @@ from solidus.threads.ports import operations as thread_operations
 OPERATION_MODULES = (collection_operations, company_operations, job_operations, figure_operations,
                      explanation_operations, panel_operations, research_operations,
                      projection_operations, run_operations, kpi_operations,
-                     thread_operations)
+                     thread_operations, quarter_update_operations)
 
 NOT_CALLED_BY_A_PERSON = {"JobOperations", "RunKind", "RunScopeOperations"}
 # The stream is a transport over run_events
@@ -67,7 +68,7 @@ def tool_arguments() -> dict[str, set[str]]:
 
 def test_every_operation_has_a_route_and_a_tool():
     names = set(operation_signatures())
-    assert len(names) == 72
+    assert len(names) == 73
     assert "JobOperations" in {protocol.__name__ for protocol in protocols()}
     assert not names & {"recover_interrupted", "work_next"}
     assert not (route_names() | set(tool_arguments())) & {"recover_interrupted", "work_next"}

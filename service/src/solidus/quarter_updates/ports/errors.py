@@ -1,0 +1,2 @@
+class CompanyNotLoaded(LookupError):
+    pass

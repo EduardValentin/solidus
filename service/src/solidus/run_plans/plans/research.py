@@ -107,8 +107,7 @@ class ResearchPlan(PlanDefaults):
         return f"peers already linked: {', '.join(linked)}" if linked else NOBODY_LINKED
 
     def _call_subjects(self, company: str) -> list[Subject]:
-        return [Subject(f"calls.{quarter}", "call-analyst", (f"calls/{quarter}",))
-                for quarter in self._work.latest_quarters(company)]
+        return [call_subject(f"calls/{quarter}") for quarter in self._work.latest_quarters(company)]
 
     def _subject_steps(self, company: str, done: Mapping[str, StepResult]) -> list[Step]:
         calls = self._call_subjects(company)
@@ -119,12 +118,21 @@ class ResearchPlan(PlanDefaults):
             BUSINESS,
             COMPETITORS,
         ]
-        panels = self._work.panels(company)
-        withholding = [withhold_step(company, subject, done, self._work.withhold) for subject in subjects]
-        return [
-            *(step for step in withholding if step is not None),
-            *(step for subject in subjects for step in review_steps(section_review(company, subject, panels), done)),
-        ]
+        return subject_steps(company, subjects, done, self._work.withhold, self._work.panels(company))
+
+
+def call_subject(key: str) -> Subject:
+    return Subject(key.replace("/", "."), "call-analyst", (key,))
+
+
+def subject_steps(company: str, subjects: Sequence[Subject], done: Mapping[str, StepResult], withhold: Withhold,
+                  panels: Sequence[tuple[int, str]]) -> list[Step]:
+    """The next steps of each subject, with the withholding ones first."""
+    withholding = [withhold_step(company, subject, done, withhold) for subject in subjects]
+    return [
+        *(step for step in withholding if step is not None),
+        *(step for subject in subjects for step in review_steps(section_review(company, subject, panels), done)),
+    ]
 
 
 def _judge_steps(company: str, done: Mapping[str, StepResult]) -> list[Step]:
