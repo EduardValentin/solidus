@@ -1,7 +1,5 @@
 import { useDeleteTemplate, useLayoutTemplate, type TemplateSummary } from '../../api/templates.ts'
-import { Refusal } from '../../ui/Refusal.tsx'
-import { Button } from '../../ui/Button.tsx'
-import { Dialog } from '../../ui/Dialog.tsx'
+import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx'
 import { Skeleton } from '../../ui/State.tsx'
 import { returned } from './sentences.ts'
 
@@ -17,7 +15,6 @@ export function DeleteTemplateDialog({ template, defaultName, announce, onClose 
   const remove = useDeleteTemplate()
 
   function confirm() {
-    if (remove.isPending) return
     remove.mutateAsync(template.id).then(
       (answer) => {
         const companies = answer.companies_returned_to_default
@@ -33,40 +30,23 @@ export function DeleteTemplateDialog({ template, defaultName, announce, onClose 
   const unread = detail.error && !detail.data
 
   return (
-    <Dialog
-      open
+    <ConfirmDialog
       title={`Delete ${template.name}?`}
+      action={unread ? 'Try again' : 'Delete the template'}
+      destructive={!unread}
+      pending={remove.isPending}
+      unavailable={!unread && !detail.data}
+      error={remove.error}
+      onConfirm={unread ? () => void detail.refetch() : confirm}
       onClose={() => onClose(false)}
-      footer={
-        <>
-          <Button onClick={() => onClose(false)}>Cancel</Button>
-          {unread ? (
-            <Button variant="primary" onClick={() => detail.refetch()}>
-              Try again
-            </Button>
-          ) : (
-            <Button
-              variant="destructive"
-              pending={remove.isPending}
-              aria-disabled={!detail.data}
-              onClick={() => detail.data && confirm()}
-            >
-              Delete the template
-            </Button>
-          )}
-        </>
-      }
     >
-      <div className="grid gap-3">
-        {detail.data ? (
-          <p>{returned(detail.data.companies, `the default template, ${defaultName}`)}</p>
-        ) : detail.error ? (
-          <p>Its companies could not be read: {detail.error.message}</p>
-        ) : (
-          <Skeleton label="Reading its companies" lines={1} />
-        )}
-        <Refusal error={remove.error} />
-      </div>
-    </Dialog>
+      {detail.data ? (
+        <p>{returned(detail.data.companies, `the default template, ${defaultName}`)}</p>
+      ) : detail.error ? (
+        <p>Its companies could not be read: {detail.error.message}</p>
+      ) : (
+        <Skeleton label="Reading its companies" lines={1} />
+      )}
+    </ConfirmDialog>
   )
 }
