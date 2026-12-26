@@ -64,7 +64,15 @@ const history = [
   { year: '2025', sales: 51, margin: 18, amount: '$51M', percent: '18%' },
 ]
 const series: ChartSeries[] = [
-  { label: 'Revenue', key: 'sales', swatch: <span aria-hidden className="size-3 shrink-0 rounded-[2px] bg-series" /> },
+  {
+    label: 'Revenue',
+    key: 'sales',
+    swatch: (
+      <svg aria-hidden className="size-3 shrink-0 fill-series" viewBox="0 0 12 12">
+        <rect width="12" height="12" rx="2" />
+      </svg>
+    ),
+  },
   { label: 'Net margin', key: 'margin', swatch: <span aria-hidden className="w-5 shrink-0 border-t-2 border-dashed border-teal" /> },
 ]
 const trend = history.map((item) => item.sales)
