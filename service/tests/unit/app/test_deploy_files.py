@@ -322,6 +322,14 @@ def test_a_configuration_compose_cannot_read_is_refused_without_its_words(host, 
     assert not [call for call in calls if " up " in call or call.startswith(("image ", "pull ", "login "))]
 
 
+def test_a_missing_proxy_network_is_refused_before_the_app_starts(host):
+    ran, calls = deploy(host, FAILING_CALL="network inspect investing-research-test-edge")
+    assert ran.returncode != 0
+    assert "deploy refused: the proxy network is missing; the host's edge stack creates it" in ran.stderr
+    assert not [call for call in calls if "application.yml up" in call]
+    assert not route_of(host).exists()
+
+
 def route_of(host):
     return host / "edge/dynamic/investing-research-test.yml"
 
