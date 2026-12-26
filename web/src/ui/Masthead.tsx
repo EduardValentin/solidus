@@ -8,7 +8,7 @@ import { Dialog } from './Dialog.tsx'
 type Destination = { label: string; to: string; current: boolean; activity?: number }
 
 export function ActivityDot() {
-  return <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-gain" />
+  return <span aria-hidden data-activity className="size-1.5 shrink-0 rounded-full bg-gain" />
 }
 
 function Navigation({ destinations, close }: { destinations: Destination[]; close?: () => void }) {

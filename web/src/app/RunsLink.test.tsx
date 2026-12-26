@@ -24,13 +24,13 @@ describe('RunsLink', () => {
 
     const link = screen.getByRole('link', { name: 'Runs' })
     expect(link).toHaveAttribute('href', '/runs')
-    expect(link.querySelector('.bg-gain')).toBeNull()
+    expect(link.querySelector('[data-activity]')).toBeNull()
   })
 
   it('says how many runs work', async () => {
     show([run(), run({ id: 8, status: 'queued', status_label: 'waiting' })])
 
     const link = await screen.findByRole('link', { name: 'Runs, 2 waiting or working' })
-    expect(link.querySelector('.bg-gain')).toHaveAttribute('aria-hidden', 'true')
+    expect(link.querySelector('[data-activity]')).toHaveAttribute('aria-hidden', 'true')
   })
 })

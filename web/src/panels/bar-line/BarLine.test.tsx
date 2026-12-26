@@ -34,7 +34,7 @@ describe('BarLine', () => {
   it('puts no label but the latest period’s on a bar', () => {
     const { container } = render(<BarLine data={data} level="trend" stacked={false} />)
 
-    const onBars = [...container.querySelectorAll('rect.fill-surface + [data-mark-label]')]
+    const onBars = [...container.querySelectorAll('[data-mark-label][data-on-bar]')]
     expect(onBars).not.toHaveLength(0)
     expect(onBars.filter((label) => !label.hasAttribute('data-latest'))).toEqual([])
     expect(markLabels(container)).toEqual(expect.arrayContaining(['46.4', '42.9%']))

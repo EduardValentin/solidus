@@ -95,6 +95,7 @@ function MarkLabel({ label, backed }: { label: Label & { box: Box }; backed: boo
       )}
       <text
         data-mark-label
+        data-on-bar={backed || undefined}
         x={(box.left + box.right) / 2}
         y={(box.top + box.bottom) / 2}
         dy="0.35em"
