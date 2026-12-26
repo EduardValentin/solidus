@@ -9,6 +9,7 @@ if (typeof Element !== 'undefined') Element.prototype.scrollIntoView ??= () => {
 
 // jsdom has no screen to ask about; a test about a phone answers for itself.
 if (typeof window !== 'undefined') {
+  // eslint-disable-next-line no-restricted-syntax -- jsdom needs a stub for the shared breakpoint hooks.
   window.matchMedia ??= () => Object.assign(new EventTarget(), { matches: false }) as MediaQueryList
 }
 
