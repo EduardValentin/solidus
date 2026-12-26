@@ -63,7 +63,7 @@ def test_an_empty_database_gets_every_table(empty_database):
 def test_applying_twice_changes_nothing(empty_database):
     migrate(empty_database)
     assert migrate(empty_database) == [] and pending(empty_database) == []
-    assert empty_database.execute("SELECT count(*) FROM schema_migrations").fetchall() == [(14,)]
+    assert empty_database.execute("SELECT count(*) FROM schema_migrations").fetchall() == [(15,)]
 
 
 def test_two_migrations_started_together_apply_each_file_once(empty_database, database_url):
@@ -150,7 +150,7 @@ def test_the_ten_assumption_tables_are_dropped(empty_database):
     apply_those_before(empty_database, "0014_drop_ten_assumption_projections.sql")
     assert {"projection_case", "projection_year"} <= relations(empty_database, "BASE TABLE")
 
-    assert migrate(empty_database) == ["0014_drop_ten_assumption_projections.sql"]
+    assert migrate(empty_database) == ["0014_drop_ten_assumption_projections.sql", "0015_year_end_changes.sql"]
 
     assert relations(empty_database, "BASE TABLE").isdisjoint({"projection_case", "projection_year"})
 
