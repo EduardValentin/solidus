@@ -144,6 +144,11 @@ async function openNike(page: Page, baseURL: string, width: number) {
       entries: [{ key: 'fine', label: 'Fine', what: 'Nothing to act on.', why_it_matters: '', watch_out: null }],
       more: 0,
     }),
+    'GET /api/companies/NKE/figures': () => ({
+      company: 'NKE',
+      figures: [{ company: 'NKE', ...REVENUE, period_type: 'FY', label: 'Revenue', unit: 'USD' }],
+      more: 0,
+    }),
     'GET /api/companies/NKE/figures/explain': () => ({
       address: { company: 'NKE', ...REVENUE, period_type: 'FY' },
       label: 'Revenue',
