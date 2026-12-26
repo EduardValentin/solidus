@@ -7,6 +7,7 @@ import type { CompanyStatus } from '../../api/companies.ts'
 import type { Run } from '../../api/runs.ts'
 import { fakeStreams, run } from '../../features/runs/testing.ts'
 import { judgment } from '../../features/research/testing.ts'
+import { notOffered, quarterUpdate } from '../../features/quarter-update/testing.ts'
 import { group, message, thread } from '../../features/thread/testing.ts'
 import { panel, panelData } from '../../panels/testing.ts'
 import { company, renderWithClient, serve } from '../../testing.tsx'
@@ -35,6 +36,7 @@ function open({ status = calm, data = () => panelData(), save = () => ({}), path
     if (url.includes('/api/runs?')) return { runs: [], more: 0 }
     if (url.endsWith('/api/run-kinds')) return { kinds: [], budget_limit_usd: 50 }
     if (url.includes('/layout')) return layoutOf(PANELS)
+    if (url.endsWith('/quarter-update')) return notOffered
     if (url.includes('/research?')) return { latest: {}, items: [], more: 0 }
     if (url.includes('/thread?')) return thread([])
     if (url === '/api/companies') return [company()]
@@ -353,5 +355,75 @@ describe('CompanyPage', () => {
 
     expect(await screen.findByText('New research: Revenue.')).toHaveAttribute('role', 'status')
     expect(arrange).toHaveFocus()
+  })
+
+  describe('a quarter update', () => {
+    const updateRun = run({ id: 9, kind: 'quarter_update' })
+
+    function openOffered() {
+      const streams = fakeStreams()
+      let shown: Run | undefined
+      const page = openCompany((method, url) => {
+        if (method === 'POST') return (shown = updateRun)
+        if (url.endsWith('/quarter-update')) return shown?.status === 'completed' ? notOffered : quarterUpdate()
+        if (url.includes('/api/runs?')) return { runs: shown?.status === 'running' ? [shown] : [], more: 0 }
+        if (url.endsWith('/api/runs/9')) return shown
+        if (url.endsWith('/run-kinds')) return { kinds: [{ kind: 'quarter_update', default_budget_usd: 5 }], budget_limit_usd: 50 }
+      })
+      const end = () => {
+        shown = { ...updateRun, status: 'completed', status_label: 'completed', result: 'nothing needs renewal' }
+        streams.at(-1)!.end()
+      }
+      return { ...page, streams, end }
+    }
+
+    const offer = () => screen.findByRole('button', { name: 'Update for FY2027Q1' })
+
+    it('is offered beside Refresh, opens and gives the focus back when cancelled', async () => {
+      openOffered()
+      const button = await offer()
+      expect(screen.getByRole('button', { name: 'Refresh' }).compareDocumentPosition(button)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+
+      await userEvent.click(button)
+      expect(button).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByRole('heading', { level: 2, name: 'Update for FY2027Q1' })).toHaveFocus()
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      expect(screen.queryByRole('form', { name: 'Update for FY2027Q1' })).toBeNull()
+      expect(button).toHaveFocus()
+    })
+
+    it('moves to the run it starts, and reads the offer and the research again when that ends', async () => {
+      const { asked, streams, end } = openOffered()
+      await userEvent.click(await offer())
+      await userEvent.click(screen.getByRole('button', { name: 'Start the update' }))
+      await vi.waitFor(() => expect(screen.getByRole('spinbutton')).toHaveValue(5))
+      await userEvent.click(screen.getByRole('button', { name: 'Start' }))
+
+      const view = await screen.findByRole('region', { name: 'NKE · Quarter update' })
+      await vi.waitFor(() => expect(within(view).getByRole('heading', { level: 2 })).toHaveFocus())
+      expect(screen.queryByRole('form', { name: 'Update for FY2027Q1' })).toBeNull()
+      await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Update for FY2027Q1' })).toBeNull())
+      await vi.waitFor(() => expect(streams).toHaveLength(1))
+      const reads = () => ['/quarter-update', '/research?'].map((part) => asked(part).length)
+      const before = reads()
+
+      end()
+
+      await vi.waitFor(() => expect(reads()).toEqual(before.map((count) => count + 1)))
+      expect(await screen.findByText('nothing needs renewal')).toBeVisible()
+      expect(screen.queryByRole('button', { name: 'Update for FY2027Q1' })).toBeNull()
+    })
+
+    it('is not asked about for a company that is not loaded', async () => {
+      const { asked } = openCompany((_method, url) =>
+        url.endsWith('/api/companies/NKE') ? { ...calm, loaded_at: null, depth: null } : undefined,
+      )
+
+      await screen.findByRole('region', { name: 'Revenue' })
+      expect(asked('/quarter-update')).toEqual([])
+    })
   })
 })

@@ -1,10 +1,12 @@
-import { Activity, useEffect, useMemo, useRef } from 'react'
+import { Activity, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 
 import { useCompany } from '../../api/companies.ts'
 import { ApiError } from '../../api/client.ts'
 import { useLayout } from '../../api/panels.ts'
 import { PageHeading } from '../../app/PageHeading.tsx'
+import { QuarterUpdateChecklist } from '../../features/quarter-update/QuarterUpdateChecklist.tsx'
+import { QuarterUpdateOffer } from '../../features/quarter-update/QuarterUpdateOffer.tsx'
 import { judgmentLookup } from '../../features/research/judgmentLookup.ts'
 import { useTitledResearch } from '../../features/research/useTitledResearch.ts'
 import { ResearchAnnouncer } from '../../features/research/ResearchAnnouncer.tsx'
@@ -52,6 +54,8 @@ function Company({ ticker }: { ticker: string }) {
   const shown = tabs.find((tab) => tab.key === open)
   const found = useFoundFigure(layout.data?.panels, periodType, choose)
   const { views, follow } = useRunViews(ticker)
+  const [updating, setUpdating] = useState(false)
+  const updateButton = useRef<HTMLButtonElement>(null)
 
   if (!company.data && company.error instanceof ApiError && company.error.status === 404) {
     return (
@@ -75,7 +79,19 @@ function Company({ ticker }: { ticker: string }) {
           <>
             {company.data && <span className="text-size-note text-muted">{ticker}</span>}
             {company.data && <Gaps company={company.data} onStarted={follow} />}
-            {company.data && <RefreshAction ticker={ticker} jobs={company.data.jobs} />}
+            {company.data && (
+              <div className="flex flex-wrap items-center gap-x-12 gap-y-8">
+                <RefreshAction ticker={ticker} jobs={company.data.jobs} />
+                {company.data.loaded_at && (
+                  <QuarterUpdateOffer
+                    ref={updateButton}
+                    ticker={ticker}
+                    open={updating}
+                    onToggle={() => setUpdating(!updating)}
+                  />
+                )}
+              </div>
+            )}
           </>
         }
         action={
@@ -98,6 +114,19 @@ function Company({ ticker }: { ticker: string }) {
         <StatusBanner company={company.data} />
       ) : (
         company.error && <Failure what="The status" error={company.error} retry={company.refetch} />
+      )}
+      {updating && (
+        <QuarterUpdateChecklist
+          ticker={ticker}
+          onStarted={(run) => {
+            setUpdating(false)
+            follow(run)
+          }}
+          onClose={() => {
+            setUpdating(false)
+            updateButton.current?.focus()
+          }}
+        />
       )}
       {views}
       <ResearchAnnouncer items={research.items} />

@@ -15,6 +15,20 @@ export const NO_RESEARCH: components['schemas']['ResearchList'] = {
   more: 0,
 }
 
+export const NO_UPDATE: components['schemas']['QuarterUpdatePreview'] = {
+  company: 'NKE',
+  offered: false,
+  reason: 'NKE has no research yet; start a research run first',
+  quarter: 'FY2027Q1',
+  period_end: '2026-08-31',
+  sections: [],
+  judgments: [],
+  kpis_waiting: [],
+  annual_report_items: 0,
+  annual_report_note: null,
+  budget_usd: 5,
+}
+
 export const run = (id: number, status: components['schemas']['Run']['status']): components['schemas']['Run'] => ({
   id,
   kind: 'single_agent',
