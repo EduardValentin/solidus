@@ -193,6 +193,16 @@ def test_a_refused_company_is_recorded_as_failed_and_the_next_starts(stack, run,
     assert companies["COST"]["status"] == "completed"
 
 
+@pytest.mark.parametrize("request_", ["GET /api/runs/1", "GET /api/companies/NKE/research"])
+def test_a_refusal_after_the_run_started_keeps_its_id(stack, run, tmp_path, request_):
+    stack.answers[request_] = [(404, {"error": "gone"})]
+
+    assert run("--company", "NKE") == 0
+
+    company = result(tmp_path)["companies"]["NKE"]
+    assert (company["run_id"], company["status"], company["error"]) == (1, "failed", "gone")
+
+
 def test_a_load_that_does_not_end_is_recorded_as_failed(stack, run, tmp_path):
     stack.companies["NKE"] = None
     stack.answers["GET /api/jobs/9"] = [(200, {"id": 9, "status": "running", "progress": None, "error": None})] * 1000

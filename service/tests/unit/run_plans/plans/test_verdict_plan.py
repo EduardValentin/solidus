@@ -45,8 +45,11 @@ class Reviewed(FakeAgentRunner):
 
 
 class World:
-    def __init__(self, inputs=SETTLED_PROJECTION, researched=True, saved=True) -> None:
-        self.plan = VerdictPlan(lambda company: researched, lambda company: inputs, lambda company: saved)
+    def __init__(self, inputs=SETTLED_PROJECTION, researched=True,
+                 saved_at=lambda company: datetime.now(UTC)) -> None:
+        self.noted: list[tuple[str, tuple[str, ...]]] = []
+        self.plan = VerdictPlan(lambda company: researched, lambda company: inputs, saved_at,
+                                lambda company, points: self.noted.append((company, points)))
         self.runs, self.storage, self.jobs = InMemoryRunStore(), InMemoryStorage(), InMemoryJobQueue()
         with closing(self.storage.open()) as store:
             store.register_company(Company(ALFA, "0000000002", ALFA, "1231"))
@@ -108,15 +111,28 @@ def test_a_fix_follows_findings_at_most_twice():
 
 
 def test_a_finding_left_is_reported_and_the_verdict_is_kept():
-    runner = Reviewed(prose_reviewer=[["too long"]] * 3, fact_checker=[["wrong figure"]] * 3)
+    runner = Reviewed(prose_reviewer=[["too long"]] * 2, fact_checker=[["wrong figure"]] * 3)
+    world = World()
 
-    run = World().work(runner)
+    run = world.work(runner)
 
     assert run["status"] == "completed"
-    assert run["result"] == ("verdict saved\nFindings left:\nprose-reviewer: too long\nfact-checker: wrong figure")
+    assert run["result"] == "verdict saved\nFindings left:\nfact-checker: wrong figure\nOpen prose points: 1."
+    assert world.noted == [(ALFA, ("too long",))]
+    assert [task.agent for task in runner.tasks if task.step.startswith("review.verdict.2.")] == ["fact-checker"]
 
 
-def test_a_run_that_saved_no_verdict_fails():
-    run = World(saved=False).work(Reviewed())
+def test_prose_points_alone_are_no_finding_left_on_a_verdict():
+    world = World()
+
+    run = world.work(Reviewed(prose_reviewer=[["too long"]] * 2))
+
+    assert run["result"] == "verdict saved\nOpen prose points: 1."
+    assert world.noted == [(ALFA, ("too long",))]
+
+
+@pytest.mark.parametrize("saved_at", [None, datetime(2026, 12, 1, tzinfo=UTC)], ids=["none", "an earlier one"])
+def test_a_run_that_saved_no_verdict_fails(saved_at):
+    run = World(saved_at=lambda company: saved_at).work(Reviewed())
 
     assert (run["status"], run["error"]) == ("failed", "step confirm failed: the verdict was not saved")

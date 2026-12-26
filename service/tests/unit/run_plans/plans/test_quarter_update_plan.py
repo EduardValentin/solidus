@@ -68,6 +68,7 @@ class World:
             read_kpis_by_rule=self._read_by_rule,
             kpis_waiting=lambda company: [(each, QUARTER, None) for each in self.waiting.values()],
             withhold=self._withhold,
+            close=lambda company, keys, findings, points: "",
             panels=lambda company: ((3, "Revenue"),),
         ))
         self.runs, self.storage, self.jobs = InMemoryRunStore(), InMemoryStorage(), InMemoryJobQueue()
@@ -169,6 +170,10 @@ def reported(subject: str, finding: str) -> dict[str, StepResult]:
         done[f"review.{subject}.{number}.prose-reviewer"] = CLEAN
         done[f"review.{subject}.{number}.fact-checker"] = StepResult("", (finding,), None)
     return done
+
+
+def ended(subject: str) -> dict[str, StepResult]:
+    return {f"withhold.{subject}": StepResult("kept", (), None), f"cut.{subject}": CLEAN, f"close.{subject}": CLEAN}
 
 
 def test_nothing_starts_before_the_refresh_is_done():
@@ -302,7 +307,7 @@ def test_call_trends_waits_for_the_new_call_section():
 
     assert keys(world, both) == ["kpis_by_rule", "write.calls.FY2026Q1"]
     assert keys(world, left_with_findings) == ["kpis_by_rule", "withhold.calls.FY2026Q1"]
-    assert keys(world, left_with_findings | {"withhold.calls.FY2026Q1": CLEAN}) == [
+    assert keys(world, left_with_findings | ended("calls.FY2026Q1")) == [
         "kpis_by_rule", "write.call_trends"]
     assert keys(world, both | passed("calls.FY2026Q1")) == ["kpis_by_rule", "write.call_trends"]
     assert keys(world, refreshed("section call_trends")) == ["kpis_by_rule", "write.call_trends"]
@@ -340,7 +345,7 @@ def test_a_saved_section_keeps_its_review_and_the_trends_that_wait_for_it():
     assert runner.steps == [*passed("calls.FY2026Q1"), *passed("call_trends")]
 
 
-def test_a_section_with_findings_after_two_fixes_is_withheld():
+def test_a_finding_left_after_two_fixes_is_cut_from_the_section():
     world = World()
     finding = f"{CALL}: 2: source: the filing says otherwise"
     runner = Analysts(world, findings={"calls.FY2026Q1": [finding]})
@@ -351,9 +356,10 @@ def test_a_section_with_findings_after_two_fixes_is_withheld():
         "fix.calls.FY2026Q1.1", "fix.calls.FY2026Q1.2"]
     assert world.withheld == [("ACME", (CALL,), (f"fact-checker: {finding}",))]
     assert "write.call_trends" in runner.steps
-    assert run["result"].splitlines()[-4:] == [
-        "sections passed: call_trends", f"sections withheld: {CALL}", "judgments renewed: 2",
-        "nothing needs renewal"]
+    assert "cut.calls.FY2026Q1" in runner.steps
+    assert run["result"].splitlines()[-6:] == [
+        f"sections passed: {CALL}, call_trends", "sections withheld: none", "Cut what these findings name:",
+        finding, "judgments renewed: 2", "nothing needs renewal"]
 
 
 def test_the_result_names_what_still_needs_renewal():

@@ -105,8 +105,12 @@ def _read(path: Path, name: str) -> dict:
     except (OSError, ValueError) as error:
         raise refusal from error
     if (not isinstance(content, dict) or content.get("format") != FORMAT
-            or not {"companies", "agent_files"} <= content.keys()):
+            or not all(isinstance(content.get(key), dict) for key in ("companies", "agent_files"))):
         raise refusal
+    try:
+        report(content, content)
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        raise refusal from error
     return content
 
 

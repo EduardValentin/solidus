@@ -230,7 +230,8 @@ class TestRunningAPlan:
 
         run, _ = world.work()
 
-        request = {"topic": "risk", "company": "ACME"}
+        request = {"topic": "risk", "company": "ACME",
+                   "run_created_at": world.runs.get(run_id).created_at}
         assert asked == [(request, {}), (request, {"write": StepResult("Written.", (), AgentResult(
             "Written.", "completed", None, (SMALL,), 0.1, "conversation-1"))})]
         assert [task.input for task in world.runner.tasks] == ["Write about ACME."]

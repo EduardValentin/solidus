@@ -86,6 +86,8 @@ from solidus.research_items.usecases.facade import (
     target_refusals,
     VERDICT_KEY,
     withhold_sections,
+    close_sections,
+    note_open_points,
 )
 from solidus.quarter_updates.ports.facade import QuarterUpdateOperations
 from solidus.quarter_updates.usecases.facade import QuarterPorts, QuarterUpdateService, Selectable, selectable
@@ -345,9 +347,10 @@ def build_run_plans(
         ResearchPlan(research_work(research, companies, panels), close_gaps),
         JudgmentPlan(partial(judgment_target_refusals, research)),
         ProposeProjectionPlan(partial(proposal_problems, projections), partial(is_researched, companies),
-                              partial(has_projection, projections)),
+                              partial(projection_changed_at, projections)),
         VerdictPlan(partial(has_passed_research, research), research.verdict_inputs.inputs,
-                    partial(has_verdict, research)),
+                    partial(verdict_saved_at, research),
+                    partial(note_open_points, research, keys=(VERDICT_KEY,))),
         QuarterUpdatePlan(quarter_work(research, companies, kpis, panels)),
     )
     return {plan.kind: plan for plan in plans}
@@ -357,12 +360,14 @@ def is_researched(companies: CompanyPorts, company: str) -> bool:
     return company_depth(companies, company) in ("researched", "projected")
 
 
-def has_projection(projections: ProjectionStore, company: str) -> bool:
-    return projections.stored(company) is not None
+def projection_changed_at(projections: ProjectionStore, company: str) -> datetime | None:
+    held = projections.stored(company)
+    return None if held is None else held.changed_at
 
 
-def has_verdict(research: ResearchPorts, company: str) -> bool:
-    return any(section.key == VERDICT_KEY for section in research.research.sections(company))
+def verdict_saved_at(research: ResearchPorts, company: str) -> datetime | None:
+    return next((section.saved_at for section in research.research.sections(company) if section.key == VERDICT_KEY),
+                None)
 
 
 def research_work(research: ResearchPorts, companies: CompanyPorts, panels: PanelOperations) -> ResearchWork:
@@ -373,6 +378,7 @@ def research_work(research: ResearchPorts, companies: CompanyPorts, panels: Pane
         latest_quarters=partial(latest_quarters, research),
         panels=partial(shown_panels, panels),
         withhold=partial(withhold_named, research),
+        close=partial(close_named, research),
     )
 
 
@@ -385,6 +391,7 @@ def quarter_work(
         read_kpis_by_rule=partial(read_kpis_text, kpis),
         kpis_waiting=partial(waiting_kpis, kpis),
         withhold=partial(withhold_named, research),
+        close=partial(close_named, research),
         panels=partial(shown_panels, panels),
     )
 
@@ -400,6 +407,11 @@ def latest_quarters(research: ResearchPorts, company: str) -> Sequence[str]:
 
 def withhold_named(research: ResearchPorts, company: str, keys: Sequence[str], findings: Sequence[str]) -> str:
     return ", ".join(withhold_sections(research, company, keys, findings))
+
+
+def close_named(research: ResearchPorts, company: str, keys: Sequence[str], findings: Sequence[str],
+                points: Sequence[str]) -> str:
+    return ", ".join(close_sections(research, company, keys, findings, points))
 
 
 def judgment_target_refusals(research: ResearchPorts, company: str, target: str) -> list[str]:

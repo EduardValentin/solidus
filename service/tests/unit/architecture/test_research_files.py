@@ -11,6 +11,7 @@ from fakes.tool_scopes import AN_AGENTS_OWN, OWNERS_OWN, WRITES
 from solidus.collection.usecases.service import ContextOperations
 from solidus.agent_runtimes.definition_files.facade import DefinitionFiles
 from solidus.interfaces.wire.facade import tool_names
+from solidus.run_plans.plans import facade as run_plans
 from solidus.runs.ports.facade import AgentDefinition
 from solidus.research_items.usecases.facade import (
     EXCLUDED_PHRASES,
@@ -161,6 +162,13 @@ def test_the_assistant_settles_a_projection_and_builds_none():
     assert "save_projection_tree" not in definition.tools
     assert {"shared/settling.md", "shared/lens.md"} <= set(
         INCLUDE_TARGET.findall((SERVICE_AGENTS / "company-assistant.md").read_text()))
+
+
+def test_the_assistant_names_every_kind_of_run_it_may_start():
+    kinds = [plan.kind for name in run_plans.__all__
+             if (plan := getattr(run_plans, name)) is not run_plans.SingleAgentPlan and hasattr(plan, "kind")]
+    text = (SERVICE_AGENTS / "company-assistant.md").read_text()
+    assert kinds and [kind for kind in kinds if f"`{kind}`" not in text] == []
 
 
 def test_a_reviewer_writes_nothing_but_its_findings():

@@ -26,7 +26,7 @@ from solidus.research_items.usecases.service import ResearchService
 from solidus.research_items.usecases.signs import has_passed_research, ResearchSignSource
 from solidus.research_items.usecases.targets import target_refusals
 from solidus.research_items.usecases.verdict_questions import VERDICT_QUESTIONS
-from solidus.research_items.usecases.withholding import withhold_sections
+from solidus.research_items.usecases.withholding import close_sections, note_open_points, withhold_sections
 
 __all__ = [
     "ASKED_JUDGMENT_RENEWED_BY",
@@ -59,5 +59,7 @@ __all__ = [
     "target_refusals",
     "VERDICT_KEY",
     "VERDICT_QUESTIONS",
+    "close_sections",
+    "note_open_points",
     "withhold_sections",
 ]
