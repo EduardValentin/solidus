@@ -1,4 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMemo } from 'react'
+
+import { calendarDay } from '../ui/format.ts'
 
 import { ApiError, request } from './client.ts'
 import type { components } from './schema'
@@ -15,13 +18,57 @@ const MOST_ITEMS = 100
 const researchKey = (ticker: string) => ['research', ticker]
 const researchPath = (ticker: string) => `/companies/${encodeURIComponent(ticker)}`
 
-/** A company's research with every item's text, in the catalogue's order. */
-export function useResearch(ticker: string) {
+const A_DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/** The fiscal quarter that ends on each day, as the company names it, read from its quarterly revenue. */
+function useQuarterNames(ticker: string, enabled: boolean) {
   return useQuery({
+    queryKey: [...researchKey(ticker), 'quarter-names'],
+    queryFn: () =>
+      request<{ points: { fiscal_year: number; fiscal_quarter: number; period_end: string | null }[] }>(
+        'POST',
+        '/figures/resolve',
+        { company: ticker, source: 'line_item', name: 'revenue', period_type: 'Q' },
+      ),
+    select: ({ points }) =>
+      new Map(points.map((point) => [point.period_end, `FY${point.fiscal_year} Q${point.fiscal_quarter}`])),
+    enabled,
+  })
+}
+
+/** A company's research with every item's text, in the catalogue's order, each period in words. */
+export function useResearch(ticker: string) {
+  const research = useQuery({
     queryKey: researchKey(ticker),
     queryFn: () =>
       request<Schemas['ResearchList']>('GET', `${researchPath(ticker)}/research?include_text=true&limit=${MOST_ITEMS}`),
     select: ({ latest, items }): Research => ({ latest, items }),
+  })
+  const dated = research.data?.items.some((item) => A_DATE.test(item.rests_on ?? '')) ?? false
+  const { data: names } = useQuarterNames(ticker, dated)
+  const data = useMemo(() => research.data && inQuarters(research.data, names), [research.data, names])
+  return { ...research, data }
+}
+
+function inQuarters(research: Research, names: Map<string | null, string> | undefined): Research {
+  const items = research.items.map((item) => {
+    const restsOn = item.rests_on
+    if (!restsOn || !A_DATE.test(restsOn)) return item
+    return { ...item, rests_on: names?.get(restsOn) ?? `quarter ended ${calendarDay(restsOn)}` }
+  })
+  return { ...research, items }
+}
+
+type ListedFigure = { address: { source: string; name: string; period_type: string }; label: string }
+
+/** The label of each of a company's figures, by its address written `source:name:period_type`. */
+export function useFigureLabels(ticker: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...researchKey(ticker), 'figure-labels'],
+    queryFn: () => request<ListedFigure[]>('GET', `${researchPath(ticker)}/figures`),
+    select: (figures) =>
+      new Map(figures.map(({ address, label }) => [`${address.source}:${address.name}:${address.period_type}`, label])),
+    enabled,
   })
 }
 

@@ -19,6 +19,43 @@ describe('research', () => {
     expect(fetched.mock.calls[0]![0]).toBe('/api/companies/NKE/research?include_text=true&limit=100')
   })
 
+  it('names the period of an item that rests on a date by its fiscal quarter', async () => {
+    const items = [
+      section('call_trends', { rests_on: '2026-08-31' }),
+      judgment('statement:cash_spent', { rests_on: '2026-02-28' }),
+      section('business', { rests_on: 'FY2026' }),
+    ]
+    const points = [
+      { fiscal_year: 2027, fiscal_quarter: 1, period_end: '2026-08-31', value: 1, status: 'resolved', text: '' },
+    ]
+    const fetched = serve((_method, url) => (url === '/api/figures/resolve' ? { points } : { latest, items, more: 0 }))
+
+    const { result } = renderHookWithClient(() => useResearch('NKE'))
+
+    await waitFor(() =>
+      expect(result.current.data?.items.map((item) => item.rests_on)).toEqual([
+        'FY2027 Q1',
+        'quarter ended 28 Feb 2026',
+        'FY2026',
+      ]),
+    )
+    expect(fetched).toHaveBeenCalledWith(
+      '/api/figures/resolve',
+      expect.objectContaining({
+        body: JSON.stringify({ company: 'NKE', source: 'line_item', name: 'revenue', period_type: 'Q' }),
+      }),
+    )
+  })
+
+  it('asks for no quarters when no item rests on a date', async () => {
+    const fetched = serve(() => ({ latest, items: [section('business')], more: 0 }))
+
+    const { result } = renderHookWithClient(() => useResearch('NKE'))
+
+    await waitFor(() => expect(result.current.data).toBeDefined())
+    expect(fetched).toHaveBeenCalledTimes(1)
+  })
+
   it('confirms a judgment and returns it', async () => {
     const confirmed = { item: 'judgment:panel:7', confirmed_at: '2026-12-26T12:00:00Z' }
     const fetched = serve(() => confirmed)

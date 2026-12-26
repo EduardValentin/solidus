@@ -63,6 +63,24 @@ describe('JudgmentDetail', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('it has findings')
   })
 
+  it('names each source in words, a figure as the page labels it', async () => {
+    const sources = [
+      { kind: 'figure' as const, ref: 'metric:fcf:FY', note: 'FY2024 and FY2026' },
+      { kind: 'document' as const, ref: 'NKE/press-release-2026-12-17.md', note: '' },
+    ]
+    serve((_method, url) => {
+      if (url.endsWith('/figures')) {
+        return [{ address: { company: 'NKE', source: 'metric', name: 'fcf', period_type: 'FY' }, label: 'Free cash flow', unit: 'USD' }]
+      }
+      if (url.includes('/research')) return { items: [judgment(undefined, { sources })] }
+      return { runs: [], more: 0 }
+    })
+    renderWithClient(<Read />)
+
+    expect(await screen.findByText('Figure: Free cash flow, FY2024 and FY2026')).toBeVisible()
+    expect(screen.getByText('Document: Press release, 17 Dec 2026')).toBeVisible()
+  })
+
   it('offers the explain control for the level', async () => {
     open(false)
 

@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 
-import { useConfirmJudgment, type JudgmentItem } from '../../api/research.ts'
+import { useConfirmJudgment, useFigureLabels, type JudgmentItem } from '../../api/research.ts'
 import type { Run } from '../../api/runs.ts'
 import { Button } from '../../ui/Button.tsx'
 import { ExplainControl } from '../explanations/ExplainControl.tsx'
@@ -9,8 +9,11 @@ import { targetOf } from './anchors.ts'
 import { JudgeAction } from './JudgeAction.tsx'
 import { LEVEL_WORDS, LevelBadge } from './LevelBadge.tsx'
 import { RenewalMark } from './RenewalMark.tsx'
+import { sourceName } from './sourceName.ts'
 
 const SOURCE_KINDS = { figure: 'Figure', document: 'Document', table: 'Table' }
+
+const NO_LABELS: ReadonlyMap<string, string> = new Map()
 
 type Props = { ticker: string; judgment: JudgmentItem; onStarted?: (run: Run) => void }
 
@@ -20,6 +23,8 @@ export function JudgmentDetail({ ticker, judgment, onStarted }: Props) {
   const target = targetOf(judgment.item)
   const reason = useRef<HTMLDivElement>(null)
   const confirmation = useConfirmJudgment()
+  const cited = sources.some((source) => source.kind === 'figure')
+  const { data: labels = NO_LABELS } = useFigureLabels(ticker, cited)
 
   // The button is gone once the judgment holds again, so the reason takes the focus.
   const confirm = () =>
@@ -38,10 +43,9 @@ export function JudgmentDetail({ ticker, judgment, onStarted }: Props) {
         <p className="leading-reading whitespace-pre-line">{text}</p>
         {sources.length > 0 && (
           <ul aria-label="Sources" className="my-12 grid list-none gap-4 p-0 text-size-note text-muted">
-            {sources.map(({ kind, ref, note }, place) => (
+            {sources.map((source, place) => (
               <li key={place}>
-                {SOURCE_KINDS[kind]}: {ref}
-                {note && `, ${note}`}
+                {`${SOURCE_KINDS[source.kind]}: ${sourceName(source, labels)}${source.note && `, ${source.note}`}`}
               </li>
             ))}
           </ul>
