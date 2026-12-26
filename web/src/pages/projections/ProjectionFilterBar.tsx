@@ -6,11 +6,10 @@ import { CASES } from '../../features/projection/cases.ts'
 import { Button, IconButton } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { Field, Select } from '../../ui/Field.tsx'
-import type { TrackingStatusName } from '../../ui/StatusMarker.tsx'
 import { statuses } from '../../ui/Status.tsx'
 import { useMediaQuery } from '../../ui/useMediaQuery.ts'
 
-export const TRACKING: TrackingStatusName[] = ['ahead', 'on_track', 'behind', 'no_data']
+export const TRACKING = ['ahead', 'on_track', 'behind', 'no_data'] as const
 
 export type Filter = { text: string; shown: CaseName; status: string; least: string }
 

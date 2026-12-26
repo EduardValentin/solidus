@@ -12,7 +12,14 @@ export function Disclosure({ title, meta, children, ...rest }: Props) {
     </>
   )
   const row = 'flex min-h-11 items-center gap-2 py-2 text-control'
-  if (children == null || children === false) return <div className={row}>{label}</div>
+  if (children == null || children === false) {
+    return (
+      <div className={row}>
+        {label}
+        <span aria-hidden className="w-4.5 shrink-0" />
+      </div>
+    )
+  }
   return (
     // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions -- Escape also works from the expanded content
     <details
