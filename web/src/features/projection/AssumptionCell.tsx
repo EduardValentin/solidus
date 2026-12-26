@@ -1,10 +1,10 @@
-import { useCallback, useId, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent } from 'react'
+import { useCallback, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
 
 import { isRefusal, useSetProjectionValue, type CaseName } from '../../api/projections.ts'
 import { Button } from '../../ui/Button.tsx'
-import { Dialog } from '../../ui/Dialog.tsx'
 import { Field } from '../../ui/Field.tsx'
-import { formatFigure, storedUnitWords } from '../../ui/format.ts'
+import { FormDialog } from '../../ui/FormDialog.tsx'
+import { formatFigure, sentence, storedUnitWords } from '../../ui/format.ts'
 import { useIsPhone } from '../../ui/useIsPhone.ts'
 import { Text } from '../../ui/Text.tsx'
 
@@ -40,7 +40,6 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
   const field = useRef<HTMLInputElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const returnFocus = useRef(false)
-  const id = useId()
   const name = `${label}, FY${fiscalYear}`
 
   const focusButton = useCallback((button: HTMLButtonElement | null) => {
@@ -87,8 +86,7 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
     setDraft(null)
   }
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
+  const commit = () => {
     if (save.isPending) return
     const entry = draft!.trim()
     const entered = Number(entry)
@@ -109,58 +107,67 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
   }
 
   const problem = unreadable ? NOT_A_NUMBER : (save.error && failureWords(save.error)) || undefined
-  const form = `${id}-form`
 
-  const editor = (
-    <div ref={cell} className="grid justify-items-end gap-1 text-left whitespace-normal">
-      <form id={form} onSubmit={submit} className={phone ? 'w-full' : 'w-32'}>
-        <Field
-          ref={focusField}
-          label={name}
-          hideLabel={!phone}
-          unit={storedUnitWords(unit)}
-          error={problem}
-          inputMode="decimal"
-          value={draft ?? ''}
-          readOnly={save.isPending}
-          onChange={(event) => {
-            setDraft(event.target.value)
-            clear()
-          }}
-          onFocus={uncover}
-          onKeyDown={cancel}
-        />
-      </form>
-      <span role="status">
-        <Text kind="note">{save.isPending ? 'saving' : ''}</Text>
-      </span>
-      {save.error && <Text kind="note">Stored: {value}</Text>}
-    </div>
-  )
-  if (!phone) return editor
+  const editor = () => {
+    const input = (
+      <Field
+        ref={focusField}
+        label={name}
+        hideLabel={!phone}
+        unit={storedUnitWords(unit)}
+        error={problem}
+        inputMode="decimal"
+        value={draft ?? ''}
+        readOnly={save.isPending}
+        onChange={(event) => {
+          setDraft(event.target.value)
+          clear()
+        }}
+        onFocus={uncover}
+        onKeyDown={cancel}
+      />
+    )
+    return (
+      <div ref={cell} className="grid justify-items-end gap-1 text-left whitespace-normal">
+        {/* On a phone the sheet is the form. */}
+        {phone ? (
+          <div className="w-full">{input}</div>
+        ) : (
+          <form
+            className="w-32"
+            onSubmit={(event) => {
+              event.preventDefault()
+              commit()
+            }}
+          >
+            {input}
+          </form>
+        )}
+        <span role="status">
+          <Text kind="note">{save.isPending ? 'saving' : ''}</Text>
+        </span>
+        {save.error && <Text kind="note">Stored: {value}</Text>}
+      </div>
+    )
+  }
+  if (!phone) return editor()
 
   return (
     <>
       {button}
-      <Dialog
+      <FormDialog
         open={draft !== null}
-        title={`${shown[0].toUpperCase()}${shown.slice(1)} case, FY${fiscalYear}`}
+        title={`${sentence(shown)} case, FY${fiscalYear}`}
+        action="Save"
+        pending={save.isPending}
+        error={null}
+        onSubmit={commit}
         onClose={() => !save.isPending && close()}
         initialFocus={field}
         finalFocus={trigger}
-        footer={
-          <>
-            <Button variant="plain" onClick={close} unavailable={save.isPending}>
-              Cancel
-            </Button>
-            <Button type="submit" form={form} variant="primary" pending={save.isPending}>
-              Save
-            </Button>
-          </>
-        }
       >
-        {draft !== null && editor}
-      </Dialog>
+        {draft !== null && editor()}
+      </FormDialog>
     </>
   )
 }

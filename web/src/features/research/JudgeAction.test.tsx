@@ -43,6 +43,7 @@ describe('JudgeAction', () => {
     const button = screen.getByRole('button', { name: 'Judge this' })
 
     await vi.waitFor(() => expect(button).toHaveAccessibleDescription('A run is working for this company'))
+    expect(screen.getByText('A run is working for this company')).toBeVisible()
     await userEvent.click(button)
 
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -55,7 +56,7 @@ describe('JudgeAction', () => {
 
     await vi.waitFor(() => expect(button).toHaveAccessibleDescription('A run is working for this company'))
 
-    expect(screen.getByText('A run is working for this company')).toHaveClass('sr-only')
+    expect(screen.getByText('A run is working for this company')).not.toBeVisible()
   })
 
   it("shows the service's reasons when the start is refused", async () => {
