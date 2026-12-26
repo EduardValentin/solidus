@@ -1,6 +1,6 @@
 import type { JSX, ReactNode } from 'react'
 
-import type { PanelData } from '../api/panels.ts'
+import type { Level, Panel, PanelData } from '../api/panels.ts'
 import { AssumptionActual } from './assumption-actual/AssumptionActual.tsx'
 import { Bar } from './bar/Bar.tsx'
 import { BarLine } from './bar-line/BarLine.tsx'
@@ -13,9 +13,6 @@ export type PanelProps = {
   data: PanelData
   level: 'trend' | 'all_data'
   stacked: boolean
-  /** Asks a chart to draw its larger view too. */
-  larger?: { onClose: () => void }
-  inspection?: 'menu' | { onClose: () => void }
   /** What stands beside a row's label, by `rowKey` of its figure; a panel with no rows of its own ignores it. */
   rowMarkers?: Record<string, ReactNode>
   /** What a row offers under its explanation, by `rowKey` of its figure. */
@@ -23,22 +20,49 @@ export type PanelProps = {
 }
 export type PanelComponent = (props: PanelProps) => JSX.Element
 
-const CHARTS: Record<string, PanelComponent> = {
-  line: Line,
-  bar: Bar,
-  bar_line: BarLine,
-  assumption_actual: AssumptionActual,
-  figure: Figure,
+type WorkingPanel = Extract<Panel, { broken: null }>
+
+/** What the frame needs to know of a panel type, before and after its data arrives. */
+type PanelKind = {
+  component: PanelComponent
+  /** Whether it draws a plot, which takes a chart's place in the grid and can be seen larger. */
+  plot: boolean
+  /** The rows and caption to hold room for while its data loads. */
+  skeleton: (panel: WorkingPanel, level: Level) => { rows: number; caption: boolean }
+  /** Whether an answer holds nothing it would draw. */
+  isEmpty: (data: PanelData) => boolean
 }
 
-const COMPONENTS: Record<string, PanelComponent> = {
-  ...CHARTS,
-  table: Table,
-  built_table: BuiltTable,
+const hasBreakdown = (panel: WorkingPanel) => panel.series.some(({ figure }) => figure?.source === 'breakdown')
+
+const tableRows = (panel: WorkingPanel) => (panel.table ? 7 : hasBreakdown(panel) ? 5 : panel.series.length)
+
+const listed = (panel: WorkingPanel) => ({ rows: tableRows(panel), caption: panel.table === 'quarter_results' })
+
+/** A chart lists its values only at All data, or beside a breakdown's members. */
+const charted = (panel: WorkingPanel, level: Level) =>
+  level === 'all_data' || hasBreakdown(panel) ? listed(panel) : { ...listed(panel), rows: 0 }
+
+const hasNothing = ({ periods, table, members, headline }: PanelData) =>
+  periods.length === 0 && !table?.rows.length && !members?.length && !headline
+
+const KINDS: Record<string, PanelKind> = {
+  line: { component: Line, plot: true, skeleton: charted, isEmpty: hasNothing },
+  bar: { component: Bar, plot: true, skeleton: charted, isEmpty: hasNothing },
+  bar_line: { component: BarLine, plot: true, skeleton: charted, isEmpty: hasNothing },
+  assumption_actual: { component: AssumptionActual, plot: true, skeleton: charted, isEmpty: hasNothing },
+  figure: { component: Figure, plot: true, skeleton: charted, isEmpty: hasNothing },
+  table: { component: Table, plot: false, skeleton: listed, isEmpty: hasNothing },
+  built_table: { component: BuiltTable, plot: false, skeleton: listed, isEmpty: hasNothing },
 }
 
-export function componentFor(type: string): PanelComponent | undefined {
-  return Object.hasOwn(COMPONENTS, type) ? COMPONENTS[type] : undefined
-}
+/** A type this app does not know loads as a table and says so once its data arrives. */
+const UNKNOWN: Omit<PanelKind, 'component'> = { plot: false, skeleton: listed, isEmpty: hasNothing }
 
-export const hasPlot = (type: string) => Object.hasOwn(CHARTS, type)
+const known = (type: string) => (Object.hasOwn(KINDS, type) ? KINDS[type] : undefined)
+
+export const kindOf = (type: string): Omit<PanelKind, 'component'> => known(type) ?? UNKNOWN
+
+export const componentFor = (type: string): PanelComponent | undefined => known(type)?.component
+
+export const hasPlot = (type: string) => kindOf(type).plot

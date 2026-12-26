@@ -181,6 +181,37 @@ describe('PanelFrame', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('The level was not saved: try again')
   })
 
+  it.each(['{Enter}', ' '])('moves through the levels with the arrows and takes one with %j', async (key) => {
+    const { props } = draw({ level: 'trend' })
+    await userEvent.click(screen.getByRole('button', { name: 'Revenue actions' }))
+    act(() => screen.getByRole('radio', { name: 'Trend' }).focus())
+
+    await userEvent.keyboard('{ArrowRight}')
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}')
+
+    expect(screen.getByRole('radio', { name: 'Glance' })).toBeChecked()
+    expect(props.onLevel).not.toHaveBeenCalled()
+
+    await userEvent.keyboard(key)
+
+    expect(props.onLevel).toHaveBeenCalledExactlyOnceWith('glance')
+    await vi.waitFor(() => expect(screen.queryByRole('radio')).toBeNull())
+  })
+
+  it('takes a level with one click, and closes on the current one without saving', async () => {
+    const { props } = draw({ level: 'trend' })
+    const open = () => userEvent.click(screen.getByRole('button', { name: 'Revenue actions' }))
+
+    await open()
+    await userEvent.click(screen.getByRole('radio', { name: 'Trend' }))
+    await vi.waitFor(() => expect(screen.queryByRole('radio')).toBeNull())
+    expect(props.onLevel).not.toHaveBeenCalled()
+
+    await open()
+    await userEvent.click(screen.getByRole('radio', { name: 'All data' }))
+    expect(props.onLevel).toHaveBeenCalledExactlyOnceWith('all_data')
+  })
+
   it('leaves the chosen level alone when its chart is dragged', () => {
     const { container, props } = draw({ level: 'trend' })
     const from = { pointerId: 1, isPrimary: true, button: 0, clientX: 100, clientY: 100 }

@@ -10,18 +10,17 @@ import { Dialog } from '../../ui/Dialog.tsx'
 import { Menu, type MenuItem } from '../../ui/Menu.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Panel } from '../../ui/Panel.tsx'
-import { SegmentedControl } from '../../ui/SegmentedControl.tsx'
 import { useIsPhone } from '../../ui/useIsPhone.ts'
+import { ChartDialogs } from '../chart/chartDialogs.ts'
 import { rangeWords } from '../chart/chartRange.ts'
+import { DetailChoice } from './DetailChoice.tsx'
 import { AllGaps, NotesList, notesFor } from './PanelNotes.tsx'
 import { Glance, GlanceSkeleton } from './Glance.tsx'
 import { Headline } from './Headline.tsx'
-import { LEVELS, periodsAt } from './levels.ts'
+import { periodsAt } from './levels.ts'
 import { drawsPlot, NotAvailable, PanelBody, type BodyProps } from './PanelBody.tsx'
 
-const options = LEVELS.map(({ name, level }) => ({ label: name, value: level }))
-
-type Props = Omit<BodyProps, 'larger' | 'inspection'> & {
+type Props = BodyProps & {
   ticker: string
   onLevel: (level: Level) => void
   saveError?: string | null
@@ -49,14 +48,12 @@ export function PanelFrame(props: Props) {
   const id = 'panel-' + panel.id
   const title = panel.title
   const detail = (dismiss: () => void) => (
-    <SegmentedControl
+    <DetailChoice
       label={title + ' detail'}
-      options={options}
-      value={level}
-      equal
-      onChange={(next) => {
+      level={level}
+      onChoose={(next) => {
         dismiss()
-        onLevel(next)
+        if (next !== level) onLevel(next)
       }}
     />
   )
@@ -128,11 +125,14 @@ export function PanelFrame(props: Props) {
           }
         >
           {error}
-          <PanelBody
-            {...body}
-            larger={dialog === 'larger' ? { onClose: close } : undefined}
-            inspection={dialog === 'inspect' ? { onClose: close } : menuInspect ? 'menu' : undefined}
-          />
+          <ChartDialogs
+            value={{
+              larger: dialog === 'larger' ? { onClose: close } : undefined,
+              inspection: dialog === 'inspect' ? { onClose: close } : menuInspect ? 'menu' : undefined,
+            }}
+          >
+            <PanelBody {...body} />
+          </ChartDialogs>
         </Panel>
       )}
       {dialog === 'detail' && (

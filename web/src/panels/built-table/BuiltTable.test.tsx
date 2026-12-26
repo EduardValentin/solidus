@@ -124,7 +124,7 @@ describe('BuiltTable', () => {
   })
 
   it('writes a negative cell with the minus sign', () => {
-    const loss = table(['', 'FY2026'], [['Free cash flow', '-64']], { preview_rows: [0] })
+    const loss = table(['', 'FY2026'], [['Free cash flow', -64]], { preview_rows: [0] })
     render(<BuiltTable data={{ ...data, table: loss }} level="trend" stacked={false} />)
 
     expect(screen.getByRole('row', { name: 'Free cash flow −64' })).toBeInTheDocument()

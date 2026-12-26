@@ -209,6 +209,7 @@ test('focus follows a panel into the headline strip and back to its chart', asyn
   const actions = page.getByRole('button', { name: 'Revenue actions' })
   await actions.click()
   await page.getByRole('radio', { name: 'Trend' }).press('ArrowLeft')
+  await page.keyboard.press('Enter')
   const stat = page.getByRole('button', { name: /^Revenue [$]/ })
   await expect(stat).toBeFocused()
   await page.keyboard.press('Enter')
@@ -218,6 +219,7 @@ test('focus follows a panel into the headline strip and back to its chart', asyn
   saved()
   await response
   await detail.press('ArrowRight')
+  await page.keyboard.press('Enter')
   await expect(actions).toBeFocused()
   await expect(page.getByRole('button', { name: 'Inspect' })).toBeVisible()
 })
@@ -248,6 +250,7 @@ test("open NKE from the home list, change a panel's level, switch to quarterly, 
   await page.keyboard.press('Enter')
   await expect(page.getByRole('radio', { name: 'Trend' })).toBeFocused()
   await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
   await expect(page.getByRole('table', { name: 'Revenue, exact values' })).toBeVisible()
   await expect.poll(() => asked).toContain('PUT /api/companies/NKE/layout')
   await expect(actions).toBeFocused()

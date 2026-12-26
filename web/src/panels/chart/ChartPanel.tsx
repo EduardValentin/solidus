@@ -1,5 +1,5 @@
 import { ScanSearch } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useContext, useState, type ComponentType, type ReactNode } from 'react'
 
 import { Button } from '../../ui/Button.tsx'
 import { ChartFrame } from '../../ui/ChartFrame.tsx'
@@ -7,9 +7,10 @@ import { Dialog } from '../../ui/Dialog.tsx'
 import { SeriesTable } from '../frame/SeriesTable.tsx'
 import { notesFor, PanelNotes, TableNotes } from '../frame/PanelNotes.tsx'
 import type { PanelProps } from '../registry.ts'
+import { ChartDialogs } from './chartDialogs.ts'
 import { Inspect } from './Inspect.tsx'
 import { Legend } from './Legend.tsx'
-import { PlotArea } from './Plot.tsx'
+import { PlotArea, type PlotProps } from './Plot.tsx'
 import { RangeControl } from './RangeControl.tsx'
 import type { Chart } from './useChart.ts'
 
@@ -17,10 +18,13 @@ type Props = PanelProps & {
   chart: Chart
   beside?: ReactNode
   table?: ReactNode
+  /** What draws the marks; bars, lines and diamonds on two axes unless the chart brings its own. */
+  plot?: ComponentType<PlotProps>
 }
 
 export function ChartPanel(props: Props) {
-  const { data, level, larger, rowActions, rowMarkers, chart, beside, table } = props
+  const { data, level, rowActions, rowMarkers, chart, beside, table } = props
+  const { larger } = useContext(ChartDialogs)
   const allData = level === 'all_data'
   return (
     <>
@@ -57,9 +61,10 @@ function ChartView({
   rowActions,
   rowMarkers,
   level,
-  inspection,
+  plot: Plot = PlotArea,
 }: Props & { enlarged?: boolean }) {
   const [inspecting, setInspecting] = useState(false)
+  const { inspection } = useContext(ChartDialogs)
   const notes = notesFor(data, enlarged ? 'trend' : level, chart)
   const fromMenu = !enlarged && typeof inspection === 'object' ? inspection : undefined
   const caption = data.title + ', exact values'
@@ -79,7 +84,7 @@ function ChartView({
         }
       >
         <Inspect title={data.title} chart={chart}>
-          <PlotArea periods={chart.shown.periods} drawn={chart.drawn} stacked={stacked} />
+          <Plot periods={chart.shown.periods} drawn={chart.drawn} stacked={stacked} />
         </Inspect>
       </ChartFrame>
       {(inspecting || fromMenu) && (

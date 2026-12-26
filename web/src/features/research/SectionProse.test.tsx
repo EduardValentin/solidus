@@ -12,7 +12,17 @@ function show(text: string, panels = [panel({ id: 4, title: 'Free cash flow' })]
       : panelData({
           periods: years(8),
           series: [series([1, 2, 3, 4, 5, 6, 7, 8])],
-          headline: { label: 'Free cash flow', value: 8, unit: 'USD', period: 'FY2026', history: [6, 7, 8] } as never,
+          headline: {
+            label: 'Free cash flow',
+            value: 8,
+            unit: 'USD',
+            period: 'FY2026',
+            history: [6, 7, 8],
+            last_known: null,
+            previous_period: null,
+            previous: null,
+            change_pct: null,
+          },
         }),
   )
   return renderWithRouter(<SectionProse ticker="NKE" text={text} />)
@@ -53,6 +63,9 @@ describe('SectionProse', () => {
     expect(container.querySelector('em')).toHaveTextContent('NIKE')
     expect(container.querySelector('li')).toHaveTextContent('One')
     expect(container.querySelector('blockquote')).toHaveTextContent('Quoted')
-    expect(screen.getByText('[annual report 2026, business]')).toHaveClass('text-quiet')
+    // Found only while it is an element of its own inside the sentence, which is what lets it stand back.
+    expect(screen.getByText('[annual report 2026, business]').parentElement).toHaveTextContent(
+      'Who pays NIKE? [annual report 2026, business]',
+    )
   })
 })

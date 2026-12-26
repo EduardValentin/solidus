@@ -4,7 +4,7 @@ import type { Level, Panel, PanelData } from '../../api/panels.ts'
 import { Button } from '../../ui/Button.tsx'
 import { PanelSkeleton } from '../../ui/ChartFrame.tsx'
 import { State } from '../../ui/State.tsx'
-import { componentFor, hasPlot, type PanelProps } from '../registry.ts'
+import { componentFor, hasPlot, kindOf, type PanelProps } from '../registry.ts'
 import { Glance } from './Glance.tsx'
 import { TableNotes } from './PanelNotes.tsx'
 import { UnknownType } from './UnknownType.tsx'
@@ -17,23 +17,14 @@ export type BodyProps = {
   data: PanelData | undefined
   error: Error | null
   onRetry: () => void
-} & Pick<PanelProps, 'larger' | 'inspection' | 'rowMarkers' | 'rowActions'>
+} & Pick<PanelProps, 'rowMarkers' | 'rowActions'>
 
 export function PanelBody({ panel, level, data, error, onRetry, ...drawing }: BodyProps) {
   if (panel.broken !== null) return <NotAvailable reason={panel.broken} />
   if (!data) {
     if (!error) {
-      const plot = hasPlot(panel.type)
-      const breakdown = panel.series.some(({ figure }) => figure?.source === 'breakdown')
-      const table = !plot || level === 'all_data' || breakdown
-      return (
-        <PanelSkeleton
-          plot={plot}
-          series={panel.series.length}
-          rows={table ? (panel.table ? 7 : breakdown ? 5 : panel.series.length) : 0}
-          caption={panel.table === 'quarter_results'}
-        />
-      )
+      const { plot, skeleton } = kindOf(panel.type)
+      return <PanelSkeleton plot={plot} series={panel.series.length} {...skeleton(panel, level)} />
     }
     return (
       <State kind="failure" action={<Button onClick={onRetry}>Try again</Button>}>
@@ -50,7 +41,7 @@ export function PanelBody({ panel, level, data, error, onRetry, ...drawing }: Bo
       </>
     )
   }
-  if (isEmpty(data)) {
+  if (kindOf(panel.type).isEmpty(data)) {
     return (
       <>
         <State kind="empty">Nothing to show</State>
@@ -71,14 +62,10 @@ export function PanelBody({ panel, level, data, error, onRetry, ...drawing }: Bo
 /** Whether the body draws a plot, which can be seen larger. */
 export function drawsPlot(panel: Panel, level: Level, data: PanelData | undefined) {
   if (level === 'glance' || !hasPlot(panel.type) || panel.broken !== null || !data) return false
-  return data.unavailable === null && !isEmpty(data) && !data.series.every(hasNoValue)
+  return data.unavailable === null && !kindOf(panel.type).isEmpty(data) && !data.series.every(hasNoValue)
 }
 
 const hasNoValue = ({ points }: PanelData['series'][number]) => points.every((point) => point.value === null)
-
-function isEmpty({ periods, table, members, headline }: PanelData) {
-  return periods.length === 0 && !table?.rows.length && !members?.length && !headline
-}
 
 export function NotAvailable({ reason }: { reason: string }) {
   return (

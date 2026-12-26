@@ -10,7 +10,7 @@ export function hatched(id: string, drawn: Drawn, latest: boolean): string {
 
 /** Slanted stripes for the second use of a colour, level ones for the third. */
 export function Hatches({ id, drawn }: { id: string; drawn: Drawn[] }) {
-  const repeated = drawn.filter((each) => each.shape === 'bar' && each.mark.repeat > 0)
+  const repeated = drawn.filter((each) => each.mark.repeat > 0)
   return (
     <defs>
       {repeated.flatMap((each) =>

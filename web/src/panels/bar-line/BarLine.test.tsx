@@ -36,7 +36,7 @@ describe('BarLine', () => {
 
     const onBars = [...container.querySelectorAll('rect.fill-surface + [data-mark-label]')]
     expect(onBars).not.toHaveLength(0)
-    expect(onBars.filter((label) => !label.classList.contains('font-semibold'))).toEqual([])
+    expect(onBars.filter((label) => !label.hasAttribute('data-latest'))).toEqual([])
     expect(markLabels(container)).toEqual(expect.arrayContaining(['46.4', '42.9%']))
   })
 

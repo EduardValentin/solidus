@@ -2,8 +2,9 @@ import type { ReactNode } from 'react'
 
 import type { PanelData } from '../../api/panels.ts'
 import { shortFigure, signedPercent, withMinusSign } from '../../ui/format.ts'
-import { Change, Stat, StatPeriod, StatSkeleton } from '../../ui/Stat.tsx'
+import { Stat, StatPeriod, StatSkeleton } from '../../ui/Stat.tsx'
 import { newestFirst } from '../built-table/periodOrder.ts'
+import { DirectedChange, headlineDirection } from './direction.tsx'
 
 const shortLabels: Record<string, string> = {
   'Return on invested capital': 'ROIC',
@@ -72,20 +73,16 @@ function Comparison({ headline, title }: { headline: Headline; title: string }) 
   )
 }
 
-function change({ value, previous, change_pct, unit }: Headline) {
-  if (value === null) return null
-  if (change_pct !== null) {
-    const amount = signedPercent(change_pct)
-    const tone = amount.startsWith('+') ? 'gain' : amount.startsWith('−') ? 'loss' : 'neutral'
-    return <Change tone={tone}>{amount}</Change>
-  }
-  if (previous === null) return null
-  const before = shortFigure(previous, unit ?? '')
-  if (before === shortFigure(value, unit ?? '')) return <Change tone="neutral">No change</Change>
-  const up = value > previous
+function change(headline: Headline) {
+  const { value, previous, change_pct, unit } = headline
+  if (value === null || (change_pct === null && previous === null)) return null
+  const direction = headlineDirection(headline)
+  if (change_pct !== null) return <DirectedChange direction={direction}>{signedPercent(change_pct)}</DirectedChange>
+  const before = shortFigure(previous!, unit ?? '')
+  if (before === shortFigure(value, unit ?? '')) return <DirectedChange direction={direction}>No change</DirectedChange>
   return (
-    <Change tone={up ? 'gain' : 'loss'}>
-      {up ? '↑' : '↓'} from {before}
-    </Change>
+    <DirectedChange direction={direction}>
+      {value > previous! ? '↑' : '↓'} from {before}
+    </DirectedChange>
   )
 }
