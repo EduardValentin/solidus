@@ -1,0 +1,56 @@
+{
+  "id": 12,
+  "status": "completed",
+  "error": null,
+  "usage": [
+    {
+      "model": "claude-sonnet-5-6",
+      "input_tokens": 1000,
+      "output_tokens": 200,
+      "cache_read_tokens": 5000,
+      "cache_write_tokens": 300
+    }
+  ],
+  "estimated_usd": 4.25,
+  "started_at": "2027-01-15T10:00:00+00:00",
+  "finished_at": "2027-01-15T10:42:30+00:00",
+  "steps": [
+    {
+      "key": "write.business",
+      "status": "done",
+      "findings": []
+    },
+    {
+      "key": "review.business.0.prose-reviewer",
+      "status": "done",
+      "findings": [
+        "business: 2: clarity: ROIC is not explained",
+        "business: 0: completeness: no segments"
+      ]
+    },
+    {
+      "key": "review.business.0.fact-checker",
+      "status": "done",
+      "findings": [
+        "business: 3: source: the filing says 3%"
+      ]
+    },
+    {
+      "key": "fix.business.1",
+      "status": "done",
+      "findings": []
+    },
+    {
+      "key": "review.business.1.prose-reviewer",
+      "status": "done",
+      "findings": []
+    },
+    {
+      "key": "review.calls.FY2026Q1.0.fact-checker",
+      "status": "done",
+      "findings": [
+        "calls/FY2026Q1: 4: source: the release says 3%"
+      ]
+    }
+  ]
+}

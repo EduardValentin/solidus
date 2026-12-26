@@ -1,0 +1,133 @@
+{
+  "latest": null,
+  "items": [
+    {
+      "item": "section:verdict",
+      "kind": "section",
+      "state": "has_findings",
+      "level": null,
+      "findings": [
+        {
+          "rule": "word_limit",
+          "line": 1,
+          "text": "a sentence"
+        }
+      ]
+    },
+    {
+      "item": "section:business",
+      "kind": "section",
+      "state": "passed",
+      "level": null,
+      "findings": []
+    },
+    {
+      "item": "section:risks",
+      "kind": "section",
+      "state": "has_findings",
+      "level": null,
+      "findings": [
+        {
+          "rule": "unsupported_figure",
+          "line": 1,
+          "text": "a sentence"
+        },
+        {
+          "rule": "excluded_phrase",
+          "line": 1,
+          "text": "a sentence"
+        }
+      ]
+    },
+    {
+      "item": "section:calls/FY2026Q1",
+      "kind": "section",
+      "state": "passed",
+      "level": null,
+      "findings": []
+    },
+    {
+      "item": "judgment:statement:income_statement",
+      "kind": "judgment",
+      "state": "passed",
+      "level": "fine",
+      "findings": []
+    },
+    {
+      "item": "judgment:statement:balance_sheet",
+      "kind": "judgment",
+      "state": "passed",
+      "level": "fine",
+      "findings": []
+    },
+    {
+      "item": "judgment:statement:cash_flow_statement",
+      "kind": "judgment",
+      "state": "passed",
+      "level": "fine",
+      "findings": []
+    },
+    {
+      "item": "judgment:statement:debt_and_footnotes",
+      "kind": "judgment",
+      "state": "passed",
+      "level": "fine",
+      "findings": []
+    },
+    {
+      "item": "judgment:statement:accounting_choices",
+      "kind": "judgment",
+      "state": "passed",
+      "level": "fine",
+      "findings": []
+    },
+    {
+      "item": "judgment:statement:cash_spent",
+      "kind": "judgment",
+      "state": "passed",
+      "level": "fine",
+      "findings": []
+    },
+    {
+      "item": "judgment:statement:working_capital_and_inventory",
+      "kind": "judgment",
+      "state": "passed",
+      "level": "fine",
+      "findings": []
+    },
+    {
+      "item": "judgment:statement:insider_transactions",
+      "kind": "judgment",
+      "state": "has_findings",
+      "level": "watch",
+      "findings": [
+        {
+          "rule": "unsupported_figure",
+          "line": 1,
+          "text": "a sentence"
+        }
+      ]
+    },
+    {
+      "item": "judgment:statement:guidance_against_results",
+      "kind": "judgment",
+      "state": "missing",
+      "level": null,
+      "findings": []
+    },
+    {
+      "item": "judgment:panel:7",
+      "kind": "judgment",
+      "state": "has_findings",
+      "level": "concern",
+      "findings": [
+        {
+          "rule": "ambiguous_scale",
+          "line": 1,
+          "text": "a sentence"
+        }
+      ]
+    }
+  ],
+  "more": 0
+}
