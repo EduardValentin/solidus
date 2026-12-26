@@ -52,10 +52,30 @@ describe('PanelFrame', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('No FY2026 figure. Last known: $40 in FY2024.')
   })
 
+  it('combines table notes, unavailable series and gaps in a single panel dialog', () => {
+    draw({
+      panel: panel({ type: 'built_table' }),
+      level: 'trend',
+      data: panelData({
+        type: 'built_table',
+        table: table(['', 'FY2026'], [['Revenue', 32]], { notes: ['Includes royalties.'] }),
+        series: [series([], { missing: 'No quarterly figure' })],
+        gap_notes: [{ kind: 'line_item', text: 'No source in FY2026.', fiscal_years: [2026] }],
+      }),
+    })
+    expect(screen.queryByRole('button', { name: 'Notes' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Data gaps' }))
+    const dialog = screen.getByRole('dialog', { name: 'Revenue · Data gaps' })
+    expect(dialog).toHaveTextContent('Includes royalties.')
+    expect(dialog).toHaveTextContent('No quarterly figure')
+    expect(dialog).toHaveTextContent('No source in FY2026.')
+  })
+
   it('shows loading', () => {
     draw({ data: undefined })
 
-    expect(screen.getByRole('heading', { name: 'Revenue' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Revenue' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Revenue actions' })).toBeNull()
     expect(screen.getByRole('status')).toHaveTextContent('Loading')
   })
 
@@ -136,6 +156,7 @@ describe('PanelFrame', () => {
     const empty = table(['', 'FY2026'], [], { notes: ['The latest annual report has no income statement.'] })
     draw({ level: 'trend', data: panelData({ periods: [], series: [], headline: null, table: empty }) })
 
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
     expect(screen.getByText('The latest annual report has no income statement.')).toBeInTheDocument()
   })
 

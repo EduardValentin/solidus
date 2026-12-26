@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
@@ -36,8 +36,9 @@ describe('Table', () => {
     const missing = series([], { key: 'shares', label: 'Diluted shares', unit: null, missing: 'NKE has no figure' })
     render(<Table data={{ ...data, series: [eps, missing] }} level="trend" stacked={false} />)
 
-    expect(screen.getByText('NKE has no figure')).toBeInTheDocument()
     expect(screen.getAllByRole('rowheader')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
+    expect(screen.getByText('NKE has no figure')).toBeInTheDocument()
   })
 
   it('leaves a value not reported out and says so', () => {

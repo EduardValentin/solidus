@@ -2,11 +2,11 @@ import { createElement } from 'react'
 
 import type { Level, Panel, PanelData } from '../../api/panels.ts'
 import { Button } from '../../ui/Button.tsx'
-import { Skeleton, State } from '../../ui/State.tsx'
+import { PanelSkeleton } from '../../ui/ChartFrame.tsx'
+import { State } from '../../ui/State.tsx'
 import { componentFor, hasPlot, type PanelProps } from '../registry.ts'
 import { Glance } from './Glance.tsx'
-import { MissingSeries } from './MissingSeries.tsx'
-import { TableNotes } from './TableNotes.tsx'
+import { TableNotes } from './PanelNotes.tsx'
 import { UnknownType } from './UnknownType.tsx'
 
 const NOT_AVAILABLE = 'Not available for this company'
@@ -17,16 +17,22 @@ export type BodyProps = {
   data: PanelData | undefined
   error: Error | null
   onRetry: () => void
-} & Pick<PanelProps, 'larger' | 'rowMarkers' | 'rowActions'>
+} & Pick<PanelProps, 'larger' | 'inspection' | 'rowMarkers' | 'rowActions'>
 
 export function PanelBody({ panel, level, data, error, onRetry, ...drawing }: BodyProps) {
   if (panel.broken !== null) return <NotAvailable reason={panel.broken} />
   if (!data) {
     if (!error) {
+      const plot = hasPlot(panel.type)
+      const breakdown = panel.series.some(({ figure }) => figure?.source === 'breakdown')
+      const table = !plot || level === 'all_data' || breakdown
       return (
-        <div className="inset-panel py-4">
-          <Skeleton label="Loading" />
-        </div>
+        <PanelSkeleton
+          plot={plot}
+          series={panel.series.length}
+          rows={table ? (panel.table ? 7 : breakdown ? 5 : panel.series.length) : 0}
+          caption={panel.table === 'quarter_results'}
+        />
       )
     }
     return (
@@ -40,7 +46,7 @@ export function PanelBody({ panel, level, data, error, onRetry, ...drawing }: Bo
     return (
       <>
         <NotAvailable reason={data.unavailable} />
-        <MissingSeries series={data.series} />
+        <TableNotes data={data} level={level} />
       </>
     )
   }
@@ -48,7 +54,7 @@ export function PanelBody({ panel, level, data, error, onRetry, ...drawing }: Bo
     return (
       <>
         <State kind="empty">Nothing to show</State>
-        <TableNotes notes={data.table?.notes ?? []} />
+        <TableNotes data={data} level={level} />
       </>
     )
   }
@@ -74,11 +80,10 @@ function isEmpty({ periods, table, members, headline }: PanelData) {
   return periods.length === 0 && !table?.rows.length && !members?.length && !headline
 }
 
-function NotAvailable({ reason }: { reason: string }) {
+export function NotAvailable({ reason }: { reason: string }) {
   return (
-    <State kind="unavailable">
-      <p>{NOT_AVAILABLE}</p>
-      {reason.toLowerCase() !== NOT_AVAILABLE.toLowerCase() && <p>{reason}</p>}
-    </State>
+    <p role="status" className="inset-panel pb-4 text-control text-secondary">
+      {reason.toLowerCase() === NOT_AVAILABLE.toLowerCase() ? NOT_AVAILABLE : reason}
+    </p>
   )
 }

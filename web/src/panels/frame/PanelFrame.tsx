@@ -1,5 +1,5 @@
-import { Ellipsis, Info, Maximize2, PanelsTopLeft, TriangleAlert } from 'lucide-react'
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { Ellipsis, Info, Maximize2, PanelsTopLeft, ScanSearch } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import type { To } from 'react-router'
 
 import type { Level, Panel as Definition, PanelData } from '../../api/panels.ts'
@@ -11,18 +11,17 @@ import { Menu, type MenuItem } from '../../ui/Menu.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Panel } from '../../ui/Panel.tsx'
 import { SegmentedControl } from '../../ui/SegmentedControl.tsx'
+import { useMediaQuery } from '../../ui/useMediaQuery.ts'
 import { rangeWords } from '../chart/chartRange.ts'
-import { chartViewKey, useChartView } from '../chart/chartViews.ts'
-import { gapWords } from './gapNotes.ts'
-import { Glance } from './Glance.tsx'
+import { AllGaps, NotesList, notesFor } from './PanelNotes.tsx'
+import { Glance, GlanceSkeleton } from './Glance.tsx'
 import { Headline } from './Headline.tsx'
 import { LEVELS, periodsAt } from './levels.ts'
-import { drawsPlot, PanelBody, type BodyProps } from './PanelBody.tsx'
+import { drawsPlot, NotAvailable, PanelBody, type BodyProps } from './PanelBody.tsx'
 
-export const OpenGaps = createContext<(() => void) | undefined>(undefined)
 const options = LEVELS.map(({ name, level }) => ({ label: name, value: level }))
 
-type Props = Omit<BodyProps, 'larger'> & {
+type Props = Omit<BodyProps, 'larger' | 'inspection'> & {
   ticker: string
   onLevel: (level: Level) => void
   saveError?: string | null
@@ -36,10 +35,16 @@ type Props = Omit<BodyProps, 'larger'> & {
 export function PanelFrame(props: Props) {
   const { ticker, mark, controls, markers, renewal, onLevel, saveError, arrange, ...body } = props
   const { panel, level, data } = body
-  const [dialog, setDialog] = useState<'larger' | 'explain' | 'detail' | 'gaps'>()
-  const { range } = useChartView(data ? chartViewKey(data) : '')
-  const gap = data && gapWords(data, panel.type, level, range)
-  const allGaps = useContext(OpenGaps)
+  const [dialog, setDialog] = useState<'larger' | 'explain' | 'detail' | 'inspect'>()
+  const narrow = useMediaQuery('(max-width: 499px)')
+  const plot = drawsPlot(panel, level, data)
+  const menuInspect =
+    narrow &&
+    plot &&
+    data &&
+    (data.gap_notes?.length ||
+      data.table?.notes.length ||
+      data.series.some((each) => each.missing || each.points.some((point) => point.value === null)))
   const close = () => setDialog(undefined)
   const id = 'panel-' + panel.id
   const title = panel.title
@@ -55,33 +60,31 @@ export function PanelFrame(props: Props) {
       }}
     />
   )
-  const notes = (
-    <>
-      {gap && <p className="text-control text-secondary">{gap}</p>}
-      {allGaps && (
-        <Button
-          variant="plain"
-          onClick={() => {
-            close()
-            allGaps()
-          }}
-        >
-          All gaps
-        </Button>
-      )}
-    </>
-  )
+  const notes =
+    dialog === 'detail' && data && (data.unavailable || panel.broken || data.headline?.value === null)
+      ? notesFor(data, level)
+      : null
   const explain = () => setDialog('explain')
   const items: MenuItem[] = [{ label: 'Explain', icon: Info, onSelect: explain }]
+  if (menuInspect) items.unshift({ label: 'Inspect', icon: ScanSearch, onSelect: () => setDialog('inspect') })
   if (arrange) items.push({ label: 'Arrange panel', icon: PanelsTopLeft, to: arrange })
-  const compact = level === 'glance' && (data || panel.broken)
+  const compact = level === 'glance' && (data || panel.broken || !body.error)
+  const status = mark && <span className="text-caption font-normal text-quiet">{mark}</span>
   const error = saveError && <Notice tone="concern">{saveError}</Notice>
   return (
     <>
       {compact ? (
         <section id={id} tabIndex={-1} aria-label={title} className="flex min-w-0 flex-col bg-surface">
-          <Glance title={title} data={panel.broken ? undefined : data} onOpen={() => setDialog('detail')} />
-          {mark && <span className="inset-panel pb-2 text-caption text-secondary">{mark}</span>}
+          {!data && !panel.broken ? (
+            <GlanceSkeleton title={title} status={status} />
+          ) : (
+            <Glance
+              title={title}
+              status={status}
+              data={panel.broken ? undefined : data}
+              onOpen={() => setDialog('detail')}
+            />
+          )}
           {markers && <div className="inset-panel flex flex-wrap gap-1 pb-2">{markers}</div>}
           {renewal}
           {error}
@@ -92,12 +95,21 @@ export function PanelFrame(props: Props) {
           tabIndex={-1}
           as="h3"
           title={title}
-          meta={mark}
+          meta={
+            renewal ? (
+              <>
+                {mark}
+                {renewal}
+              </>
+            ) : (
+              mark
+            )
+          }
           inset="flush"
           actions={
             <>
               {markers}
-              {drawsPlot(panel, level, data) && (
+              {plot && (
                 <IconButton
                   icon={Maximize2}
                   label={'Larger view of ' + title}
@@ -114,31 +126,24 @@ export function PanelFrame(props: Props) {
               />
             </>
           }
-          footer={
-            (gap || renewal || error) && (
-              <>
-                {gap && (
-                  <Button icon={TriangleAlert} variant="plain" onClick={() => setDialog('gaps')}>
-                    Data gaps
-                  </Button>
-                )}
-                {renewal}
-                {error}
-              </>
-            )
-          }
         >
-          <PanelBody {...body} larger={dialog === 'larger' ? { onClose: close } : undefined} />
+          {error}
+          <PanelBody
+            {...body}
+            larger={dialog === 'larger' ? { onClose: close } : undefined}
+            inspection={dialog === 'inspect' ? { onClose: close } : menuInspect ? 'menu' : undefined}
+          />
         </Panel>
       )}
       {dialog === 'detail' && (
-        <Dialog open title={title} onClose={close}>
-          <div className="grid gap-3">
-            {detail(close)}
-            <DetailBody {...body} />
-            {(gap || panel.broken || data?.unavailable || data?.headline?.value === null) && notes}
-            <div className="flex flex-wrap gap-2">
-              <Button icon={Info} onClick={explain}>
+        <Dialog
+          open
+          title={title}
+          onClose={close}
+          footer={
+            <>
+              {(notes?.hasGaps || data?.headline?.value === null) && <AllGaps close={close} />}
+              <Button icon={Info} variant="plain" onClick={explain}>
                 Explain
               </Button>
               {controls}
@@ -147,13 +152,14 @@ export function PanelFrame(props: Props) {
                   Arrange panel
                 </ButtonLink>
               )}
-            </div>
+            </>
+          }
+        >
+          <div className="grid gap-3">
+            {detail(close)}
+            <DetailBody {...body} />
+            {notes && <NotesList notes={notes} />}
           </div>
-        </Dialog>
-      )}
-      {dialog === 'gaps' && (
-        <Dialog open title={title + ' · Data gaps'} onClose={close}>
-          {notes}
         </Dialog>
       )}
       {dialog === 'explain' && (
@@ -168,7 +174,8 @@ export function PanelFrame(props: Props) {
 function DetailBody(props: BodyProps) {
   const { panel, data, level } = props
   const trend = <PanelBody {...props} level="trend" />
-  if (!data || data.unavailable || panel.broken) return trend
+  if (!data || data.unavailable || panel.broken)
+    return <NotAvailable reason={panel.broken ?? data?.unavailable ?? 'Not available for this company'} />
   const period = rangeWords(periodsAt(level, data.periods))
   const missing = data.headline?.value === null
   return (

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
@@ -35,6 +35,7 @@ describe('Bar', () => {
     const missing = series([], { key: 'debt', label: 'Debt', unit: null, missing: 'NKE has no figure debt' })
     const { container } = render(<Bar data={{ ...data, series: [cash, missing] }} level="trend" stacked={false} />)
 
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
     expect(screen.getByText('NKE has no figure debt')).toBeInTheDocument()
     expect(marks(container, 'bar')).toHaveLength(5)
   })
@@ -43,7 +44,8 @@ describe('Bar', () => {
     const missing = series([], { key: 'debt', label: 'Debt', unit: null, missing: 'No debt figure' })
     const shown = { ...data, series: [absent(cash, [6]), missing] }
     render(<Bar data={shown} level="trend" stacked={false} />)
-    expect(screen.getAllByText('Availability')).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Notes' })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
     expect(screen.getByText('Cash: not reported in FY2026')).toBeInTheDocument()
     expect(screen.getByText('No debt figure')).toBeInTheDocument()
   })
@@ -53,6 +55,7 @@ describe('Bar', () => {
     const { container } = render(<Bar data={shown} level="trend" stacked={stacked} />)
 
     expect(marks(container, 'bar')).toHaveLength(5)
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
     expect(screen.getByText('Debt: not reported')).toBeInTheDocument()
   })
 

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
@@ -72,6 +72,7 @@ describe('Legend', () => {
     draw([roic, { ...series([null, null, null]), key: 'roe', label: 'ROE' }])
 
     expect(screen.queryByRole('button', { name: /ROE/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
     expect(screen.getByText('ROE: —')).toBeInTheDocument()
   })
 })

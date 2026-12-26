@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
@@ -42,6 +42,7 @@ describe('BuiltTable', () => {
     expect(screen.getAllByRole('rowheader')).toHaveLength(9)
     expect(screen.getByRole('row', { name: 'Net income 7 6 5 4 3 2 1' })).toBeInTheDocument()
     expect(screen.getByText(statement.title)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
     expect(screen.getByText(statement.notes[0])).toBeInTheDocument()
   })
 
@@ -93,8 +94,9 @@ describe('BuiltTable', () => {
     const missing = series([], { missing: 'NKE has no figure revenue' })
     render(<BuiltTable data={{ ...data, series: [missing] }} level="trend" stacked={false} />)
 
-    expect(screen.getByText('NKE has no figure revenue')).toBeInTheDocument()
     expect(screen.getAllByRole('rowheader')).toHaveLength(4)
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
+    expect(screen.getByText('NKE has no figure revenue')).toBeInTheDocument()
   })
 
   it('leaves a value not reported out and says so', () => {
@@ -151,7 +153,7 @@ describe('BuiltTable', () => {
 
     it('gives a row that is no figure none', () => {
       draw()
-      expect(screen.getAllByRole('button')).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: /^Explain / })).toHaveLength(1)
     })
 
     it('opens the explanation from its row', async () => {

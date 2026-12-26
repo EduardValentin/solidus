@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
@@ -43,6 +43,7 @@ describe('Line', () => {
     const missing = series([], { key: 'roe', label: 'ROE', unit: null, missing: 'NKE has no figure roe' })
     const { container } = render(<Line data={{ ...data, series: [roic, missing] }} level="trend" stacked={false} />)
 
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
     expect(screen.getByText('NKE has no figure roe')).toBeInTheDocument()
     expect(marks(container, 'point')).toHaveLength(5)
   })
@@ -53,6 +54,7 @@ describe('Line', () => {
 
     expect(marks(container, 'point')).toHaveLength(4)
     expect(container.querySelector('.recharts-line-curve')!.getAttribute('d')!.match(/M/g)).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
     expect(screen.getByText('ROIC: not reported in FY2024')).toBeInTheDocument()
   })
 
@@ -90,6 +92,7 @@ describe('Line', () => {
     expect(periodTicks(container)).toHaveLength(5)
     expect(valueAxes(container)).toEqual(['left'])
     expect(container.innerHTML).not.toMatch(/NaN|Infinity/)
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
     expect(screen.getByText('ROIC: not reported')).toBeInTheDocument()
   })
 
@@ -98,6 +101,6 @@ describe('Line', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'ROIC (%)' }))
 
-    expect(screen.queryByText(/not reported/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Notes' })).toBeNull()
   })
 })

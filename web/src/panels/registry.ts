@@ -15,6 +15,7 @@ export type PanelProps = {
   stacked: boolean
   /** Asks a chart to draw its larger view too. */
   larger?: { onClose: () => void }
+  inspection?: 'menu' | { onClose: () => void }
   /** What stands beside a row's label, by `rowKey` of its figure; a panel with no rows of its own ignores it. */
   rowMarkers?: Record<string, ReactNode>
   /** What a row offers under its explanation, by `rowKey` of its figure. */

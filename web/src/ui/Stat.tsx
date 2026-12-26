@@ -46,7 +46,7 @@ export function Stat({ label, fullLabel, value, comparison, trend, status, onOpe
         )}
         {status}
       </Label>{' '}
-      <Value className="col-span-full flex flex-wrap items-center justify-between gap-2">
+      <Value className="col-span-full flex min-h-7.5 flex-wrap items-center justify-between gap-2 @min-[14rem]:min-h-10">
         {value == null ? (
           <span className="text-control text-warn">{onOpen ? 'Data gaps' : '—'}</span>
         ) : (
@@ -56,7 +56,9 @@ export function Stat({ label, fullLabel, value, comparison, trend, status, onOpe
           </>
         )}
       </Value>{' '}
-      {value != null && comparison && <Value className="col-span-full text-caption text-quiet">{comparison}</Value>}
+      {(onOpen || comparison) && (
+        <Value className="col-span-full min-h-4.5 text-caption text-quiet">{value != null && comparison}</Value>
+      )}
     </>
   )
   const style = '@container grid w-full min-w-0 content-start gap-1 bg-surface p-3 text-left medium:p-5'
@@ -66,6 +68,38 @@ export function Stat({ label, fullLabel, value, comparison, trend, status, onOpe
     </button>
   ) : (
     <dl className={style}>{body}</dl>
+  )
+}
+
+export function StatPeriod({ period }: { period: string }) {
+  const quarter = /^FY\d{2}(\d{2}) (Q\d)$/.exec(period)
+  if (!quarter) return period
+  return (
+    <>
+      <span className="@max-[12rem]:sr-only">{period}</span>
+      <span aria-hidden className="@min-[12rem]:hidden">
+        {quarter[2]} ’{quarter[1]}
+      </span>
+    </>
+  )
+}
+
+export function StatSkeleton({ label, status }: Pick<Props, 'label' | 'status'>) {
+  return (
+    <Stat
+      status={status}
+      label={label}
+      value={
+        <span role="status" aria-busy="true" className="block h-5 w-20 rounded-inner bg-raised">
+          <span className="sr-only">Loading</span>
+        </span>
+      }
+      comparison={
+        <span className="flex h-4.5 items-center">
+          <span className="h-3 w-24 rounded-inner bg-raised" />
+        </span>
+      }
+    />
   )
 }
 

@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react'
+
 import type { PanelData } from '../../api/panels.ts'
 import { shortFigure, signedPercent, withMinusSign } from '../../ui/format.ts'
-import { Change, Stat } from '../../ui/Stat.tsx'
+import { Change, Stat, StatPeriod, StatSkeleton } from '../../ui/Stat.tsx'
 import { newestFirst } from '../built-table/periodOrder.ts'
 
 const shortLabels: Record<string, string> = {
@@ -8,10 +10,16 @@ const shortLabels: Record<string, string> = {
   'Diluted earnings per share': 'Diluted EPS',
 }
 
-export function Glance({ title, data, onOpen }: { title: string; data: PanelData | undefined; onOpen?: () => void }) {
+type Label = { title: string; status?: ReactNode }
+
+export function GlanceSkeleton({ title, status }: Label) {
+  return <StatSkeleton status={status} label={shortLabels[title] ?? title} />
+}
+
+export function Glance({ title, data, onOpen, status }: Label & { data: PanelData | undefined; onOpen?: () => void }) {
   const label = shortLabels[title] ?? title
   if (!data || data.unavailable || (!data.headline && !data.series.length && !data.table?.rows.length))
-    return <Stat label={label} fullLabel={title} onOpen={onOpen} value={null} />
+    return <Stat status={status} label={label} fullLabel={title} onOpen={onOpen} value={null} />
   const { headline, table, series } = data
   if (!headline) {
     const row = table && newestFirst(table).rows[table.preview_rows[0] ?? 0]?.cells
@@ -19,6 +27,7 @@ export function Glance({ title, data, onOpen }: { title: string; data: PanelData
     const latest = series[0]?.points.at(-1)
     return (
       <Stat
+        status={status}
         label={label}
         fullLabel={title}
         onOpen={onOpen}
@@ -30,6 +39,7 @@ export function Glance({ title, data, onOpen }: { title: string; data: PanelData
   const { value, unit, history } = headline
   return (
     <Stat
+      status={status}
       label={label}
       fullLabel={title}
       onOpen={onOpen}
@@ -54,7 +64,7 @@ function Comparison({ headline, title }: { headline: Headline; title: string }) 
           {' '}
           <span className="inline-block">
             {change_pct !== null ? 'vs ' : '· '}
-            {previous_period}
+            <StatPeriod period={previous_period} />
           </span>
         </>
       )}

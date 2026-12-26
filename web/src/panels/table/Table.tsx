@@ -1,6 +1,6 @@
 import { SeriesTable } from '../frame/SeriesTable.tsx'
 import { shownAt } from '../frame/levels.ts'
-import { MissingSeries } from '../frame/MissingSeries.tsx'
+import { TableNotes } from '../frame/PanelNotes.tsx'
 import type { PanelProps } from '../registry.ts'
 
 export function Table({ data, level, rowMarkers, rowActions }: PanelProps) {
@@ -12,7 +12,7 @@ export function Table({ data, level, rowMarkers, rowActions }: PanelProps) {
         rowMarkers={rowMarkers}
         rowActions={rowActions}
       />
-      <MissingSeries series={data.series} />
+      <TableNotes data={data} level={level} />
     </>
   )
 }

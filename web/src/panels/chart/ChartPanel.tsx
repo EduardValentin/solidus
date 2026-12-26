@@ -5,11 +5,10 @@ import { Button } from '../../ui/Button.tsx'
 import { ChartFrame } from '../../ui/ChartFrame.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { SeriesTable } from '../frame/SeriesTable.tsx'
-import { MissingSeries } from '../frame/MissingSeries.tsx'
+import { notesFor, PanelNotes, TableNotes } from '../frame/PanelNotes.tsx'
 import type { PanelProps } from '../registry.ts'
 import { Inspect } from './Inspect.tsx'
 import { Legend } from './Legend.tsx'
-import { notDrawn } from './notDrawn.ts'
 import { PlotArea } from './Plot.tsx'
 import { RangeControl } from './RangeControl.tsx'
 import type { Chart } from './useChart.ts'
@@ -31,13 +30,12 @@ export function ChartPanel(props: Props) {
           {larger && (
             <Dialog open wide title={data.title} onClose={larger.onClose}>
               <ChartView {...props} enlarged />
-              <MissingSeries series={data.series} notes={notDrawn(chart.shown)} />
             </Dialog>
           )}
         </>
       )}
       {beside}
-      <MissingSeries series={data.series} notes={allData ? [] : notDrawn(chart.shown)} />
+      {!chart.legend.length && <TableNotes data={data} level={level} chart={chart} />}
       {allData &&
         (table ?? (
           <SeriesTable
@@ -51,8 +49,19 @@ export function ChartPanel(props: Props) {
   )
 }
 
-function ChartView({ chart, data, stacked, enlarged, rowActions, rowMarkers }: Props & { enlarged?: boolean }) {
+function ChartView({
+  chart,
+  data,
+  stacked,
+  enlarged,
+  rowActions,
+  rowMarkers,
+  level,
+  inspection,
+}: Props & { enlarged?: boolean }) {
   const [inspecting, setInspecting] = useState(false)
+  const notes = notesFor(data, enlarged ? 'trend' : level, chart)
+  const fromMenu = !enlarged && typeof inspection === 'object' ? inspection : undefined
   const caption = data.title + ', exact values'
   return (
     <>
@@ -60,18 +69,21 @@ function ChartView({ chart, data, stacked, enlarged, rowActions, rowMarkers }: P
         enlarged={enlarged}
         legend={<Legend entries={chart.legend} onToggle={chart.toggle} onShowAll={chart.showAll} />}
         range={data.periods.length > 0 && <RangeControl periods={data.periods} chart={chart} />}
+        notes={notes && <PanelNotes title={data.title} notes={notes} />}
         inspection={
-          <Button icon={ScanSearch} variant="plain" onClick={() => setInspecting(true)} aria-haspopup="dialog">
-            Inspect
-          </Button>
+          (!inspection || enlarged || !notes) && (
+            <Button icon={ScanSearch} variant="plain" onClick={() => setInspecting(true)} aria-haspopup="dialog">
+              Inspect
+            </Button>
+          )
         }
       >
         <Inspect title={data.title} chart={chart}>
           <PlotArea periods={chart.shown.periods} drawn={chart.drawn} stacked={stacked} />
         </Inspect>
       </ChartFrame>
-      {inspecting && (
-        <Dialog open wide title={caption} onClose={() => setInspecting(false)}>
+      {(inspecting || fromMenu) && (
+        <Dialog open wide title={caption} onClose={fromMenu?.onClose ?? (() => setInspecting(false))}>
           <SeriesTable
             title={caption}
             data={{ ...data, ...chart.shown }}

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
@@ -67,6 +67,7 @@ describe('BarLine', () => {
       <BarLine data={{ ...data, series: [revenue, missing] }} level="trend" stacked={false} />,
     )
 
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
     expect(screen.getByText('NKE has no gross margin')).toBeInTheDocument()
     expect(marks(container, 'bar')).toHaveLength(5)
     expect(marks(container, 'point')).toHaveLength(0)
@@ -82,6 +83,7 @@ describe('BarLine', () => {
       'var(--color-accent)',
     ])
     expect(marks(container, 'point')).toHaveLength(4)
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
     expect(screen.getByText('Revenue: not reported in FY2023')).toBeInTheDocument()
     expect(screen.getByText('Gross margin: not reported in FY2026')).toBeInTheDocument()
     expect(screen.getByText('Gross margin (%)')).toBeInTheDocument()

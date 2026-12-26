@@ -36,12 +36,13 @@ function Swatch({ series, hidden }: { series: ChartSeries; hidden?: boolean }) {
 
 type LegendProps = { series: ChartSeries[]; hidden: readonly string[]; onChange: (hidden: string[]) => void }
 
+const legendLayout = 'grid grid-cols-2 gap-x-3 @min-[26rem]:flex @min-[26rem]:flex-wrap'
 export function Legend({ series, hidden, onChange }: LegendProps) {
   const list = useRef<HTMLDivElement>(null)
   const visible = series.filter((item) => !hidden.includes(item.key))
   return (
     <div ref={list} className="@container">
-      <div className="grid grid-cols-2 gap-x-3 @min-[26rem]:flex @min-[26rem]:flex-wrap">
+      <div className={legendLayout}>
         {series.map((item) => {
           const off = hidden.includes(item.key)
           const last = !off && visible.length === 1
@@ -124,9 +125,16 @@ export function RangeTrigger({
   )
 }
 
-type Props = { legend: ReactNode; children: ReactNode; range: ReactNode; inspection: ReactNode; enlarged?: boolean }
+type Props = {
+  legend: ReactNode
+  children: ReactNode
+  range: ReactNode
+  inspection: ReactNode
+  notes?: ReactNode
+  enlarged?: boolean
+}
 
-export function ChartFrame({ legend, children, range, inspection, enlarged }: Props) {
+export function ChartFrame({ legend, children, range, inspection, notes, enlarged }: Props) {
   return (
     <div className="@container min-w-0">
       <div className="inset-panel">{legend}</div>
@@ -138,10 +146,83 @@ export function ChartFrame({ legend, children, range, inspection, enlarged }: Pr
       >
         {children}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-1 border-t border-rule px-2 py-2">
+      <div
+        className={cx(
+          'flex flex-wrap items-center justify-between border-t border-rule px-2 py-2 @max-[23rem]:px-1 @max-[23rem]:[&_button]:px-2 @max-[21rem]:[&_button>span>svg:first-child]:hidden',
+          notes && inspection && '@max-[28rem]:[&_button>span>svg:first-child]:hidden @max-[28rem]:[&_button]:px-1',
+        )}
+      >
         {range}
-        {inspection}
+        <div className="flex items-center">
+          {notes}
+          {inspection}
+        </div>
       </div>
+    </div>
+  )
+}
+
+export function PanelSkeleton({
+  plot,
+  rows,
+  series,
+  caption,
+}: {
+  plot: boolean
+  rows: number
+  series: number
+  caption: boolean
+}) {
+  return (
+    <div role="status" aria-busy="true">
+      <span className="sr-only">Loading</span>
+      {plot && (
+        <ChartFrame
+          legend={
+            <div className="@container">
+              <div className={legendLayout}>
+                {Array.from({ length: Math.max(1, series) }, (_, index) => (
+                  <div key={index} className="hit flex w-28 items-center">
+                    <span className="h-3 w-24 rounded-inner bg-raised" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          }
+          range={
+            <div className="hit flex items-center px-3">
+              <span className="h-3 w-36 rounded-inner bg-raised" />
+            </div>
+          }
+          inspection={<span className="mx-3 h-3 w-16 rounded-inner bg-raised" />}
+        >
+          <div className="h-full rounded-control bg-raised" />
+        </ChartFrame>
+      )}
+      {rows > 0 && (
+        <>
+          {caption && (
+            <div className="inset-panel pb-3">
+              <span className="block h-4.5 w-36 rounded-inner bg-raised" />
+            </div>
+          )}
+          <div className="@container pb-px">
+            <div className="bg-raised py-3 text-caption @min-[34rem]:text-control">
+              <div className="h-lh" />
+            </div>
+          </div>
+          {Array.from({ length: rows }, (_, index) => (
+            <div
+              className="inset-panel flex h-11 box-content items-center justify-between border-rule not-last:border-b"
+              key={index}
+            >
+              <span className="h-3 w-1/3 rounded-inner bg-raised" />
+              <span className="h-3 w-1/6 rounded-inner bg-raised" />
+              <span className="h-3 w-1/6 rounded-inner bg-raised" />
+            </div>
+          ))}
+        </>
+      )}
     </div>
   )
 }

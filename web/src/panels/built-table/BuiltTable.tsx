@@ -1,7 +1,6 @@
 import type { TableData } from '../../api/panels.ts'
 import { CellTable } from '../frame/CellTable.tsx'
-import { MissingSeries } from '../frame/MissingSeries.tsx'
-import { TableNotes } from '../frame/TableNotes.tsx'
+import { TableNotes } from '../frame/PanelNotes.tsx'
 import type { PanelProps } from '../registry.ts'
 import { isOverPeriods, newestFirst } from './periodOrder.ts'
 
@@ -10,7 +9,7 @@ const TREND_PERIODS = 5
 /** A table the service built: every cell is its own text. */
 export function BuiltTable({ data, level, rowMarkers, rowActions }: PanelProps) {
   const table = data.table
-  if (!table) return <MissingSeries series={data.series} />
+  if (!table) return <TableNotes data={data} level={level} />
   const { shown, newest } = columnsAt(level, table)
   const quarter = table.name === 'quarter_results' ? asQuarterPreview(level, shown) : null
 
@@ -26,8 +25,7 @@ export function BuiltTable({ data, level, rowMarkers, rowActions }: PanelProps) 
         rowMarkers={rowMarkers}
         rowActions={rowActions}
       />
-      <TableNotes notes={table.notes} />
-      <MissingSeries series={data.series} />
+      <TableNotes data={data} level={level} />
     </>
   )
 }

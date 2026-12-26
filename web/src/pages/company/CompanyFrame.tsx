@@ -31,7 +31,7 @@ import {
 import { useLayout, type PanelLine } from '../../api/panels.ts'
 import { useQuarterUpdate } from '../../api/quarterUpdate.ts'
 import { updateTitle } from '../../features/quarter-update/request.ts'
-import { OpenGaps } from '../../panels/frame/PanelFrame.tsx'
+import { OpenGaps } from '../../panels/frame/PanelNotes.tsx'
 import { useActiveRuns, type Run } from '../../api/runs.ts'
 import { Button, ButtonLink, IconButton } from '../../ui/Button.tsx'
 import { Menu, type MenuItem } from '../../ui/Menu.tsx'
@@ -72,6 +72,7 @@ export function CompanyFrame({ ticker, current, controls, children, onFind, onSt
   const location = useLocation()
   const [gaps, setGaps] = useState(false)
   const actions = useRef<HTMLButtonElement>(null)
+  const findButton = useRef<HTMLButtonElement>(null)
   const [finding, setFinding] = useState(false)
   const pathname = '/companies/' + ticker
   const { search, hash } =
@@ -167,13 +168,20 @@ export function CompanyFrame({ ticker, current, controls, children, onFind, onSt
           The refresh failed: {refresh.error?.message ?? job?.error}
         </Notice>
       )}
-      <CompanyLayout current={current} subjects={subjects} controls={controls} onSearch={() => setFinding(true)}>
+      <CompanyLayout
+        searchRef={findButton}
+        current={current}
+        subjects={subjects}
+        controls={controls}
+        onSearch={() => setFinding(true)}
+      >
         <OpenGaps value={data?.gaps?.groups.length ? () => setGaps(true) : undefined}>
           {typeof children === 'function' ? children(data) : children}
         </OpenGaps>
       </CompanyLayout>
       {finding && (
         <FigureDialog
+          trigger={findButton}
           ticker={ticker}
           tabs={tabs}
           onClose={() => setFinding(false)}

@@ -14,11 +14,23 @@ const TITLE = 'Find a figure'
 
 type Props = { ticker: string; tabs: PageTab[]; onChoose: (line: PanelLine) => void }
 
-export function FigureDialog({ ticker, tabs, onChoose, onClose }: Props & { onClose: () => void }) {
+export function FigureDialog({
+  ticker,
+  tabs,
+  onChoose,
+  onClose,
+  trigger,
+}: Props & { onClose: () => void; trigger: React.RefObject<HTMLButtonElement | null> }) {
   const chosen = useRef(false)
   const search = useRef<HTMLInputElement>(null)
   return (
-    <Dialog open initialFocus={search} finalFocus={() => !chosen.current} title={TITLE} onClose={onClose}>
+    <Dialog
+      open
+      initialFocus={search}
+      finalFocus={() => (chosen.current ? false : trigger.current)}
+      title={TITLE}
+      onClose={onClose}
+    >
       <Search
         input={search}
         ticker={ticker}

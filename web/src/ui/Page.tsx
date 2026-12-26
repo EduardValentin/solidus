@@ -1,6 +1,6 @@
 import { cx } from 'class-variance-authority'
 import { ChevronDown, Search, type LucideIcon } from 'lucide-react'
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, type To } from 'react-router'
 
@@ -145,13 +145,15 @@ export function SubjectPicker({ current, subjects, onSearch }: PickerProps) {
 }
 
 type CompanyProps = PickerProps & {
+  searchRef?: Ref<HTMLButtonElement>
   controls?: ReactNode
   children: ReactNode
 }
 
-function FindFigureButton({ onSearch }: { onSearch: () => void }) {
+function FindFigureButton({ onSearch, ref }: { onSearch: () => void; ref?: Ref<HTMLButtonElement> }) {
   return (
     <button
+      ref={ref}
       className="hit inline-flex items-center justify-center gap-2 rounded-control text-control text-secondary hover:bg-hover wide:border wide:border-rule wide:px-3"
       type="button"
       aria-haspopup="dialog"
@@ -179,7 +181,7 @@ export function PeriodControls({ date, children }: { date?: string | null; child
   )
 }
 
-export function CompanyLayout({ subjects, current, onSearch, controls, children }: CompanyProps) {
+export function CompanyLayout({ subjects, current, onSearch, searchRef, controls, children }: CompanyProps) {
   const host = useContext(MastheadSlot)
   const toolbar = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -201,9 +203,9 @@ export function CompanyLayout({ subjects, current, onSearch, controls, children 
     <div className="grid min-w-0 gap-5 wide:grid-cols-[10.75rem_1fr] large:grid-cols-[12rem_1fr] large:gap-8">
       {onSearch &&
         (host ? (
-          createPortal(<FindFigureButton onSearch={onSearch} />, host)
+          createPortal(<FindFigureButton ref={searchRef} onSearch={onSearch} />, host)
         ) : (
-          <FindFigureButton onSearch={onSearch} />
+          <FindFigureButton ref={searchRef} onSearch={onSearch} />
         ))}
       <div className="sticky top-4 max-h-[calc(100dvh-2rem)] self-start overflow-auto max-wide:hidden">
         <CompanyIndex {...{ subjects, current }} />
