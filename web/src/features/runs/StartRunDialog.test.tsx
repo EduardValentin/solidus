@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { renderWithClient, serve } from '../../testing.tsx'
+import { Button } from '../../ui/Button.tsx'
 import { StartRunDialog } from './StartRunDialog.tsx'
 import { run } from './testing.ts'
 
@@ -13,9 +14,7 @@ function Opener({ onStarted }: { onStarted: () => void }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)}>
-        Close gaps
-      </button>
+      <Button onClick={() => setOpen(true)}>Close gaps</Button>
       {open && (
         <StartRunDialog title="Close gaps" sentence="The collector reads the filed statements." kind="close_gaps"
           company="NKE" request={{}} onStarted={onStarted} onClose={() => setOpen(false)} />
