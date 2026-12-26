@@ -19,6 +19,7 @@ export function CellTable({ ticker, table, corner, newest = 1, markOf, compact, 
   const periodType = ['quarterly_results', 'quarter_results'].includes(table.name) ? 'Q' : 'FY'
   const columns = table.columns.slice(1).map((column, index) => ({
     key: column + index,
+    kind: table.name === 'insider_transactions' && index === 0 ? ('words' as const) : ('figure' as const),
     ...columnHeading(column, compact),
     fullLabel: column,
     latest: index + 1 === newest,
@@ -48,7 +49,11 @@ export function CellTable({ ticker, table, corner, newest = 1, markOf, compact, 
         values: Object.fromEntries(
           values.map((cell, i) => [
             columns[i].key,
-            cell.value === null ? <CellWords>{withMinusSign(cell.text)}</CellWords> : withMinusSign(cell.text),
+            cell.value === null && columns[i].kind !== 'words' ? (
+              <CellWords>{withMinusSign(cell.text)}</CellWords>
+            ) : (
+              withMinusSign(cell.text)
+            ),
           ]),
         ),
       }))}

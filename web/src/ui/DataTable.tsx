@@ -27,7 +27,7 @@ type Props<Key extends string> = {
   fit?: boolean
 }
 
-const regular = 'min-w-[4.875rem] px-2 py-3 text-right whitespace-nowrap last:pr-4 @pinned:min-w-16'
+const regular = 'min-w-[4.875rem] px-2 py-3 whitespace-nowrap last:pr-4 @pinned:min-w-16'
 const pinned = 'sticky left-0 z-10 w-(--pinned) min-w-(--pinned) max-w-(--pinned) border-r border-rule pl-4 text-left'
 const latest = 'font-strong text-accent'
 
@@ -37,7 +37,12 @@ export function CellWords({ children }: { children: ReactNode }) {
 }
 
 export function DataTable<Key extends string>({ caption, unit, columns, rows, notes, fit }: Props<Key>) {
-  const numeric = fit ? 'min-w-15 px-1 py-3 text-right whitespace-nowrap last:pr-3 @pinned:px-2' : regular
+  const cell = (column: Column<Key>) =>
+    cx(
+      fit ? 'min-w-15 px-1 py-3 whitespace-nowrap last:pr-3 @pinned:px-2' : regular,
+      column.kind === 'words' ? 'text-left' : 'text-right',
+      column.latest && latest,
+    )
   return (
     <>
       <div className="@container">
@@ -64,7 +69,7 @@ export function DataTable<Key extends string>({ caption, unit, columns, rows, no
                     scope="col"
                     aria-label={col.fullLabel}
                     data-latest={col.latest || undefined}
-                    className={cx(numeric, 'sticky top-0 z-20 bg-raised font-medium', col.latest && latest)}
+                    className={cx(cell(col), 'sticky top-0 z-20 bg-raised', !col.latest && 'font-medium')}
                   >
                     <span className="inline-block w-max max-w-36 whitespace-normal">{col.label}</span>
                     {col.detail && <span className="block text-caption font-normal text-quiet">{col.detail}</span>}
@@ -110,16 +115,12 @@ export function DataTable<Key extends string>({ caption, unit, columns, rows, no
                       <td
                         key={col.key}
                         data-latest={col.latest || undefined}
-                        className={cx(
-                          numeric,
-                          'border-b border-rule group-last:border-b-0 group-hover:bg-hover',
-                          col.latest && latest,
-                        )}
+                        className={cx(cell(col), 'border-b border-rule group-last:border-b-0 group-hover:bg-hover')}
                       >
                         {row.values[col.key] == null ? (
                           <span className="text-quiet">—</span>
                         ) : col.kind === 'words' ? (
-                          <span className="inline-block max-w-44 whitespace-normal wrap-normal">
+                          <span className="inline-block w-max max-w-[min(9rem,39cqi)] whitespace-normal wrap-normal">
                             {row.values[col.key]}
                           </span>
                         ) : (
