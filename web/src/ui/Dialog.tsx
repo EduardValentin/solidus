@@ -33,11 +33,12 @@ type Props = {
 
 /**
  * Base UI focuses a tick later, when the first letters typed are lost and a phone keeps its keyboard shut. What
- * had focus is kept, to give it back.
+ * had focus is kept, to give it back. Only such a dialog names it: a named element takes the focus back even from
+ * whatever has it by then.
  */
-function focusAtOnce(target: RefObject<HTMLElement | null> | undefined, invoker: RefObject<Element | null>) {
+function focusAtOnce(target: RefObject<HTMLElement | null> | undefined, invoker: RefObject<HTMLElement | null>) {
   if (!target?.current) return
-  invoker.current = document.activeElement
+  invoker.current = document.activeElement as HTMLElement | null
   target.current.focus()
 }
 
@@ -57,7 +58,7 @@ export function Dialog({
   const nested = useContext(InDialog)
   const heading = useRef<HTMLHeadingElement>(null)
   const popup = useRef<HTMLDivElement>(null)
-  const invoker = useRef<Element>(null)
+  const invoker = useRef<HTMLElement>(null)
   const attach = useCallback(
     (node: HTMLDivElement | null) => {
       popup.current = node
@@ -96,7 +97,7 @@ export function Dialog({
         <Base.Popup
           ref={attach}
           initialFocus={initialFocus ?? heading}
-          finalFocus={finalFocus ?? (() => (invoker.current?.isConnected ? (invoker.current as HTMLElement) : true))}
+          finalFocus={finalFocus ?? (initialFocus ? invoker : undefined)}
           className={cx(
             'data-nested-dialog-open:invisible fixed inset-x-0 bottom-[var(--keyboard,0px)] z-50 mx-auto flex max-h-[min(88dvh,var(--visible-height,100dvh))] flex-col rounded-t-sheet border border-rule bg-surface pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] text-ink shadow-floating medium:inset-x-4 medium:bottom-auto medium:top-[calc(50%-var(--keyboard,0px)/2)] medium:max-h-[min(80dvh,var(--visible-height,100dvh))] medium:-translate-y-1/2 medium:rounded-panel',
             wide ? 'medium:max-w-[67.5rem]' : 'medium:max-w-[30rem]',
