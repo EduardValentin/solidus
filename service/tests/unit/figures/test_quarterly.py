@@ -708,3 +708,30 @@ def test_four_months_to_date_are_not_the_value_of_a_three_month_quarter():
     found = values_for(facts, "revenue", "cfo", reference=reference_at("2026-05-31"))
 
     assert {v.line_item: v.value for v in found if v.period_end == day("2026-09-30")} == {"revenue": 24.0, "cfo": None}
+
+
+def test_a_quarter_of_the_years_own_calendar_is_not_displaced_by_a_later_comparative():
+    facts = [
+        fact(REVENUE, "2025-06-01", "2026-05-31", 86.0, form="10-K"),
+        fact(REVENUE, "2025-06-01", "2025-08-31", 20.0),
+        fact(REVENUE, "2026-07-01", "2026-09-30", 24.0),
+        fact(REVENUE, "2025-07-01", "2025-09-30", 19.0, filed="2026-10-28"),
+        fact(REVENUE, "2025-06-01", "2025-09-30", 27.0, filed="2026-10-28"),
+    ]
+
+    found = values_for(facts, "revenue", reference=reference_at("2026-05-31"))
+
+    assert [(v.period_end, v.value) for v in found if (v.fiscal_year, v.fiscal_quarter) == (2026, 1)] == [
+        (day("2025-08-31"), 20.0)]
+
+
+def test_a_comparative_on_the_years_own_calendar_displaces_a_quarter_of_another_calendar():
+    facts = [
+        fact(REVENUE, "2017-04-02", "2018-03-31", 86.0, form="10-K"),
+        fact(REVENUE, "2017-03-01", "2017-05-31", 5.0),
+        fact(REVENUE, "2017-04-02", "2017-07-01", 20.0, filed="2018-08-10"),
+    ]
+
+    found = values_for(facts, "revenue", reference=reference_at("2018-03-31"))
+
+    assert [(v.period_end, v.value) for v in found if v.fiscal_quarter == 1] == [(day("2017-07-01"), 20.0)]

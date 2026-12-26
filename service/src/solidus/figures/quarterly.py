@@ -47,6 +47,7 @@ class _Quarter:
     number: int
     end: date
     start: date | None = None
+    days_off_calendar: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -306,10 +307,12 @@ def _label(end: date, year_ends: list[date], reference: FiscalYearReference) -> 
         return _Quarter(fiscal_year, 4, end)
     year_end = _following_year_end(end, year_ends, reference)
     fiscal_year = fiscal_year_of(year_end, reference)
-    number = 4 - round((year_end - end).days / DAYS_PER_QUARTER)
+    quarters_left = (year_end - end).days / DAYS_PER_QUARTER
+    number = 4 - round(quarters_left)
     if fiscal_year is None or not 1 <= number <= 3:
         return None
-    return _Quarter(fiscal_year, number, end)
+    return _Quarter(fiscal_year, number, end,
+                    days_off_calendar=abs(quarters_left - round(quarters_left)) * DAYS_PER_QUARTER)
 
 
 def _filed_year_ends(facts: Sequence[Fact], reference: FiscalYearReference) -> list[date]:
@@ -322,6 +325,12 @@ def _filed_year_ends(facts: Sequence[Fact], reference: FiscalYearReference) -> l
 def _quarter_ends(facts: Sequence[Fact], reference: FiscalYearReference) -> list[_Quarter]:
     year_ends = _filed_year_ends(facts, reference)
     durations_ending = Counter(f.period.end for f in facts if f.form in QUARTERLY_FORMS and not f.period.is_instant)
+
+    def displaces(later: _Quarter, kept: _Quarter) -> bool:
+        if (later.end - kept.end).days > FY_END_TOLERANCE_DAYS:
+            return later.days_off_calendar < kept.days_off_calendar
+        return durations_ending[later.end] >= durations_ending[kept.end]
+
     by_label: dict[Label, _Quarter] = {}
     for end in sorted({*durations_ending, *year_ends}):
         quarter = _label(end, year_ends, reference)
@@ -329,7 +338,7 @@ def _quarter_ends(facts: Sequence[Fact], reference: FiscalYearReference) -> list
             continue
         label = (quarter.fiscal_year, quarter.number)
         kept = by_label.get(label)
-        if kept is None or durations_ending[end] >= durations_ending[kept.end]:
+        if kept is None or displaces(quarter, kept):
             by_label[label] = replace(quarter, start=_quarter_start(facts, end))
     return sorted(by_label.values(), key=lambda quarter: quarter.end)
 
