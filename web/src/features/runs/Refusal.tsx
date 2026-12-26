@@ -8,7 +8,7 @@ export function Refusal({ error }: { error: Error | null }) {
   const onlyJoins = reasons.length > 0 && error.message === reasons.join('; ')
 
   return (
-    <Notice role="alert" tone="concern">
+    <Notice role="alert" tone="loss">
       {!onlyJoins && <p>{error.message}</p>}
       {reasons.length > 0 && (
         <ul className="list-disc pl-20">

@@ -25,7 +25,7 @@ export function RunProgress({ runId }: { runId: number }) {
       {run ? (
         <RunBody run={run} events={events} outcomeRef={outcomeRef} headings="h3" />
       ) : error ? (
-        <Notice tone="concern">{error.message}</Notice>
+        <Notice tone="loss">{error.message}</Notice>
       ) : (
         <Skeleton label="Loading the run" />
       )}

@@ -82,7 +82,7 @@ function Search({ ticker, tabs, onChoose, input }: Props & { input: React.RefObj
         onKeyDown={onKeyDown}
       />
       {error && !data ? (
-        <Notice role="alert" tone="concern">
+        <Notice role="alert" tone="loss">
           <p className="mb-2">The figures could not be listed: {error.message}</p>
           <Button onClick={() => refetch()}>Try again</Button>
         </Notice>

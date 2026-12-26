@@ -66,7 +66,7 @@ export function LayoutTemplate({ ticker, layout, scope, unsaved, onScope, onChos
           <ScopeSelect scope={scope} unsaved={unsaved} onScope={onScope} />
         </div>
         {templates.data ? null : templates.error ? (
-          <Notice role="alert" tone="concern" action={<Button onClick={() => templates.refetch()}>Try again</Button>}>
+          <Notice role="alert" tone="loss" action={<Button onClick={() => templates.refetch()}>Try again</Button>}>
             The templates could not be read: {templates.error.message}
           </Notice>
         ) : (

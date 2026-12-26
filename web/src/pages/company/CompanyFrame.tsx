@@ -92,7 +92,7 @@ export function CompanyFrame({ ticker, current, controls, children, onFind, onSt
   if (!data && company.error instanceof ApiError && company.error.status === 404) {
     return (
       <Page title={ticker}>
-        <Notice tone="concern" action={<ButtonLink to="/">Companies</ButtonLink>}>
+        <Notice tone="loss" action={<ButtonLink to="/">Companies</ButtonLink>}>
           {company.error.message}
         </Notice>
       </Page>
@@ -158,13 +158,13 @@ export function CompanyFrame({ ticker, current, controls, children, onFind, onSt
     >
       {data && <StatusBanner company={data} />}
       {company.error && (
-        <Notice tone="concern" action={<Button onClick={() => company.refetch()}>Try again</Button>}>
+        <Notice tone="loss" action={<Button onClick={() => company.refetch()}>Try again</Button>}>
           The status could not be read: {company.error.message}
         </Notice>
       )}
-      {favourite.error && <Notice tone="concern">{favourite.error.message}</Notice>}
+      {favourite.error && <Notice tone="loss">{favourite.error.message}</Notice>}
       {(refresh.error || job?.status === 'failed') && (
-        <Notice tone="concern" action={<Button onClick={() => refresh.mutate()}>Try again</Button>}>
+        <Notice tone="loss" action={<Button onClick={() => refresh.mutate()}>Try again</Button>}>
           The refresh failed: {refresh.error?.message ?? job?.error}
         </Notice>
       )}

@@ -70,7 +70,7 @@ function RunList() {
       }
     >
       {error && (
-        <Notice tone="concern" action={<Button onClick={() => void refetch()}>Try again</Button>}>
+        <Notice tone="loss" action={<Button onClick={() => void refetch()}>Try again</Button>}>
           The runs could not be read: {error.message}
         </Notice>
       )}

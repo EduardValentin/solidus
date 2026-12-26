@@ -29,7 +29,7 @@ export function LatestQuestions({ ticker }: { ticker: string }) {
         </ButtonLink>
       }
     >
-      {history.isError && <Notice tone="concern">The questions could not be read: {history.error.message}</Notice>}
+      {history.isError && <Notice tone="loss">The questions could not be read: {history.error.message}</Notice>}
       {history.isPending && <Skeleton label="Loading questions" />}
       {groups?.length === 0 && <State kind="empty">No question yet.</State>}
       {!!groups?.length && (

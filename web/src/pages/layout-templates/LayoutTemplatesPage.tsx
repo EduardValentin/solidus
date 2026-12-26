@@ -61,7 +61,7 @@ export function LayoutTemplatesPage() {
         <Notice>{data.more === 1 ? '1 more template is not shown.' : `${data.more} more templates are not shown.`}</Notice>
       )}
       {error ? (
-        <Notice role="alert" tone="concern" action={<Button onClick={() => refetch()}>Try again</Button>}>
+        <Notice role="alert" tone="loss" action={<Button onClick={() => refetch()}>Try again</Button>}>
           The templates could not be read: {error.message}
         </Notice>
       ) : (

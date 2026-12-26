@@ -57,7 +57,7 @@ function Research({ ticker }: { ticker: string }) {
           <Notice action={<ButtonLink to="/">Companies</ButtonLink>}>{ticker} is not loaded.</Notice>
         ) : !items || !company ? (
           error ? (
-            <Notice tone="concern" action={<Button onClick={() => refetch()}>Try again</Button>}>
+            <Notice tone="loss" action={<Button onClick={() => refetch()}>Try again</Button>}>
               The research could not be read: {error.message}
             </Notice>
           ) : (

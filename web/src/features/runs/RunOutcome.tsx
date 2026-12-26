@@ -53,7 +53,7 @@ export function RunOutcome({ run, as, ref }: { run: Run; as?: 'h2' | 'h3'; ref?:
       actions={<RunBadge run={run} />}
     >
       <div className="grid gap-4 text-body wrap-anywhere">
-        {run.error && <Notice tone={run.status === 'failed' ? 'concern' : 'watch'}>{run.error}</Notice>}
+        {run.error && <Notice tone={run.status === 'failed' ? 'loss' : 'warn'}>{run.error}</Notice>}
         {run.result !== null && run.result !== run.error && !isActive(run) && (
           <Result text={run.result} shown={[run.error, ...said]} />
         )}

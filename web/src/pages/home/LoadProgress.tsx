@@ -40,7 +40,7 @@ function JobProgress({ jobId, match, onRetry }: { jobId: number; match: SearchMa
   if (!job) {
     if (!error) return <Status status="loading" label="Asking for the load" />
     return (
-      <Notice tone="concern" action={<Button onClick={() => refetch()}>Try again</Button>}>
+      <Notice tone="loss" action={<Button onClick={() => refetch()}>Try again</Button>}>
         The progress could not be read: {error.message}
       </Notice>
     )
@@ -83,7 +83,7 @@ type FailureProps = { word: string; match: SearchMatch; onRetry?: () => void; ch
 function Failure({ word, match, onRetry, children }: FailureProps) {
   return (
     <Notice
-      tone="concern"
+      tone="loss"
       action={
         onRetry && (
           <Button onClick={onRetry}>

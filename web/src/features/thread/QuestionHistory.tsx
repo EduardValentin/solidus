@@ -62,7 +62,7 @@ export function QuestionHistory({ ticker }: { ticker: string }) {
       <div className="grid min-w-0 gap-3">
         {hasHistory && <HistoryFilter value={filter} onChange={setFilter} />}
         {history.isError && (
-          <Notice tone="concern" action={<Button onClick={() => history.refetch()}>Try again</Button>}>
+          <Notice tone="loss" action={<Button onClick={() => history.refetch()}>Try again</Button>}>
             The questions could not be read: {history.error.message}
           </Notice>
         )}

@@ -39,7 +39,7 @@ export function AskQuestion({ ticker, onSent }: { ticker: string; onSent: (quest
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
       />
-      {send.isError && <Notice tone="concern">{send.error.message}</Notice>}
+      {send.isError && <Notice tone="loss">{send.error.message}</Notice>}
       <div className="flex flex-wrap items-center justify-end gap-3">
         {working && <BusyNote id={busyId} />}
         <Button type="submit" variant="primary" disabled={disabled} aria-describedby={working ? busyId : undefined}>

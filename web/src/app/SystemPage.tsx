@@ -270,15 +270,15 @@ function Feedback() {
           ))}
           <Status status="done" iconOnly />
         </div>
-        <Notice tone="watch">Waiting for the next filing.</Notice>
+        <Notice tone="warn">Waiting for the next filing.</Notice>
         <Disclosure title="Source notes" meta="FY2025">
           Fiscal year ended 31 December.
         </Disclosure>
         <Disclosure title="Confirmations and errors">
           <div className={stack}>
             <Notice>Data as of 31 December.</Notice>
-            <Notice tone="fine">Template saved.</Notice>
-            <Notice tone="concern" action={<Button onClick={() => toast('Retried')}>Retry</Button>}>
+            <Notice tone="gain">Template saved.</Notice>
+            <Notice tone="loss" action={<Button onClick={() => toast('Retried')}>Retry</Button>}>
               Could not refresh.
             </Notice>
             <Button onClick={() => toast('Template saved')}>Show toast</Button>
@@ -526,7 +526,7 @@ function Rows() {
               depth: 'Researched',
               status: <Status status="gaps" />,
             },
-            note: <Notice tone="watch">Waiting for the next filing.</Notice>,
+            note: <Notice tone="warn">Waiting for the next filing.</Notice>,
           },
         ]}
       />
@@ -774,7 +774,7 @@ export default function SystemPage() {
         <States />
       </div>
       <Dialog open={gaps} title="Free cash flow" onClose={() => setGaps(false)}>
-        <Notice tone="watch">Capital expenditure was not reported for FY2025.</Notice>
+        <Notice tone="warn">Capital expenditure was not reported for FY2025.</Notice>
       </Dialog>
     </Page>
   )

@@ -51,7 +51,7 @@ export function PeersEditor({ ticker }: { ticker: string }) {
     <Panel title="Edit peers" as="h3">
       {peers.isPending && <Skeleton label="Loading peers" />}
       {peers.isError && (
-        <Notice role="alert" tone="concern">
+        <Notice role="alert" tone="loss">
           The peers could not be read: {peers.error.message} <Button onClick={() => peers.refetch()}>Try again</Button>
         </Notice>
       )}
@@ -90,7 +90,7 @@ export function PeersEditor({ ticker }: { ticker: string }) {
         </Notice>
       )}
       {search.isError && (
-        <Notice role="alert" tone="concern">
+        <Notice role="alert" tone="loss">
           The search failed: {search.error.message}
         </Notice>
       )}
@@ -111,7 +111,7 @@ export function PeersEditor({ ticker }: { ticker: string }) {
         ))}
       </ul>
       {failure && (
-        <Notice role="alert" tone="concern">
+        <Notice role="alert" tone="loss">
           {failure.message}
         </Notice>
       )}

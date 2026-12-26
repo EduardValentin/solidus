@@ -3,9 +3,9 @@ import { CircleCheck, CircleX, Info, TriangleAlert } from 'lucide-react'
 import type { HTMLAttributes, ReactNode } from 'react'
 
 const tones = {
-  fine: [CircleCheck, 'text-gain'],
-  watch: [TriangleAlert, 'text-warn'],
-  concern: [CircleX, 'text-loss'],
+  gain: [CircleCheck, 'text-gain'],
+  warn: [TriangleAlert, 'text-warn'],
+  loss: [CircleX, 'text-loss'],
   info: [Info, 'text-secondary'],
 } as const
 
@@ -15,7 +15,7 @@ export function Notice({ tone = 'info', className, children, action, role, ...re
   const [Icon, color] = tones[tone]
   return (
     <div
-      role={role ?? (tone === 'concern' ? 'alert' : tone === 'info' ? undefined : 'status')}
+      role={role ?? (tone === 'loss' ? 'alert' : tone === 'info' ? undegaind : 'status')}
       {...rest}
       className={cx(
         'flex flex-wrap items-center gap-3 rounded-control bg-raised p-3 text-control empty:hidden',

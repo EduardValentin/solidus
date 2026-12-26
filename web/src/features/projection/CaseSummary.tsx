@@ -48,7 +48,7 @@ export function CaseSummary({ projection }: { projection: Projection }) {
           ]}
         />
         {projection.warnings.length > 0 && (
-          <Notice tone="watch">
+          <Notice tone="warn">
             <ul>
               {projection.warnings.map((warning) => (
                 <li key={warning}>{warning}</li>

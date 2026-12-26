@@ -130,7 +130,7 @@ function Company({ ticker }: { ticker: string }) {
 
 function Failure({ what, error, retry }: { what: string; error: Error; retry: () => void }) {
   return (
-    <Notice role="alert" tone="concern">
+    <Notice role="alert" tone="loss">
       <p className="mb-2">
         {what} could not be read: {error.message}
       </p>

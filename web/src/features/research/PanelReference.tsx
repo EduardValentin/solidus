@@ -13,7 +13,7 @@ export function PanelReference({ ticker, panelId }: { ticker: string; panelId: n
 
   if (!layout) {
     return error ? (
-      <Notice role="alert" tone="concern">
+      <Notice role="alert" tone="loss">
         The panel could not be read: {error.message}
       </Notice>
     ) : (

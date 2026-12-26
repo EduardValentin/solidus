@@ -50,7 +50,7 @@ function Search({ input, loads }: { input: React.RefObject<HTMLInputElement | nu
         onChange={(event) => setText(event.target.value)}
       />
       {search.isLoading && <State kind="loading">Searching</State>}
-      {search.isError && <Notice tone="concern">The search failed: {search.error.message}</Notice>}
+      {search.isError && <Notice tone="loss">The search failed: {search.error.message}</Notice>}
       {search.data?.length === 0 && <State kind="unmatched">No company at the SEC matches “{query}”.</State>}
       {rows.length > 0 && (
         <RecordList frame="plain">

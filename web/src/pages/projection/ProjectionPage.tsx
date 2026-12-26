@@ -123,7 +123,7 @@ function CompanyVerdict({ ticker, state }: { ticker: string; state: Projection['
 
 function Failure({ what, error, retry }: { what: string; error: Error; retry: () => void }) {
   return (
-    <Notice tone="concern" action={<Button onClick={() => retry()}>Try again</Button>}>
+    <Notice tone="loss" action={<Button onClick={() => retry()}>Try again</Button>}>
       {what} could not be read: {error.message}
     </Notice>
   )

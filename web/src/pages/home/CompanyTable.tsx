@@ -132,7 +132,7 @@ function Note({ company, loads, error }: NoteProps) {
           <LoadProgress load={load} onRetry={retry} />
         ) : (
           <Notice
-            tone="concern"
+            tone="loss"
             role="status"
             action={
               <Button onClick={retry}>
@@ -143,7 +143,7 @@ function Note({ company, loads, error }: NoteProps) {
             {attention.join('. ')}
           </Notice>
         ))}
-      {error && <Notice tone="concern">{error.message}</Notice>}
+      {error && <Notice tone="loss">{error.message}</Notice>}
     </div>
   )
 }

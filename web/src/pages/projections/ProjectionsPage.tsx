@@ -70,7 +70,7 @@ function Results({ filters, shown }: { filters: ProjectionFilters; shown: CaseNa
       )}
       {error ? (
         <Notice
-          tone="concern"
+          tone="loss"
           action={<Button onClick={() => void (hasNextPage ? fetchNextPage() : refetch())}>Try again</Button>}
         >
           The projections could not be read: {error.message}

@@ -44,7 +44,7 @@ export function ResearchOverview({ company, onStarted }: Props) {
           {data ? (
             <ResearchAction ticker={ticker} researched={false} onStarted={onStarted} />
           ) : error ? (
-            <Notice role="alert" tone="concern">
+            <Notice role="alert" tone="loss">
               The research could not be read: {error.message}
             </Notice>
           ) : (

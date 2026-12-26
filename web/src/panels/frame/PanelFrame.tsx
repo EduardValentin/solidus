@@ -70,7 +70,7 @@ export function PanelFrame(props: Props) {
   if (arrange) items.push({ label: 'Arrange panel', icon: PanelsTopLeft, to: arrange })
   const compact = level === 'glance' && (data || panel.broken || !body.error)
   const status = mark && <span className="text-caption font-normal text-quiet">{mark}</span>
-  const error = saveError && <Notice tone="concern">{saveError}</Notice>
+  const error = saveError && <Notice tone="loss">{saveError}</Notice>
   return (
     <>
       {compact ? (

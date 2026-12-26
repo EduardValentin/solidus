@@ -39,7 +39,7 @@ export function HomePage() {
       }
     >
       {error && (
-        <Notice tone="concern" action={<Button onClick={() => refetch()}>Try again</Button>}>
+        <Notice tone="loss" action={<Button onClick={() => refetch()}>Try again</Button>}>
           The companies could not be read: {error.message}
         </Notice>
       )}

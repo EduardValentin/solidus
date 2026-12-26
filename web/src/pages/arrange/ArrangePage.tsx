@@ -68,7 +68,7 @@ function Arrange({ ticker }: { ticker: string }) {
       ) : layout.error ? (
         <Notice
           role="alert"
-          tone="concern"
+          tone="loss"
           action={
             <>
               <Button onClick={() => layout.refetch()}>Try again</Button>

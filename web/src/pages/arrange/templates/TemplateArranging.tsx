@@ -37,7 +37,7 @@ export function TemplateArranging({ ticker, templateId, tabs, onUnsaved, actions
     return (
       <Notice
         role="alert"
-        tone="concern"
+        tone="loss"
         className="medium:col-span-7 medium:col-start-1"
         action={<Button onClick={() => read.refetch()}>Try again</Button>}
       >

@@ -65,7 +65,7 @@ export function Exchange({ ticker, message, position, busy, onSent }: Props) {
           </>
         )}
       </div>
-      {retry.isError && <Notice tone="concern">{retry.error.message}</Notice>}
+      {retry.isError && <Notice tone="loss">{retry.error.message}</Notice>}
     </div>
   )
 }

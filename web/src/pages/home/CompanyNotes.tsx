@@ -38,7 +38,7 @@ function Notes({ company, projection }: { company: CompanyEntry; projection?: Li
 
   return (
     <div className="grid gap-4">
-      {warning && <Notice tone="watch">{warning}</Notice>}
+      {warning && <Notice tone="warn">{warning}</Notice>}
       {attention.length > 0 && (
         <ul aria-label="Needs attention" className="grid gap-2 text-control">
           {attention.map((sentence) => (

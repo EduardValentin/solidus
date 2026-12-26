@@ -205,7 +205,7 @@ export function Arranging({ ticker, start, template, onUnsaved, actions }: Props
 function Refusal({ error }: { error: Error }) {
   const reasons = error instanceof ApiError ? error.reasons : []
   return (
-    <Notice role="alert" tone="concern">
+    <Notice role="alert" tone="loss">
       <p>The arrangement could not be saved{reasons.length === 0 && `: ${error.message}`}</p>
       {reasons.length > 0 && (
         <ul className="list-disc pl-5">

@@ -43,7 +43,7 @@ export function FollowUpForm({ ticker, questionId, questionTextId, draft, onDraf
         value={draft}
         onChange={(event) => onDraft(event.target.value)}
       />
-      {send.isError && <Notice tone="concern">{send.error.message}</Notice>}
+      {send.isError && <Notice tone="loss">{send.error.message}</Notice>}
       <div className="flex flex-wrap items-center justify-end gap-3">
         {busy && <BusyNote unseen id={busyId} />}
         <Button type="submit" disabled={busy || send.isPending} aria-describedby={busy ? busyId : undefined}>

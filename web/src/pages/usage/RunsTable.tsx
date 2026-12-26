@@ -68,7 +68,7 @@ export function RunsTable({ company }: { company: string | null }) {
         </Panel>
       </div>
       {last.error ? (
-        <Notice tone="concern" action={<Button onClick={() => void last.refetch()}>Try again</Button>}>
+        <Notice tone="loss" action={<Button onClick={() => void last.refetch()}>Try again</Button>}>
           The older runs could not be read: {last.error.message}
         </Notice>
       ) : (
