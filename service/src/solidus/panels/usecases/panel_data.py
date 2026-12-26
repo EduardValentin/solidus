@@ -17,7 +17,7 @@ from solidus.kernel.facade import (
 )
 from solidus.panels.ports.facade import FigureName, PanelDescription, PanelRefused, SeriesSpec, StoredPanel
 from solidus.panels.usecases.basis import ANNUAL, basis_of, SWITCHES
-from solidus.panels.usecases.gaps import figures_of, figures_of_rows, gap_line, LineItemGaps
+from solidus.panels.usecases.gaps import figures_of, figures_of_rows, gap_line, gap_notes, LineItemGaps
 from solidus.panels.usecases.headline import (
     breakdown_summary,
     compared_with,
@@ -79,6 +79,7 @@ def panel_data(stored: StoredPanel, *, company: str, reader: StoreReader, source
         "members": None,
         "table": None,
         "gap": None,
+        "gap_notes": [],
         "unavailable": None,
     }
     try:
@@ -99,12 +100,17 @@ def panel_data(stored: StoredPanel, *, company: str, reader: StoreReader, source
     if is_bar_over_a_breakdown(panel) and answer["series"][0]["missing"] is None:
         answer |= _breakdown_answer(panel, company, reader, table_data)
     if basis == ANNUAL or basis == SWITCHES and period_type == "FY":
-        answer |= {"gap": gap_line(shown, line_item_gaps(reader, company), reader.metrics(company))}
+        # A panel that answers no period at all says why with every year's gap
+        answered = {period["fiscal_year"] for period in answer["periods"]} or None
+        answer |= {"gap_notes": gap_notes(shown, line_item_gaps(reader, company), reader.metrics(company), answered)}
+    crossed = []
     if answer["table"] is None:
         ends = [date.fromisoformat(period["period_end"]) for period in answer["periods"] if period["period_end"]]
-        crossed = [change.short_sentence for change in reader.year_end_changes(company)
+        crossed = [{"text": change.short_sentence, "fiscal_years": [change.year_before, change.year_after]}
+                   for change in reader.year_end_changes(company)
                    if any(change.lies_between(*each) for each in pairwise(ends))]
-        answer |= {"gap": " ".join(filter(None, [answer["gap"], *crossed])) or None}
+    line = " ".join(filter(None, [gap_line(answer["gap_notes"]), *(note["text"] for note in crossed)]))
+    answer |= {"gap": line or None, "gap_notes": [*answer["gap_notes"], *crossed]}
     return answer
 
 

@@ -42,7 +42,7 @@ def test_a_panel_answers_with_its_figures(storage):
         "headline": {"label": "Revenue", "unit": "USD", "period": "FY2026", "value": 1_000e6, "last_known": None,
                      "previous_period": "FY2025", "previous": 900e6, "change_pct": pytest.approx(100 / 9),
                      "history": [900e6, 1_000e6]},
-        "members": None, "table": None, "gap": None, "unavailable": None,
+        "members": None, "table": None, "gap": None, "gap_notes": [], "unavailable": None,
     }
 
 

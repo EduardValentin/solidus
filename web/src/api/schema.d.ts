@@ -1656,7 +1656,7 @@ export interface components {
             /** Year End Changes */
             year_end_changes: string[];
             /** Proposal Refusal */
-            proposal_refusal: string | null;
+            proposal_refusal?: string | null;
         };
         /** CompanyUsageTotal */
         CompanyUsageTotal: {
@@ -1929,6 +1929,13 @@ export interface components {
             /** After */
             after: string;
         };
+        /** GapNote */
+        GapNote: {
+            /** Text */
+            text: string;
+            /** Fiscal Years */
+            fiscal_years: number[];
+        };
         /** Gaps */
         Gaps: {
             /** Line Items */
@@ -1936,7 +1943,7 @@ export interface components {
             /** Breakdowns */
             breakdowns: string[];
             /** Sentences */
-            sentences: string[];
+            sentences?: string[];
         };
         /** Grid */
         Grid: {
@@ -2501,6 +2508,8 @@ export interface components {
             table: components["schemas"]["Table"] | null;
             /** Gap */
             gap: string | null;
+            /** Gap Notes */
+            gap_notes?: components["schemas"]["GapNote"][];
             /** Unavailable */
             unavailable: string | null;
         };

@@ -1,6 +1,6 @@
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from solidus.panels.ports.facade import Basis, Level, Tab
 
@@ -191,6 +191,11 @@ class Member(BaseModel):
     compared_with: str | None
 
 
+class GapNote(BaseModel):
+    text: str
+    fiscal_years: list[int]
+
+
 class PanelDataAnswer(BaseModel):
     panel_id: int
     company: str
@@ -205,6 +210,7 @@ class PanelDataAnswer(BaseModel):
     members: list[Member] | None
     table: Table | None
     gap: str | None
+    gap_notes: list[GapNote] = Field(default_factory=list)
     unavailable: str | None
 
 

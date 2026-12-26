@@ -1,6 +1,6 @@
 from solidus.kernel.facade import MetricValue
 from solidus.panels.ports.facade import FigureName
-from solidus.panels.usecases.gaps import gap_line
+from solidus.panels.usecases.gaps import gap_line, gap_notes
 from support.panel_figures import annual, data_of, formula, panel, quarterly, series, store
 
 NO_SOURCE = "no source found"
@@ -16,7 +16,7 @@ def metric(name: str, year: int, *inputs: str) -> MetricValue:
 
 
 def lined(*names: str, gaps=GAPS, metrics=()) -> str | None:
-    return gap_line([FigureName(*name.split(":")) for name in names], gaps, metrics)
+    return gap_line(gap_notes([FigureName(*name.split(":")) for name in names], gaps, metrics))
 
 
 def test_a_gap_names_the_line_item_its_problem_and_its_years():
@@ -78,3 +78,16 @@ def test_an_annual_table_answers_the_gaps_of_its_rows(storage):
 
     assert gap_of(table="cash_spent") == "Debt repaid: differs from the filed statement in FY2020."
     assert gap_of(table="quarterly_results") is None
+
+
+def test_a_note_names_the_years_it_concerns_and_one_about_years_not_answered_is_left_out(storage):
+    store(storage, annual("operating_income", {2020: None, 2025: 1.0, 2026: 2.0}, "unmapped"))
+    shown = panel("line", series("operating_income"))
+    old = {**DEBT_REPAID, "line_item": "operating_income", "label": "Operating income"}
+
+    every = data_of(storage, shown, gaps=[old])
+    latest = data_of(storage, shown, gaps=[old], limit=2)
+
+    assert every["gap_notes"] == [
+        {"text": "Operating income: differs from the filed statement in FY2020.", "fiscal_years": [2020]}]
+    assert (latest["gap"], latest["gap_notes"]) == (None, [])

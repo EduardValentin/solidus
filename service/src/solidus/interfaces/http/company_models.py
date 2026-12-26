@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from solidus.companies.ports.facade import Depth
 
@@ -50,14 +50,14 @@ class LineItemGap(BaseModel):
 class Gaps(BaseModel):
     line_items: list[LineItemGap]
     breakdowns: list[str]
-    sentences: list[str]
+    sentences: list[str] = Field(default_factory=list)
 
 
 class CompanyStatus(CompanyEntry):
     gaps: Gaps | None
     waiting: list[str]
     year_end_changes: list[str]
-    proposal_refusal: str | None
+    proposal_refusal: str | None = Field(default_factory=lambda: None)
 
 
 class SearchMatch(BaseModel):

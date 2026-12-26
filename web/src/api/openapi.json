@@ -4828,8 +4828,7 @@
           "revenue",
           "gaps",
           "waiting",
-          "year_end_changes",
-          "proposal_refusal"
+          "year_end_changes"
         ],
         "title": "CompanyStatus"
       },
@@ -5591,6 +5590,27 @@
         ],
         "title": "FoundPassage"
       },
+      "GapNote": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "fiscal_years": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Fiscal Years"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "fiscal_years"
+        ],
+        "title": "GapNote"
+      },
       "Gaps": {
         "properties": {
           "line_items": {
@@ -5618,8 +5638,7 @@
         "type": "object",
         "required": [
           "line_items",
-          "breakdowns",
-          "sentences"
+          "breakdowns"
         ],
         "title": "Gaps"
       },
@@ -7286,6 +7305,13 @@
               }
             ],
             "title": "Gap"
+          },
+          "gap_notes": {
+            "items": {
+              "$ref": "#/components/schemas/GapNote"
+            },
+            "type": "array",
+            "title": "Gap Notes"
           },
           "unavailable": {
             "anyOf": [
