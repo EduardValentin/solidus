@@ -6,14 +6,19 @@ export type DraftPanel = { id: number; title: string; level: Level; tab: Tab; ow
 export type ArrangementChanges = { arrangement: Arrangement | null; removed: number[] }
 export type ArrangementDraft = ReturnType<typeof useArrangementDraft>
 
+/** The panels a draft starts from: a company's layout, or a template's own arrangement. */
+export type DraftStart = Pick<Layout, 'tabs' | 'panels' | 'hidden' | 'defaults'>
+
 type Defaults = Layout['defaults']
 type Draft = { shown: DraftPanel[]; hidden: DraftPanel[]; removed: number[]; reset: boolean }
 
-/** How the owner is arranging the page, starting from the layout as first given. Nothing is saved here. */
-export function useArrangementDraft(layout: Layout) {
-  const [defaults] = useState(layout.defaults)
-  const [saved, setSaved] = useState(() => draftOf(layout))
+/** How the owner is arranging the page, starting from the panels as first given. Nothing is saved here. */
+export function useArrangementDraft(start: DraftStart) {
+  const [defaults] = useState(start.defaults)
+  const [saved, setSaved] = useState(() => draftOf(start))
   const [draft, setDraft] = useState(saved)
+
+  const changes = changesBetween(saved, draft, defaults)
 
   return {
     shown: draft.shown,
@@ -30,7 +35,8 @@ export function useArrangementDraft(layout: Layout) {
     remove: (id: number) =>
       setDraft((now) => ({ ...now, shown: without(now.shown, id), removed: [...now.removed, id] })),
     reset: () => setDraft((now) => atDefaults(now, defaults)),
-    changes: () => changesBetween(saved, draft, defaults),
+    changes: () => changes,
+    unsaved: changes.arrangement !== null || changes.removed.length > 0,
     /** Call it once this draft's changes are stored: later changes are then told from it. */
     markSaved: () => {
       setSaved({ ...draft, reset: false })
@@ -44,16 +50,16 @@ export const onTab = <T extends { tab: Tab }>(panels: T[], tab: Tab) => panels.f
 const only = (panels: DraftPanel[], id: number) => panels.filter((panel) => panel.id === id)
 const without = (panels: DraftPanel[], id: number) => panels.filter((panel) => panel.id !== id)
 
-function draftOf(layout: Layout): Draft {
+function draftOf(start: DraftStart): Draft {
   return {
-    shown: layout.panels.map(({ id, title, level, tab, origin }) => ({
+    shown: start.panels.map(({ id, title, level, tab, origin }) => ({
       id,
       title,
       level,
       tab,
       own: origin === 'company',
     })),
-    hidden: layout.hidden.map(({ id, key, title, level, tab }) => ({
+    hidden: start.hidden.map(({ id, key, title, level, tab }) => ({
       id,
       title: title ?? key,
       level,

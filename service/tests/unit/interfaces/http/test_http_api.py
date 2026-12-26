@@ -90,6 +90,13 @@ ROUTES = {
     ("post", "/api/companies/{ticker}/panels"),
     ("put", "/api/companies/{ticker}/panels/{id}"),
     ("delete", "/api/companies/{ticker}/panels/{id}"),
+    ("get", "/api/layout-templates"),
+    ("get", "/api/layout-templates/{id}"),
+    ("post", "/api/layout-templates"),
+    ("put", "/api/layout-templates/{id}"),
+    ("delete", "/api/layout-templates/{id}"),
+    ("put", "/api/companies/{ticker}/layout-template"),
+    ("post", "/api/companies/{ticker}/layout/save-as-template"),
     ("put", "/api/companies/{ticker}/sections"),
     ("put", "/api/companies/{ticker}/judgments"),
     ("post", "/api/companies/{ticker}/judgments/confirm"),
@@ -437,7 +444,7 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
                 for operation in operations.values() if "requestBody" in operation]
     schemas = [request["content"]["application/json"]["schema"] for request in requests]
     bodies = [schema["$ref"].rsplit("/", 1)[1] for schema in schemas if "$ref" in schema]
-    assert len(bodies) == 20
+    assert len(bodies) == 24
     plain_objects = [schema for schema in schemas if "$ref" not in schema]
     assert len(plain_objects) == 2 and all(schema["description"].strip() for schema in plain_objects)
     for body in bodies:

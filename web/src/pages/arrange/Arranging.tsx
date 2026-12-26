@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 
 import { ApiError } from '../../api/client.ts'
-import { type Layout, type Level, type Tab } from '../../api/panels.ts'
+import type { Level, Tab } from '../../api/panels.ts'
+import type { Template } from '../../api/templates.ts'
 import { LEVELS, levelIndex } from '../../panels/frame/levels.ts'
 import { Button } from '../../ui/Button.tsx'
+import { counted } from '../../ui/format.ts'
 import { Notice } from '../../ui/Notice.tsx'
 import { Select } from '../../ui/Select.tsx'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
@@ -13,20 +15,29 @@ import { HiddenPanels } from './HiddenPanels.tsx'
 import { PanelEditor } from './PanelEditor.tsx'
 import { PanelList } from './PanelList.tsx'
 import { TabOptions } from './TabOptions.tsx'
-import { onTab, useArrangementDraft, type DraftPanel } from './useArrangementDraft.ts'
+import { onTab, useArrangementDraft, type DraftPanel, type DraftStart } from './useArrangementDraft.ts'
 import { useSaveArrangement } from './useSaveArrangement.ts'
 
+type Props = {
+  ticker: string
+  start: DraftStart
+  /** The template being arranged, when it is not the company's page. */
+  template?: Pick<Template, 'id' | 'name' | 'companies'>
+  onUnsaved: (unsaved: boolean) => void
+}
+
 /**
- * The arranging of one company's page, from the layout it was opened with. Its first part stands beside
- * the page's heading and the rest wraps below both.
+ * The arranging of one company's page or of its template, from the panels it was opened with. Its first part
+ * stands beside the page's heading and the rest wraps below both.
  */
-export function Arranging({ ticker, layout }: { ticker: string; layout: Layout }) {
-  const draft = useArrangementDraft(layout)
-  const save = useSaveArrangement(ticker)
+export function Arranging({ ticker, start, template, onUnsaved }: Props) {
+  const draft = useArrangementDraft(start)
+  const save = useSaveArrangement(ticker, template?.id)
+  const done = template ? `Save for ${counted(template.companies.length, 'company', 'companies')}` : 'Done'
   const [picked, setPicked] = useState<number | null>(null)
   const [announced, announce] = useState('')
   const { hash } = useLocation()
-  const [tab, setTab] = useState<Tab>(() => tabNamed(tabsOf(layout), hash)?.key ?? layout.tabs[0].key)
+  const [tab, setTab] = useState<Tab>(() => tabNamed(tabsOf(start), hash)?.key ?? start.tabs[0].key)
   const rest = useRef<HTMLDivElement>(null)
   // The row whose handle takes the focus once the draft is drawn, or the first Restore past the last row.
   // With neither on the page, the focus goes to the tab chooser.
@@ -43,6 +54,17 @@ export function Arranging({ ticker, layout }: { ticker: string; layout: Layout }
     focusRow.current = null
     target?.focus()
   })
+
+  useEffect(() => onUnsaved(draft.unsaved), [onUnsaved, draft.unsaved])
+
+  /** What deleting the panel does; nothing when the panel can only be hidden. */
+  function removalOf(panel: DraftPanel) {
+    if (template) {
+      const pages = counted(template.companies.length, 'company', 'companies')
+      return `${template.name} and the pages of ${pages} lose this panel. It is deleted when you press ${done}.`
+    }
+    return panel.own ? 'This panel belongs to this company alone. It is deleted when you press Done.' : undefined
+  }
 
   function takeOff(panel: DraftPanel, how: 'hide' | 'remove') {
     const index = rows.indexOf(panel)
@@ -66,7 +88,7 @@ export function Arranging({ ticker, layout }: { ticker: string; layout: Layout }
     draft.moveToTab(panel.id, to)
     setTab(to)
     setPicked(panel.id)
-    announce(`${panel.title} moved to ${layout.tabs.find((each) => each.key === to)!.label}`)
+    announce(`${panel.title} moved to ${start.tabs.find((each) => each.key === to)!.label}`)
   }
 
   function rename(panel: DraftPanel, title: string) {
@@ -87,9 +109,9 @@ export function Arranging({ ticker, layout }: { ticker: string; layout: Layout }
   return (
     <>
       <div className="flex gap-9">
-        <Button onClick={reset}>Reset</Button>
+        {!template && <Button onClick={reset}>Reset</Button>}
         <Button disabled={save.saving} onClick={() => save.done(draft.changes(), draft.markSaved, tab)}>
-          Done
+          {done}
         </Button>
       </div>
       <div ref={rest} className="w-full">
@@ -103,7 +125,7 @@ export function Arranging({ ticker, layout }: { ticker: string; layout: Layout }
           value={tab}
           onChange={(event) => setTab(event.target.value as Tab)}
         >
-          <TabOptions tabs={layout.tabs} />
+          <TabOptions tabs={start.tabs} />
         </Select>
         {rows.length === 0 && <Notice>No panel is on this tab.</Notice>}
         <PanelList
@@ -117,15 +139,16 @@ export function Arranging({ ticker, layout }: { ticker: string; layout: Layout }
           <PanelEditor
             key={selected.id}
             panel={selected}
-            tabs={layout.tabs}
+            tabs={start.tabs}
             onTab={(to) => moveToTab(selected, to)}
+            removal={removalOf(selected)}
             onRename={(title) => rename(selected, title)}
             onLevel={(level) => setLevel(selected, level)}
             onHide={() => takeOff(selected, 'hide')}
             onDelete={() => takeOff(selected, 'remove')}
           />
         )}
-        <HiddenPanels panels={draft.hidden} onRestore={restore} />
+        {!template && <HiddenPanels panels={draft.hidden} onRestore={restore} />}
         <VisuallyHidden>
           <span aria-live="polite">{announced}</span>
         </VisuallyHidden>

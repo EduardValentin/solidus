@@ -15,6 +15,13 @@ Panel = Annotated[dict, Field(description=descriptions.PANEL)]
 PanelOrder = Annotated[list[StrictInt] | None, Field(description=descriptions.PANEL_ORDER)]
 Arrangement = Annotated[list[dict] | None, Field(description=descriptions.ARRANGEMENT)]
 Reset = Annotated[bool, Field(description=descriptions.LAYOUT_RESET)]
+TemplateNumber = Annotated[int, Field(description=descriptions.TEMPLATE_ID)]
+TemplateName = Annotated[str, Field(description=descriptions.TEMPLATE_NAME)]
+NewName = Annotated[str | None, Field(description=descriptions.TEMPLATE_NAME)]
+CopyOf = Annotated[int | None, Field(description=descriptions.TEMPLATE_COPY_OF)]
+IsDefault = Annotated[bool | None, Field(description=descriptions.TEMPLATE_IS_DEFAULT)]
+TemplateOrder = Annotated[list[StrictInt] | None, Field(description=descriptions.TEMPLATE_ORDER)]
+TemplatePanels = Annotated[list[dict] | None, Field(description=descriptions.TEMPLATE_PANELS)]
 
 
 def register(server: MCPServer, operations: PanelOperations, gate: RunGate) -> None:
@@ -63,3 +70,37 @@ def register(server: MCPServer, operations: PanelOperations, gate: RunGate) -> N
     @described(descriptions.REMOVE_PANEL, scope=writes("ticker"))
     def remove_panel(ticker: Company, panel_id: PanelNumber) -> Result:
         return answer("remove_panel", lambda: operations.remove_panel(ticker=ticker, panel_id=panel_id))
+
+    @described(descriptions.LIST_LAYOUT_TEMPLATES, scope=READS)
+    def list_layout_templates(
+        limit: Annotated[int, Field(description=descriptions.TEMPLATE_LIMIT)] = 50,
+        offset: Annotated[int, Field(description=descriptions.TEMPLATE_OFFSET)] = 0,
+    ) -> Result:
+        return answer("list_layout_templates", lambda: operations.list_layout_templates(limit=limit, offset=offset))
+
+    @described(descriptions.LAYOUT_TEMPLATE, scope=READS)
+    def layout_template(template_id: TemplateNumber) -> Result:
+        return answer("layout_template", lambda: operations.layout_template(template_id=template_id))
+
+    @described(descriptions.CREATE_LAYOUT_TEMPLATE, scope=OWNER_ONLY)
+    def create_layout_template(name: TemplateName, copy_of: CopyOf = None) -> Result:
+        return answer("create_layout_template", lambda: operations.create_layout_template(name=name, copy_of=copy_of))
+
+    @described(descriptions.UPDATE_LAYOUT_TEMPLATE, scope=OWNER_ONLY)
+    def update_layout_template(template_id: TemplateNumber, name: NewName = None, is_default: IsDefault = None,
+                               order: TemplateOrder = None, panels: TemplatePanels = None) -> Result:
+        return answer("update_layout_template", lambda: operations.update_layout_template(
+            template_id=template_id, name=name, is_default=is_default, order=order, panels=panels))
+
+    @described(descriptions.DELETE_LAYOUT_TEMPLATE, scope=OWNER_ONLY)
+    def delete_layout_template(template_id: TemplateNumber) -> Result:
+        return answer("delete_layout_template", lambda: operations.delete_layout_template(template_id=template_id))
+
+    @described(descriptions.CHOOSE_LAYOUT_TEMPLATE, scope=OWNER_ONLY)
+    def choose_layout_template(ticker: Company, template_id: TemplateNumber) -> Result:
+        return answer("choose_layout_template", lambda: operations.choose_layout_template(
+            ticker=ticker, template_id=template_id))
+
+    @described(descriptions.SAVE_LAYOUT_AS_TEMPLATE, scope=OWNER_ONLY)
+    def save_layout_as_template(ticker: Company, name: TemplateName) -> Result:
+        return answer("save_layout_as_template", lambda: operations.save_layout_as_template(ticker=ticker, name=name))

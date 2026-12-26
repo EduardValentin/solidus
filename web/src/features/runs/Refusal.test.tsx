@@ -20,3 +20,9 @@ describe('Refusal', () => {
     expect(container).toBeEmptyDOMElement()
   })
 })
+
+it('says each reason once when the message only joins them', () => {
+  render(<Refusal error={new ApiError(422, 'the name is taken; the level is unknown', ['the name is taken', 'the level is unknown'])} />)
+
+  expect(screen.getByRole('alert')).toHaveTextContent(/^the name is taken\s*the level is unknown$/)
+})

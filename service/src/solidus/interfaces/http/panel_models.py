@@ -40,7 +40,7 @@ class PanelAnswer(BaseModel):
     title: str
     level: Level
     tab: Tab
-    basis: Basis
+    basis: Basis | None
     sizes: LevelSizes
     series: list[SeriesDescription]
     stacked: bool

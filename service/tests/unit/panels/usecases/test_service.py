@@ -188,7 +188,7 @@ def test_removing_twice_answers_the_same(service):
 
 
 def test_a_panel_on_another_page_is_refused(store, service):
-    other = store.add_template("Other")
+    other = store.create_template("Other")
     elsewhere = store.save_template_panel(other.id, described_template_panel(
         payload(key="elsewhere", level="trend", tab="overview")), 1)
     theirs = service.save_panel(ticker="BRAV", panel=payload(key="theirs"))

@@ -239,6 +239,28 @@ class RecordingOperations:
     def arrange_layout(self, *, ticker, order=None, panels=None, reset=False):
         return self._call("arrange_layout", ticker=ticker, order=order, panels=panels, reset=reset)
 
+    def list_layout_templates(self, *, limit, offset):
+        return self._call("list_layout_templates", limit=limit, offset=offset)
+
+    def layout_template(self, *, template_id):
+        return self._call("layout_template", template_id=template_id)
+
+    def create_layout_template(self, *, name, copy_of=None):
+        return self._call("create_layout_template", name=name, copy_of=copy_of)
+
+    def update_layout_template(self, *, template_id, name=None, is_default=None, order=None, panels=None):
+        return self._call("update_layout_template", template_id=template_id, name=name, is_default=is_default,
+                          order=order, panels=panels)
+
+    def delete_layout_template(self, *, template_id):
+        return self._call("delete_layout_template", template_id=template_id)
+
+    def choose_layout_template(self, *, ticker, template_id):
+        return self._call("choose_layout_template", ticker=ticker, template_id=template_id)
+
+    def save_layout_as_template(self, *, ticker, name):
+        return self._call("save_layout_as_template", ticker=ticker, name=name)
+
     def save_section(self, *, company, key, body):
         return self._call("save_section", company=company, key=key, body=body)
 

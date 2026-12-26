@@ -31,7 +31,8 @@ class CompanyLayout:
 
 @dataclass(frozen=True)
 class PlacedPanel:
-    """A panel on one company's page. A template's panel has an override, blank when nothing was changed."""
+    """A panel on a company's page, where a template's panel has an override, blank when nothing was changed.
+    A panel in its owner's arrangement, a company's own or a template's, has none."""
 
     stored: StoredPanel
     override: PanelOverride | None = None
@@ -104,10 +105,11 @@ def _in_default_order(page: Sequence[PlacedPanel]) -> list[PlacedPanel]:
     return sorted(page, key=lambda each: (each.is_own, each.stored.place, each.stored.id))
 
 
-def panel_answer(stored: StoredPanel, held: HeldFigures, *, level: Level, tab: Tab, title: str | None) -> dict:
+def panel_answer(stored: StoredPanel, held: HeldFigures | None, *, level: Level, tab: Tab, title: str | None) -> dict:
+    """A panel as its owner arranged it. What its periods are is known only with the figures a company has."""
     try:
         panel = described_stored_panel(stored)
-        description, basis, broken = asdict(panel), basis_of(panel, held), None
+        description, basis, broken = asdict(panel), None if held is None else basis_of(panel, held), None
     except PanelRefused as refused:
         panel = PanelDescription(stored.key, stored.description.get("type"), title)
         unread = {"series": [], "stacked": False, "table": None, "argument": None}

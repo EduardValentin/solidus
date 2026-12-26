@@ -4,7 +4,7 @@ from psycopg.types.json import Jsonb
 
 from port_contracts.panel_store import *  # noqa: F401,F403
 from postgres.conftest import OneConnection
-from solidus.panels.ports.facade import LayoutTemplate, StoredPanel
+from solidus.panels.ports.facade import StoredPanel
 from solidus.panels.usecases.facade import seed_standard_panels
 from solidus.panels.usecases.standard_panels import STANDARD_PANELS
 from solidus.storage.postgres.panel_store import PostgresPanelStore
@@ -16,17 +16,6 @@ class SeededPanelStore(PostgresPanelStore):
     def __init__(self, connection) -> None:
         super().__init__(OneConnection(connection))
         self._connection = connection
-
-    def add_template(self, name: str) -> LayoutTemplate:
-        self._connection.execute("INSERT INTO layout_template (name) VALUES (%s)", (name,))
-        return self.template_named(name)
-
-    def remove_template(self, template_id: int) -> None:
-        self._connection.execute("DELETE FROM layout_template WHERE id = %s", (template_id,))
-
-    def follow(self, company: str, template_id: int) -> None:
-        self._connection.execute("INSERT INTO company_layout (company, template_id) VALUES (%s, %s)",
-                                 (company, template_id))
 
     def put(self, panel: StoredPanel) -> None:
         try:

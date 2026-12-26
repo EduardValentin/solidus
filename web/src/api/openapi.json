@@ -1813,6 +1813,333 @@
         }
       }
     },
+    "/api/layout-templates": {
+      "get": {
+        "summary": "Lists the layout templates, each with its number of panels and of companies following it.",
+        "description": "Lists the layout templates, each with its number of panels and of companies following it.\nUse it to find a template id. Returns templates, each with id, name and whether it is the default, and how many more follow.",
+        "operationId": "list_layout_templates_api_layout_templates_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "The most templates to return, from 1 to 200.",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "The most templates to return, from 1 to 200."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "How many templates to skip before the first one returned.",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "How many templates to skip before the first one returned."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateListAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Creates a layout template, empty or as a copy of another.",
+        "description": "Creates a layout template, empty or as a copy of another.\nA name that exists answers with that template and created false. Returns the template, or every reason for refusing.",
+        "operationId": "create_layout_template_api_layout_templates_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_layout_template_api_layout_templates_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedTemplateAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/layout-templates/{id}": {
+      "get": {
+        "summary": "Shows one layout template with its panels.",
+        "description": "Shows one layout template with its panels.\nUse it before arranging a template. Returns its name, whether it is the default, the companies following it, the grid and its panels in order.",
+        "operationId": "layout_template_api_layout_templates__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "The template's id, as list_layout_templates gives it.",
+              "title": "Id"
+            },
+            "description": "The template's id, as list_layout_templates gives it."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Renames a layout template, marks it as the default, or stores the order, levels, tabs and titles of its panels.",
+        "description": "Renames a layout template, marks it as the default, or stores the order, levels, tabs and titles of its panels.\nWhat is not given stays. Every company following it shows the change. Returns the template, or every reason for refusing.",
+        "operationId": "update_layout_template_api_layout_templates__id__put",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "The template's id, as list_layout_templates gives it.",
+              "title": "Id"
+            },
+            "description": "The template's id, as list_layout_templates gives it."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_update_layout_template_api_layout_templates__id__put"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Deletes a layout template and returns its companies to the default.",
+        "description": "Deletes a layout template and returns its companies to the default.\nThe default and Standard are refused. Returns the companies returned, none when it was already gone.",
+        "operationId": "delete_layout_template_api_layout_templates__id__delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "The template's id, as list_layout_templates gives it.",
+              "title": "Id"
+            },
+            "description": "The template's id, as list_layout_templates gives it."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedTemplateAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companies/{ticker}/layout-template": {
+      "put": {
+        "summary": "Chooses the layout template a company's page follows.",
+        "description": "Chooses the layout template a company's page follows.\nChoosing the default follows whichever is the default later. Overrides of panels outside the template are dropped; the company's own panels stay. Returns the layout.",
+        "operationId": "choose_layout_template_api_companies__ticker__layout_template_put",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The company's ticker, such as NKE.",
+              "title": "Ticker"
+            },
+            "description": "The company's ticker, such as NKE."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_choose_layout_template_api_companies__ticker__layout_template_put"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayoutAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companies/{ticker}/layout/save-as-template": {
+      "post": {
+        "summary": "Saves a company's page as a new layout template.",
+        "description": "Saves a company's page as a new layout template.\nHidden panels are left out. Returns the template and not_copied: panels showing figures only this company has, each with its reason. The company keeps its template.",
+        "operationId": "save_layout_as_template_api_companies__ticker__layout_save_as_template_post",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The company's ticker, such as NKE.",
+              "title": "Ticker"
+            },
+            "description": "The company's ticker, such as NKE."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_save_layout_as_template_api_companies__ticker__layout_save_as_template_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedTemplateAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/companies/{ticker}/sections": {
       "put": {
         "summary": "Saves one research section of a company, replacing the one under that key, and checks it.",
@@ -3738,6 +4065,121 @@
         "type": "object",
         "title": "Body_arrange_layout_api_companies__ticker__layout_put"
       },
+      "Body_choose_layout_template_api_companies__ticker__layout_template_put": {
+        "properties": {
+          "template_id": {
+            "type": "integer",
+            "title": "Template Id",
+            "description": "The template's id, as list_layout_templates gives it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "template_id"
+        ],
+        "title": "Body_choose_layout_template_api_companies__ticker__layout_template_put"
+      },
+      "Body_create_layout_template_api_layout_templates_post": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The template's name, 1 to 60 characters."
+          },
+          "copy_of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copy Of",
+            "description": "The id of the template whose panels are copied; without it the new one is empty."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "Body_create_layout_template_api_layout_templates_post"
+      },
+      "Body_save_layout_as_template_api_companies__ticker__layout_save_as_template_post": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The template's name, 1 to 60 characters."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "Body_save_layout_as_template_api_companies__ticker__layout_save_as_template_post"
+      },
+      "Body_update_layout_template_api_layout_templates__id__put": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "The template's name, 1 to 60 characters."
+          },
+          "is_default": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Default",
+            "description": "True makes it the default template; the earlier default loses the mark."
+          },
+          "order": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order",
+            "description": "Panel ids from first to last. Panels left out follow in their present order."
+          },
+          "panels": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Panels",
+            "description": "The panels to change, each with panel_id (from layout_template) and any of level (glance, trend or all_data), tab (a key of company_layout's tabs) and title. A null level or tab returns to the default. A panel that changes tab stands last unless order names it."
+          }
+        },
+        "type": "object",
+        "title": "Body_update_layout_template_api_layout_templates__id__put"
+      },
       "BreakdownProposal": {
         "properties": {
           "name": {
@@ -4394,6 +4836,61 @@
         ],
         "title": "ConfirmedJudgment"
       },
+      "CreatedTemplateAnswer": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default"
+          },
+          "companies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Companies"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/Grid"
+          },
+          "panels": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PanelAnswer"
+                },
+                {
+                  "$ref": "#/components/schemas/BrokenPanelAnswer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Panels"
+          },
+          "created": {
+            "type": "boolean",
+            "title": "Created"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "is_default",
+          "companies",
+          "grid",
+          "panels",
+          "created"
+        ],
+        "title": "CreatedTemplateAnswer"
+      },
       "DefaultPanel": {
         "properties": {
           "id": {
@@ -4430,6 +4927,32 @@
           "tab"
         ],
         "title": "DefaultPanel"
+      },
+      "DeletedTemplateAnswer": {
+        "properties": {
+          "template_id": {
+            "type": "integer",
+            "title": "Template Id"
+          },
+          "deleted": {
+            "type": "boolean",
+            "title": "Deleted"
+          },
+          "companies_returned_to_default": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Companies Returned To Default"
+          }
+        },
+        "type": "object",
+        "required": [
+          "template_id",
+          "deleted",
+          "companies_returned_to_default"
+        ],
+        "title": "DeletedTemplateAnswer"
       },
       "DerivedAnswer": {
         "properties": {
@@ -6276,6 +6799,36 @@
         ],
         "title": "NodeAnswer"
       },
+      "NotCopiedPanel": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "reason"
+        ],
+        "title": "NotCopiedPanel"
+      },
       "NotReportedClaim": {
         "properties": {
           "line_item": {
@@ -6355,13 +6908,20 @@
             "title": "Tab"
           },
           "basis": {
-            "type": "string",
-            "enum": [
-              "switches",
-              "annual",
-              "quarterly",
-              "as_filed",
-              "trades"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "switches",
+                  "annual",
+                  "quarterly",
+                  "as_filed",
+                  "trades"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ],
             "title": "Basis"
           },
@@ -8249,6 +8809,64 @@
         ],
         "title": "SavedJudgment"
       },
+      "SavedTemplateAnswer": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default"
+          },
+          "companies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Companies"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/Grid"
+          },
+          "panels": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PanelAnswer"
+                },
+                {
+                  "$ref": "#/components/schemas/BrokenPanelAnswer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Panels"
+          },
+          "not_copied": {
+            "items": {
+              "$ref": "#/components/schemas/NotCopiedPanel"
+            },
+            "type": "array",
+            "title": "Not Copied"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "is_default",
+          "companies",
+          "grid",
+          "panels",
+          "not_copied"
+        ],
+        "title": "SavedTemplateAnswer"
+      },
       "SearchMatch": {
         "properties": {
           "ticker": {
@@ -8749,6 +9367,110 @@
           "is_default"
         ],
         "title": "Template"
+      },
+      "TemplateAnswer": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default"
+          },
+          "companies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Companies"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/Grid"
+          },
+          "panels": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PanelAnswer"
+                },
+                {
+                  "$ref": "#/components/schemas/BrokenPanelAnswer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Panels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "is_default",
+          "companies",
+          "grid",
+          "panels"
+        ],
+        "title": "TemplateAnswer"
+      },
+      "TemplateListAnswer": {
+        "properties": {
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateSummary"
+            },
+            "type": "array",
+            "title": "Templates"
+          },
+          "more": {
+            "type": "integer",
+            "title": "More"
+          }
+        },
+        "type": "object",
+        "required": [
+          "templates",
+          "more"
+        ],
+        "title": "TemplateListAnswer"
+      },
+      "TemplateSummary": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default"
+          },
+          "panels": {
+            "type": "integer",
+            "title": "Panels"
+          },
+          "companies": {
+            "type": "integer",
+            "title": "Companies"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "is_default",
+          "panels",
+          "companies"
+        ],
+        "title": "TemplateSummary"
       },
       "Thread": {
         "properties": {

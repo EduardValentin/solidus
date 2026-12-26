@@ -8,6 +8,7 @@ from solidus.interfaces.http.app import build_app
 from solidus.panels.ports.facade import PanelNotFound, PanelRefused, StoredPanel
 
 PANELS = "/api/companies/ALFA/panels"
+TEMPLATES = "/api/layout-templates"
 PAYLOAD = {"key": "sales", "type": "line", "title": "Sales",
            "series": [{"key": "revenue", "figure": {"source": "line_item", "name": "revenue"}}]}
 
@@ -178,3 +179,83 @@ def test_a_broken_panel_is_answered_as_it_is_stored():
     assert "pie is not a panel type" in broken["broken"]
     data = client.get("/api/companies/ALFA/panels/99/data").json()
     assert data == as_json(service.panel_data(ticker="ALFA", panel_id=99, period_type="FY", limit=40))
+
+
+@pytest.mark.parametrize("method, path, options, operation, arguments", [
+    ("get", TEMPLATES, {}, "list_layout_templates", {"limit": 50, "offset": 0}),
+    ("get", f"{TEMPLATES}/3", {}, "layout_template", {"template_id": 3}),
+    ("post", TEMPLATES, {"json": {"name": "Retail"}}, "create_layout_template", {"name": "Retail", "copy_of": None}),
+    ("put", f"{TEMPLATES}/3", {"json": {"is_default": True}}, "update_layout_template",
+     {"template_id": 3, "name": None, "is_default": True, "order": None, "panels": None}),
+    ("delete", f"{TEMPLATES}/3", {}, "delete_layout_template", {"template_id": 3}),
+    ("put", "/api/companies/ALFA/layout-template", {"json": {"template_id": 3}}, "choose_layout_template",
+     {"ticker": "ALFA", "template_id": 3}),
+    ("post", "/api/companies/ALFA/layout/save-as-template", {"json": {"name": "Retail"}}, "save_layout_as_template",
+     {"ticker": "ALFA", "name": "Retail"}),
+])
+def test_a_template_route_passes_its_arguments_and_answers_a_missing_template_with_404(
+        method, path, options, operation, arguments):
+    operations = RecordingOperations()
+    operations.failure = PanelNotFound("no layout template 3")
+
+    response = getattr(client_of(operations), method)(path, **options)
+
+    assert (response.status_code, response.json()) == (404, {"error": "no layout template 3"})
+    assert operations.calls == [(operation, arguments)]
+
+
+@pytest.mark.parametrize("number", [True, "2", 2.0])
+def test_a_template_order_takes_whole_numbers_only(number):
+    operations = RecordingOperations()
+
+    response = client_of(operations).put(f"{TEMPLATES}/3", json={"order": [number]})
+
+    assert (response.status_code, operations.calls) == (422, [])
+
+
+def test_each_template_route_declares_its_answer():
+    document = client_of(RecordingOperations()).get("/openapi.json").json()
+    declared = {
+        operation["operationId"].split("_api_")[0]:
+            operation["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]
+        for path, methods in document["paths"].items() if "layout-template" in path or "as-template" in path
+        for operation in methods.values()
+    }
+
+    assert declared == {
+        "list_layout_templates": "TemplateListAnswer", "layout_template": "TemplateAnswer",
+        "create_layout_template": "CreatedTemplateAnswer", "update_layout_template": "TemplateAnswer",
+        "delete_layout_template": "DeletedTemplateAnswer", "choose_layout_template": "LayoutAnswer",
+        "save_layout_as_template": "SavedTemplateAnswer",
+    }
+
+
+def test_the_declared_template_answers_keep_every_field_the_service_returns():
+    _, service = seeded_panels("ALFA")
+    client = client_of(service)
+
+    created = client.post(TEMPLATES, json={"name": "Retail", "copy_of": 1}).json()
+    template = f"{TEMPLATES}/{created['id']}"
+
+    assert created == as_json(service.layout_template(template_id=created["id"])) | {"created": True}
+    assert client.get(template).json() == as_json(service.layout_template(template_id=created["id"]))
+    assert client.get(TEMPLATES).json() == as_json(service.list_layout_templates(limit=50, offset=0))
+    assert client.put(template, json={"name": "Shops"}).json()["name"] == "Shops"
+    chosen = client.put("/api/companies/ALFA/layout-template", json={"template_id": created["id"]}).json()
+    assert chosen == client.get("/api/companies/ALFA/layout").json()
+    saved = client.post("/api/companies/ALFA/layout/save-as-template", json={"name": "Saved"}).json()
+    assert saved == as_json(service.layout_template(template_id=saved["id"])) | {"not_copied": []}
+    assert client.delete(template).json() == {
+        "template_id": created["id"], "deleted": True, "companies_returned_to_default": ["ALFA"]}
+
+
+def test_a_refused_template_change_is_a_422_with_every_reason():
+    _, service = seeded_panels("ALFA")
+
+    response = client_of(service).put(f"{TEMPLATES}/1", json={"name": "Retail", "is_default": False})
+
+    reasons = ["Standard is the service's own template and cannot be renamed or deleted; "
+               "copy it under another name instead",
+               "a default layout template is needed; mark another template as the default instead of unmarking this one"]
+    assert response.status_code == 422
+    assert response.json() == {"error": "; ".join(reasons), "reasons": reasons}

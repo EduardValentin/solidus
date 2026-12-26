@@ -15,9 +15,9 @@ const panel = (changes: Partial<DraftPanel> = {}): DraftPanel => ({
   ...changes,
 })
 
-function edit(changes: Partial<DraftPanel> = {}) {
+function edit(changes: Partial<DraftPanel> = {}, removal?: string) {
   const actions = { onRename: vi.fn(), onLevel: vi.fn(), onTab: vi.fn(), onHide: vi.fn(), onDelete: vi.fn() }
-  render(<PanelEditor panel={panel(changes)} tabs={layout().tabs} {...actions} />)
+  render(<PanelEditor panel={panel(changes)} tabs={layout().tabs} removal={removal} {...actions} />)
   return actions
 }
 
@@ -75,12 +75,12 @@ describe('PanelEditor', () => {
     expect(onHide).toHaveBeenCalled()
   })
 
-  it("asks before deleting the company's own panel", async () => {
-    const { onDelete } = edit({ own: true })
+  it('says what a deletion does before it deletes', async () => {
+    const { onDelete } = edit({ own: true }, 'It leaves the page.')
     expect(screen.queryByRole('button', { name: 'Hide' })).toBeNull()
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
-    expect(screen.getByRole('dialog', { name: 'Delete Revenue?' })).toBeVisible()
+    expect(screen.getByRole('dialog', { name: 'Delete Revenue?' })).toHaveTextContent('It leaves the page.')
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(onDelete).not.toHaveBeenCalled()

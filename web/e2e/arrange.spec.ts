@@ -62,10 +62,21 @@ async function answerFromTheMocks(page: Page) {
     pages[company] = order ? order.map((id) => stored.find((each) => each.id === id)!) : stored
   }
 
+  const standard = { id: 1, name: 'Standard', is_default: true }
+  const summary: Schemas['TemplateSummary'] = { ...standard, panels: PANELS.length, companies: 2 }
+  const template: Schemas['TemplateAnswer'] = {
+    ...standard,
+    companies: ['DECK', 'NKE'],
+    grid: { columns: 12 },
+    panels: PANELS,
+  }
+
   await page.route('**/api/**', async (route: Route) => {
     const request = route.request()
     const { pathname } = new URL(request.url())
     const [, , , company, part] = pathname.split('/')
+    if (pathname === '/api/layout-templates') return route.fulfill({ json: { templates: [summary], more: 0 } })
+    if (pathname === '/api/layout-templates/1') return route.fulfill({ json: template })
     if (part === 'layout') {
       if (request.method() === 'PUT') arrange(company, request.postDataJSON())
       return route.fulfill({ json: layout(company) })

@@ -15,6 +15,15 @@ from solidus.panels.usecases.layouts import in_order, laid_out, panel_answer, pa
 from solidus.panels.usecases.panel_data import panel_data, table_name, TableData
 from solidus.panels.usecases.panel_lines import panel_lines, TablesData
 from solidus.panels.usecases.panel_rules import GRID_COLUMNS, with_defaults
+from solidus.panels.usecases.save_as_template import save_as_template
+from solidus.panels.usecases.templates import (
+    choose_template,
+    create_template,
+    delete_template,
+    list_templates,
+    show_template,
+    update_template,
+)
 from solidus.panels.usecases.validation import described_company_panel, described_template_panel
 
 MOST_PANELS = 200
@@ -97,6 +106,37 @@ class PanelService:
             self._panels.delete_panel(panel_id)
         return {"panel_id": panel_id, "removed": True}
 
+    def list_layout_templates(self, *, limit: int, offset: int) -> dict:
+        return list_templates(self._panels, self._loaded_companies(), limit=limit, offset=offset)
+
+    def layout_template(self, *, template_id: int) -> dict:
+        return show_template(self._panels, self._loaded_companies(), template_id)
+
+    def create_layout_template(self, *, name: str, copy_of: int | None = None) -> dict:
+        template, created = create_template(self._panels, name, copy_of)
+        return self.layout_template(template_id=template.id) | {"created": created}
+
+    def update_layout_template(self, *, template_id: int, name: str | None = None,
+                               is_default: bool | None = None, order: list[int] | None = None,
+                               panels: list[dict] | None = None) -> dict:
+        update_template(self._panels, template_id, name=name, is_default=is_default, order=order,
+                        entries=panels or ())
+        return self.layout_template(template_id=template_id)
+
+    def delete_layout_template(self, *, template_id: int) -> dict:
+        returned = delete_template(self._panels, template_id)
+        return {"template_id": template_id, "deleted": True, "companies_returned_to_default": returned}
+
+    def choose_layout_template(self, *, ticker: str, template_id: int) -> dict:
+        company = self._loaded(ticker)
+        choose_template(self._panels, company, template_id)
+        return self.company_layout(ticker=company, limit=MOST_PANELS, offset=0)
+
+    def save_layout_as_template(self, *, ticker: str, name: str) -> dict:
+        saved = save_as_template(self._panels, self._loaded(ticker), name)
+        return (self.layout_template(template_id=saved.template.id)
+                | {"not_copied": [asdict(each) for each in saved.not_copied]})
+
     @contextmanager
     def _reading(self, ticker: str) -> Iterator[tuple[str, StoreReader]]:
         company = ticker_symbol(ticker)
@@ -111,6 +151,10 @@ class PanelService:
     def _loaded(self, ticker: str) -> str:
         with self._reading(ticker) as (company, _):
             return company
+
+    def _loaded_companies(self) -> set[str]:
+        with closing(self._storage.open_read_only()) as reader:
+            return {known.company.ticker for known in reader.known_companies() if known.loaded_at is not None}
 
     def _on_page(self, company: str, panel_id: int) -> StoredPanel:
         stored = self._panels.panel(panel_id)

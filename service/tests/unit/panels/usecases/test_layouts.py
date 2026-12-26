@@ -66,10 +66,10 @@ def test_a_returned_panel_holds_its_whole_description(store):
 
 
 def test_a_company_follows_its_own_template(store):
-    other = store.add_template("Other")
+    other = store.create_template("Other")
     store.save_template_panel(store.default_template().id, revenue("standard"), 1)
     store.save_template_panel(other.id, revenue("other"), 1)
-    store.follow("ALFA", other.id)
+    store.follow_template("ALFA", other.id)
 
     assert keys(laid_out(store, "ALFA").panels) == ["other"]
     assert keys(laid_out(store, "BRAV").panels) == ["standard"]
@@ -159,7 +159,7 @@ def test_a_level_alone_does_not_arrange_a_page(store):
 
 
 def test_a_place_on_another_template_does_not_arrange_this_page(store):
-    elsewhere = store.save_template_panel(store.add_template("Other").id, revenue("elsewhere"), 1)
+    elsewhere = store.save_template_panel(store.create_template("Other").id, revenue("elsewhere"), 1)
     store.save_template_panel(store.default_template().id, revenue("first"), 30)
     store.save_company_panel("ALFA", revenue("own"))
     store.save_override(PanelOverride("ALFA", elsewhere.id, 1, None, None, False))

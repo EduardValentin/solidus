@@ -29,13 +29,129 @@ def test_the_standard_template_is_the_default(store):
 
 
 def test_a_company_follows_the_default_template_until_told_otherwise(store):
-    other = store.add_template("Other")
+    other = store.create_template("Other")
 
     assert store.template_of(ALFA) == store.default_template()
-    store.follow(ALFA, other.id)
+    store.follow_template(ALFA, other.id)
 
     assert store.template_of(ALFA) == other
     assert store.template_of(BRAV) == store.default_template()
+
+
+def test_a_created_template_is_listed_after_the_earlier_ones(store):
+    standard = store.default_template()
+    second, third = store.create_template("Retail"), store.create_template("Banks")
+
+    assert (second.name, second.is_default) == ("Retail", False)
+    assert store.templates() == [standard, second, third]
+    assert store.template(second.id) == second
+    assert store.template(4242) is None
+
+
+def test_a_template_is_renamed(store):
+    template = store.create_template("Retail")
+
+    store.rename_template(template.id, "Shops")
+
+    assert store.template(template.id) == replace(template, name="Shops")
+    assert store.template_named("Retail") is None
+    with pytest.raises(PanelNotFound, match="no layout template 4242"):
+        store.rename_template(4242, "Shops")
+
+
+def test_a_new_default_unmarks_the_old_one(store):
+    standard, other = store.default_template(), store.create_template("Other")
+    store.follow_template(BRAV, other.id)
+
+    store.make_default(other.id)
+    store.make_default(other.id)
+
+    assert store.templates() == [replace(standard, is_default=False), replace(other, is_default=True)]
+    assert store.template_of(ALFA) == store.default_template() == replace(other, is_default=True)
+    assert store.followers(other.id) == [BRAV]
+
+
+def test_a_default_that_does_not_exist_leaves_the_old_one(store):
+    standard = store.default_template()
+
+    with pytest.raises(PanelNotFound, match="no layout template 4242"):
+        store.make_default(4242)
+
+    assert store.default_template() == standard
+
+
+def test_deleting_a_template_returns_its_companies_to_the_default(store):
+    other = store.create_template("Other")
+    store.follow_template(ALFA, other.id)
+    store.follow_template(BRAV, other.id)
+
+    store.delete_template(other.id)
+    store.delete_template(other.id)
+
+    assert store.templates() == [store.default_template()]
+    assert store.template_of(ALFA) == store.template_of(BRAV) == store.default_template()
+    assert store.followers(other.id) == []
+
+
+def test_a_company_follows_the_template_chosen_for_it(store):
+    first, second = store.create_template("First"), store.create_template("Second")
+    store.follow_template(BRAV, second.id)
+    store.follow_template(ALFA, first.id)
+
+    store.follow_template(ALFA, second.id)
+
+    assert store.template_of(ALFA) == second
+    assert store.followers(first.id) == []
+    assert store.followers(second.id) == [ALFA, BRAV]
+
+
+def test_following_the_default_leaves_no_row(store):
+    other = store.create_template("Other")
+    store.follow_template(ALFA, other.id)
+
+    store.follow_template(ALFA, None)
+    store.follow_template(ALFA, None)
+
+    assert store.template_of(ALFA) == store.default_template()
+    assert store.followers(other.id) == store.followers(store.default_template().id) == []
+
+
+def test_overrides_outside_a_template_are_deleted(store):
+    standard, other = store.default_template(), store.create_template("Other")
+    outside = store.save_template_panel(standard.id, panel(), 1)
+    inside = store.save_template_panel(other.id, panel(), 1)
+    kept, theirs = PanelOverride(ALFA, inside.id, 2), PanelOverride(BRAV, outside.id, 3)
+    for override in (PanelOverride(ALFA, outside.id, 4), kept, theirs):
+        store.save_override(override)
+
+    store.delete_overrides_outside(ALFA, other.id)
+
+    assert store.overrides(ALFA) == [kept]
+    assert store.overrides(BRAV) == [theirs]
+
+
+def test_a_template_panel_is_arranged_in_its_own_row(store):
+    template = store.default_template()
+    first, second = (store.save_template_panel(template.id, panel(key), 1) for key in ("first", "second"))
+    override = PanelOverride(ALFA, first.id, 4, "glance", "Renamed", False)
+    store.save_override(override)
+
+    store.arrange_template_panel(first.id, place=9, level="all_data", tab="statements", title="Turnover")
+
+    assert store.panel(first.id) == replace(
+        first, place=9, level="all_data", tab="statements", description=first.description | {"title": "Turnover"})
+    assert store.panel(second.id) == second
+    assert store.overrides(ALFA) == [override]
+
+
+def test_a_company_panel_is_not_arranged_as_a_templates(store):
+    own = store.save_company_panel(ALFA, panel())
+
+    for panel_id in (own.id, 4242):
+        with pytest.raises(PanelNotFound, match=f"no template panel {panel_id}"):
+            store.arrange_template_panel(panel_id, place=9, level="glance", tab="overview", title="Turnover")
+
+    assert store.panel(own.id) == own
 
 
 def test_a_saved_panel_is_read_back_with_its_description(store):
@@ -64,7 +180,7 @@ def test_saving_a_company_panel_again_replaces_it(store):
 
 
 def test_saving_a_template_panel_again_replaces_it(store):
-    template = store.add_template("Other")
+    template = store.create_template("Other")
 
     first = store.save_template_panel(template.id, panel(), 1)
     again = store.save_template_panel(template.id, panel(title="Net sales"), 2)
@@ -100,11 +216,11 @@ def test_a_panel_belongs_to_a_template_or_a_company(store):
 
 
 def test_removing_a_template_removes_its_panels(store):
-    template = store.add_template("Other")
+    template = store.create_template("Other")
     saved = store.save_template_panel(template.id, panel(), 1)
     store.save_override(PanelOverride(ALFA, saved.id, None, None, None, True))
 
-    store.remove_template(template.id)
+    store.delete_template(template.id)
 
     assert store.panel(saved.id) is None
     assert store.panels_of_template(template.id) == []
@@ -136,7 +252,7 @@ def test_a_panel_keeps_its_place_and_level(store):
 
 
 def test_a_new_company_panel_stands_last(store):
-    other = store.add_template("Other")
+    other = store.create_template("Other")
     store.save_template_panel(other.id, panel(), 40)
     assert store.save_company_panel(ALFA, panel("alone")).place == 1
 
@@ -145,7 +261,7 @@ def test_a_new_company_panel_stands_last(store):
     after_its_own = store.save_company_panel(ALFA, panel("third"))
     store.save_override(PanelOverride(ALFA, shared.id, 12, None, None, False))
     after_the_override = store.save_company_panel(ALFA, panel("fourth"))
-    store.follow(BRAV, other.id)
+    store.follow_template(BRAV, other.id)
 
     assert (after_the_template.place, after_its_own.place, after_the_override.place) == (6, 7, 13)
     assert store.save_company_panel(BRAV, panel()).place == 41
