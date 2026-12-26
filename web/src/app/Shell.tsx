@@ -1,5 +1,5 @@
 import { useRef, type MouseEvent } from 'react'
-import { NavLink, Outlet, useHref, useLocation, useMatch } from 'react-router'
+import { Link, NavLink, Outlet, useHref, useLocation, useMatch } from 'react-router'
 
 import { RunsLink } from '../features/runs/RunsLink.tsx'
 
@@ -29,6 +29,9 @@ export function Shell() {
   // The <base> tag would send a bare "#main" to the home page, so the link keeps the current address.
   const here = useHref({ pathname, search })
   const company = useMatch('/companies/:ticker/*')?.params.ticker?.toUpperCase()
+  const onResearch = useMatch('/companies/:ticker/research') !== null
+  const onQuestions = useMatch('/companies/:ticker/questions') !== null
+  const reading = onResearch || onQuestions
 
   function skipToContent(event: MouseEvent) {
     event.preventDefault()
@@ -60,9 +63,15 @@ export function Shell() {
               Companies
             </NavLink>
             {company && (
-              <NavLink to={`/companies/${company}`} className={NAV_LINK}>
-                {company}
-              </NavLink>
+              <>
+                <Link to={`/companies/${company}`} aria-current={reading ? undefined : 'page'} className={NAV_LINK}>
+                  {company}
+                </Link>
+                <Link to={`/companies/${company}/research`} aria-current={reading ? 'page' : undefined} className={NAV_LINK}>
+                  <TabIcon path="M12 6Q6 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15" />
+                  Research
+                </Link>
+              </>
             )}
             <RunsLink className={NAV_LINK} />
           </nav>
