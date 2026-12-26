@@ -3,6 +3,7 @@ from dataclasses import asdict, replace
 
 from solidus.research_items.ports.facade import Finding, Section
 from solidus.research_items.usecases.catalogue import section_entry
+from solidus.research_items.usecases.cited_figures import written_figures
 from solidus.research_items.usecases.research_ports import ResearchPorts
 from solidus.research_items.usecases.saving import checked, HELD, UNREAD
 
@@ -13,7 +14,7 @@ OPEN_POINTS = "open_points"
 def withhold_sections(ports: ResearchPorts, company: str, keys: Sequence[str], findings: Sequence[str],
                       already_cut: bool = False) -> tuple[str, ...]:
     """Each finding reads `<key>: <line>: <rule>: <text>`, after the reviewer's name when the engine put one.
-    `already_cut` says that the text answered the findings it was withheld for before."""
+    `already_cut` says that the findings are of reading for sense what was cut: every key has then been read."""
     named = _named(keys, findings)
     sections = _sections(ports, company)
     withheld = tuple(key for key in keys if named[key] and key in sections)
@@ -24,7 +25,20 @@ def withhold_sections(ports: ResearchPorts, company: str, keys: Sequence[str], f
         if section.run_id is not None:
             fields = {**fields, HELD: fields.get(HELD) or {"run": section.run_id, "saved": already_cut}}
         ports.research.save_section(replace(section, status="has_findings", findings=added, fields=fields))
+    if already_cut:
+        _mark_read(ports, company, keys)
     return withheld
+
+
+def _mark_read(ports: ResearchPorts, company: str, keys: Sequence[str]) -> None:
+    sections = _sections(ports, company)
+    for key in keys:
+        section = sections.get(key)
+        if section is None or section.run_id is None or "figures" in section.fields.get(HELD, {}):
+            continue
+        marker = section.fields.get(HELD) or {"run": section.run_id, "saved": True}
+        held = {**marker, "figures": list(written_figures(section.body))}
+        ports.research.save_section(replace(section, fields={**section.fields, HELD: held}))
 
 
 def close_sections(ports: ResearchPorts, company: str, keys: Sequence[str], findings: Sequence[str],

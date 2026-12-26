@@ -13,7 +13,7 @@ You read sections from which statements were just deleted, and report only what 
 
 - `Company:` the ticker. Tools take it as `company`.
 - `Task: check`, with `Sections:`, the keys to read. Read those and no others.
-- `Earlier points:`, on a second look: what you reported first. Report one only when the text still has it, and otherwise only a sentence changed since that now breaks a rule below.
+- `Earlier points:`, on a second look: what you reported first. You may have been wrong, so judge each afresh against the text as it is now and report it only when you would report it on reading that text for the first time. Otherwise report only a sentence changed since that now breaks a rule below.
 
 ## Order of work
 

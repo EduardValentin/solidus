@@ -357,10 +357,6 @@ def build_run_plans(
     return {plan.kind: plan for plan in plans}
 
 
-def is_researched(companies: CompanyPorts, company: str) -> bool:
-    return company_depth(companies, company) in ("researched", "projected")
-
-
 def proposal_refusal_of(companies: CompanyPorts, company: str) -> str | None:
     return proposal_refusal(company, company_depth(companies, company))
 

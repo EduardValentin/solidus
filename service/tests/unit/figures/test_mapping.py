@@ -305,3 +305,86 @@ def test_the_total_that_shows_the_rows_amount_is_taken_when_the_rows_own_tag_has
     item = one(result, "revenue", 2025)
     assert (item.value, item.status, item.expression) == (1000.0, "resolved", "us-gaap:SalesRevenueNet")
     assert item.detail == 'the filed row "NET OPERATING REVENUES" shows this amount'
+
+
+def income_row(concept: str, label: str, fiscal_year: int, amount: float, position: int = 1) -> FiledRow:
+    period = Period(date(fiscal_year, 1, 1), date(fiscal_year, 12, 31))
+    return FiledRow("income", position, 1, concept, label, False, period, amount)
+
+
+def report_of(mini, *rows: FiledRow):
+    return replace(mini, rows={**mini.rows, "income": list(rows)})
+
+
+def revenue_of_2024(mini, earlier_rows, later_rows, extra_facts: dict[str, float], facts) -> LineItemValue:
+    period = Period(date(2024, 1, 1), date(2024, 12, 31))
+    added = [Fact(concept, "USD", period, amount, "0000000000-25-000001", "10-K", date(2025, 2, 15))
+             for concept, amount in extra_facts.items()]
+    filed = {2024: report_of(mini, *earlier_rows), 2025: report_of(mini, *later_rows)}
+    result = resolve(annual_values=AnnualValues(AnnualFacts([*facts, *added], years=10), filed), stored=[])
+    return one(result, "revenue", 2024)
+
+
+def without_revenue_of_2024(facts):
+    return [each for each in facts if not (each.concept == "us-gaap:Revenues" and each.period.end.year == 2024)]
+
+
+def test_the_figure_a_later_report_restates_is_taken_over_the_one_the_years_own_report_showed(mini_annual_facts, mini):
+    item = revenue_of_2024(
+        mini,
+        [income_row("us-gaap:SalesRevenueGoodsNet", "Net revenues", 2024, 900.0)],
+        [income_row("us-gaap:Revenues", "Net revenues", 2024, 908.0)],
+        {"us-gaap:Revenues": 908.0, "us-gaap:SalesRevenueGoodsNet": 900.0},
+        without_revenue_of_2024(mini_annual_facts))
+
+    assert (item.value, item.status, item.expression) == (908.0, "resolved", "us-gaap:Revenues")
+    assert item.detail == "shown under this tag by a later annual report"
+
+
+def test_no_label_is_read_in_the_years_own_report_when_a_later_report_shows_the_year_under_another_tag(
+        mini_annual_facts, mini):
+    item = revenue_of_2024(
+        mini,
+        [income_row("us-gaap:SalesRevenueGoodsNet", "Net revenues", 2024, 900.0)],
+        [income_row("mini:RevenueRecast", "Net revenues", 2024, 908.0)],
+        {"us-gaap:SalesRevenueGoodsNet": 900.0, "us-gaap:Revenues": 1010.0},
+        without_revenue_of_2024(mini_annual_facts))
+
+    assert (item.value, item.status) == (None, "mismatch")
+
+
+def test_a_label_is_still_read_when_a_later_report_shows_the_year_under_the_same_tag(mini_annual_facts, mini):
+    item = revenue_of_2024(
+        mini,
+        [income_row("us-gaap:SalesRevenueGoodsNet", "Net revenues", 2024, 900.0)],
+        [income_row("us-gaap:SalesRevenueGoodsNet", "Net revenues", 2024, 908.0)],
+        {"us-gaap:SalesRevenueGoodsNet": 908.0, "us-gaap:Revenues": 1010.0},
+        without_revenue_of_2024(mini_annual_facts))
+
+    assert (item.value, item.status, item.expression) == (908.0, "resolved", "us-gaap:SalesRevenueGoodsNet")
+
+
+def test_a_revenue_label_is_refused_when_another_sales_row_is_larger(mini_annual_facts, mini):
+    item = revenue_of_2024(
+        mini,
+        [income_row("us-gaap:SalesRevenueGoodsNet", "Net sales", 2024, 800.0),
+         income_row("mini:SalesAndFinanceRevenue", "Total sales and finance revenue", 2024, 1000.0, position=2),
+         income_row("us-gaap:CostOfRevenue", "Cost of sales", 2024, 1200.0, position=3)],
+        [],
+        {"us-gaap:SalesRevenueGoodsNet": 800.0, "us-gaap:Revenues": 1010.0},
+        without_revenue_of_2024(mini_annual_facts))
+
+    assert (item.value, item.status) == (None, "mismatch")
+
+
+def test_a_larger_cost_or_expense_row_does_not_make_a_revenue_row_a_sub_total(mini_annual_facts, mini):
+    item = revenue_of_2024(
+        mini,
+        [income_row("us-gaap:SalesRevenueGoodsNet", "Net sales", 2024, 800.0),
+         income_row("us-gaap:CostOfRevenue", "Cost of sales", 2024, 900.0, position=2),
+         income_row("us-gaap:SellingAndMarketingExpense", "Sales and marketing", 2024, 950.0, position=3)],
+        [],
+        {"us-gaap:SalesRevenueGoodsNet": 800.0, "us-gaap:Revenues": 1010.0},
+        without_revenue_of_2024(mini_annual_facts))
+
+    assert (item.value, item.status) == (800.0, "resolved")

@@ -13,6 +13,8 @@ class LineItem:
     label_patterns: tuple[str, ...] = ()
     balance_side: str | None = None
     notes_allowed: bool = False
+    # A row matched by its label is a sub-total when a larger row's label matches this
+    totalled_by: str | None = None
 
 
 @dataclass(frozen=True)
@@ -51,7 +53,8 @@ _ITEMS = (
         "RevenueFromContractWithCustomerIncludingAssessedTax",
         "SalesRevenueNet",
         "Revenue",
-    ), label_patterns=(r"^(total )?(net )?(operating )?(revenues?|sales)$",)),
+    ), label_patterns=(r"^(total )?(net )?(operating )?(revenues?|sales)$",),
+        totalled_by=r"^(?!cost)(?!.*\b(expenses?|marketing|administrative)\b).*\b(revenues?|sales)\b"),
     LineItem("net_income", "income", "USD", _gaap(
         "NetIncomeLoss",
         "ProfitLoss",

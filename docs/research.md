@@ -8,7 +8,7 @@ Research is stored as items in the database. A **section** is prose under a key 
 
 A section shows a panel of the company's page with a line that holds only `[[panel:<id>]]`; the line counts as no word and holds no figure. A reference to a panel that is not on the page, hidden ones included, or one that shares its line with other text, is refused, and so is a judgment on such a panel.
 
-Every save is checked with no agent and answers `passed` or `has_findings` with each finding's rule, line and sentence: an unstored figure, an unreadable or ambiguous scale, a table, a heading, too many words or an excluded phrase. A wrong input is refused with every reason at once. Each item records the company's latest period; `read_research` shows which need renewal, and `confirm_judgment` restamps a judgment that still holds. A company with a passed item has the depth `researched`, and `open_company` lists the items that need renewal under `waiting`.
+Every save is checked with no agent and answers `passed` or `has_findings` with each finding's rule, line and sentence: an unstored figure, an unreadable or ambiguous scale, a table, a heading, too many words or an excluded phrase. A wrong input is refused with every reason at once. Each item records the company's latest period; `read_research` shows which need renewal, and `confirm_judgment` restamps a judgment that still holds. A company with a passed section other than the verdict has the depth `researched`, which a judgment alone does not give, and `open_company` lists the items that need renewal under `waiting`.
 
 ## The stored verdict
 

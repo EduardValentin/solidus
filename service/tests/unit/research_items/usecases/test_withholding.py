@@ -1,8 +1,10 @@
 from dataclasses import replace
 from datetime import timedelta
 
+import pytest
+
 from solidus.kernel.facade import calling_run, RunCaller
-from solidus.research_items.ports.facade import Finding
+from solidus.research_items.ports.facade import Finding, ItemRefused
 from solidus.research_items.usecases.facade import (
     close_sections,
     note_open_points,
@@ -192,3 +194,39 @@ def test_open_points_change_no_state_and_leave_no_trace_once_gone(ports):
 
     assert (noted.status, noted.findings, list(noted.fields)) == ("passed", (), ["open_points"])
     assert saved(ports)["business"].fields == {}
+
+
+def held_for_repair(ports):
+    withhold_sections(ports, "MINI", KEYS, ["business: 1: broken: no subject"], already_cut=True)
+
+
+def test_a_repair_does_not_stand_in_for_a_cut_that_saved_nothing(ports):
+    cut_in_run_7(ports)
+    held_for_repair(ports)
+
+    save_in_run(ports, 7, "business", "The company sells shoes.")
+
+    assert close_sections(ports, "MINI", KEYS, [FINDING], []) == ("business",)
+
+
+def test_a_repair_that_adds_a_figure_is_refused_and_the_text_kept(ports):
+    cut_in_run_7(ports)
+    save_in_run(ports, 7, "business", "Sales of $3 million fell.")
+    held_for_repair(ports)
+
+    with pytest.raises(ItemRefused) as refused:
+        save_in_run(ports, 7, "business", "Sales of $3 million fell by 4%.")
+
+    assert refused.value.reasons == (
+        "a repair adds no figure, and the section did not hold 4% before; write it without that",)
+    assert saved(ports)["business"].body == "Sales of $3 million fell."
+    save_in_run(ports, 7, "business", "The company's sales of $3 million fell.")
+    assert saved(ports)["business"].body == "The company's sales of $3 million fell."
+
+
+def test_a_repair_of_a_section_cut_before_sections_were_held_adds_no_figure_either(ports):
+    save_in_run(ports, 7, "business")
+    held_for_repair(ports)
+
+    with pytest.raises(ItemRefused):
+        save_in_run(ports, 7, "business", "It sells 4% more shoes.")

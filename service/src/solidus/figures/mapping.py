@@ -1,10 +1,11 @@
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from datetime import date
 
 from solidus.figures.annual_values import AnnualValues
 from solidus.figures.claims import concept_off_statement, FOUND_STATUSES
-from solidus.figures.filed_statements import FiledStatements
+from solidus.figures.filed_statements import FiledStatements, latest_filed_value
 from solidus.kernel.facade import (
     concepts,
     COVER_STATEMENT,
@@ -37,6 +38,34 @@ class _Year:
         if self.statements is None or self.item.statement == COVER_STATEMENT:
             return None
         return self.statements.rows.get(self.item.statement)
+
+    @property
+    def period_end(self) -> date:
+        return self.annual_values.annual.period_end(self.fiscal_year)
+
+    def later_report(self) -> FiledStatements | None:
+        """The newest later annual report whose statement still shows this year."""
+        for report_year in sorted(self.annual_values.filed, reverse=True):
+            statements = self.annual_values.filed[report_year]
+            if report_year > self.fiscal_year and any(
+                row.period.end == self.period_end for row in statements.rows.get(self.item.statement, [])
+            ):
+                return statements
+        return None
+
+    def shown_later(self, expression: str) -> bool:
+        return all(
+            latest_filed_value(self.annual_values.filed, self.item.statement, c, self.fiscal_year + 1, self.period_end)
+            == self.annual_values.values(c)[self.fiscal_year]
+            for c in concepts(expression)
+        )
+
+    def is_sub_total(self, amount: float) -> bool:
+        return self.item.totalled_by is not None and any(
+            row.period.end == self.period_end and row.value > amount
+            and re.search(self.item.totalled_by, row.label, re.IGNORECASE)
+            for row in self.filed_rows
+        )
 
     def missing_concept(self, expression: str) -> str | None:
         return next((c for c in concepts(expression) if self.fiscal_year not in self.annual_values.values(c)), None)
@@ -87,7 +116,11 @@ def _from_label(year: _Year) -> _Outcome | None:
     if len(matches) != 1:
         return None
     [(concept, label)] = matches.items()
-    shown = year.statements.value(year.item.statement, concept, year.annual_values.annual.period_end(year.fiscal_year))
+    later = year.later_report()
+    shown = (later or year.statements).value(year.item.statement, concept, year.period_end)
+    own = year.statements.value(year.item.statement, concept, year.period_end)
+    if (later is not None and shown is None) or (own is not None and year.is_sub_total(own)):
+        return None
     same_amount = next((expression for expression in year.item.defaults
                         if year.missing_concept(expression) is None and year.found(expression, "").value == shown), None)
     if same_amount is not None:
@@ -99,6 +132,7 @@ def _from_label(year: _Year) -> _Outcome | None:
 
 def _from_defaults(year: _Year) -> _Outcome:
     first_mismatch: _Outcome | None = None
+    restated: str | None = None
     for expression in year.item.defaults:
         if year.missing_concept(expression) is not None:
             continue
@@ -106,6 +140,10 @@ def _from_defaults(year: _Year) -> _Outcome:
         if off_statement is None:
             return year.found(expression, "")
         first_mismatch = first_mismatch or year.mismatch(expression, off_statement)
+        if restated is None and year.shown_later(expression):
+            restated = expression
+    if restated is not None:
+        return year.found(restated, "shown under this tag by a later annual report")
     labelled = _from_label(year)
     if labelled is not None:
         return labelled

@@ -24,7 +24,8 @@ CUT = ("Task: cut\n"
 REPAIR = ("Task: repair\n"
           "A cut left the sentences below broken: each has lost what it rests on, or no longer matches what follows it.\n"
           "Change only what each line names, so that the section reads whole: name again what a pronoun or a \"the\" "
-          "stands for, make a count match its list, or delete the sentence.\n"
+          "stands for, make a count match its list, or delete the sentence. If a sentence already reads whole, leave it "
+          "as it is.\n"
           "Add no new fact, figure or source. Save each named section with save_section.")
 
 # (company, the keys, the findings, then True when their text is already cut) -> the keys withheld, joined by ", "
@@ -98,7 +99,7 @@ def _after_the_cut(company: str, subject: Subject, done: Mapping[str, StepResult
     read = "\n".join([f"Company: {company}", "Task: check", f"Sections: {', '.join(cut)}"])
     if first not in done:
         return AgentStep(first, SENSE_READER, read, (f"cut.{subject.name}",), must_report=True)
-    broken = done[first].findings
+    broken = _of_the_sections(done[first].findings, cut)
     if broken:
         if hold not in done:
             return ServiceStep(hold, lambda: withhold(company, cut, broken, True))
@@ -109,9 +110,14 @@ def _after_the_cut(company: str, subject: Subject, done: Mapping[str, StepResult
         if second not in done:
             return AgentStep(second, SENSE_READER, "\n".join([read, "Earlier points:", *broken]), (repair,),
                              must_report=True, conversation=_conversation(done[first]))
-        broken = done[second].findings
+        broken = _of_the_sections(done[second].findings, cut)
     findings, points = open_findings(review, done), open_points(review, done)
     return ServiceStep(settling, lambda: close(company, subject.keys, findings, points, broken))
+
+
+def _of_the_sections(findings: Sequence[str], keys: Sequence[str]) -> tuple[str, ...]:
+    # A finding reads `<key>: <line>: broken: <text>`; one of a section that was not asked for is dropped
+    return tuple(finding for finding in findings if finding.partition(": ")[0] in keys)
 
 
 def _conversation(step: StepResult) -> str | None:
