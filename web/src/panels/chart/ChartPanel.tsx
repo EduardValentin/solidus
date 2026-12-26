@@ -1,5 +1,5 @@
 import { ScanSearch } from 'lucide-react'
-import { useContext, useState, type ComponentType, type ReactNode } from 'react'
+import { useContext, useState, type ReactNode } from 'react'
 
 import { Button } from '../../ui/Button.tsx'
 import { ChartFrame } from '../../ui/ChartFrame.tsx'
@@ -10,7 +10,7 @@ import type { PanelProps } from '../registry.ts'
 import { ChartDialogs } from './chartDialogs.ts'
 import { Inspect } from './Inspect.tsx'
 import { Legend } from './Legend.tsx'
-import { PlotArea, type PlotProps } from './Plot.tsx'
+import { PlotArea } from './Plot.tsx'
 import { RangeControl } from './RangeControl.tsx'
 import type { Chart } from './useChart.ts'
 
@@ -18,8 +18,6 @@ type Props = PanelProps & {
   chart: Chart
   beside?: ReactNode
   table?: ReactNode
-  /** What draws the marks; bars, lines and diamonds on two axes unless the chart brings its own. */
-  plot?: ComponentType<PlotProps>
 }
 
 export function ChartPanel(props: Props) {
@@ -53,16 +51,7 @@ export function ChartPanel(props: Props) {
   )
 }
 
-function ChartView({
-  chart,
-  data,
-  stacked,
-  enlarged,
-  rowActions,
-  rowMarkers,
-  level,
-  plot: Plot = PlotArea,
-}: Props & { enlarged?: boolean }) {
+function ChartView({ chart, data, stacked, enlarged, rowActions, rowMarkers, level }: Props & { enlarged?: boolean }) {
   const [inspecting, setInspecting] = useState(false)
   const { inspection } = useContext(ChartDialogs)
   const notes = notesFor(data, enlarged ? 'trend' : level, chart)
@@ -77,14 +66,20 @@ function ChartView({
         notes={notes && <PanelNotes title={data.title} notes={notes} />}
         inspection={
           (!inspection || enlarged || !notes) && (
-            <Button size="compact" icon={ScanSearch} variant="plain" onClick={() => setInspecting(true)} aria-haspopup="dialog">
+            <Button
+              size="compact"
+              icon={ScanSearch}
+              variant="plain"
+              onClick={() => setInspecting(true)}
+              aria-haspopup="dialog"
+            >
               Inspect
             </Button>
           )
         }
       >
         <Inspect title={data.title} chart={chart}>
-          <Plot periods={chart.shown.periods} drawn={chart.drawn} stacked={stacked} />
+          <PlotArea periods={chart.shown.periods} drawn={chart.drawn} stacked={stacked} />
         </Inspect>
       </ChartFrame>
       {(inspecting || fromMenu) && (

@@ -15,7 +15,7 @@ import { sliverScale } from './sliverScale.ts'
 
 type Period = PanelData['periods'][number]
 /** What a chart's plot is given: the periods of the range and the series that are on. */
-export type PlotProps = { periods: Period[]; drawn: Drawn[]; stacked?: boolean }
+type PlotProps = { periods: Period[]; drawn: Drawn[]; stacked?: boolean }
 
 const PERIODS_THAT_FIT = 8
 const QUARTER_TICK_OVERHANG = 22

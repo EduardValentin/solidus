@@ -29,8 +29,8 @@ type PanelKind = {
   plot: boolean
   /** The rows and caption to hold room for while its data loads. */
   skeleton: (panel: WorkingPanel, level: Level) => { rows: number; caption: boolean }
-  /** Whether an answer holds nothing it would draw. */
-  isEmpty: (data: PanelData) => boolean
+  /** Whether an answer holds nothing it would draw; a type says only if it differs from `hasNothing`. */
+  isEmpty?: (data: PanelData) => boolean
 }
 
 const hasBreakdown = (panel: WorkingPanel) => panel.series.some(({ figure }) => figure?.source === 'breakdown')
@@ -47,21 +47,24 @@ const hasNothing = ({ periods, table, members, headline }: PanelData) =>
   periods.length === 0 && !table?.rows.length && !members?.length && !headline
 
 const KINDS: Record<WorkingPanel['type'], PanelKind> = {
-  line: { component: Line, plot: true, skeleton: charted, isEmpty: hasNothing },
-  bar: { component: Bar, plot: true, skeleton: charted, isEmpty: hasNothing },
-  bar_line: { component: BarLine, plot: true, skeleton: charted, isEmpty: hasNothing },
-  assumption_actual: { component: AssumptionActual, plot: true, skeleton: charted, isEmpty: hasNothing },
-  figure: { component: Figure, plot: true, skeleton: charted, isEmpty: hasNothing },
-  table: { component: Table, plot: false, skeleton: listed, isEmpty: hasNothing },
-  built_table: { component: BuiltTable, plot: false, skeleton: listed, isEmpty: hasNothing },
+  line: { component: Line, plot: true, skeleton: charted },
+  bar: { component: Bar, plot: true, skeleton: charted },
+  bar_line: { component: BarLine, plot: true, skeleton: charted },
+  assumption_actual: { component: AssumptionActual, plot: true, skeleton: charted },
+  figure: { component: Figure, plot: true, skeleton: charted },
+  table: { component: Table, plot: false, skeleton: listed },
+  built_table: { component: BuiltTable, plot: false, skeleton: listed },
 }
 
 /** A type this app does not know loads as a table and says so once its data arrives. */
-const UNKNOWN: Omit<PanelKind, 'component'> = { plot: false, skeleton: listed, isEmpty: hasNothing }
+const UNKNOWN: Omit<PanelKind, 'component'> = { plot: false, skeleton: listed }
 
 const known = (type: string) => (Object.hasOwn(KINDS, type) ? KINDS[type as keyof typeof KINDS] : undefined)
 
-export const kindOf = (type: string): Omit<PanelKind, 'component'> => known(type) ?? UNKNOWN
+export const kindOf = (type: string): Required<Omit<PanelKind, 'component'>> => ({
+  isEmpty: hasNothing,
+  ...(known(type) ?? UNKNOWN),
+})
 
 export const componentFor = (type: string): PanelComponent | undefined => known(type)?.component
 
