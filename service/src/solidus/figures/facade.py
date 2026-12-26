@@ -74,6 +74,7 @@ from solidus.figures.tracking import (
     TRACKING_STATUSES,
     TrackingStatus,
 )
+from solidus.figures.verdict import conclusion, VERDICT_JUDGMENTS
 
 __all__ = [
     "ANNUAL",
@@ -97,6 +98,7 @@ __all__ = [
     "case_order_warnings",
     "compute_metrics",
     "concept_off_statement",
+    "conclusion",
     "conflicting_claims",
     "cover_page_shares",
     "Disagreement",
@@ -157,6 +159,7 @@ __all__ = [
     "UnknownFiscalYear",
     "UNMAPPED",
     "unshowable_figures",
+    "VERDICT_JUDGMENTS",
     "with_absences",
     "with_unsourced_balance_sheet_lines",
     "yoy_growth",
