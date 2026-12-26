@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 
 import type { Run } from '../../api/runs.ts'
-import { RunProgress } from '../../features/runs/RunProgress.tsx'
+import { RunProgress } from '../runs/RunProgress.tsx'
 import { useShownRuns } from './useShownRuns.ts'
 
 /** The progress of the runs a page of a company shows, and how to show the one just started. */

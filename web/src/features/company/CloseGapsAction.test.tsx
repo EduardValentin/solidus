@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { CompanyStatus } from '../../api/companies.ts'
 import type { Run } from '../../api/runs.ts'
-import { run } from '../../features/runs/testing.ts'
+import { run } from '../runs/testing.ts'
 import { renderWithClient, serve } from '../../testing.tsx'
 import { Gaps } from './Gaps.tsx'
-import { calm } from './testing.tsx'
+import { calm } from './testing.ts'
 
 const gapped: CompanyStatus = {
   ...calm,

@@ -2,7 +2,7 @@ import { useDeferredValue, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { isActive, useActiveRuns, useRun } from '../../api/runs.ts'
-import { namedRunId } from '../../features/runs/namedRunId.ts'
+import { namedRunId } from '../runs/namedRunId.ts'
 import { useSearchChange } from './useSearchChange.ts'
 
 /**

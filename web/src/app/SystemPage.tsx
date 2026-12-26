@@ -47,7 +47,7 @@ import {
   SubjectPicker,
   PanelRow,
   PeriodControls,
-} from '../pages/company/CompanyLayout.tsx'
+} from '../features/company/CompanyLayout.tsx'
 import { Panel, SectionHeading } from '../ui/Panel.tsx'
 import { SegmentedControl } from '../ui/SegmentedControl.tsx'
 import { Change, Stat, StatStrip, StatSkeleton, StatPeriod } from '../ui/Stat.tsx'

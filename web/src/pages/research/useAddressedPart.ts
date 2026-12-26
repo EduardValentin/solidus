@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigationType } from 'react-router'
 
-import { keepInView } from '../company/keepInView.ts'
+import { keepInView } from '../../features/company/keepInView.ts'
 
 /** Opens the page at the section or judgment the address names, once what the page holds has arrived. */
 export function useAddressedPart(ready: boolean) {

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { CompanyStatus } from '../../api/companies.ts'
 import { renderWithClient, serve } from '../../testing.tsx'
 import { Gaps } from './Gaps.tsx'
-import { calm } from './testing.tsx'
+import { calm } from './testing.ts'
 
 const entry = (label: string, ...fiscal_years: number[]) => ({ label, fiscal_years })
 const group = (sentence: string, ...entries: ReturnType<typeof entry>[]) => ({ sentence, entries })

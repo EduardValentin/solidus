@@ -1,5 +1,5 @@
 import type { CompanyStatus } from '../../api/companies.ts'
-import { JobStatus } from '../../features/jobs/JobStatus.tsx'
+import { JobStatus } from '../jobs/JobStatus.tsx'
 
 const JOB_WORDS: Record<string, string> = {
   load_company: 'Loading',

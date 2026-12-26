@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router'
 
 import type { Panel, PanelLine, PeriodType, Tab } from '../../api/panels.ts'
-import { keepInView } from './keepInView.ts'
+import { keepInView } from '../../features/company/keepInView.ts'
 
 type Found = { line: PanelLine; inTable: boolean }
 

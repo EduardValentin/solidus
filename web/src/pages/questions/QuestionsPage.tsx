@@ -6,7 +6,7 @@ import { ButtonLink } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Reading } from '../../ui/Page.tsx'
 import { Skeleton } from '../../ui/State.tsx'
-import { CompanyFrame } from '../company/CompanyFrame.tsx'
+import { CompanyFrame } from '../../features/company/CompanyFrame.tsx'
 
 export function QuestionsPage() {
   const ticker = useParams().ticker!.toUpperCase()

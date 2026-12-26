@@ -24,7 +24,7 @@ import { Panel } from '../../ui/Panel.tsx'
 import { PinnedControls } from '../../ui/PinnedControls.tsx'
 import { ReadFailure } from '../../ui/ReadState.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
-import { CompanyFrame } from '../company/CompanyFrame.tsx'
+import { CompanyFrame } from '../../features/company/CompanyFrame.tsx'
 
 export function ProjectionPage() {
   const ticker = useParams().ticker!.toUpperCase()

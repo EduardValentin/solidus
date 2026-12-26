@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 import type { Tab } from '../../api/panels.ts'
-import { tabNamed, type PageTab } from './pageTabs.ts'
+import { tabNamed, type PageTab } from '../../features/company/pageTabs.ts'
 
 /**
  * The tab the address names, the tabs opened so far, and how to choose one, which adds one history entry.

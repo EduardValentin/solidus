@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { PanelLine } from '../../api/panels.ts'
 import { findLines } from './findLines.ts'
-import { line } from './testing.tsx'
+import { line } from './testing.ts'
 
 const LINES: PanelLine[] = [
   line({ panel: 'Revenue', label: 'Revenue', kind: 'panel' }),

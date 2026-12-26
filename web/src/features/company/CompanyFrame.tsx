@@ -30,7 +30,7 @@ import {
 } from '../../api/companies.ts'
 import { useLayout, type PanelLine } from '../../api/panels.ts'
 import { useQuarterUpdate } from '../../api/quarterUpdate.ts'
-import { updateTitle } from '../../features/quarter-update/request.ts'
+import { updateTitle } from '../quarter-update/request.ts'
 import { OpenGaps } from '../../panels/frame/PanelNotes.tsx'
 import { useActiveRuns, type Run } from '../../api/runs.ts'
 import { Button, ButtonLink, IconButton } from '../../ui/Button.tsx'

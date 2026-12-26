@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { panel } from '../../panels/testing.ts'
 import { tabNamed, tabsOf } from './pageTabs.ts'
-import { TABS } from './testing.tsx'
+import { TABS } from './testing.ts'
 
 const PANELS = [
   panel({ id: 1, tab: 'cash-debt' }),

@@ -8,7 +8,7 @@ import { ResearchOverview } from '../../features/research/ResearchOverview.tsx'
 import { AskQuestion } from '../../features/thread/AskQuestion.tsx'
 import { LatestQuestions } from '../../features/thread/LatestQuestions.tsx'
 import { JumpToStatement } from './JumpToStatement.tsx'
-import type { PageTab } from './pageTabs.ts'
+import type { PageTab } from '../../features/company/pageTabs.ts'
 import { PanelGrid } from './PanelGrid.tsx'
 import { PeersEditor } from './PeersEditor.tsx'
 

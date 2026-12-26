@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { renderWithClient } from '../../testing.tsx'
 import { StatusBanner } from './StatusBanner.tsx'
-import { calm, job } from './testing.tsx'
+import { calm, job } from './testing.ts'
 
 describe('StatusBanner', () => {
   it('lists what waits, jobs and the warning', () => {
