@@ -15,26 +15,42 @@ import {
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { Bar, CartesianGrid, ComposedChart, LabelList, Line, ResponsiveContainer, XAxis, YAxis } from 'recharts'
 
+import type { PanelData } from '../api/panels.ts'
+import { BarLine } from '../panels/bar-line/BarLine.tsx'
+import { ChartDialogs } from '../panels/chart/chartDialogs.ts'
+import { ActivityDot } from '../ui/Masthead.tsx'
+import { FormDialog } from '../ui/FormDialog.tsx'
+import { FilterBar } from '../ui/FilterBar.tsx'
+import { ReadState, ReadFailure } from '../ui/ReadState.tsx'
+import { Refusal } from '../ui/Refusal.tsx'
+import { ShowMore } from '../ui/ShowMore.tsx'
+import { Text } from '../ui/Text.tsx'
+import { VisuallyHidden } from '../ui/VisuallyHidden.tsx'
 import { Button, ButtonLink, IconButton } from '../ui/Button.tsx'
-import { ChartFrame, ChartTooltip, Legend, RangeTrigger, type ChartSeries } from '../ui/ChartFrame.tsx'
-import { Check } from '../ui/Check.tsx'
-import { CellWords,DataTable } from '../ui/DataTable.tsx'
+import { ChartTooltip, PanelSkeleton, type ChartSeries } from '../ui/ChartFrame.tsx'
+import { Check, Choices } from '../ui/Check.tsx'
+import { CellWords, DataTable } from '../ui/DataTable.tsx'
 import { Facts } from '../ui/Facts.tsx'
 import { Dialog } from '../ui/Dialog.tsx'
 import { Disclosure } from '../ui/Disclosure.tsx'
 import { Field, Select } from '../ui/Field.tsx'
 import { ListRow, RecordList } from '../ui/ListRow.tsx'
-import { RowTable } from '../ui/RowTable.tsx'
+import { RowTable, WhenStacked, WhenColumns } from '../ui/RowTable.tsx'
 import { Menu } from '../ui/Menu.tsx'
 import { Meter } from '../ui/Meter.tsx'
 import { MiniBars } from '../ui/MiniBars.tsx'
-import { Page,Reading } from '../ui/Page.tsx'
-import { CompanyIndex,CompanyLayout,SubjectPicker } from '../pages/company/CompanyLayout.tsx'
+import { Page, Reading } from '../ui/Page.tsx'
+import {
+  CompanyIndex,
+  CompanyLayout,
+  SubjectPicker,
+  PanelRow,
+  PeriodControls,
+} from '../pages/company/CompanyLayout.tsx'
 import { Panel, SectionHeading } from '../ui/Panel.tsx'
 import { SegmentedControl } from '../ui/SegmentedControl.tsx'
-import { Change, Stat, StatStrip } from '../ui/Stat.tsx'
+import { Change, Stat, StatStrip, StatSkeleton, StatPeriod } from '../ui/Stat.tsx'
 import { Skeleton, State } from '../ui/State.tsx'
 import { Status, statuses, type StatusName } from '../ui/Status.tsx'
 import { NavTabs, Tabs } from '../ui/Tabs.tsx'
@@ -73,7 +89,11 @@ const series: ChartSeries[] = [
       </svg>
     ),
   },
-  { label: 'Net margin', key: 'margin', swatch: <span aria-hidden className="w-5 shrink-0 border-t-2 border-dashed border-teal" /> },
+  {
+    label: 'Net margin',
+    key: 'margin',
+    swatch: <span aria-hidden className="w-5 shrink-0 border-t-2 border-dashed border-teal" />,
+  },
 ]
 const trend = history.map((item) => item.sales)
 const options = (values: string[]) => values.map((value) => ({ value, label: value }))
@@ -218,8 +238,10 @@ function Fields() {
             <Select label="Destination" error="Choose a destination">
               <option>None</option>
             </Select>
-            <Check type="radio" name="choice" label="Annual" defaultChecked />
-            <Check type="radio" name="choice" label="Quarterly" detail="Last four quarters" />
+            <Choices legend="Frequency">
+              <Check type="radio" name="choice" label="Annual" defaultChecked />
+              <Check type="radio" name="choice" label="Quarterly" detail="Last four quarters" />
+            </Choices>
             <SegmentedControl
               label="Interval"
               value="Annual"
@@ -298,9 +320,9 @@ function Feedback() {
   )
 }
 
-function Figures({ recent = history }: { recent?: typeof history }) {
+function Figures() {
   const [info, setInfo] = useState(false)
-  const periods = recent.toReversed()
+  const periods = history.toReversed()
   return (
     <>
       <DataTable
@@ -311,13 +333,21 @@ function Figures({ recent = history }: { recent?: typeof history }) {
           {
             key: 'revenue',
             label: 'Revenue',
-            values: Object.fromEntries(periods.map(p=>[p.year,p.amount])),
+            values: Object.fromEntries(periods.map((p) => [p.year, p.amount])),
             info: <IconButton label="Explain revenue" icon={Info} onClick={() => setInfo(true)} />,
           },
-          { key: 'margin', label: 'Net margin', values: Object.fromEntries(periods.map(p=>[p.year,p.percent])) },
+          { key: 'margin', label: 'Net margin', values: Object.fromEntries(periods.map((p) => [p.year, p.percent])) },
           { key: 'other', group: 'Cash flow' },
-          { key: 'investing', label: 'Investing cash flow', values: {2025:'−$150M',2024:'−$10M',2023:'−$3M',2022:'$0',2021:null} },
-          { key: 'buyback', label: 'Share repurchases', values: {2025:<CellWords>not reported</CellWords>,2024:'−$2M',2023:'$0',2022:'−$1M',2021:null} },
+          {
+            key: 'investing',
+            label: 'Investing cash flow',
+            values: { 2025: '−$150M', 2024: '−$10M', 2023: '−$3M', 2022: '$0', 2021: null },
+          },
+          {
+            key: 'buyback',
+            label: 'Share repurchases',
+            values: { 2025: <CellWords>not reported</CellWords>, 2024: '−$2M', 2023: '$0', 2022: '−$1M', 2021: null },
+          },
         ]}
         notes={<Disclosure title="Notes">Year ended 31 December. USD in millions.</Disclosure>}
       />
@@ -328,146 +358,61 @@ function Figures({ recent = history }: { recent?: typeof history }) {
   )
 }
 
-type PlotProps = {
-  enlarged?: boolean
-  hidden: string[]
-  setHidden: (hidden: string[]) => void
-  years: string
-  setYears: (years: string) => void
-}
-
-function Plot({ enlarged, hidden, setHidden, years, setYears }: PlotProps) {
-  const [layer, setLayer] = useState('')
-  const [draft, setDraft] = useState(years)
-  const recent = history.slice(-parseInt(years))
-  const close = () => setLayer('')
-  const axis = { fill: 'var(--color-quiet)', fontSize: 12 }
-  return (
-    <>
-      <ChartFrame
-        enlarged={enlarged}
-        legend={<Legend series={series} hidden={hidden} onChange={setHidden} />}
-        range={
-          <RangeTrigger
-            range={years === '1Y' ? 'FY2025' : 'FY' + recent[0].year + ' – FY2025'}
-            onOpen={() => {
-              setDraft(years)
-              setLayer('Chart range')
-            }}
-          />
-        }
-        inspection={
-          <Button variant="plain" onClick={() => setLayer('Inspect')}>
-            Inspect
-          </Button>
-        }
-      >
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={recent} margin={{ top: 24, left: 0, right: 0 }}>
-            <CartesianGrid vertical={false} stroke="var(--color-rule)" strokeDasharray="3 4" />
-            <XAxis dataKey="year" tick={axis} tickLine={false} stroke="var(--color-edge)" />
-            <YAxis width={42} tick={axis} tickLine={false} axisLine={false} tickFormatter={(v) => '$' + v + 'M'} />
-            <YAxis
-              yAxisId="right"
-              domain={[0, 30]}
-              width={34}
-              orientation="right"
-              tick={axis}
-              tickLine={false}
-              axisLine={false}
-              unit="%"
-            />
-            <Bar
-              dataKey="sales"
-              fill="var(--color-series)"
-              maxBarSize={44}
-              isAnimationActive={false}
-              hide={hidden.includes('sales')}
-            >
-              <LabelList dataKey="amount" position="top" fontSize={12} fill="var(--color-ink)" />
-            </Bar>
-            <Line
-              dataKey="margin"
-              dot={false}
-              yAxisId="right"
-              stroke="var(--color-canvas)"
-              strokeWidth={4}
-              isAnimationActive={false}
-              hide={hidden.includes('margin')}
-            />
-            <Line
-              dataKey="margin"
-              dot={{ fill: 'var(--color-teal)', stroke: 'var(--color-canvas)' }}
-              yAxisId="right"
-              stroke="var(--color-teal)"
-              strokeDasharray="6 4"
-              strokeWidth={2}
-              isAnimationActive={false}
-              hide={hidden.includes('margin')}
-            />
-          </ComposedChart>
-        </ResponsiveContainer>
-      </ChartFrame>
-      <Dialog
-        open={!!layer}
-        title={layer}
-        onClose={close}
-        footer={
-          layer === 'Chart range' && (
-            <>
-              <Button onClick={close}>Cancel</Button>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  setYears(draft)
-                  close()
-                }}
-              >
-                Apply range
-              </Button>
-            </>
-          )
-        }
-      >
-        {layer === 'Chart range' ? (
-          <SegmentedControl
-            label="Latest"
-            equal
-            options={options(['1Y', '3Y', '5Y'])}
-            value={draft}
-            onChange={setDraft}
-          />
-        ) : (
-          <Figures recent={recent} />
-        )}
-      </Dialog>
-    </>
-  )
+const example: PanelData = {
+  panel_id: 1,
+  company: 'QZRX',
+  title: 'Revenue & margin',
+  type: 'bar_line',
+  period_type: 'FY',
+  follows_period_switch: true,
+  periods: history.map(({ year }) => ({
+    fiscal_year: Number(year),
+    fiscal_quarter: null,
+    label: 'FY' + year,
+    period_end: year + '-12-31',
+    after_transition: null,
+  })),
+  more_periods: 0,
+  series: series.map(({ key, label }) => ({
+    key,
+    label,
+    unit: key === 'sales' ? 'USD' : 'percent',
+    axis: key === 'sales' ? 'bar' : 'line',
+    role: null,
+    figure: null,
+    missing: null,
+    points: history.map(({ sales, margin }) => ({
+      value: key === 'sales' ? sales * 1_000_000 : margin,
+      text: key === 'sales' ? String(sales) : margin + '%',
+      status: 'resolved',
+    })),
+  })),
+  table: null,
+  headline: null,
+  members: null,
+  gap: null,
+  unavailable: null,
 }
 
 function Charts() {
-  const [hidden, setHidden] = useState<string[]>([])
-  const [years, setYears] = useState('5Y')
-  const view = { hidden, setHidden, years, setYears }
   const [open, setOpen] = useState(false)
   return (
-    <>
-      <div className={split}>
+    <div className="@container">
+      <PanelRow kind="pair">
         <Panel
-          title="Revenue & margin"
+          title={example.title}
           inset="flush"
           actions={<IconButton label="Expand revenue" icon={Expand} onClick={() => setOpen(true)} />}
         >
-          <Plot {...view} />
+          <ChartDialogs value={{ larger: open ? { onClose: () => setOpen(false) } : undefined }}>
+            <BarLine data={example} level="trend" stacked={false} />
+          </ChartDialogs>
         </Panel>
         <Panel title="Income" meta="Annual" inset="flush">
           <Figures />
         </Panel>
-      </div>
-      <Dialog open={open} wide title="Revenue & margin" onClose={() => setOpen(false)}>
-        <Plot {...view} enlarged />
-      </Dialog>
-    </>
+      </PanelRow>
+    </div>
   )
 }
 
@@ -477,14 +422,23 @@ function RunRecord() {
     <Panel
       title="Run record"
       actions={
-        <ButtonLink variant="plain" to="?view=company&from=record" onClick={() => remember('?view=company&from=record')}>
+        <ButtonLink
+          variant="plain"
+          to="?view=company&from=record"
+          onClick={() => remember('?view=company&from=record')}
+        >
           Open and return
         </ButtonLink>
       }
     >
       <div className="grid gap-4">
         <Meter label="Estimate" words="$0.42 of $3.00" value={0.42} max={3} />
-        <Facts facts={[['Started', '26 Dec 2025, 11:00'], ['Ended', '26 Dec 2025, 11:40']]} />
+        <Facts
+          facts={[
+            ['Started', '26 Dec 2025, 11:00'],
+            ['Ended', '26 Dec 2025, 11:40'],
+          ]}
+        />
         <Timeline
           entries={[
             { key: 1, at: '2025-12-26T11:00:00Z', action: 'Read a document', target: 'QZRX' },
@@ -526,13 +480,22 @@ function Rows() {
               ),
               company: (
                 <>
-                  <span className="block text-body font-medium">QZRX</span>
+                  <Text kind="strong" className="block">
+                    QZRX
+                  </Text>
                   <span className="block text-caption text-secondary">Quarry Finch Works</span>
                 </>
               ),
               trend: <MiniBars values={trend} className="w-16" />,
               revenue: '$51M',
-              depth: 'Researched',
+              depth: (
+                <>
+                  <WhenStacked>Researched</WhenStacked>
+                  <WhenColumns>
+                    Researched · <StatPeriod period="FY2025 Q4" />
+                  </WhenColumns>
+                </>
+              ),
               status: <Status status="gaps" />,
             },
             note: <Notice tone="warn">Waiting for the next filing.</Notice>,
@@ -617,7 +580,12 @@ function LongForms() {
       <Panel title="Side by side">
         <PinnedControls
           controls={
-            <SegmentedControl label="Shown case" options={options(['Bull', 'Base', 'Bear'])} value={shown} onChange={setShown} />
+            <SegmentedControl
+              label="Shown case"
+              options={options(['Bull', 'Base', 'Bear'])}
+              value={shown}
+              onChange={setShown}
+            />
           }
         >
           <Comparison
@@ -641,18 +609,101 @@ function LongForms() {
   )
 }
 
+function Workflows() {
+  const [filter, setFilter] = useState({ onlyActive: false })
+  const [more, setMore] = useState(true)
+  const [name, setName] = useState('Growth')
+  const [draft, setDraft] = useState<string>()
+  const [failed, setFailed] = useState(true)
+  const list = useRef<HTMLDivElement>(null)
+  const retry = () => setFailed(false)
+  return (
+    <Panel title="Saved lists" actions={<Button onClick={() => setDraft(name)}>Rename list</Button>}>
+      <div className={stack}>
+        <FilterBar
+          title="Filter lists"
+          value={filter}
+          reset={{ onlyActive: false }}
+          filtered={filter.onlyActive}
+          onChange={setFilter}
+          fields={(value, change) => (
+            <Check
+              label="Active only"
+              checked={value.onlyActive}
+              onChange={(event) => change({ onlyActive: event.target.checked })}
+            />
+          )}
+        >
+          <span className="inline-flex items-center gap-2">
+            <ActivityDot />
+            Active<VisuallyHidden> lists</VisuallyHidden>
+          </span>
+        </FilterBar>
+        <div ref={list} tabIndex={-1}>
+          <RecordList frame="plain">
+            <ListRow title={name} detail="Active" />
+            {!more && <ListRow title="Income" detail="Active" />}
+            {!filter.onlyActive && <ListRow title="Retail" detail="Archived" />}
+          </RecordList>
+        </div>
+        <ShowMore more={more} pending={false} target={list} onMore={() => setMore(false)}>
+          Show more
+        </ShowMore>
+        <Disclosure title="Read and save errors">
+          <div className={stack}>
+            <ReadState
+              read={{
+                data: failed ? undefined : 'Growth',
+                error: failed ? new Error('Offline') : null,
+                refetch: retry,
+              }}
+            >
+              {(name) => <p>{name}</p>}
+            </ReadState>
+            {failed && <ReadFailure error={new Error('Refresh failed')} onRetry={retry} retained />}
+            <Refusal error={Object.assign(new Error('Cannot save'), { reasons: ['The list name is taken.'] })} />
+          </div>
+        </Disclosure>
+      </div>
+      <FormDialog
+        open={draft !== undefined}
+        title="Rename list"
+        action="Save"
+        pending={false}
+        error={null}
+        onSubmit={() => {
+          if (draft?.trim()) setName(draft.trim())
+          setDraft(undefined)
+        }}
+        onClose={() => setDraft(undefined)}
+      >
+        <Field label="Name" required value={draft ?? ''} onChange={(event) => setDraft(event.target.value)} />
+      </FormDialog>
+    </Panel>
+  )
+}
+
 function States() {
   return (
     <div className={split}>
       <Panel title="Loading">
         <Skeleton label="Loading projection" />
+        <Disclosure title="Panel loading">
+          <StatSkeleton label="Revenue" />
+          <PanelSkeleton plot rows={2} series={2} caption={false} />
+        </Disclosure>
         <SectionHeading size="group" title="Inspection" />
         <ChartTooltip
           period="FY2025"
           values={[
             { ...series[0], value: '$51M' },
             { ...series[1], value: '18%' },
-            { key: 'assumed', label: 'Projected', swatch: <span aria-hidden className="w-5 shrink-0 border-t-2 border-warn" />, value: '$55M' },
+            {
+              key: 'assumed',
+              label: 'Projected',
+              swatch: <span aria-hidden className="w-5 shrink-0 border-t-2 border-warn" />,
+              value: '$55M',
+            },
           ]}
         />
       </Panel>
@@ -715,16 +766,15 @@ function Gallery() {
     )
   if (view)
     return (
-      <Page
-        title="QZRX"
-        meta="Quarry Finch Works"
-        layout="wide"
-        actions={<ButtonLink to="/system">System</ButtonLink>}
-      >
+      <Page title="QZRX" meta="Quarry Finch Works" layout="wide" actions={<ButtonLink to="/system">System</ButtonLink>}>
         <CompanyLayout
           current={view === 'growth' ? 'Growth & returns' : 'Overview'}
           subjects={subjects}
-          controls={<Status status="fine" />}
+          controls={
+            <PeriodControls date="FY2025 · Year ended 31 Dec 2025">
+              <Status status="fine" />
+            </PeriodControls>
+          }
           onSearch={() => setSearch(true)}
         >
           <Charts />
@@ -788,6 +838,7 @@ function Gallery() {
         <Rows />
         <RunRecord />
         <LongForms />
+        <Workflows />
         <States />
       </div>
       <Dialog open={gaps} title="Free cash flow" onClose={() => setGaps(false)}>
