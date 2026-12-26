@@ -75,6 +75,7 @@ from solidus.projections.usecases.facade import (
 from solidus.research_items.ports.facade import DocumentOperations, ResearchOperations
 from solidus.research_items.usecases.facade import (
     findings_of,
+    has_passed_research,
     ResearchPorts,
     ResearchService,
     ResearchSignSource,
@@ -299,7 +300,7 @@ def build_run_plans(
         JudgmentPlan(partial(judgment_target_refusals, research)),
         ProposeProjectionPlan(partial(proposal_problems, projections), partial(is_researched, companies),
                               partial(has_projection, projections)),
-        VerdictPlan(partial(is_researched, companies), research.verdict_inputs.inputs,
+        VerdictPlan(partial(has_passed_research, research), research.verdict_inputs.inputs,
                     partial(has_verdict, research)),
     )
     return {plan.kind: plan for plan in plans}
