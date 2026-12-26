@@ -29,7 +29,7 @@ export function SegmentedControl<T extends string>({ label, options, value, onCh
             disabled={option.disabled}
             onChange={() => onChange(option.value)}
           />
-          <span className="flex flex-1 items-center justify-center rounded-inner px-3 text-control font-[550] text-secondary peer-enabled:cursor-pointer peer-checked:bg-selected peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
+          <span className="flex flex-1 items-center justify-center rounded-inner px-3 text-control max-[23rem]:px-1.5 font-[550] text-secondary peer-enabled:cursor-pointer peer-checked:bg-selected peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
             {option.label}
           </span>
         </label>
