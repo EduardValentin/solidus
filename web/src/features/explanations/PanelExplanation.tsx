@@ -2,95 +2,82 @@ import { useState, type ReactNode } from 'react'
 
 import { useExplanations } from '../../api/explanations.ts'
 import type { Panel, PanelData, PanelSeries } from '../../api/panels.ts'
-import { Button } from '../../ui/Button.tsx'
+import { Disclosure } from '../../ui/Disclosure.tsx'
 import { FigureExplanationContent } from './FigureExplanationContent.tsx'
 import { descriptionOf, shownPeriodType } from './shownPeriodType.ts'
-import { PART_HEADING } from './styles.ts'
 import { TermExplanation } from './TermExplanation.tsx'
 
 type Props = { ticker: string; panel: Panel; data: PanelData | undefined }
 
-const KINDS_WITH_ENTRIES = ['line_item', 'metric', 'breakdown']
-
-/** The figures a panel shows, each with what it means; a panel with no series explains its type. */
 export function PanelExplanation({ ticker, panel, data }: Props) {
-  if (panel.broken !== null || !data || data.series.length === 0) {
+  if (panel.broken !== null || !data?.series.length)
     return <TermExplanation entryKind="panel_type" entryKey={panel.type} />
-  }
-  const breakdowns = [...new Set(data.series.flatMap((each) => breakdownOf(each) ?? []))]
+  const breakdowns = [
+    ...new Set(
+      data.series.flatMap(({ figure }) => (figure?.source === 'breakdown' ? [figure.name.split('/')[0]] : [])),
+    ),
+  ]
   return (
-    <section>
-      <h3 className={PART_HEADING}>What it shows</h3>
-      {breakdowns.map((breakdown) => (
-        <Meaning key={breakdown} kind="breakdown" entryKey={breakdown} />
+    <div className="divide-y divide-rule">
+      {breakdowns.map((name) => (
+        <Meaning key={name} kind="breakdown" entryKey={name} />
       ))}
-      <ul className="mt-8 grid list-none gap-14 p-0">
-        {data.series.map((each) => (
-          <Shown key={each.key} ticker={ticker} panel={panel} data={data} series={each} />
-        ))}
-      </ul>
-    </section>
+      {data.series.map((series, index) => (
+        <Shown key={series.key} ticker={ticker} panel={panel} data={data} series={series} initial={index === 0} />
+      ))}
+    </div>
   )
 }
 
-const breakdownOf = ({ figure }: PanelSeries) => (figure?.source === 'breakdown' ? figure.name.split('/')[0] : null)
-
-/** One series: what its figure means, and on request the whole explanation in its place. */
-function Shown({ ticker, panel, data, series }: Props & { data: PanelData; series: PanelSeries }) {
+function Shown({
+  ticker,
+  panel,
+  data,
+  series,
+  initial,
+}: Props & { data: PanelData; series: PanelSeries; initial: boolean }) {
   const { figure, missing } = series
-  const label = series.role ? `${series.label} (${series.role})` : series.label
+  const label = series.role ? series.label + ' (' + series.role + ')' : series.label
   const described = descriptionOf(panel, series)
   const periodType = described?.period_type ?? shownPeriodType(data)
-  const meant = figure && breakdownOf(series) === null && <Meaning kind={figure.source} entryKey={figure.name} />
-
   return (
-    <li className="min-w-0">
-      <h4 className="text-size-control font-heading">{label}</h4>
+    <Concept label={label} initial={initial}>
       {missing !== null ? (
         <>
-          {meant}
-          <p className="mt-4 text-muted">{missing}</p>
+          {figure && ['line_item', 'metric'].includes(figure.source) && (
+            <Meaning kind={figure.source} entryKey={figure.name} />
+          )}
+          <p className="mt-1 text-secondary">{missing}</p>
         </>
       ) : figure ? (
-        <Disclosure label={`More about ${label}`} closed={meant}>
-          <FigureExplanationContent ticker={ticker} figure={figure} periodType={periodType} named={label} />
-        </Disclosure>
+        <FigureExplanationContent ticker={ticker} figure={figure} periodType={periodType} named={label} />
       ) : described?.formula ? (
         <>
           <p>{described.formula}</p>
-          <ul className="mt-8 grid list-none gap-8 p-0">
-            {Object.entries(described.inputs).map(([name, input]) => (
-              <li key={name} className="min-w-0">
-                <Disclosure label={name}>
-                  <FigureExplanationContent ticker={ticker} figure={input} periodType={periodType} />
-                </Disclosure>
-              </li>
-            ))}
-          </ul>
+          {Object.entries(described.inputs).map(([name, input]) => (
+            <Concept key={name} label={name}>
+              <FigureExplanationContent ticker={ticker} figure={input} periodType={periodType} />
+            </Concept>
+          ))}
         </>
       ) : (
-        <p className="text-muted">There is no explanation of this yet.</p>
+        <p>There is no explanation of this yet.</p>
       )}
-    </li>
+    </Concept>
   )
 }
 
-/** The stored meaning of a figure, or nothing for a source that has no list of entries. */
 function Meaning({ kind, entryKey }: { kind: string; entryKey: string }) {
-  const { data } = useExplanations(kind, KINDS_WITH_ENTRIES.includes(kind))
+  const { data } = useExplanations(kind, true)
   const entry = data?.entries.find((each) => each.key === entryKey)
-  return entry ? <p className="my-4">{entry.what}</p> : null
+  return entry ? <p className="my-2">{entry.what}</p> : null
 }
 
-function Disclosure({ label, closed, children }: { label: string; closed?: ReactNode; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
+function Concept({ label, initial = false, children }: { label: string; initial?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(initial)
   return (
-    <>
-      {!open && closed}
-      <Button className="mt-4" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {label}
-      </Button>
-      {open && <div className="mt-8">{children}</div>}
-    </>
+    <Disclosure title={label} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <div className="text-body text-ink">{open && children}</div>
+    </Disclosure>
   )
 }

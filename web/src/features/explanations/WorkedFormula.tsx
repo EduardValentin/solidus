@@ -1,6 +1,7 @@
 import type { FigureExplanation } from '../../api/explanations.ts'
 import { periodLabel } from './periodLabel.ts'
-import { CELL, PART_HEADING, TABLE } from './styles.ts'
+import { DataTable } from '../../ui/DataTable.tsx'
+import { PART_HEADING } from './styles.ts'
 import { withUnit } from './withUnit.ts'
 
 type Formula = NonNullable<FigureExplanation['formula']>
@@ -14,28 +15,16 @@ export function WorkedFormula({ ticker, periodType, unit, formula }: Props) {
         How it was worked out for {ticker}, {period}
       </h4>
       <p>{formula.text}</p>
-      <table className={TABLE}>
-        <thead className="text-muted">
-          <tr>
-            <th scope="col" className={CELL}>
-              Input
-            </th>
-            <th scope="col" className={CELL}>
-              Value
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {formula.inputs.map((input, place) => (
-            <tr key={place}>
-              <th scope="row" className={`${CELL} font-label`}>
-                {input.label}
-              </th>
-              <td className={CELL}>{inputValue(input)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <DataTable
+        unit="Input"
+        caption="Calculation"
+        columns={[{ key: 'value', label: 'Value' }]}
+        rows={formula.inputs.map((input, index) => ({
+          key: String(index),
+          label: input.label,
+          values: [inputValue(input)],
+        }))}
+      />
       <p>
         Result, {period}: {withUnit(formula.result_text, unit)}
       </p>

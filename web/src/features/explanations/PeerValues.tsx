@@ -1,5 +1,6 @@
 import type { FigureExplanation } from '../../api/explanations.ts'
-import { CELL, PART_HEADING, TABLE } from './styles.ts'
+import { DataTable } from '../../ui/DataTable.tsx'
+import { PART_HEADING } from './styles.ts'
 import { withUnit } from './withUnit.ts'
 
 type Peer = FigureExplanation['peers'][number]
@@ -8,28 +9,16 @@ export function PeerValues({ unit, peers }: { unit: string; peers: Peer[] }) {
   return (
     <section>
       <h4 className={PART_HEADING}>Peers</h4>
-      <table className={TABLE}>
-        <thead className="text-muted">
-          <tr>
-            <th scope="col" className={CELL}>
-              Peer
-            </th>
-            <th scope="col" className={CELL}>
-              Value
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {peers.map((peer) => (
-            <tr key={peer.company}>
-              <th scope="row" className={`${CELL} font-label`}>
-                {peer.name} ({peer.company})
-              </th>
-              <td className={CELL}>{peerValue(peer, unit)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <DataTable
+        unit="Peer"
+        caption="Peer values"
+        columns={[{ key: 'value', label: 'Value' }]}
+        rows={peers.map((peer) => ({
+          key: peer.company,
+          label: peer.name + ' (' + peer.company + ')',
+          values: [peerValue(peer, unit)],
+        }))}
+      />
     </section>
   )
 }

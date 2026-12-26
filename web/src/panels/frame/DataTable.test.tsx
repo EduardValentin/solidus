@@ -49,24 +49,22 @@ describe('DataTable', () => {
   it('gives each row that is a figure an explain control, and a row that is no figure none', () => {
     renderWithClient(<DataTable title="Revenue" data={panelData({ series: [revenue, ratio] })} />)
 
-    expect(screen.getAllByRole('button').map((each) => each.textContent)).toEqual(['ⓘExplain Revenue'])
+    expect(screen.getByRole('button')).toHaveAccessibleName('Explain Revenue')
     expect(screen.getByRole('rowheader', { name: 'Ratio' })).toHaveTextContent(/^Ratio$/)
   })
 
-  it('opens the explanation right after its row, one cell across all columns', async () => {
+  it('opens the explanation from its row in its own dialog', async () => {
     const fetched = serve(() => explanation())
     renderWithClient(<DataTable title="Revenue" data={panelData({ series: [revenue, ratio] })} />)
     const control = screen.getByRole('button', { name: 'Explain Revenue' })
-    expect(control).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(fetched).not.toHaveBeenCalled()
 
     await userEvent.click(control)
 
-    expect(control).toHaveAttribute('aria-expanded', 'true')
+    expect(control).toHaveAttribute('aria-haspopup', 'dialog')
     const heading = await screen.findByRole('heading', { name: 'Return on equity' })
-    const opened = heading.closest('td')!
-    expect(opened).toHaveAttribute('colspan', '4')
-    expect(opened.parentElement!.previousElementSibling).toBe(control.closest('tr'))
+    expect(screen.getByRole('dialog', { name: 'Revenue' })).toContainElement(heading)
   })
 
   it('closes on Escape from inside and returns to the control', async () => {
@@ -75,7 +73,7 @@ describe('DataTable', () => {
     const control = screen.getByRole('button', { name: 'Explain Revenue' })
     await userEvent.click(control)
     await userEvent.keyboard('{Escape}')
-    expect(control).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(control).toHaveFocus()
   })
 
@@ -87,7 +85,9 @@ describe('DataTable', () => {
     const fetched = serve(() => explanation())
     const periods = [{ fiscal_year: 2026, fiscal_quarter, period_end: null, label: 'Latest', after_transition: null }]
     const data = panelData({ period_type: 'Q', follows_period_switch, periods })
-    renderWithClient(<DataTable title="Revenue" data={{ ...data, series: [{ ...revenue, points: revenue.points.slice(2) }] }} />)
+    renderWithClient(
+      <DataTable title="Revenue" data={{ ...data, series: [{ ...revenue, points: revenue.points.slice(2) }] }} />,
+    )
 
     await userEvent.click(screen.getByRole('button', { name: 'Explain Revenue' }))
 

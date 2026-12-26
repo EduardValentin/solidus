@@ -23,7 +23,8 @@ const COMPANY = {
   attention: [],
   revenue: null,
   gaps: { groups: [] },
-  waiting: [], year_end_changes: [],
+  waiting: [],
+  year_end_changes: [],
 }
 
 const panel = (id: number, type: string, title: string, level: Panel['level']): Panel => ({
@@ -44,10 +45,7 @@ const panel = (id: number, type: string, title: string, level: Panel['level']): 
   broken: null,
 })
 
-const PANELS = [
-  panel(1, 'figure', 'Return on invested capital', 'glance'),
-  panel(2, 'table', 'Returns', 'all_data'),
-]
+const PANELS = [panel(1, 'figure', 'Return on invested capital', 'glance'), panel(2, 'table', 'Returns', 'all_data')]
 
 const data = ({ id, type, title }: Panel): Data => ({
   panel_id: id,
@@ -121,9 +119,7 @@ const EXPLANATION: Schemas['ExplainedFigure'] = {
     result_text: '15.3%',
   },
   history: null,
-  peers: [
-    { company: 'DECK', name: 'Deckers Outdoor', value: 39.5, fiscal_year: 2026, text: '39.5%', missing: null },
-  ],
+  peers: [{ company: 'DECK', name: 'Deckers Outdoor', value: 39.5, fiscal_year: 2026, text: '39.5%', missing: null }],
 }
 
 async function openNike(page: Page) {
@@ -168,7 +164,7 @@ test('open the explanation of return on invested capital on NKE by keyboard, rea
 }) => {
   const { explained, unmocked } = await openNike(page)
   const tile = page.getByRole('region', { name: 'Return on invested capital', exact: true })
-  const control = tile.getByRole('button', { name: 'Explain Return on invested capital' })
+  const control = tile.getByRole('button', { name: /Return on invested capital/ })
   const dialog = page.getByRole('dialog', { name: 'Return on invested capital' })
 
   await control.hover()
@@ -184,6 +180,7 @@ test('open the explanation of return on invested capital on NKE by keyboard, rea
   await expect(control).toBeFocused()
   await page.keyboard.press('Enter')
 
+  await dialog.getByRole('button', { name: 'Explain' }).press('Enter')
   await expect(dialog.getByRole('heading', { name: 'How it was worked out for NKE, FY2026' })).toBeVisible()
   await expect(dialog.getByText('nopat / average invested capital')).toBeVisible()
   await expect(dialog.getByRole('row', { name: 'Operating profit after tax 3,100 USD millions' })).toBeVisible()
@@ -208,12 +205,13 @@ test("a row's explanation opens by keyboard and stays inside a phone's screen", 
   await control.focus()
   await page.keyboard.press('Space')
 
-  const heading = scroller.getByRole('heading', { name: 'How it was worked out for NKE, FY2026' })
+  const heading = page.getByRole('dialog').getByRole('heading', { name: 'How it was worked out for NKE, FY2026' })
   await expect(heading).toBeVisible()
 
-  await scroller.evaluate((element) => element.scrollTo({ left: element.scrollWidth }))
-  const [inside, around] = [(await heading.boundingBox())!, (await scroller.boundingBox())!]
-  expect(await scroller.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
+  const table = page.locator('div[aria-label="Returns, exact values"]')
+  await table.evaluate((element) => element.scrollTo({ left: element.scrollWidth }))
+  const [inside, around] = [(await heading.boundingBox())!, (await page.getByRole('dialog').boundingBox())!]
+  expect(await table.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
   expect(inside.x).toBeGreaterThanOrEqual(around.x)
   expect(inside.x + inside.width).toBeLessThanOrEqual(around.x + around.width)
 

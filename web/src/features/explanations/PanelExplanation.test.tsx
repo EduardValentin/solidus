@@ -26,7 +26,7 @@ const described = (changes: Partial<Described>): Described => ({
 
 const ROE = { source: 'metric', name: 'roe_pct' }
 const roe = series([1, 2, 3], { key: 'roe', label: 'Return on equity', unit: 'percent', figure: ROE })
-const button = (name: string) => screen.getByRole('button', { name })
+const concept = (name: string) => screen.getByText(name).closest('summary')!
 
 const MEANINGS = [
   term({ key: 'roe_pct', what: 'What the owners earn.' }),
@@ -42,17 +42,10 @@ function open(description: Panel, data?: PanelData, entries = [term(), ...MEANIN
 }
 
 describe('PanelExplanation', () => {
-  it('says what each figure shown means, and gives its whole explanation on request', async () => {
+  it('opens one full definition initially', async () => {
     const asked = open(panel({ series: [described({ figure: ROE })] }), panelData({ series: [roe] }))
-    expect(await screen.findByText('What the owners earn.')).toBeInTheDocument()
-    expect(screen.queryByText('A value over time.')).toBeNull()
-    const more = button('More about Return on equity')
-    expect(more).toHaveAttribute('aria-expanded', 'false')
-    expect(asked()).toEqual([])
-
-    await userEvent.click(more)
-
-    expect(more).toHaveAttribute('aria-expanded', 'true')
+    const more = concept('Return on equity')
+    expect(more.parentElement).toHaveAttribute('open')
     expect(await screen.findByText('Profit earned on the money the owners have in the company.')).toBeInTheDocument()
     expect(screen.queryByText('What the owners earn.')).toBeNull()
     expect(asked()).toEqual([expect.stringContaining('source=metric&name=roe_pct&period_type=FY')])
@@ -65,12 +58,12 @@ describe('PanelExplanation', () => {
       panel({ series: [share] }),
       panelData({ series: [series([1], { key: 'share', label: 'Reinvested' })] }),
     )
-    expect(screen.getByRole('heading', { name: 'Reinvested' })).toBeInTheDocument()
-    const item = screen.getByText('capex / cfo').closest('li')!
-    expect(within(item).getByRole('button', { name: 'cfo' })).toBeInTheDocument()
+    expect(concept('Reinvested')).toBeInTheDocument()
+    const item = screen.getByText('capex / cfo').closest('details')!
+    expect(within(item).getByText('cfo')).toBeInTheDocument()
     expect(asked()).toEqual([])
 
-    await userEvent.click(button('capex'))
+    await userEvent.click(concept('capex'))
 
     expect(await screen.findByRole('heading', { name: 'Return on equity' })).toBeInTheDocument()
     expect(asked()).toEqual([expect.stringContaining('source=line_item&name=capex&period_type=FY')])
@@ -83,8 +76,8 @@ describe('PanelExplanation', () => {
       panelData({ period_type: 'Q', series: [roe, quarterly] }),
     )
 
-    await userEvent.click(button('More about Return on equity'))
-    await userEvent.click(button('More about Margin'))
+    expect(asked()).toHaveLength(1)
+    await userEvent.click(concept('Margin'))
 
     expect(asked()).toEqual([expect.stringContaining('period_type=FY'), expect.stringContaining('period_type=Q')])
   })
@@ -96,7 +89,7 @@ describe('PanelExplanation', () => {
     const asked = open(panel({ series: [every] }), panelData({ period_type: 'Q', series: [drawn] }))
 
     expect(await screen.findAllByText('Revenue split by segment.')).toHaveLength(1)
-    await userEvent.click(button('More about Converse'))
+    expect(concept('Converse').parentElement).toHaveAttribute('open')
 
     expect(asked()).toEqual([expect.stringContaining('name=segments%2FConverse&period_type=FY')])
   })
@@ -105,8 +98,8 @@ describe('PanelExplanation', () => {
     const drawn = [series([1], { role: 'actual' }), series([1], { key: 'assumed', role: 'assumed' })]
     open(panel(), panelData({ series: drawn }))
 
-    expect(screen.getByRole('heading', { name: 'Revenue (actual)' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Revenue (assumed)' })).toBeInTheDocument()
+    expect(concept('Revenue (actual)')).toBeInTheDocument()
+    expect(concept('Revenue (assumed)')).toBeInTheDocument()
   })
 
   it('says why a figure is missing and offers no more about it', () => {

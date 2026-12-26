@@ -24,15 +24,15 @@ export function HistoryPlace({ ticker, unit, history }: Props) {
   return (
     <section>
       <h4 className={PART_HEADING}>In {ticker}'s own history</h4>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-16 gap-y-4">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-control">
         {points.map(([name, text]) => (
           <div key={name} className="contents">
-            <dt className="text-muted">{name}</dt>
+            <dt className="text-secondary">{name}</dt>
             <dd>{text}</dd>
           </div>
         ))}
       </dl>
-      <p className="mt-8">
+      <p className="mt-2">
         The latest value is {POSITIONS[position]} the last {periods} {period_type === 'FY' ? 'years' : 'quarters'}.
       </p>
     </section>

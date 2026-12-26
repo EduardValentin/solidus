@@ -14,7 +14,7 @@ export function Explanation({ explanation, named }: Props) {
   const { address, label, unit, entry, formula, history, peers } = explanation
   return (
     <>
-      {label.trim() !== named?.trim() && <h3 className="font-heading">{label}</h3>}
+      {label.trim() !== named?.trim() && <h3 className="font-semibold">{label}</h3>}
       {entry && <EntryParts entry={entry} />}
       {formula && (
         <WorkedFormula ticker={address.company} periodType={address.period_type} unit={unit} formula={formula} />

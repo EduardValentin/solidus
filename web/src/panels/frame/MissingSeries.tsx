@@ -1,17 +1,24 @@
+import { Disclosure } from '../../ui/Disclosure.tsx'
 import type { PanelSeries } from '../../api/panels.ts'
 
-export function MissingSeries({ series }: { series: PanelSeries[] }) {
+export function MissingSeries({ series, notes = [] }: { series: PanelSeries[]; notes?: string[] }) {
   const missing = series.filter((each) => each.missing !== null)
-  if (missing.length === 0) return null
+  if (!missing.length && !notes.length) return null
 
   return (
-    <ul className="my-12 list-none p-0 text-size-note text-muted">
-      {missing.map((each) => (
-        <li key={each.key} className="mt-4">
-          <span aria-hidden="true">∅ </span>
-          <span className="font-label">{each.label}</span>: <span>{each.missing}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="inset-panel">
+      <Disclosure title="Availability">
+        <ul className="grid gap-1 text-caption">
+          {notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+          {missing.map((each) => (
+            <li key={each.key}>
+              <span className="font-medium">{each.label}</span>: <span>{each.missing}</span>
+            </li>
+          ))}
+        </ul>
+      </Disclosure>
+    </div>
   )
 }

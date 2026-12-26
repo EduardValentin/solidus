@@ -6,6 +6,7 @@ export type TableRow = {
   key: string
   label: ReactNode
   fullLabel?: string
+  searchLabel?: string
   info?: ReactNode
   values: ReactNode[]
   id?: string
@@ -32,7 +33,7 @@ export function DataTable({ caption, unit, columns, rows, notes }: Props) {
         tabIndex={0}
         className="@container max-h-[72dvh] scroll-pt-12 scroll-pl-(--pinned) overflow-auto rounded-b-panel [--pinned:min(10.25rem,44vw)] focus-visible:-outline-offset-2 medium:[--pinned:12rem]"
       >
-        <table className="w-full border-separate border-spacing-0 text-caption @min-[34rem]:text-control">
+        <table className="w-full border-separate border-spacing-0 pb-px text-caption @min-[34rem]:text-control">
           <caption className="sr-only">{caption}</caption>
           <thead className="text-secondary">
             <tr>
@@ -46,7 +47,11 @@ export function DataTable({ caption, unit, columns, rows, notes }: Props) {
                   aria-label={col.fullLabel}
                   className={cx(numeric, 'sticky top-0 z-20 bg-raised font-medium', col.latest && latest)}
                 >
-                  {col.label}
+                  {typeof col.label === 'string' && col.label.length > 12 ? (
+                    <span className="inline-block min-w-24 max-w-36 whitespace-normal">{col.label}</span>
+                  ) : (
+                    col.label
+                  )}
                 </th>
               ))}
             </tr>
@@ -60,13 +65,24 @@ export function DataTable({ caption, unit, columns, rows, notes }: Props) {
                   </th>
                 </tr>
               ) : (
-                <tr key={row.key} id={row.id} className="group">
+                <tr
+                  key={row.key}
+                  id={row.id}
+                  className="group data-found:outline-2 data-found:-outline-offset-2 data-found:outline-accent"
+                >
                   <th
                     scope="row"
+                    data-label={row.searchLabel}
                     aria-label={row.fullLabel}
                     className={cx(pinned, 'border-b bg-surface font-medium group-hover:bg-hover')}
                   >
-                    <div className="grid min-h-11 grid-cols-[1fr_2.75rem] items-center wide:grid-cols-[1fr_2.25rem] pointer-coarse:grid-cols-[1fr_2.75rem]">
+                    <div
+                      className={
+                        row.info
+                          ? 'grid min-h-11 grid-cols-[1fr_2.75rem] items-center wide:grid-cols-[1fr_2.25rem] pointer-coarse:grid-cols-[1fr_2.75rem]'
+                          : 'flex min-h-11 items-center pr-2'
+                      }
+                    >
                       <span className="min-w-0 py-1">{row.label}</span>
                       {row.info}
                     </div>
@@ -76,8 +92,10 @@ export function DataTable({ caption, unit, columns, rows, notes }: Props) {
                       key={col.key}
                       className={cx(numeric, 'border-b border-rule group-hover:bg-hover', col.latest && latest)}
                     >
-                      {row.values[index] === 'not reported' ? (
-                        <span className="inline-block max-w-16 whitespace-normal text-quiet">not reported</span>
+                      {typeof row.values[index] === 'string' && /[a-z]{3}/i.test(String(row.values[index])) ? (
+                        <span className="inline-block max-w-36 whitespace-normal wrap-normal text-quiet">
+                          {row.values[index]}
+                        </span>
                       ) : (
                         (row.values[index] ?? <span className="text-quiet">—</span>)
                       )}

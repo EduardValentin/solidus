@@ -22,7 +22,7 @@ describe('ExplainControl', () => {
     renderWithClient(<ExplainControl label="Return on equity" target={FIGURE} />)
 
     expect(screen.getByRole('button', { name: 'Explain Return on equity' })).toBeInTheDocument()
-    expect(screen.getByText('ⓘ')).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByRole('button').querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('reads the explanation only after it is opened', async () => {

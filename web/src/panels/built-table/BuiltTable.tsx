@@ -16,11 +16,11 @@ export function BuiltTable({ data, level, rowMarkers, rowActions }: PanelProps) 
 
   return (
     <>
-      <p className="mt-12 mb-0 text-size-caption text-muted">{quarter?.caption ?? table.title}</p>
+      {quarter?.caption && <p className="inset-panel pb-3 text-caption text-secondary">{quarter.caption}</p>}
       <CellTable
         ticker={data.company}
         table={quarter?.table ?? shown}
-        corner={quarter ? '$ millions' : table.columns[0] || 'Figure'}
+        corner={table.columns[0] || unitOf(table.title)}
         newest={newest}
         compact={quarter !== null}
         rowMarkers={rowMarkers}
@@ -60,7 +60,6 @@ function asQuarterPreview(level: PanelProps['level'], table: TableData) {
     caption: ended && level === 'trend' ? `Quarter ended ${ended}` : table.title,
     table: {
       ...table,
-      columns: table.columns.map((column) => column.split(', ended ')[0]),
       rows:
         level === 'trend'
           ? table.rows.map(({ cells: [name, ...values], ...row }) => ({
@@ -74,3 +73,11 @@ function asQuarterPreview(level: PanelProps['level'], table: TableData) {
 
 /** A row's name without the explanation in brackets, which its Explain control gives; dollars stay marked. */
 const shortName = (name: string) => name.replace(/ \(US dollars\)$/, ' ($)').replace(/ \([^)$]*\)$/, '')
+
+function unitOf(title: string) {
+  if (title.includes('millions of US dollars')) return '$ millions'
+  if (title.includes('percent per year')) return '% per year'
+  if (title.includes('percentages and ratios')) return '% and ratios'
+  if (title.includes('(percent)')) return '%'
+  return 'Figure'
+}
