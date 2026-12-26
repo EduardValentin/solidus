@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "started_at": "2027-01-15T10:00:00+00:00",
+  "finished_at": "2027-01-15T10:43:00+00:00",
+  "base_url": "http://localhost:8321",
+  "commit": "e732271",
+  "agent_files": {
+    "judgment-analyst.md": "a1",
+    "shared/writing-guide.md": "b1"
+  },
+  "companies": {
+    "NKE": {
+      "peers": [
+        "LULU",
+        "DECK"
+      ],
+      "run_id": 12,
+      "status": "completed",
+      "error": null,
+      "duration_seconds": 2550,
+      "usage": [
+        {
+          "model": "claude-sonnet-5-6",
+          "input_tokens": 1000,
+          "output_tokens": 200,
+          "cache_read_tokens": 5000,
+          "cache_write_tokens": 300
+        }
+      ],
+      "estimated_usd": 4.25,
+      "sections": {
+        "business": "at_once",
+        "risks": "after_one_fix",
+        "calls/FY2025Q4": "at_once",
+        "calls/FY2026Q1": "at_once"
+      },
+      "review_findings_by_rule": {
+        "clarity": 1
+      },
+      "stored_findings_by_rule": {},
+      "judgments": {
+        "statement:income_statement": "fine",
+        "statement:balance_sheet": "watch"
+      }
+    }
+  }
+}
