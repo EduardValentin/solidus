@@ -2,8 +2,7 @@ import { useRef, useState } from 'react'
 import { Outlet, useLocation, useMatch } from 'react-router'
 
 import { useActiveRuns } from '../api/runs.ts'
-import { Masthead } from '../ui/Masthead.tsx'
-import { MastheadSlot } from '../ui/Page.tsx'
+import { Masthead, MastheadSlot } from '../ui/Masthead.tsx'
 import { ToastProvider } from '../ui/Toast.tsx'
 
 export function Shell() {

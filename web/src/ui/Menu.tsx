@@ -1,11 +1,12 @@
 import { Popover } from '@base-ui/react/popover'
 import { cx } from 'class-variance-authority'
 import { Check, type LucideIcon } from 'lucide-react'
-import { createContext, useContext, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react'
+import { createContext, useContext, useState, type ReactElement, type ReactNode } from 'react'
 import { Link, type To } from 'react-router'
 
 import { Button } from './Button.tsx'
 import { Dialog } from './Dialog.tsx'
+import { moveFocus } from './moveFocus.ts'
 import { useIsPhone } from './useIsPhone.ts'
 
 export type MenuItem = {
@@ -24,21 +25,6 @@ type Props = {
   footer?: ReactNode
 }
 
-function move(event: KeyboardEvent<HTMLButtonElement | HTMLAnchorElement>) {
-  const rows = [...event.currentTarget.closest('ul')!.querySelectorAll<HTMLElement>('a, button:enabled')]
-  const index = rows.indexOf(document.activeElement as HTMLElement)
-  const next = new Map([
-    ['ArrowDown', (index + 1) % rows.length],
-    ['ArrowUp', (index + rows.length - 1) % rows.length],
-    ['Home', 0],
-    ['End', rows.length - 1],
-  ]).get(event.key)
-  if (next !== undefined) {
-    event.preventDefault()
-    rows[next]?.focus()
-  }
-}
-
 const itemStyle = 'flex min-h-12 w-full items-center gap-3 rounded-control px-3 py-2 text-left hover:bg-hover medium:min-h-11 medium:text-control'
 const InsideMenu = createContext(false)
 
@@ -55,7 +41,7 @@ export function MenuAction({ icon: Icon, label, unavailable, describedBy, onClic
   if (!useContext(InsideMenu))
     return <Button variant="plain" {...props}>{label}</Button>
   return (
-    <button type="button" onKeyDown={move} className={itemStyle} {...props}>
+    <button type="button" onKeyDown={moveFocus} className={itemStyle} {...props}>
       <Icon aria-hidden size={18} />
       {label}
     </button>
@@ -88,7 +74,7 @@ export function Menu({ title, trigger, items, header, footer }: Props) {
             <li key={label} className={divider ? 'mt-2 border-t border-rule pt-2' : undefined}>
               {'to' in item ? (
                 <Link
-                  onKeyDown={move}
+                  onKeyDown={moveFocus}
                   className={row}
                   to={item.to}
                   aria-current={selected ? 'page' : undefined}
@@ -98,7 +84,7 @@ export function Menu({ title, trigger, items, header, footer }: Props) {
                 </Link>
               ) : (
                 <button
-                  onKeyDown={move}
+                  onKeyDown={moveFocus}
                   className={row}
                   type="button"
                   disabled={item.disabled}

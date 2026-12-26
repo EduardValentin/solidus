@@ -37,7 +37,8 @@ import { Button, ButtonLink, IconButton } from '../../ui/Button.tsx'
 import { Menu, type MenuItem } from '../../ui/Menu.tsx'
 import { ReadFailure } from '../../ui/ReadState.tsx'
 import { Notice } from '../../ui/Notice.tsx'
-import { CompanyLayout, Page, type Subject } from '../../ui/Page.tsx'
+import { Page } from '../../ui/Page.tsx'
+import { CompanyLayout,type Subject } from './CompanyLayout.tsx'
 import { FigureDialog } from './FindFigure.tsx'
 import { Gaps } from './Gaps.tsx'
 import { tabsOf } from './pageTabs.ts'
@@ -123,7 +124,7 @@ export function CompanyFrame({ ticker, current, controls, children, onFind, onSt
   const trigger = <IconButton ref={actions} label="Company actions" icon={Ellipsis} />
   return (
     <Page
-      layout="company"
+      layout="wide"
       title={ticker}
       meta={data?.name}
       actions={

@@ -9,7 +9,7 @@ import { judgmentLookup } from '../../features/research/judgmentLookup.ts'
 import { useTitledResearch } from '../../features/research/useTitledResearch.ts'
 import { ResearchAnnouncer } from '../../features/research/ResearchAnnouncer.tsx'
 import { ReadFailure } from '../../ui/ReadState.tsx'
-import { PeriodControls } from '../../ui/Page.tsx'
+import { PeriodControls } from './CompanyLayout.tsx'
 import { Skeleton } from '../../ui/State.tsx'
 import { AllDataVisit } from './allDataVisit.ts'
 import { CompanyFrame } from './CompanyFrame.tsx'
@@ -59,7 +59,7 @@ function Company({ ticker }: { ticker: string }) {
   const controls =
     shown &&
     (followsSwitch(shown.panels) ? (
-      <PeriodControls date={date}>
+      <PeriodControls date={date} shortDate={layout.data?.latest_periods[periodType]?.label}>
         <PeriodSwitch periodType={periodType} onChange={choosePeriodType} />
       </PeriodControls>
     ) : (

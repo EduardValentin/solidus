@@ -6,7 +6,7 @@ import type { SectionItem } from '../../api/research.ts'
 import { sectionAnchor } from '../../features/research/anchors.ts'
 import { sectionKey } from '../../features/research/sections.ts'
 import { Button } from '../../ui/Button.tsx'
-import { ContentsList } from '../../ui/ContentsList.tsx'
+import { NavList } from '../../ui/NavList.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 
 type Props = { sections: SectionItem[]; current: SectionItem | undefined }
@@ -14,7 +14,7 @@ type Props = { sections: SectionItem[]; current: SectionItem | undefined }
 export function Contents({ sections, current, onChoose }: Props & { onChoose?: () => void }) {
   const { search } = useLocation()
   return (
-    <ContentsList
+    <NavList
       label="Report contents"
       current={current?.item}
       onChoose={onChoose}

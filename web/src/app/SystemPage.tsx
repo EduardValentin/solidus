@@ -30,7 +30,8 @@ import { RowTable } from '../ui/RowTable.tsx'
 import { Menu } from '../ui/Menu.tsx'
 import { Meter } from '../ui/Meter.tsx'
 import { MiniBars } from '../ui/MiniBars.tsx'
-import { CompanyIndex, CompanyLayout, Page, Reading, SubjectPicker } from '../ui/Page.tsx'
+import { Page,Reading } from '../ui/Page.tsx'
+import { CompanyIndex,CompanyLayout,SubjectPicker } from '../pages/company/CompanyLayout.tsx'
 import { Panel, SectionHeading } from '../ui/Panel.tsx'
 import { SegmentedControl } from '../ui/SegmentedControl.tsx'
 import { Change, Stat, StatStrip } from '../ui/Stat.tsx'
@@ -42,7 +43,7 @@ import { Timeline } from '../ui/Timeline.tsx'
 import { useToast } from '../ui/Toast.tsx'
 import { Comparison } from '../ui/Comparison.tsx'
 import { ConfirmDialog } from '../ui/ConfirmDialog.tsx'
-import { ContentsList } from '../ui/ContentsList.tsx'
+import { NavList } from '../ui/NavList.tsx'
 import { PinnedControls } from '../ui/PinnedControls.tsx'
 import { TitleWithState } from '../ui/TitleWithState.tsx'
 import { Cite, Prose } from '../ui/Prose.tsx'
@@ -590,7 +591,7 @@ function LongForms() {
       </Panel>
       <Panel title="Long reading">
         <div className={stack}>
-          <ContentsList
+          <NavList
             label="Contents"
             current="verdict"
             items={[
@@ -701,7 +702,7 @@ export default function SystemPage() {
       <Page
         title="QZRX"
         meta="Quarry Finch Works"
-        layout="company"
+        layout="wide"
         actions={<ButtonLink to="/system">System</ButtonLink>}
       >
         <CompanyLayout

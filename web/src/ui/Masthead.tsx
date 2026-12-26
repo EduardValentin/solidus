@@ -1,5 +1,5 @@
-import { Menu } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Menu, type LucideIcon } from 'lucide-react'
+import { createContext, type Ref, useState, type ReactNode } from 'react'
 import { Link, useHref, useLocation } from 'react-router'
 
 import { IconButton } from './Button.tsx'
@@ -90,5 +90,32 @@ export function Masthead({
         <Navigation destinations={destinations} close={() => setOpen(false)} />
       </Dialog>
     </header>
+  )
+}
+
+export const MastheadSlot = createContext<HTMLElement | null>(null)
+
+export function MastheadAction({
+  icon: Icon,
+  label,
+  ref,
+  onClick,
+}: {
+  icon: LucideIcon
+  label: string
+  ref?: Ref<HTMLButtonElement>
+  onClick: () => void
+}) {
+  return (
+    <button
+      ref={ref}
+      className="hit inline-flex items-center justify-center gap-2 rounded-control text-control text-secondary hover:bg-hover wide:border wide:border-rule wide:px-3"
+      type="button"
+      aria-haspopup="dialog"
+      onClick={onClick}
+    >
+      <Icon aria-hidden size={18} />
+      <span className="max-wide:sr-only">{label}</span>
+    </button>
   )
 }
