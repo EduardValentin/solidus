@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
-import { NO_PROJECTIONS } from './support.ts'
+import { NO_PROJECTIONS, sidewaysScroll } from './support.ts'
 
 type Schemas = components['schemas']
 type Level = Schemas['PanelAnswer']['level']
@@ -19,14 +19,21 @@ const NIKE: Schemas['CompanyEntry'] = {
   revenue: { years: [{ fiscal_year: 2026, value: 46_400_000_000 }], growth_pct: 0.2, compared_with: 2025, last_known: null },
 }
 
-const sizes = { glance: { w: 3, h: 10 }, trend: { w: 6, h: 30 }, all_data: { w: 12, h: 50 } }
+const sizes = { glance: { w: 3 }, trend: { w: 6 }, all_data: { w: 12 } }
 
-const panel = (level: Level, id = 1, title = 'Revenue'): Schemas['PanelAnswer'] => ({
+const panel = (
+  level: Level,
+  id = 1,
+  title = 'Revenue',
+  changes: Partial<Schemas['PanelAnswer']> = {},
+): Schemas['PanelAnswer'] => ({
   id,
   key: title.toLowerCase().replaceAll(' ', '_'),
   type: 'line',
   title,
   level,
+  tab: 'overview',
+  basis: 'switches',
   sizes,
   series: [],
   stacked: false,
@@ -35,7 +42,25 @@ const panel = (level: Level, id = 1, title = 'Revenue'): Schemas['PanelAnswer'] 
   origin: 'template',
   hidden: false,
   broken: null,
+  ...changes,
 })
+
+const TABS: Schemas['TabName'][] = [
+  { key: 'overview', label: 'Overview' },
+  { key: 'growth-returns', label: 'Growth & returns' },
+  { key: 'cash-debt', label: 'Cash & debt' },
+  { key: 'sales-mix', label: 'Sales mix' },
+  { key: 'statements', label: 'Statements' },
+  { key: 'peers', label: 'Peers' },
+  { key: 'insiders', label: 'Insiders' },
+]
+
+const ON_EVERY_TAB = [
+  ...[2, 3, 4].map((id) => panel('glance', id, `Tile ${id}`, { type: 'figure' })),
+  ...TABS.slice(1).flatMap(({ key }, place) =>
+    [1, 2].map((each) => panel('trend', 10 * (place + 1) + each, `${key} ${each}`, { tab: key })),
+  ),
+]
 
 const MORE_PANELS = [2, 3, 4, 5, 6].map((id) => panel('trend', id, `Panel ${id}`))
 
@@ -43,7 +68,9 @@ const layout = (level: Level, more: Schemas['PanelAnswer'][]): Schemas['LayoutAn
   company: 'NKE',
   template: { id: 1, name: 'Standard', is_default: true },
   grid: { columns: 12 },
-  panels: [panel(level), ...more],
+  latest_periods: { FY: { label: 'FY2026', period_end: '2026-05-31' }, Q: null },
+  tabs: TABS,
+  panels: [level === 'glance' ? panel(level, 1, 'Revenue', { type: 'figure' }) : panel(level), ...more],
   hidden: [],
   defaults: [],
   more: 0,
@@ -73,16 +100,30 @@ const data = (periodType: string): Schemas['PanelDataAnswer'] => ({
   headline: null,
   members: null,
   table: null,
+  gap: null,
   unavailable: null,
 })
 
-type Held = { more?: Schemas['PanelAnswer'][]; status?: Promise<void> }
+const HEADLINE: Schemas['PanelDataAnswer']['headline'] = {
+  label: 'Revenue',
+  unit: 'USD',
+  period: 'FY2026',
+  value: 46_400_000_000,
+  last_known: null,
+  previous_period: 'FY2025',
+  previous: 46_300_000_000,
+  change_pct: 0.2,
+  history: [44e9, 49e9, 51e9, 46.3e9, 46.4e9],
+}
 
-async function answerFromTheMocks(page: Page, origin: string, { more = [], status }: Held = {}) {
+type Held = { more?: Schemas['PanelAnswer'][]; status?: Promise<void>; first?: Level; headline?: boolean }
+
+async function answerFromTheMocks(page: Page, origin: string, { more = [], status, first = 'trend', headline = false }: Held = {}) {
   const elsewhere: string[] = []
   const unmocked: string[] = []
   const asked: string[] = []
-  let level: Level = 'trend'
+  let level: Level = first
+  const dataOf = (periodType: string) => ({ ...data(periodType), headline: headline ? HEADLINE : null })
   let linked = false
 
   const mocks: Record<string, () => unknown> = {
@@ -92,10 +133,10 @@ async function answerFromTheMocks(page: Page, origin: string, { more = [], statu
     'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/NKE/layout': () => layout(level, more),
     'PUT /api/companies/NKE/layout': () => layout((level = 'all_data'), more),
-    'GET /api/companies/NKE/panels/1/data?period_type=FY&limit=200': () => data('FY'),
-    'GET /api/companies/NKE/panels/1/data?period_type=Q&limit=200': () => data('Q'),
+    'GET /api/companies/NKE/panels/1/data?period_type=FY&limit=200': () => dataOf('FY'),
+    'GET /api/companies/NKE/panels/1/data?period_type=Q&limit=200': () => dataOf('Q'),
     ...Object.fromEntries(
-      more.map(({ id }) => [`GET /api/companies/NKE/panels/${id}/data`, () => ({ ...data('FY'), panel_id: id })]),
+      more.map(({ id }) => [`GET /api/companies/NKE/panels/${id}/data`, () => ({ ...dataOf('FY'), panel_id: id })]),
     ),
     'GET /api/tables/peer_links': () => ({ rows: linked ? [{ ticker: 'NKE', peer: 'DECK' }] : [] }),
     'GET /api/companies/search': () => [{ ticker: 'DECK', name: 'Deckers', loaded: true }],
@@ -127,13 +168,13 @@ async function answerFromTheMocks(page: Page, origin: string, { more = [], statu
   return { elsewhere, unmocked, asked }
 }
 
-async function tabTo(page: Page, target: Locator) {
+async function tabTo(page: Page, target: Locator, key = 'Tab') {
   await expect(target).toBeVisible()
   for (let presses = 0; presses < 30; presses++) {
-    await page.keyboard.press('Tab')
+    await page.keyboard.press(key)
     if (await target.evaluate((element) => element === document.activeElement)) return
   }
-  throw new Error(`Tab never reached ${target}`)
+  throw new Error(`${key} never reached ${target}`)
 }
 
 test("open NKE from the home list, change a panel's level, switch to quarterly, add a peer", async ({
@@ -164,6 +205,10 @@ test("open NKE from the home list, change a panel's level, switch to quarterly, 
   await expect.poll(() => asked).toContain('PUT /api/companies/NKE/layout')
   await expect(slider).toBeFocused()
 
+  await tabTo(page, page.getByRole('tab', { name: 'Overview' }), 'Shift+Tab')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/companies\/NKE\?period=quarterly#peers$/)
   await tabTo(page, page.getByRole('searchbox', { name: 'Find a peer' }))
   await page.keyboard.type('deck')
   await tabTo(page, page.getByRole('button', { name: 'Add peer Deckers' }))
@@ -223,3 +268,68 @@ test("a panel's size follows its level, and a phone shows one column", async ({ 
   await expect.poll(async () => (await box('Revenue')).width).toBeGreaterThan(trend.width * 1.9)
   expect((await box('Revenue')).height).toBeGreaterThan(trend.height)
 })
+
+test('a tab is opened by its address, by back and by reload, and only its panels are asked for', async ({
+  page,
+  baseURL,
+}) => {
+  const { asked, unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, { more: ON_EVERY_TAB })
+  const askedPanels = () => asked.flatMap((url) => /panels\/(\d+)\/data/.exec(url)?.[1] ?? [])
+  const selected = page.getByRole('tab', { selected: true })
+
+  await page.goto('/companies/NKE#cash-debt')
+  await expect(selected).toHaveText('Cash & debt')
+  await expect(page.getByRole('region', { name: 'cash-debt 2' }).getByRole('button', { name: 'Chart range FY2026' })).toBeVisible()
+  expect(new Set(askedPanels())).toEqual(new Set(['21', '22']))
+
+  await page.getByRole('tab', { name: 'Sales mix' }).click()
+  await expect(page).toHaveURL(/#sales-mix$/)
+  await page.goBack()
+  await expect(selected).toHaveText('Cash & debt')
+  await page.goForward()
+  await expect(selected).toHaveText('Sales mix')
+  await page.reload()
+  await expect(selected).toHaveText('Sales mix')
+  await expect(page.getByRole('region', { name: 'cash-debt 1' })).toBeHidden()
+  expect(unmocked, 'api calls without a mock').toEqual([])
+})
+
+for (const { width, height } of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+]) {
+  test(`the tabs stay in view and a panel jumped to stands clear of them, ${width} wide`, async ({ page, baseURL }) => {
+    await answerFromTheMocks(page, new URL(baseURL!).origin, { more: ON_EVERY_TAB })
+    await page.setViewportSize({ width, height })
+    await page.goto('/companies/NKE#statements')
+    const list = page.getByRole('tablist', { name: 'Company figures' })
+    const target = page.getByRole('region', { name: 'statements 2' })
+    await expect(target).toBeVisible()
+
+    await page.getByRole('combobox', { name: 'Jump to statement' }).selectOption('statements 2')
+    await expect(target).toBeFocused()
+    await page.setViewportSize({ width, height: 400 })
+    await target.evaluate((element) => element.scrollIntoView())
+
+    const tabs = await Promise.all((await list.getByRole('tab').all()).map(async (tab) => (await tab.boundingBox())!))
+    expect(tabs).toHaveLength(7)
+    for (const tab of tabs) {
+      expect(tab.y).toBeGreaterThanOrEqual(0)
+      expect(tab.height).toBeGreaterThanOrEqual(48)
+      expect(tab.x + tab.width).toBeLessThanOrEqual(width)
+    }
+    expect((await target.boundingBox())!.y).toBeGreaterThanOrEqual(Math.max(...tabs.map((tab) => tab.y + tab.height)))
+    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0)
+  })
+
+  test(`Overview shows its four headline figures without scrolling, ${width} wide`, async ({ page, baseURL }) => {
+    await answerFromTheMocks(page, new URL(baseURL!).origin, { more: ON_EVERY_TAB, headline: true, first: 'glance' })
+    await page.setViewportSize({ width, height })
+    await page.goto('/companies/NKE')
+
+    for (const name of ['Revenue', 'Tile 2', 'Tile 3', 'Tile 4']) {
+      const tile = page.getByRole('region', { name, exact: true })
+      await expect(tile.getByText('Up 0.2% vs FY2025')).toBeInViewport({ ratio: 1 })
+    }
+  })
+}

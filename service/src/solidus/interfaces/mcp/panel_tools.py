@@ -41,6 +41,13 @@ def register(server: MCPServer, operations: PanelOperations, gate: RunGate) -> N
         return answer("arrange_layout", lambda: operations.arrange_layout(
             ticker=ticker, order=order, panels=panels, reset=reset))
 
+    @described(descriptions.LIST_PANEL_LINES, scope=READS)
+    def list_panel_lines(
+        ticker: Company,
+        limit: Annotated[int, Field(description=descriptions.PANEL_LINES_LIMIT)] = 1000,
+    ) -> Result:
+        return answer("list_panel_lines", lambda: operations.list_panel_lines(ticker=ticker, limit=limit))
+
     @described(descriptions.PANEL_DATA, scope=READS)
     def panel_data(
         ticker: Company,

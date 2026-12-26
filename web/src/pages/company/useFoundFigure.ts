@@ -1,0 +1,83 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router'
+
+import type { Panel, PanelLine, PeriodType, Tab } from '../../api/panels.ts'
+import { keepInView } from './keepInView.ts'
+
+type Found = { line: PanelLine; inTable: boolean }
+
+/**
+ * Takes the page to a line that was found: its tab, in Annual if it has no quarters, its table at All data for
+ * this visit, and the focus on its row or panel.
+ */
+export function useFoundFigure(
+  panels: Panel[] | undefined,
+  periodType: PeriodType,
+  chooseTab: (tab: Tab, search?: string) => void,
+) {
+  const { search } = useLocation()
+  const [found, setFound] = useState<Found>()
+  const [atAllData, setAtAllData] = useState<ReadonlySet<number>>(new Set())
+
+  useEffect(() => (found ? reveal(found) : undefined), [found])
+
+  const allData = useMemo(
+    () => ({
+      panels: atAllData,
+      end: (panelId: number) => setAtAllData((ids) => new Set([...ids].filter((id) => id !== panelId))),
+    }),
+    [atAllData],
+  )
+
+  function choose(line: PanelLine) {
+    const isTable = panels?.find((panel) => panel.id === line.panel_id)?.type === 'table'
+    const inTable = line.kind === 'row' || (line.kind === 'series' && isTable)
+    if (inTable) setAtAllData((ids) => new Set(ids).add(line.panel_id))
+    setFound({ line, inTable })
+
+    const params = new URLSearchParams(search)
+    if (line.annual_only && periodType === 'Q') params.delete('period')
+    chooseTab(line.tab, params.size ? `?${params}` : '')
+  }
+
+  return { choose, allData }
+}
+
+/** Shows the panel, then marks its row once the table has arrived. */
+function reveal({ line, inTable }: Found) {
+  let shown: HTMLElement | undefined
+  let marked: HTMLElement | undefined
+
+  const stop = keepInView(
+    () => {
+      const panel = document.getElementById(`panel-${line.panel_id}`)
+      if (!panel || panel.closest('[hidden]')) return null
+      return (inTable && rowOf(panel, line)) || panel
+    },
+    (element) => {
+      const isRow = element.tagName === 'TR'
+      if (element !== shown) {
+        if (isRow) {
+          marked = element
+          element.dataset.found = ''
+          element.tabIndex = -1
+        }
+        element.focus({ preventScroll: true })
+        shown = element
+      }
+      element.scrollIntoView(isRow ? { block: 'center' } : undefined)
+    },
+  )
+
+  return () => {
+    stop()
+    delete marked?.dataset.found
+    marked?.removeAttribute('tabindex')
+  }
+}
+
+function rowOf(panel: HTMLElement, { row, label }: PanelLine) {
+  const headings = [...panel.querySelectorAll('tbody th[scope="row"]')]
+  const heading = row === null ? headings.find((each) => each.firstChild?.textContent?.startsWith(label)) : headings[row]
+  return heading?.closest('tr') ?? undefined
+}

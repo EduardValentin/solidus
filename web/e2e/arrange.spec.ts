@@ -12,6 +12,8 @@ const panel = (id: number, title: string): Schemas['PanelAnswer'] => ({
   type: 'line',
   title,
   level: 'trend',
+  tab: 'overview',
+  basis: 'switches',
   sizes,
   series: [],
   stacked: false,
@@ -24,20 +26,41 @@ const panel = (id: number, title: string): Schemas['PanelAnswer'] => ({
 
 const PANELS = [panel(1, 'Revenue'), panel(2, 'Margin'), panel(3, 'Returns')]
 
-/** A mocked api that keeps each company's order, as the service does. */
+const TABS: Schemas['LayoutAnswer']['tabs'] = [
+  { key: 'overview', label: 'Overview' },
+  { key: 'cash-debt', label: 'Cash & debt' },
+]
+
+type Arrangement = { order?: number[]; panels?: { panel_id: number; tab?: Schemas['TabName']['key'] }[]; reset?: boolean }
+
+/** A mocked api that keeps each company's order and tabs, as the service does. */
 async function answerFromTheMocks(page: Page) {
-  const orders: Record<string, number[]> = { NKE: [1, 2, 3], DECK: [1, 2, 3] }
+  const asStored = () => PANELS.map((each) => ({ ...each }))
+  const pages: Record<string, Schemas['PanelAnswer'][]> = { NKE: asStored(), DECK: asStored() }
   const unmocked: string[] = []
 
   const layout = (company: string): Schemas['LayoutAnswer'] => ({
     company,
     template: { id: 1, name: 'Standard', is_default: true },
     grid: { columns: 12 },
-    panels: orders[company].map((id) => PANELS[id - 1]),
+    latest_periods: { FY: { label: 'FY2026', period_end: '2026-05-31' }, Q: null },
+    tabs: TABS,
+    panels: pages[company],
     hidden: [],
-    defaults: PANELS.map(({ id, level }) => ({ id, level })),
+    defaults: PANELS.map(({ id, level, tab }) => ({ id, level, tab })),
     more: 0,
   })
+
+  /** A panel moved to a tab stands last, unless the save also says the order. */
+  function arrange(company: string, { order, panels = [], reset }: Arrangement) {
+    let stored = reset ? asStored() : pages[company]
+    for (const { panel_id, tab } of panels) {
+      if (!tab) continue
+      const moved = { ...stored.find((each) => each.id === panel_id)!, tab }
+      stored = [...stored.filter((each) => each.id !== panel_id), moved]
+    }
+    pages[company] = order ? order.map((id) => stored.find((each) => each.id === id)!) : stored
+  }
 
   const standard = { id: 1, name: 'Standard', is_default: true }
   const summary: Schemas['TemplateSummary'] = { ...standard, panels: PANELS.length, companies: 2 }
@@ -55,7 +78,7 @@ async function answerFromTheMocks(page: Page) {
     if (pathname === '/api/layout-templates') return route.fulfill({ json: { templates: [summary], more: 0 } })
     if (pathname === '/api/layout-templates/1') return route.fulfill({ json: template })
     if (part === 'layout') {
-      if (request.method() === 'PUT') orders[company] = request.postDataJSON().order
+      if (request.method() === 'PUT') arrange(company, request.postDataJSON())
       return route.fulfill({ json: layout(company) })
     }
     if (pathname === `/api/companies/${company}`) {
@@ -82,13 +105,13 @@ async function tabTo(page: Page, target: Locator) {
   throw new Error(`Tab never reached ${target}`)
 }
 
-const titles = (page: Page) => page.getByRole('main').getByRole('heading', { level: 2 })
+const titles = (page: Page) => page.getByRole('main').getByRole('heading', { level: 3 })
 
 test('move a panel on NKE by keyboard, save, reload, see it where it was put', async ({ page }) => {
   const { unmocked } = await answerFromTheMocks(page)
 
   await page.goto('/companies/NKE')
-  await expect(titles(page)).toHaveText(['Revenue', 'Margin', 'Returns', 'Peers'])
+  await expect(titles(page)).toHaveText(['Revenue', 'Margin', 'Returns'])
   await tabTo(page, page.getByRole('link', { name: 'Arrange' }))
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { level: 1, name: 'Arrange panels' })).toBeFocused()
@@ -104,10 +127,41 @@ test('move a panel on NKE by keyboard, save, reload, see it where it was put', a
   await expect(page.getByRole('link', { name: 'Arrange' })).toBeFocused()
 
   await page.reload()
-  await expect(titles(page)).toHaveText(['Returns', 'Revenue', 'Margin', 'Peers'])
+  await expect(titles(page)).toHaveText(['Returns', 'Revenue', 'Margin'])
 
   await page.goto('/companies/DECK')
-  await expect(titles(page)).toHaveText(['Revenue', 'Margin', 'Returns', 'Peers'])
+  await expect(titles(page)).toHaveText(['Revenue', 'Margin', 'Returns'])
+
+  expect(unmocked, 'api calls without a mock').toEqual([])
+})
+
+test('move a panel on NKE to another tab by keyboard, reload, reset', async ({ page }) => {
+  const { unmocked } = await answerFromTheMocks(page)
+
+  await page.goto('/companies/NKE/arrange')
+  await page.getByRole('button', { name: 'Move Margin', exact: true }).press('Enter')
+  const destination = page.getByRole('combobox', { name: 'Move to tab' })
+  await destination.focus()
+  await destination.selectOption('Cash & debt')
+  await expect(page.getByRole('combobox', { name: 'Arrange tab' })).toHaveValue('cash-debt')
+  await expect(destination).toBeFocused()
+  await expect(page.getByText('Margin moved to Cash & debt')).toBeAttached()
+
+  await page.getByRole('button', { name: 'Done' }).press('Enter')
+  await expect(page).toHaveURL(/\/companies\/NKE#cash-debt$/)
+  await expect(titles(page)).toHaveText(['Margin'])
+
+  await page.reload()
+  await expect(titles(page)).toHaveText(['Margin'])
+  await page.getByRole('tab', { name: 'Overview' }).press('Enter')
+  await expect(titles(page)).toHaveText(['Revenue', 'Returns'])
+
+  await page.getByRole('link', { name: 'Arrange' }).press('Enter')
+  await expect(page.getByRole('combobox', { name: 'Arrange tab' })).toHaveValue('overview')
+  await page.getByRole('button', { name: 'Reset' }).press('Enter')
+  await page.getByRole('button', { name: 'Done' }).press('Enter')
+  await expect(titles(page)).toHaveText(['Revenue', 'Margin', 'Returns'])
+  await expect(page.getByRole('tab', { name: 'Cash & debt' })).toHaveCount(0)
 
   expect(unmocked, 'api calls without a mock').toEqual([])
 })

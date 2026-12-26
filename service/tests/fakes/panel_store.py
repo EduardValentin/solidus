@@ -10,6 +10,7 @@ from solidus.panels.ports.facade import (
     PanelNotFound,
     PanelOverride,
     StoredPanel,
+    Tab,
 )
 
 
@@ -98,11 +99,15 @@ class InMemoryPanelStore:
             raise PanelNotFound(f"no panel {panel_id}")
         stored = self._panels[panel_id]
         self._panels[panel_id] = replace(
-            stored, level=panel.level or stored.level, description=description_fields(panel))
+            stored, level=panel.level or stored.level, tab=panel.tab or stored.tab,
+            description=description_fields(panel))
         return self.panel(panel_id)
 
     def set_level(self, panel_id: int, level: Level) -> None:
         self._panels[panel_id] = replace(self._company_panel(panel_id), level=level)
+
+    def set_tab(self, panel_id: int, tab: Tab) -> None:
+        self._panels[panel_id] = replace(self._company_panel(panel_id), tab=tab)
 
     def place_panel(self, panel_id: int, place: int) -> None:
         self._panels[panel_id] = replace(self._company_panel(panel_id), place=place)
@@ -111,12 +116,12 @@ class InMemoryPanelStore:
         stored = self._company_panel(panel_id)
         self._panels[panel_id] = replace(stored, description=stored.description | {"title": title})
 
-    def arrange_template_panel(self, panel_id: int, *, place: int, level: Level, title: str) -> None:
+    def arrange_template_panel(self, panel_id: int, *, place: int, level: Level, tab: Tab, title: str) -> None:
         stored = self._panels.get(panel_id)
         if stored is None or stored.template_id is None:
             raise PanelNotFound(f"no template panel {panel_id}")
         self._panels[panel_id] = replace(
-            stored, place=place, level=level, description=stored.description | {"title": title})
+            stored, place=place, level=level, tab=tab, description=stored.description | {"title": title})
 
     def save_override(self, override: PanelOverride) -> None:
         self._overrides[override.company, override.panel_id] = override
@@ -162,9 +167,9 @@ class InMemoryPanelStore:
         existing = next((each for each in self._owned_by(template_id, company) if each.key == panel.key), None)
         if existing is not None:
             return self.replace_panel(existing.id, panel)
-        if panel.level is None:
-            raise ValueError(f"the new panel {panel.key} needs a level")
+        if panel.level is None or panel.tab is None:
+            raise ValueError(f"the new panel {panel.key} needs a level and a tab")
         panel_id = next(self._panel_ids)
-        self.put(StoredPanel(panel_id, template_id, company, panel.key, place, panel.level,
+        self.put(StoredPanel(panel_id, template_id, company, panel.key, place, panel.level, panel.tab,
                              description_fields(panel)))
         return self.panel(panel_id)

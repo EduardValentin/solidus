@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
 
 import { request } from './client.ts'
 import type { components } from './schema'
@@ -11,16 +10,28 @@ type LayoutAnswer = Schemas['LayoutAnswer']
 export type Level = Schemas['PanelAnswer']['level']
 export type PeriodType = 'FY' | 'Q'
 export type Panel = Schemas['PanelAnswer'] | Named<Schemas['BrokenPanelAnswer']>
+export type Tab = Schemas['TabName']['key']
+export type Basis = Schemas['PanelAnswer']['basis']
 export type Layout = Omit<LayoutAnswer, 'panels'> & { panels: Panel[] }
 export type PanelData = Named<Schemas['PanelDataAnswer']>
 export type PanelSeries = Schemas['SeriesData']
 export type TableData = Schemas['Table']
-export type PanelChange = { panel_id: number; level?: Level | null; title?: string | null; hidden?: boolean }
+export type PanelLine = Schemas['PanelLine']
+export type PanelChange = {
+  panel_id: number
+  level?: Level | null
+  title?: string | null
+  tab?: Tab | null
+  hidden?: boolean
+}
 export type Arrangement = { order?: number[]; panels?: PanelChange[]; reset?: boolean }
 
 const MOST = 200
+const MOST_LINES = 1000
 
 const layoutKey = (ticker: string) => ['layout', ticker]
+// Under the layout's key, so that what reads the layout again reads the lines again.
+const linesKey = (ticker: string) => [...layoutKey(ticker), 'lines']
 const layoutPath = (ticker: string) => `/companies/${encodeURIComponent(ticker)}/layout`
 
 // Saves of one company run in order, so a late answer cannot undo a newer one.
@@ -46,20 +57,26 @@ export function useLayout(ticker: string) {
   })
 }
 
-/** One panel's data. A panel whose answer ignores the period switch is not asked again when it changes. */
-export function usePanelData(ticker: string, panelId: number, periodType: PeriodType) {
-  const [kept, setKept] = useState<PeriodType | null>(null)
-  const asked = kept ?? periodType
-  const query = useQuery({
-    queryKey: ['panel-data', ticker, panelId, asked],
+/** What the page names, for finding a figure: read only when asked for. */
+export function usePanelLines(ticker: string) {
+  return useQuery({
+    queryKey: linesKey(ticker),
+    queryFn: () => request<Schemas['PanelLinesAnswer']>('GET', `${layoutPath(ticker)}/lines?limit=${MOST_LINES}`),
+  })
+}
+
+/** One panel's data, kept for the session. Only a panel that follows the period switch is asked for quarters. */
+export function usePanelData(ticker: string, { id, basis }: Pick<Panel, 'id' | 'basis'>, periodType: PeriodType) {
+  const asked = basis === 'switches' ? periodType : 'FY'
+  return useQuery({
+    queryKey: ['panel-data', ticker, id, asked],
+    gcTime: Infinity,
     queryFn: async () => {
-      const path = `/companies/${encodeURIComponent(ticker)}/panels/${panelId}/data`
+      const path = `/companies/${encodeURIComponent(ticker)}/panels/${id}/data`
       const answer = await request<Schemas['PanelDataAnswer']>('GET', `${path}?period_type=${asked}&limit=${MOST}`)
       return named(answer, '')
     },
   })
-  if (kept === null && query.data?.follows_period_switch === false) setKept(asked)
-  return query
 }
 
 export function useArrangeLayout(ticker: string) {
@@ -67,7 +84,10 @@ export function useArrangeLayout(ticker: string) {
   return useMutation({
     scope: saveScope(ticker),
     mutationFn: (arrangement: Arrangement) => request<LayoutAnswer>('PUT', layoutPath(ticker), arrangement),
-    onSuccess: (layout) => client.setQueryData(layoutKey(ticker), layout),
+    onSuccess: (layout) => {
+      client.setQueryData(layoutKey(ticker), layout)
+      client.invalidateQueries({ queryKey: linesKey(ticker) })
+    },
   })
 }
 

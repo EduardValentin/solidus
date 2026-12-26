@@ -30,20 +30,22 @@ export function ExplainRow({ explained, label, heading = label, headingClass, co
     <>
       <tr>
         <th scope="row" className={headingClass}>
-          {heading}
-          {explained && (
-            <Button
-              ref={control}
-              variant="plain"
-              className="-my-5 max-tablet:my-0 focus-visible:[outline-offset:calc(-1*var(--size-focus))]"
-              aria-expanded={open}
-              onClick={() => setOpen(!open)}
-              onKeyDown={closeOnEscape}
-            >
-              <span aria-hidden="true">ⓘ</span>
-              <VisuallyHidden>Explain {label}</VisuallyHidden>
-            </Button>
-          )}
+          <span className="flex items-center">
+            <span className="min-w-0">{heading}</span>
+            {explained && (
+              <Button
+                ref={control}
+                variant="plain"
+                className="-my-5 shrink-0 max-tablet:my-0 focus-visible:[outline-offset:calc(-1*var(--size-focus))]"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                onKeyDown={closeOnEscape}
+              >
+                <span aria-hidden="true">ⓘ</span>
+                <VisuallyHidden>Explain {label}</VisuallyHidden>
+              </Button>
+            )}
+          </span>
         </th>
         {children}
       </tr>

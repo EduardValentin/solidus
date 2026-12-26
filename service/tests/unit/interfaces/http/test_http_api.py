@@ -84,6 +84,7 @@ ROUTES = {
     ("get", "/api/companies/{ticker}/figures/explain"),
     ("get", "/api/explanations"),
     ("get", "/api/companies/{ticker}/layout"),
+    ("get", "/api/companies/{ticker}/layout/lines"),
     ("put", "/api/companies/{ticker}/layout"),
     ("get", "/api/companies/{ticker}/panels/{id}/data"),
     ("post", "/api/companies/{ticker}/panels"),

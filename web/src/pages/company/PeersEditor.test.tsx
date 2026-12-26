@@ -2,7 +2,8 @@ import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { job, openCompany } from './testing.tsx'
+import { panel } from '../../panels/testing.ts'
+import { job, layoutOf, openCompany } from './testing.tsx'
 
 const peerLinks = (...peers: string[]) => ({
   table: 'peer_links',
@@ -11,9 +12,11 @@ const peerLinks = (...peers: string[]) => ({
   truncated: false,
 })
 
+const PEERS = '/companies/NKE#peers'
+const COMPARISON = layoutOf([panel({ id: 2, title: 'Growth beside peers', tab: 'peers', basis: 'annual' })])
 const DECK = { ticker: 'DECK', name: 'Deckers', loaded: false }
 
-const editor = () => screen.findByRole('region', { name: 'Peers' })
+const editor = () => screen.findByRole('region', { name: 'Edit peers' })
 
 async function addDeckers() {
   const user = userEvent.setup()
@@ -31,7 +34,7 @@ describe('PeersEditor', () => {
         linked = true
         return { ticker: 'NKE', peer: 'DECK', linked: true, job: null }
       }
-    })
+    }, PEERS)
 
     await addDeckers()
 
@@ -45,11 +48,12 @@ describe('PeersEditor', () => {
     let linked = true
     const { fetched, asked } = openCompany((method, url) => {
       if (url.includes('/tables/peer_links')) return peerLinks(...(linked ? ['DECK'] : []))
+      if (url.includes('/layout')) return COMPARISON
       if (method === 'DELETE') {
         linked = false
         return { ticker: 'NKE', peer: 'DECK', linked: false }
       }
-    })
+    }, PEERS)
     const remove = await screen.findByRole('button', { name: 'Remove DECK' })
     await screen.findAllByText('FY2024 – FY2026')
     const before = asked('/panels/2/data').length
@@ -65,6 +69,7 @@ describe('PeersEditor', () => {
     let state = job({ kind: 'load_company', company: 'DECK', status: 'running', progress: 'Collecting statements' })
     let linked = false
     const { client, asked } = openCompany((method, url) => {
+      if (url.includes('/layout')) return COMPARISON
       if (url.includes('/companies/search')) return [DECK]
       if (url.includes('/tables/peer_links')) return peerLinks(...(linked ? ['DECK'] : []))
       if (method === 'PUT') {
@@ -72,7 +77,7 @@ describe('PeersEditor', () => {
         return { ticker: 'NKE', peer: 'DECK', linked: true, job: state }
       }
       if (url.includes('/jobs/7')) return state
-    })
+    }, PEERS)
     await screen.findAllByText('FY2024 – FY2026')
 
     await addDeckers()

@@ -1,12 +1,12 @@
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { layout } from './testing.ts'
+import { layout, tabbedLayout } from './testing.ts'
 import { useArrangementDraft, type ArrangementDraft } from './useArrangementDraft.ts'
 
-function open() {
+function open(read = layout()) {
   const { result, rerender } = renderHook(({ read }) => useArrangementDraft(read), {
-    initialProps: { read: layout() },
+    initialProps: { read },
   })
   const change = (make: (draft: ArrangementDraft) => void) => act(() => make(result.current))
   const shown = () => result.current.shown.map(({ id }) => id)
@@ -144,5 +144,52 @@ describe('useArrangementDraft', () => {
 
     expect(shown()).toEqual([9, 2, 1, 3])
     expect(result.current.changes().arrangement).toEqual({ order: [9, 2, 1, 3] })
+  })
+
+  it('moves a panel within its own tab', () => {
+    const { result, change, shown } = open(tabbedLayout())
+
+    change((draft) => draft.move(9, 0))
+
+    expect(shown()).toEqual([9, 2, 3, 1])
+    expect(result.current.changes().arrangement).toEqual({ order: [9, 2, 3, 1] })
+  })
+
+  it('appends a panel moved to another tab and sends the tab alone', () => {
+    const { result, change, shown } = open(tabbedLayout())
+
+    change((draft) => draft.moveToTab(2, 'cash-debt'))
+
+    expect(shown()).toEqual([1, 3, 9, 2])
+    expect(result.current.changes().arrangement).toEqual({ panels: [{ panel_id: 2, tab: 'cash-debt' }] })
+  })
+
+  it('sends the order when panels moved to a tab in another order than they stood', () => {
+    const { result, change } = open(tabbedLayout())
+
+    change((draft) => draft.moveToTab(1, 'insiders'))
+    change((draft) => draft.moveToTab(2, 'insiders'))
+
+    expect(result.current.changes().arrangement).toMatchObject({ order: [3, 9, 1, 2] })
+  })
+
+  it('keeps the tab of a hidden panel', () => {
+    const { result, change } = open(tabbedLayout())
+
+    change((draft) => draft.hide(3))
+
+    expect(result.current.hidden.at(-1)).toMatchObject({ id: 3, tab: 'cash-debt' })
+    expect(result.current.changes().arrangement).toEqual({ panels: [{ panel_id: 3, hidden: true }] })
+  })
+
+  it('reset returns each panel to its default tab', () => {
+    const { result, change } = open(tabbedLayout())
+    change((draft) => draft.moveToTab(2, 'insiders'))
+    change((draft) => draft.markSaved())
+
+    change((draft) => draft.reset())
+
+    expect(result.current.shown.find((panel) => panel.id === 2)!.tab).toBe('overview')
+    expect(result.current.changes().arrangement).toEqual({ reset: true })
   })
 })

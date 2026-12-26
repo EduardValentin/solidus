@@ -153,7 +153,22 @@
   --radius-panel: var(--radius-panel);
 }
 
+/* The line that was found, over the colours its cells have of their own. */
+tr[data-found] > * {
+  background: var(--color-picked);
+  color: var(--color-watch);
+}
+
 @layer base {
+  /* What takes the focus or is scrolled to stays clear of the bar of tabs, which has two rows on a narrow screen. */
+  :root:has([data-tab-bar]) {
+    scroll-padding-top: calc(var(--size-target) + var(--space-22));
+
+    @media (max-width: 800px) {
+      scroll-padding-top: calc(2 * var(--size-target) + var(--space-12));
+    }
+  }
+
   body {
     margin: 0;
     background: var(--color-page);

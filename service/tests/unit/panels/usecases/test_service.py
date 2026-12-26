@@ -38,7 +38,8 @@ def store() -> InMemoryPanelStore:
 
 @pytest.fixture
 def service(store, storage) -> PanelService:
-    return PanelService(store, storage, store_figure_sources, lambda company, spec: {"name": spec})
+    return PanelService(store, storage, store_figure_sources, lambda company, spec: {"name": spec},
+                        lambda company, specs: {}, lambda reader, company: [])
 
 
 def page(service: PanelService, ticker: str = "ALFA", limit: int = 100, offset: int = 0) -> dict:
@@ -57,6 +58,7 @@ def test_a_layout_names_its_template_and_grid(store, service):
     assert answer["company"] == "ALFA"
     assert answer["template"] == {"id": store.default_template().id, "name": "Standard", "is_default": True}
     assert answer["grid"] == {"columns": 12}
+    assert answer["latest_periods"] == {"FY": {"label": "FY2026", "period_end": "2026-12-31"}, "Q": None}
     assert [each["key"] for each in answer["panels"]] == ["tile_operating_margin", "tile_roic"]
     assert (answer["more"], answer["hidden"], len(answer["defaults"])) == (27, [], 30)
 
@@ -188,7 +190,7 @@ def test_removing_twice_answers_the_same(service):
 def test_a_panel_on_another_page_is_refused(store, service):
     other = store.create_template("Other")
     elsewhere = store.save_template_panel(other.id, described_template_panel(
-        payload(key="elsewhere", level="trend")), 1)
+        payload(key="elsewhere", level="trend", tab="overview")), 1)
     theirs = service.save_panel(ticker="BRAV", panel=payload(key="theirs"))
 
     for panel_id in (elsewhere.id, theirs["id"]):

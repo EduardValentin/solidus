@@ -66,18 +66,22 @@ const COMPANY: Schemas['CompanyEntry'] = {
   revenue: null,
 }
 
-const sizes = { glance: { w: 3, h: 10 }, trend: { w: 6, h: 30 }, all_data: { w: 12, h: 50 } }
+const sizes = { glance: { w: 3 }, trend: { w: 6 }, all_data: { w: 12 } }
 
 const layout = (level: Level): Schemas['LayoutAnswer'] => ({
   company: 'NKE',
   template: { id: 1, name: 'Standard', is_default: true },
   grid: { columns: 12 },
+  latest_periods: { FY: null, Q: null },
+  tabs: [{ key: 'overview', label: 'Overview' }],
   panels: PANELS.map(({ id, title, type, stacked }) => ({
     id,
     key: `panel_${id}`,
     type,
     title,
     level: id === 1 ? level : 'trend',
+    tab: 'overview',
+    basis: 'switches',
     sizes,
     series: [],
     stacked,
@@ -136,6 +140,7 @@ function data(id: number, periodType: string): Schemas['PanelDataAnswer'] {
     headline: null,
     members: null,
     table: null,
+    gap: null,
     unavailable: null,
   }
 }

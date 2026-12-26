@@ -1,6 +1,8 @@
 from dataclasses import asdict, dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
+from solidus.reports.tables.previews import preview_rows
+
 UNITS = ("USD", "shares", "USD per share", "percent", "ratio", "days", "count")
 MILLION = 1_000_000
 NOT_REPORTED_TEXT = "not reported"
@@ -33,10 +35,16 @@ class BuiltTable:
     rows: tuple[tuple[Cell, ...], ...]
     notes: tuple[str, ...] = ()
     row_figures: tuple[RowFigure | None, ...] = ()
+    row_concepts: tuple[str, ...] = ()
 
     @property
     def figures(self) -> tuple[Figure, ...]:
         return tuple(cell.figure for row in self.rows for cell in row if cell.figure is not None)
+
+    @property
+    def row_names(self) -> tuple[str | None, ...]:
+        figures = self.row_figures or (None,) * len(self.rows)
+        return self.row_concepts or tuple(figure and figure.name for figure in figures)
 
 
 def _signed(rounded: str) -> str:
@@ -88,6 +96,7 @@ def table_data(table: BuiltTable) -> dict:
             {"figure": None if figure is None else asdict(figure), "cells": [_cell_data(cell) for cell in row]}
             for figure, row in zip(row_figures, table.rows, strict=True)
         ],
+        "preview_rows": preview_rows(table.name, table.row_names),
         "notes": list(table.notes),
     }
 

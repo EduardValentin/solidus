@@ -55,7 +55,7 @@ def _as_shared(placed: PlacedPanel, company: str) -> PanelDescription:
     for _, figure in named_figures(panel):
         if not every_company_may_have(figure):
             raise PanelRefused([f"{placed.title} shows {figure.source} {figure.name}, which only {company} has"])
-    return replace(panel, title=placed.title, level=placed.level)
+    return replace(panel, title=placed.title, level=placed.level, tab=placed.tab)
 
 
 def _free_key(key: str, taken: set[str]) -> str:

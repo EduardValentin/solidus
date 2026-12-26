@@ -23,6 +23,7 @@ def as_json(answer: dict) -> dict:
 
 @pytest.mark.parametrize("method, path, options, operation, arguments", [
     ("get", "/api/companies/ALFA/layout", {}, "company_layout", {"ticker": "ALFA", "limit": 100, "offset": 0}),
+    ("get", "/api/companies/ALFA/layout/lines", {}, "list_panel_lines", {"ticker": "ALFA", "limit": 1000}),
     ("get", f"{PANELS}/7/data", {}, "panel_data",
      {"ticker": "ALFA", "panel_id": 7, "period_type": "FY", "limit": 40}),
     ("post", PANELS, {"json": PAYLOAD}, "save_panel", {"ticker": "ALFA", "panel": PAYLOAD}),
@@ -80,6 +81,18 @@ def test_a_refused_arrangement_is_a_422_with_every_reason():
     assert response.json() == {"error": "; ".join(reasons), "reasons": reasons}
 
 
+def test_an_unknown_tab_is_refused_with_the_tabs_there_are():
+    _, service = seeded_panels("ALFA")
+    client = client_of(service)
+
+    saved = client.post(PANELS, json=PAYLOAD | {"tab": "charts"})
+    moved = client.put("/api/companies/ALFA/layout", json={"panels": [{"panel_id": 1, "tab": "charts"}]})
+
+    reason = "tab must be one of overview, growth-returns, cash-debt, sales-mix, statements, peers, insiders"
+    assert (saved.status_code, saved.json()["reasons"]) == (422, [reason])
+    assert (moved.status_code, moved.json()["reasons"]) == (422, [f"panel tile_revenue: {reason}"])
+
+
 def test_an_order_answers_with_the_layout_in_that_order():
     _, service = seeded_panels("ALFA")
     client = client_of(service)
@@ -127,8 +140,8 @@ def test_each_route_declares_its_answer():
     }
 
     assert {name: declared[name]["$ref"].rsplit("/", 1)[1] for name in
-            ("company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel", "arrange_layout")} == {
-        "company_layout": "LayoutAnswer", "panel_data": "PanelDataAnswer", "save_panel": "PanelAnswer",
+            ("company_layout", "list_panel_lines", "panel_data", "save_panel", "replace_panel", "remove_panel", "arrange_layout")} == {
+        "company_layout": "LayoutAnswer", "list_panel_lines": "PanelLinesAnswer", "panel_data": "PanelDataAnswer", "save_panel": "PanelAnswer",
         "replace_panel": "PanelAnswer", "remove_panel": "RemovedAnswer", "arrange_layout": "LayoutAnswer",
     }
 
@@ -144,6 +157,8 @@ def test_the_declared_answers_keep_every_field_the_service_returns():
 
     assert replaced == saved | {"title": "Turnover"}
     assert layout == as_json(service.company_layout(ticker="ALFA", limit=100, offset=0))
+    assert client.get("/api/companies/ALFA/layout/lines").json() == as_json(
+        service.list_panel_lines(ticker="ALFA", limit=1000))
     for panel in layout["panels"]:
         data = client.get(f"/api/companies/ALFA/panels/{panel['id']}/data").json()
         assert data == as_json(service.panel_data(ticker="ALFA", panel_id=panel["id"], period_type="FY", limit=40))
@@ -152,7 +167,7 @@ def test_the_declared_answers_keep_every_field_the_service_returns():
 
 def test_a_broken_panel_is_answered_as_it_is_stored():
     store, service = seeded_panels("ALFA")
-    store.put(StoredPanel(99, None, "ALFA", "old", 1, "all_data",
+    store.put(StoredPanel(99, None, "ALFA", "old", 1, "all_data", "overview",
                           {"type": "pie", "title": "Old", "series": "gone", "colour": "red"}))
     client = client_of(service)
 

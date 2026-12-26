@@ -72,7 +72,8 @@ class World:
         kpis = KpiPorts(self.kpi_store, self.storage, lambda ticker, path: CompanyDocument(
             path, f"Fiscal 2026\n\n{STORES_PASSAGE}\n", "press_release"))
         self.panels = PanelService(self.panel_store, self.storage, self._figure_sources,
-                                   lambda company, spec: {"name": spec})
+                                   lambda company, spec: {"name": spec},
+                                   lambda company, specs: {}, lambda reader, company: [])
         self.run_service = RunService(RunPorts(
             self.runs, self.storage, self.jobs, (SingleAgentPlan(self.definitions),), 50, "subscription"))
         self.threads = ThreadService(ThreadPorts(

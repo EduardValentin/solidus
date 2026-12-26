@@ -28,7 +28,9 @@ const panel = (id: number, title: string): Schemas['PanelAnswer'] => ({
   type: 'line',
   title,
   level: 'trend',
-  sizes: { glance: { w: 3, h: 10 }, trend: { w: 6, h: 30 }, all_data: { w: 12, h: 50 } },
+  tab: 'overview',
+  basis: 'switches',
+  sizes: { glance: { w: 3 }, trend: { w: 6 }, all_data: { w: 12 } },
   series: [],
   stacked: false,
   table: null,
@@ -62,6 +64,7 @@ const data = (id: number, title: string): Schemas['PanelDataAnswer'] => ({
   headline: null,
   members: null,
   table: null,
+  gap: null,
   unavailable: null,
 })
 
@@ -111,6 +114,8 @@ test('asks for a panel and sees it on the company page', async ({ page, baseURL 
     company: 'NKE',
     template: { id: 1, name: 'Standard', is_default: true },
     grid: { columns: 12 },
+    latest_periods: { FY: { label: 'FY2026', period_end: '2026-05-31' }, Q: null },
+    tabs: [{ key: 'overview', label: 'Overview' }],
     panels: [panel(1, 'Revenue'), ...added()],
     hidden: [],
     defaults: [],

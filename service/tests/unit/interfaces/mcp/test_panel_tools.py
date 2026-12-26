@@ -41,6 +41,19 @@ def test_a_panel_is_saved_read_and_removed_through_the_tools():
         "error": f"no panel {saved['id']}"}
 
 
+def test_the_tools_refuse_an_unknown_tab():
+    _, service = seeded_panels("ALFA")
+    panel = {"key": "sales", "type": "figure", "title": "Sales", "tab": "charts",
+             "series": [{"key": "revenue", "figure": {"source": "line_item", "name": "revenue"}}]}
+
+    saved = call(service, "save_panel", {"ticker": "ALFA", "panel": panel})
+    moved = call(service, "arrange_layout", {"ticker": "ALFA", "panels": [{"panel_id": 1, "tab": "charts"}]})
+
+    reason = "tab must be one of overview, growth-returns, cash-debt, sales-mix, statements, peers, insiders"
+    assert saved["reasons"] == [reason]
+    assert moved["reasons"] == [f"panel tile_revenue: {reason}"]
+
+
 def test_arrange_layout_returns_every_reason():
     _, service = seeded_panels("ALFA")
 
@@ -64,7 +77,7 @@ def test_an_arrangement_is_saved_through_the_tool():
 
 def test_save_layout_as_template_names_what_was_not_copied():
     store, service = seeded_panels("ALFA")
-    store.put(StoredPanel(900, None, "ALFA", "stores", 900, "trend", {
+    store.put(StoredPanel(900, None, "ALFA", "stores", 900, "trend", "overview", {
         "type": "line", "title": "Stores",
         "series": [{"key": "a", "figure": {"source": "kpi", "name": "stores_opened"}}]}))
 

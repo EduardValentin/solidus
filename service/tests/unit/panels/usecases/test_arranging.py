@@ -28,7 +28,7 @@ def ids(service: PanelService, ticker: str = "ALFA") -> list[int]:
 
 def gained_by_the_template(store: InMemoryPanelStore) -> int:
     return store.save_template_panel(store.default_template().id,
-                                     PanelDescription("gained", "line", "Gained", "trend"), 1).id
+                                     PanelDescription("gained", "line", "Gained", "trend", tab="overview"), 1).id
 
 
 def stored(store: InMemoryPanelStore) -> tuple:
@@ -174,7 +174,7 @@ def test_hiding_then_restoring_a_template_panel():
     title = layout(service)["panels"][0]["title"]
 
     hidden = change(service, first, hidden=True)
-    assert hidden["hidden"] == [{"id": first, "key": "tile_revenue", "title": title, "level": "glance"}]
+    assert hidden["hidden"] == [{"id": first, "key": "tile_revenue", "title": title, "level": "glance", "tab": "overview"}]
     assert ids(service) == before[1:]
     assert ids(service, "BRAV") == theirs
 

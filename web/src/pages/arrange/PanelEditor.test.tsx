@@ -3,19 +3,21 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { PanelEditor } from './PanelEditor.tsx'
+import { layout } from './testing.ts'
 import type { DraftPanel } from './useArrangementDraft.ts'
 
 const panel = (changes: Partial<DraftPanel> = {}): DraftPanel => ({
   id: 1,
   title: 'Revenue',
   level: 'trend',
+  tab: 'overview',
   own: false,
   ...changes,
 })
 
 function edit(changes: Partial<DraftPanel> = {}, removal?: string) {
-  const actions = { onRename: vi.fn(), onLevel: vi.fn(), onHide: vi.fn(), onDelete: vi.fn() }
-  render(<PanelEditor panel={panel(changes)} removal={removal} {...actions} />)
+  const actions = { onRename: vi.fn(), onLevel: vi.fn(), onTab: vi.fn(), onHide: vi.fn(), onDelete: vi.fn() }
+  render(<PanelEditor panel={panel(changes)} tabs={layout().tabs} removal={removal} {...actions} />)
   return actions
 }
 
@@ -45,6 +47,14 @@ describe('PanelEditor', () => {
 
     expect(onRename).not.toHaveBeenCalled()
     expect(field()).toHaveValue('Revenue')
+  })
+
+  it('moves the panel to another tab', async () => {
+    const { onTab } = edit()
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Move to tab' }), 'Sales mix')
+
+    expect(onTab).toHaveBeenCalledWith('sales-mix')
   })
 
   it('changes its level', () => {
