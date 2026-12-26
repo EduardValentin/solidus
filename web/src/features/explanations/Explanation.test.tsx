@@ -32,4 +32,10 @@ describe('Explanation', () => {
     expect(headings()).toEqual(['Return on equity', 'What it means'])
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
+
+  it('does not repeat the name the place around it gives', () => {
+    render(<Explanation explanation={explanation()} named="Return on equity" />)
+
+    expect(headings()).not.toContain('Return on equity')
+  })
 })

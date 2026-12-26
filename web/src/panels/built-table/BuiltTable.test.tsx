@@ -38,6 +38,24 @@ describe('BuiltTable', () => {
     expect(screen.getByText(statement.notes[0])).toBeInTheDocument()
   })
 
+  it('names the latest quarter and its rows shortly, and keeps the full names at all data', () => {
+    const quarter = table(
+      ['', 'FY2027 Q1, ended 31 Aug 2026', 'FY2026 Q1, ended 31 Aug 2025'],
+      [['Gross margin (gross profit as a share of revenue)', 1, 2], ['Diluted earnings per share (US dollars)', 3, 4]],
+      { name: 'quarter_results', preview_rows: [0, 1] },
+    )
+    const { rerender } = render(<BuiltTable data={{ ...data, table: quarter }} level="trend" stacked={false} />)
+
+    expect(headings()).toEqual(['FY2027 Q1', 'FY2026 Q1'])
+    expect(screen.getByText('Quarter ended 31 Aug 2026')).toBeInTheDocument()
+    expect(screen.getAllByRole('rowheader').map((each) => each.textContent)).toEqual([
+      'Gross margin', 'Diluted earnings per share ($)',
+    ])
+
+    rerender(<BuiltTable data={{ ...data, table: quarter }} level="all_data" stacked={false} />)
+    expect(screen.getByRole('rowheader', { name: 'Gross margin (gross profit as a share of revenue)' })).toBeInTheDocument()
+  })
+
   it('names a missing series and draws the rest', () => {
     const missing = series([], { missing: 'NKE has no figure revenue' })
     render(<BuiltTable data={{ ...data, series: [missing] }} level="trend" stacked={false} />)

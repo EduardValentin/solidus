@@ -54,4 +54,22 @@ describe('primitives', () => {
 
     expect(closed).toHaveBeenCalledOnce()
   })
+
+  it('a Dialog that opens scrolled down to its first control shows its title and focuses it', () => {
+    const showModal = HTMLDialogElement.prototype.showModal
+    vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function (this: HTMLDialogElement) {
+      showModal.call(this)
+      this.scrollTop = 300
+    })
+
+    render(
+      <Dialog open title="12 data gaps" onClose={() => {}}>
+        Body
+      </Dialog>,
+    )
+
+    expect(screen.getByRole('heading', { name: '12 data gaps' })).toHaveFocus()
+    expect(screen.getByRole('dialog').scrollTop).toBe(0)
+    vi.restoreAllMocks()
+  })
 })

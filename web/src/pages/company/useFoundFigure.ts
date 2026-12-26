@@ -31,7 +31,8 @@ export function useFoundFigure(
 
   function choose(line: PanelLine) {
     const isTable = panels?.find((panel) => panel.id === line.panel_id)?.type === 'table'
-    const inTable = line.kind === 'row' || (line.kind === 'series' && isTable)
+    // A breakdown's member is a series keyed `breakdown/member`, with a row of its own at All data.
+    const inTable = line.kind === 'row' || (line.kind === 'series' && (isTable || !!line.key?.includes('/')))
     if (inTable) setAtAllData((ids) => new Set(ids).add(line.panel_id))
     setFound({ line, inTable })
 
@@ -77,7 +78,9 @@ function reveal({ line, inTable }: Found) {
 }
 
 function rowOf(panel: HTMLElement, { row, label }: PanelLine) {
-  const headings = [...panel.querySelectorAll('tbody th[scope="row"]')]
-  const heading = row === null ? headings.find((each) => each.firstChild?.textContent?.startsWith(label)) : headings[row]
+  const heading =
+    row === null
+      ? [...panel.querySelectorAll<HTMLElement>('tbody th[data-label]')].find((each) => each.dataset.label === label)
+      : panel.querySelectorAll('tbody th[scope="row"]')[row]
   return heading?.closest('tr') ?? undefined
 }

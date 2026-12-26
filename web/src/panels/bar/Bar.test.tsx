@@ -49,9 +49,9 @@ describe('Bar', () => {
 
   it('shows the members beside a stacked breakdown', () => {
     const members = [
-      { label: 'Wholesale', text: '28,058', growth_pct: 4.9, compared_with: 'FY2025' },
-      { label: 'Direct', text: '18,197', growth_pct: -6.6, compared_with: 'FY2025' },
-      { label: 'Other', text: '143', growth_pct: null, compared_with: null },
+      { label: 'Wholesale', text: '28,058', share_pct: 60.5, growth_pct: 4.9, compared_with: 'FY2025' },
+      { label: 'Direct', text: '18,197', share_pct: 39.2, growth_pct: -6.6, compared_with: 'FY2025' },
+      { label: 'Other', text: '143', share_pct: null, growth_pct: null, compared_with: null },
     ]
     const table = {
       name: 'revenue_by_channel',
@@ -64,16 +64,37 @@ describe('Bar', () => {
     const { rerender } = render(<Bar data={breakdown} level="trend" stacked />)
 
     expect(screen.getByRole('columnheader', { name: 'FY2026 (USD millions)' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Share of revenue' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'vs FY2025' })).toBeInTheDocument()
-    expect(screen.getByRole('row', { name: 'Wholesale 28,058 +4.9%' })).toBeInTheDocument()
-    expect(screen.getByRole('row', { name: 'Direct 18,197 −6.6%' })).toBeInTheDocument()
-    expect(screen.getByRole('row', { name: 'Other 143 —' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: 'Wholesale 28,058 60.5% +4.9%' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: 'Direct 18,197 39.2% −6.6%' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: 'Other 143 — —' })).toBeInTheDocument()
 
     rerender(<Bar data={breakdown} level="all_data" stacked />)
     expect(screen.getByRole('region', { name: 'Revenue by channel' })).toBeInTheDocument()
     expect(screen.getByRole('row', { name: 'Wholesale 28,058 26,758' })).toBeInTheDocument()
     expect(screen.getByRole('rowheader', { name: 'Wholesale' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'USD millions, %' })).toBeInTheDocument()
+  })
+
+  it('gives a member the same swatch in the legend and both tables, also while its series is off', async () => {
+    const wholesale = series(billions(1, 2), { key: 'channels/Wholesale', label: 'Wholesale' })
+    const direct = series(billions(3, 4), { key: 'channels/Direct', label: 'Direct' })
+    const members = ['Wholesale', 'Direct'].map((label) => ({
+      label, text: '1', share_pct: 50, growth_pct: null, compared_with: null,
+    }))
+    const table = builtTable(['', 'FY2026'], [['Wholesale', 2], ['Direct', 4]])
+    const shown = { ...data, periods: years(2), series: [wholesale, direct], members, table }
+    const fillOf = (element: HTMLElement) => element.querySelector('svg rect')!.getAttribute('fill')
+    const { rerender } = render(<Bar data={shown} level="trend" stacked />)
+    const legend = screen.getByRole('button', { name: 'Direct ($B)' })
+    const fill = fillOf(legend)
+
+    await userEvent.click(legend)
+
+    expect(fillOf(screen.getByRole('rowheader', { name: 'Direct' }))).toBe(fill)
+    rerender(<Bar data={shown} level="all_data" stacked />)
+    expect(fillOf(screen.getByRole('rowheader', { name: 'Direct' }))).toBe(fill)
   })
 
   it('explains the row of each member under a breakdown at all data', () => {

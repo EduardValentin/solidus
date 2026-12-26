@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 
 import { withUnit } from '../../features/explanations/withUnit.ts'
+import { missingWords, slotsOf } from './breaks.ts'
 import { rangeWords } from './chartRange.ts'
 import { InspectedPeriod } from './InspectedPeriod.tsx'
 import type { Chart } from './useChart.ts'
@@ -20,6 +21,7 @@ type Props = {
 export function Inspect({ title, chart, dragsLevel, className, children }: Props) {
   const { periods } = chart.shown
   const range = rangeWords(periods)
+  const missing = missingWords(periods)
   const last = periods.length - 1
   const plot = useRef<HTMLDivElement>(null)
   const pressedAt = useRef<{ x: number; y: number } | null>(null)
@@ -37,7 +39,11 @@ export function Inspect({ title, chart, dragsLevel, className, children }: Props
 
   function showUnder(clientX: number) {
     const area = plot.current!.querySelector('[data-plot-area]')?.getBoundingClientRect()
-    if (area) show(Math.floor(((clientX - area.left) / area.width) * periods.length))
+    if (!area) return
+    const slots = slotsOf(periods)
+    const under = Math.floor(((clientX - area.left) / area.width) * slots.length)
+    const slot = Math.min(Math.max(under, 0), slots.length - 1)
+    show(slots[slot] ?? slots[slot + 1]!)
   }
 
   const isFarFromPress = ({ clientX, clientY }: MouseEvent) =>
@@ -71,7 +77,7 @@ export function Inspect({ title, chart, dragsLevel, className, children }: Props
       {...{ [dragsLevel ? 'data-chart' : 'data-plot']: true }}
       role="slider"
       tabIndex={0}
-      aria-label={`Chart of ${title}, ${range}`}
+      aria-label={`Chart of ${title}, ${range}${missing && `, without ${missing}`}`}
       aria-valuemin={1}
       aria-valuemax={periods.length}
       aria-valuenow={period + 1}

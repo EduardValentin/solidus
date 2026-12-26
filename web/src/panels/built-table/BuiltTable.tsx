@@ -12,11 +12,18 @@ export function BuiltTable({ data, level }: PanelProps) {
   const table = data.table
   if (!table) return <MissingSeries series={data.series} />
   const { shown, newest } = columnsAt(level, table)
+  const quarter = table.name === 'quarter_results' ? asQuarterPreview(level, shown) : null
 
   return (
     <>
-      <p className="mt-12 mb-0 text-size-caption text-muted">{table.title}</p>
-      <CellTable ticker={data.company} table={shown} corner={table.columns[0] || 'Figure'} newest={newest} />
+      <p className="mt-12 mb-0 text-size-caption text-muted">{quarter?.caption ?? table.title}</p>
+      <CellTable
+        ticker={data.company}
+        table={quarter?.table ?? shown}
+        corner={quarter ? '$ millions' : table.columns[0] || 'Figure'}
+        newest={newest}
+        compact={quarter !== null}
+      />
       <TableNotes notes={table.notes} />
       <MissingSeries series={data.series} />
     </>
@@ -40,3 +47,28 @@ function columnsAt(level: PanelProps['level'], table: TableData) {
     },
   }
 }
+
+/**
+ * The latest quarter beside the year before: each column is named by its quarter alone, with the end date above
+ * the table, and at Trend each row by a short name. All data keeps the full names.
+ */
+function asQuarterPreview(level: PanelProps['level'], table: TableData) {
+  const ended = table.columns[1]?.split(', ended ')[1]
+  return {
+    caption: ended && level === 'trend' ? `Quarter ended ${ended}` : table.title,
+    table: {
+      ...table,
+      columns: table.columns.map((column) => column.split(', ended ')[0]),
+      rows:
+        level === 'trend'
+          ? table.rows.map(({ cells: [name, ...values], ...row }) => ({
+              ...row,
+              cells: [{ ...name, text: shortName(name.text) }, ...values],
+            }))
+          : table.rows,
+    },
+  }
+}
+
+/** A row's name without the explanation in brackets, which its Explain control gives; dollars stay marked. */
+const shortName = (name: string) => name.replace(/ \(US dollars\)$/, ' ($)').replace(/ \([^)$]*\)$/, '')

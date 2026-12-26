@@ -3,6 +3,7 @@ import { BarChart } from 'recharts'
 import type { PanelSeries, TableData } from '../../api/panels.ts'
 import { newestFirst } from '../built-table/periodOrder.ts'
 import { ChartPanel } from '../chart/ChartPanel.tsx'
+import { Swatch } from '../chart/Legend.tsx'
 import { barMark } from '../chart/marks.ts'
 import { chartProps, PlotContents } from '../chart/Plot.tsx'
 import { useChart } from '../chart/useChart.ts'
@@ -14,6 +15,17 @@ export function Bar({ data, level, stacked, larger }: PanelProps) {
   const chart = useChart(data, (_, index) => ({ shape: 'bar', side: 'left', mark: barMark(index) }))
   const { members, table } = data
   const plot = { periods: chart.shown.periods, drawn: chart.drawn, stacked }
+  // A member keeps its swatch while its series is turned off: the table does not follow the chart's filter.
+  const markOf = (member: string) => {
+    const entry = chart.legend.find((each) => each.label === member)
+    return (
+      entry && (
+        <span className="mr-6 inline-flex align-middle">
+          <Swatch entry={{ ...entry, on: true }} />
+        </span>
+      )
+    )
+  }
 
   return (
     <ChartPanel
@@ -21,13 +33,14 @@ export function Bar({ data, level, stacked, larger }: PanelProps) {
       level={level}
       chart={chart}
       larger={larger}
-      beside={level === 'trend' && members?.length ? <Members data={data} members={members} /> : undefined}
+      beside={level === 'trend' && members?.length ? <Members data={data} members={members} markOf={markOf} /> : undefined}
       table={
         table?.rows.length ? (
           <CellTable
             ticker={data.company}
             table={newestFirst(withMemberFigures(table, data.series))}
             corner="USD millions, %"
+            markOf={markOf}
           />
         ) : undefined
       }
