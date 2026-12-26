@@ -11,7 +11,7 @@ import { Menu, type MenuItem } from '../../ui/Menu.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Panel } from '../../ui/Panel.tsx'
 import { SegmentedControl } from '../../ui/SegmentedControl.tsx'
-import { useMediaQuery } from '../../ui/useMediaQuery.ts'
+import { useIsPhone } from '../../ui/useIsPhone.ts'
 import { rangeWords } from '../chart/chartRange.ts'
 import { AllGaps, NotesList, notesFor } from './PanelNotes.tsx'
 import { Glance, GlanceSkeleton } from './Glance.tsx'
@@ -36,7 +36,7 @@ export function PanelFrame(props: Props) {
   const { ticker, mark, controls, markers, renewal, onLevel, saveError, arrange, ...body } = props
   const { panel, level, data } = body
   const [dialog, setDialog] = useState<'larger' | 'explain' | 'detail' | 'inspect'>()
-  const narrow = useMediaQuery('(max-width: 499px)')
+  const narrow = useIsPhone()
   const plot = drawsPlot(panel, level, data)
   const menuInspect =
     narrow &&

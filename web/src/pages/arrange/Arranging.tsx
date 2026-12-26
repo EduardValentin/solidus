@@ -13,7 +13,7 @@ import { counted } from '../../ui/format.ts'
 import { Notice } from '../../ui/Notice.tsx'
 import { Panel } from '../../ui/Panel.tsx'
 import { State } from '../../ui/State.tsx'
-import { useMediaQuery } from '../../ui/useMediaQuery.ts'
+import { useIsPhone } from '../../ui/useIsPhone.ts'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 import { tabNamed, tabsOf } from '../company/pageTabs.ts'
 import { HiddenPanels } from './HiddenPanels.tsx'
@@ -51,7 +51,7 @@ export function Arranging({ ticker, start, template, onUnsaved, actions }: Props
   // The row whose handle takes the focus once the draft is drawn, or the first Restore past the last row.
   // With neither on the page, the focus goes to the tab chooser.
   const focusRow = useRef<number | null>(null)
-  const sheet = useMediaQuery('(max-width: 760px)')
+  const sheet = useIsPhone()
   const [editing, setEditing] = useState(() => sheet && picked !== null)
   const focusAfterSheet = useRef<HTMLElement | null>(null)
   const rows = onTab(draft.shown, tab)

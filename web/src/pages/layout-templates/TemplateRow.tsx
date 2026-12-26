@@ -7,7 +7,7 @@ import { Button, IconButton } from '../../ui/Button.tsx'
 import { counted } from '../../ui/format.ts'
 import { ListRow } from '../../ui/ListRow.tsx'
 import { Menu, type MenuItem } from '../../ui/Menu.tsx'
-import { useMediaQuery } from '../../ui/useMediaQuery.ts'
+import { useIsPhone } from '../../ui/useIsPhone.ts'
 
 const SERVICE_TEMPLATE = 'Standard'
 
@@ -22,7 +22,7 @@ type Props = {
 export function TemplateRow({ template, announce, onCopy, onRename, onDelete }: Props) {
   const { id, name, is_default: isDefault, panels, companies } = template
   const update = useUpdateTemplate()
-  const phone = useMediaQuery('(max-width: 760px)')
+  const phone = useIsPhone()
   const title = useRef<HTMLSpanElement>(null)
   const [madeDefault, setMadeDefault] = useState(false)
 

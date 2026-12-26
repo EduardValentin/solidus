@@ -5,14 +5,14 @@ import { Button, IconButton } from '../../ui/Button.tsx'
 import { Check } from '../../ui/Check.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { Field, Select } from '../../ui/Field.tsx'
-import { useMediaQuery } from '../../ui/useMediaQuery.ts'
+import { useIsPhone } from '../../ui/useIsPhone.ts'
 import { DEPTH_WORDS } from './depth.ts'
 import { NO_FILTER, type Filter } from './filter.ts'
 
 type Props = { filter: Filter; onChange: (filter: Filter) => void }
 
 export function Filters({ filter, onChange }: Props) {
-  const phone = useMediaQuery('(max-width: 760px)')
+  const phone = useIsPhone()
 
   return (
     <div role="search" className="flex flex-wrap items-center gap-3">

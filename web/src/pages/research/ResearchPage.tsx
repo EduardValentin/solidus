@@ -17,7 +17,7 @@ import { Notice } from '../../ui/Notice.tsx'
 import { Reading } from '../../ui/Page.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
 import { NavTabs } from '../../ui/Tabs.tsx'
-import { useMediaQuery } from '../../ui/useMediaQuery.ts'
+import { useIsWide } from '../../ui/useIsPhone.ts'
 import { CompanyFrame } from '../company/CompanyFrame.tsx'
 import { useRunViews } from '../company/useRunViews.tsx'
 import { Contents, ContentsButton } from './Contents.tsx'
@@ -79,7 +79,7 @@ type Props = { ticker: string; items: ResearchItem[]; judging: boolean; onStarte
 
 function Written({ ticker, items, judging, onStarted }: Props) {
   const { hash, search } = useLocation()
-  const beside = useMediaQuery('(min-width: 1001px)')
+  const beside = useIsWide()
   const sections = readingOrder(items)
   const section = openSection(sections, hash, sectionAnchor)
 

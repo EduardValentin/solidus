@@ -5,7 +5,7 @@ import type { ResearchItem } from '../../api/research.ts'
 import type { Run } from '../../api/runs.ts'
 import { IconButton } from '../../ui/Button.tsx'
 import { Menu } from '../../ui/Menu.tsx'
-import { useMediaQuery } from '../../ui/useMediaQuery.ts'
+import { useIsPhone } from '../../ui/useIsPhone.ts'
 import { JUDGE_AGAIN, JudgeAgain } from './JudgeAgain.tsx'
 import { JudgeAgainDialog } from './JudgeAgainDialog.tsx'
 import { ResearchAction } from './ResearchAction.tsx'
@@ -22,7 +22,7 @@ type Props = {
 
 /** What can be asked of a company's research: the shown view's request, or both behind one menu on a phone. */
 export function ResearchControls({ ticker, items, researched, judging, onStarted }: Props) {
-  const phone = useMediaQuery('(max-width: 760px)')
+  const phone = useIsPhone()
   const [asked, setAsked] = useState<'research' | 'judgment'>()
   const { unavailable } = useResearchWork(ticker)
   const close = () => setAsked(undefined)

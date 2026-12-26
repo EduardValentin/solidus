@@ -7,7 +7,7 @@ import { Button, IconButton } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { Field, Select } from '../../ui/Field.tsx'
 import { statuses } from '../../ui/Status.tsx'
-import { useMediaQuery } from '../../ui/useMediaQuery.ts'
+import { useIsPhone } from '../../ui/useIsPhone.ts'
 
 export const TRACKING = ['ahead', 'on_track', 'behind', 'no_data'] as const
 
@@ -17,7 +17,7 @@ type Props = { filter: Filter; onChange: (filter: Filter) => void }
 
 /** The company and case are always at hand; on a phone the rest waits behind one button. */
 export function ProjectionFilterBar({ filter, onChange }: Props) {
-  const phone = useMediaQuery('(max-width: 760px)')
+  const phone = useIsPhone()
   const change = (changes: Partial<Filter>) => onChange({ ...filter, ...changes })
 
   return (

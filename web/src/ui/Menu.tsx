@@ -6,7 +6,7 @@ import { Link, type To } from 'react-router'
 
 import { Button } from './Button.tsx'
 import { Dialog } from './Dialog.tsx'
-import { useMediaQuery } from './useMediaQuery.ts'
+import { useIsPhone } from './useIsPhone.ts'
 
 export type MenuItem = {
   label: string
@@ -63,7 +63,7 @@ export function MenuAction({ icon: Icon, label, unavailable, describedBy, onClic
 }
 
 export function Menu({ title, trigger, items, header, footer }: Props) {
-  const sheet = useMediaQuery('(max-width: 760px)')
+  const sheet = useIsPhone()
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
   const rows = (
