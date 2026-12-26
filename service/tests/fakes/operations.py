@@ -190,9 +190,6 @@ class RecordingOperations:
         return self._call("propose_breakdown", ticker=ticker, name=name, members=members,
                           fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to)
 
-    def compute_projections(self, *, company, case, stage, assumptions):
-        return self._call("compute_projections", company=company, case=case, stage=stage, assumptions=assumptions)
-
     def read_table(self, *, company, table):
         return self._call("read_table", company=company, table=table)
 

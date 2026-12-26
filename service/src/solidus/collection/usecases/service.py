@@ -6,7 +6,6 @@ from solidus.collection.usecases import (
     mappings,
     no_breakdown,
     prices,
-    projections,
     read,
     report_tables,
     text_figures,
@@ -72,10 +71,6 @@ class ContextOperations:
         return breakdowns.propose_breakdown(
             self._context, ticker=ticker, name=name, members=members,
             fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to).to_dict()
-
-    def compute_projections(self, *, company: str, case: str, stage: str, assumptions: object) -> dict:
-        return projections.compute_projections(
-            self._context, company=company, case=case, stage=stage, assumptions=assumptions).to_dict()
 
     def read_table(self, *, company: str, table: str) -> dict:
         return report_tables.read_table(self._context, company=company, table=table)

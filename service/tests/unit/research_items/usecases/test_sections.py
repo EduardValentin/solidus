@@ -57,10 +57,6 @@ def test_a_peers_figure_in_a_peer_table_is_supported(ports):
     assert findings(ports, "PEER sold $555 million.") == ()
 
 
-def test_a_projected_case_is_supported_when_the_other_cases_are_not_stored(ports):
-    assert findings(ports, "The base case reaches $1,234 million.") == ()
-
-
 def test_a_scale_that_cannot_be_read_is_a_finding(ports):
     assert findings(ports, "Revenue was $900 mill.") == (
         Finding("unreadable_scale", 1, "the scale of $900 mill cannot be read; write million or billion in full"),)

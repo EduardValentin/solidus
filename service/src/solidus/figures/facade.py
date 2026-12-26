@@ -54,7 +54,6 @@ from solidus.figures.not_reported import (
 )
 from solidus.figures.panel_series import index_100, share_of_total, yoy_growth
 from solidus.figures.projection_tree import project_tree, tree_problems
-from solidus.figures.projections import project, read_assumptions, unshowable_figures
 from solidus.figures.quarterly import quarterly_values, trailing_twelve_months
 from solidus.figures.quoted_figures import figure_value, normalise, quote_refusal, QuotedFigure
 from solidus.figures.table_rows import (
@@ -136,14 +135,12 @@ __all__ = [
     "parse",
     "place",
     "Place",
-    "project",
     "project_tree",
     "ProposedSource",
     "quarterly_absences",
     "quarterly_values",
     "quote_refusal",
     "QuotedFigure",
-    "read_assumptions",
     "resolve",
     "risk_changes",
     "run_checks",
@@ -161,7 +158,6 @@ __all__ = [
     "tree_problems",
     "years_between",
     "UNMAPPED",
-    "unshowable_figures",
     "VERDICT_JUDGMENTS",
     "with_absences",
     "with_unsourced_balance_sheet_lines",

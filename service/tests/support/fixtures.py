@@ -1,4 +1,3 @@
-from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -224,23 +223,6 @@ def collected_mini(context_mini) -> ServiceContext:
 def priced_mini(collected_mini) -> ServiceContext:
     collect_price(collected_mini, ticker="MINI")
     return collected_mini
-
-
-@pytest.fixture
-def projectable_mini(priced_mini) -> ServiceContext:
-    """MINI reports no share count, so give its latest year 40 million diluted shares and the earnings per share."""
-    with closing(priced_mini.store()) as store:
-        values = store.line_item_values("MINI")
-        latest = max(row.fiscal_year for row in values if row.period_type == "FY")
-        store.replace_values("MINI", [
-            replace(row, value=40.0, status="resolved")
-            if (row.line_item, row.period_type, row.fiscal_year) == ("diluted_shares", "FY", latest) else row
-            for row in values])
-        store.replace_metrics("MINI", [
-            replace(row, value=3.0)
-            if (row.metric, row.period_type, row.fiscal_year) == ("eps", "FY", latest) else row
-            for row in store.metrics("MINI")])
-    return priced_mini
 
 
 @pytest.fixture

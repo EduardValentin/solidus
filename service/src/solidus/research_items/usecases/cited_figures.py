@@ -5,7 +5,7 @@ from solidus.collection.ports.facade import StoreReader
 from solidus.collection.usecases.facade import report_data
 from solidus.figure_addresses.ports.facade import FigureSource
 from solidus.figure_addresses.usecases.facade import addresses, resolve
-from solidus.kernel.facade import LineItemValue, PROJECTION_CASE_TABLE, QUARTER_TABLE, ReportData, TABLE_NAMES
+from solidus.kernel.facade import LineItemValue, QUARTER_TABLE, ReportData, TABLE_NAMES
 from solidus.reports.citations.facade import cited_figures, CitedFigure, supports
 from solidus.reports.tables.facade import build_table, Figure
 from solidus.research_items.ports.facade import Finding
@@ -54,13 +54,9 @@ def _table_figures(reader: StoreReader, company: str) -> Iterator[Figure]:
 
 
 def _table_specs(data: ReportData) -> Iterator[str]:
-    arguments = {
-        QUARTER_TABLE: quarters_of(data.company.values),
-        PROJECTION_CASE_TABLE: [case.case for case in data.projections],
-    }
     for name in TABLE_NAMES:
-        if name in arguments:
-            yield from (f"{name} {argument}" for argument in arguments[name])
+        if name == QUARTER_TABLE:
+            yield from (f"{name} {quarter}" for quarter in quarters_of(data.company.values))
         else:
             yield name
 

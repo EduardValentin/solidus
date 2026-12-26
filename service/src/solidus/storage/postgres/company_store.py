@@ -1,6 +1,6 @@
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
-from dataclasses import dataclass, fields
+from dataclasses import dataclass
 from datetime import date, datetime
 from types import MappingProxyType
 
@@ -27,11 +27,6 @@ from solidus.kernel.facade import (
     NotReportedDeclaration,
     Period,
     PriceQuote,
-    PROJECTION_CASES,
-    ProjectionAssumptions,
-    ProjectionBase,
-    ProjectionCase,
-    ProjectionYear,
     REGISTRY,
     SavedDocument,
     SegmentFigure,
@@ -68,8 +63,6 @@ RELATIONS: Mapping[str, str] = MappingProxyType({
     "filings": "filing",
     "facts": "fact",
     "splits": "split",
-    "projections": "projection_case",
-    "projection_years": "projection_year",
 })
 UNNUMBERED = frozenset({"company", "peer_link", "no_breakdown_declaration", "price", "year_end_change"})
 UNREADABLE_FILTER_VALUE = (
@@ -79,7 +72,6 @@ UNREADABLE_FILTER_VALUE = (
     errors.NumericValueOutOfRange,
 )
 VALUE_VIEWS = ("income_statement", "balance_sheet", "cash_flow", "quarters")
-ASSUMPTION_COLUMNS = tuple(field.name for field in fields(ProjectionAssumptions))
 LABEL_SEPARATOR = " | "
 READ_ONLY_SNAPSHOT = "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
 
@@ -207,28 +199,6 @@ def _text_figure(row: dict) -> TextFigure:
 
 def _saved_document(row: dict) -> SavedDocument:
     return SavedDocument(row["kind"], row["url"], row["saved_at"])
-
-
-def _projection_year(row: dict) -> ProjectionYear:
-    return ProjectionYear(row["fiscal_year"], row["revenue"], row["diluted_shares"], row["revenue_growth_pct"],
-                          row["net_margin_pct"], row["net_income"], row["fcf_margin_pct"], row["fcf"], row["eps"],
-                          row["dividend_per_share"])
-
-
-def _projection_case(row: dict, years: Sequence[dict]) -> ProjectionCase:
-    ordered = [_projection_year(year) for year in sorted(years, key=lambda year: year["year_offset"])]
-    assumptions = ProjectionAssumptions(*(row[name] for name in ASSUMPTION_COLUMNS))
-    base = ProjectionBase(ordered[0], row["price"], row["price_as_of"])
-    return ProjectionCase(row["scenario"], row["stage"], assumptions, base, tuple(ordered[1:]),
-                          row["dividends_per_share_total"], row["share_price_year5"], row["yearly_return_pct"],
-                          row["computed_at"])
-
-
-def _projection_year_rows(ticker: str, case: ProjectionCase) -> list[tuple]:
-    return [(ticker, case.case, year_offset, year.fiscal_year, year.revenue, year.diluted_shares,
-             year.revenue_growth_pct, year.net_margin_pct, year.net_income, year.fcf_margin_pct, year.fcf, year.eps,
-             year.dividend_per_share)
-            for year_offset, year in enumerate((case.base.year, *case.years))]
 
 
 class PostgresReader:
@@ -368,12 +338,6 @@ class PostgresReader:
             "SELECT kind, period_end, path, url, saved_at FROM document WHERE ticker = %s "
             "ORDER BY period_end DESC NULLS LAST, path", (ticker,))
         return [StoredDocument(*row) for row in cursor]
-
-    def projection_cases(self, ticker: str) -> list[ProjectionCase]:
-        years = self._fetch("projection_years", ticker, {})
-        cases = [_projection_case(row, [year for year in years if year["scenario"] == row["scenario"]])
-                 for row in self._fetch("projections", ticker, {})]
-        return sorted(cases, key=lambda case: PROJECTION_CASES.index(case.case))
 
     def price(self, ticker: str) -> PriceQuote | None:
         return next((PriceQuote(row["as_of"], row["close"], row["source"])
@@ -608,29 +572,6 @@ class PostgresStore(PostgresReader):
     def replace_splits(self, ticker: str, splits: Sequence[Split]) -> None:
         ordered = sorted(splits, key=lambda s: _order(s.date, s.ratio))
         self._replace(_ReplacedRows("split", ticker), ("date", "ratio"), [(ticker, s.date, s.ratio) for s in ordered])
-
-    def replace_projection_case(self, ticker: str, case: ProjectionCase) -> None:
-        _moment(case.computed_at)
-        assumptions = case.assumptions
-        with self.transaction():
-            for table in ("projection_case", "projection_year"):
-                self._connection.execute(
-                    f"DELETE FROM {table} WHERE ticker = %s AND scenario = %s", (ticker, case.case))
-            self._connection.execute(
-                _insert("projection_case", ("ticker", "scenario", "stage", *ASSUMPTION_COLUMNS, "base_fiscal_year",
-                                           "price", "price_as_of", "dividends_per_share_total", "share_price_year5",
-                                           "yearly_return_pct", "computed_at")),
-                (ticker, case.case, case.stage, *(getattr(assumptions, name) for name in ASSUMPTION_COLUMNS),
-                 case.base.year.fiscal_year, case.base.price, case.base.price_as_of, case.dividends_per_share_total,
-                 case.share_price_year5, case.yearly_return_pct, case.computed_at))
-            with self._connection.cursor() as cursor:
-                cursor.executemany(
-                    _insert("projection_year", ("ticker", "scenario", "year_offset", "fiscal_year", "revenue",
-                                                  "diluted_shares", "revenue_growth_pct", "net_margin_pct",
-                                                  "net_income", "fcf_margin_pct", "fcf", "eps",
-                                                  "dividend_per_share")),
-                    _projection_year_rows(ticker, case))
-
 
 class PostgresStorage:
     def __init__(self, connections: ConnectionSource) -> None:

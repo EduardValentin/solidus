@@ -1,5 +1,4 @@
 from contextlib import closing
-from dataclasses import replace
 from datetime import UTC, date, datetime
 
 import pytest
@@ -11,10 +10,6 @@ from solidus.kernel.facade import (
     Company,
     InsiderTransaction,
     LineItemValue,
-    ProjectionAssumptions,
-    ProjectionBase,
-    ProjectionCase,
-    ProjectionYear,
     TextFigure,
 )
 from solidus.research_items.usecases.facade import ResearchPorts
@@ -30,13 +25,6 @@ def line_item(name, period_type, year, quarter, value):
 
 def text_figure(name, period, value, unit):
     return TextFigure(name, period, value, unit, "MINI/release.txt", "as quoted", "0" * 64)
-
-
-def projected_case(name, next_revenue):
-    year = ProjectionYear(2025, 900 * MILLION, 5 * MILLION, None, None, None, None, None, None, None)
-    return ProjectionCase(name, "proposed", ProjectionAssumptions(10, 10, 10, 10, 8, 8, 0, 0, 0, 20),
-                          ProjectionBase(year, 20.0, date(2026, 5, 29)),
-                          (replace(year, fiscal_year=2026, revenue=next_revenue),) * 5, 0.0, 30.0, 8.4, NOW)
 
 
 @pytest.fixture
@@ -62,6 +50,5 @@ def ports():
             InsiderTransaction("Jane Doe", "Director", date(2026, 3, 1), "P", "acquired", 100.0, 81.37, True)])
         store.add_text_figure("MINI", text_figure("capex_guidance", "FY2026", 64 * MILLION, "USD"))
         store.add_text_figure("MINI", text_figure("store_target", "by 2030", 73 * MILLION, "USD"))
-        store.replace_projection_case("MINI", projected_case("base", 1_234 * MILLION))
     return ResearchPorts(InMemoryResearchStore(), storage, store_figure_sources, lambda: NOW,
                          lambda company: range(200), FakeVerdictInputs(MINI=SETTLED_PROJECTION))

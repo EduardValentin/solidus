@@ -7,7 +7,6 @@ from solidus.kernel.records import (
     InsiderTransaction,
     LineItemValue,
     MetricValue,
-    ProjectionCase,
 )
 from solidus.kernel.year_end_changes import YearEndChange
 
@@ -30,4 +29,3 @@ class ReportData:
     breakdown_figures: Sequence[BreakdownFigure]
     stored_breakdowns: Collection[str]
     insider_transactions: Sequence[InsiderTransaction]
-    projections: Sequence[ProjectionCase] = ()

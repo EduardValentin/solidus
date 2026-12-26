@@ -1,8 +1,7 @@
 import pytest
 
-from solidus.kernel.facade import FigureAddress, FigureSeries
+from solidus.kernel.facade import FigureAddress, FigureSeries, TABLE_NAMES
 from solidus.panels.ports.facade import FigureName, PanelRefused, SeriesSpec, StoredPanel
-from solidus.panels.usecases.panel_rules import PANEL_TABLES
 from solidus.panels.usecases.validation import (
     described_company_panel,
     described_panel,
@@ -130,7 +129,7 @@ CANNOT_DRAW = {
     "built_table": (panel("built_table", series(), table="returns"), ("a built_table panel takes no series",)),
     "built_table, unknown": (
         panel("built_table", table="projection_summary"),
-        (f"projection_summary is not a table a panel can show; use one of {', '.join(PANEL_TABLES)}",)),
+        (f"projection_summary is not a table a panel can show; use one of {', '.join(TABLE_NAMES)}",)),
     "built_table, no quarter": (
         panel("built_table", table="quarter_results"),
         ("quarter_results needs argument: latest, or a quarter such as FY2026Q2",)),
@@ -210,7 +209,7 @@ def test_a_fixed_vocabulary_is_refused_before_any_figure_is_read():
         "pie is not a panel type; use one of line, bar, bar_line, table, figure, assumption_actual, built_table",
         f"series revenue: ledger is not a figure source; use one of {SOURCES}",
         "series revenue: double is not a transform; use one of yoy_growth, share_of_total, index_100, or leave it out",
-        f"secrets is not a table a panel can show; use one of {', '.join(PANEL_TABLES)}",
+        f"secrets is not a table a panel can show; use one of {', '.join(TABLE_NAMES)}",
     )
     assert [source.reads for source in sources] == [0, 0, 0, 0]
 

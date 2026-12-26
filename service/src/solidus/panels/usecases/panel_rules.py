@@ -3,7 +3,7 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import get_args
 
-from solidus.kernel.facade import LINE_ITEM_NAMES, METRIC_NAMES, short_label, TABLE_NAMES
+from solidus.kernel.facade import LINE_ITEM_NAMES, METRIC_NAMES, short_label
 from solidus.panels.ports.facade import FigureName, Level, PanelDescription, SeriesSpec, Tab
 
 GRID_COLUMNS = 12
@@ -35,7 +35,6 @@ TRANSFORM_UNITS: Mapping[str, str] = MappingProxyType({
 })
 EVERY_MEMBER = "/*"
 LATEST = "latest"
-PANEL_TABLES = tuple(name for name in TABLE_NAMES if not name.startswith("projection_"))
 
 
 @dataclass(frozen=True)
