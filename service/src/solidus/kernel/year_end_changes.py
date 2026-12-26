@@ -37,6 +37,11 @@ class YearEndChange:
         return (f"{moved}. The transition period, {self.transition}, lies between {before} and {after} and is part of "
                 "neither. No growth of annual figures is given across it.")
 
+    @property
+    def short_sentence(self) -> str:
+        before, after = period_name(self.year_before, None), period_name(self.year_after, None)
+        return f"The year end moved: {self.transition} is in neither {before} nor {after}."
+
     def lies_between(self, earlier: date, later: date) -> bool:
         return earlier < self.started <= later
 

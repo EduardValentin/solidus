@@ -299,20 +299,20 @@ def moved(storage):
     change = YearEndChange(2021, date(2021, 12, 31), 2023, date(2022, 4, 1))
     with closing(storage.open()) as writer:
         writer.replace_year_end_changes("MINI", [change])
-    return storage, change
+    return storage
 
 
 def test_the_first_year_after_a_change_of_year_end_names_the_transition_before_it(moved):
-    storage, change = moved
+    storage = moved
 
     answer = data_of(storage, panel("line", series()))
 
     assert [period["after_transition"] for period in answer["periods"]] == [None, None, "1 Jan 2022 to 31 Mar 2022", None]
-    assert answer["gap"] == change.sentence
+    assert answer["gap"] == "The year end moved: 1 Jan 2022 to 31 Mar 2022 is in neither FY2021 nor FY2023."
 
 
 def test_a_chart_of_only_the_years_after_a_change_says_nothing_of_it(moved):
-    storage, _ = moved
+    storage = moved
 
     answer = data_of(storage, panel("line", series()), limit=1)
 
@@ -320,7 +320,7 @@ def test_a_chart_of_only_the_years_after_a_change_says_nothing_of_it(moved):
 
 
 def test_no_growth_is_given_across_a_change_of_year_end(moved):
-    storage, _ = moved
+    storage = moved
     prior = formula("(revenue / prior(revenue) - 1) * 100", "revenue")
 
     answer = data_of(storage, panel("line", series(transform="yoy_growth"), prior))

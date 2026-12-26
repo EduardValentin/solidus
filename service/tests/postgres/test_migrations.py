@@ -11,7 +11,8 @@ from solidus.storage.postgres.migrate import MIGRATIONS, applied, migrate, migra
 
 pytestmark = pytest.mark.postgres
 
-TABLES = {"company", "peer_link", "filing", "fact", "filed_row", "calculation_parent", "segment_figure", "mapping",
+TABLES = {"company", "peer_link", "year_end_change", "filing", "fact", "filed_row", "calculation_parent",
+          "segment_figure", "mapping",
           "not_reported_declaration",
           "no_breakdown_declaration", "breakdown", "breakdown_figure", "line_item_value", "metric_value",
           "check_result", "insider_transaction", "document", "text_figure", "price", "split", "projection_case",
@@ -62,7 +63,7 @@ def test_an_empty_database_gets_every_table(empty_database):
 def test_applying_twice_changes_nothing(empty_database):
     migrate(empty_database)
     assert migrate(empty_database) == [] and pending(empty_database) == []
-    assert empty_database.execute("SELECT count(*) FROM schema_migrations").fetchall() == [(13,)]
+    assert empty_database.execute("SELECT count(*) FROM schema_migrations").fetchall() == [(14,)]
 
 
 def test_two_migrations_started_together_apply_each_file_once(empty_database, database_url):

@@ -101,8 +101,8 @@ def panel_data(stored: StoredPanel, *, company: str, reader: StoreReader, source
     if basis == ANNUAL or basis == SWITCHES and period_type == "FY":
         answer |= {"gap": gap_line(shown, line_item_gaps(reader, company), reader.metrics(company))}
     if answer["table"] is None:
-        crossed = [change.sentence for change in reader.year_end_changes(company)
-                   if any(period["after_transition"] == change.transition for period in answer["periods"])]
+        crossed = [change.short_sentence for change in reader.year_end_changes(company)
+                   if any(period["after_transition"] == change.transition is not None for period in answer["periods"])]
         answer |= {"gap": " ".join(filter(None, [answer["gap"], *crossed])) or None}
     return answer
 
