@@ -16,6 +16,7 @@ export function useRunEnded(runId: number | undefined, ticker: string, onEnded?:
       ['explain', ticker],
       ['company', ticker],
       ['companies'],
+      ['research', ticker],
       ['runs'],
     ]
     for (const queryKey of changed) {

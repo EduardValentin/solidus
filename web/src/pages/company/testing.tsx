@@ -2,6 +2,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 
 import type { CompanyStatus, Job } from '../../api/companies.ts'
 import type { Layout, Panel, PanelLine } from '../../api/panels.ts'
+import { thread } from '../../features/thread/testing.ts'
 import { panel, panelData } from '../../panels/testing.ts'
 import { company, renderWithClient, serve } from '../../testing.tsx'
 import { CompanyPage } from './CompanyPage.tsx'
@@ -75,12 +76,16 @@ export function openCompany(answer: Answer = () => undefined, path = '/companies
     if (url.includes('/api/runs?')) return { runs: [], more: 0 }
     if (url.endsWith('/api/run-kinds')) return { kinds: [], budget_limit_usd: 50 }
     if (url.includes('/layout')) return layoutOf(PANELS)
+    if (url.includes('/research?')) return { latest: {}, items: [], more: 0 }
+    if (url.includes('/thread?')) return thread([])
+    if (url.endsWith('/api/companies')) return [company()]
     if (url.includes('/tables/peer_links')) return { table: 'peer_links', rows: [], row_count: 0, truncated: false }
     return panelData({ follows_period_switch: !url.includes('/panels/2/') })
   })
   const rendered = renderWithClient(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
+        <Route path="/companies/:ticker/questions" element={<History />} />
         <Route
           path="/companies/:ticker"
           element={
@@ -95,6 +100,11 @@ export function openCompany(answer: Answer = () => undefined, path = '/companies
   )
   const asked = (part: string) => fetched.mock.calls.map(([url]) => url).filter((url) => url.includes(part))
   return { ...rendered, fetched, asked }
+}
+
+function History() {
+  const { pathname, hash } = useLocation()
+  return <output data-testid="history">{pathname + hash}</output>
 }
 
 function Address() {

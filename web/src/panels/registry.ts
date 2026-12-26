@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 
 import type { PanelData } from '../api/panels.ts'
 import { AssumptionActual } from './assumption-actual/AssumptionActual.tsx'
@@ -15,6 +15,10 @@ export type PanelProps = {
   stacked: boolean
   /** Asks a chart to draw its larger view too. */
   larger?: { onClose: () => void }
+  /** What stands beside a row's label, by `rowKey` of its figure; a panel with no rows of its own ignores it. */
+  rowMarkers?: Record<string, ReactNode>
+  /** What a row offers under its explanation, by `rowKey` of its figure. */
+  rowActions?: Record<string, ReactNode>
 }
 export type PanelComponent = (props: PanelProps) => JSX.Element
 

@@ -6,7 +6,6 @@ import { useSetFavourite, type CompanyEntry } from '../../api/companies.ts'
 import type { ProjectionList } from '../../api/projections.ts'
 import { Badge } from '../../ui/Badge.tsx'
 import { Button } from '../../ui/Button.tsx'
-import { linkStyle } from '../../ui/linkStyle.ts'
 import { age, growthWords, shortFigure, signedPercent } from '../../ui/format.ts'
 import { MiniBars } from '../../ui/MiniBars.tsx'
 import { Notice } from '../../ui/Notice.tsx'
@@ -52,15 +51,6 @@ export function CompanyRow({ company, projection }: { company: CompanyEntry; pro
       <td role="cell" className="w-state max-tablet:w-full">
         <Status company={company} />
         {projection && <Projected projection={projection} />}
-        {company.loaded_at && (
-          <Link
-            to={`/companies/${encodeURIComponent(ticker)}/questions`}
-            aria-label={`Questions about ${ticker}`}
-            className={linkStyle}
-          >
-            Questions
-          </Link>
-        )}
         {favourite.isError && (
           <Notice role="alert" tone="concern" className="my-4">
             {favourite.error.message}

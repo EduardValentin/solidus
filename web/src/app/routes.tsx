@@ -7,6 +7,7 @@ import { LayoutTemplatesPage } from '../pages/layout-templates/LayoutTemplatesPa
 import { ProjectionPage } from '../pages/projection/ProjectionPage.tsx'
 import { ProjectionsPage } from '../pages/projections/ProjectionsPage.tsx'
 import { QuestionsPage } from '../pages/questions/QuestionsPage.tsx'
+import { ResearchPage } from '../pages/research/ResearchPage.tsx'
 import { UsagePage } from '../pages/usage/UsagePage.tsx'
 import { NotFoundPage } from '../pages/notFound/NotFoundPage.tsx'
 import { RunsPage } from '../pages/runs/RunsPage.tsx'
@@ -20,6 +21,7 @@ export function AppRoutes() {
         <Route path="/companies/:ticker" element={<CompanyPage />} />
         <Route path="/companies/:ticker/arrange" element={<ArrangePage />} />
         <Route path="/companies/:ticker/questions" element={<QuestionsPage />} />
+        <Route path="/companies/:ticker/research" element={<ResearchPage />} />
         <Route path="/companies/:ticker/projection" element={<ProjectionPage />} />
         <Route path="/projections" element={<ProjectionsPage />} />
         <Route path="/layout-templates" element={<LayoutTemplatesPage />} />

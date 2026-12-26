@@ -56,6 +56,26 @@ describe('BuiltTable', () => {
     expect(screen.getByRole('rowheader', { name: 'Gross margin (gross profit as a share of revenue)' })).toBeInTheDocument()
   })
 
+  it.each(['trend', 'all_data'] as const)('draws a marker in the row of its figure at %s', (level) => {
+    const marked = {
+      ...statement,
+      rows: statement.rows.map((row, place) =>
+        place === 2 ? { ...row, figure: { source: 'line_item', name: 'gross_profit' } } : row,
+      ),
+    }
+    renderWithClient(
+      <BuiltTable
+        data={{ ...data, table: marked }}
+        level={level}
+        stacked={false}
+        rowMarkers={{ 'line_item:gross_profit': <span>Marked</span>, 'line_item:absent': <span>Elsewhere</span> }}
+      />,
+    )
+
+    expect(screen.getByText('Marked').closest('th')).toHaveTextContent(/^Gross profit/)
+    expect(screen.queryByText('Elsewhere')).toBeNull()
+  })
+
   it('names a missing series and draws the rest', () => {
     const missing = series([], { missing: 'NKE has no figure revenue' })
     render(<BuiltTable data={{ ...data, series: [missing] }} level="trend" stacked={false} />)

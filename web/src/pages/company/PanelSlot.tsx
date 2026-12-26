@@ -1,10 +1,13 @@
 import { useContext } from 'react'
 
 import { useArrangeLayout, usePanelData, type Panel, type PeriodType } from '../../api/panels.ts'
+import type { Run } from '../../api/runs.ts'
+import type { JudgmentLookup } from '../../features/research/judgmentLookup.ts'
 import { PanelFrame } from '../../panels/frame/PanelFrame.tsx'
 import { useLevel } from '../../panels/frame/useLevel.ts'
 import { AllDataVisit } from './allDataVisit.ts'
 import { gridPlace } from './gridPlace.ts'
+import { panelJudgments } from './panelJudgments.tsx'
 
 type Props = {
   ticker: string
@@ -14,10 +17,13 @@ type Props = {
   periodType: PeriodType
   /** Whether other panels of the tab show quarters now, so that one that stays annual says so. */
   amongQuarters: boolean
+  judgments: JudgmentLookup
+  onRunStarted: (run: Run) => void
 }
 
 /** One panel of the page: reads its data, holds its level and saves a change of it for this company. */
-export function PanelSlot({ ticker, panel, columns, hero, periodType, amongQuarters }: Props) {
+export function PanelSlot(props: Props) {
+  const { ticker, panel, columns, hero, periodType, amongQuarters, judgments, onRunStarted } = props
   const { data, error, refetch } = usePanelData(ticker, panel, periodType)
   const arrange = useArrangeLayout(ticker)
   const { level, choose, error: saveError } = useLevel(panel.level, (next) =>
@@ -43,6 +49,7 @@ export function PanelSlot({ ticker, panel, columns, hero, periodType, amongQuart
         saveError={saveError}
         hero={hero}
         compact={compact}
+        {...panelJudgments({ ticker, panel, data, judgments, onRunStarted, compact })}
         mark={amongQuarters && panel.basis === 'annual' ? 'Annual' : null}
       />
     </div>

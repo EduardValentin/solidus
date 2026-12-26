@@ -17,10 +17,9 @@ export type BodyProps = {
   data: PanelData | undefined
   error: Error | null
   onRetry: () => void
-  larger?: PanelProps['larger']
-}
+} & Pick<PanelProps, 'larger' | 'rowMarkers' | 'rowActions'>
 
-export function PanelBody({ panel, level, data, error, onRetry, larger }: BodyProps) {
+export function PanelBody({ panel, level, data, error, onRetry, ...drawing }: BodyProps) {
   if (panel.broken !== null) return <NotAvailable reason={panel.broken} />
   if (!data) {
     if (!error) {
@@ -62,7 +61,7 @@ export function PanelBody({ panel, level, data, error, onRetry, larger }: BodyPr
 
   const Drawing = componentFor(panel.type)
   return Drawing ? (
-    createElement(Drawing, { data, level, stacked: panel.stacked, larger })
+    createElement(Drawing, { data, level, stacked: panel.stacked, ...drawing })
   ) : (
     <UnknownType type={panel.type} />
   )

@@ -6,7 +6,7 @@ import { chartProps, PlotContents } from '../chart/Plot.tsx'
 import { useChart } from '../chart/useChart.ts'
 import type { PanelProps } from '../registry.ts'
 
-export function BarLine({ data, level, larger }: PanelProps) {
+export function BarLine({ data, level, larger, rowActions }: PanelProps) {
   const lines = data.series.filter((each) => each.axis === 'line').map((each) => each.key)
   const bars = data.series.filter((each) => each.axis !== 'line').map((each) => each.key)
   const chart = useChart(data, (each) =>
@@ -17,7 +17,7 @@ export function BarLine({ data, level, larger }: PanelProps) {
   const plot = { periods: chart.shown.periods, drawn: chart.drawn }
 
   return (
-    <ChartPanel data={data} level={level} chart={chart} larger={larger}>
+    <ChartPanel data={data} level={level} chart={chart} larger={larger} rowActions={rowActions}>
       <ComposedChart {...chartProps(plot)}>
         <PlotContents {...plot} />
       </ComposedChart>

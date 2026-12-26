@@ -2,7 +2,7 @@ import type { Layout, Panel, Tab } from '../../api/panels.ts'
 
 export type PageTab = { key: Tab; label: string; panels: Panel[] }
 
-const WITH_FIXED_CONTENT: Tab[] = ['peers']
+const WITH_FIXED_CONTENT: Tab[] = ['overview', 'peers']
 
 /** The tabs of a company's page in order, each with its panels; one with nothing on it is left out. */
 export function tabsOf({ tabs, panels }: Pick<Layout, 'tabs' | 'panels'>): PageTab[] {
