@@ -82,6 +82,18 @@ async function answerFromTheMocks(page: Page, origin: string) {
 
   const mocks: Record<string, (body: unknown) => unknown> = {
     'GET /api/companies': () => [NIKE],
+    'GET /api/companies/NKE': () => ({ ...NIKE, gaps: { groups: [] }, waiting: [], year_end_changes: [] }),
+    'GET /api/companies/NKE/layout': () => ({
+      company: 'NKE',
+      template: { id: 1, name: 'Standard', is_default: true },
+      grid: { columns: 12 },
+      latest_periods: { FY: null, Q: null },
+      tabs: [{ key: 'overview', label: 'Overview' }],
+      panels: [],
+      hidden: [],
+      defaults: [],
+      more: 0,
+    }),
     'GET /api/projections': () => NO_PROJECTIONS,
     'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/runs/103': () => run(103, 'completed'),
@@ -114,7 +126,7 @@ test('asks a question, reads the reply and follows up on an older one', async ({
   const { elsewhere, unmocked, sent } = await answerFromTheMocks(page, new URL(baseURL!).origin)
 
   await page.goto('/companies/NKE/questions')
-  await expect(page.getByRole('heading', { level: 1, name: 'NIKE, Inc. questions' })).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1, name: 'NKE' })).toBeFocused()
 
   await page.getByRole('textbox', { name: 'Ask a new question about NIKE, Inc.' }).fill('What was revenue?')
   await page.getByRole('button', { name: 'Send', exact: true }).click()

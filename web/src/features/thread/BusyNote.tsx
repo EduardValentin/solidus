@@ -1,7 +1,7 @@
 export function BusyNote({ id }: { id: string }) {
   return (
-    <small id={id} className="text-size-note text-muted">
+    <p id={id} className="min-w-0 flex-1 text-caption text-secondary">
       A reply is in progress. Your draft will stay here.
-    </small>
+    </p>
   )
 }

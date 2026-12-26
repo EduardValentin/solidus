@@ -1,11 +1,12 @@
+import { ArrowUp } from 'lucide-react'
 import { useState } from 'react'
-import { useHref, useLocation } from 'react-router'
+import { useLocation } from 'react-router'
 
 import { useThread } from '../../api/thread.ts'
-import { Button } from '../../ui/Button.tsx'
-import { linkStyle } from '../../ui/linkStyle.ts'
+import { Button, ButtonLink } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
-import { Spinner } from '../../ui/Spinner.tsx'
+import { RecordList } from '../../ui/RecordList.tsx'
+import { Skeleton, State } from '../../ui/State.tsx'
 import { useDebounced } from '../../ui/useDebounced.ts'
 import { AskQuestion } from './AskQuestion.tsx'
 import { HistoryFilter } from './HistoryFilter.tsx'
@@ -38,9 +39,7 @@ export function QuestionHistory({ ticker }: { ticker: string }) {
 
   const busy = useWorkingReply(ticker) !== null
   const arriveAt = useArrival(groups.flatMap((group) => group.messages.map((message) => message.id)))
-  const { pathname, search } = useLocation()
-  // The <base> tag would send a bare "#ask" to the home page, so the link keeps the current address.
-  const askAddress = useHref({ pathname, search, hash: '#ask' })
+  const { search } = useLocation()
 
   /** A sent message brings its group to the top, open and in view of an unfiltered history. */
   function showSent(questionId: number, messageId: number) {
@@ -56,60 +55,61 @@ export function QuestionHistory({ ticker }: { ticker: string }) {
     setDrafts((all) => (all[id] === sent ? { ...all, [id]: '' } : all))
 
   return (
-    <>
+    <div className="grid min-w-0 gap-6">
       <AskQuestion ticker={ticker} onSent={(questionId) => showSent(questionId, questionId)} />
-      <HistoryFilter value={filter} onChange={setFilter} />
-      {history.isError && (
-        <Notice role="alert" tone="concern">
-          <p className="mb-8">The questions could not be read: {history.error.message}</p>
-          <Button onClick={() => history.refetch()}>Try again</Button>
-        </Notice>
+      <div className="grid min-w-0 gap-3">
+        <HistoryFilter value={filter} onChange={setFilter} />
+        {history.isError && (
+          <Notice tone="concern" action={<Button onClick={() => history.refetch()}>Try again</Button>}>
+            The questions could not be read: {history.error.message}
+          </Notice>
+        )}
+        {history.isPending && <Skeleton label="Loading questions" lines={4} />}
+        {history.data && groups.length === 0 && (
+          <State kind="empty">{searched ? 'No matching questions' : 'No question yet.'}</State>
+        )}
+        {groups.length > 0 && (
+          <RecordList aria-label="Questions">
+            {groups.map((group) => (
+              <li key={group.question_id}>
+                <QuestionGroup
+                  ticker={ticker}
+                  group={group}
+                  open={disclosures.isOpen(group.question_id)}
+                  onOpenChange={(open) => disclosures.setOpen(group.question_id, open)}
+                  draft={draftOf(group.question_id)}
+                  onDraft={(draft) => setDraft(group.question_id, draft)}
+                  busy={busy}
+                  onSent={(messageId, sent) => {
+                    if (sent !== undefined) clearSent(group.question_id, sent)
+                    showSent(group.question_id, messageId)
+                  }}
+                />
+              </li>
+            ))}
+          </RecordList>
+        )}
+      </div>
+      {groups.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <ButtonLink
+            variant="plain"
+            icon={ArrowUp}
+            to={{ search, hash: '#ask' }}
+            onClick={(event) => {
+              event.preventDefault()
+              document.querySelector<HTMLElement>('#ask textarea')?.focus()
+            }}
+          >
+            Ask a new question
+          </ButtonLink>
+          {history.hasNextPage && (
+            <Button disabled={history.isFetchingNextPage} onClick={() => history.fetchNextPage()}>
+              Show older questions ({pages[pages.length - 1].more})
+            </Button>
+          )}
+        </div>
       )}
-      {history.isPending && (
-        <Notice>
-          <Spinner label="Loading questions" />
-        </Notice>
-      )}
-      {history.data && groups.length === 0 && (
-        <Notice>{searched ? 'No matching questions' : 'No question yet.'}</Notice>
-      )}
-      {groups.map((group) => (
-        <QuestionGroup
-          key={group.question_id}
-          ticker={ticker}
-          group={group}
-          open={disclosures.isOpen(group.question_id)}
-          onOpenChange={(open) => disclosures.setOpen(group.question_id, open)}
-          draft={draftOf(group.question_id)}
-          onDraft={(draft) => setDraft(group.question_id, draft)}
-          busy={busy}
-          onSent={(messageId, sent) => {
-            if (sent !== undefined) clearSent(group.question_id, sent)
-            showSent(group.question_id, messageId)
-          }}
-        />
-      ))}
-      {history.hasNextPage && (
-        <Button
-          className="mb-14"
-          disabled={history.isFetchingNextPage}
-          onClick={() => history.fetchNextPage()}
-        >
-          Show older questions ({pages[pages.length - 1].more})
-        </Button>
-      )}
-      <p>
-        <a
-          href={askAddress}
-          onClick={(event) => {
-            event.preventDefault()
-            document.querySelector<HTMLElement>('#ask textarea')?.focus()
-          }}
-          className={linkStyle}
-        >
-          Ask a new question ↑
-        </a>
-      </p>
-    </>
+    </div>
   )
 }

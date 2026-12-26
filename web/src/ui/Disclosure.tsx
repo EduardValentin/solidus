@@ -1,3 +1,4 @@
+import { cx } from 'class-variance-authority'
 import { ChevronDown } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 
@@ -16,7 +17,7 @@ export function Disclosure({ title, meta, children, ...rest }: Props) {
     // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions -- Escape also works from the expanded content
     <details
       {...rest}
-      className="group/disclosure"
+      className={cx('group/disclosure', rest.className)}
       onKeyDown={(event) => {
         rest.onKeyDown?.(event)
         if (event.key !== 'Escape' || event.defaultPrevented || !event.currentTarget.open) return

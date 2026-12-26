@@ -2,6 +2,7 @@ import { useId, type FormEvent } from 'react'
 
 import { useSendMessage } from '../../api/thread.ts'
 import { Button } from '../../ui/Button.tsx'
+import { Field } from '../../ui/Field.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { BusyNote } from './BusyNote.tsx'
 
@@ -18,7 +19,7 @@ type Props = {
 
 export function FollowUpForm({ ticker, questionId, questionTextId, draft, onDraft, busy, onSent }: Props) {
   const send = useSendMessage(ticker)
-  const labelId = useId()
+  const fieldId = useId()
   const busyId = useId()
 
   function submit(event: FormEvent) {
@@ -31,24 +32,19 @@ export function FollowUpForm({ ticker, questionId, questionTextId, draft, onDraf
   }
 
   return (
-    <form onSubmit={submit} className="border-t border-border py-16">
-      <label className="flex flex-col gap-9">
-        <span id={labelId}>Ask a follow-up to this question</span>
-        <textarea
-          aria-labelledby={`${labelId} ${questionTextId}`}
-          rows={2}
-          required
-          value={draft}
-          onChange={(event) => onDraft(event.target.value)}
-          className="w-full"
-        />
-      </label>
-      {send.isError && (
-        <Notice role="alert" tone="concern">
-          {send.error.message}
-        </Notice>
-      )}
-      <div className="mt-14 flex flex-wrap items-center justify-end gap-9">
+    <form onSubmit={submit} className="grid min-w-0 gap-2 border-t border-rule pt-3">
+      <Field
+        id={fieldId}
+        type="textarea"
+        label="Ask a follow-up to this question"
+        aria-labelledby={`${fieldId}-label ${questionTextId}`}
+        rows={2}
+        required
+        value={draft}
+        onChange={(event) => onDraft(event.target.value)}
+      />
+      {send.isError && <Notice tone="concern">{send.error.message}</Notice>}
+      <div className="flex flex-wrap items-center justify-end gap-3">
         {busy && <BusyNote id={busyId} />}
         <Button type="submit" disabled={busy || send.isPending} aria-describedby={busy ? busyId : undefined}>
           Send follow-up

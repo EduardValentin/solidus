@@ -1,13 +1,12 @@
 import { useId } from 'react'
-import { Link } from 'react-router'
 
 import { useRetryMessage, type Message } from '../../api/thread.ts'
-import { Button } from '../../ui/Button.tsx'
+import { Button, ButtonLink } from '../../ui/Button.tsx'
 import { day } from '../../ui/format.ts'
-import { linkStyle } from '../../ui/linkStyle.ts'
 import { Notice } from '../../ui/Notice.tsx'
+import { Prose } from '../../ui/Prose.tsx'
+import { Status } from '../../ui/Status.tsx'
 import { BusyNote } from './BusyNote.tsx'
-import { ReplyBadge } from './ReplyBadge.tsx'
 
 type Props = {
   ticker: string
@@ -23,52 +22,50 @@ const SENT_AGAIN = ['failed', 'cancelled', 'budget_reached']
 export function Exchange({ ticker, message, position, busy, onSent }: Props) {
   const retry = useRetryMessage(ticker)
   const busyId = useId()
-  const { state, started_runs } = message.reply
+  const { state, started_runs, run_id } = message.reply
 
   return (
-    <div className="border-t border-border pt-16 pb-8 first-of-type:border-t-0 first-of-type:pt-0">
-      <div className="flex flex-wrap items-center justify-between gap-9">
-        <span className="text-size-note text-muted">
+    <div className="grid min-w-0 gap-2 border-rule pb-4 not-first:border-t not-first:pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-caption text-quiet">
           {position === 0 ? 'Original question' : `Follow-up ${position}`} · {day(message.sent_at)}
         </span>
-        <ReplyBadge state={state} />
+        <Status status={state} />
       </div>
       {position > 0 && (
-        <h3 id={`message-${message.id}`} tabIndex={-1} className="mt-12">
+        <h3 id={`message-${message.id}`} tabIndex={-1} className="text-body font-semibold text-ink">
           {message.text}
         </h3>
       )}
       <Outcome reply={message.reply} />
-      <Link to={`/runs?run=${message.reply.run_id}`} className={`${linkStyle} text-size-note`}>
-        View run
-      </Link>
       {started_runs.map((run) => (
-        <p key={run.run_id} className="my-8 text-size-note text-muted">
+        <p key={run.run_id} className="text-caption">
           Started run {run.run_id}: {run.kind}, {run.status_label}
         </p>
       ))}
-      {SENT_AGAIN.includes(state) && (
-        <div className="flex flex-wrap items-center justify-end gap-9">
-          {busy && <BusyNote id={busyId} />}
-          <Button
-            aria-describedby={busy ? busyId : undefined}
-            disabled={busy || retry.isPending}
-            onClick={() =>
-              retry.mutateAsync(message.id).then(
-                (sent) => onSent(sent.message.id),
-                () => {},
-              )
-            }
-          >
-            Send again
-          </Button>
-        </div>
-      )}
-      {retry.isError && (
-        <Notice role="alert" tone="concern">
-          {retry.error.message}
-        </Notice>
-      )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <ButtonLink to={`/runs?run=${run_id}`} variant="plain" className="-ml-3">
+          View run
+        </ButtonLink>
+        {SENT_AGAIN.includes(state) && (
+          <>
+            {busy && <BusyNote id={busyId} />}
+            <Button
+              aria-describedby={busy ? busyId : undefined}
+              disabled={busy || retry.isPending}
+              onClick={() =>
+                retry.mutateAsync(message.id).then(
+                  (sent) => onSent(sent.message.id),
+                  () => {},
+                )
+              }
+            >
+              Send again
+            </Button>
+          </>
+        )}
+      </div>
+      {retry.isError && <Notice tone="concern">{retry.error.message}</Notice>}
     </div>
   )
 }
@@ -90,5 +87,9 @@ function Outcome({ reply }: { reply: Message['reply'] }) {
 }
 
 function Answer({ text }: { text: string | null }) {
-  return text ? <p className="my-8 max-w-[65ch] whitespace-pre-line text-size-heading leading-reading">{text}</p> : null
+  return text ? (
+    <Prose>
+      <p className="whitespace-pre-line">{text}</p>
+    </Prose>
+  ) : null
 }

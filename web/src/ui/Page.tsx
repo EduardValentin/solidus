@@ -54,10 +54,10 @@ export function Reading({ children, contents }: { children: ReactNode; contents?
         'grid min-w-0 gap-6',
         contents
           ? 'wide:grid-cols-[minmax(0,1fr)_12.5rem] large:grid-cols-[minmax(0,1fr)_16rem]'
-          : 'justify-center',
+          : 'justify-items-center',
       )}
     >
-      <article className="min-w-0 max-w-[65ch]">
+      <article className="w-full min-w-0 max-w-[65ch]">
         {children}
       </article>
       {contents && <aside className="self-start wide:sticky wide:top-4">{contents}</aside>}

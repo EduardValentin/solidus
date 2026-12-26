@@ -11,7 +11,7 @@ type FieldProps = Label & { unit?: string } & (
 function FieldLabel({ label, hideLabel, className, error, id, children }: Label & { id: string; children: ReactNode }) {
   return (
     <div data-ui="" className={cx('grid content-start min-w-0 max-w-full gap-1 text-control', className)}>
-      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'font-medium text-secondary'}>
+      <label id={id + '-label'} htmlFor={id} className={hideLabel ? 'sr-only' : 'font-medium text-secondary'}>
         {label}
       </label>
       <div

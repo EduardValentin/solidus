@@ -1,13 +1,24 @@
 import { screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+import type { CompanyStatus } from '../../api/companies.ts'
 
 import { thread } from '../../features/thread/testing.ts'
 import { company, renderWithClient, serve } from '../../testing.tsx'
 import { QuestionsPage } from './QuestionsPage.tsx'
 
-function open(ticker: string, companies = [company()]) {
-  const fetched = serve((_method, url) => (url === '/api/companies' ? companies : thread([])))
+function open(ticker: string, status: Partial<CompanyStatus> = {}) {
+  const fetched = serve((_method, url) => {
+    if (url === `/api/companies/${ticker.toUpperCase()}`) {
+      return { ...company({ ticker: ticker.toUpperCase(), ...status }), gaps: { groups: [] }, waiting: [], year_end_changes: [] }
+    }
+    if (url === '/api/companies') return [company()]
+    if (url.includes('/layout')) return { tabs: [], panels: [], hidden: [], defaults: [] }
+    if (url.includes('/thread')) return thread([])
+    return { runs: [], more: 0 }
+  })
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   renderWithClient(
     <MemoryRouter initialEntries={[`/companies/${ticker}/questions`]}>
       <Routes>
@@ -19,18 +30,16 @@ function open(ticker: string, companies = [company()]) {
 }
 
 describe('QuestionsPage', () => {
-  it('names the company in its title', async () => {
+  it('offers the question field and the history of the company', async () => {
     open('nke')
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'NIKE, Inc. questions' })).toBeVisible()
-    expect(document.title).toBe('NIKE, Inc. questions · Solidus')
+    expect(await screen.findByRole('textbox', { name: 'Ask a new question about NIKE, Inc.' })).toBeVisible()
+    expect(screen.getByRole('heading', { level: 1, name: 'NKE' })).toBeVisible()
+    expect(await screen.findByText('No question yet.')).toBeVisible()
   })
 
-  it.each([
-    ['is unknown', []],
-    ['is still to be loaded', [company({ ticker: 'AAPL', loaded_at: null })]],
-  ])('says a company that %s is not loaded and asks nothing about it', async (_, companies) => {
-    const fetched = open('AAPL', companies)
+  it('says a company that is still to be loaded is not loaded and asks nothing about it', async () => {
+    const fetched = open('AAPL', { loaded_at: null })
 
     expect(await screen.findByText(/AAPL is not loaded/)).toBeVisible()
     expect(screen.getByRole('link', { name: 'Companies' })).toHaveAttribute('href', '/')
@@ -40,8 +49,9 @@ describe('QuestionsPage', () => {
     expect(fetched).not.toHaveBeenCalledWith(expect.stringContaining('/thread'), expect.anything())
   })
 
-  it('says why the companies could not be read', async () => {
+  it('says why the company could not be read', async () => {
     serve(() => new Response('{"error":"the database is down"}', { status: 500 }))
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
     renderWithClient(
       <MemoryRouter initialEntries={['/companies/NKE/questions']}>
         <Routes>

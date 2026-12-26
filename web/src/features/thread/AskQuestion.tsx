@@ -3,6 +3,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { useCompanies } from '../../api/companies.ts'
 import { useSendMessage } from '../../api/thread.ts'
 import { Button } from '../../ui/Button.tsx'
+import { Field } from '../../ui/Field.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { BusyNote } from './BusyNote.tsx'
 import { ReplyAnnouncer } from './ReplyAnnouncer.tsx'
@@ -29,36 +30,20 @@ export function AskQuestion({ ticker, onSent }: { ticker: string; onSent: (quest
   }
 
   return (
-    <form
-      id="ask"
-      onSubmit={submit}
-      className="mb-14 min-w-0 rounded-panel border border-hero-edge bg-hero p-22 max-tablet:p-14"
-    >
-      <label className="flex flex-col gap-9">
-        Ask a new question about {name}
-        <textarea
-          rows={2}
-          required
-          placeholder="Ask a factual question"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          className="w-full"
-        />
-      </label>
-      {send.isError && (
-        <Notice role="alert" tone="concern">
-          {send.error.message}
-        </Notice>
-      )}
-      <div className="mt-14 flex flex-wrap items-center justify-between gap-9">
-        {working ? (
-          <BusyNote id={busyId} />
-        ) : (
-          <small className="text-size-note text-muted">
-            {name} · {ticker}
-          </small>
-        )}
-        <Button type="submit" disabled={disabled} aria-describedby={working ? busyId : undefined}>
+    <form id="ask" onSubmit={submit} className="grid min-w-0 gap-2">
+      <Field
+        type="textarea"
+        label={`Ask a new question about ${name}`}
+        rows={2}
+        required
+        placeholder="Ask a factual question"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+      />
+      {send.isError && <Notice tone="concern">{send.error.message}</Notice>}
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {working && <BusyNote id={busyId} />}
+        <Button type="submit" variant="primary" disabled={disabled} aria-describedby={working ? busyId : undefined}>
           Send
         </Button>
       </div>
