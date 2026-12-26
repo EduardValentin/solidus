@@ -347,9 +347,9 @@ def build_run_plans(
         ResearchPlan(research_work(research, companies, panels), close_gaps),
         JudgmentPlan(partial(judgment_target_refusals, research)),
         ProposeProjectionPlan(partial(proposal_problems, projections), partial(is_researched, companies),
-                              partial(has_projection, projections)),
+                              partial(projection_changed_at, projections)),
         VerdictPlan(partial(has_passed_research, research), research.verdict_inputs.inputs,
-                    partial(has_verdict, research),
+                    partial(verdict_saved_at, research),
                     partial(note_open_points, research, keys=(VERDICT_KEY,))),
         QuarterUpdatePlan(quarter_work(research, companies, kpis, panels)),
     )
@@ -360,12 +360,14 @@ def is_researched(companies: CompanyPorts, company: str) -> bool:
     return company_depth(companies, company) in ("researched", "projected")
 
 
-def has_projection(projections: ProjectionStore, company: str) -> bool:
-    return projections.stored(company) is not None
+def projection_changed_at(projections: ProjectionStore, company: str) -> datetime | None:
+    held = projections.stored(company)
+    return None if held is None else held.changed_at
 
 
-def has_verdict(research: ResearchPorts, company: str) -> bool:
-    return any(section.key == VERDICT_KEY for section in research.research.sections(company))
+def verdict_saved_at(research: ResearchPorts, company: str) -> datetime | None:
+    return next((section.saved_at for section in research.research.sections(company) if section.key == VERDICT_KEY),
+                None)
 
 
 def research_work(research: ResearchPorts, companies: CompanyPorts, panels: PanelOperations) -> ResearchWork:

@@ -16,7 +16,7 @@ const ITEMS = [
   judgment('panel:7', { title: 'Revenue' }),
 ]
 
-function open(items: ResearchItem[] = ITEMS, depth: 'loaded' | 'researched' = 'researched') {
+function open(items: ResearchItem[] = ITEMS, depth: 'loaded' | 'researched' | 'projected' = 'researched') {
   serve((_method, url) => {
     if (url.includes('/research?')) return { latest: {}, items, more: 0 }
     if (url.includes('/run-kinds')) return kinds
@@ -69,6 +69,13 @@ describe('ResearchOverview', () => {
     expect(await screen.findByRole('button', { name: 'Research this company' })).toBeVisible()
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('offers a first research to a company that only has a projection', async () => {
+    open([section('business', { state: 'missing', text: null })], 'projected')
+
+    expect(await screen.findByRole('button', { name: 'Research this company' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Research again' })).not.toBeInTheDocument()
   })
 
   it.each([

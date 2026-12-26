@@ -45,9 +45,10 @@ class Reviewed(FakeAgentRunner):
 
 
 class World:
-    def __init__(self, inputs=SETTLED_PROJECTION, researched=True, saved=True) -> None:
+    def __init__(self, inputs=SETTLED_PROJECTION, researched=True,
+                 saved_at=lambda company: datetime.now(UTC)) -> None:
         self.noted: list[tuple[str, tuple[str, ...]]] = []
-        self.plan = VerdictPlan(lambda company: researched, lambda company: inputs, lambda company: saved,
+        self.plan = VerdictPlan(lambda company: researched, lambda company: inputs, saved_at,
                                 lambda company, points: self.noted.append((company, points)))
         self.runs, self.storage, self.jobs = InMemoryRunStore(), InMemoryStorage(), InMemoryJobQueue()
         with closing(self.storage.open()) as store:
@@ -130,7 +131,8 @@ def test_prose_points_alone_are_no_finding_left_on_a_verdict():
     assert world.noted == [(ALFA, ("too long",))]
 
 
-def test_a_run_that_saved_no_verdict_fails():
-    run = World(saved=False).work(Reviewed())
+@pytest.mark.parametrize("saved_at", [None, datetime(2026, 12, 1, tzinfo=UTC)], ids=["none", "an earlier one"])
+def test_a_run_that_saved_no_verdict_fails(saved_at):
+    run = World(saved_at=lambda company: saved_at).work(Reviewed())
 
     assert (run["status"], run["error"]) == ("failed", "step confirm failed: the verdict was not saved")

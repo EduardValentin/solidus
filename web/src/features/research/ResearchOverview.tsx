@@ -48,7 +48,7 @@ export function ResearchOverview({ company, onStarted }: Props) {
           <JudgmentLinks ticker={ticker} items={data.items} />
         </div>
       ) : (
-        <ResearchAction ticker={ticker} researched={researched} onStarted={onStarted} />
+        <ResearchAction ticker={ticker} researched={false} onStarted={onStarted} />
       )}
     </section>
   )
