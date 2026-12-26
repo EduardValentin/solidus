@@ -22,14 +22,17 @@ export function Dialog({ open, title, onClose, closeBesideTitle, wide = false, c
   // Closed when the effect ends as well: a modal dialog in a hidden part of the page would block the rest of it.
   useEffect(() => {
     const element = dialog.current!
+    const title = heading.current!
     if (!open) return
     element.showModal()
     // The browser scrolls to the first control; in a long dialog that hides the title, so the title takes the focus.
     if (element.scrollTop > 0) {
-      heading.current!.focus({ preventScroll: true })
+      title.tabIndex = -1
+      title.focus({ preventScroll: true })
       element.scrollTop = 0
     }
     return () => {
+      title.removeAttribute('tabindex')
       if (element.open) element.close()
     }
   }, [open])
@@ -62,7 +65,7 @@ export function Dialog({ open, title, onClose, closeBesideTitle, wide = false, c
       className={`m-auto rounded-panel border border-border bg-panel text-text backdrop:bg-scrim ${size}`}
     >
       <div className="mb-14 flex items-center justify-between gap-12">
-        <h2 ref={heading} id={titleId} tabIndex={-1} className="m-0">
+        <h2 ref={heading} id={titleId} className="m-0">
           {title}
         </h2>
         {closeBesideTitle && <Button onClick={close}>{closeBesideTitle}</Button>}

@@ -72,4 +72,14 @@ describe('primitives', () => {
     expect(screen.getByRole('dialog').scrollTop).toBe(0)
     vi.restoreAllMocks()
   })
+
+  it('a Dialog that needs no scrolling keeps its title out of reach of the initial focus', () => {
+    render(
+      <Dialog open title="Find a figure" onClose={() => {}}>
+        Body
+      </Dialog>,
+    )
+
+    expect(screen.getByRole('heading', { name: 'Find a figure' })).not.toHaveAttribute('tabindex')
+  })
 })
