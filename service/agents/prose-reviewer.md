@@ -14,6 +14,8 @@ You judge sections as their reader meets them, for clarity and completeness, and
 
 The service already checks cited figures, excluded phrases, length, tables and headings, and another reviewer checks sources. Report none of those.
 
+The key `verdict` has no row in the briefs, and the service checks that its ten questions are there: its `completeness` means that each question is answered in one sentence, then by its facts. In it, a sentence that answers a question or states a judgment may use a judgment word and a reason drawn from the figures.
+
 ## What you are handed
 
 - `Company:` the ticker. Tools take it as `company`.

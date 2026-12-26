@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import { projection, tracked, tracking } from '../../features/projection/testing.ts'
+import { noVerdict, projection, tracked, tracking, verdict } from '../../features/projection/testing.ts'
 import { fakeStreams, run } from '../../features/runs/testing.ts'
 import { renderWithRouter, serve } from '../../testing.tsx'
 import { ProjectionPage } from './ProjectionPage.tsx'
@@ -18,9 +18,10 @@ const openPage = () =>
 
 const NO_RUNS = { runs: [], more: 0 }
 
-const answerWith = (changes: Parameters<typeof projection>[0] = {}) =>
+const answerWith = (changes: Parameters<typeof projection>[0] = {}, stored = noVerdict()) =>
   serve((_, url) => {
     if (url.startsWith('/api/runs')) return NO_RUNS
+    if (url.endsWith('/verdict')) return stored
     return url.endsWith('/tracking') ? tracking([tracked('growth')]) : projection(changes)
   })
 
@@ -60,6 +61,7 @@ describe('ProjectionPage', () => {
       if (url.includes('active=true')) return { runs: ended ? [] : [proposing()], more: 0 }
       if (url.startsWith('/api/runs')) return proposing()
       if (url.endsWith('/tracking')) return tracking([])
+      if (url.endsWith('/verdict')) return noVerdict()
       return ended ? projection() : Response.json({ error: 'NKE has no projection' }, { status: 404 })
     })
     openPage()
@@ -87,6 +89,28 @@ describe('ProjectionPage', () => {
     expect(screen.getByRole('link', { name: 'All projections' })).toHaveAttribute('href', '/projections')
   })
 
+  it('shows the verdict between the returns and the reasoning', async () => {
+    answerWith({ state: 'settled', settled_at: '2026-12-20T12:00:00+00:00', rationale: 'Cash is returned.' }, verdict())
+    openPage()
+
+    expect(await screen.findByText('Investable')).toBeVisible()
+    expect(await screen.findByRole('button', { name: 'Get the verdict' })).toBeEnabled()
+    const order = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+    expect(order.slice(0, 3)).toEqual(['Annual return', 'Verdict', 'Reasoning'])
+  })
+
+  it('says why the verdict could not be read, and shows the rest', async () => {
+    serve((_, url) => {
+      if (url.startsWith('/api/runs')) return NO_RUNS
+      if (url.endsWith('/verdict')) return Response.json({ error: 'the verdict is locked' }, { status: 503 })
+      return url.endsWith('/tracking') ? tracking([]) : projection()
+    })
+    openPage()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The verdict could not be read: the verdict is locked')
+    expect(screen.getByRole('region', { name: 'Base case projection' })).toBeVisible()
+  })
+
   it('shows and tracks the chosen case', async () => {
     answerWith()
     openPage()
@@ -112,6 +136,7 @@ describe('ProjectionPage', () => {
     serve((_, url) => {
       if (url.startsWith('/api/runs')) return NO_RUNS
       if (failing) return new Response('{"error":"the database is down"}', { status: 503 })
+      if (url.endsWith('/verdict')) return noVerdict()
       return url.endsWith('/tracking') ? tracking([]) : projection()
     })
     openPage()

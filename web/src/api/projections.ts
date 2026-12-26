@@ -1,4 +1,11 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query'
 
 import { ApiError, request } from './client.ts'
 import type { components } from './schema'
@@ -8,6 +15,7 @@ export type ProjectionCase = Projection['cases'][number]
 export type CaseName = ProjectionCase['case']
 export type ProjectionTracking = components['schemas']['ProjectionTrackingAnswer']
 export type ProjectionList = components['schemas']['ProjectionListAnswer']
+export type Verdict = components['schemas']['Verdict']
 
 export type ProjectionFilters = {
   query?: string
@@ -21,8 +29,15 @@ export type ValueEdit = { case: CaseName; node: string; fiscal_year: number; val
 
 const MOST_RETRIES = 3
 
-export const projectionKey = (ticker: string) => ['projection', ticker]
-export const trackingKey = (ticker: string) => ['projection-tracking', ticker]
+const projectionKey = (ticker: string) => ['projection', ticker]
+const trackingKey = (ticker: string) => ['projection-tracking', ticker]
+export const verdictKey = (ticker: string) => ['verdict', ticker]
+
+/** Has a changed projection read again, with its tracking and the verdict, which shows its returns. */
+export function invalidateProjection(client: QueryClient, ticker: string) {
+  for (const key of [projectionKey, trackingKey, verdictKey]) client.invalidateQueries({ queryKey: key(ticker) })
+}
+
 const projectionPath = (ticker: string) => `/companies/${encodeURIComponent(ticker)}/projection`
 
 /** The service refused the value and says why; anything else, FastAPI's own 422 included, is a failure. */
@@ -46,6 +61,13 @@ export function useProjectionTracking(ticker: string, enabled = true) {
   })
 }
 
+export function useVerdict(ticker: string) {
+  return useQuery({
+    queryKey: verdictKey(ticker),
+    queryFn: () => request<Verdict>('GET', `/companies/${encodeURIComponent(ticker)}/verdict`),
+  })
+}
+
 export function useSetProjectionValue(ticker: string) {
   const client = useQueryClient()
   return useMutation({
@@ -53,8 +75,7 @@ export function useSetProjectionValue(ticker: string) {
       request<Projection>('PUT', `${projectionPath(ticker)}/cases/${name}/values`, { values: [entry] }),
     onSuccess: (projection) => {
       client.setQueryData(projectionKey(ticker), projection)
-      client.invalidateQueries({ queryKey: projectionKey(ticker) })
-      client.invalidateQueries({ queryKey: trackingKey(ticker) })
+      invalidateProjection(client, ticker)
     },
   })
 }

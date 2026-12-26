@@ -14,6 +14,7 @@ from solidus.run_plans.plans.section_reviews import (
     withhold_step,
 )
 from solidus.run_plans.plans.single_agent import SingleAgentPlan
+from solidus.run_plans.plans.verdict import VerdictPlan
 
 __all__ = [
     "CloseGapsPlan",
@@ -36,6 +37,7 @@ __all__ = [
     "settled",
     "SingleAgentPlan",
     "Subject",
+    "VerdictPlan",
     "WaitingKpi",
     "Withhold",
     "withhold_step",
