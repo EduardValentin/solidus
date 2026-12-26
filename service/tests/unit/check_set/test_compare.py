@@ -3,7 +3,7 @@ from pathlib import Path
 
 from check_set.compare import main, report
 
-FIXTURES = Path(__file__).parent / "fixtures"
+FIXTURES = Path(__file__).parents[2] / "fixtures" / "check_set"
 
 
 def result_file(name="baseline.json"):

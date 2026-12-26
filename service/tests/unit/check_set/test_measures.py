@@ -86,7 +86,7 @@ def test_the_verdict_and_calls_older_than_eight_quarters_are_not_measured():
 
 
 def answer(name):
-    return json.loads((Path(__file__).parent / "fixtures" / name).read_text())
+    return json.loads((Path(__file__).parents[2] / "fixtures" / "check_set" / name).read_text())
 
 
 def test_findings_are_counted_by_rule_over_all_rounds():
