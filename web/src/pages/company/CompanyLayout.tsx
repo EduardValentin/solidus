@@ -60,27 +60,16 @@ type CompanyProps = PickerProps & {
   children: ReactNode
 }
 
-export function PeriodControls({
-  date,
-  shortDate,
-  children,
-}: {
-  date?: string | null
-  shortDate?: string
-  children: ReactNode
-}) {
+export function PeriodControls({ date, children }: { date?: string | null; children: ReactNode }) {
   return (
-    <div className="@container flex min-w-41 flex-1 items-center justify-end max-small:min-w-36">
+    <>
       {date && (
-        <Text kind="note">
-          <span className="max-wide:sr-only wide:mr-2">{date}</span>
-          <span aria-hidden className="mr-2 hidden @dated:max-wide:inline">
-            {shortDate}
-          </span>
+        <Text kind="note" className="max-medium:order-last max-medium:-mt-2 max-medium:basis-full medium:ml-auto">
+          {date}
         </Text>
       )}
       {children}
-    </div>
+    </>
   )
 }
 

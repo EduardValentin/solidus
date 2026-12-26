@@ -59,7 +59,7 @@ function Company({ ticker }: { ticker: string }) {
   const controls =
     shown &&
     (followsSwitch(shown.panels) ? (
-      <PeriodControls date={date} shortDate={layout.data?.latest_periods[periodType]?.label}>
+      <PeriodControls date={date}>
         <PeriodSwitch periodType={periodType} onChange={choosePeriodType} />
       </PeriodControls>
     ) : (
