@@ -23,7 +23,7 @@ def withhold_sections(ports: ResearchPorts, company: str, keys: Sequence[str], f
         added = tuple(dict.fromkeys([*(each for each in section.findings if each != UNREAD), *named[key]]))
         fields = section.fields
         if section.run_id is not None:
-            fields = {**fields, HELD: fields.get(HELD) or {"run": section.run_id, "saved": already_cut}}
+            fields = {**fields, HELD: fields.get(HELD) or {"run": section.run_id, "saved": already_cut and section.status == "passed"}}
         ports.research.save_section(replace(section, status="has_findings", findings=added, fields=fields))
     if already_cut:
         _mark_read(ports, company, keys)
@@ -36,7 +36,7 @@ def _mark_read(ports: ResearchPorts, company: str, keys: Sequence[str]) -> None:
         section = sections.get(key)
         if section is None or section.run_id is None or "figures" in section.fields.get(HELD, {}):
             continue
-        marker = section.fields.get(HELD) or {"run": section.run_id, "saved": True}
+        marker = section.fields.get(HELD) or {"run": section.run_id, "saved": section.status == "passed"}
         held = {**marker, "figures": list(written_figures(section.body))}
         ports.research.save_section(replace(section, fields={**section.fields, HELD: held}))
 
