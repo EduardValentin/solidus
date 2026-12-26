@@ -44,7 +44,7 @@ ALLOWED = {
     "projections.ports": {"kernel", "projections.ports"},
     "projections.usecases": {
         "kernel", "figures", "collection.ports", "figure_addresses.ports", "companies.ports", "projections.ports",
-        "projections.usecases",
+        "research_items.ports", "projections.usecases",
     },
     "kpis.ports": {"kernel", "kpis.ports"},
     "kpis.usecases": {
