@@ -20,7 +20,7 @@ describe('ProjectionsPage', () => {
     const cells = within(await row())
       .getAllByRole('cell')
       .map((cell) => cell.textContent)
-    expect(cells).toEqual(['Proposed', '+12.0%', '+8.4%', '−2.0%', '1', '2', '3', '4'])
+    expect(cells).toEqual(['+8.4%', 'Proposed', '1', '2', '3', '4'])
     expect(screen.getByRole('status')).toHaveTextContent('1 projection')
   })
 
@@ -30,10 +30,14 @@ describe('ProjectionsPage', () => {
     openPage()
     await row()
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Case' }), 'Bear')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Case' }), 'Bear case')
 
     await waitFor(async () => expect(within(await row()).getByRole('cell', { name: '5' })).toBeVisible())
-    expect(within(await row()).getAllByRole('cell')[1]).toHaveTextContent('—')
+    expect(within(await row()).getAllByRole('cell')[0]).toHaveTextContent('−2.0%')
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Case' }), 'Bull case')
+
+    await waitFor(async () => expect(within(await row()).getAllByRole('cell')[0]).toHaveTextContent('—'))
   })
 
   it('each filter asks the service again', async () => {
@@ -44,7 +48,7 @@ describe('ProjectionsPage', () => {
 
     await userEvent.type(screen.getByRole('searchbox', { name: 'Company' }), 'nik')
     await waitFor(() => expect(asked(fetched).get('query')).toBe('nik'))
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Case' }), 'Bull')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Case' }), 'Bull case')
     await waitFor(() => expect(asked(fetched).get('case')).toBe('bull'))
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tracking' }), 'Behind')
     await waitFor(() => expect(asked(fetched).get('status')).toBe('behind'))
