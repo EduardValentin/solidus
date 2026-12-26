@@ -1,12 +1,4 @@
-from solidus.figures.annual import (
-    ANNUAL_REPORT_FORM,
-    AnnualFacts,
-    filings_to_read,
-    fiscal_year_of,
-    fiscal_year_reference,
-    FiscalYearReference,
-    UnknownFiscalYear,
-)
+from solidus.figures.annual import AnnualFacts, filings_to_read
 from solidus.figures.annual_values import AnnualValues
 from solidus.figures.breakdown_candidates import breakdown_candidate, BREAKDOWN_AXES
 from solidus.figures.breakdowns import (
@@ -37,6 +29,15 @@ from solidus.figures.filed_statements import (
     calculation_ancestors,
     FiledStatements,
     latest_filed_value,
+)
+from solidus.figures.fiscal_years import (
+    a_year_before,
+    ANNUAL_REPORT_FORM,
+    fiscal_year_of,
+    fiscal_year_reference,
+    FiscalYearReference,
+    four_quarters_a_year_before,
+    years_between,
 )
 from solidus.figures.formulas import evaluate, Formula, FormulaError, names, parse
 from solidus.figures.growth import GROWTH_FIGURES, growth_metrics
@@ -76,6 +77,7 @@ from solidus.figures.tracking import (
 from solidus.figures.verdict import conclusion, VERDICT_JUDGMENTS
 
 __all__ = [
+    "a_year_before",
     "ANNUAL",
     "ANNUAL_REPORT_FORM",
     "annual_report_statement",
@@ -116,6 +118,7 @@ __all__ = [
     "FiscalYearReference",
     "Formula",
     "FormulaError",
+    "four_quarters_a_year_before",
     "GROWTH_FIGURES",
     "growth_metrics",
     "identity_arithmetic",
@@ -153,7 +156,7 @@ __all__ = [
     "TrackingStatus",
     "trailing_twelve_months",
     "tree_problems",
-    "UnknownFiscalYear",
+    "years_between",
     "UNMAPPED",
     "VERDICT_JUDGMENTS",
     "with_absences",

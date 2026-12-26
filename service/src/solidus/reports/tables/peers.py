@@ -1,8 +1,8 @@
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
-from solidus.reports.tables.company import date_text, line_cell, METRIC_PREFIX, zero_counted_notes
+from solidus.reports.tables.company import date_text, line_cell, METRIC_PREFIX, year_end_change_notes, zero_counted_notes
 from solidus.reports.tables.model import BuiltTable, Cell, figure_cell
 from solidus.kernel.facade import CompanyData, LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UNITS, REGISTRY
 
@@ -81,7 +81,9 @@ def _peer_table(subject: CompanyData, peers: Sequence[CompanyData], name: str, t
 
 
 def peer_growth(subject: CompanyData, peers: Sequence[CompanyData]) -> BuiltTable:
-    return _peer_table(subject, peers, "peer_growth", "Growth beside peers (percent)", PEER_GROWTH_ROWS)
+    table = _peer_table(subject, peers, "peer_growth", "Growth beside peers (percent)", PEER_GROWTH_ROWS)
+    changes = (f"{data.ticker}: {note}" for data in (subject, *peers) for note in year_end_change_notes(data))
+    return replace(table, notes=(*table.notes, *changes))
 
 
 def peer_margins(subject: CompanyData, peers: Sequence[CompanyData]) -> BuiltTable:

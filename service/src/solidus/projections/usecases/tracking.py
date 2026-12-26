@@ -2,7 +2,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 
-from solidus.figures.facade import TOLERANCE_PCT, TOLERANCE_POINTS, tracking_status, TRACKING_STATUSES
+from solidus.figures.facade import TOLERANCE_PCT, TOLERANCE_POINTS, tracking_status, TRACKING_STATUSES, years_between
 from solidus.kernel.facade import (
     Better,
     FigureAddress,
@@ -51,12 +51,20 @@ def judged_periods(assumed: Sequence[float], base_fiscal_year: int, annual: Figu
         return {"assumed": value, "reported": point.value,
                 "status": tracking_status(value, point.value, unit, better)}
 
-    reported = [point for point in _reported(annual) if point.fiscal_year in years]
+    base_end = next((point.period_end for point in _points(annual) if point.fiscal_year == base_fiscal_year), None)
+
+    def ends_with_its_projected_year(point: FigurePoint) -> bool:
+        return base_end is None or point.period_end is None or \
+            years_between(base_end, point.period_end) == point.fiscal_year - base_fiscal_year
+
+    since = [point for point in _reported(annual) if point.fiscal_year in years]
+    reported = [point for point in since if ends_with_its_projected_year(point)]
+    year_end_moved = len(reported) < len(since)
     latest = max(reported, key=lambda point: point.fiscal_year, default=None)
     completed_year = base_fiscal_year if latest is None else latest.fiscal_year
     running = max(
         (point for point in _reported(trailing)
-         if point.fiscal_quarter in QUARTERS_IN_PROGRESS
+         if not year_end_moved and point.fiscal_quarter in QUARTERS_IN_PROGRESS
          and point.fiscal_year in years and point.fiscal_year > completed_year),
         key=lambda point: (point.fiscal_year, point.fiscal_quarter), default=None)
 
@@ -67,7 +75,9 @@ def judged_periods(assumed: Sequence[float], base_fiscal_year: int, annual: Figu
     counted = completed or in_progress
     return {
         "status": "no_data" if counted is None else counted["status"],
-        "reason": f"nothing was reported after FY{base_fiscal_year}" if counted is None else "",
+        "reason": "" if counted is not None else
+        f"the fiscal year end moved after FY{base_fiscal_year}, so no reported year matches a projected one"
+        if year_end_moved else f"nothing was reported after FY{base_fiscal_year}",
         "completed": completed,
         "in_progress": in_progress,
     }
@@ -101,5 +111,9 @@ def _assumption(node: ProjectionNode, assumed: Sequence[float], base_fiscal_year
             "reported": address_answer(named), **judged}
 
 
+def _points(series: FigureSeries | None) -> Sequence[FigurePoint]:
+    return () if series is None else series.points
+
+
 def _reported(series: FigureSeries | None) -> Iterable[FigurePoint]:
-    return [] if series is None else [point for point in series.points if point.value is not None]
+    return [point for point in _points(series) if point.value is not None]

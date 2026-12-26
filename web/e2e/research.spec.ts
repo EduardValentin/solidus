@@ -89,7 +89,7 @@ async function openNike(page: Page, baseURL: string) {
   const queued = () => ({ ...run(9, judged() ? 'completed' : 'running'), kind: 'judgment' })
   const asked = await answerFromTheMocks(page, new URL(baseURL).origin, {
     'GET /api/companies': () => [COMPANY],
-    'GET /api/companies/NKE': () => ({ ...COMPANY, gaps: { line_items: [], breakdowns: [] }, waiting: [] }),
+    'GET /api/companies/NKE': () => ({ ...COMPANY, gaps: { line_items: [], breakdowns: [] }, waiting: [], year_end_changes: [] }),
     'GET /api/companies/NKE/quarter-update': () => NO_UPDATE,
     'GET /api/companies/NKE/thread': () => NO_QUESTIONS,
     'GET /api/companies/NKE/research': () => ({

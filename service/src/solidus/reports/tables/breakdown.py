@@ -1,7 +1,7 @@
 from collections.abc import Collection, Sequence
 
 from solidus.reports.tables.model import BuiltTable, Cell, figure_cell
-from solidus.kernel.facade import BreakdownFigure
+from solidus.kernel.facade import BreakdownFigure, YearEndChange
 
 
 def _positive(figure: BreakdownFigure | None) -> bool:
@@ -13,7 +13,8 @@ def _growth(figure: BreakdownFigure | None, prior: BreakdownFigure | None) -> fl
     return figure.growth_pct if shown else None
 
 
-def revenue_breakdown(name: str, figures: Sequence[BreakdownFigure], stored_breakdowns: Collection[str]) -> BuiltTable:
+def revenue_breakdown(name: str, figures: Sequence[BreakdownFigure], stored_breakdowns: Collection[str],
+                      year_end_changes: Sequence[YearEndChange] = ()) -> BuiltTable:
     stored = [figure for figure in figures if figure.breakdown == name]
     if not stored and name in stored_breakdowns:
         raise ValueError(f"the {name} breakdown is stored but does not add up in any year; read the checks table")
@@ -36,4 +37,5 @@ def revenue_breakdown(name: str, figures: Sequence[BreakdownFigure], stored_brea
         ]
     singular = name.removesuffix("s")
     return BuiltTable(f"revenue_by_{singular}", f"Revenue by {singular} (millions of US dollars and percentages)",
-                      ("", *(f"FY{year}" for year in years)), tuple(rows))
+                      ("", *(f"FY{year}" for year in years)), tuple(rows),
+                      tuple(change.sentence for change in year_end_changes if years[0] <= change.year_before))

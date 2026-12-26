@@ -108,7 +108,7 @@ async function answerFromTheMocks(page: Page) {
     if (asked === `GET /api/companies/${company}/layout`) return route.fulfill({ json: layout(company) })
     if (asked === `GET /api/companies/${company}`) {
       return route.fulfill({
-        json: { ticker: company, name: company, ...LOADED, jobs: [], gaps: { line_items: [], breakdowns: [] }, waiting: [] },
+        json: { ticker: company, name: company, ...LOADED, jobs: [], gaps: { line_items: [], breakdowns: [] }, waiting: [], year_end_changes: [] },
       })
     }
     if (part === 'panels') return route.fulfill({ status: 500, json: { error: 'no data in this path' } })

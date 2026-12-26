@@ -6,13 +6,23 @@ from datetime import date, timedelta
 from functools import partial
 from itertools import pairwise
 
-from solidus.figures.annual import DAYS_PER_YEAR, fiscal_year_of, FiscalYearReference
+from solidus.figures.fiscal_years import (
+    DAYS_PER_YEAR,
+    fiscal_year_of,
+    FiscalYearReference,
+    follow_on,
+    FY_END_TOLERANCE_DAYS,
+    LONGEST_QUARTER_DAYS,
+    reference_at,
+    years_between,
+)
 from solidus.figures.shares import DILUTED_SHARES, share_tags, split_description, split_events, split_factor, SplitEvent
 from solidus.kernel.facade import concepts, evaluate, Fact, is_annual, LineItemValue, REGISTRY
 
 QUARTERLY_FORMS = frozenset({"10-Q", "10-K"})
 ANNUAL_REPORT_FORM = "10-K"
 SHORT_DURATION_MAX_DAYS = 130
+ONE_DAY = timedelta(days=1)
 NINE_MONTH_MIN_DAYS = 240
 NINE_MONTH_MAX_DAYS = 300
 DAYS_PER_QUARTER = DAYS_PER_YEAR / 4
@@ -20,6 +30,8 @@ INSTANT_STATEMENTS = frozenset({"balance", "cover"})
 WEIGHTED_AVERAGE_ITEMS = frozenset({DILUTED_SHARES})
 TRAILING_QUARTERS = 4
 ONE_SHARE_BASIS_MAX_SPREAD = 1.5
+BROKEN_TRAILING_DETAIL = "the four latest quarters are not twelve months in a row"
+YEAR_ROLLED_FORWARD = "last fiscal year plus the year to date, minus the year to date a year earlier"
 INCOMPLETE_TRAILING_DETAIL = "fewer than four quarters with a value"
 MIXED_SHARE_BASES_DETAIL = "the quarterly share counts differ by half or more and may not be on one share basis"
 YEAR_LESS_NINE_MONTHS = "full year minus the first nine months"
@@ -34,6 +46,7 @@ class _Quarter:
     fiscal_year: int
     number: int
     end: date
+    days_off_calendar: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -76,6 +89,10 @@ def _short_duration_fact(facts: list[Fact]) -> Fact | None:
 
 def _filed_by(facts: list[Fact], filed: date) -> list[Fact]:
     return [f for f in facts if f.filed <= filed]
+
+
+def _is_longer_than_a_quarter(fact: Fact) -> bool:
+    return _days(fact) > LONGEST_QUARTER_DAYS
 
 
 def _period_facts(facts: list[Fact], end: date) -> list[Fact]:
@@ -188,7 +205,7 @@ def _flow_value(facts: list[Fact], quarter: _Quarter) -> _Figure | None:
     exact = _period_facts(facts, quarter.end)
     short = _short_duration_fact(exact)
     if short is not None:
-        return _Figure(short.value)
+        return None if _is_longer_than_a_quarter(short) else _Figure(short.value)
 
     if quarter.number == 4:
         return _fourth_quarter(facts, exact, quarter.end)
@@ -197,7 +214,7 @@ def _flow_value(facts: list[Fact], quarter: _Quarter) -> _Figure | None:
     if current_ytd is None:
         return None
     if quarter.number == 1:
-        return _Figure(current_ytd.value)
+        return None if _is_longer_than_a_quarter(current_ytd) else _Figure(current_ytd.value)
     previous_ytd = max(
         (f for f in facts if f.period.start == current_ytd.period.start and f.period.end < quarter.end),
         key=lambda f: (f.period.end, f.filed),
@@ -268,8 +285,9 @@ def _following_year_end(end: date, year_ends: list[date], reference: FiscalYearR
     filed = next((year_end for year_end in year_ends if year_end > end), None)
     if filed is not None and (filed - end).days < DAYS_PER_YEAR:
         return filed
-    years_ahead = math.ceil((end - reference.end).days / DAYS_PER_YEAR)
-    return reference.end + timedelta(days=round(years_ahead * DAYS_PER_YEAR))
+    latest = (reference_at(end, reference) or reference).end
+    years_ahead = math.ceil((end - latest).days / DAYS_PER_YEAR)
+    return latest + timedelta(days=round(years_ahead * DAYS_PER_YEAR))
 
 
 def _label(end: date, year_ends: list[date], reference: FiscalYearReference) -> _Quarter | None:
@@ -278,10 +296,12 @@ def _label(end: date, year_ends: list[date], reference: FiscalYearReference) -> 
         return _Quarter(fiscal_year, 4, end)
     year_end = _following_year_end(end, year_ends, reference)
     fiscal_year = fiscal_year_of(year_end, reference)
-    number = 4 - round((year_end - end).days / DAYS_PER_QUARTER)
+    quarters_left = (year_end - end).days / DAYS_PER_QUARTER
+    number = 4 - round(quarters_left)
     if fiscal_year is None or not 1 <= number <= 3:
         return None
-    return _Quarter(fiscal_year, number, end)
+    return _Quarter(fiscal_year, number, end,
+                    days_off_calendar=abs(quarters_left - round(quarters_left)) * DAYS_PER_QUARTER)
 
 
 def _filed_year_ends(facts: Sequence[Fact], reference: FiscalYearReference) -> list[date]:
@@ -294,6 +314,13 @@ def _filed_year_ends(facts: Sequence[Fact], reference: FiscalYearReference) -> l
 def _quarter_ends(facts: Sequence[Fact], reference: FiscalYearReference) -> list[_Quarter]:
     year_ends = _filed_year_ends(facts, reference)
     durations_ending = Counter(f.period.end for f in facts if f.form in QUARTERLY_FORMS and not f.period.is_instant)
+
+    def displaces(later: _Quarter, kept: _Quarter) -> bool:
+        if durations_ending[later.end] < durations_ending[kept.end]:
+            return False
+        is_same_quarter_end = (later.end - kept.end).days <= FY_END_TOLERANCE_DAYS
+        return is_same_quarter_end or later.days_off_calendar <= kept.days_off_calendar
+
     by_label: dict[Label, _Quarter] = {}
     for end in sorted({*durations_ending, *year_ends}):
         quarter = _label(end, year_ends, reference)
@@ -301,7 +328,7 @@ def _quarter_ends(facts: Sequence[Fact], reference: FiscalYearReference) -> list
             continue
         label = (quarter.fiscal_year, quarter.number)
         kept = by_label.get(label)
-        if kept is None or durations_ending[end] >= durations_ending[kept.end]:
+        if kept is None or displaces(quarter, kept):
             by_label[label] = quarter
     return sorted(by_label.values(), key=lambda quarter: quarter.end)
 
@@ -360,38 +387,93 @@ def _trailing(latest: LineItemValue, value: float | None, detail: str) -> LineIt
     return replace(latest, period_type="TTM", value=value, status=status, detail=detail)
 
 
-def _has_values(window: list[LineItemValue | None]) -> bool:
+def _fiscal_year_value(latest: LineItemValue, annual: LineItemValue) -> LineItemValue:
+    return replace(annual, period_type="TTM", fiscal_quarter=4, period_end=latest.period_end, detail="fiscal year value")
+
+
+def _has_values(window: Sequence[LineItemValue | None]) -> bool:
     return all(v is not None and v.value is not None for v in window)
 
 
-def _summed(latest: LineItemValue, window: list[LineItemValue | None], annual: LineItemValue | None) -> LineItemValue:
+def _has_a_break(quarters: Sequence[LineItemValue | None]) -> bool:
+    return None in quarters or not all(
+        follow_on(before.period_end, after.period_end) for before, after in pairwise(quarters))
+
+
+def _summed(latest: LineItemValue, window: Sequence[LineItemValue], annual: LineItemValue | None) -> LineItemValue:
     if _has_values(window):
         return _trailing(latest, sum(v.value for v in window), "sum of four quarters")
     if latest.fiscal_quarter == 4 and annual is not None and annual.value is not None:
-        return replace(annual, period_type="TTM", fiscal_quarter=4, period_end=latest.period_end,
-                       detail="fiscal year value")
+        return _fiscal_year_value(latest, annual)
     return _trailing(latest, None, INCOMPLETE_TRAILING_DETAIL)
 
 
-def _duration_weighted(latest: LineItemValue, labelled: Mapping[Label, LineItemValue]) -> LineItemValue:
-    labels = _labels_ending_at((latest.fiscal_year, latest.fiscal_quarter), TRAILING_QUARTERS + 1)
-    window = [labelled.get(label) for label in labels[1:]]
-    if not _has_values(window) or any(v.value <= 0 for v in window):
+def _year_rolled_forward(facts: Sequence[Fact], end: date) -> float | None:
+    """The last fiscal year with its opening months exchanged for the same months a year later. The earlier months must
+    read the same when the year was reported and beside the later ones, or the three figures are on different bases."""
+    durations = [f for f in facts if f.form in QUARTERLY_FORMS and not f.period.is_instant]
+    year = _latest([f for f in durations if f.form == ANNUAL_REPORT_FORM and is_annual(f.period)
+                    and 0 < (end - f.period.end).days < DAYS_PER_YEAR])
+    if year is None:
+        return None
+
+    def opening_months(among: list[Fact], start: date, ended: Callable[[date], bool]) -> Fact | None:
+        return _latest([f for f in among if ended(f.period.end)
+                        and abs((f.period.start - start).days) <= FY_END_TOLERANCE_DAYS])
+
+    def a_year_earlier(among: list[Fact]) -> Fact | None:
+        return opening_months(among, year.period.start, lambda ended: years_between(ended, end) == 1)
+
+    to_date = opening_months(durations, year.period.end + ONE_DAY, lambda ended: ended == end)
+    if to_date is None:
+        return None
+    as_filed = a_year_earlier(_filed_by(durations, year.filed))
+    beside_to_date = a_year_earlier([f for f in durations if f.accession == to_date.accession])
+    if as_filed is None or beside_to_date is None or as_filed.value != beside_to_date.value:
+        return None
+    return year.value + to_date.value - as_filed.value
+
+
+def _without_a_run_of_quarters(
+    latest: LineItemValue, facts: Sequence[Fact], annual: LineItemValue | None, reason: str,
+) -> LineItemValue:
+    if latest.fiscal_quarter == 4 and annual is not None and annual.value is not None:
+        return _fiscal_year_value(latest, annual)
+    if latest.line_item in WEIGHTED_AVERAGE_ITEMS or latest.expression is None:
+        return _trailing(latest, None, reason)
+    unit = REGISTRY[latest.line_item].unit
+    rolled = {concept: _year_rolled_forward([f for f in facts if f.concept == concept and f.unit == unit],
+                                            latest.period_end) for concept in concepts(latest.expression)}
+    value = evaluate(latest.expression, {concept: found for concept, found in rolled.items() if found is not None})
+    return _trailing(latest, value, reason if value is None else YEAR_ROLLED_FORWARD)
+
+
+def _day_before(quarter: LineItemValue, labelled: Mapping[Label, LineItemValue], facts: Sequence[Fact]) -> date | None:
+    before = labelled.get(_labels_ending_at((quarter.fiscal_year, quarter.fiscal_quarter), 2)[0])
+    if before is not None and follow_on(before.period_end, quarter.period_end):
+        return before.period_end
+    own = _short_duration_fact([f for f in _period_facts(facts, quarter.period_end)
+                                if quarter.expression is not None and f.concept in concepts(quarter.expression)])
+    return None if own is None else own.period.start - ONE_DAY
+
+
+def _duration_weighted(latest: LineItemValue, quarters: Sequence[LineItemValue], eve: date | None) -> LineItemValue:
+    if not _has_values(quarters) or any(v.value <= 0 for v in quarters):
         return _trailing(latest, None, INCOMPLETE_TRAILING_DETAIL)
-    counts = [v.value for v in window]
+    counts = [v.value for v in quarters]
     if max(counts) >= ONE_SHARE_BASIS_MAX_SPREAD * min(counts):
         return _trailing(latest, None, MIXED_SHARE_BASES_DETAIL)
-    before = labelled.get(labels[0])
-    if before is None:
-        return _trailing(latest, None, f"no quarter end before {window[0].period_end} to weigh its days")
-    days = [(current.period_end - previous.period_end).days for previous, current in pairwise([before, *window])]
-    weighted = sum(v.value * d for v, d in zip(window, days)) / sum(days)
+    if eve is None:
+        return _trailing(latest, None, f"no quarter end before {quarters[0].period_end} to weigh its days")
+    days = [(end - ended).days for ended, end in pairwise([eve, *(v.period_end for v in quarters)])]
+    weighted = sum(v.value * d for v, d in zip(quarters, days)) / sum(days)
     return _trailing(latest, weighted, "duration-weighted average of four quarters")
 
 
 def trailing_twelve_months(
     quarters: Sequence[LineItemValue],
     annual: Sequence[LineItemValue],
+    facts: Sequence[Fact] = (),
 ) -> list[LineItemValue]:
     by_item: dict[str, dict[Label, LineItemValue]] = {}
     for value in quarters:
@@ -401,12 +483,17 @@ def trailing_twelve_months(
     results: list[LineItemValue] = []
     for line_item, labelled in by_item.items():
         latest = max(labelled.values(), key=lambda v: v.period_end)
-        if line_item in WEIGHTED_AVERAGE_ITEMS:
-            results.append(_duration_weighted(latest, labelled))
-        elif REGISTRY[line_item].statement in INSTANT_STATEMENTS:
+        if line_item not in WEIGHTED_AVERAGE_ITEMS and REGISTRY[line_item].statement in INSTANT_STATEMENTS:
             results.append(replace(latest, period_type="TTM"))
+            continue
+        of_the_year = annual_by_year.get((line_item, latest.fiscal_year))
+        window = [labelled.get(label) for label in _labels_ending_at(
+            (latest.fiscal_year, latest.fiscal_quarter), TRAILING_QUARTERS)]
+        if _has_a_break(window):
+            reason = INCOMPLETE_TRAILING_DETAIL if None in window else BROKEN_TRAILING_DETAIL
+            results.append(_without_a_run_of_quarters(latest, facts, of_the_year, reason))
+        elif line_item in WEIGHTED_AVERAGE_ITEMS:
+            results.append(_duration_weighted(latest, window, _day_before(window[0], labelled, facts)))
         else:
-            labels = _labels_ending_at((latest.fiscal_year, latest.fiscal_quarter), TRAILING_QUARTERS)
-            window = [labelled.get(label) for label in labels]
-            results.append(_summed(latest, window, annual_by_year.get((line_item, latest.fiscal_year))))
+            results.append(_summed(latest, window, of_the_year))
     return results

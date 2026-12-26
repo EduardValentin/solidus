@@ -6,6 +6,7 @@ from datetime import date, datetime
 from typing import NamedTuple
 
 from solidus.kernel.line_items import REGISTRY
+from solidus.kernel.year_end_changes import YearEndChange
 from solidus.kernel.records import (
     Breakdown,
     BreakdownFigure,
@@ -95,6 +96,7 @@ class _Database:
     values: dict[str, list[LineItemValue]] = field(default_factory=dict)
     metrics: dict[str, list[MetricValue]] = field(default_factory=dict)
     checks: dict[str, list[CheckResult]] = field(default_factory=dict)
+    year_end_changes: dict[str, list[YearEndChange]] = field(default_factory=dict)
     mappings: dict[str, list[LineItemMapping]] = field(default_factory=dict)
     declarations: dict[str, list[NotReportedDeclaration]] = field(default_factory=dict)
     no_breakdown_declarations: dict[str, list[str]] = field(default_factory=dict)
@@ -181,6 +183,9 @@ class InMemoryReader:
     def metrics(self, ticker: str) -> list[MetricValue]:
         return sorted(self._database.metrics.get(ticker, []),
                       key=lambda m: _sqlite_order(m.fiscal_year, m.fiscal_quarter, m.period_type, m.metric))
+
+    def year_end_changes(self, ticker: str) -> list[YearEndChange]:
+        return sorted(self._database.year_end_changes.get(ticker, []), key=lambda change: change.year_after)
 
     def filings(self, ticker: str) -> list[Filing]:
         return list(self._database.filings.get(ticker, []))
@@ -340,6 +345,9 @@ class InMemoryStore(InMemoryReader):
     def replace_metrics(self, ticker: str, metrics: Sequence[MetricValue]) -> None:
         self._database.metrics[ticker] = list(metrics)
 
+    def replace_year_end_changes(self, ticker: str, changes: Sequence[YearEndChange]) -> None:
+        self._database.year_end_changes[ticker] = list(changes)
+
     def replace_checks(self, ticker: str, checks: Sequence[CheckResult]) -> None:
         self._database.checks[ticker] = list(checks)
 
@@ -492,6 +500,10 @@ _ROW_BUILDERS: Mapping[str, Callable[[_Database], list[dict]]] = {
          "fiscal_year": f.fiscal_year, "period_end": _plain(f.period_end), "value": f.value,
          "share_pct": f.share_pct, "growth_pct": f.growth_pct}
         for ticker, f in _each(d.breakdown_figures)],
+    "year_end_changes": lambda d: [
+        {"ticker": ticker, "year_before": c.year_before, "ended": _plain(c.ended), "year_after": c.year_after,
+         "started": _plain(c.started), "ended_after": _plain(c.ended_after)}
+        for ticker, c in _each(d.year_end_changes)],
     "checks": lambda d: [
         {"ticker": ticker, "name": c.name, "fiscal_year": c.fiscal_year, "status": c.status, "detail": c.detail}
         for ticker, c in _each(d.checks)],

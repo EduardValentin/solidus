@@ -47,7 +47,7 @@ const data = (id: number, title: string): Schemas['PanelDataAnswer'] => ({
   title,
   period_type: 'FY',
   follows_period_switch: true,
-  periods: [{ fiscal_year: 2026, fiscal_quarter: null, period_end: '2026-05-31', label: 'FY2026' }],
+  periods: [{ fiscal_year: 2026, fiscal_quarter: null, period_end: '2026-05-31', label: 'FY2026', after_transition: null }],
   more_periods: 0,
   series: [
     {
@@ -127,7 +127,7 @@ test('asks for a panel and sees it on the company page', async ({ page, baseURL 
     'GET /api/projections': () => NO_PROJECTIONS,
     'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/runs/103': () => run(103, runReads++ === 0 ? 'running' : 'completed'),
-    'GET /api/companies/NKE': () => ({ ...NIKE, gaps: { line_items: [], breakdowns: [] }, waiting: [] }),
+    'GET /api/companies/NKE': () => ({ ...NIKE, gaps: { line_items: [], breakdowns: [] }, waiting: [], year_end_changes: [] }),
     'GET /api/companies/NKE/research': () => NO_RESEARCH,
     'GET /api/companies/NKE/layout': layout,
     'GET /api/companies/NKE/panels/1/data': () => data(1, 'Revenue'),

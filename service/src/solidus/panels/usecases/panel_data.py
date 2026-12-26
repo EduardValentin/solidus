@@ -1,16 +1,19 @@
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
+from datetime import date
+from itertools import pairwise
 
 from solidus.collection.ports.facade import StoreReader
 from solidus.figure_addresses.ports.facade import FigureSource, UnknownFigure
 from solidus.figure_addresses.usecases.facade import addresses, resolve
-from solidus.figures.facade import evaluate, index_100, parse, share_of_total, yoy_growth
+from solidus.figures.facade import a_year_before, evaluate, index_100, parse, share_of_total, yoy_growth
 from solidus.kernel.facade import (
     FigureAddress,
     FigurePoint,
     FigureSeries,
     PERIOD_TYPES,
+    YearEndChange,
 )
 from solidus.panels.ports.facade import FigureName, PanelDescription, PanelRefused, SeriesSpec, StoredPanel
 from solidus.panels.usecases.basis import ANNUAL, basis_of, SWITCHES
@@ -23,7 +26,7 @@ from solidus.panels.usecases.headline import (
     table_headline,
 )
 from solidus.panels.usecases.held_figures import HeldFigures
-from solidus.panels.usecases.latest_periods import latest_period
+from solidus.panels.usecases.latest_periods import latest_period, period_ends
 from solidus.panels.usecases.panel_rules import (
     BUILT_TABLE,
     EVERY_MEMBER,
@@ -36,7 +39,7 @@ from solidus.panels.usecases.panel_rules import (
     unit_after,
     YOY_GROWTH,
 )
-from solidus.panels.usecases.periods import Period, period_label, time_order, year_before
+from solidus.panels.usecases.periods import Ends, Period, period_label, time_order
 from solidus.panels.usecases.validation import described_stored_panel
 from solidus.reports.tables.facade import figure_text
 
@@ -90,12 +93,18 @@ def panel_data(stored: StoredPanel, *, company: str, reader: StoreReader, source
         answer |= _table_answer(panel, company, reader, table_data)
         shown = figures_of_rows(answer["table"]) if answer["table"] else []
     else:
-        answer |= _series_answer(panel, _FigureReader(company, sources, period_type), reader, company, limit)
+        changes = reader.year_end_changes(company)
+        answer |= _series_answer(panel, _FigureReader(company, sources, period_type), reader, company, limit, changes)
         shown = figures_of(panel)
     if is_bar_over_a_breakdown(panel) and answer["series"][0]["missing"] is None:
         answer |= _breakdown_answer(panel, company, reader, table_data)
     if basis == ANNUAL or basis == SWITCHES and period_type == "FY":
         answer |= {"gap": gap_line(shown, line_item_gaps(reader, company), reader.metrics(company))}
+    if answer["table"] is None:
+        ends = [date.fromisoformat(period["period_end"]) for period in answer["periods"] if period["period_end"]]
+        crossed = [change.short_sentence for change in reader.year_end_changes(company)
+                   if any(change.lies_between(*each) for each in pairwise(ends))]
+        answer |= {"gap": " ".join(filter(None, [answer["gap"], *crossed])) or None}
     return answer
 
 
@@ -107,7 +116,8 @@ def _table_answer(panel: PanelDescription, company: str, reader: StoreReader, ta
         table = table_data(company, name)
     except ValueError as cannot_build:
         return {"unavailable": str(cannot_build)}
-    return {"headline": table_headline(table, latest_period(reader, company, "FY")), "table": table}
+    return {"headline": table_headline(table, latest_period(reader, company, "FY"),
+                                       period_ends(reader, company)), "table": table}
 
 
 def table_name(panel: PanelDescription, reader: StoreReader, company: str) -> str | None:
@@ -177,8 +187,10 @@ class _FigureReader:
         formula = parse(spec.formula)
         inputs = {name: _by_period(self._resolve(figure, spec)) for name, figure in spec.inputs.items()}
         points = {}
-        for period in _periods_of(inputs.values()):
-            value = evaluate(formula, _values_at(period, inputs), _values_at(year_before(period), inputs))
+        periods = _periods_of(inputs.values())
+        ends = {period: _period_end(period, list(inputs.values())) for period in periods}
+        for period in periods:
+            value = evaluate(formula, _values_at(period, inputs), _values_at(a_year_before(period, ends), inputs))
             points[period] = _computed_point(period, value, inputs.values())
         return _DrawnSeries(spec, spec.label, spec.unit, points)
 
@@ -196,11 +208,11 @@ def _by_period(series: FigureSeries) -> Points:
     return {(point.fiscal_year, point.fiscal_quarter): point for point in series.points}
 
 
-def _value_at(period: Period, points: Points) -> float | None:
+def _value_at(period: Period | None, points: Points) -> float | None:
     return points[period].value if period in points else None
 
 
-def _values_at(period: Period, inputs: Mapping[str, Points]) -> dict[str, float | None]:
+def _values_at(period: Period | None, inputs: Mapping[str, Points]) -> dict[str, float | None]:
     return {name: _value_at(period, points) for name, points in inputs.items()}
 
 
@@ -208,7 +220,7 @@ def _periods_of(every: Sequence[Points]) -> list[Period]:
     return sorted({period for points in every for period in points}, key=time_order)
 
 
-def _period_end(period: Period, every: Sequence[Points]) -> object:
+def _period_end(period: Period, every: Sequence[Points]) -> date | None:
     return next((points[period].period_end for points in every
                  if period in points and points[period].period_end is not None), None)
 
@@ -220,14 +232,14 @@ def _computed_point(period: Period, value: float | None, every: Sequence[Points]
 
 
 def _series_answer(panel: PanelDescription, figures: _FigureReader, reader: StoreReader, company: str,
-                   limit: int) -> dict:
+                   limit: int, year_end_changes: Sequence[YearEndChange]) -> dict:
     every = [drawn for spec in panel.series for drawn in figures.drawn(spec)]
     periods = _periods_of([each.points for each in every])
     shown = periods[-min(max(limit, 1), MOST_PERIODS):]
     every = _with_shares([_with_growth(each) for each in every], periods)
     every = [_with_index(each, shown) for each in every]
     return {
-        "periods": [_period_answer(period, [each.points for each in every]) for period in shown],
+        "periods": _period_answers(shown, [each.points for each in every], year_end_changes),
         "more_periods": len(periods) - len(shown),
         "series": [_drawn_answer(each, shown) for each in every],
         "headline": None if is_bar_over_a_breakdown(panel) else _headline(panel, every, figures, reader, company),
@@ -242,7 +254,11 @@ def _headline(panel: PanelDescription, every: Sequence[_DrawnSeries], figures: _
     return headline_of(lead.label, unit_after(lead.spec.transform, lead.unit),
                        {period: point.value for period, point in lead.points.items()},
                        company_latest=latest_period(reader, company, figures.period_of(lead.spec)),
-                       earlier=compared_with(lead.spec))
+                       earlier=compared_with(lead.spec), ends=_ends_of(lead.points))
+
+
+def _ends_of(points: Points) -> Ends:
+    return {period: point.period_end for period, point in points.items()}
 
 
 def _has_value(series: _DrawnSeries) -> bool:
@@ -258,8 +274,9 @@ def _with_growth(series: _DrawnSeries) -> _DrawnSeries:
     if series.spec.transform != YOY_GROWTH:
         return series
     periods = list(series.points)
+    ends = _ends_of(series.points)
     values = [_value_at(period, series.points) for period in periods]
-    a_year_earlier = [_value_at(year_before(period), series.points) for period in periods]
+    a_year_earlier = [_value_at(a_year_before(period, ends), series.points) for period in periods]
     return _with_values(series, periods, yoy_growth(values, a_year_earlier))
 
 
@@ -276,14 +293,26 @@ def _with_index(series: _DrawnSeries, shown: Sequence[Period]) -> _DrawnSeries:
     return _with_values(series, shown, index_100([_value_at(period, series.points) for period in shown]))
 
 
-def _period_answer(period: Period, every: Sequence[Points]) -> dict:
+def _period_answers(shown: Sequence[Period], every: Sequence[Points], changes: Sequence[YearEndChange]) -> list[dict]:
+    ends = [_period_end(period, every) for period in shown]
+    transitions = [None, *(_transition_between(earlier, later, changes) for earlier, later in pairwise(ends))]
+    return [_period_answer(*each) for each in zip(shown, ends, transitions)]
+
+
+def _transition_between(earlier: date | None, later: date | None, changes: Sequence[YearEndChange]) -> str | None:
+    if earlier is None or later is None:
+        return None
+    return next((change.transition for change in changes if change.lies_between(earlier, later)), None)
+
+
+def _period_answer(period: Period, end: date | None, after_transition: str | None) -> dict:
     year, quarter = period
-    end = _period_end(period, every)
     return {
         "fiscal_year": year,
         "fiscal_quarter": quarter,
         "period_end": None if end is None else end.isoformat(),
         "label": period_label(period),
+        "after_transition": after_transition,
     }
 
 

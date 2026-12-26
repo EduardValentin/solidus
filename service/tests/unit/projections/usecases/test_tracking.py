@@ -248,3 +248,15 @@ def test_only_valued_cases_are_returned():
 def test_tracking_without_a_loaded_company_or_a_projection_is_refused(desk, refusal, sentence):
     with pytest.raises(refusal, match=sentence):
         desk.service.read_projection_tracking(company="alfa")
+
+
+def test_no_year_is_compared_once_the_year_end_moved():
+    def ended(*points):
+        return FigureSeries(FigureAddress("ALFA", "line_item", "revenue", "FY"), "Revenue", "USD", tuple(
+            FigurePoint(end.year, None, end, 100.0, "resolved") for end in points))
+
+    answer = judged(ended(date(2026, 12, 31), date(2028, 3, 31)), series("TTM", (2029, 1, 300.0)))
+
+    assert (answer["status"], answer["completed"], answer["in_progress"]) == ("no_data", None, None)
+    assert answer["reason"] == ("the fiscal year end moved after FY2026, so no reported year matches a projected one")
+    assert judged(ended(date(2026, 12, 31), date(2027, 12, 31)))["status"] == "on_track"

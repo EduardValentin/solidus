@@ -39,6 +39,7 @@ describe('PanelFrame', () => {
       fiscal_quarter: null,
       period_end: null,
       label: `FY${year}`,
+      after_transition: null,
     }))
     const data = panelData({ periods })
     const table = panel({ type: 'table' })

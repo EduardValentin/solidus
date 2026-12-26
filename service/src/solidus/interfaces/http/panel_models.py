@@ -126,6 +126,7 @@ class Period(BaseModel):
     fiscal_quarter: int | None
     period_end: str | None
     label: str
+    after_transition: str | None
 
 
 class Point(BaseModel):

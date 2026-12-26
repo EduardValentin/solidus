@@ -39,6 +39,8 @@ TABLE_CONTENTS = (
     "breakdown_figures: each breakdown member's amount, share of the total and growth against the prior year, "
     "by fiscal year",
     "checks: results of the checks against the filed statements",
+    "year_end_changes: each move of the fiscal year end, with the fiscal years on either side, the day the first ended "
+    "and the days the second started and ended; the days in between are the transition period and are in no fiscal year",
     "insider_transactions: insider buys and sells",
     "documents: the documents saved (annual report sections and notes to the financial statements, press releases, "
     "executive-change filings, proxy statement), with the address and the time saved for a web page",
@@ -291,8 +293,8 @@ REQUEST_REFRESH = (
     "Follow the job with the job operation. A company that is not known is refused as not found.")
 OPEN_COMPANY = (
     "Shows a company's status, and queues a refresh when its data is more than seven days old.\n"
-    "Returns the company's list entry, with its attention sentences and revenue, then its gaps and what waits "
-    "for the owner.")
+    "Returns the company's list entry, with its attention sentences and revenue, then its gaps, what waits for "
+    "the owner, and a sentence for each move of its fiscal year end.")
 SET_FAVOURITE = (
     "Marks or unmarks a company as a favourite.\nReturns the ticker and whether it is now a favourite.")
 ADD_PEER = (

@@ -30,8 +30,10 @@ class TextFigureSource:
     def _every_series(self, company: str) -> dict[FigureAddress, FigureSeries]:
         addressed_figures = sorted(self._addressed_figures(company), key=_latest_last)
         latest_unit_by_address = {address: figure.unit for address, _, figure in addressed_figures}
+        ends = {WrittenPeriod(row.period_type, row.fiscal_year, row.fiscal_quarter): row.period_end
+                for row in self._reader.line_item_values(company)}
         points = (
-            (address, FigurePoint(period.fiscal_year, period.fiscal_quarter, None, figure.value, RESOLVED))
+            (address, FigurePoint(period.fiscal_year, period.fiscal_quarter, ends.get(period), figure.value, RESOLVED))
             for address, period, figure in addressed_figures
             if figure.unit == latest_unit_by_address[address]
         )

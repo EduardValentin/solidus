@@ -5,11 +5,11 @@ from dataclasses import dataclass, replace
 from solidus.explanations.usecases.catalogue import entry
 from solidus.figure_addresses.ports.facade import FigureSource
 from solidus.figure_addresses.usecases.facade import resolve
-from solidus.figures.facade import GROWTH_FIGURES, names, parse
+from solidus.figures.facade import a_year_before, four_quarters_a_year_before, GROWTH_FIGURES, names, parse
 from solidus.kernel.facade import FigureAddress, FigurePoint, FigureSeries, MetricValue, REGISTRY
 from solidus.reports.tables.facade import figure_text
 
-QUARTERS_IN_YEAR = 4
+_NO_POINT = FigurePoint(0, None, None, None, "unmapped")
 _GROWTH_FIGURE_OF = {f"{figure}_growth_pct": figure for figure in GROWTH_FIGURES}
 
 
@@ -70,11 +70,13 @@ def _input(sources: Sequence[FigureSource], address: FigureAddress, row: MetricV
 def _year_before(sources: Sequence[FigureSource], address: FigureAddress, row: MetricValue, figure: str) -> _Input:
     series = _input_series(sources, address, figure)
     label = f"{series.label}, a year before"
-    point = _point_at(series, row.fiscal_year - 1, row.fiscal_quarter)
+    period = (row.fiscal_year, row.fiscal_quarter)
+    ends = {(point.fiscal_year, point.fiscal_quarter): point.period_end for point in series.points}
+    before = a_year_before(period, ends)
+    point = _NO_POINT if before is None else _point_at(series, *before)
     if point.value is None and address.period_type == "TTM":
         quarters = _input_series(sources, replace(address, period_type="Q"), figure)
-        return _Input(series, label, _sum_of_four_quarters(quarters, row.fiscal_year - 1, row.fiscal_quarter),
-                      "computed")
+        return _Input(series, label, _sum_of_four_quarters(quarters, period), "computed")
     return _Input(series, label, point.value, point.status)
 
 
@@ -88,11 +90,13 @@ def _point_at(series: FigureSeries, fiscal_year: int, fiscal_quarter: int | None
     return next(found, FigurePoint(fiscal_year, fiscal_quarter, None, None, "unmapped"))
 
 
-def _sum_of_four_quarters(series: FigureSeries, fiscal_year: int, last_quarter: int) -> float | None:
-    quarters = [(fiscal_year, number) if number > 0 else (fiscal_year - 1, number + QUARTERS_IN_YEAR)
-                for number in range(last_quarter, last_quarter - QUARTERS_IN_YEAR, -1)]
+def _sum_of_four_quarters(series: FigureSeries, period: tuple[int, int | None]) -> float | None:
+    ends = {(point.fiscal_year, point.fiscal_quarter): point.period_end for point in series.points if point.period_end}
+    quarters = four_quarters_a_year_before(period, ends)
+    if quarters is None:
+        return None
     values = [_point_at(series, *quarter).value for quarter in quarters]
-    return None if any(value is None for value in values) else sum(values)
+    return None if None in values else sum(values)
 
 
 def _input_answer(found: _Input) -> dict:

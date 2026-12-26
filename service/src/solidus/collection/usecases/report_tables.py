@@ -52,7 +52,7 @@ def _company(store: StoreReader, collected: CollectedCompany, *, labelled: bool)
     ticker = collected.company.ticker
     return CompanyData(
         ticker, collected.company.name, store.line_item_values(ticker), store.metrics(ticker),
-        store.labels(ticker) if labelled else {},
+        store.labels(ticker) if labelled else {}, store.year_end_changes(ticker),
     )
 
 

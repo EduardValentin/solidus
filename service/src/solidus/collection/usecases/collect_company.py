@@ -91,7 +91,8 @@ def _reasons_to_refuse(candidates: Sequence[Breakdown], derived: DerivedCompany)
 
 
 def _failed(sources: Sources, reason: str) -> Receipt:
-    periods = {"annual": [], "quarterly": [], "latest_quarters": [], "latest_period_end": None}
+    periods = {"annual": [], "quarterly": [], "latest_quarters": [], "latest_period_end": None,
+               "year_end_changes": []}
     return Receipt("failed", None, periods, [], [], sources.used, reason)
 
 
@@ -139,6 +140,7 @@ def _receipt(collection: DerivedCompany, sources: Sources, chosen_breakdowns: Se
             "quarterly": quarterly,
             "latest_quarters": quarterly[-QUARTERS_SHOWN:],
             "latest_period_end": max(v.period_end for v in collection.values).isoformat(),
+            "year_end_changes": [change.sentence for change in collection.annual.year_end_changes()],
         },
         line_items=line_items,
         checks=[

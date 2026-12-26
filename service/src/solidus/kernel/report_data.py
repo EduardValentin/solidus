@@ -8,6 +8,7 @@ from solidus.kernel.records import (
     LineItemValue,
     MetricValue,
 )
+from solidus.kernel.year_end_changes import YearEndChange
 
 
 @dataclass(frozen=True)
@@ -17,6 +18,7 @@ class CompanyData:
     values: Sequence[LineItemValue]
     metrics: Sequence[MetricValue]
     labels: Mapping[str, str] = field(default_factory=dict)
+    year_end_changes: Sequence[YearEndChange] = ()
 
 
 @dataclass(frozen=True)

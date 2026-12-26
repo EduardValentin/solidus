@@ -2,13 +2,8 @@ from datetime import date, timedelta
 
 import pytest
 
-from solidus.figures.annual import (
-    AnnualFacts,
-    filings_to_read,
-    fiscal_year_of,
-    fiscal_year_reference,
-    FiscalYearReference,
-)
+from solidus.figures.annual import AnnualFacts, filings_to_read
+from solidus.figures.fiscal_years import fiscal_year_of, fiscal_year_reference, FiscalYearReference
 from solidus.kernel.records import Fact, Filing, Period
 
 INSTANT_CONCEPTS = {"us-gaap:Assets"}

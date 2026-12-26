@@ -44,7 +44,7 @@ const data = ({ id, type, title }: Panel): Schemas['PanelDataAnswer'] => ({
   title,
   period_type: 'FY',
   follows_period_switch: true,
-  periods: YEARS.map((year) => ({ fiscal_year: year, fiscal_quarter: null, period_end: null, label: `FY${year}` })),
+  periods: YEARS.map((year) => ({ fiscal_year: year, fiscal_quarter: null, period_end: null, label: `FY${year}`, after_transition: null })),
   more_periods: 0,
   series: [
     {
@@ -125,7 +125,7 @@ async function openNike(page: Page, baseURL: string, width: number) {
       jobs: [],
       warning: null,
       gaps: { line_items: [], breakdowns: [] },
-      waiting: [],
+      waiting: [], year_end_changes: [],
     }),
     'GET /api/companies': () => [],
     'GET /api/companies/NKE/quarter-update': () => NO_UPDATE,

@@ -85,7 +85,7 @@ describe('DataTable', () => {
     ['Q for quarterly values when the panel ignores the page', false, 4, 'Q'],
   ])('asks for %s', async (_, follows_period_switch, fiscal_quarter, asked) => {
     const fetched = serve(() => explanation())
-    const periods = [{ fiscal_year: 2026, fiscal_quarter, period_end: null, label: 'Latest' }]
+    const periods = [{ fiscal_year: 2026, fiscal_quarter, period_end: null, label: 'Latest', after_transition: null }]
     const data = panelData({ period_type: 'Q', follows_period_switch, periods })
     renderWithClient(<DataTable title="Revenue" data={{ ...data, series: [{ ...revenue, points: revenue.points.slice(2) }] }} />)
 

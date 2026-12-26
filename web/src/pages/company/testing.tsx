@@ -8,7 +8,7 @@ import { panel, panelData } from '../../panels/testing.ts'
 import { company, renderWithClient, serve } from '../../testing.tsx'
 import { CompanyPage } from './CompanyPage.tsx'
 
-export const calm: CompanyStatus = { ...company(), gaps: { line_items: [], breakdowns: [] }, waiting: [] }
+export const calm: CompanyStatus = { ...company(), gaps: { line_items: [], breakdowns: [] }, waiting: [], year_end_changes: [] }
 
 export const job = (changes: Partial<Job> = {}): Job => ({
   id: 7,

@@ -385,7 +385,7 @@ export interface paths {
         /**
          * Shows a company's status, and queues a refresh when its data is more than seven days old.
          * @description Shows a company's status, and queues a refresh when its data is more than seven days old.
-         *     Returns the company's list entry, with its attention sentences and revenue, then its gaps and what waits for the owner.
+         *     Returns the company's list entry, with its attention sentences and revenue, then its gaps, what waits for the owner, and a sentence for each move of its fiscal year end.
          */
         get: operations["open_company_api_companies__ticker__get"];
         put?: never;
@@ -1653,6 +1653,8 @@ export interface components {
             gaps: components["schemas"]["Gaps"] | null;
             /** Waiting */
             waiting: string[];
+            /** Year End Changes */
+            year_end_changes: string[];
         };
         /** CompanyUsageTotal */
         CompanyUsageTotal: {
@@ -2569,6 +2571,8 @@ export interface components {
             period_end: string | null;
             /** Label */
             label: string;
+            /** After Transition */
+            after_transition: string | null;
         };
         /** Point */
         Point: {
@@ -4014,7 +4018,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The table to read; one of companies: every company the service knows, with its SIC code, whether it is a favourite, and when it was collected, first loaded and last refreshed; peer_links: which companies are linked as peers of which; income_statement, balance_sheet, cash_flow: annual line items of that statement; quarters: quarterly and trailing-twelve-month line items; metrics: ratios and growth figures computed from the line items; inputs_not_reported names the inputs counted as zero because the company does not report that line (only long_term_debt, current_debt and short_term_investments ever are); segments: revenue and other figures broken down by segment, geography or product; filed_statement: statements as the company presented them; mappings: saved sources for line items; declarations: line items declared not reported with declare_not_reported, with the fiscal years each covers; no_breakdown_declarations: breakdown names declared with declare_no_breakdown as not reported; breakdowns: saved breakdowns of revenue by segment, region, product or channel, with their members and the fiscal years each covers; breakdown_figures: each breakdown member's amount, share of the total and growth against the prior year, by fiscal year; checks: results of the checks against the filed statements; insider_transactions: insider buys and sells; documents: the documents saved (annual report sections and notes to the financial statements, press releases, executive-change filings, proxy statement), with the address and the time saved for a web page; text_figures: figures recorded from documents, each with a fingerprint of its passage; a figure from a web document has no passage, only the page's address and the time it was saved; price: the latest closing price; filings: the filings collected; facts: the raw tagged figures with the filing each came from; splits: share splits. */
+                /** @description The table to read; one of companies: every company the service knows, with its SIC code, whether it is a favourite, and when it was collected, first loaded and last refreshed; peer_links: which companies are linked as peers of which; income_statement, balance_sheet, cash_flow: annual line items of that statement; quarters: quarterly and trailing-twelve-month line items; metrics: ratios and growth figures computed from the line items; inputs_not_reported names the inputs counted as zero because the company does not report that line (only long_term_debt, current_debt and short_term_investments ever are); segments: revenue and other figures broken down by segment, geography or product; filed_statement: statements as the company presented them; mappings: saved sources for line items; declarations: line items declared not reported with declare_not_reported, with the fiscal years each covers; no_breakdown_declarations: breakdown names declared with declare_no_breakdown as not reported; breakdowns: saved breakdowns of revenue by segment, region, product or channel, with their members and the fiscal years each covers; breakdown_figures: each breakdown member's amount, share of the total and growth against the prior year, by fiscal year; checks: results of the checks against the filed statements; year_end_changes: each move of the fiscal year end, with the fiscal years on either side, the day the first ended and the days the second started and ended; the days in between are the transition period and are in no fiscal year; insider_transactions: insider buys and sells; documents: the documents saved (annual report sections and notes to the financial statements, press releases, executive-change filings, proxy statement), with the address and the time saved for a web page; text_figures: figures recorded from documents, each with a fingerprint of its passage; a figure from a web document has no passage, only the page's address and the time it was saved; price: the latest closing price; filings: the filings collected; facts: the raw tagged figures with the filing each came from; splits: share splits. */
                 table: string;
             };
             cookie?: never;

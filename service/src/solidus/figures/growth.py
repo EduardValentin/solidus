@@ -1,13 +1,15 @@
 from collections.abc import Mapping, Sequence
+from datetime import date
 
+from solidus.figures.fiscal_years import a_year_before, four_quarters_a_year_before, years_between
 from solidus.kernel.facade import LineItemValue, MetricValue
 
 GROWTH_FIGURES = ("revenue", "operating_income", "net_income", "eps", "fcf")
 COMPOUND_YEARS = (3, 5)
-QUARTERS_IN_YEAR = 4
 
 Period = tuple[str, int, int | None]
 Series = Mapping[Period, float]
+Ends = Mapping[tuple[int, int | None], date]
 
 
 def _positive(value: float | None) -> bool:
@@ -32,30 +34,37 @@ def _series(figure: str, values: Sequence[LineItemValue], metrics: Sequence[Metr
     return {(v.period_type, v.fiscal_year, v.fiscal_quarter): v.value for v in values if v.line_item == figure}
 
 
-def _quarter_back(fiscal_year: int, fiscal_quarter: int, steps: int) -> tuple[int, int]:
-    index = fiscal_year * QUARTERS_IN_YEAR + fiscal_quarter - 1 - steps
-    return index // QUARTERS_IN_YEAR, index % QUARTERS_IN_YEAR + 1
+def _ends_by_type(values: Sequence[LineItemValue]) -> dict[str, dict[tuple[int, int | None], date]]:
+    ends: dict[str, dict[tuple[int, int | None], date]] = {}
+    for value in values:
+        ends.setdefault(value.period_type, {})[value.fiscal_year, value.fiscal_quarter] = value.period_end
+    return ends
 
 
-def _trailing_year_before(series: Series, fiscal_year: int, fiscal_quarter: int) -> float | None:
-    stored = series.get(("TTM", fiscal_year - 1, fiscal_quarter))
-    if stored is not None:
-        return stored
-    quarters = [series.get(("Q", *_quarter_back(fiscal_year, fiscal_quarter, steps)))
-                for steps in range(QUARTERS_IN_YEAR, 2 * QUARTERS_IN_YEAR)]
+def _trailing_year_before(series: Series, quarter: tuple[int, int | None], quarter_ends: Ends) -> float | None:
+    window = four_quarters_a_year_before(quarter, quarter_ends)
+    if window is None:
+        return None
+    quarters = [series.get(("Q", *quarter)) for quarter in window]
     return None if any(q is None for q in quarters) else sum(quarters)
 
 
-def _prior_year_growth(series: Series, period: Period) -> float | None:
-    period_type, fiscal_year, fiscal_quarter = period
-    later = series.get(period)
-    if period_type == "FY":
-        earlier = series.get(("FY", fiscal_year - 1, None))
-    elif period_type == "Q":
-        earlier = series.get(("Q", fiscal_year - 1, fiscal_quarter))
-    else:
-        earlier = _trailing_year_before(series, fiscal_year, fiscal_quarter)
-    return _growth_pct(later, earlier)
+def _prior_year_growth(series: Series, period: Period, ends: Mapping[str, Ends]) -> float | None:
+    period_type, *dated = period
+    of_type = ends.get(period_type, {})
+    before = a_year_before(tuple(dated), of_type)
+    earlier = None if before is None else series.get((period_type, *before))
+    if earlier is None and period_type == "TTM" and tuple(dated) in of_type:
+        earlier = _trailing_year_before(series, tuple(dated), ends.get("Q", {}))
+    return _growth_pct(series.get(period), earlier)
+
+
+def _compound_growth(series: Series, first_year: int, latest_year: int, years: int, ends: Ends) -> float | None:
+    """Nothing when the year end moved in between, because the two years are not `years` times twelve months apart."""
+    first, latest = ends.get((first_year, None)), ends.get((latest_year, None))
+    if first is None or latest is None or years_between(first, latest) != years:
+        return None
+    return _compound_pct(series.get(("FY", latest_year, None)), series.get(("FY", first_year, None)), years)
 
 
 def growth_metrics(values: Sequence[LineItemValue], metrics: Sequence[MetricValue]) -> list[MetricValue]:
@@ -64,6 +73,9 @@ def growth_metrics(values: Sequence[LineItemValue], metrics: Sequence[MetricValu
                      key=lambda p: (p[0], p[1], p[2] or 0))
     fiscal_years = [year for period_type, year, _ in periods if period_type == "FY"]
     first_year, latest_year = (min(fiscal_years), max(fiscal_years)) if fiscal_years else (0, 0)
+
+    ends = _ends_by_type(values)
+    annual_ends = ends.get("FY", {})
 
     rows = []
     for figure in GROWTH_FIGURES:
@@ -74,13 +86,13 @@ def growth_metrics(values: Sequence[LineItemValue], metrics: Sequence[MetricValu
             def row(name: str, value: float | None) -> None:
                 rows.append(MetricValue(f"{figure}_{name}", period_type, fiscal_year, fiscal_quarter, value, (figure,)))
 
-            row("growth_pct", _prior_year_growth(series, period))
+            row("growth_pct", _prior_year_growth(series, period, ends))
             if period_type != "FY":
                 continue
-            later = series.get(period)
             for years in COMPOUND_YEARS:
-                row(f"growth_{years}y_pct", _compound_pct(later, series.get(("FY", fiscal_year - years, None)), years))
+                row(f"growth_{years}y_pct",
+                    _compound_growth(series, fiscal_year - years, fiscal_year, years, annual_ends))
             if fiscal_year == latest_year:
                 row("growth_window_pct",
-                    _compound_pct(later, series.get(("FY", first_year, None)), latest_year - first_year))
+                    _compound_growth(series, first_year, latest_year, latest_year - first_year, annual_ends))
     return rows

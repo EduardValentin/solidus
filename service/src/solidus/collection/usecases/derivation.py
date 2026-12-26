@@ -27,7 +27,6 @@ from solidus.figures.facade import (
     segment_figures,
     split_adjusted,
     trailing_twelve_months,
-    UnknownFiscalYear,
     with_absences,
     with_unsourced_balance_sheet_lines,
 )
@@ -307,13 +306,6 @@ def _annual_statements(annual: AnnualFacts, parsed: dict[str, _ParsedFiling]) ->
     return {year: parsed[accession].statements for year, accession in accessions.items() if accession in parsed}
 
 
-def _prior_period_end(annual: AnnualFacts, fiscal_year: int) -> date | None:
-    try:
-        return annual.period_end(fiscal_year - 1)
-    except UnknownFiscalYear:
-        return None
-
-
 def _segment_reports(
     annual: AnnualFacts, parsed: dict[str, _ParsedFiling], values: Sequence[LineItemValue], line_item: str,
 ) -> list[AnnualReportSegments]:
@@ -329,7 +321,7 @@ def _segment_reports(
         reports.append(AnnualReportSegments(
             fiscal_year=year,
             period_end=annual.period_end(year),
-            prior_period_end=_prior_period_end(annual, year),
+            prior_period_end=None if (before := annual.year_before(year)) is None else annual.period_end(before),
             total=None if line is None else line.value,
             concepts=frozenset(concepts(line.expression)) if line is not None and line.expression else frozenset(),
             figures=parsed[accession].segments,
@@ -361,7 +353,7 @@ def _derive(fetched: _FetchedCompany, saved: Corrections, extra: Corrections) ->
     quarters = quarterly_values(
         facts=facts, expressions_by_item=expressions_by_item, reference=annual.reference,
         quarters=max(QUARTERS_PER_YEAR * fetched.years, MINIMUM_QUARTERS_STORED))
-    trailing = trailing_twelve_months(quarters, values)
+    trailing = trailing_twelve_months(quarters, values, facts)
     absences = quarterly_absences(
         values, quarters, facts=facts, mappings=stored_mappings,
         quarterly_reports=[filing.statements for filing in parsed.values() if filing.fiscal_year > latest_year])
@@ -397,4 +389,5 @@ def _write(store: Store, collection: DerivedCompany, collected_at: datetime) -> 
         store.replace_values(ticker, collection.values)
         store.replace_metrics(ticker, collection.metrics)
         store.replace_checks(ticker, collection.checks)
+        store.replace_year_end_changes(ticker, collection.annual.year_end_changes())
         store.replace_breakdown_figures(ticker, collection.breakdown_figures)

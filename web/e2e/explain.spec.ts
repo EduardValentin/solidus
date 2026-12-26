@@ -23,7 +23,7 @@ const COMPANY = {
   attention: [],
   revenue: null,
   gaps: { line_items: [], breakdowns: [] },
-  waiting: [],
+  waiting: [], year_end_changes: [],
 }
 
 const panel = (id: number, type: string, title: string, level: Panel['level']): Panel => ({
@@ -61,6 +61,7 @@ const data = ({ id, type, title }: Panel): Data => ({
     fiscal_quarter: null,
     period_end: `${year}-05-31`,
     label: `FY${year}`,
+    after_transition: null,
   })),
   more_periods: 0,
   series: [
