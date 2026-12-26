@@ -44,7 +44,7 @@ export function ListRow({ density, leading, title, detail, to, onChoose, trailin
       )}
     >
       {leading && <div className="relative z-10">{leading}</div>}
-      <div className="min-w-0 flex-1">
+      <div className="min-w-[min(8rem,100%)] flex-1">
         {to ? (
           <Link to={to} className="after:absolute after:inset-0">
             {identity}
