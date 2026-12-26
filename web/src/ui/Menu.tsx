@@ -15,7 +15,7 @@ export type MenuItem = {
   divider?: boolean
 } & ({ to: To } | { onSelect: () => void; disabled?: boolean; destructive?: boolean })
 
-type Props = { title: string; trigger: ReactElement; items: MenuItem[] }
+type Props = { title: string; trigger: ReactElement; items: MenuItem[]; header?: (close: () => void) => ReactNode; footer?: ReactNode }
 
 function move(event: KeyboardEvent<HTMLUListElement>) {
   const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('a, button:enabled')]
@@ -32,11 +32,13 @@ function move(event: KeyboardEvent<HTMLUListElement>) {
   }
 }
 
-export function Menu({ title, trigger, items }: Props) {
+export function Menu({ title, trigger, items, header, footer }: Props) {
   const sheet = useMediaQuery('(max-width: 760px)')
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
   const rows = (
+    <>
+    {header?.(close)}
     // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions -- row navigation bubbles from buttons and links
     <ul onKeyDown={move}>
       {items.map(({ label, icon: Icon, selected, end, divider, ...item }) => {
@@ -77,6 +79,8 @@ export function Menu({ title, trigger, items }: Props) {
         )
       })}
     </ul>
+    {footer}
+    </>
   )
   if (sheet)
     return (
