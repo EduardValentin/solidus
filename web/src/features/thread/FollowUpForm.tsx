@@ -45,7 +45,7 @@ export function FollowUpForm({ ticker, questionId, questionTextId, draft, onDraf
       />
       {send.isError && <Notice tone="concern">{send.error.message}</Notice>}
       <div className="flex flex-wrap items-center justify-end gap-3">
-        {busy && <BusyNote id={busyId} />}
+        {busy && <BusyNote unseen id={busyId} />}
         <Button type="submit" disabled={busy || send.isPending} aria-describedby={busy ? busyId : undefined}>
           Send follow-up
         </Button>

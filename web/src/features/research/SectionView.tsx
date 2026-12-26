@@ -12,7 +12,7 @@ export function SectionView({ ticker, section }: { ticker: string; section: Sect
   const { title, state, text, rests_on, needs_renewal } = section
 
   return (
-    <div id={sectionAnchor(sectionKey(section))} tabIndex={-1} className="grid min-w-0 gap-4">
+    <div id={sectionAnchor(sectionKey(section))} tabIndex={-1} className="grid min-w-0 gap-4 focus:outline-none">
       <div className="grid gap-2">
         <SectionHeading size="subject" title={title} />
         <div className="flex flex-wrap items-center gap-3 text-control text-secondary">

@@ -41,6 +41,7 @@ import { Comparison } from '../ui/Comparison.tsx'
 import { ConfirmDialog } from '../ui/ConfirmDialog.tsx'
 import { ContentsList } from '../ui/ContentsList.tsx'
 import { PinnedControls } from '../ui/PinnedControls.tsx'
+import { TitleWithState } from '../ui/TitleWithState.tsx'
 import { Cite, Prose } from '../ui/Prose.tsx'
 import { SortableList, SortableRow } from '../ui/SortableRow.tsx'
 
@@ -637,6 +638,9 @@ function States() {
           <State kind="stale">Last refreshed 12 June</State>
         </Disclosure>
         <Disclosure title="Not written" />
+        <Disclosure title={<TitleWithState restated title="Cash flow" state={<Status status="watch" />} />}>
+          <Status status="watch" />
+        </Disclosure>
       </Panel>
     </div>
   )

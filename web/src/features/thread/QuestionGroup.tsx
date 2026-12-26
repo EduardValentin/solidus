@@ -2,6 +2,7 @@ import type { QuestionGroup as Group } from '../../api/thread.ts'
 import { Disclosure } from '../../ui/Disclosure.tsx'
 import { day } from '../../ui/format.ts'
 import { Status } from '../../ui/Status.tsx'
+import { TitleWithState } from '../../ui/TitleWithState.tsx'
 import { Exchange } from './Exchange.tsx'
 import { FollowUpForm } from './FollowUpForm.tsx'
 
@@ -31,17 +32,21 @@ export function QuestionGroup({ ticker, group, open, onOpenChange, draft, onDraf
       }}
       className="scroll-mt-16"
       title={
-        <span className="block min-w-0">
-          <span className="block text-caption font-normal text-secondary">
-            {day(group.last_activity)}
-            {group.follow_ups > 0 && ` · ${followUps(group.follow_ups)}`}
-          </span>
-          <b id={`${id}-text`} className="font-semibold">
-            {group.question}
-          </b>
-        </span>
+        <TitleWithState
+          state={<Status status={group.state} />}
+          title={
+            <span className="block">
+              <span className="block text-caption font-normal text-secondary">
+                {day(group.last_activity)}
+                {group.follow_ups > 0 && ` · ${followUps(group.follow_ups)}`}
+              </span>
+              <b id={`${id}-text`} className="font-semibold">
+                {group.question}
+              </b>
+            </span>
+          }
+        />
       }
-      meta={<Status status={group.state} />}
     >
       {group.messages.map((message, position) => (
         <Exchange key={message.id} ticker={ticker} message={message} position={position} busy={busy} onSent={onSent} />

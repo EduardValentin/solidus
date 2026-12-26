@@ -23,6 +23,7 @@ export function TrackingStatus({ projection, tracking, case: shown }: Props) {
   return (
     <Panel title="Tracking" inset="flush">
       <DataTable
+        fit
         caption="Tracked assumptions"
         unit="Assumption"
         columns={COLUMNS.map((column) => ({ key: column, label: column }))}

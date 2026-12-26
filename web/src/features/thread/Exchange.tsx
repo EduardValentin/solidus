@@ -49,7 +49,7 @@ export function Exchange({ ticker, message, position, busy, onSent }: Props) {
         </ButtonLink>
         {SENT_AGAIN.includes(state) && (
           <>
-            {busy && <BusyNote id={busyId} />}
+            {busy && <BusyNote unseen id={busyId} />}
             <Button
               aria-describedby={busy ? busyId : undefined}
               disabled={busy || retry.isPending}

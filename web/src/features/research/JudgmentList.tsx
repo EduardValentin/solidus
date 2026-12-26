@@ -2,6 +2,7 @@ import type { JudgmentItem, ResearchItem } from '../../api/research.ts'
 import type { Run } from '../../api/runs.ts'
 import { Disclosure } from '../../ui/Disclosure.tsx'
 import { RecordList } from '../../ui/ListRow.tsx'
+import { TitleWithState } from '../../ui/TitleWithState.tsx'
 import { judgmentAnchor, targetOf } from './anchors.ts'
 import { JudgeAction } from './JudgeAction.tsx'
 import { JudgmentDetail } from './JudgmentDetail.tsx'
@@ -34,7 +35,7 @@ function Entry({ ticker, judgment, onStarted }: { ticker: string; judgment: Judg
     return (
       <div id={anchor} tabIndex={-1} className="flex min-h-13 items-center gap-3 py-2">
         <div className="min-w-0 flex-1 text-control font-medium">
-          <Named judgment={judgment} />
+          <TitleWithState title={title} state={<JudgmentState judgment={judgment} />} />
         </div>
         <JudgeAction
           ticker={ticker}
@@ -49,18 +50,11 @@ function Entry({ ticker, judgment, onStarted }: { ticker: string; judgment: Judg
   }
 
   return (
-    <Disclosure id={anchor} title={<Named judgment={judgment} />}>
+    <Disclosure
+      id={anchor}
+      title={<TitleWithState restated title={title} state={<JudgmentState judgment={judgment} />} />}
+    >
       <JudgmentDetail ticker={ticker} judgment={judgment} onStarted={onStarted} />
     </Disclosure>
-  )
-}
-
-/** The judgment's title with its state: under it on a phone, at the other end where there is room. */
-function Named({ judgment }: { judgment: JudgmentItem }) {
-  return (
-    <span className="grid min-w-0 justify-items-start gap-1 medium:flex medium:items-center medium:justify-between medium:gap-3">
-      <span>{judgment.title}</span>
-      <JudgmentState judgment={judgment} />
-    </span>
   )
 }
