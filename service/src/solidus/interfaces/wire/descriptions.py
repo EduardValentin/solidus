@@ -11,7 +11,6 @@ from solidus.kernel.facade import (
     BREAKDOWN_NAMES,
     LENSES,
     NODE_UNITS,
-    PROJECTION_CASE_TABLE,
     QUARTER_TABLE,
     REQUIRED_NODES,
     TABLE_NAMES,
@@ -49,10 +48,6 @@ TABLE_CONTENTS = (
     "filings: the filings collected",
     "facts: the raw tagged figures with the filing each came from",
     "splits: share splits",
-    "projections: one row per stored projection case (the case is in the column scenario) with its stage, the ten "
-    "assumptions, the base fiscal year, the closing price and its date, the year-five share price and the yearly return",
-    "projection_years: each stored case (the case is in the column scenario) with its base year (year_offset 0) and "
-    "its five projected years, with revenue, net income, free cash flow, share count, earnings per share and dividend per share",
 )
 
 COLLECT_COMPANY = (
@@ -269,14 +264,12 @@ REPORT_TABLE_NAMES = (
 )
 REPORT_TABLE = (
     f"The table to build: {REPORT_TABLE_NAMES}. {QUARTER_TABLE} also takes a quarter after a space, "
-    f"such as {QUARTER_TABLE} FY2026Q2, where the fiscal year is the company's own name for the year. "
-    f"{PROJECTION_CASE_TABLE} also takes a case, such as {PROJECTION_CASE_TABLE} base."
+    f"such as {QUARTER_TABLE} FY2026Q2, where the fiscal year is the company's own name for the year."
 )
 REPORT_TABLE_PATH = f"The table to build: {REPORT_TABLE_NAMES}."
 REPORT_TABLE_ARGUMENT = (
     f"The quarter for {QUARTER_TABLE}, such as FY2026Q2, where the fiscal year is the company's own "
-    f"name for the year, or the case for {PROJECTION_CASE_TABLE}, one of "
-    f"{', '.join(PROJECTION_CASES)}. No other table takes one."
+    "name for the year. No other table takes one."
 )
 WEB_ADDRESS = "The page's full web address, starting with https:// or http://."
 WEB_DOCUMENT_NAME = (

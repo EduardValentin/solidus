@@ -83,7 +83,7 @@ from solidus.kernel.records import (
 )
 from solidus.kernel.run_caller import calling_run, RunCaller
 from solidus.kernel.stored_projections import StoredProjection
-from solidus.kernel.table_names import PROJECTION_CASE_TABLE, QUARTER_TABLE, TABLE_NAMES
+from solidus.kernel.table_names import QUARTER_TABLE, TABLE_NAMES
 from solidus.kernel.tickers import InvalidTicker, ticker_symbol
 from solidus.kernel.verdicts import projection_refusals, VerdictInputs
 from solidus.kernel.written_periods import period_name, written_period, WrittenPeriod
@@ -160,7 +160,6 @@ __all__ = [
     "PriceQuote",
     "PROJECTED_YEARS",
     "ProjectedYear",
-    "PROJECTION_CASE_TABLE",
     "PROJECTION_CASES",
     "projection_refusals",
     "PROJECTION_STAGES",
