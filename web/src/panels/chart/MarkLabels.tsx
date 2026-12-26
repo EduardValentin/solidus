@@ -57,7 +57,7 @@ export function MarkLabels({ periods, drawn, stacked }: { periods: string[]; dra
           x: (own.left + own.right) / 2,
           centres: stacked ? insideSegment(own) : besideBar(own, value < 0, latest),
           clearOf: stacked ? drawnLines : [...drawnLines, ...allBars.filter((box) => box !== own)],
-          color: `var(--color-${stacked || latest ? 'focus' : 'label'})`,
+          color: `var(--color-${stacked || latest ? 'ink' : 'secondary'})`,
         },
       ]
     }),
@@ -79,7 +79,7 @@ export function MarkLabels({ periods, drawn, stacked }: { periods: string[]; dra
 
 function MarkLabel({ label, backed }: { label: Label & { box: Box }; backed: boolean }) {
   const { box, text, color, latest } = label
-  const halo = 'stroke-panel [paint-order:stroke] [stroke-width:var(--space-4)]'
+  const halo = 'stroke-surface'
   return (
     <g>
       {backed && (
@@ -89,7 +89,7 @@ function MarkLabel({ label, backed }: { label: Label & { box: Box }; backed: boo
           width={box.right - box.left}
           height={box.bottom - box.top}
           rx={4}
-          className="fill-backing"
+          className="fill-surface"
         />
       )}
       <text
@@ -98,8 +98,10 @@ function MarkLabel({ label, backed }: { label: Label & { box: Box }; backed: boo
         y={(box.top + box.bottom) / 2}
         dy="0.35em"
         textAnchor="middle"
+        paintOrder="stroke"
+        strokeWidth={4}
         fill={color}
-        className={`text-size-axis ${latest ? 'font-title' : 'font-label'} ${backed ? '' : halo}`}
+        className={`text-caption ${latest ? 'font-semibold' : 'font-medium'} ${backed ? '' : halo}`}
       >
         {text}
       </text>
@@ -107,7 +109,12 @@ function MarkLabel({ label, backed }: { label: Label & { box: Box }; backed: boo
   )
 }
 
-const pointBox = (x: number, y: number): Box => ({ left: x - POINT, right: x + POINT, top: y - POINT, bottom: y + POINT })
+const pointBox = (x: number, y: number): Box => ({
+  left: x - POINT,
+  right: x + POINT,
+  top: y - POINT,
+  bottom: y + POINT,
+})
 
 const isTall = (box: Box) => box.bottom - box.top >= LEAST_BACKED_BAR
 

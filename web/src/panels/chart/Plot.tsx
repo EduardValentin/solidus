@@ -1,7 +1,8 @@
-import { useId, type ReactNode } from 'react'
+import { useId } from 'react'
 import {
   Bar,
   CartesianGrid,
+  ComposedChart,
   Line,
   ReferenceLine,
   ResponsiveContainer,
@@ -32,7 +33,7 @@ const QUARTER_TICK_OVERHANG = 22
 const FIRST_SIZE = { width: 560, height: 270 }
 
 /** What a chart of any type passes to Recharts. */
-export function chartProps({ stacked, ...shown }: Props) {
+function chartProps({ stacked, ...shown }: Props) {
   const { periods, drawn } = withBreaks(shown.periods, shown.drawn)
   return {
     accessibilityLayer: false,
@@ -48,16 +49,18 @@ function tickOverhang(periods: Period[], drawn: Drawn[]) {
   return crowded && drawn.every((each) => each.side === 'left') ? QUARTER_TICK_OVERHANG : 0
 }
 
-export function PlotArea({ children }: { children: ReactNode }) {
+export function PlotArea(plot: Props) {
   return (
     <ResponsiveContainer width="100%" height="100%" initialDimension={FIRST_SIZE}>
-      {children}
+      <ComposedChart {...chartProps(plot)} stackOffset="sign">
+        <PlotContents {...plot} />
+      </ComposedChart>
     </ResponsiveContainer>
   )
 }
 
 /** The guides, axes, marks and labels of a chart; a Recharts chart is its parent. */
-export function PlotContents({ stacked = false, ...shown }: Props) {
+function PlotContents({ stacked = false, ...shown }: Props) {
   const id = useId()
   const { periods, drawn, breaks } = withBreaks(shown.periods, shown.drawn)
   const right = drawn.filter((each) => each.side === 'right')
@@ -67,7 +70,7 @@ export function PlotContents({ stacked = false, ...shown }: Props) {
   return (
     <>
       <Hatches id={id} drawn={drawn} />
-      <CartesianGrid yAxisId="left" vertical={false} strokeDasharray="3 4" stroke="var(--color-grid)" />
+      <CartesianGrid yAxisId="left" vertical={false} strokeDasharray="3 4" stroke="var(--color-rule)" />
       <PeriodGuide slots={slotsOf(shown.periods)} />
       <XAxis
         dataKey="period"
@@ -80,7 +83,7 @@ export function PlotContents({ stacked = false, ...shown }: Props) {
       />
       {valueAxis('left', drawn, stacked)}
       {right.length > 0 && valueAxis('right', drawn, stacked)}
-      {signed && <ReferenceLine yAxisId="left" y={0} stroke="var(--color-axis)" />}
+      {signed && <ReferenceLine yAxisId="left" y={0} stroke="var(--color-quiet)" />}
       {drawn
         .filter((each) => each.shape === 'bar')
         .map((each) => (
@@ -98,7 +101,8 @@ export function PlotContents({ stacked = false, ...shown }: Props) {
       {drawn
         .filter((each) => each.shape !== 'bar')
         .flatMap((each) => [
-          overBars && lineOf(each, { key: `${each.key}-outline`, stroke: 'var(--color-outline)', strokeWidth: 6, dot: false }),
+          overBars &&
+            lineOf(each, { key: `${each.key}-outline`, stroke: 'var(--color-surface)', strokeWidth: 6, dot: false }),
           lineOf(each, {
             key: each.key,
             stroke: each.shape === 'diamond' ? 'none' : each.mark.color,
@@ -123,7 +127,7 @@ function valueAxis(side: Side, drawn: Drawn[], stacked: boolean) {
   const highest = Math.max(...values) > 0 ? 'auto' : 0
   const flatOrEmpty = values.every((value) => value === 0)
   const sliver = bars ? sliverScale(own, stacked) : null
-  const color = side === 'right' && own.length === 1 ? own[0].mark.latest : 'var(--color-axis)'
+  const color = side === 'right' && own.length === 1 ? own[0].mark.latest : 'var(--color-quiet)'
 
   return (
     <YAxis
@@ -137,8 +141,8 @@ function valueAxis(side: Side, drawn: Drawn[], stacked: boolean) {
       allowDecimals={unit !== 'percent'}
       axisLine={false}
       tickLine={false}
-      tickFormatter={(value: number) => axisTick(value, unit)}
-      tick={{ fill: color, className: 'text-size-axis font-label' }}
+      tickFormatter={(value: number) => axisTick(value, unit, true)}
+      tick={{ fill: color, className: 'text-caption font-medium' }}
     />
   )
 }
@@ -191,7 +195,7 @@ function PointMark({ dot, drawn, latest }: { dot: DotItemDotProps; drawn: Drawn;
       r={latest ? 4.7 : 3.5}
       strokeWidth={1.5}
       fill={drawn.mark.latest}
-      className="stroke-outline"
+      className="stroke-surface"
     />
   )
 }
@@ -204,7 +208,7 @@ function PeriodTick({ periods, breaks, x = 0, y = 0, index = 0 }: TickProps) {
   const last = periods.length - 1
   if (breaks[index]) {
     const slashes = `M${Number(x) - 6} ${Number(y) + 10}l5 -10M${Number(x) + 1} ${Number(y) + 10}l5 -10`
-    return <path data-axis-break d={slashes} fill="none" stroke="var(--color-axis)" strokeWidth={1.5} />
+    return <path data-axis-break d={slashes} fill="none" stroke="var(--color-quiet)" strokeWidth={1.5} />
   }
   if (!area || (last - index) % labelStep(words, area.width / periods.length) !== 0) return null
   return (
@@ -214,7 +218,7 @@ function PeriodTick({ periods, breaks, x = 0, y = 0, index = 0 }: TickProps) {
       y={y}
       dy="1.25em"
       textAnchor="middle"
-      className={`text-size-axis ${index === last ? 'fill-year font-title' : 'fill-axis font-label'}`}
+      className={`text-caption ${index === last ? 'fill-ink font-semibold' : 'fill-quiet font-medium'}`}
     >
       {words[index]}
     </text>

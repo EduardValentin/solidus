@@ -22,8 +22,8 @@ async function open() {
 
 const choices = (dialog: HTMLElement) =>
   within(within(dialog).getByRole('group', { name: 'Latest' }))
-    .getAllByRole('button')
-    .map((button) => button.textContent)
+    .getAllByRole('radio')
+    .map((button) => button.parentElement!.textContent)
 
 const from = (dialog: HTMLElement) => within(dialog).getByRole('combobox', { name: 'From' })
 const to = (dialog: HTMLElement) => within(dialog).getByRole('combobox', { name: 'To' })
@@ -39,9 +39,9 @@ describe('RangeControl', () => {
   })
 
   it.each([
-    [3, ['1 year', '3 years', 'All']],
-    [5, ['1 year', '3 years', '5 years', 'All']],
-    [12, ['1 year', '3 years', '5 years', '10 years', 'All']],
+    [3, ['1Y', '3Y', 'All']],
+    [5, ['1Y', '3Y', '5Y', 'All']],
+    [12, ['1Y', '3Y', '5Y', '10Y', 'All']],
   ])('offers the latest years that a history of %i years covers', async (count, offered) => {
     draw(history(years(count)))
 
@@ -49,20 +49,24 @@ describe('RangeControl', () => {
   })
 
   it.each([
-    [8, ['1 year', 'All']],
-    [40, ['1 year', '3 years', '5 years', '10 years', 'All']],
+    [8, ['1Y', 'All']],
+    [40, ['1Y', '3Y', '5Y', '10Y', 'All']],
   ])('counts a year as four of %i quarters', async (count, offered) => {
     draw(history(quarters(count), 'Q'))
 
     expect(choices(await open())).toEqual(offered)
   })
 
-  it('applies a preset at once and closes', async () => {
+  it('stages the preset and commits the new dates only on Apply range', async () => {
     const { container } = draw(history(years(12)))
 
     const dialog = await open()
-    expect(within(dialog).getByRole('button', { name: '5 years' })).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(within(dialog).getByRole('button', { name: '3 years' }))
+    expect(within(dialog).getByRole('radio', { name: '5Y' })).toBeChecked()
+    await userEvent.click(within(dialog).getByRole('radio', { name: '3Y' }))
+    expect(from(dialog)).toHaveDisplayValue('FY2024')
+    expect(to(dialog)).toHaveDisplayValue('FY2026')
+    expect(periodTicks(container)).toEqual(['’22', '’23', '’24', '’25', '’26'])
+    await userEvent.click(screen.getByRole('button', { name: 'Apply range' }))
 
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(periodTicks(container)).toEqual(['’24', '’25', '’26'])
@@ -82,7 +86,7 @@ describe('RangeControl', () => {
     await userEvent.selectOptions(from(dialog), 'FY2020')
     expect(to(dialog)).toHaveDisplayValue('FY2020')
     await userEvent.selectOptions(to(dialog), 'FY2021')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Apply' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Apply range' }))
 
     expect(periodTicks(container)).toEqual(['’20', '’21'])
     expect(rangeButton()).toHaveFocus()
@@ -93,7 +97,7 @@ describe('RangeControl', () => {
 
     const dialog = await open()
     await userEvent.selectOptions(from(dialog), 'FY2026')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Apply' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Apply range' }))
 
     expect(periodTicks(container)).toEqual(['’26'])
     expect(rangeButton()).toHaveAccessibleName('Chart range FY2026')
@@ -129,10 +133,12 @@ describe('RangeControl', () => {
     const quarterly = history(quarters(40), 'Q')
     const { rerender } = draw(annual)
 
-    await userEvent.click(within(await open()).getByRole('button', { name: '3 years' }))
+    await userEvent.click(within(await open()).getByRole('radio', { name: '3Y' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Apply range' }))
     rerender(<Line data={quarterly} level="trend" stacked={false} />)
     expect(rangeButton()).toHaveAccessibleName('Chart range FY2022 Q1 – FY2026 Q4')
-    await userEvent.click(within(await open()).getByRole('button', { name: '1 year' }))
+    await userEvent.click(within(await open()).getByRole('radio', { name: '1Y' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Apply range' }))
     rerender(<Line data={annual} level="trend" stacked={false} />)
 
     expect(rangeButton()).toHaveAccessibleName('Chart range FY2024 – FY2026')

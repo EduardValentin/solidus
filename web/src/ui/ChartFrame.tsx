@@ -1,19 +1,25 @@
 import { cx } from 'class-variance-authority'
 import { CalendarDays, ChevronDown } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode, type Ref } from 'react'
 
 import { Button } from './Button.tsx'
 
 export type ChartSeries = {
+  fullLabel?: string
   key: string
   label: string
-  color: 'series' | 'teal' | 'warn' | 'accent' | 'gain'
-  mark: 'bar' | 'line' | 'dashed'
-}
+} & (
+  | { swatch: ReactNode }
+  | {
+      color: 'series' | 'teal' | 'warn' | 'accent' | 'gain'
+      mark: 'bar' | 'line' | 'dashed'
+    }
+)
 
 const colors = { series: 'text-series', teal: 'text-teal', warn: 'text-warn', accent: 'text-accent', gain: 'text-gain' }
 
 function Swatch({ series, hidden }: { series: ChartSeries; hidden?: boolean }) {
+  if ('swatch' in series) return series.swatch
   return (
     <span
       aria-hidden
@@ -31,9 +37,10 @@ function Swatch({ series, hidden }: { series: ChartSeries; hidden?: boolean }) {
 type LegendProps = { series: ChartSeries[]; hidden: readonly string[]; onChange: (hidden: string[]) => void }
 
 export function Legend({ series, hidden, onChange }: LegendProps) {
+  const list = useRef<HTMLDivElement>(null)
   const visible = series.filter((item) => !hidden.includes(item.key))
   return (
-    <div className="@container">
+    <div ref={list} className="@container">
       <div className="grid grid-cols-2 gap-x-3 @min-[26rem]:flex @min-[26rem]:flex-wrap">
         {series.map((item) => {
           const off = hidden.includes(item.key)
@@ -42,10 +49,11 @@ export function Legend({ series, hidden, onChange }: LegendProps) {
             <button
               type="button"
               key={item.key}
+              aria-label={item.fullLabel}
               aria-pressed={!off}
-              aria-disabled={last}
+              aria-disabled={last || undefined}
               className={cx(
-                'hit flex items-center gap-2 text-left text-caption text-secondary only:col-span-full hover:text-ink',
+                'hit flex items-center gap-2 py-1 text-left text-caption text-secondary only:col-span-full hover:text-ink',
                 off && 'text-quiet line-through',
               )}
               onClick={() => {
@@ -58,7 +66,13 @@ export function Legend({ series, hidden, onChange }: LegendProps) {
           )
         })}
         {hidden.length > 0 && (
-          <Button variant="plain" onClick={() => onChange([])}>
+          <Button
+            variant="plain"
+            onClick={() => {
+              onChange([])
+              list.current?.querySelector('button')?.focus()
+            }}
+          >
             Show all
           </Button>
         )}
@@ -86,9 +100,18 @@ export function ChartTooltip({ period, values }: { period: string; values: (Char
   )
 }
 
-export function RangeTrigger({ range, onOpen }: { range: string; onOpen: () => void }) {
+export function RangeTrigger({
+  range,
+  onOpen,
+  ref,
+}: {
+  range: string
+  onOpen: () => void
+  ref?: Ref<HTMLButtonElement>
+}) {
   return (
     <Button
+      ref={ref}
       icon={CalendarDays}
       trailing={ChevronDown}
       variant="plain"

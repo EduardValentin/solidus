@@ -26,9 +26,16 @@ describe('Line', () => {
     const { container } = render(<Line data={data} level="all_data" stacked={false} />)
 
     expect(marks(container, 'point')).toHaveLength(10)
-    expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(
-      ['%', 'FY2026', 'FY2025', 'FY2024', 'FY2023', 'FY2022', 'FY2021', 'FY2020'],
-    )
+    expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      '%',
+      'FY2026',
+      'FY2025',
+      'FY2024',
+      'FY2023',
+      'FY2022',
+      'FY2021',
+      'FY2020',
+    ])
     expect(screen.getByRole('row', { name: /ROIC 24 23 22 21 20 19 18/ })).toBeInTheDocument()
   })
 
@@ -72,7 +79,7 @@ describe('Line', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'ROIC (%)' }))
 
-    expect(colours()).toEqual(new Set(['var(--color-latest-two)']))
+    expect(colours()).toEqual(new Set(['var(--color-gain)']))
     expect(valueAxes(container)).toEqual(['left'])
   })
 

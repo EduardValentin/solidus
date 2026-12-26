@@ -1,6 +1,6 @@
-const CHARACTER = 6.8
+const CHARACTER = 7.6
 const PADDING = 6
-const LABEL_HEIGHT = 16
+const LABEL_HEIGHT = 18
 const LINE_STEP = 3
 // More than half the width of a mark's own box, so that the text clears the point it names.
 const ASIDE = 6

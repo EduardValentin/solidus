@@ -57,7 +57,7 @@ describe('BarLine', () => {
     expect(valueAxes(container)).toEqual(['left'])
     expect(marks(container, 'bar')).toHaveLength(0)
     expect(marks(container, 'point').map((point) => point.getAttribute('fill'))).toEqual(
-      Array(5).fill('var(--color-margin)'),
+      Array(5).fill('var(--color-teal)'),
     )
   })
 
@@ -74,16 +74,12 @@ describe('BarLine', () => {
 
   it('leaves a value not reported out and says so', () => {
     const { container } = render(
-      <BarLine
-        data={{ ...data, series: [absent(revenue, [3]), absent(margin, [6])] }}
-        level="trend"
-        stacked={false}
-      />,
+      <BarLine data={{ ...data, series: [absent(revenue, [3]), absent(margin, [6])] }} level="trend" stacked={false} />,
     )
 
     expect(marks(container, 'bar').map((bar) => bar.getAttribute('fill'))).toEqual([
-      ...Array(3).fill('var(--color-series-one)'),
-      'var(--color-latest-one)',
+      ...Array(3).fill('var(--color-series)'),
+      'var(--color-accent)',
     ])
     expect(marks(container, 'point')).toHaveLength(4)
     expect(screen.getByText('Revenue: not reported in FY2023')).toBeInTheDocument()

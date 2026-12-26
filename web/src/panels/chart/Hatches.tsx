@@ -24,7 +24,7 @@ export function Hatches({ id, drawn }: { id: string; drawn: Drawn[] }) {
             patternTransform={each.mark.repeat % 2 === 1 ? 'rotate(45)' : undefined}
           >
             <rect width={5} height={5} fill={latest ? each.mark.latest : each.mark.color} />
-            <rect width={5} height={2} className="fill-outline" />
+            <rect width={5} height={2} className="fill-surface" />
           </pattern>
         )),
       )}

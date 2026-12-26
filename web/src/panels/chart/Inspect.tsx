@@ -1,5 +1,15 @@
-import { useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
 
+import { ChartTooltip } from '../../ui/ChartFrame.tsx'
+import { chartSeries } from './Legend.tsx'
 import { withUnit } from '../../features/explanations/withUnit.ts'
 import { missingWords, slotsOf } from './breaks.ts'
 import { rangeWords } from './chartRange.ts'
@@ -11,14 +21,11 @@ const FARTHEST_TAP = 10
 type Props = {
   title: string
   chart: Pick<Chart, 'shown' | 'drawn'>
-  /** Whether a sideways drag on the plot changes the panel's level: it does on the page only. */
-  dragsLevel: boolean
-  className: string
   children: ReactNode
 }
 
 /** The plot, which shows and speaks the exact values of one period: under the mouse, tapped or by arrow keys. */
-export function Inspect({ title, chart, dragsLevel, className, children }: Props) {
+export function Inspect({ title, chart, children }: Props) {
   const { periods } = chart.shown
   const range = rangeWords(periods)
   const missing = missingWords(periods)
@@ -37,13 +44,24 @@ export function Inspect({ title, chart, dragsLevel, className, children }: Props
 
   const hide = () => setChosen(null)
 
-  function showUnder(clientX: number) {
+  useEffect(() => {
+    if (!visible) return
+    const outside = (event: globalThis.PointerEvent) => {
+      if (!plot.current?.contains(event.target as Node)) setChosen(null)
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [visible])
+
+  function showUnder(clientX: number, toggle = false) {
     const area = plot.current!.querySelector('[data-plot-area]')?.getBoundingClientRect()
     if (!area) return
     const slots = slotsOf(periods)
     const under = Math.floor(((clientX - area.left) / area.width) * slots.length)
     const slot = Math.min(Math.max(under, 0), slots.length - 1)
-    show(slots[slot] ?? slots[slot + 1]!)
+    const next = slots[slot] ?? slots[slot + 1]!
+    if (toggle && visible && next === period) hide()
+    else show(next)
   }
 
   const isFarFromPress = ({ clientX, clientY }: MouseEvent) =>
@@ -56,14 +74,16 @@ export function Inspect({ title, chart, dragsLevel, className, children }: Props
   }
 
   function onClick(event: MouseEvent) {
-    if (pressedAt.current && !isFarFromPress(event)) showUnder(event.clientX)
+    if (pressedAt.current && !isFarFromPress(event)) showUnder(event.clientX, true)
     pressedAt.current = null
   }
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.altKey || event.ctrlKey || event.metaKey) return
-    if (event.key === 'Escape' && visible) setChosen({ range, period, visible: false })
-    else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') show(period - 1)
+    if (event.key === 'Escape' && visible) {
+      event.stopPropagation()
+      setChosen({ range, period, visible: false })
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') show(period - 1)
     else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') show(period + 1)
     else if (event.key === 'Home') show(0)
     else if (event.key === 'End') show(last)
@@ -74,7 +94,7 @@ export function Inspect({ title, chart, dragsLevel, className, children }: Props
   return (
     <div
       ref={plot}
-      {...{ [dragsLevel ? 'data-chart' : 'data-plot']: true }}
+      data-chart=""
       role="slider"
       tabIndex={0}
       aria-label={`Chart of ${title}, ${range}${missing && `, without ${missing}`}`}
@@ -82,8 +102,8 @@ export function Inspect({ title, chart, dragsLevel, className, children }: Props
       aria-valuemax={periods.length}
       aria-valuenow={period + 1}
       aria-valuetext={`${periods[period].label}: ${values.map(({ label, text }) => `${label} ${text}`).join('; ')}`}
-      className={`relative min-w-0 ${className}`}
-      onFocus={(event) => event.currentTarget.matches(':focus-visible') && show(last)}
+      className="relative h-full min-w-0"
+      onFocus={(event) => !pressedAt.current && event.currentTarget.matches(':focus-visible') && show(last)}
       onBlur={hide}
       onKeyDown={onKeyDown}
       onPointerDown={({ clientX: x, clientY: y }) => (pressedAt.current = { x, y })}
@@ -93,19 +113,16 @@ export function Inspect({ title, chart, dragsLevel, className, children }: Props
       onClick={onClick}
     >
       <InspectedPeriod value={visible ? period : null}>{children}</InspectedPeriod>
+      <span className="sr-only" role="status">
+        {visible && [periods[period].label, ...values.map((v) => v.label + ' ' + v.text)].join(', ')}
+      </span>
       {visible && (
         <div
           data-exact-values
           aria-hidden="true"
-          className={`pointer-events-none absolute top-0 z-10 max-w-[85%] rounded-control border border-edge bg-header p-12 text-size-note ${period > last / 2 ? 'left-0' : 'right-0'}`}
+          className={'pointer-events-none absolute top-0 z-10 max-w-5/6 ' + (period > last / 2 ? 'left-0' : 'right-0')}
         >
-          <p className="font-heading">{periods[period].label}</p>
-          {values.map(({ key, label, text }) => (
-            <p key={key} className="mt-4 flex justify-between gap-12">
-              <span className="text-muted">{label}</span>
-              <span className="text-right">{text}</span>
-            </p>
-          ))}
+          <ChartTooltip period={periods[period].label} values={values} />
         </div>
       )}
     </div>
@@ -114,8 +131,11 @@ export function Inspect({ title, chart, dragsLevel, className, children }: Props
 
 /** What each series that is on has in a period, as the service writes it; words such as "not reported" take no unit. */
 function exactValues({ shown, drawn }: Props['chart'], period: number) {
-  return drawn.flatMap(({ key, seriesKey, label, unit }) => {
+  return drawn.flatMap((entry) => {
+    const { seriesKey, unit } = entry
     const point = shown.series.find((each) => each.key === seriesKey)?.points[period]
-    return point ? [{ key, label, text: point.value === null ? point.text : withUnit(point.text, unit) }] : []
+    if (!point) return []
+    const text = point.value === null ? point.text : withUnit(point.text, unit)
+    return [{ ...chartSeries({ ...entry, on: true }), text, value: text }]
   })
 }

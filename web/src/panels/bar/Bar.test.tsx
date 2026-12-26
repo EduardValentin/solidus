@@ -39,6 +39,15 @@ describe('Bar', () => {
     expect(marks(container, 'bar')).toHaveLength(5)
   })
 
+  it('groups a missing series and absent points under a single disclosure', () => {
+    const missing = series([], { key: 'debt', label: 'Debt', unit: null, missing: 'No debt figure' })
+    const shown = { ...data, series: [absent(cash, [6]), missing] }
+    render(<Bar data={shown} level="trend" stacked={false} />)
+    expect(screen.getAllByText('Availability')).toHaveLength(1)
+    expect(screen.getByText('Cash: not reported in FY2026')).toBeInTheDocument()
+    expect(screen.getByText('No debt figure')).toBeInTheDocument()
+  })
+
   it.each([false, true])('leaves a value not reported out and says so (stacked: %s)', (stacked) => {
     const shown = { ...data, series: [cash, absent(debt, [2, 3, 4, 5, 6])] }
     const { container } = render(<Bar data={shown} level="trend" stacked={stacked} />)
@@ -57,8 +66,11 @@ describe('Bar', () => {
       name: 'revenue_by_channel',
       title: 'Revenue by channel',
       columns: ['', 'FY2025', 'FY2026'],
-      rows: [{ figure: null, cells: ['Wholesale', '26,758', '28,058'].map((text) => ({ text, value: null, unit: null })) }],
-      preview_rows: [], notes: [],
+      rows: [
+        { figure: null, cells: ['Wholesale', '26,758', '28,058'].map((text) => ({ text, value: null, unit: null })) },
+      ],
+      preview_rows: [],
+      notes: [],
     }
     const breakdown = { ...data, members, table }
     const { rerender } = render(<Bar data={breakdown} level="trend" stacked />)
@@ -81,9 +93,19 @@ describe('Bar', () => {
     const wholesale = series(billions(1, 2), { key: 'channels/Wholesale', label: 'Wholesale' })
     const direct = series(billions(3, 4), { key: 'channels/Direct', label: 'Direct' })
     const members = ['Wholesale', 'Direct'].map((label) => ({
-      label, text: '1', share_pct: 50, growth_pct: null, compared_with: null,
+      label,
+      text: '1',
+      share_pct: 50,
+      growth_pct: null,
+      compared_with: null,
     }))
-    const table = builtTable(['', 'FY2026'], [['Wholesale', 2], ['Direct', 4]])
+    const table = builtTable(
+      ['', 'FY2026'],
+      [
+        ['Wholesale', 2],
+        ['Direct', 4],
+      ],
+    )
     const shown = { ...data, periods: years(2), series: [wholesale, direct], members, table }
     const fillOf = (element: HTMLElement) => element.querySelector('svg rect')!.getAttribute('fill')
     const { rerender } = render(<Bar data={shown} level="trend" stacked />)
@@ -100,13 +122,18 @@ describe('Bar', () => {
   it('explains the row of each member under a breakdown at all data', () => {
     const figure = { source: 'breakdown', name: 'channels/Wholesale' }
     const wholesale = series(billions(1, 2, 3, 4, 5, 6, 7), { key: 'channels/Wholesale', label: 'Wholesale', figure })
-    const rows = builtTable(['', 'FY2025', 'FY2026'], [
-      ['Wholesale', 6, 7],
-      ['Wholesale, share of total revenue', 60, 61],
-    ])
+    const rows = builtTable(
+      ['', 'FY2025', 'FY2026'],
+      [
+        ['Wholesale', 6, 7],
+        ['Wholesale, share of total revenue', 60, 61],
+      ],
+    )
     renderWithClient(<Bar data={{ ...data, series: [wholesale], table: rows }} level="all_data" stacked />)
 
-    expect(screen.getAllByRole('button').map((each) => each.textContent)).toEqual(['Wholesale ($B)', 'FY2022 – FY2026⌄', 'ⓘExplain Wholesale'])
+    expect(screen.getByRole('button', { name: 'Wholesale ($B)' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Explain Wholesale' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Chart range FY2022 – FY2026' })).toBeVisible()
   })
 
   it.each([false, true])('keeps the colour of a series when the first is off (stacked: %s)', async (stacked) => {
@@ -115,13 +142,16 @@ describe('Bar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cash ($B)' }))
 
     expect(marks(container, 'bar').map((bar) => bar.getAttribute('fill'))).toEqual([
-      ...Array(4).fill('var(--color-series-two)'),
-      'var(--color-latest-two)',
+      ...Array(4).fill('var(--color-teal)'),
+      'var(--color-gain)',
     ])
   })
 
   it('fits the labels to the series that are on', async () => {
-    const small = series([1, 2, 3, 4, 5, 6, 7].map((value) => value * 1e6), { key: 'small', label: 'Leases' })
+    const small = series(
+      [1, 2, 3, 4, 5, 6, 7].map((value) => value * 1e6),
+      { key: 'small', label: 'Leases' },
+    )
     const { container } = render(<Bar data={{ ...data, series: [cash, small] }} level="trend" stacked={false} />)
     expect(screen.getByRole('button', { name: 'Leases ($B)' })).toBeInTheDocument()
 

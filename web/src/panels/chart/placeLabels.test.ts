@@ -50,7 +50,10 @@ describe('a line between marks', () => {
   })
 
   it('leaves the place beside the mark when above and below are crossed', () => {
-    const [{ box }] = placeLabels([wanted('a', { asideOf: 100, clearOf: [{ left: 99, right: 101, top: 60, bottom: 140 }] })], plot)
+    const [{ box }] = placeLabels(
+      [wanted('a', { asideOf: 100, clearOf: [{ left: 99, right: 101, top: 60, bottom: 140 }] })],
+      plot,
+    )
 
     expect((box.left + box.right) / 2).not.toBe(100)
     expect((box.top + box.bottom) / 2).toBe(100)
@@ -101,9 +104,10 @@ describe('latest labels of lines that nearly meet at the bottom of the plot', ()
 })
 
 describe('labelStep', () => {
-  it('keeps every label when each has room, else every second or third', () => {
+  it('skips labels until neighbouring values have room', () => {
     expect(labelStep(['46.4', '9.9'], 60)).toBe(1)
     expect(labelStep(['46.4', '9.9'], 24)).toBe(2)
-    expect(labelStep(['46.4%'], 14)).toBe(3)
+    expect(labelStep(['46.4%'], 15)).toBe(3)
+    expect(labelStep(['46.4%'], 14)).toBe(4)
   })
 })

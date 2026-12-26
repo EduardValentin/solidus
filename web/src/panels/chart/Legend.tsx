@@ -1,49 +1,35 @@
-import { useId, useRef } from 'react'
+import { useId } from 'react'
 
-import { Button } from '../../ui/Button.tsx'
+import { Legend as SeriesLegend, type ChartSeries } from '../../ui/ChartFrame.tsx'
 import type { LegendEntry } from './drawn.ts'
 import { Hatches, hatched } from './Hatches.tsx'
 import { dashOf } from './marks.ts'
 
 type Props = { entries: LegendEntry[]; onToggle: (seriesKey: string) => void; onShowAll: () => void }
 
-const ENTRY = 'px-4 text-left text-size-note'
-
-/** Names each series beside its mark, with its unit, and turns it off and on. */
 export function Legend({ entries, onToggle, onShowAll }: Props) {
-  const list = useRef<HTMLUListElement>(null)
-  const on = entries.filter((each) => each.on)
-
-  function showAll() {
-    onShowAll()
-    list.current!.querySelector('button')!.focus()
-  }
-
+  const hidden = entries.filter((entry) => !entry.on).map((entry) => entry.seriesKey)
   return (
-    <ul ref={list} className="m-0 flex list-none flex-wrap items-center gap-x-12 p-0">
-      {entries.map((each) => (
-        <li key={each.key}>
-          <Button
-            variant="plain"
-            aria-pressed={each.on}
-            aria-disabled={(each.on && on.length === 1) || undefined}
-            className={`${ENTRY} ${each.on ? 'text-legend' : 'text-muted line-through'}`}
-            onClick={() => onToggle(each.seriesKey)}
-          >
-            <Swatch entry={each} />
-            <span>{withUnit(each)}</span>
-          </Button>
-        </li>
-      ))}
-      {on.length < entries.length && (
-        <li>
-          <Button variant="plain" className={`${ENTRY} text-accent`} onClick={showAll}>
-            Show all
-          </Button>
-        </li>
-      )}
-    </ul>
+    <SeriesLegend
+      series={entries.map((entry) => ({
+        ...chartSeries(entry),
+        label: withUnit(entry)
+          .replace(' growth against the prior year', ' growth')
+          .replace('Earnings per diluted share growth', 'Diluted EPS growth'),
+        fullLabel: withUnit(entry),
+      }))}
+      hidden={hidden}
+      onChange={(next) => {
+        if (!next.length) return onShowAll()
+        const changed = entries.find((entry) => entry.on === next.includes(entry.seriesKey))
+        if (changed) onToggle(changed.seriesKey)
+      }}
+    />
   )
+}
+
+export function chartSeries(entry: LegendEntry): ChartSeries {
+  return { key: entry.seriesKey, label: entry.label, swatch: <Swatch entry={entry} /> }
 }
 
 const withUnit = ({ label, scale }: LegendEntry) => (scale.unit ? `${label} (${scale.unit})` : label)
@@ -55,7 +41,7 @@ export function Swatch({ entry }: { entry: LegendEntry }) {
   const emptied = { fill: 'none', stroke: 'currentColor' }
   if (shape === 'line') {
     return (
-      <svg aria-hidden="true" viewBox="0 0 18 10" className="w-18 shrink-0">
+      <svg aria-hidden="true" viewBox="0 0 18 10" className="w-5 shrink-0">
         {on ? (
           <path d="M0 5h18" stroke={mark.latest} strokeWidth={3} strokeDasharray={dashOf(mark)} />
         ) : (
@@ -65,7 +51,7 @@ export function Swatch({ entry }: { entry: LegendEntry }) {
     )
   }
   return (
-    <svg aria-hidden="true" viewBox="0 0 10 10" className="w-10 shrink-0">
+    <svg aria-hidden="true" viewBox="0 0 10 10" className="w-3 shrink-0">
       <Hatches id={id} drawn={[entry]} />
       {shape === 'bar' ? (
         <rect x={0.5} y={0.5} width={9} height={9} rx={2} {...(on ? { fill: hatched(id, entry, true) } : emptied)} />

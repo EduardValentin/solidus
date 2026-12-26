@@ -5,13 +5,16 @@ import { describe, expect, it } from 'vitest'
 import { BarLine } from '../bar-line/BarLine.tsx'
 import { absent, panelData, series, years } from '../testing.ts'
 
-const revenue = series([1, 2, 44_538, 46_309, 46_398].map((millions) => millions * 1e6), {
-  points: ['1', '2', '44,538', '46,309', '46,398'].map((text, index) => ({
-    value: [1, 2, 44_538, 46_309, 46_398][index] * 1e6,
-    status: 'resolved',
-    text,
-  })),
-})
+const revenue = series(
+  [1, 2, 44_538, 46_309, 46_398].map((millions) => millions * 1e6),
+  {
+    points: ['1', '2', '44,538', '46,309', '46,398'].map((text, index) => ({
+      value: [1, 2, 44_538, 46_309, 46_398][index] * 1e6,
+      status: 'resolved',
+      text,
+    })),
+  },
+)
 const margin = absent(
   series([10, 11, 12, 13, 14], { key: 'margin', label: 'Operating margin', unit: 'percent', axis: 'line' }),
   [2],
@@ -133,7 +136,8 @@ describe('Inspect', () => {
     await userEvent.keyboard('{Home}')
 
     await userEvent.click(screen.getByRole('button', { name: /^Chart range/ }))
-    await userEvent.click(screen.getByRole('button', { name: '3 years' }))
+    await userEvent.click(screen.getByRole('radio', { name: '3Y' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Apply range' }))
 
     expect(plot).toHaveAttribute('aria-valuenow', '3')
     expect(plot).toHaveAttribute('aria-valuemax', '3')
