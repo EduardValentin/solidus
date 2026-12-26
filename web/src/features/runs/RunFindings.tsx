@@ -5,6 +5,7 @@ import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { ListRow } from '../../ui/ListRow.tsx'
 import { SectionHeading } from '../../ui/Panel.tsx'
+import { Text } from '../../ui/Text.tsx'
 import { stepName } from './stepName.ts'
 
 /** How many findings stand beside the work, where there is room for them. */
@@ -51,13 +52,15 @@ export function RunFindings({ steps }: { steps: Run['steps'] }) {
       detail={findings.length}
       trailing={all}
       note={
-        <ul className="hidden gap-4 pb-2 text-control text-secondary wrap-anywhere @4xl:grid">
-          {findings.slice(0, PREVIEWED).map((finding, place) => (
-            <li key={place} className="line-clamp-6 whitespace-pre-line">
-              {finding}
-            </li>
-          ))}
-        </ul>
+        <Text kind="support" as="div" className="hidden @4xl:block">
+          <ul className="grid gap-4 pb-2 wrap-anywhere">
+            {findings.slice(0, PREVIEWED).map((finding, place) => (
+              <li key={place} className="line-clamp-6 whitespace-pre-line">
+                {finding}
+              </li>
+            ))}
+          </ul>
+        </Text>
       }
     />
   )

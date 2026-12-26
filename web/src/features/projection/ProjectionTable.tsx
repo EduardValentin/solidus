@@ -6,7 +6,7 @@ import type { CaseName, Projection } from '../../api/projections.ts'
 import { IconButton } from '../../ui/Button.tsx'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
-import { formatFigure, rowUnitWords } from '../../ui/format.ts'
+import { formatFigure, rowUnitWords, sentence } from '../../ui/format.ts'
 import { State } from '../../ui/State.tsx'
 import { AssumptionCell } from './AssumptionCell.tsx'
 import { projectionRows, type ProjectionRow } from './rows.ts'
@@ -24,7 +24,7 @@ export function ProjectionTable({ projection, case: shown }: { projection: Proje
   if (!found?.valued) return <State kind="unavailable">The {shown} case has no values yet.</State>
 
   const years = [projection.base_fiscal_year, ...projection.fiscal_years]
-  const title = `${shown[0].toUpperCase()}${shown.slice(1)} case projection`
+  const title = `${sentence(shown)} case projection`
 
   return (
     <DataTable

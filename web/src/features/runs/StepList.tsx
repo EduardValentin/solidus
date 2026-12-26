@@ -6,6 +6,7 @@ import type { Run, RunEvent } from '../../api/runs.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Select } from '../../ui/Field.tsx'
 import { Panel } from '../../ui/Panel.tsx'
+import { Text } from '../../ui/Text.tsx'
 import { StepItem } from './StepItem.tsx'
 import { timelines } from './timelineEntries.ts'
 
@@ -64,7 +65,13 @@ export function StepList({ steps, events, as }: Props) {
 
   return (
     <Panel title="Steps" as={as} actions={actions} inset="flush">
-      {shown.length === 0 && <p className="inset-panel pb-4 text-control text-secondary">No such step.</p>}
+      {shown.length === 0 && (
+        <div className="inset-panel pb-4">
+          <Text kind="support" as="p">
+            No such step.
+          </Text>
+        </div>
+      )}
       <ol ref={list} aria-label="Steps" className="divide-y divide-rule border-t border-rule empty:hidden">
         {shown.map((step) => (
           <StepItem key={step.key} step={step} entries={entries.get(step.key) ?? []} />

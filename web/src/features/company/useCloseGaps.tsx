@@ -2,6 +2,7 @@ import { isActive, useActiveRuns, useLastRun, type Run } from '../../api/runs.ts
 import { useRunAsk } from '../runs/useRunAsk.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { day } from '../../ui/format.ts'
+import { Text } from '../../ui/Text.tsx'
 
 const KIND = 'close_gaps'
 
@@ -13,10 +14,12 @@ export function useCloseGaps(ticker: string, onStarted: (run: Run) => void) {
 
   return {
     history: last && !isActive(last) && (
-      <p className="my-4 whitespace-pre-line text-control text-secondary">
+      <div className="my-4 whitespace-pre-line">
+        <Text kind="support" as="p">
         Closing was last tried on {day(last.finished_at ?? last.created_at)}:{' '}
         {last.result ?? last.error ?? last.status_label}
-      </p>
+        </Text>
+      </div>
     ),
     action: offered && (
       <Button

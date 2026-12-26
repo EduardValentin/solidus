@@ -1,16 +1,15 @@
 import { Ellipsis } from 'lucide-react'
-import { useState } from 'react'
-
 import type { ResearchItem } from '../../api/research.ts'
 import type { Run } from '../../api/runs.ts'
 import { IconButton } from '../../ui/Button.tsx'
 import { Menu } from '../../ui/Menu.tsx'
 import { useIsPhone } from '../../ui/useIsPhone.ts'
 import { useRunAsk } from '../runs/useRunAsk.tsx'
-import { JUDGE_AGAIN, JudgeAgain } from './JudgeAgain.tsx'
+import { JUDGE_AGAIN } from './JudgeAgain.tsx'
 import { JudgeAgainDialog } from './JudgeAgainDialog.tsx'
 import { ResearchAction } from './ResearchAction.tsx'
 import { researchLabel, researchRun } from './researchRun.ts'
+import { useJudgeAgain } from './useJudgeAgain.tsx'
 import { useResearchWork } from './useResearchWork.ts'
 
 type Props = {
@@ -24,7 +23,7 @@ type Props = {
 /** What can be asked of a company's research: the shown view's request, or both behind one menu on a phone. */
 export function ResearchControls({ ticker, items, researched, judging, onStarted }: Props) {
   const phone = useIsPhone()
-  const [judgingAgain, setJudgingAgain] = useState(false)
+  const judgeAgain = useJudgeAgain(ticker, items, onStarted)
   const research = useRunAsk(onStarted)
   const { unavailable } = useResearchWork(ticker)
 
@@ -44,12 +43,12 @@ export function ResearchControls({ ticker, items, researched, judging, onStarted
         items={[
           { label: researchLabel(researched), unavailable, onSelect: () => research.ask(researchRun(ticker, researched)) },
           ...(researched
-            ? [{ label: JUDGE_AGAIN, unavailable, onSelect: () => setJudgingAgain(true) }]
+            ? [{ label: JUDGE_AGAIN, unavailable, onSelect: judgeAgain.ask }]
             : []),
         ]}
       />
       {research.dialog}
-      {judgingAgain && <JudgeAgain {...{ ticker, items, onStarted }} onClose={() => setJudgingAgain(false)} />}
+      {judgeAgain.dialog}
     </>
   )
 }

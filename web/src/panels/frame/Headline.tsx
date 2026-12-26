@@ -1,10 +1,9 @@
 import type { PanelData } from '../../api/panels.ts'
 import { changeWords, shortFigure } from '../../ui/format.ts'
+import { Change } from '../../ui/Stat.tsx'
 import { headlineDirection } from './direction.tsx'
 
 type Props = { title: string; headline: NonNullable<PanelData['headline']> }
-
-const TONES = { gain: 'text-gain', loss: 'text-loss', neutral: 'text-secondary' }
 
 export function Headline({ title, headline }: Props) {
   if (headline.value === null) return <NoLatestValue title={title} headline={headline} />
@@ -21,8 +20,8 @@ export function Headline({ title, headline }: Props) {
     <p className="my-2 flex flex-wrap items-center gap-2">
       <span className="text-section font-semibold">{figure}</span>
       {labelled && (
-        <span data-direction={direction} className={`text-control font-medium ${TONES[direction]}`}>
-          {labelled}
+        <span data-direction={direction} className="text-control font-medium">
+          <Change tone={direction}>{labelled}</Change>
         </span>
       )}
     </p>
