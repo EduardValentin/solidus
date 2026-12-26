@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useSetFavourite, type CompanyEntry } from '../../api/companies.ts'
 import type { ProjectionList } from '../../api/projections.ts'
 import { Button, IconButton } from '../../ui/Button.tsx'
-import { RowTable, WhenColumns, WhenStacked, type Column, type Row } from '../../ui/RowTable.tsx'
+import { RowTable, WhenColumns, WhenStacked, type Columns, type Row } from '../../ui/RowTable.tsx'
 import { MiniBars } from '../../ui/MiniBars.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { State } from '../../ui/State.tsx'
@@ -19,15 +19,15 @@ import type { Loads } from './useLoads.ts'
 
 type Key = 'favourite' | 'company' | 'trend' | 'revenue' | 'growth' | 'depth' | 'status' | 'base' | 'open'
 
-const COLUMNS: Column<Key>[] = [
-  { key: 'favourite', head: 'Favourite', unseenHead: true, stacked: 'lead', controls: true },
+const companyColumns = (withBase: boolean): Columns<Key> => [
+  { key: 'favourite', head: 'Favourite', unseenHead: true, stacked: 'lead' },
   { key: 'company', head: 'Company', share: 1.7, stacked: 'title' },
   { key: 'trend', head: 'Revenue · 5Y', share: 0.8, stacked: 'middle', align: 'end' },
   { key: 'revenue', head: 'Revenue', share: 0.8, stacked: 'end', align: 'end' },
   { key: 'growth', head: 'YoY', share: 0.6, stacked: 'none', align: 'end' },
   { key: 'depth', head: 'Depth', share: 0.9, stacked: 'below' },
-  { key: 'status', head: 'Status', share: 0.9, stacked: 'belowEnd', controls: true },
-  { key: 'base', head: 'Base case', share: 0.9, stacked: 'none', secondary: true, controls: true },
+  { key: 'status', head: 'Status', share: 0.9, stacked: 'belowEnd' },
+  ...(withBase ? [{ key: 'base', head: 'Base case', share: 0.9, stacked: 'none', secondary: true } as const] : []),
   { key: 'open', head: 'Open', unseenHead: true, stacked: 'none' },
 ]
 
@@ -44,9 +44,7 @@ export function CompanyTable({ companies, projections = [], loads, onFollow }: P
   const favourite = useSetFavourite()
   const projected = new Map(projections.map((each) => [each.company, each]))
   const shown = companies.filter((company) => matches(company, filter))
-  const columns = shown.some((company) => projected.has(company.ticker))
-    ? COLUMNS
-    : COLUMNS.filter((column) => column.key !== 'base')
+  const columns = companyColumns(shown.some((company) => projected.has(company.ticker)))
 
   function row(company: CompanyEntry): Row<Key> {
     const { ticker, name, revenue, loaded_at, jobs } = company

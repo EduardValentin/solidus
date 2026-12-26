@@ -5,7 +5,7 @@ import { Link, type To } from 'react-router'
 /** Where a cell goes when the list is too narrow for columns and each row stacks into two lines. */
 type Place = 'lead' | 'title' | 'beside' | 'middle' | 'end' | 'below' | 'belowEnd' | 'none'
 
-export type Column<Key extends string> = {
+type Column<Key extends string, Slot extends Place = Place> = {
   key: Key
   head: string
   /** A head that only assistive technology reads, for a column of controls. */
@@ -13,14 +13,17 @@ export type Column<Key extends string> = {
   /** The column's share of the free width; without one the column is as wide as its content. */
   share?: number
   align?: 'end'
-  stacked: Place
+  stacked: Slot
   /** Shown beside the other columns only when there is room for all of them. */
   secondary?: boolean
-  /** Holds controls of its own, which stay above the row's link. */
-  controls?: boolean
   /** Heads the stacked rows. */
   stackedHead?: string
 }
+
+type Other<Key extends string> = Column<Key, Exclude<Place, 'lead' | 'title'>>
+export type Columns<Key extends string> =
+  | readonly [Column<Key, 'title'>, ...Other<Key>[]]
+  | readonly [Column<Key, 'lead'>, Column<Key, 'title'>, ...Other<Key>[]]
 
 export type Row<Key extends string> = {
   key: string
@@ -49,7 +52,7 @@ const placesWithoutLead: Partial<Record<Place, string>> = {
 
 const inColumns = '@2xl:col-span-1 @2xl:col-start-auto @2xl:row-start-auto @2xl:self-center'
 
-const template = <Key extends string>(columns: Column<Key>[]) =>
+const template = <Key extends string>(columns: readonly Column<Key>[]) =>
   columns.map(({ share }) => (share ? `minmax(0,${share}fr)` : 'auto')).join(' ')
 
 const stackedRow = 'grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] gap-x-2 gap-y-1'
@@ -67,10 +70,14 @@ export function RowTable<Key extends string>({
   onFollow,
 }: {
   label: string
-  columns: Column<Key>[]
+  columns: Columns<Key>
   rows: Row<Key>[]
   onFollow?: (key: string) => void
 }) {
+  if (import.meta.env.DEV) {
+    const places = columns.map((column) => column.stacked).filter((place) => place !== 'none')
+    if (new Set(places).size !== places.length) throw new Error('Repeated stacked column in ' + label)
+  }
   const hasLead = columns.some((column) => column.stacked === 'lead')
   const headsStacked = columns.some((column) => column.stackedHead)
   const place = (column: Column<Key>) =>
@@ -79,8 +86,13 @@ export function RowTable<Key extends string>({
       (!hasLead && placesWithoutLead[column.stacked]) || places[column.stacked],
       inColumns,
       column.align === 'end' ? '@2xl:justify-self-end @2xl:text-right' : '@2xl:justify-self-start @2xl:text-left',
-      column.secondary ? '@2xl:@max-4xl:hidden @4xl:block' : column.stacked === 'middle' || column.stacked === 'none' ? '@2xl:block' : undefined,
-      column.controls && 'relative z-10',
+      column.secondary
+        ? '@2xl:@max-4xl:hidden @4xl:block'
+        : column.stacked === 'middle' || column.stacked === 'none'
+          ? '@2xl:block'
+          : undefined,
+      column.stacked !== 'title' &&
+        '[&_:is(button,a,input,select,textarea,summary)]:relative [&_:is(button,a,input,select,textarea,summary)]:z-10',
     )
 
   return (
@@ -142,7 +154,11 @@ export function RowTable<Key extends string>({
                 column.stacked === 'title' ? (
                   <th key={column.key} role="rowheader" scope="row" className={cx('font-normal', place(column))}>
                     {row.to ? (
-                      <Link to={row.to} className="block after:absolute after:inset-0" onClick={() => onFollow?.(row.key)}>
+                      <Link
+                        to={row.to}
+                        className="block after:absolute after:inset-0"
+                        onClick={() => onFollow?.(row.key)}
+                      >
                         {row.cells[column.key]}
                       </Link>
                     ) : (

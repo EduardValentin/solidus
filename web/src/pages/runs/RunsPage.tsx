@@ -9,7 +9,7 @@ import { RunBadge } from '../../features/runs/RunBadge.tsx'
 import { kindName } from '../../features/runs/runTitle.ts'
 import { Button, ButtonLink } from '../../ui/Button.tsx'
 import { dollars, runTime } from '../../ui/format.ts'
-import { RowTable, type Column, type Row } from '../../ui/RowTable.tsx'
+import { RowTable, type Columns, type Row } from '../../ui/RowTable.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Page } from '../../ui/Page.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
@@ -25,7 +25,7 @@ export function RunsPage() {
 
 type Cell = 'company' | 'kind' | 'outcome' | 'created' | 'estimate' | 'open'
 
-const COLUMNS: Column<Cell>[] = [
+const COLUMNS: Columns<Cell> = [
   { key: 'company', head: 'Company', share: 2, stacked: 'title' },
   { key: 'kind', head: 'Run', share: 3, stacked: 'beside' },
   { key: 'outcome', head: 'Outcome', share: 3, stacked: 'end' },

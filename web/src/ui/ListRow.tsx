@@ -12,7 +12,11 @@ const frames = {
 }
 
 /** Records one under another, a rule between them. Each child is an `li`, a `ListRow` for most. */
-export function RecordList({ frame = 'panel', className, ...props }: ComponentProps<'ul'> & { frame?: keyof typeof frames }) {
+export function RecordList({
+  frame = 'panel',
+  className,
+  ...props
+}: ComponentProps<'ul'> & { frame?: keyof typeof frames }) {
   return <ul {...props} className={cx('[&>li+li]:border-t [&>li+li]:border-rule', frames[frame], className)} />
 }
 
@@ -21,11 +25,9 @@ type ListRowProps = {
   leading?: ReactNode
   title: ReactNode
   detail?: ReactNode
-  to?: To
-  onChoose?: () => void
   trailing?: ReactNode
   note?: ReactNode
-}
+} & ({ to: To; onChoose?: never } | { to?: never; onChoose?: () => void })
 
 /** One record of a `RecordList`: who it is, and what can be done with it. */
 export function ListRow({ density, leading, title, detail, to, onChoose, trailing, note }: ListRowProps) {

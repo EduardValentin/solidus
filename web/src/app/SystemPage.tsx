@@ -495,7 +495,7 @@ function Rows() {
       <RowTable
         label="Example companies"
         columns={[
-          { key: 'favourite', head: 'Favourite', unseenHead: true, stacked: 'lead', controls: true },
+          { key: 'favourite', head: 'Favourite', unseenHead: true, stacked: 'lead' },
           { key: 'company', head: 'Company', share: 2, stacked: 'title' },
           { key: 'trend', head: 'Revenue · 5Y', stacked: 'middle', align: 'end' },
           { key: 'revenue', head: 'Revenue', share: 1, stacked: 'end', align: 'end', stackedHead: 'Revenue' },
