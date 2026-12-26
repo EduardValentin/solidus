@@ -54,6 +54,20 @@ describe('Table', () => {
       expect(screen.getByRole('button', { name: 'Explain EPS' })).toBeInTheDocument()
     })
 
+    it('draws a marker in the row of its figure', () => {
+      renderWithClient(
+        <Table
+          data={{ ...data, series: [{ ...eps, figure }, shares] }}
+          level={level}
+          stacked={false}
+          rowMarkers={{ 'metric:eps': <span>Marked</span>, 'metric:shares': <span>Elsewhere</span> }}
+        />,
+      )
+
+      expect(screen.getByText('Marked').closest('th')).toHaveTextContent(/^EPS/)
+      expect(screen.queryByText('Elsewhere')).toBeNull()
+    })
+
     it('gives a row that is no figure none', () => {
       draw()
       expect(screen.getAllByRole('button')).toHaveLength(1)

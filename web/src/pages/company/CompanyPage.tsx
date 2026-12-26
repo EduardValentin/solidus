@@ -1,12 +1,13 @@
-import { Activity, useEffect, useMemo, useRef, type RefObject } from 'react'
+import { Activity, useEffect, useMemo, useRef } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 
 import { useCompany } from '../../api/companies.ts'
 import { ApiError } from '../../api/client.ts'
 import { useLayout } from '../../api/panels.ts'
-import type { Run } from '../../api/runs.ts'
 import { PageHeading } from '../../app/PageHeading.tsx'
-import { RunProgress } from '../../features/runs/RunProgress.tsx'
+import { judgmentLookup } from '../../features/research/judgmentLookup.ts'
+import { useTitledResearch } from '../../features/research/useTitledResearch.ts'
+import { ResearchAnnouncer } from '../../features/research/ResearchAnnouncer.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Spinner } from '../../ui/Spinner.tsx'
@@ -24,7 +25,7 @@ import { panelId, tabId } from './tabIds.ts'
 import { basisWords, followsSwitch } from './tabPeriods.ts'
 import { useFoundFigure } from './useFoundFigure.ts'
 import { useOpenTab } from './useOpenTab.ts'
-import { useShownRuns } from './useShownRuns.ts'
+import { useRunViews } from './useRunViews.tsx'
 import { usePeriodType } from './usePeriodType.ts'
 
 const HEADER_LINK =
@@ -38,20 +39,19 @@ export function CompanyPage() {
 function Company({ ticker }: { ticker: string }) {
   const company = useCompany(ticker)
   const layout = useLayout(ticker)
+  const research = useTitledResearch(ticker)
   const [periodType, choosePeriodType] = usePeriodType()
   useScrollToPanel(layout.data !== undefined)
   const { arrangeLink, search, hash } = useArrangeLink()
   const tabs = useMemo(() => (layout.data ? tabsOf(layout.data) : []), [layout.data])
+  const judgments = useMemo(
+    () => judgmentLookup(research.items ?? [], layout.data?.panels ?? []),
+    [research.items, layout.data],
+  )
   const { open, opened, choose, barStart } = useOpenTab(tabs)
   const shown = tabs.find((tab) => tab.key === open)
   const found = useFoundFigure(layout.data?.panels, periodType, choose)
-  const { runIds, nameRun } = useShownRuns(ticker)
-  const startedRunRef = useRef<number>(undefined)
-
-  const follow = (run: Run) => {
-    startedRunRef.current = run.id
-    nameRun(run.id)
-  }
+  const { views, follow } = useRunViews(ticker)
 
   if (!company.data && company.error instanceof ApiError && company.error.status === 404) {
     return (
@@ -99,9 +99,8 @@ function Company({ ticker }: { ticker: string }) {
       ) : (
         company.error && <Failure what="The status" error={company.error} retry={company.refetch} />
       )}
-      {runIds.map((runId) => (
-        <ShownRun key={runId} runId={runId} startedRunRef={startedRunRef} />
-      ))}
+      {views}
+      <ResearchAnnouncer items={research.items} />
       {layout.data ? (
         <>
           <div ref={barStart} />
@@ -119,7 +118,15 @@ function Company({ ticker }: { ticker: string }) {
               >
                 {opened.includes(tab.key) && (
                   <Activity mode={tab.key === open ? 'visible' : 'hidden'}>
-                    <TabContent ticker={ticker} tab={tab} layout={layout.data} periodType={periodType} />
+                    <TabContent
+                      ticker={ticker}
+                      company={company.data}
+                      tab={tab}
+                      layout={layout.data}
+                      periodType={periodType}
+                      judgments={judgments}
+                      onRunStarted={follow}
+                    />
                   </Activity>
                 )}
               </div>
@@ -134,23 +141,6 @@ function Company({ ticker }: { ticker: string }) {
         </Notice>
       )}
     </>
-  )
-}
-
-/** Takes the focus to the heading of the run just started, whose button is gone. */
-function ShownRun({ runId, startedRunRef }: { runId: number; startedRunRef: RefObject<number | undefined> }) {
-  const box = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (startedRunRef.current !== runId) return
-    startedRunRef.current = undefined
-    box.current?.querySelector('h2')?.focus()
-  })
-
-  return (
-    <div ref={box}>
-      <RunProgress runId={runId} />
-    </div>
   )
 }
 

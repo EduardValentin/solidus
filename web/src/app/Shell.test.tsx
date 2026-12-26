@@ -24,6 +24,8 @@ function renderShell(path = '/') {
           />
           <Route path="/other" element={<PageHeading title="Elsewhere" />} />
           <Route path="/companies/:ticker" element={<PageHeading title="NIKE, Inc." />} />
+          <Route path="/companies/:ticker/research" element={<PageHeading title="NIKE, Inc. research" />} />
+          <Route path="/companies/:ticker/questions" element={<PageHeading title="NIKE, Inc. questions" />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -71,5 +73,12 @@ describe('Shell', () => {
     renderShell()
 
     expect(screen.queryByRole('link', { name: 'NKE' })).toBeNull()
+  })
+
+  it.each(['research', 'questions'])('marks Research as current on the %s page of a company', (page) => {
+    renderShell(`/companies/nke/${page}`)
+
+    expect(screen.getByRole('link', { name: 'Research' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'NKE' })).not.toHaveAttribute('aria-current')
   })
 })

@@ -8,7 +8,7 @@ import { isOverPeriods, newestFirst } from './periodOrder.ts'
 const TREND_PERIODS = 5
 
 /** A table the service built: every cell is its own text. */
-export function BuiltTable({ data, level }: PanelProps) {
+export function BuiltTable({ data, level, rowMarkers, rowActions }: PanelProps) {
   const table = data.table
   if (!table) return <MissingSeries series={data.series} />
   const { shown, newest } = columnsAt(level, table)
@@ -16,7 +16,14 @@ export function BuiltTable({ data, level }: PanelProps) {
   return (
     <>
       <p className="mt-12 mb-0 text-size-caption text-muted">{table.title}</p>
-      <CellTable ticker={data.company} table={shown} corner={table.columns[0] || 'Figure'} newest={newest} />
+      <CellTable
+        ticker={data.company}
+        table={shown}
+        corner={table.columns[0] || 'Figure'}
+        newest={newest}
+        rowMarkers={rowMarkers}
+        rowActions={rowActions}
+      />
       <TableNotes notes={table.notes} />
       <MissingSeries series={data.series} />
     </>

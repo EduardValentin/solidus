@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
+import { NO_QUESTIONS, NO_RESEARCH } from './support.ts'
 
 type Schemas = components['schemas']
 
@@ -90,6 +91,8 @@ async function answerFromTheMocks(page: Page, origin: string) {
   const mocks: Record<string, () => unknown> = {
     'GET /api/companies': () => [COMPANY],
     'GET /api/companies/NKE': () => ({ ...COMPANY, gaps: gaps(finished), waiting: [] }),
+    'GET /api/companies/NKE/research': () => NO_RESEARCH,
+    'GET /api/companies/NKE/thread': () => NO_QUESTIONS,
     'GET /api/companies/NKE/layout': () => ({
       company: 'NKE',
       template: { id: 1, name: 'Standard', is_default: true },

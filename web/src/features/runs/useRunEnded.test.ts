@@ -39,8 +39,16 @@ describe('useRunEnded', () => {
       ['explain', 'NKE'],
       ['company', 'NKE'],
       ['companies'],
+      ['research', 'NKE'],
       ['runs'],
     ])
+  })
+
+  it('reads the research again when a run ends', async () => {
+    const { invalidated, becomes } = await watching(run())
+    await becomes(failed)
+
+    expect(invalidated).toHaveBeenCalledWith({ queryKey: ['research', 'NKE'] })
   })
 
   it('stays silent about a run that had ended before', async () => {

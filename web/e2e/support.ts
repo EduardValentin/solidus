@@ -9,6 +9,12 @@ export const NO_PROJECTIONS: components['schemas']['ProjectionListAnswer'] = {
   more: 0,
 }
 
+export const NO_RESEARCH: components['schemas']['ResearchList'] = {
+  latest: null,
+  items: [],
+  more: 0,
+}
+
 export const run = (id: number, status: components['schemas']['Run']['status']): components['schemas']['Run'] => ({
   id,
   kind: 'single_agent',
@@ -30,6 +36,11 @@ export const run = (id: number, status: components['schemas']['Run']['status']):
   finished_at: null,
   last_event: 0,
 })
+
+export const NO_QUESTIONS: components['schemas']['Thread'] = { company: 'NKE', working: null, groups: [], more: 0 }
+
+/** What a company page needs of the status to draw what only a loaded company has. */
+export const LOADED = { depth: 'loaded', loaded_at: '2026-12-25T12:00:00Z' } as const
 
 type Mocks = Record<string, (url: URL) => unknown>
 

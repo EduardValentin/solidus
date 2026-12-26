@@ -1,12 +1,4 @@
-import { useSyncExternalStore } from 'react'
-
-const PHONE = '(max-width: 670px)'
-
-function subscribe(changed: () => void) {
-  const query = window.matchMedia(PHONE)
-  query.addEventListener('change', changed)
-  return () => query.removeEventListener('change', changed)
-}
+import { useMediaQuery } from './useMediaQuery.ts'
 
 /** Whether the screen is as narrow as a phone's, for what the style sheet cannot change, such as the reading order. */
-export const useIsPhone = () => useSyncExternalStore(subscribe, () => window.matchMedia(PHONE).matches)
+export const useIsPhone = () => useMediaQuery('(max-width: 670px)')

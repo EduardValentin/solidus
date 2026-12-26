@@ -2,9 +2,13 @@ import type { PanelData } from '../../api/panels.ts'
 import { ExplainRow } from '../../features/explanations/ExplainRow.tsx'
 import { shownPeriodType } from '../../features/explanations/shownPeriodType.ts'
 import { unitWords, withMinusSign } from '../../ui/format.ts'
+import type { PanelProps } from '../registry.ts'
+import { rowKey } from './rowKey.ts'
 import { CELL, NEWEST, ROW_HEADING, ScrollRegion } from './tableParts.tsx'
 
-export function DataTable({ title, data }: { title: string; data: PanelData }) {
+type Props = Pick<PanelProps, 'rowMarkers' | 'rowActions'> & { title: string; data: PanelData }
+
+export function DataTable({ title, data, rowMarkers, rowActions }: Props) {
   const series = data.series.filter((each) => each.missing === null)
   const units = new Set(series.map((each) => unitWords(each.unit)))
   const periodType = shownPeriodType(data)
@@ -30,6 +34,8 @@ export function DataTable({ title, data }: { title: string; data: PanelData }) {
             key={each.key}
             explained={each.figure && { ticker: data.company, figure: each.figure, periodType }}
             label={each.label}
+            marker={each.figure && rowMarkers?.[rowKey(each.figure)]}
+            action={each.figure && rowActions?.[rowKey(each.figure)]}
             heading={shared === null && each.unit ? `${each.label} (${unitWords(each.unit)})` : each.label}
             headingClass={ROW_HEADING}
             columns={data.periods.length + 1}

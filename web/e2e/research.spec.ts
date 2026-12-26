@@ -1,0 +1,183 @@
+import { expect, test, type Page } from '@playwright/test'
+
+import type { components } from '../src/api/schema'
+import { answerFromTheMocks, LOADED, NO_QUESTIONS, run, sidewaysScroll, tabTo } from './support.ts'
+
+type Schemas = components['schemas']
+
+const PANEL: Schemas['PanelAnswer'] = {
+  id: 1,
+  key: 'revenue',
+  type: 'figure',
+  title: 'Revenue',
+  level: 'trend',
+  tab: 'overview',
+  basis: 'annual',
+  sizes: { glance: { w: 3 }, trend: { w: 6 }, all_data: { w: 12 } },
+  series: [],
+  stacked: false,
+  table: null,
+  argument: null,
+  origin: 'template',
+  hidden: false,
+  broken: null,
+}
+
+const DATA: Schemas['PanelDataAnswer'] = {
+  panel_id: 1,
+  company: 'NKE',
+  type: 'figure',
+  title: 'Revenue',
+  period_type: 'FY',
+  follows_period_switch: false,
+  periods: [],
+  more_periods: 0,
+  series: [],
+  headline: null,
+  members: null,
+  table: null,
+  gap: null,
+  unavailable: null,
+}
+
+const REASON = 'Sales have held their level for five years.'
+
+const item = (changes: Partial<Schemas['ResearchItem']>): Schemas['ResearchItem'] => ({
+  item: 'section:business',
+  kind: 'section',
+  title: 'Business',
+  state: 'passed',
+  level: null,
+  shown_with: null,
+  renewed_by: 'annual_report',
+  needs_renewal: false,
+  rests_on: 'FY2026',
+  findings_count: 0,
+  words: 9,
+  saved_at: '2026-12-26T12:00:00Z',
+  run_id: 5,
+  text: 'NIKE sells footwear.',
+  sources: [],
+  findings: [],
+  fields: {},
+  ...changes,
+})
+
+const judgment = (target: string, title: string, level: 'watch' | 'fine') =>
+  item({ item: `judgment:${target}`, kind: 'judgment', title, level, text: REASON })
+
+const WRITTEN = [item({}), judgment('statement:balance_sheet', 'Balance sheet', 'watch')]
+
+const COMPANY: Schemas['CompanyEntry'] = {
+  ticker: 'NKE',
+  name: 'NIKE, Inc.',
+  favourite: false,
+  ...LOADED,
+  depth: 'researched',
+  refreshed_at: null,
+  warning: null,
+  jobs: [],
+  attention: [],
+  revenue: null,
+}
+
+/** NKE with one panel; a judgment of it appears once the run the owner starts has ended. */
+async function openNike(page: Page, baseURL: string) {
+  let started = false
+  let reads = 0
+  const judged = () => started && reads > 1
+  const queued = () => ({ ...run(9, judged() ? 'completed' : 'running'), kind: 'judgment' })
+  const asked = await answerFromTheMocks(page, new URL(baseURL).origin, {
+    'GET /api/companies': () => [COMPANY],
+    'GET /api/companies/NKE': () => ({ ...COMPANY, gaps: { line_items: [], breakdowns: [] }, waiting: [] }),
+    'GET /api/companies/NKE/thread': () => NO_QUESTIONS,
+    'GET /api/companies/NKE/research': () => ({
+      latest: null,
+      items: judged() ? [...WRITTEN, judgment('panel:1', '1', 'fine')] : WRITTEN,
+      more: 0,
+    }),
+    'GET /api/companies/NKE/layout': () => ({
+      company: 'NKE',
+      template: { id: 1, name: 'Standard', is_default: true },
+      grid: { columns: 12 },
+      latest_periods: { FY: { label: 'FY2026', period_end: '2026-05-31' }, Q: null },
+      tabs: [{ key: 'overview', label: 'Overview' }],
+      panels: [PANEL],
+      hidden: [],
+      defaults: [],
+      more: 0,
+    }),
+    'GET /api/companies/NKE/panels/1/data': () => DATA,
+    'GET /api/tables/peer_links': () => ({ rows: [] }),
+    'GET /api/run-kinds': () => ({ kinds: [{ kind: 'judgment', default_budget_usd: 2 }], budget_limit_usd: 50 }),
+    'GET /api/runs': () => ({ runs: started && !judged() ? [queued()] : [], more: 0 }),
+    'GET /api/runs/9': () => {
+      reads++
+      return queued()
+    },
+    'GET /api/runs/9/events': () => ({ events: [], more: 0 }),
+    'POST /api/runs': () => {
+      started = true
+      return queued()
+    },
+  })
+  // The stream ends at once, so the page reads the run again and finds it done.
+  await page.route('**/api/runs/9/events/stream*', (route) =>
+    route.fulfill({ contentType: 'text/event-stream', body: 'event: end\ndata: {}\n\n' }),
+  )
+  await page.goto('/companies/NKE')
+  return asked
+}
+
+test('judge a panel, see its marker appear and open its reason on the research page', async ({ page, baseURL }) => {
+  const { elsewhere, unmocked } = await openNike(page, baseURL!)
+  const panel = page.locator('#panel-1')
+  const marker = panel.getByRole('button', { name: 'Fine judgment of Revenue', exact: true })
+  await expect(page.getByRole('heading', { level: 1, name: 'NIKE, Inc.' })).toBeFocused()
+  await expect(marker).toHaveCount(0)
+
+  await tabTo(page, panel.getByRole('button', { name: 'Judge this' }))
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('spinbutton')).toHaveValue('2')
+  await tabTo(page, page.getByRole('button', { name: 'Start' }))
+  await page.keyboard.press('Enter')
+
+  await expect(marker).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText('New research: Revenue.')).toHaveAttribute('role', 'status')
+
+  const navigation = page.getByRole('navigation', { name: 'Main' })
+  await navigation.getByRole('link', { name: 'Research' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: 'NIKE, Inc. research' })).toBeFocused()
+
+  const reason = page.locator('#judgment-panel-1')
+  await tabTo(page, reason.locator('summary'), 40)
+  await page.keyboard.press('Enter')
+  await expect(reason.getByText(REASON)).toBeVisible()
+
+  expect(elsewhere, 'requests to another origin').toEqual([])
+  expect(unmocked, 'api calls without a mock').toEqual([])
+})
+
+for (const width of [390, 1440]) {
+  test(`the overview leads to a judgment and does not scroll sideways at ${width} pixels`, async ({
+    page,
+    baseURL,
+  }) => {
+    await page.setViewportSize({ width, height: 844 })
+    const { unmocked } = await openNike(page, baseURL!)
+    const listed = page.getByRole('list', { name: 'Financial judgments' }).getByRole('link', { name: /Balance sheet/ })
+    await expect(listed).toContainText('Watch')
+    await expect(page.getByRole('textbox', { name: /Ask a new question/ })).toBeVisible()
+    expect(await sidewaysScroll(page)).toBe(0)
+
+    await listed.focus()
+    await page.keyboard.press('Enter')
+
+    await expect(page).toHaveURL(/\/companies\/NKE\/research#judgment-statement-balance_sheet$/)
+    await expect(page.locator('#judgment-statement-balance_sheet')).toHaveAttribute('open', '')
+    await expect(page.locator('#judgment-statement-balance_sheet summary')).toBeFocused()
+    expect(await sidewaysScroll(page)).toBe(0)
+    expect(unmocked, 'api calls without a mock').toEqual([])
+  })
+}

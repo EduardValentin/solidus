@@ -9,18 +9,24 @@ type Props = {
   explained: ExplainedFigureRef | null
   label: string
   heading?: ReactNode
+  /** What stands beside the row's heading. */
+  marker?: ReactNode
+  /** What the row offers under its explanation. */
+  action?: ReactNode
   headingClass: string
   columns: number
   children: ReactNode
 }
 
 /** A table row whose header cell explains its figure in a row of its own, opened right after it. */
-export function ExplainRow({ explained, label, heading = label, headingClass, columns, children }: Props) {
+export function ExplainRow(props: Props) {
+  const { explained, label, heading = label, marker, action, headingClass, columns, children } = props
   const [open, setOpen] = useState(false)
   const control = useRef<HTMLButtonElement>(null)
 
   function closeOnEscape(event: KeyboardEvent) {
     if (event.key !== 'Escape' || !open) return
+    if ((event.target as Element).closest('dialog')) return
     event.preventDefault()
     setOpen(false)
     control.current?.focus()
@@ -31,7 +37,10 @@ export function ExplainRow({ explained, label, heading = label, headingClass, co
       <tr>
         <th scope="row" className={headingClass}>
           <span className="flex items-center">
-            <span className="min-w-0">{heading}</span>
+            <span className="min-w-0">
+              {heading}
+              {marker && <> {marker}</>}
+            </span>
             {explained && (
               <Button
                 ref={control}
@@ -58,6 +67,7 @@ export function ExplainRow({ explained, label, heading = label, headingClass, co
               className="sticky left-0 w-[100cqw] whitespace-normal p-14 text-left text-size-body"
             >
               <FigureExplanationContent {...explained} />
+              {action && <div className="mt-14">{action}</div>}
             </div>
           </td>
         </tr>
