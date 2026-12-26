@@ -1,6 +1,6 @@
-import type { FigureExplanation } from '../../api/explanations.ts'
-import { CellWords, DataTable } from '../../ui/DataTable.tsx'
-import { SectionHeading } from '../../ui/Panel.tsx'
+import type { FigureExplanation } from '../api/explanations.ts'
+import { CellWords, DataTable } from '../ui/DataTable.tsx'
+import { SectionHeading } from '../ui/Panel.tsx'
 import { withUnit } from './withUnit.ts'
 
 type Peer = FigureExplanation['peers'][number]

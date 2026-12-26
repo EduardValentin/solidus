@@ -23,7 +23,7 @@ A web app and a data service for factual research on US-listed companies. The se
 | `service/src/solidus/` | The service, one folder per component (below) |
 | `service/tests/` | `unit/`, `postgres/`, `live/`, `port_contracts/`, `fakes/`, `support/` |
 | `service/agents/` | The agents the service runs; `service/agents/shared/` holds what they include: briefs, lenses, settling rules, verdict questions, writing guide |
-| `web/` | The frontend: `web/src/app/`, `web/src/api/`, `web/src/ui/`, `web/src/features/`, `web/src/panels/`, `web/src/pages/`, `web/e2e/` |
+| `web/` | The frontend: `web/src/app/`, `web/src/api/`, `web/src/ui/`, `web/src/explanations/`, `web/src/features/`, `web/src/panels/`, `web/src/pages/`, `web/e2e/` |
 | `designs/visual-spec.md` | Every visual value and behaviour |
 | `.agents/skills/` | `stock-research`, `stock-verdict` (thin clients of the service), `explaining-financial-concepts`. `.claude/skills/` holds a relative symlink to each; never a second copy |
 | `tools/` | Behind `make setup` and `make load`; `tools/check_set/` run by hand |

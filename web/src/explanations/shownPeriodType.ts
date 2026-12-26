@@ -1,4 +1,4 @@
-import type { Panel, PanelData, PanelSeries } from '../../api/panels.ts'
+import type { Panel, PanelData, PanelSeries } from '../api/panels.ts'
 
 type SeriesDescription = Extract<Panel, { broken: null }>['series'][number]
 

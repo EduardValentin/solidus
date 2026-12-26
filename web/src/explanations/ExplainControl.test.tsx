@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
-import { renderWithClient, serve } from '../../testing.tsx'
+import { renderWithClient, serve } from '../testing.tsx'
 import { ExplainControl, type ExplainTarget } from './ExplainControl.tsx'
 import { explanation, term } from './testing.ts'
 

@@ -1,5 +1,5 @@
 import type { PanelData } from '../../api/panels.ts'
-import { shownPeriodType } from '../../features/explanations/shownPeriodType.ts'
+import { shownPeriodType } from '../../explanations/shownPeriodType.ts'
 import { CellWords, DataTable } from '../../ui/DataTable.tsx'
 import { unitWords, withMinusSign } from '../../ui/format.ts'
 import type { PanelProps } from '../registry.ts'

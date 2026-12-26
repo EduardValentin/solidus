@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
-import { explanation } from '../../features/explanations/testing.ts'
+import { explanation } from '../../explanations/testing.ts'
 import { renderWithClient, serve } from '../../testing.tsx'
 import { absent, panelData, series, years } from '../testing.ts'
 import { Table } from './Table.tsx'

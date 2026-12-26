@@ -1,6 +1,6 @@
-import { useExplainFigure } from '../../api/explanations.ts'
+import { useExplainFigure } from '../api/explanations.ts'
 import { Explanation } from './Explanation.tsx'
-import { ReadState } from '../../ui/ReadState.tsx'
+import { ReadState } from '../ui/ReadState.tsx'
 
 export type ExplainedFigureRef = {
   ticker: string

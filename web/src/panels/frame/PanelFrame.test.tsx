@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { Panel } from '../../api/panels.ts'
-import { explanation } from '../../features/explanations/testing.ts'
+import { explanation } from '../../explanations/testing.ts'
 import { renderWithClient, serve } from '../../testing.tsx'
 import { chartViewKey, chooseRange, forgetChartViews } from '../chart/chartViews.ts'
 import { panel, panelData, series, table, years } from '../testing.ts'

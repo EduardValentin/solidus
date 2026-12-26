@@ -1,9 +1,9 @@
 import { Info } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
-import type { Panel, PanelData } from '../../api/panels.ts'
-import { IconButton } from '../../ui/Button.tsx'
-import { Dialog } from '../../ui/Dialog.tsx'
+import type { Panel, PanelData } from '../api/panels.ts'
+import { IconButton } from '../ui/Button.tsx'
+import { Dialog } from '../ui/Dialog.tsx'
 import { FigureExplanationContent, type ExplainedFigureRef } from './FigureExplanationContent.tsx'
 import { PanelExplanation } from './PanelExplanation.tsx'
 import { TermExplanation } from './TermExplanation.tsx'

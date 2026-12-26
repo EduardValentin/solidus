@@ -1,4 +1,4 @@
-import type { FigureExplanation, TermEntry } from '../../api/explanations.ts'
+import type { FigureExplanation, TermEntry } from '../api/explanations.ts'
 
 export function formula(changes: Partial<Formula> = {}): Formula {
   return {

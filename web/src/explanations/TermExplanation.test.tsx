@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { renderWithClient, serve } from '../../testing.tsx'
+import { renderWithClient, serve } from '../testing.tsx'
 import { TermExplanation } from './TermExplanation.tsx'
 import { term } from './testing.ts'
 

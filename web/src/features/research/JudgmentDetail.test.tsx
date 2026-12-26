@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
 import { useResearch, type JudgmentItem } from '../../api/research.ts'
-import { term } from '../explanations/testing.ts'
+import { term } from '../../explanations/testing.ts'
 import { renderWithClient, serve } from '../../testing.tsx'
 import { JudgmentDetail } from './JudgmentDetail.tsx'
 import { judgment } from './testing.ts'

@@ -2,9 +2,9 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
-import type { Panel, PanelData } from '../../api/panels.ts'
-import { panel, panelData, series } from '../../panels/testing.ts'
-import { renderWithClient, serve } from '../../testing.tsx'
+import type { Panel, PanelData } from '../api/panels.ts'
+import { panel, panelData, series } from '../panels/testing.ts'
+import { renderWithClient, serve } from '../testing.tsx'
 import { PanelExplanation } from './PanelExplanation.tsx'
 import { explanation, term } from './testing.ts'
 

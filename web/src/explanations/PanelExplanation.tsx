@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
 
-import { useExplanations } from '../../api/explanations.ts'
-import type { Panel, PanelData, PanelSeries } from '../../api/panels.ts'
-import { Disclosure } from '../../ui/Disclosure.tsx'
+import { useExplanations } from '../api/explanations.ts'
+import type { Panel, PanelData, PanelSeries } from '../api/panels.ts'
+import { Disclosure } from '../ui/Disclosure.tsx'
 import { FigureExplanationContent } from './FigureExplanationContent.tsx'
 import { descriptionOf, shownPeriodType } from './shownPeriodType.ts'
 import { TermExplanation } from './TermExplanation.tsx'

@@ -10,7 +10,7 @@ import {
 
 import { ChartTooltip } from '../../ui/ChartFrame.tsx'
 import { chartSeries } from './Legend.tsx'
-import { withUnit } from '../../features/explanations/withUnit.ts'
+import { withUnit } from '../../explanations/withUnit.ts'
 import { missingWords, slotsOf } from './breaks.ts'
 import { rangeWords } from './chartRange.ts'
 import { InspectedPeriod } from './InspectedPeriod.tsx'

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import type { PanelSeries } from '../../api/panels.ts'
-import { ExplainControl } from '../../features/explanations/ExplainControl.tsx'
+import { ExplainControl } from '../../explanations/ExplainControl.tsx'
 import type { PanelProps } from '../registry.ts'
 import { rowKey } from './rowKey.ts'
 

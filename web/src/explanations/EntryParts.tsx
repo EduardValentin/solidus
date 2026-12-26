@@ -1,5 +1,5 @@
-import type { FigureExplanation } from '../../api/explanations.ts'
-import { SectionHeading } from '../../ui/Panel.tsx'
+import type { FigureExplanation } from '../api/explanations.ts'
+import { SectionHeading } from '../ui/Panel.tsx'
 
 export function EntryParts({ entry }: { entry: NonNullable<FigureExplanation['entry']> }) {
   const parts = [

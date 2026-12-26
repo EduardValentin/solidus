@@ -1,6 +1,6 @@
-import { Facts } from '../../ui/Facts.tsx'
-import type { FigureExplanation } from '../../api/explanations.ts'
-import { SectionHeading } from '../../ui/Panel.tsx'
+import { Facts } from '../ui/Facts.tsx'
+import type { FigureExplanation } from '../api/explanations.ts'
+import { SectionHeading } from '../ui/Panel.tsx'
 import { withUnit } from './withUnit.ts'
 
 const POSITIONS: Record<string, string> = {

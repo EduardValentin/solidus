@@ -1,4 +1,4 @@
-import type { FigureExplanation } from '../../api/explanations.ts'
+import type { FigureExplanation } from '../api/explanations.ts'
 import { EntryParts } from './EntryParts.tsx'
 import { HistoryPlace } from './HistoryPlace.tsx'
 import { PeerValues } from './PeerValues.tsx'

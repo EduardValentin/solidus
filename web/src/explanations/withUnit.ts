@@ -1,4 +1,4 @@
-import { unitWords, withMinusSign } from '../../ui/format.ts'
+import { unitWords, withMinusSign } from '../ui/format.ts'
 
 const SCALED_UNITS = ['USD', 'shares', 'USD per share']
 

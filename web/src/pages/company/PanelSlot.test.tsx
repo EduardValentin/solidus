@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { Panel, PanelData } from '../../api/panels.ts'
 import type { ResearchItem } from '../../api/research.ts'
-import { explanation } from '../../features/explanations/testing.ts'
+import { explanation } from '../../explanations/testing.ts'
 import { judgmentLookup } from '../../features/research/judgmentLookup.ts'
 import { judgment, kinds } from '../../features/research/testing.ts'
 import { run } from '../../features/runs/testing.ts'

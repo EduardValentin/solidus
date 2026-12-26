@@ -1,7 +1,7 @@
-import type { FigureExplanation } from '../../api/explanations.ts'
+import type { FigureExplanation } from '../api/explanations.ts'
 import { periodLabel } from './periodLabel.ts'
-import { CellWords, DataTable } from '../../ui/DataTable.tsx'
-import { SectionHeading } from '../../ui/Panel.tsx'
+import { CellWords, DataTable } from '../ui/DataTable.tsx'
+import { SectionHeading } from '../ui/Panel.tsx'
 import { withUnit } from './withUnit.ts'
 
 type Formula = NonNullable<FigureExplanation['formula']>

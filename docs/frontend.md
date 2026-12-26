@@ -12,6 +12,10 @@ The API serves the built app under the base path, and any address below it that 
 | Lint, type-check, test, check the API types and build | `make web-check` |
 | Run the browser path, its API mocked | `make web-end-to-end` |
 
+## Layer order
+
+The app composes pages. Pages compose features and panels. Features may show panels, including research references. Panels use explanations. Explanations use the API and UI. These two foundations are independent. Shared code moves down this list when two layers need it. Keep domain names, service queries and company layout out of UI. Tests may use sample data from the panel fixtures.
+
 ## Composing a page
 
 Open `/system` in development for live examples with invented data. Import primitives directly from `web/src/ui/`. Use Tailwind for placement, with four pixels per spacing step at the default text size. Set colour, type, internal padding and interaction states inside the primitive. Wrap every screen in `Page`. ESLint refuses raw controls, arbitrary values, hex colours and `@base-ui/react` outside `web/src/ui/`.
@@ -36,7 +40,7 @@ The company page, `/companies/<TICKER>`, is in `web/src/pages/company/`: the sta
 
 A chart's controls are in `web/src/panels/chart/`: the legend's buttons turn series off, `RangeControl` chooses the periods under the plot, `Inspect` shows and speaks one period's exact values, and "Larger view" repeats the chart in a dialog. The series and the range are kept in `web/src/panels/chart/chartViews.ts`, per company, panel and frequency, until the page is reloaded; nothing is stored. A new chart type gets all of it by calling `useChart` for what to draw, drawing it inside `ChartPanel` with its `larger` property passed on, and being listed in `CHARTS` of the registry. `web/e2e/chart.spec.ts` measures that no label covers another, at 390 and 1440 pixels, with each series off and each range.
 
-`ExplainControl` in `web/src/features/explanations/` explains a target in place: a figure, a panel, or a term such as a status or a judgment level. The frame puts one under every panel title, and a table draws a row with `ExplainRow`, which adds the control when the row stands for a figure. Nothing is read before a control opens, and an answer is kept for the session; a refresh or a run that ends, a changed peer and the end of a new peer's load drop the company's `['explain', ticker]`.
+`ExplainControl` in `web/src/explanations/` explains a target in place: a figure, a panel, or a term such as a status or a judgment level. The frame puts one under every panel title, and a table draws a row with `ExplainRow`, which adds the control when the row stands for a figure. Nothing is read before a control opens, and an answer is kept for the session; a refresh or a run that ends, a changed peer and the end of a new peer's load drop the company's `['explain', ticker]`.
 
 "Arrange panels" in the company actions menu opens `/companies/<TICKER>/arrange`, in `web/src/pages/arrange/`, on the tab that was open: one tab's panels as rows, moved within the tab by drag, arrow keys or buttons; "Subject" to choose among all seven; the selected panel's "Move to subject", title and level, in a sheet on a phone, hiding or deleting; the hidden ones, which "Restore" returns to their own tab; and "Reset". Nothing is saved before "Done", which sends one `PUT` of what changed and then a `DELETE` for each of the company's own panels removed, and returns to the selected tab. The page knows no panel type.
 
