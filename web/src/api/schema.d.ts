@@ -666,6 +666,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/layout-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lists the layout templates, each with its number of panels and of companies following it.
+         * @description Lists the layout templates, each with its number of panels and of companies following it.
+         *     Use it to find a template id. Returns templates, each with id, name and whether it is the default, and how many more follow.
+         */
+        get: operations["list_layout_templates_api_layout_templates_get"];
+        put?: never;
+        /**
+         * Creates a layout template, empty or as a copy of another.
+         * @description Creates a layout template, empty or as a copy of another.
+         *     A name that exists answers with that template and created false. Returns the template, or every reason for refusing.
+         */
+        post: operations["create_layout_template_api_layout_templates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/layout-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shows one layout template with its panels.
+         * @description Shows one layout template with its panels.
+         *     Use it before arranging a template. Returns its name, whether it is the default, the companies following it, the grid and its panels in order.
+         */
+        get: operations["layout_template_api_layout_templates__id__get"];
+        /**
+         * Renames a layout template, marks it as the default, or stores the order, levels and titles of its panels.
+         * @description Renames a layout template, marks it as the default, or stores the order, levels and titles of its panels.
+         *     What is not given stays. Every company following it shows the change. Returns the template, or every reason for refusing.
+         */
+        put: operations["update_layout_template_api_layout_templates__id__put"];
+        post?: never;
+        /**
+         * Deletes a layout template and returns its companies to the default.
+         * @description Deletes a layout template and returns its companies to the default.
+         *     The default and Standard are refused. Returns the companies returned, none when it was already gone.
+         */
+        delete: operations["delete_layout_template_api_layout_templates__id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{ticker}/layout-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Chooses the layout template a company's page follows.
+         * @description Chooses the layout template a company's page follows.
+         *     Choosing the default follows whichever is the default later. Overrides of panels outside the template are dropped; the company's own panels stay. Returns the layout.
+         */
+        put: operations["choose_layout_template_api_companies__ticker__layout_template_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{ticker}/layout/save-as-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Saves a company's page as a new layout template.
+         * @description Saves a company's page as a new layout template.
+         *     Hidden panels are left out. Returns the template and not_copied: panels showing figures only this company has, each with its reason. The company keeps its template.
+         */
+        post: operations["save_layout_as_template_api_companies__ticker__layout_save_as_template_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/companies/{ticker}/sections": {
         parameters: {
             query?: never;
@@ -1282,6 +1381,60 @@ export interface components {
              */
             reset: boolean;
         };
+        /** Body_choose_layout_template_api_companies__ticker__layout_template_put */
+        Body_choose_layout_template_api_companies__ticker__layout_template_put: {
+            /**
+             * Template Id
+             * @description The template's id, as list_layout_templates gives it.
+             */
+            template_id: number;
+        };
+        /** Body_create_layout_template_api_layout_templates_post */
+        Body_create_layout_template_api_layout_templates_post: {
+            /**
+             * Name
+             * @description The template's name, 1 to 60 characters.
+             */
+            name: string;
+            /**
+             * Copy Of
+             * @description The id of the template whose panels are copied; without it the new one is empty.
+             */
+            copy_of?: number | null;
+        };
+        /** Body_save_layout_as_template_api_companies__ticker__layout_save_as_template_post */
+        Body_save_layout_as_template_api_companies__ticker__layout_save_as_template_post: {
+            /**
+             * Name
+             * @description The template's name, 1 to 60 characters.
+             */
+            name: string;
+        };
+        /** Body_update_layout_template_api_layout_templates__id__put */
+        Body_update_layout_template_api_layout_templates__id__put: {
+            /**
+             * Name
+             * @description The template's name, 1 to 60 characters.
+             */
+            name?: string | null;
+            /**
+             * Is Default
+             * @description True makes it the default template; the earlier default loses the mark.
+             */
+            is_default?: boolean | null;
+            /**
+             * Order
+             * @description Panel ids from first to last. Panels left out follow in their present order.
+             */
+            order?: number[] | null;
+            /**
+             * Panels
+             * @description The panels to change, each with panel_id (from layout_template) and any of level (glance, trend or all_data) and title. A null level or title returns to the default.
+             */
+            panels?: {
+                [key: string]: unknown;
+            }[] | null;
+        };
         /** BreakdownProposal */
         BreakdownProposal: {
             /**
@@ -1483,6 +1636,22 @@ export interface components {
             /** Confirmed At */
             confirmed_at: string;
         };
+        /** CreatedTemplateAnswer */
+        CreatedTemplateAnswer: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Is Default */
+            is_default: boolean;
+            /** Companies */
+            companies: string[];
+            grid: components["schemas"]["Grid"];
+            /** Panels */
+            panels: (components["schemas"]["PanelAnswer"] | components["schemas"]["BrokenPanelAnswer"])[];
+            /** Created */
+            created: boolean;
+        };
         /** DefaultPanel */
         DefaultPanel: {
             /** Id */
@@ -1492,6 +1661,15 @@ export interface components {
              * @enum {string}
              */
             level: "glance" | "trend" | "all_data";
+        };
+        /** DeletedTemplateAnswer */
+        DeletedTemplateAnswer: {
+            /** Template Id */
+            template_id: number;
+            /** Deleted */
+            deleted: boolean;
+            /** Companies Returned To Default */
+            companies_returned_to_default: string[];
         };
         /** DerivedAnswer */
         DerivedAnswer: {
@@ -2114,6 +2292,15 @@ export interface components {
             /** Base Value */
             base_value: number | null;
         };
+        /** NotCopiedPanel */
+        NotCopiedPanel: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string | null;
+            /** Reason */
+            reason: string;
+        };
         /** NotReportedClaim */
         NotReportedClaim: {
             /**
@@ -2731,6 +2918,22 @@ export interface components {
              */
             level: "fine" | "watch" | "concern";
         };
+        /** SavedTemplateAnswer */
+        SavedTemplateAnswer: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Is Default */
+            is_default: boolean;
+            /** Companies */
+            companies: string[];
+            grid: components["schemas"]["Grid"];
+            /** Panels */
+            panels: (components["schemas"]["PanelAnswer"] | components["schemas"]["BrokenPanelAnswer"])[];
+            /** Not Copied */
+            not_copied: components["schemas"]["NotCopiedPanel"][];
+        };
         /** SearchMatch */
         SearchMatch: {
             /** Ticker */
@@ -2894,6 +3097,40 @@ export interface components {
             name: string;
             /** Is Default */
             is_default: boolean;
+        };
+        /** TemplateAnswer */
+        TemplateAnswer: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Is Default */
+            is_default: boolean;
+            /** Companies */
+            companies: string[];
+            grid: components["schemas"]["Grid"];
+            /** Panels */
+            panels: (components["schemas"]["PanelAnswer"] | components["schemas"]["BrokenPanelAnswer"])[];
+        };
+        /** TemplateListAnswer */
+        TemplateListAnswer: {
+            /** Templates */
+            templates: components["schemas"]["TemplateSummary"][];
+            /** More */
+            more: number;
+        };
+        /** TemplateSummary */
+        TemplateSummary: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Is Default */
+            is_default: boolean;
+            /** Panels */
+            panels: number;
+            /** Companies */
+            companies: number;
         };
         /** Thread */
         Thread: {
@@ -4303,6 +4540,245 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RemovedAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_layout_templates_api_layout_templates_get: {
+        parameters: {
+            query?: {
+                /** @description The most templates to return, from 1 to 200. */
+                limit?: number;
+                /** @description How many templates to skip before the first one returned. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateListAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_layout_template_api_layout_templates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Body_create_layout_template_api_layout_templates_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedTemplateAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layout_template_api_layout_templates__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The template's id, as list_layout_templates gives it. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_layout_template_api_layout_templates__id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The template's id, as list_layout_templates gives it. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Body_update_layout_template_api_layout_templates__id__put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_layout_template_api_layout_templates__id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The template's id, as list_layout_templates gives it. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedTemplateAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_layout_template_api_companies__ticker__layout_template_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company's ticker, such as NKE. */
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Body_choose_layout_template_api_companies__ticker__layout_template_put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_layout_as_template_api_companies__ticker__layout_save_as_template_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company's ticker, such as NKE. */
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Body_save_layout_as_template_api_companies__ticker__layout_save_as_template_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedTemplateAnswer"];
                 };
             };
             /** @description Validation Error */

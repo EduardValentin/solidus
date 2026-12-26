@@ -86,6 +86,15 @@ OPENING_SENTENCES = {
     "thread": "Shows a company's questions, latest activity first, each with its replies, its follow-ups and their "
               "state.",
     "continue_run": "Continues a failed, cancelled or budget-reached run.",
+    "list_layout_templates": "Lists the layout templates, each with its number of panels and of companies following "
+        "it.",
+    "layout_template": "Shows one layout template with its panels.",
+    "create_layout_template": "Creates a layout template, empty or as a copy of another.",
+    "update_layout_template": "Renames a layout template, marks it as the default, or stores the order, levels and "
+        "titles of its panels.",
+    "delete_layout_template": "Deletes a layout template and returns its companies to the default.",
+    "choose_layout_template": "Chooses the layout template a company's page follows.",
+    "save_layout_as_template": "Saves a company's page as a new layout template.",
 }
 TOOL_ONLY_OPENING_SENTENCES = {
     "report_findings": "Records what a reviewer found on the step that calls it, replacing what the step reported "
@@ -104,7 +113,8 @@ AT_MOST_60_WORDS = (
     "list_projections", "start_run", "run", "list_runs", "list_run_kinds", "run_events", "cancel_run",
     "continue_run", "report_findings", "define_kpi", "record_kpi_value", "list_kpis", "arrange_layout",
     "read_kpis_by_rule", "send_message", "retry_message", "thread",
-    "read_usage",
+    "read_usage", "list_layout_templates", "layout_template", "create_layout_template", "update_layout_template",
+    "delete_layout_template", "choose_layout_template", "save_layout_as_template",
 )
 
 

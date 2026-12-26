@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { request } from './client.ts'
@@ -32,9 +32,10 @@ const named = <T extends { type: unknown; title: unknown }>(answer: T, fallback:
   title: String(answer.title ?? fallback),
 })
 
-const namedPanels = (layout: LayoutAnswer): Layout => ({
-  ...layout,
-  panels: layout.panels.map((panel) => named(panel, panel.key) as Panel),
+/** A layout, or a template, whose every panel has a type and a title. */
+export const namedPanels = <T extends Pick<LayoutAnswer, 'panels'>>(answer: T): Omit<T, 'panels'> & { panels: Panel[] } => ({
+  ...answer,
+  panels: answer.panels.map((panel) => named(panel, panel.key) as Panel),
 })
 
 export function useLayout(ticker: string) {
@@ -70,13 +71,23 @@ export function useArrangeLayout(ticker: string) {
   })
 }
 
-/** Deletes one of the company's own panels; a template's panel would go from every page that follows it. */
+/**
+ * Reads again what a change to a template can change: the list, any template and the page of any company.
+ * A `deleted` template is not asked for, as the service no longer has it.
+ */
+export const refreshTemplatesAndPages = (client: QueryClient, deleted?: number) =>
+  client.invalidateQueries({
+    predicate: ({ queryKey: [kind, id] }) =>
+      kind === 'layout-templates' || kind === 'layout' || (kind === 'layout-template' && id !== deleted),
+  })
+
+/** Deletes one panel of the company's page. A template's panel goes from every page that follows the template. */
 export function useRemovePanel(ticker: string) {
   const client = useQueryClient()
   return useMutation({
     scope: saveScope(ticker),
     mutationFn: (panelId: number) =>
       request<Schemas['RemovedAnswer']>('DELETE', `/companies/${encodeURIComponent(ticker)}/panels/${panelId}`),
-    onSuccess: () => client.invalidateQueries({ queryKey: layoutKey(ticker) }),
+    onSuccess: () => refreshTemplatesAndPages(client),
   })
 }

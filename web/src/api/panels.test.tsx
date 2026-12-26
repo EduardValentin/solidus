@@ -48,10 +48,14 @@ describe('panels', () => {
   it('removes a panel and asks for the layout again', async () => {
     const { result, client, fetched } = setup(() => useRemovePanel('NKE'), { id: 7, removed: true })
     client.setQueryData(['layout', 'NKE'], layout)
+    // The panel may be a template's, which every company that follows it loses.
+    const others = [['layout', 'DECK'], ['layout-template', 1], ['layout-templates']]
+    for (const key of others) client.setQueryData(key, {})
 
     await act(() => result.current.mutateAsync(7))
 
     expect(fetched).toHaveBeenCalledWith('/api/companies/NKE/panels/7', { method: 'DELETE' })
     expect(client.getQueryState(['layout', 'NKE'])?.isInvalidated).toBe(true)
+    for (const key of others) expect(client.getQueryState(key)?.isInvalidated).toBe(true)
   })
 })

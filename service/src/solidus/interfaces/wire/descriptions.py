@@ -441,6 +441,43 @@ PANEL_PERIOD_TYPE = "FY for fiscal years, Q for quarters or TTM. A series that p
 PANEL_PERIODS = "The most periods to return, the latest ones, from 1 to 200."
 LAYOUT_LIMIT = "The most panels to return, from 1 to 200."
 LAYOUT_OFFSET = "How many panels to skip before the first one returned."
+LIST_LAYOUT_TEMPLATES = (
+    "Lists the layout templates, each with its number of panels and of companies following it.\n"
+    "Use it to find a template id. Returns templates, each with id, name and whether it is the default, and how "
+    "many more follow.")
+LAYOUT_TEMPLATE = (
+    "Shows one layout template with its panels.\n"
+    "Use it before arranging a template. Returns its name, whether it is the default, the companies following it, "
+    "the grid and its panels in order.")
+CREATE_LAYOUT_TEMPLATE = (
+    "Creates a layout template, empty or as a copy of another.\n"
+    "A name that exists answers with that template and created false. Returns the template, or every reason for "
+    "refusing.")
+UPDATE_LAYOUT_TEMPLATE = (
+    "Renames a layout template, marks it as the default, or stores the order, levels and titles of its panels.\n"
+    "What is not given stays. Every company following it shows the change. Returns the template, or every reason "
+    "for refusing.")
+DELETE_LAYOUT_TEMPLATE = (
+    "Deletes a layout template and returns its companies to the default.\n"
+    "The default and Standard are refused. Returns the companies returned, none when it was already gone.")
+CHOOSE_LAYOUT_TEMPLATE = (
+    "Chooses the layout template a company's page follows.\n"
+    "Choosing the default follows whichever is the default later. Overrides of panels outside the template are "
+    "dropped; the company's own panels stay. Returns the layout.")
+SAVE_LAYOUT_AS_TEMPLATE = (
+    "Saves a company's page as a new layout template.\n"
+    "Hidden panels are left out. Returns the template and not_copied: panels showing figures only this company "
+    "has, each with its reason. The company keeps its template.")
+TEMPLATE_ID = "The template's id, as list_layout_templates gives it."
+TEMPLATE_NAME = "The template's name, 1 to 60 characters."
+TEMPLATE_COPY_OF = "The id of the template whose panels are copied; without it the new one is empty."
+TEMPLATE_IS_DEFAULT = "True makes it the default template; the earlier default loses the mark."
+TEMPLATE_PANELS = (
+    "The panels to change, each with panel_id (from layout_template) and any of level (glance, trend or all_data) "
+    "and title. A null level or title returns to the default.")
+TEMPLATE_ORDER = "Panel ids from first to last. Panels left out follow in their present order."
+TEMPLATE_LIMIT = "The most templates to return, from 1 to 200."
+TEMPLATE_OFFSET = "How many templates to skip before the first one returned."
 SAVE_SECTION = (
     "Saves one research section of a company, replacing the one under that key, and checks it.\n"
     "Returns the status, passed or has_findings, and every finding with its rule, line and sentence. A table, a "

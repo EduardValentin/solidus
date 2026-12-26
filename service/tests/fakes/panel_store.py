@@ -22,20 +22,7 @@ class InMemoryPanelStore:
         self._followed: dict[str, int] = {}
         self._overrides: dict[tuple[str, int], PanelOverride] = {}
         self._seeded: set[str] = set()
-        self.add_template("Standard", is_default=True)
-
-    def add_template(self, name: str, *, is_default: bool = False) -> LayoutTemplate:
-        template = LayoutTemplate(next(self._template_ids), name, is_default)
-        self._templates[template.id] = template
-        return template
-
-    def remove_template(self, template_id: int) -> None:
-        for panel in self.panels_of_template(template_id):
-            self.delete_panel(panel.id)
-        del self._templates[template_id]
-
-    def follow(self, company: str, template_id: int) -> None:
-        self._followed[company] = template_id
+        self.make_default(self.create_template("Standard").id)
 
     def put(self, panel: StoredPanel) -> None:
         if (panel.template_id is None) == (panel.company is None):
@@ -45,12 +32,46 @@ class InMemoryPanelStore:
     def default_template(self) -> LayoutTemplate:
         return next(each for each in self._templates.values() if each.is_default)
 
+    def templates(self) -> list[LayoutTemplate]:
+        return [each for _, each in sorted(self._templates.items())]
+
+    def template(self, template_id: int) -> LayoutTemplate | None:
+        return self._templates.get(template_id)
+
     def template_named(self, name: str) -> LayoutTemplate | None:
         return next((each for each in self._templates.values() if each.name == name), None)
 
     def template_of(self, company: str) -> LayoutTemplate:
         followed = self._followed.get(company)
         return self.default_template() if followed is None else self._templates[followed]
+
+    def create_template(self, name: str) -> LayoutTemplate:
+        template = LayoutTemplate(next(self._template_ids), name, False)
+        self._templates[template.id] = template
+        return template
+
+    def rename_template(self, template_id: int, name: str) -> None:
+        self._templates[template_id] = replace(self._existing_template(template_id), name=name)
+
+    def make_default(self, template_id: int) -> None:
+        self._existing_template(template_id)
+        self._templates = {number: replace(each, is_default=number == template_id)
+                           for number, each in self._templates.items()}
+
+    def delete_template(self, template_id: int) -> None:
+        for panel in self.panels_of_template(template_id):
+            self.delete_panel(panel.id)
+        self._followed = {company: number for company, number in self._followed.items() if number != template_id}
+        self._templates.pop(template_id, None)
+
+    def follow_template(self, company: str, template_id: int | None) -> None:
+        if template_id is None:
+            self._followed.pop(company, None)
+        else:
+            self._followed[company] = template_id
+
+    def followers(self, template_id: int) -> list[str]:
+        return sorted(company for company, number in self._followed.items() if number == template_id)
 
     def panels_of_template(self, template_id: int) -> list[StoredPanel]:
         return self._owned_by(template_id, None)
@@ -90,11 +111,22 @@ class InMemoryPanelStore:
         stored = self._company_panel(panel_id)
         self._panels[panel_id] = replace(stored, description=stored.description | {"title": title})
 
+    def arrange_template_panel(self, panel_id: int, *, place: int, level: Level, title: str) -> None:
+        stored = self._panels.get(panel_id)
+        if stored is None or stored.template_id is None:
+            raise PanelNotFound(f"no template panel {panel_id}")
+        self._panels[panel_id] = replace(
+            stored, place=place, level=level, description=stored.description | {"title": title})
+
     def save_override(self, override: PanelOverride) -> None:
         self._overrides[override.company, override.panel_id] = override
 
     def delete_override(self, company: str, panel_id: int) -> None:
         self._overrides.pop((company, panel_id), None)
+
+    def delete_overrides_outside(self, company: str, template_id: int) -> None:
+        inside = {each.id for each in self.panels_of_template(template_id)}
+        self._overrides = {key: each for key, each in self._overrides.items() if key[0] != company or key[1] in inside}
 
     def delete_panel(self, panel_id: int) -> None:
         self._panels.pop(panel_id, None)
@@ -105,6 +137,11 @@ class InMemoryPanelStore:
 
     def mark_seeded(self, key: str) -> None:
         self._seeded.add(key)
+
+    def _existing_template(self, template_id: int) -> LayoutTemplate:
+        if template_id not in self._templates:
+            raise PanelNotFound(f"no layout template {template_id}")
+        return self._templates[template_id]
 
     def _company_panel(self, panel_id: int) -> StoredPanel:
         stored = self._panels.get(panel_id)

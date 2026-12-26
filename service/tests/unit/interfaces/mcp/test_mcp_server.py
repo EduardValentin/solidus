@@ -62,7 +62,9 @@ TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statemen
          "read_projection_tracking", "list_projections",
          "start_run", "run", "list_runs", "list_run_kinds", "run_events", "cancel_run", "continue_run",
          "report_findings", "define_kpi", "record_kpi_value", "list_kpis",
-         "send_message", "retry_message", "thread", "read_kpis_by_rule", "read_usage"}
+         "send_message", "retry_message", "thread", "read_kpis_by_rule", "read_usage",
+         "list_layout_templates", "layout_template", "create_layout_template", "update_layout_template",
+         "delete_layout_template", "choose_layout_template", "save_layout_as_template"}
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
 ASSUMPTIONS = {name: 5 for name in ASSUMPTION_NAMES}

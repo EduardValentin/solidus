@@ -1,24 +1,35 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { ApiError } from '../../api/client.ts'
-import { type Layout, type Level } from '../../api/panels.ts'
+import type { Level } from '../../api/panels.ts'
+import type { Template } from '../../api/templates.ts'
 import { LEVELS, levelIndex } from '../../panels/frame/levels.ts'
 import { Button } from '../../ui/Button.tsx'
+import { counted } from '../../ui/format.ts'
 import { Notice } from '../../ui/Notice.tsx'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 import { HiddenPanels } from './HiddenPanels.tsx'
 import { PanelEditor } from './PanelEditor.tsx'
 import { PanelList } from './PanelList.tsx'
-import { useArrangementDraft, type DraftPanel } from './useArrangementDraft.ts'
+import { useArrangementDraft, type DraftPanel, type DraftStart } from './useArrangementDraft.ts'
 import { useSaveArrangement } from './useSaveArrangement.ts'
 
+type Props = {
+  ticker: string
+  start: DraftStart
+  /** The template being arranged, when it is not the company's page. */
+  template?: Pick<Template, 'id' | 'name' | 'companies'>
+  onUnsaved: (unsaved: boolean) => void
+}
+
 /**
- * The arranging of one company's page, from the layout it was opened with. Its first part stands beside
- * the page's heading and the rest wraps below both.
+ * The arranging of one company's page or of its template, from the panels it was opened with. Its first part
+ * stands beside the page's heading and the rest wraps below both.
  */
-export function Arranging({ ticker, layout }: { ticker: string; layout: Layout }) {
-  const draft = useArrangementDraft(layout)
-  const save = useSaveArrangement(ticker)
+export function Arranging({ ticker, start, template, onUnsaved }: Props) {
+  const draft = useArrangementDraft(start)
+  const save = useSaveArrangement(ticker, template?.id)
+  const done = template ? `Save for ${counted(template.companies.length, 'company', 'companies')}` : 'Done'
   const [picked, setPicked] = useState<number | null>(null)
   const [announced, announce] = useState('')
   const rest = useRef<HTMLDivElement>(null)
@@ -34,6 +45,17 @@ export function Arranging({ ticker, layout }: { ticker: string; layout: Layout }
     focusRow.current = null
     target?.focus()
   })
+
+  useEffect(() => onUnsaved(draft.unsaved), [onUnsaved, draft.unsaved])
+
+  /** What deleting the panel does; nothing when the panel can only be hidden. */
+  function removalOf(panel: DraftPanel) {
+    if (template) {
+      const pages = counted(template.companies.length, 'company', 'companies')
+      return `${template.name} and the pages of ${pages} lose this panel. It is deleted when you press ${done}.`
+    }
+    return panel.own ? 'This panel belongs to this company alone. It is deleted when you press Done.' : undefined
+  }
 
   function takeOff(panel: DraftPanel, how: 'hide' | 'remove') {
     const index = draft.shown.indexOf(panel)
@@ -69,9 +91,9 @@ export function Arranging({ ticker, layout }: { ticker: string; layout: Layout }
   return (
     <>
       <div className="flex gap-9">
-        <Button onClick={reset}>Reset</Button>
+        {!template && <Button onClick={reset}>Reset</Button>}
         <Button disabled={save.saving} onClick={() => save.done(draft.changes(), draft.markSaved)}>
-          Done
+          {done}
         </Button>
       </div>
       <div ref={rest} className="w-full">
@@ -90,13 +112,14 @@ export function Arranging({ ticker, layout }: { ticker: string; layout: Layout }
           <PanelEditor
             key={selected.id}
             panel={selected}
+            removal={removalOf(selected)}
             onRename={(title) => rename(selected, title)}
             onLevel={(level) => setLevel(selected, level)}
             onHide={() => takeOff(selected, 'hide')}
             onDelete={() => takeOff(selected, 'remove')}
           />
         )}
-        <HiddenPanels panels={draft.hidden} onRestore={restore} />
+        {!template && <HiddenPanels panels={draft.hidden} onRestore={restore} />}
         <VisuallyHidden>
           <span aria-live="polite">{announced}</span>
         </VisuallyHidden>
