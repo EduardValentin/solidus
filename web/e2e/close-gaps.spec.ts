@@ -19,7 +19,7 @@ const COMPANY = {
 }
 
 const gaps = (closed: boolean) => ({
-  line_items: closed ? [] : [{ line_item: 'operating_income', label: 'Operating income', problem: 'unmapped', fiscal_years: [2026] }],
+  line_items: closed ? [] : [{ line_item: 'operating_income', label: 'Operating income', problem: 'no source found', fiscal_years: [2026] }],
   breakdowns: ['channels'],
   sentences: [...(closed ? [] : ['1 line item has no source']), '1 revenue breakdown is missing'],
 })
@@ -168,7 +168,8 @@ test('start closing gaps, see a step work and end, see the count of gaps fall', 
   await tabTo(page, page.getByRole('button', { name: '2 data gaps' }))
   await page.keyboard.press('Enter')
   const gapList = page.getByRole('dialog', { name: /data gap/ })
-  await expect(gapList.getByText('1 line item has no source')).toBeVisible()
+  await expect(gapList.getByRole('heading', { name: '1 line item has no source' })).toBeVisible()
+  await expect(gapList.getByText('Operating income: no source found (FY2026)')).toBeVisible()
 
   await tabTo(page, page.getByRole('button', { name: 'Close gaps' }))
   await page.keyboard.press('Enter')
@@ -193,8 +194,8 @@ test('start closing gaps, see a step work and end, see the count of gaps fall', 
   await expect(view.getByRole('button', { name: 'Stop run' })).toBeHidden()
   await expect(marked).toBeHidden()
   await page.getByRole('button', { name: '1 data gap' }).click()
-  await expect(gapList.getByText('1 revenue breakdown is missing')).toBeVisible()
-  await expect(gapList.getByText('1 line item has no source')).toHaveCount(0)
+  await expect(gapList.getByRole('heading', { name: '1 revenue breakdown is missing' })).toBeVisible()
+  await expect(gapList.getByText('Operating income: no source found (FY2026)')).toHaveCount(0)
   await expect(gapList).toContainText('Closing was last tried on 25 Dec 2026: Closed operating income.')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: '1 data gap' })).toBeFocused()
