@@ -48,11 +48,11 @@ export function Stat({ label, fullLabel, value, comparison, trend, status, onOpe
       </Label>{' '}
       <Value className="col-span-full flex flex-wrap items-center justify-between gap-2">
         {value == null ? (
-          <span className="text-control text-accent">{onOpen ? 'Data gaps' : '—'}</span>
+          <span className="text-control text-warn">{onOpen ? 'Data gaps' : '—'}</span>
         ) : (
           <>
             <span className="text-section font-[550] tracking-[-.03em] @min-[14rem]:text-display">{value}</span>
-            {trend && <MiniBars values={trend.slice(-5)} className="hidden w-16 @min-[14rem]:block" />}
+            {trend && <MiniBars values={trend.slice(-5)} className="hidden w-11 @min-[9rem]:block @min-[14rem]:w-16" />}
           </>
         )}
       </Value>{' '}
@@ -72,7 +72,7 @@ export function Stat({ label, fullLabel, value, comparison, trend, status, onOpe
 export function StatStrip({ children }: { children: ReactNode }) {
   return (
     <div className="@container overflow-hidden rounded-panel border border-rule">
-      <div className="grid gap-px bg-rule @min-[20rem]:grid-cols-2 @min-[52rem]:grid-cols-4 [&>:only-child]:col-span-full @min-[52rem]:has-[>:nth-child(2):last-child]:grid-cols-2 @min-[52rem]:has-[>:nth-child(3):last-child]:grid-cols-3">
+      <div className="grid gap-px bg-rule @min-[20rem]:grid-cols-2 @min-[52rem]:grid-cols-4 [&>:only-child]:col-span-full @max-[52rem]:[&>:nth-child(3):last-child]:col-span-full @min-[52rem]:has-[>:nth-child(2):last-child]:grid-cols-2 @min-[52rem]:has-[>:nth-child(3):last-child]:grid-cols-3">
         {children}
       </div>
     </div>

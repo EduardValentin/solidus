@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { Button } from '../../ui/Button.tsx'
 import type { Panel } from '../../api/panels.ts'
 import { explanation } from '../../features/explanations/testing.ts'
 import { renderWithClient, serve } from '../../testing.tsx'
@@ -25,49 +26,30 @@ function draw(changes: Partial<ComponentProps<typeof PanelFrame>> = {}) {
 }
 
 describe('PanelFrame', () => {
-  it('draws the title, the controls slot and the periods under an id other pages link to', () => {
-    const { container } = draw({ controls: <button type="button">Extra</button> })
-
+  it('opens the compact detail and controls without changing the saved level', async () => {
+    const { container, props } = draw({ controls: <Button>Extra</Button> })
     expect(screen.getByRole('region', { name: 'Revenue' })).toBe(container.querySelector('#panel-7'))
+    await userEvent.click(screen.getByRole('button', { name: /Revenue/ }))
     expect(screen.getByRole('button', { name: 'Extra' })).toBeInTheDocument()
-    expect(screen.getByText('FY2024 – FY2026')).toBeInTheDocument()
+    expect(screen.getByText('FY2024 – FY2026')).toBeVisible()
+    expect(props.onLevel).not.toHaveBeenCalled()
   })
 
-  it('names the periods the level draws in a panel with no chart', () => {
-    const fiscalYears = [2020, 2021, 2022, 2023, 2024, 2025, 2026]
-    const periods = fiscalYears.map((year) => ({
-      fiscal_year: year,
-      fiscal_quarter: null,
-      period_end: null,
-      label: `FY${year}`,
-      after_transition: null,
-    }))
-    const data = panelData({ periods })
-    const table = panel({ type: 'table' })
-
-    const { unmount } = draw({ panel: table, data, level: 'glance' })
-    expect(screen.getByText('FY2022 – FY2026')).toBeInTheDocument()
-    unmount()
-
-    draw({ panel: table, data, level: 'all_data' })
-    expect(screen.getByText('FY2020 – FY2026')).toBeInTheDocument()
+  it('puts dates on the range and the actual basis on mixed panels', () => {
+    draw({ level: 'trend', mark: 'Annual' })
+    expect(screen.getByRole('button', { name: 'Chart range FY2024 – FY2026' })).toBeVisible()
+    expect(screen.getByText('Annual')).toBeVisible()
   })
 
-  it.each([
-    ['line', 'trend', 'FY', 'Annual'],
-    ['bar', 'all_data', 'FY', 'Annual'],
-    ['figure', 'trend', 'Q', 'Quarterly'],
-  ] as const)('says of a %s chart at %s whether its values are by year or quarter', (type, level, periodType, word) => {
-    draw({ panel: panel({ type }), level, data: panelData({ type, period_type: periodType }) })
-
-    expect(screen.getByText(word)).toBeInTheDocument()
-  })
-
-  it('names the periods of a chart at glance', () => {
-    draw({ level: 'glance' })
-
-    expect(screen.getByText('FY2024 – FY2026')).toBeInTheDocument()
-    expect(screen.queryByText('Annual')).toBeNull()
+  it('keeps the last known value and affected period in the notes of a missing stat', async () => {
+    draw({
+      data: panelData({
+        headline: { ...panelData().headline!, value: null, last_known: { value: 40, period: 'FY2024' } },
+      }),
+    })
+    expect(screen.queryByText(/Last known/)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /Data gaps/ }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('No FY2026 figure. Last known: $40 in FY2024.')
   })
 
   it('shows loading', () => {
@@ -107,22 +89,13 @@ describe('PanelFrame', () => {
     expect(screen.getByText('the series names no figure')).toBeInTheDocument()
   })
 
-  it('has an explain control beside its title at every level', () => {
-    for (const level of ['glance', 'trend', 'all_data'] as const) {
-      const { container, unmount } = draw({ level })
-      const control = screen.getByRole('button', { name: 'Explain Revenue' })
-
-      expect(screen.getByRole('heading', { name: 'Revenue' }).compareDocumentPosition(control)).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      )
-      expect(control.compareDocumentPosition(container.querySelector('[data-chart]')!)).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      )
-      unmount()
-    }
+  it.each(['glance', 'trend', 'all_data'] as const)('has an explain action at %s', async (level) => {
+    draw({ level })
+    await userEvent.click(screen.getByRole('button', { name: level === 'glance' ? /^Revenue / : 'Revenue actions' }))
+    expect(screen.getByRole('button', { name: 'Explain' })).toBeVisible()
   })
 
-  it('keeps the explain control while loading, after a failure and when broken', () => {
+  it('keeps the explain control while loading, after a failure and when broken', async () => {
     const states = [
       { data: undefined },
       { data: undefined, error: new Error('no answer') },
@@ -130,7 +103,8 @@ describe('PanelFrame', () => {
     ]
     for (const state of states) {
       const { unmount } = draw(state)
-      expect(screen.getByText('Explain Revenue')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Revenue actions' }))
+      expect(screen.getByRole('button', { name: 'Explain' })).toBeInTheDocument()
       unmount()
     }
   })
@@ -140,7 +114,8 @@ describe('PanelFrame', () => {
     const figure = { source: 'metric', name: 'roe_pct' }
     draw({ panel: panel({ type: 'figure' }), data: panelData({ type: 'figure', series: [series([1], { figure })] }) })
 
-    await userEvent.click(screen.getByText('Explain Revenue'))
+    await userEvent.click(screen.getByRole('button', { name: /^Revenue / }))
+    await userEvent.click(screen.getByRole('button', { name: 'Explain' }))
 
     expect(await screen.findByRole('heading', { name: 'Return on equity' })).toBeInTheDocument()
     expect(fetched).toHaveBeenCalledExactlyOnceWith(
@@ -162,7 +137,7 @@ describe('PanelFrame', () => {
     expect(screen.getByText('The latest annual report has no income statement.')).toBeInTheDocument()
   })
 
-  it('says which gap affects the years it draws, and follows the range', () => {
+  it('says which gap affects the years it draws, and follows the range', async () => {
     const gap_notes = [{ text: 'Debt repaid: mismatch in FY2016.', fiscal_years: [2016], kind: 'line_item' as const }]
     const data = panelData({ periods: years(11), gap: gap_notes[0]!.text, gap_notes })
     draw({ level: 'trend', data })
@@ -170,24 +145,26 @@ describe('PanelFrame', () => {
 
     act(() => chooseRange(chartViewKey(data), 'all'))
 
+    await userEvent.click(screen.getByRole('button', { name: 'Data gaps' }))
     expect(screen.getByText('Debt repaid: mismatch in FY2016.')).toBeInTheDocument()
     forgetChartViews()
   })
 
-  it('holds the level slider and says when a level was not saved', () => {
+  it('shows the selected level in the menu and reports a failed save', async () => {
     draw({ level: 'trend', saveError: 'The level was not saved: try again' })
 
-    expect(screen.getByRole('slider', { name: 'Revenue detail' })).toHaveAttribute('aria-valuetext', 'Trend')
+    await userEvent.click(screen.getByRole('button', { name: 'Revenue actions' }))
+    expect(screen.getByRole('radio', { name: 'Trend' })).toBeChecked()
     expect(screen.getByRole('alert')).toHaveTextContent('The level was not saved: try again')
   })
 
-  it('moves a level when its chart is dragged', () => {
-    const { container, props } = draw()
+  it('leaves the chosen level alone when its chart is dragged', () => {
+    const { container, props } = draw({ level: 'trend' })
     const from = { pointerId: 1, isPrimary: true, button: 0, clientX: 100, clientY: 100 }
 
     fireEvent.pointerDown(container.querySelector('[data-chart]')!, from)
     fireEvent.pointerUp(container.querySelector('[data-chart]')!, { ...from, clientX: 160 })
 
-    expect(props.onLevel).toHaveBeenCalledExactlyOnceWith('trend')
+    expect(props.onLevel).not.toHaveBeenCalled()
   })
 })

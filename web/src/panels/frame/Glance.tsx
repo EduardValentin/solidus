@@ -1,23 +1,71 @@
 import type { PanelData } from '../../api/panels.ts'
-import { MiniBars } from '../../ui/MiniBars.tsx'
-import { Headline } from './Headline.tsx'
+import { shortFigure, signedPercent, withMinusSign } from '../../ui/format.ts'
+import { Change, Stat } from '../../ui/Stat.tsx'
+import { newestFirst } from '../built-table/periodOrder.ts'
 
-export function Glance({ title, data }: { title: string; data: PanelData }) {
-  const { headline } = data
+const shortLabels: Record<string, string> = {
+  'Return on invested capital': 'ROIC',
+  'Diluted earnings per share': 'Diluted EPS',
+}
 
+export function Glance({ title, data, onOpen }: { title: string; data: PanelData; onOpen?: () => void }) {
+  const { headline, table, series } = data
+  const label = shortLabels[title] ?? title
   if (!headline) {
-    const rows = data.table?.rows.length ?? data.series.length
-    return <p className="my-9 text-size-note text-muted">{rows === 1 ? '1 row' : `${rows} rows`}</p>
+    const row = table && newestFirst(table).rows[table.preview_rows[0] ?? 0]?.cells
+    const count = table?.rows.length ?? series.length
+    const latest = series[0]?.points.at(-1)
+    return (
+      <Stat
+        label={label}
+        fullLabel={title}
+        onOpen={onOpen}
+        value={withMinusSign(row?.[1]?.text ?? latest?.text ?? (count === 1 ? '1 row' : count + ' rows'))}
+        comparison={row?.[0]?.text ?? series[0]?.label}
+      />
+    )
   }
+  const { value, unit, history } = headline
+  return (
+    <Stat
+      label={label}
+      fullLabel={title}
+      onOpen={onOpen}
+      value={value === null ? null : shortFigure(value, unit ?? '')}
+      comparison={<Comparison headline={headline} title={title} />}
+      trend={history.some((point) => point !== null) ? history : undefined}
+    />
+  )
+}
 
+type Headline = NonNullable<PanelData['headline']>
+
+function Comparison({ headline, title }: { headline: Headline; title: string }) {
+  const { label, previous_period, change_pct } = headline
+  const difference = change(headline)
   return (
     <>
-      <Headline title={title} headline={headline} />
-      {headline.history.some((value) => value !== null) && (
-        <div data-chart className="my-auto flex justify-center pb-10">
-          <MiniBars values={headline.history} className="w-full max-w-spark" />
-        </div>
-      )}
+      {title !== label && <span>{label} </span>}
+      {difference}
+      {difference && previous_period && (change_pct !== null ? ' vs ' : ' · ') + previous_period}
     </>
+  )
+}
+
+function change({ value, previous, change_pct, unit }: Headline) {
+  if (value === null) return null
+  if (change_pct !== null) {
+    const amount = signedPercent(change_pct)
+    const tone = amount.startsWith('+') ? 'gain' : amount.startsWith('−') ? 'loss' : 'neutral'
+    return <Change tone={tone}>{amount}</Change>
+  }
+  if (previous === null) return null
+  const before = shortFigure(previous, unit ?? '')
+  if (before === shortFigure(value, unit ?? '')) return <Change tone="neutral">No change</Change>
+  const up = value > previous
+  return (
+    <Change tone={up ? 'gain' : 'loss'}>
+      {up ? '↑' : '↓'} from {before}
+    </Change>
   )
 }

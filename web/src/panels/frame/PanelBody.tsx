@@ -2,7 +2,7 @@ import { createElement } from 'react'
 
 import type { Level, Panel, PanelData } from '../../api/panels.ts'
 import { Button } from '../../ui/Button.tsx'
-import { Spinner } from '../../ui/Spinner.tsx'
+import { Skeleton, State } from '../../ui/State.tsx'
 import { componentFor, hasPlot, type PanelProps } from '../registry.ts'
 import { Glance } from './Glance.tsx'
 import { MissingSeries } from './MissingSeries.tsx'
@@ -24,19 +24,16 @@ export function PanelBody({ panel, level, data, error, onRetry, ...drawing }: Bo
   if (!data) {
     if (!error) {
       return (
-        <p className="my-14">
-          <Spinner label="Loading" />
-        </p>
+        <div className="inset-panel py-4">
+          <Skeleton label="Loading" />
+        </div>
       )
     }
     return (
-      <div role="alert" className="my-14 text-size-note">
-        <p className="text-concern">
-          <span aria-hidden="true">× </span>Failed to load
-        </p>
-        <p className="my-8 text-muted">{error.message}</p>
-        <Button onClick={onRetry}>Try again</Button>
-      </div>
+      <State kind="failure" action={<Button onClick={onRetry}>Try again</Button>}>
+        <p>Failed to load</p>
+        <p>{error.message}</p>
+      </State>
     )
   }
   if (data.unavailable !== null) {
@@ -50,9 +47,7 @@ export function PanelBody({ panel, level, data, error, onRetry, ...drawing }: Bo
   if (isEmpty(data)) {
     return (
       <>
-        <p className="my-14 text-size-note text-muted">
-          <span aria-hidden="true">○ </span>Nothing to show
-        </p>
+        <State kind="empty">Nothing to show</State>
         <TableNotes notes={data.table?.notes ?? []} />
       </>
     )
@@ -81,12 +76,9 @@ function isEmpty({ periods, table, members, headline }: PanelData) {
 
 function NotAvailable({ reason }: { reason: string }) {
   return (
-    <div className="my-14 text-size-note text-muted">
-      <p>
-        <span aria-hidden="true">∅ </span>
-        {NOT_AVAILABLE}
-      </p>
-      {reason.toLowerCase() !== NOT_AVAILABLE.toLowerCase() && <p className="mt-4">{reason}</p>}
-    </div>
+    <State kind="unavailable">
+      <p>{NOT_AVAILABLE}</p>
+      {reason.toLowerCase() !== NOT_AVAILABLE.toLowerCase() && <p>{reason}</p>}
+    </State>
   )
 }
