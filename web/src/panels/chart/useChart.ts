@@ -1,10 +1,7 @@
 import type { PanelData } from '../../api/panels.ts'
-import { shownPeriodType } from '../../features/explanations/shownPeriodType.ts'
-import { periodsIn, type ChartRange } from './chartRange.ts'
+import { periodsIn, periodsPerYear, type ChartRange } from './chartRange.ts'
 import { chartViewKey, chooseRange, showAllSeries, toggleSeries, useChartView } from './chartViews.ts'
 import { legendEntries, type Drawn, type LegendEntry, type LookOf } from './drawn.ts'
-
-const QUARTERS_IN_A_YEAR = 4
 
 export type Chart = {
   legend: LegendEntry[]
@@ -23,7 +20,7 @@ export type Chart = {
 export function useChart(data: PanelData, look: LookOf): Chart {
   const key = chartViewKey(data)
   const { off, range } = useChartView(key)
-  const perYear = shownPeriodType(data) === 'Q' ? QUARTERS_IN_A_YEAR : 1
+  const perYear = periodsPerYear(data)
   const [first, last] = periodsIn(range, data.periods, perYear)
   const inRange = <T>(byPeriod: T[]) => byPeriod.slice(first, last + 1)
 

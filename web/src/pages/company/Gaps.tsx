@@ -64,8 +64,8 @@ function GapGroup({ sentence, entries }: NonNullable<CompanyStatus['gaps']>['gro
         {sentence}
       </h3>
       {entries.length > MOST_IN_THE_OPEN ? (
-        <details>
-          <summary className="py-12 font-label">Show all {entries.length}</summary>
+        <details className="mt-8">
+          <summary aria-describedby={headingId} className="py-12 font-label">Show all {entries.length}</summary>
           {list}
         </details>
       ) : (

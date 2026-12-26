@@ -59,6 +59,7 @@ describe('Gaps', () => {
     const fold = screen.getByText('Show all 6')
     expect(screen.getByRole('heading', { level: 3, name: '6 line items have no source' })).toBeVisible()
     expect(screen.getByText('Item 0 (FY2026)')).not.toBeVisible()
+    expect(fold).toHaveAccessibleDescription('6 line items have no source')
     await userEvent.click(fold)
     expect(screen.getByText('Item 0 (FY2026)')).toBeVisible()
   })

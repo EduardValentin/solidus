@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { panelData, table, years } from '../testing.ts'
+import { panelData, quarters, table, years } from '../testing.ts'
 import { gapWords } from './gapNotes.ts'
 
 const note = (text: string, ...fiscal_years: number[]) => ({ text, fiscal_years })
+const line = 'Revenue: differs in FY2016; Debt: no source in FY2025.'
 const old = note('Revenue: differs in FY2016.', 2016)
 const current = note('Debt: no source in FY2025.', 2025)
 const decade = panelData({ periods: years(11), gap_notes: [old, current] })
@@ -14,11 +15,11 @@ describe('gapWords', () => {
   it('keeps the notes of the years the level draws', () => {
     expect(words('glance')).toBe(current.text)
     expect(words('trend')).toBe(current.text)
-    expect(words('all_data')).toBe(`${old.text} ${current.text}`)
+    expect(words('all_data')).toBe(line)
   })
 
   it('follows the range of a chart, and only of a chart', () => {
-    expect(words('trend', {}, 'line', 'all')).toBe(`${old.text} ${current.text}`)
+    expect(words('trend', {}, 'line', 'all')).toBe(line)
     expect(words('trend', {}, 'table', 'all')).toBe(current.text)
   })
 
@@ -27,11 +28,28 @@ describe('gapWords', () => {
     const built = { periods: [], table: table(columns, []) }
 
     expect(words('trend', built, 'built_table')).toBe(current.text)
-    expect(words('all_data', built, 'built_table')).toBe(`${old.text} ${current.text}`)
+    expect(words('all_data', built, 'built_table')).toBe(line)
   })
 
   it('keeps every note of a panel that draws no year', () => {
-    expect(words('trend', { periods: [] })).toBe(`${old.text} ${current.text}`)
+    expect(words('trend', { periods: [] })).toBe(line)
+  })
+
+  it('counts the periods of a panel fixed to quarters on an annual page', () => {
+    const fixed = { periods: quarters(12), follows_period_switch: false, period_type: 'FY' }
+    const first = note('Revenue: no source in FY2024.', quarters(12)[0].fiscal_year)
+
+    expect(words('trend', { ...fixed, gap_notes: [first] }, 'line', { last: 3 })).toBe(first.text)
+  })
+
+  it('names three line items and counts the rest, and keeps every year end that moved', () => {
+    const items = ['Revenue', 'Debt', 'Cash', 'Inventory', 'Goodwill'].map((label) => note(`${label}: gap.`, 2025))
+    const moved = note('The year end moved: the months between are in neither year.', 2024, 2025)
+
+    expect(words('trend', { gap_notes: [...items.slice(0, 4), moved] })).toBe(
+      `Revenue: gap; Debt: gap; Cash: gap; 1 more line item. ${moved.text}`,
+    )
+    expect(words('trend', { gap_notes: items })).toBe('Revenue: gap; Debt: gap; Cash: gap; 2 more line items.')
   })
 
   it('says nothing when no note concerns what is drawn', () => {
