@@ -2,8 +2,11 @@
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Literal
 
+SectionResult = Literal["at_once", "after_one_fix", "after_two_fixes", "reported", "missing"]
 REVIEW_RULES = ("clarity", "completeness", "missing", "service", "source")
+MEASURED_QUARTERS = 8
 _FINDING = re.compile(r"(?P<key>[^:]+): *\d+: *(?P<rule>[^:]+): *.", re.DOTALL)
 
 
@@ -43,3 +46,25 @@ def review_findings(steps: Sequence[Mapping]) -> list[ReviewFinding]:
             found.append(ReviewFinding(review.round, review.reviewer, key,
                                        rule if rule in REVIEW_RULES else "other"))
     return found
+
+
+def section_results(items: Sequence[Mapping], findings: Sequence[ReviewFinding]) -> dict[str, SectionResult]:
+    return {key: _section_result(item["state"], [found.round for found in findings if found.key == key])
+            for key, item in _measured_sections(items).items()}
+
+
+def _section_result(state: str, rounds: list[int]) -> SectionResult:
+    if state == "missing":
+        return "missing"
+    last_round = max(rounds, default=None)
+    if state == "has_findings" or last_round == 2:
+        return "reported"
+    return {None: "at_once", 0: "after_one_fix", 1: "after_two_fixes"}[last_round]
+
+
+def _measured_sections(items: Sequence[Mapping]) -> dict[str, Mapping]:
+    """The sections a research run writes: all but the verdict, and of the calls the newest quarters."""
+    sections = {item["item"].removeprefix("section:"): item for item in items if item["kind"] == "section"}
+    sections.pop("verdict", None)
+    older_calls = sorted(key for key in sections if key.startswith("calls/"))[:-MEASURED_QUARTERS]
+    return {key: item for key, item in sections.items() if key not in older_calls}
