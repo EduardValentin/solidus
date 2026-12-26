@@ -15,8 +15,23 @@ export type Research = Pick<Schemas['ResearchList'], 'latest' | 'items'>
 
 const MOST_ITEMS = 100
 
+/** The newest quarters whose calls a research run writes. */
+const CALLS_A_RUN_WRITES = 8
+
 const researchKey = (ticker: string) => ['research', ticker]
 const researchPath = (ticker: string) => `/companies/${encodeURIComponent(ticker)}`
+
+/** The service lists a call for every quarter ever reported; the old ones nothing writes are left out. */
+function writableOrWritten(items: ResearchItem[]) {
+  const newest = items
+    .filter(isCall)
+    .map(({ item }) => item)
+    .toSorted((first, second) => second.localeCompare(first))
+  const left = new Set(newest.slice(CALLS_A_RUN_WRITES))
+  return items.filter(({ item, state }) => state !== 'missing' || !left.has(item))
+}
+
+const isCall = ({ item }: ResearchItem) => item.startsWith('section:calls/')
 
 const A_DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -42,7 +57,7 @@ export function useResearch(ticker: string) {
     queryKey: researchKey(ticker),
     queryFn: () =>
       request<Schemas['ResearchList']>('GET', `${researchPath(ticker)}/research?include_text=true&limit=${MOST_ITEMS}`),
-    select: ({ latest, items }): Research => ({ latest, items }),
+    select: ({ latest, items }): Research => ({ latest, items: writableOrWritten(items) }),
   })
   const dated = research.data?.items.some((item) => A_DATE.test(item.rests_on ?? '')) ?? false
   const { data: names } = useQuarterNames(ticker, dated)

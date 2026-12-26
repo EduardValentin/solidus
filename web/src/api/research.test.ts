@@ -56,6 +56,23 @@ describe('research', () => {
     expect(fetched).toHaveBeenCalledTimes(1)
   })
 
+  it('leaves out an unwritten call older than the eight a research run writes, and keeps a written one', async () => {
+    const quarters = ['2027Q1', '2026Q4', '2026Q3', '2026Q2', '2026Q1', '2025Q4', '2025Q3', '2025Q2', '2025Q1', '2024Q4']
+    const calls = quarters.map((quarter) =>
+      section(`calls/FY${quarter}`, quarter === '2024Q4' ? {} : { state: 'missing', rests_on: null }),
+    )
+    serve(() => ({ latest, items: [section('business'), ...calls], more: 0 }))
+
+    const { result } = renderHookWithClient(() => useResearch('NKE'))
+
+    await waitFor(() =>
+      expect(result.current.data?.items.map((item) => item.item.replace('section:calls/FY', ''))).toEqual([
+        'section:business',
+        ...quarters.filter((quarter) => quarter !== '2025Q1'),
+      ]),
+    )
+  })
+
   it('confirms a judgment and returns it', async () => {
     const confirmed = { item: 'judgment:panel:7', confirmed_at: '2026-12-26T12:00:00Z' }
     const fetched = serve(() => confirmed)
