@@ -162,6 +162,36 @@ describe('AddCompany', () => {
     expect(await screen.findByRole('rowheader', { name: /NKE/ })).toBeVisible()
   })
 
+  it('keeps the focus in the field after a company is added', async () => {
+    serve((method, url) => {
+      if (method === 'POST' || url === '/api/jobs/7') return job('queued')
+      return url.includes('/search') ? [MATCH] : listed(url)
+    })
+    renderPage()
+
+    await searchAndLoad()
+
+    expect(screen.getByRole('searchbox', { name: 'Search SEC companies' })).toHaveFocus()
+  })
+
+  it('keeps the focus in the field when the search is tried again', async () => {
+    let failing = true
+    serve((_, url) => {
+      if (!url.includes('/search')) return listed(url)
+      return failing ? new Response('{"error":"the SEC did not answer"}', { status: 503 }) : [MATCH]
+    })
+    renderPage()
+    const { user, search } = await openSearch()
+    await user.type(search, 'nik')
+    await screen.findByRole('alert')
+
+    failing = false
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByRole('button', { name: 'Add NIKE, Inc.' })).toBeVisible()
+    expect(search).toHaveFocus()
+  })
+
   it('opens in the search field and returns focus to its button when closed', async () => {
     serve((_, url) => listed(url))
     renderPage()

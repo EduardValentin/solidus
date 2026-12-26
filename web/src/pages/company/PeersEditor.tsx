@@ -81,9 +81,10 @@ export function PeersEditor({ ticker }: { ticker: string }) {
             add(match.ticker)
           }}
           results={(matches) =>
-            matches
-              .filter((match) => match.ticker !== ticker && !linked.includes(match.ticker))
-              .map((match) => ({ match }))
+            matches.map((match) => {
+              const why = match.ticker === ticker ? 'This company' : linked.includes(match.ticker) && 'Already a peer'
+              return why ? { match, action: false, note: <Text kind="quiet">{why}</Text> } : { match }
+            })
           }
         />
         <Refusal error={addPeer.error ?? removePeer.error} />
@@ -106,7 +107,8 @@ function PeerLoad({ ticker, jobId }: { ticker: string; jobId: number }) {
 
   if (!job || job.status === 'done') return null
   return (
-    <span aria-live="polite" className="flex flex-wrap items-center gap-2 text-caption text-secondary">
+    <Text kind="note" as="div">
+      <span aria-live="polite" className="flex flex-wrap items-center gap-2">
       {job.status === 'failed' ? (
         <Text kind="problem">The load failed: {job.error}</Text>
       ) : (
@@ -115,6 +117,7 @@ function PeerLoad({ ticker, jobId }: { ticker: string; jobId: number }) {
           {job.progress}
         </>
       )}
-    </span>
+      </span>
+    </Text>
   )
 }

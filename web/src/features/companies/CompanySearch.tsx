@@ -37,7 +37,17 @@ export function CompanySearch({ input, label, placeholder, addLabel, onAdd, resu
         onChange={(event) => setText(event.target.value)}
       />
       {search.isLoading && <State kind="loading">Searching</State>}
-      {search.error && <ReadFailure error={search.error} onRetry={search.refetch} retained={rows.length > 0} />}
+      {search.error && (
+        <ReadFailure
+          error={search.error}
+          // The button leaves with the failure, so the focus goes to the field first.
+          onRetry={() => {
+            input.current?.focus()
+            void search.refetch()
+          }}
+          retained={rows.length > 0}
+        />
+      )}
       {search.data?.length === 0 && <State kind="unmatched">No company at the SEC matches “{query}”.</State>}
       {rows.length > 0 && (
         <RecordList frame="plain">
@@ -52,12 +62,10 @@ export function CompanySearch({ input, label, placeholder, addLabel, onAdd, resu
                   <Button
                     variant="plain"
                     icon={Plus}
-                    onClick={() =>
-                      onAdd(match, () => {
-                        setText('')
-                        input.current?.focus()
-                      })
-                    }
+                    onClick={() => {
+                      input.current?.focus()
+                      onAdd(match, () => setText(''))
+                    }}
                   >
                     {addLabel} <VisuallyHidden>{match.name}</VisuallyHidden>
                   </Button>

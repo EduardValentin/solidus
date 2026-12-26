@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 
 import { Field } from '../../ui/Field.tsx'
 import { dollars } from '../../ui/format.ts'
@@ -16,11 +16,12 @@ type Props = {
   refusal: Error | null
   onConfirm: (amount: number) => void
   onClose: () => void
+  finalFocus?: ComponentProps<typeof FormDialog>['finalFocus']
 }
 
 /** Asks for an amount of estimated money before an agent may use it. Mounted while it is open. */
 export function BudgetDialog(props: Props) {
-  const { title, sentence, label, action, initial, limit, pending, refusal, onConfirm, onClose } = props
+  const { title, sentence, label, action, initial, limit, pending, refusal, onConfirm, onClose, finalFocus } = props
   const [typed, setTyped] = useState<string>()
   const [refused, setRefused] = useState(false)
   const value = typed ?? initial ?? ''
@@ -37,11 +38,12 @@ export function BudgetDialog(props: Props) {
     <FormDialog
       title={title}
       action={action}
-      pending={pending || (limit === undefined && !refusal)}
+      pending={pending}
       unavailable={limit === undefined}
       error={refusal}
       onSubmit={confirm}
       onClose={onClose}
+      finalFocus={finalFocus}
     >
       <p className="text-control">{sentence}</p>
       <Field
@@ -50,6 +52,7 @@ export function BudgetDialog(props: Props) {
         inputMode="decimal"
         step="any"
         value={value}
+        placeholder={initial === undefined && !refusal ? 'Reading the usual budget' : undefined}
         error={refused && limit !== undefined ? `Give an amount above $0.00 and at most ${dollars(limit)}.` : undefined}
         onChange={(change) => setTyped(change.target.value)}
       />

@@ -44,6 +44,20 @@ describe('PeersEditor', () => {
     expect(screen.getByRole('searchbox', { name: 'Find a peer' })).toHaveFocus()
   })
 
+  it('says why a match cannot be added', async () => {
+    openCompany((_method, url) => {
+      if (url.includes('/companies/search')) return [DECK, { ticker: 'NKE', name: 'NIKE, Inc.', loaded: true }]
+      if (url.includes('/tables/peer_links')) return peerLinks('DECK')
+    }, PEERS)
+    await screen.findByRole('button', { name: 'Remove DECK' })
+
+    await userEvent.type(within(await editor()).getByRole('searchbox', { name: 'Find a peer' }), 'deck')
+
+    expect(await screen.findByText('Already a peer')).toBeVisible()
+    expect(screen.getByText('This company')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^Add peer/ })).toBeNull()
+  })
+
   it('removes a peer', async () => {
     let linked = true
     const { fetched, asked } = openCompany((method, url) => {

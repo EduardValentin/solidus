@@ -1,3 +1,5 @@
+import type { ComponentProps } from 'react'
+
 import { useRunKinds, useStartRun, type Run } from '../../api/runs.ts'
 import { BudgetDialog } from './BudgetDialog.tsx'
 
@@ -9,10 +11,11 @@ type Props = {
   request: object
   onStarted: (run: Run) => void
   onClose: () => void
+  finalFocus?: ComponentProps<typeof BudgetDialog>['finalFocus']
 }
 
 /** Confirms the start of a run of any kind and its budget. The caller mounts it, and unmounts it once started. */
-export function StartRunDialog({ title, sentence, kind, company, request, onStarted, onClose }: Props) {
+export function StartRunDialog({ title, sentence, kind, company, request, onStarted, onClose, finalFocus }: Props) {
   const kinds = useRunKinds()
   const start = useStartRun()
 
@@ -28,6 +31,7 @@ export function StartRunDialog({ title, sentence, kind, company, request, onStar
       refusal={start.error ?? kinds.error}
       onConfirm={(budget_usd) => start.mutate({ kind, company, request, budget_usd }, { onSuccess: (run) => onStarted(run) })}
       onClose={onClose}
+      finalFocus={finalFocus}
     />
   )
 }

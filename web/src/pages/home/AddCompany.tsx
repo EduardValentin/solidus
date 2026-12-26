@@ -33,7 +33,15 @@ export function AddCompany({ open, onClose, loads }: { open: boolean; onClose: (
                   Open <VisuallyHidden>{match.name}</VisuallyHidden>
                 </ButtonLink>
               ) : undefined,
-              note: load && <LoadProgress load={load} onRetry={() => loads.load(match)} />,
+              note: load && (
+                <LoadProgress
+                  load={load}
+                  onRetry={() => {
+                    input.current?.focus()
+                    loads.load(match)
+                  }}
+                />
+              ),
             }
           })
         }}
