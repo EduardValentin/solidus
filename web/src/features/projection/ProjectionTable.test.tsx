@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
@@ -33,30 +33,44 @@ describe('ProjectionTable', () => {
     expect(cells('revenue')).toEqual(['46,398', '48,000', '49,000', '50,000', '51,000', '52,000'])
     expect(cells('growth')).toEqual(['—', '3.0%', '3.0%', '3.0%', '2.0%', '2.0%'])
     expect(cells('share_price')).toEqual(['—', '—', '—', '—', '—', '$100.00'])
-    expect(within(row('revenue')).getByRole('rowheader')).toHaveTextContent('US dollars, millions')
   })
 
-  it("shows a computed row's formula and links to its inputs", async () => {
+  it('names a unit under a row only where its figures do not show it', () => {
     show()
-    const heading = within(row('gross_profit')).getByRole('rowheader')
 
-    expect(heading).toHaveTextContent('revenue * gross_margin / 100')
-    expect(heading).toHaveTextContent('Computed from other figures')
-    const link = within(heading).getByRole('link', { name: 'Gross margin' })
+    expect(within(row('revenue')).getByRole('rowheader')).toHaveTextContent('US dollars, millions')
+    for (const name of ['growth', 'eps', 'share_price', 'yearly_return_pct']) {
+      expect(within(row(name)).getByRole('rowheader')).not.toHaveTextContent(/percent|US dollars/)
+    }
+  })
+
+  it("explains a computed row's formula and leads to its inputs", async () => {
+    show()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Explain Gross profit' }))
+    const dialog = screen.getByRole('dialog', { name: 'Gross profit' })
+    expect(dialog).toHaveTextContent('US dollars, millions')
+    expect(dialog).toHaveTextContent('Computed from other figures')
+    expect(dialog).toHaveTextContent('revenue * gross_margin / 100')
+    const link = within(dialog).getByRole('link', { name: 'Gross margin' })
     expect(link).toHaveAttribute('href', '/companies/NKE/projection#row-gross_margin')
 
     await userEvent.click(link)
 
-    expect(document.getElementById('row-gross_margin')).toHaveFocus()
+    await waitFor(() => expect(document.getElementById('row-gross_margin')).toHaveFocus())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('notes each computed figure once, and no assumption', () => {
+  it('offers an explanation for computed rows alone', async () => {
     show()
 
-    expect(within(row('eps')).getAllByText('Computed from other figures')).toHaveLength(1)
-    expect(within(row('yearly_return_pct')).getAllByText('Computed from other figures')).toHaveLength(1)
-    expect(within(row('growth')).queryByText('Computed from other figures')).not.toBeInTheDocument()
-    expect(within(row('eps')).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(row('growth')).queryByRole('button', { name: 'Explain Growth' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Explain Earnings per share' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'Earnings per share' })
+    expect(dialog).toHaveTextContent('US dollars per share')
+    expect(within(dialog).getAllByText('Computed from other figures')).toHaveLength(1)
+    expect(within(dialog).queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('a case without values says so', () => {

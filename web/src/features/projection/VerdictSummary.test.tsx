@@ -42,11 +42,10 @@ describe('VerdictSummary', () => {
     expect(screen.getByRole('link', { name: 'Read the verdict' })).toBeVisible()
   })
 
-  it('says that there is no verdict yet, and still shows the returns', () => {
+  it('says that there is no verdict yet, and offers nothing to read', () => {
     show(noVerdict())
 
     expect(screen.getByText('No verdict yet.')).toBeVisible()
-    expect(screen.getByText('+8.4%')).toBeVisible()
     expect(screen.queryByRole('link')).toBeNull()
   })
 
@@ -57,12 +56,11 @@ describe('VerdictSummary', () => {
     expect(screen.getByText('Rests on FY2025')).toBeVisible()
   })
 
-  it('shows the returns with the sentence', () => {
-    show({ returns: { bull: 12, base: null, bear: -2 } })
+  it('says what the returns mean for the conclusion without repeating them', () => {
+    show()
 
-    expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual(['Bull', 'Base', 'Bear'])
-    expect(screen.getAllByRole('definition').map((value) => value.textContent)).toEqual(['+12.0%', '—', '−2.0%'])
     expect(screen.getByText(verdict().returns_note)).toBeVisible()
+    expect(screen.queryByText(/%/)).toBeNull()
   })
 
   it('marks a changed projection', () => {

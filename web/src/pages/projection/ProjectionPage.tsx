@@ -56,9 +56,11 @@ function CompanyProjection({ ticker }: { ticker: string }) {
             {data && (
               <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
                 <ProjectionState state={data.state} settledAt={data.settled_at} />
-                <ButtonLink to={`/companies/${ticker}/questions`} variant="plain">
-                  Settle it by asking
-                </ButtonLink>
+                {data.state !== 'settled' && (
+                  <ButtonLink to={`/companies/${ticker}/questions`} variant="plain">
+                    Settle it by asking
+                  </ButtonLink>
+                )}
                 {propose}
               </div>
             )}

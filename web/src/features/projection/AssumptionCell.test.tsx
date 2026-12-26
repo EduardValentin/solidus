@@ -161,10 +161,14 @@ describe('AssumptionCell', () => {
   it('a computed figure cannot be edited and says why', async () => {
     await show()
 
-    expect(row('gross_profit').queryByRole('button')).not.toBeInTheDocument()
-    expect(row('eps').queryByRole('button')).not.toBeInTheDocument()
-    expect(row('gross_profit').getByText('Computed from other figures')).toBeInTheDocument()
+    for (const name of ['gross_profit', 'eps']) {
+      expect(row(name).queryByRole('button', { name: /FY20/ })).not.toBeInTheDocument()
+    }
     expect(row('growth').getAllByRole('button')).toHaveLength(5)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Explain Gross profit' }))
+
+    expect(screen.getByRole('dialog')).toHaveTextContent('Computed from other figures')
   })
 
   it.each(['', 'ten', '1,000', 'Infinity'])('an entry that is not a number is not sent: "%s"', async (entry) => {

@@ -56,16 +56,20 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
   }, [])
 
   const shownValue = formatFigure(value, unit)
+  // The button's padding hangs outside the column's edge, so its figure ends where the read-only ones do; sized to
+  // its content, a narrow column cannot squeeze it and push the figure off that edge.
   const button = (
-    <Button
-      ref={focusButton}
-      variant="plain"
-      aria-label={`${name}: ${shownValue}`}
-      onFocus={uncover}
-      onClick={() => setDraft(String(value))}
-    >
-      {shownValue}
-    </Button>
+    <span className="-mr-3 inline-block w-max">
+      <Button
+        ref={focusButton}
+        variant="plain"
+        aria-label={`${name}: ${shownValue}`}
+        onFocus={uncover}
+        onClick={() => setDraft(String(value))}
+      >
+        {shownValue}
+      </Button>
+    </span>
   )
   if (draft === null && !phone) return button
 

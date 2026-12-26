@@ -54,6 +54,21 @@ describe('ProjectionPage', () => {
     expect(fetched).not.toHaveBeenCalledWith(expect.stringContaining('/tracking'), expect.anything())
   })
 
+  it('a settled projection is not offered for settling', async () => {
+    answerWith({ state: 'settled', settled_at: '2026-12-20T12:00:00+00:00' })
+    openPage()
+
+    expect(await screen.findByRole('button', { name: 'Propose again' })).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Settle it by asking' })).toBeNull()
+  })
+
+  it('a projection changed since it was settled is settled by asking again', async () => {
+    answerWith({ state: 'changed_since_settled', settled_at: '2026-12-20T12:00:00+00:00' })
+    openPage()
+
+    expect(await screen.findByRole('link', { name: 'Settle it by asking' })).toBeVisible()
+  })
+
   it('a projection is settled by asking and can be proposed again', async () => {
     answerWith({ lens: 'value', rationale: 'Cash is returned.' })
     openPage()

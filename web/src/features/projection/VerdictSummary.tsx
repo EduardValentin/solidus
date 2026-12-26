@@ -2,17 +2,14 @@ import { ArrowRight } from 'lucide-react'
 
 import type { Verdict } from '../../api/projections.ts'
 import { ButtonLink } from '../../ui/Button.tsx'
-import { Facts } from '../../ui/Facts.tsx'
-import { signedPercent } from '../../ui/format.ts'
 import { Notice } from '../../ui/Notice.tsx'
 import { Status } from '../../ui/Status.tsx'
-import { CASES } from './cases.ts'
 
 const CONCLUSIONS = { investable: 'Investable', uninvestable: 'Uninvestable' }
 
-/** What a company's verdict concludes, beside the returns of the moment. Its text is on the Research page. */
+/** What a company's verdict concludes; the returns stand above it, its text is on the Research page. */
 export function VerdictSummary({ verdict }: { verdict: Verdict }) {
-  const { company, state, returns, returns_note, needs_renewal, rests_on, projection_changed_since } = verdict
+  const { company, state, returns_note, needs_renewal, rests_on, projection_changed_since } = verdict
 
   return (
     <div className="grid min-w-0 justify-items-start gap-3 text-control">
@@ -28,14 +25,6 @@ export function VerdictSummary({ verdict }: { verdict: Verdict }) {
         </p>
       )}
       {projection_changed_since && <Notice tone="watch">The projection changed after this verdict.</Notice>}
-      <div className="w-full max-w-60">
-        <Facts
-          facts={CASES.map(({ value, label }) => [
-            label,
-            returns[value] === null ? '—' : signedPercent(returns[value]),
-          ])}
-        />
-      </div>
       <p className="text-caption text-secondary">{returns_note}</p>
       {state !== 'missing' && (
         <ButtonLink
