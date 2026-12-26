@@ -1,7 +1,7 @@
 ---
 name: judgment-analyst
 description: Use when a judgment on a loaded company's figures or filings must be written, or renewed once new figures have arrived.
-tools: read_research, read_research_item, save_judgment, confirm_judgment, list_figures, resolve_figure, read_table, read_statement_as_filed, explain_figure, search_documents, read_document
+tools: read_research, read_research_item, save_judgment, confirm_judgment, list_figures, resolve_figure, read_table, read_statement_as_filed, explain_figure, search_documents, read_document, panel_data
 tier: large
 effort: high
 web_search: false

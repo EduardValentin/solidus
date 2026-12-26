@@ -6,6 +6,7 @@ from solidus.figure_addresses.ports.facade import FigureSource
 from solidus.kernel.facade import FigureAddress, ticker_symbol
 from solidus.research_items.ports.facade import JudgmentTarget, TargetKind
 from solidus.research_items.usecases.catalogue import STANDARD_JUDGMENTS
+from solidus.research_items.usecases.panel_references import ids_off_page, off_page
 from solidus.research_items.usecases.research_ports import reading, ResearchPorts
 
 WRITTEN_AS = "write statement:<key>, line:<source>:<name>, panel:<id> or kpi:<name>"
@@ -13,7 +14,9 @@ PANEL_ID = re.compile(r"[0-9]+")
 
 
 def target_refusals(ports: ResearchPorts, company: str, target: str) -> list[str]:
-    return malformed_target(target) or missing_target_figure(ports, ticker_symbol(company), parsed_target(target))
+    company, parsed = ticker_symbol(company), parsed_target(target)
+    return malformed_target(target) or [*missing_target_figure(ports, company, parsed),
+                                        *missing_target_panel(ports, company, parsed)]
 
 
 def parsed_target(target: str) -> JudgmentTarget:
@@ -38,6 +41,12 @@ def missing_target_figure(ports: ResearchPorts, company: str, target: JudgmentTa
     with reading(ports) as reader:
         found = any(address.name == name for address in addresses_of(ports.sources_of(reader), company, source))
     return [] if found else [f"{company} has no figure {source}:{name}; list them with list_figures"]
+
+
+def missing_target_panel(ports: ResearchPorts, company: str, target: JudgmentTarget) -> list[str]:
+    if target.kind != "panel" or not ids_off_page(ports, company, [target.name]):
+        return []
+    return [off_page(company, target.name)]
 
 
 def addresses_of(sources: Sequence[FigureSource], company: str, source: str) -> list[FigureAddress]:

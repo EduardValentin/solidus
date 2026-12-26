@@ -4,6 +4,7 @@ from solidus.kernel.facade import ticker_symbol
 from solidus.research_items.ports.facade import ItemRefused, Section
 from solidus.research_items.usecases.catalogue import CALL_KEY, section_entry, SECTIONS
 from solidus.research_items.usecases.cited_figures import reported_quarters
+from solidus.research_items.usecases.panel_references import misplaced_references, unknown_references
 from solidus.research_items.usecases.research_ports import ResearchPorts
 from solidus.research_items.usecases.saving import calling_run_id, checked, latest_stamp_of, no_period
 
@@ -29,11 +30,13 @@ def _check_and_save(ports: ResearchPorts, company: str, key: str, body: str, fie
         refusals.append(_unknown_key(key))
     if not body.strip():
         refusals.append("body is empty; write the section's prose")
+    refusals.extend(misplaced_references(body))
     stamp = latest_stamp_of(ports, company)
     if stamp is None:
         refusals.append(no_period(company))
     else:
         refusals.extend(unreported_quarter(ports, company, key))
+        refusals.extend(unknown_references(ports, company, body))
     if refusals:
         raise ItemRefused(refusals)
     status, findings = checked(ports, company, body, entry.word_limit)

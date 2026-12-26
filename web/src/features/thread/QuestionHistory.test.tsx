@@ -2,7 +2,9 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useLayout } from '../../api/panels.ts'
 import { company, renderWithRouter, serve } from '../../testing.tsx'
+import { run } from '../runs/testing.ts'
 import { QuestionHistory } from './QuestionHistory.tsx'
 import { group, message, thread } from './testing.ts'
 
@@ -17,6 +19,11 @@ function answering(url: string) {
   if (asked.get('search')) return thread([SHOES])
   if (asked.get('offset') === '2') return thread([group(message(3, 'An old one?'))])
   return thread([SHOES, CASH], { more: 1 })
+}
+
+function LayoutReader() {
+  useLayout('NKE')
+  return null
 }
 
 describe('QuestionHistory', () => {
@@ -97,6 +104,7 @@ describe('QuestionHistory', () => {
     let done = false
     const fetched = serve((_, url) => {
       if (url === '/api/companies') return [company({ name: 'NIKE' })]
+      if (url === '/api/runs/103') return run({ id: 103, status: done ? 'completed' : 'running' })
       return done
         ? thread([group(message(3, 'Still coming?')), CASH])
         : thread([group(message(3, 'Still coming?', 'working', null)), CASH], {
@@ -122,5 +130,35 @@ describe('QuestionHistory', () => {
     expect(fetched.mock.calls).toHaveLength(calls)
     expect(box).toHaveFocus()
     expect(box).toHaveValue('half a ques')
+  })
+
+  it('reads the layout again when a reply ends', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let done = false
+    const fetched = serve((_, url) => {
+      if (url === '/api/companies') return [company({ name: 'NIKE' })]
+      if (url.startsWith('/api/companies/NKE/layout')) return { panels: [] }
+      if (url === '/api/runs/103') return run({ id: 103, status: done ? 'completed' : 'running' })
+      return done
+        ? thread([group(message(3, 'Add a chart'))])
+        : thread([group(message(3, 'Add a chart', 'working', null))], {
+            working: { question_id: 3, message_id: 3, run_id: 103 },
+          })
+    })
+    const asked = (path: string) => fetched.mock.calls.filter(([url]) => url.split('?')[0] === path).length
+    renderWithRouter(
+      <>
+        <LayoutReader />
+        <QuestionHistory ticker="NKE" />
+      </>,
+    )
+    await waitFor(() => expect(asked('/api/runs/103')).toBe(1))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(asked('/api/companies/NKE/layout')).toBe(1)
+
+    done = true
+    await vi.advanceTimersByTimeAsync(2000)
+
+    await waitFor(() => expect(asked('/api/companies/NKE/layout')).toBeGreaterThan(1))
   })
 })

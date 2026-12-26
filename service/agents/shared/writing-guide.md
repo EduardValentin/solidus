@@ -19,7 +19,7 @@ The reader is a beginner-to-intermediate investor. Use short sentences and plain
 
 ### Shape of a section
 
-A section is prose: paragraphs, or short items that open with a topic in bold. It has no table and no heading; the page shows tables as panels. Stay within its word limit.
+A section is prose: paragraphs, or short items that open with a topic in bold. It has no table and no heading; the page shows tables as panels. A line holding only `[[panel:<id>]]` shows that panel there; take the id from your `Panels:` line. Stay within its word limit.
 
 ### Cited figures
 

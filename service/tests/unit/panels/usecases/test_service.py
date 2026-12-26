@@ -6,7 +6,7 @@ import pytest
 from fakes import InMemoryPanelStore, InMemoryStorage
 from solidus.figure_addresses.ports.facade import UnknownFigure
 from solidus.figure_addresses.usecases.facade import store_figure_sources
-from solidus.kernel.facade import Company, LineItemValue
+from solidus.kernel.facade import calling_run, Company, LineItemValue, RunCaller
 from solidus.panels.ports.facade import PanelNotFound, PanelOverride, PanelRefused
 from solidus.panels.usecases.facade import PanelService, seed_standard_panels
 from solidus.panels.usecases.validation import described_template_panel
@@ -133,6 +133,40 @@ def test_replacing_a_template_panel_changes_it_for_every_company(store, service)
 
     assert (replaced["key"], replaced["origin"], replaced["title"]) == ("returns", "template", "Turnover")
     assert "Turnover" in [each["title"] for each in page(service, "BRAV")["panels"]]
+
+
+@pytest.fixture
+def inside_a_run():
+    token = calling_run.set(RunCaller(1, "single_agent"))
+    yield
+    calling_run.reset(token)
+
+
+def test_a_run_cannot_change_a_template_panel(store, service, inside_a_run):
+    seed_standard_panels(store)
+    panel_id = standard_panel(store, "returns")
+    before = page(service)["panels"]
+    reason = f"panel {panel_id} belongs to the layout template Standard; a run changes only ALFA's own panels"
+
+    calls = (lambda: service.replace_panel(ticker="alfa", panel_id=panel_id, panel=payload(title="Turnover")),
+             lambda: service.remove_panel(ticker="alfa", panel_id=panel_id))
+    for call in calls:
+        with pytest.raises(PanelRefused) as refused:
+            call()
+        assert refused.value.reasons == (reason,)
+
+    assert page(service)["panels"] == before
+
+
+def test_the_owner_still_changes_a_template_panel(store, service):
+    seed_standard_panels(store)
+    panel_id = standard_panel(store, "returns")
+
+    service.replace_panel(ticker="ALFA", panel_id=panel_id, panel=payload(title="Turnover"))
+    removed = service.remove_panel(ticker="ALFA", panel_id=panel_id)
+
+    assert removed == {"panel_id": panel_id, "removed": True}
+    assert store.panel(panel_id) is None
 
 
 def test_a_template_panel_may_not_be_given_a_company_figure(store, service):
