@@ -21,17 +21,14 @@ function show(gaps: CompanyStatus['gaps']) {
 
 describe('Gaps', () => {
   it('counts the gaps and lists them in a dialog, where they are closed', async () => {
-    show({ line_items: [cfo], breakdowns: ['regions', 'channels'] })
+    const sentences = ['1 line item has no source', '2 revenue breakdowns are missing']
+    show({ line_items: [cfo], breakdowns: ['regions', 'channels'], sentences })
     const count = screen.getByRole('button', { name: '3 data gaps' })
 
     await userEvent.click(count)
 
     const dialog = screen.getByRole('dialog', { name: '3 data gaps' })
-    expect(within(dialog).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Cash flow from operations: no source found (FY2017 – FY2019, FY2026)',
-      'No revenue breakdown by region',
-      'No revenue breakdown by sales channel',
-    ])
+    expect(within(dialog).getAllByRole('listitem').map((item) => item.textContent)).toEqual(sentences)
     expect(await within(dialog).findByRole('button', { name: 'Close gaps' })).toBeInTheDocument()
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }))

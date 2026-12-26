@@ -32,7 +32,7 @@ describe('VerdictAction', () => {
       show({ state })
 
       const button = await screen.findByRole('button', { name: 'Get the verdict' })
-      expect(button).toBeDisabled()
+      expect(button).toHaveAttribute('aria-disabled', 'true')
       expect(button).toHaveAccessibleDescription(REASON)
       expect(screen.getByText(REASON)).toBeVisible()
     },
@@ -81,7 +81,7 @@ describe('VerdictAction', () => {
 
     await vi.waitFor(() => expect(invalidated).toHaveBeenCalledWith({ queryKey: ['verdict', 'NKE'] }))
     expect(invalidated).toHaveBeenCalledWith({ queryKey: ['research', 'NKE'] })
-    expect(await screen.findByRole('button', { name: 'Get the verdict' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Get the verdict' })).toHaveAttribute('aria-disabled', 'false')
     expect(screen.getByRole('heading', { level: 2, name: 'NKE · Verdict' })).toBeVisible()
   })
 })

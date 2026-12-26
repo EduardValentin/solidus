@@ -11,6 +11,7 @@ test('open a stored projection and change an assumption by keyboard', async ({ p
   await page.setViewportSize({ width: 390, height: 844 })
   let stored = projection()
   const { elsewhere, unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, {
+    'GET /api/companies/NKE': () => ({ ticker: 'NKE', name: 'NIKE, Inc.', jobs: [], proposal_refusal: null }),
     'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/NKE/projection': () => stored,
     'GET /api/companies/NKE/projection/tracking': () => tracking([tracked('growth')]),
@@ -68,6 +69,7 @@ test('have a projection proposed at phone width', async ({ page, baseURL }) => {
     ),
   })
   const { elsewhere, unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, {
+    'GET /api/companies/NKE': () => ({ ticker: 'NKE', name: 'NIKE, Inc.', jobs: [], proposal_refusal: null }),
     'GET /api/runs': () => ({ runs: started && !ended ? [proposing()] : [], more: 0 }),
     'GET /api/runs/9': proposing,
     'GET /api/run-kinds': () => ({
@@ -127,6 +129,7 @@ test('get the verdict by keyboard at phone width', async ({ page, baseURL }) => 
   const released = new Promise<void>((resolve) => (finish = resolve))
   const judging = () => ({ ...run(9, ended ? 'completed' : 'running'), kind: 'verdict' })
   const { elsewhere, unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, {
+    'GET /api/companies/NKE': () => ({ ticker: 'NKE', name: 'NIKE, Inc.', jobs: [], proposal_refusal: null }),
     'GET /api/runs': () => ({ runs: started && !ended ? [judging()] : [], more: 0 }),
     'GET /api/runs/9': judging,
     'GET /api/run-kinds': () => ({ kinds: [{ kind: 'verdict', default_budget_usd: 5 }], budget_limit_usd: 50 }),

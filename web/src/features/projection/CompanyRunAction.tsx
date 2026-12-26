@@ -54,10 +54,12 @@ export function CompanyRunAction({ ticker, kind, label, blocked, title, sentence
     <>
       {label && offered && (
         <div className="mb-14 flex flex-wrap items-center gap-10">
+          {/* Disabled for assistive technology only, so the keyboard reaches it and its reason is read. */}
           <Button
-            disabled={blocked !== undefined}
+            className="aria-disabled:cursor-default aria-disabled:text-muted"
+            aria-disabled={blocked !== undefined}
             aria-describedby={blocked === undefined ? undefined : reasonId}
-            onClick={() => setAsking(true)}
+            onClick={() => blocked === undefined && setAsking(true)}
           >
             {label}
           </Button>
