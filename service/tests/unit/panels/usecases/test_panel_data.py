@@ -1,9 +1,10 @@
 from contextlib import closing
+from datetime import date
 
 import pytest
 
 from solidus.collection.usecases.facade import table_data_of
-from solidus.kernel.facade import MetricValue, TextFigure
+from solidus.kernel.facade import LineItemValue, MetricValue, TextFigure, YearEndChange
 from support.panel_figures import annual, data_of, formula, members, panel, quarterly, series, store
 
 
@@ -24,8 +25,8 @@ def test_a_panel_answers_with_its_figures(storage):
         "panel_id": 7, "company": "MINI", "type": "table", "title": "Renamed", "period_type": "FY",
         "follows_period_switch": False,
         "periods": [
-            {"fiscal_year": 2025, "fiscal_quarter": None, "period_end": "2025-12-31", "label": "FY2025"},
-            {"fiscal_year": 2026, "fiscal_quarter": None, "period_end": "2026-12-31", "label": "FY2026"},
+            {"fiscal_year": 2025, "fiscal_quarter": None, "period_end": "2025-12-31", "label": "FY2025", "after_transition": None},
+            {"fiscal_year": 2026, "fiscal_quarter": None, "period_end": "2026-12-31", "label": "FY2026", "after_transition": None},
         ],
         "more_periods": 0,
         "series": [
@@ -288,3 +289,41 @@ def test_the_latest_quarter_is_resolved_when_data_is_asked_for(storage):
 
     assert asked == [("MINI", "quarter_results FY2026Q1"), ("MINI", "quarter_results FY2026Q2"),
                      ("MINI", "quarter_results FY2025Q1")]
+
+
+@pytest.fixture
+def moved(storage):
+    ends = {2020: date(2020, 12, 31), 2021: date(2021, 12, 31), 2023: date(2023, 3, 31), 2024: date(2024, 3, 31)}
+    store(storage, [LineItemValue("revenue", "FY", year, None, end, value, "resolved", None, "")
+                    for (year, end), value in zip(ends.items(), (100.0, 110.0, 120.0, 150.0))])
+    change = YearEndChange(2021, date(2021, 12, 31), 2023, date(2022, 4, 1))
+    with closing(storage.open()) as writer:
+        writer.replace_year_end_changes("MINI", [change])
+    return storage, change
+
+
+def test_the_first_year_after_a_change_of_year_end_names_the_transition_before_it(moved):
+    storage, change = moved
+
+    answer = data_of(storage, panel("line", series()))
+
+    assert [period["after_transition"] for period in answer["periods"]] == [None, None, "1 Jan 2022 to 31 Mar 2022", None]
+    assert answer["gap"] == change.sentence
+
+
+def test_a_chart_of_only_the_years_after_a_change_says_nothing_of_it(moved):
+    storage, _ = moved
+
+    answer = data_of(storage, panel("line", series()), limit=1)
+
+    assert ([period["after_transition"] for period in answer["periods"]], answer["gap"]) == ([None], None)
+
+
+def test_no_growth_is_given_across_a_change_of_year_end(moved):
+    storage, _ = moved
+    prior = formula("(revenue / prior(revenue) - 1) * 100", "revenue")
+
+    answer = data_of(storage, panel("line", series(transform="yoy_growth"), prior))
+
+    for each in answer["series"]:
+        assert values_of(each) == [None, pytest.approx(10.0), None, pytest.approx(25.0)]

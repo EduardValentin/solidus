@@ -503,3 +503,14 @@ def test_a_value_not_reported_reads_not_reported(storage):
     found = explain(storage, "total_debt", "metric")
 
     assert [each["text"] for each in found["formula"]["inputs"]] == ["50", "not reported"]
+
+
+def test_growth_after_a_year_end_change_shows_the_quarter_that_ended_a_year_before(storage):
+    def ended(year: int, number: int, end: date, value: float) -> LineItemValue:
+        return LineItemValue("revenue", "Q", year, number, end, value, "resolved", None, "")
+
+    with closing(storage.open()) as store:
+        store.replace_values("MINI", [ended(2024, 2, date(2024, 6, 30), 80.0), ended(2026, 1, date(2025, 6, 30), 100.0)])
+        store.replace_metrics("MINI", [MetricValue("revenue_growth_pct", *quarter(2026, 1), 25.0, ("revenue",))])
+
+    assert [each["value"] for each in formula_of(storage, "revenue_growth_pct", "Q")["inputs"]] == [100.0, 80.0]

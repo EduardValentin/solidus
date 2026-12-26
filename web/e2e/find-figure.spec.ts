@@ -94,7 +94,7 @@ const open = (page: Page, origin: string) =>
       jobs: [],
       warning: null,
       gaps: { line_items: [], breakdowns: [] },
-      waiting: [],
+      waiting: [], year_end_changes: [],
     }),
     'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/NKE/research': () => NO_RESEARCH,

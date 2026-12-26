@@ -7,7 +7,8 @@ from datetime import date
 from fractions import Fraction
 from itertools import pairwise
 
-from solidus.figures.annual import ANNUAL_REPORT_FORM, AnnualFacts, fiscal_year_of, FiscalYearReference
+from solidus.figures.annual import AnnualFacts
+from solidus.figures.fiscal_years import ANNUAL_REPORT_FORM, fiscal_year_of, FiscalYearReference
 from solidus.kernel.facade import concepts, Fact, Filing, is_annual, LineItemValue, REGISTRY, Split
 
 SPLIT_DETECTION_TOLERANCE = 0.2

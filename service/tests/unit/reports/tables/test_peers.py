@@ -1,6 +1,7 @@
+from dataclasses import replace
 from datetime import date
 
-from solidus.kernel.facade import CompanyData
+from solidus.kernel.facade import CompanyData, YearEndChange
 from solidus.reports.tables.peers import paired_fiscal_year, peer_growth, peer_margins, peer_returns
 from solidus.kernel.records import LineItemValue, MetricValue
 
@@ -85,3 +86,12 @@ def test_with_no_peers_the_subject_stands_alone():
     assert table.title == "Returns beside peers (percentages and ratios)"
     assert table.notes == ("Net debt to EBITDA counts long-term debt as zero in NKE, "
                            "because the company does not report that line.",)
+
+
+def test_growth_beside_peers_names_a_peers_change_of_year_end():
+    change = YearEndChange(2024, date(2024, 12, 31), 2026, date(2025, 4, 1))
+    moved = replace(company("UAA", {2024: date(2024, 12, 31), 2026: date(2026, 3, 31)}), year_end_changes=(change,))
+
+    table = peer_growth(company("NKE", {2026: date(2026, 5, 31)}), [moved])
+
+    assert f"UAA: {change.sentence}" in table.notes

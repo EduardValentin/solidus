@@ -15,7 +15,7 @@ from solidus.reports.tables.company import (
     unresolved_line_items,
 )
 from solidus.reports.tables.model import render, RowFigure
-from solidus.kernel.facade import CompanyData
+from solidus.kernel.facade import CompanyData, YearEndChange
 from solidus.kernel.records import LineItemValue, MetricValue
 
 YEAR_END = {2023: date(2023, 8, 31), 2024: date(2024, 8, 31), 2025: date(2025, 8, 31), 2026: date(2026, 8, 31)}
@@ -346,3 +346,37 @@ def test_each_row_names_its_figure():
     assert named["Revenue growth against the prior year"] == RowFigure("metric", "revenue_growth_pct")
     assert named["General and administrative"] == RowFigure("line_item", "general_admin")
     assert "Research and development" not in named
+
+
+MOVED = YearEndChange(2023, date(2023, 12, 31), 2025, date(2024, 4, 1))
+
+
+def moved_company(values):
+    return CompanyData("ACME", "Acme Corp", list(values), [], {}, year_end_changes=(MOVED,))
+
+
+@pytest.mark.parametrize("build", [income_statement, cash_flow, growth])
+def test_an_annual_table_names_the_change_of_year_end(build):
+    assert MOVED.sentence in build(moved_company([fy("revenue", 2023, MILLION), fy("revenue", 2025, MILLION)])).notes
+
+
+def test_quarterly_results_name_the_change_only_while_they_span_it():
+    def ended(year, number, end):
+        return LineItemValue("revenue", "Q", year, number, end, MILLION, "resolved", None, "")
+
+    before, first, second = (ended(2023, 4, date(2023, 12, 31)), ended(2025, 1, date(2024, 6, 30)),
+                             ended(2025, 2, date(2024, 9, 30)))
+
+    assert MOVED.sentence in quarterly_results(moved_company([before, first])).notes
+    assert MOVED.sentence not in quarterly_results(moved_company([first, second])).notes
+
+
+def test_a_quarter_is_set_beside_the_one_that_ended_a_year_earlier_whatever_its_number():
+    def ended(year, number, end, value):
+        return LineItemValue("revenue", "Q", year, number, end, value * MILLION, "resolved", None, "")
+
+    table = quarter_results(moved_company([
+        ended(2023, 2, date(2023, 6, 30), 10), ended(2025, 1, date(2024, 6, 30), 12)]), "FY2025Q1")
+
+    assert [heading.partition(",")[0] for heading in table.columns[1:]] == ["FY2025 Q1", "FY2023 Q2"]
+    assert texts(table)[0][1:] == ["12", "10"]

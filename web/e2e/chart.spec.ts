@@ -101,7 +101,7 @@ function periods(quarterly: boolean): Schemas['PanelDataAnswer']['periods'] {
     const year = quarterly ? 2017 + Math.floor(step / 4) : 2015 + step
     const quarter = quarterly ? (step % 4) + 1 : null
     const label = quarter ? `FY${year} Q${quarter}` : `FY${year}`
-    return { fiscal_year: year, fiscal_quarter: quarter, period_end: null, label }
+    return { fiscal_year: year, fiscal_quarter: quarter, period_end: null, label, after_transition: null }
   })
 }
 
@@ -150,7 +150,7 @@ async function openCompany(page: Page, baseURL: string, { width = 1440, quarterl
   const saved = { levels: 0 }
   const mocks = {
     'GET /api/companies': () => [COMPANY],
-    'GET /api/companies/NKE': () => ({ ...COMPANY, gaps: { line_items: [], breakdowns: [] }, waiting: [] }),
+    'GET /api/companies/NKE': () => ({ ...COMPANY, gaps: { line_items: [], breakdowns: [] }, waiting: [], year_end_changes: [] }),
     'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/tables/peer_links': () => ({ rows: [] }),
     'GET /api/companies/NKE/research': () => NO_RESEARCH,

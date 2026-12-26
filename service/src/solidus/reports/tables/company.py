@@ -1,9 +1,9 @@
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
-from solidus.figures.facade import GROWTH_FIGURES, is_split_restatement
+from solidus.figures.facade import a_year_before, GROWTH_FIGURES, is_split_restatement
 from solidus.reports.tables.model import BuiltTable, Cell, figure_cell, RowFigure
 from solidus.kernel.facade import (
     CompanyData,
@@ -211,9 +211,14 @@ def _money_title(name: str, row_keys: Sequence[str]) -> str:
     return f"{name} (millions of US dollars{f', except {joined(others)}' if others else ''})"
 
 
+def year_end_change_notes(data: CompanyData) -> tuple[str, ...]:
+    return tuple(change.sentence for change in data.year_end_changes)
+
+
 def _annual(data: CompanyData, name: str, title: str, rows: Sequence[str]) -> BuiltTable:
     columns = [_Column(("FY", year, None), f"FY{year}") for year in _fiscal_years(data)]
-    return _table(data, name, title, rows, columns)
+    table = _table(data, name, title, rows, columns)
+    return replace(table, notes=(*table.notes, *year_end_change_notes(data)))
 
 
 def income_statement(data: CompanyData) -> BuiltTable:
@@ -254,12 +259,20 @@ def compound_growth(data: CompanyData) -> BuiltTable:
             cells.append(figure_cell(metric.value if metric else None, "percent"))
         rows.append((Cell(subject), *cells))
     return BuiltTable("compound_growth", "Compound annual growth (percent per year)", ("", *headings),
-                      tuple(rows))
+                      tuple(rows), year_end_change_notes(data))
 
 
 def quarterly_results(data: CompanyData) -> BuiltTable:
-    columns = [_Column(("Q", year, number), f"FY{year} Q{number}") for year, number in _quarters(data)[-LATEST_QUARTERS:]]
-    return _table(data, "quarterly_results", _money_title("Quarterly results", QUARTERLY_ROWS), QUARTERLY_ROWS, columns)
+    shown = _quarters(data)[-LATEST_QUARTERS:]
+    columns = [_Column(("Q", year, number), f"FY{year} Q{number}") for year, number in shown]
+    table = _table(data, "quarterly_results", _money_title("Quarterly results", QUARTERLY_ROWS), QUARTERLY_ROWS, columns)
+    ends = sorted(end for quarter, end in _quarter_ends(data).items() if quarter in shown)
+    crossed = (change.sentence for change in data.year_end_changes if ends and change.lies_between(ends[0], ends[-1]))
+    return replace(table, notes=(*table.notes, *crossed))
+
+
+def _quarter_ends(data: CompanyData) -> dict[tuple[int, int], date]:
+    return {(v.fiscal_year, v.fiscal_quarter): v.period_end for v in data.values if v.period_type == "Q"}
 
 
 def _quarter_heading(data: CompanyData, year: int, number: int) -> str:
@@ -273,7 +286,8 @@ def quarter_results(data: CompanyData, quarter: str) -> BuiltTable:
     year, number = (int(match.group(1)), int(match.group(2))) if match else (0, 0)
     if (year, number) not in _quarters(data):
         raise ValueError(f"{quarter} is not a stored quarter of {data.ticker}")
-    columns = [_Column(("Q", y, number), _quarter_heading(data, y, number)) for y in (year, year - 1)]
+    a_year_earlier = a_year_before((year, number), _quarter_ends(data)) or (year - 1, number)
+    columns = [_Column(("Q", *quarter), _quarter_heading(data, *quarter)) for quarter in ((year, number), a_year_earlier)]
     return _table(data, "quarter_results", _money_title(f"FY{year} Q{number} results", QUARTER_ROWS),
                   QUARTER_ROWS, columns)
 

@@ -2,6 +2,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
+from solidus.kernel.year_end_changes import YearEndChange
 from solidus.kernel.records import (
     Breakdown,
     BreakdownFigure,
@@ -446,6 +447,16 @@ def test_the_writers_without_a_reader_are_accepted_and_replaced_without_disturbi
     assert [v.line_item for v in store.line_item_values("NKE")] == ["revenue"]
 
 
+def test_year_end_changes_replace_the_companys_earlier_ones(store):
+    first = YearEndChange(2017, date(2017, 9, 30), 2018, date(2018, 1, 1))
+    second = YearEndChange(2021, date(2021, 12, 31), 2023, date(2022, 4, 1))
+    store.replace_year_end_changes("UAA", [second, first])
+    assert store.year_end_changes("UAA") == [first, second]
+    assert store.year_end_changes("NKE") == []
+    store.replace_year_end_changes("UAA", [second])
+    assert store.year_end_changes("UAA") == [second]
+
+
 def test_a_committed_transaction_keeps_its_writes(store):
     with store.transaction():
         store.replace_values("NKE", [fy_value("revenue", 2026, 2.0)])
@@ -624,6 +635,7 @@ def a_row_in_every_table(store):
     store.replace_metrics("NKE", [
         MetricValue("net_debt", "FY", 2026, None, -3.0, ("long_term_debt", "cash"), ("current_debt",))])
     store.replace_checks("NKE", [CheckResult("balance", 2026, "pass", "")])
+    store.replace_year_end_changes("NKE", [YearEndChange(2021, date(2021, 12, 31), 2023, date(2022, 4, 1))])
     store.replace_mappings("NKE", "revenue", [mapping("early")])
     store.add_declaration("NKE", NotReportedDeclaration("capex", None, None))
     store.add_no_breakdown_declaration("NKE", "channels")

@@ -1,6 +1,8 @@
+from datetime import date
+
 import pytest
 
-from solidus.kernel.facade import MetricValue
+from solidus.kernel.facade import LineItemValue, MetricValue
 from support.panel_figures import annual, data_of, formula, members, panel, quarterly, series, store
 
 BY_SEGMENT = {"key": "segments", "figure": {"source": "breakdown", "name": "segments/*"}}
@@ -280,3 +282,23 @@ def test_quarters_are_compared_with_the_same_quarter_a_year_earlier(storage):
 
     assert (headline["period"], headline["previous_period"], headline["change_pct"]) == ("FY2026 Q1", "FY2025 Q1", 20.0)
     assert headline["history"] == [50.0, 90.0, 60.0]
+
+
+@pytest.mark.parametrize("name", ["revenue", "inventory"])
+def test_the_first_year_after_a_change_of_year_end_is_compared_with_nothing(storage, name):
+    store(storage, [LineItemValue(name, "FY", end.year, None, end, value, "resolved", None, "")
+                    for end, value in ((date(2021, 12, 31), 100.0), (date(2023, 3, 31), 120.0))])
+
+    headline = data_of(storage, panel("line", series(name)))["headline"]
+
+    assert (headline["value"], headline["previous"], headline["previous_period"]) == (120.0, None, None)
+
+
+def test_a_balance_is_not_compared_across_the_transition_period(storage):
+    store(storage, [LineItemValue("inventory", "Q", year, quarter, end, value, "resolved", None, "")
+                    for year, quarter, end, value in ((2022, 4, date(2021, 12, 31), 90.0),
+                                                      (2023, 1, date(2022, 6, 30), 95.0))])
+
+    headline = data_of(storage, panel("line", series("inventory")), period_type="Q")["headline"]
+
+    assert (headline["value"], headline["previous"]) == (95.0, None)

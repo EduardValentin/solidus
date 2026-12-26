@@ -7,7 +7,8 @@ from solidus.kernel.records import LineItemValue, MetricValue
 
 
 def _value(line_item, period_type, year, quarter, amount):
-    return LineItemValue(line_item, period_type, year, quarter, date(year, 12, 31), amount, "resolved", None, "")
+    end = date(year, 12, 31) if quarter is None else date(year, 3 * quarter, 30)
+    return LineItemValue(line_item, period_type, year, quarter, end, amount, "resolved", None, "")
 
 
 def _yearly(line_item, figures, first_year=2024):
@@ -83,3 +84,40 @@ def test_eps_and_fcf_growth_are_read_from_the_metrics():
     assert _row(rows, "eps_growth_pct").value == pytest.approx(50.0)
     assert _row(rows, "fcf_growth_pct").value == pytest.approx(-20.0)
     assert _row(rows, "eps_growth_pct").inputs == ("eps",)
+
+
+def _ending(period_type, year, quarter, end, amount):
+    return LineItemValue("revenue", period_type, year, quarter, end, amount, "resolved", None, "")
+
+
+def december_years_then_march_years():
+    return [*(_ending("FY", year, None, date(year, 12, 31), 100.0 + year - 2019) for year in (2019, 2020, 2021)),
+            *(_ending("FY", year, None, date(year, 3, 31), 200.0 + year - 2023) for year in (2023, 2024, 2025, 2026))]
+
+
+def test_annual_growth_never_crosses_a_move_of_the_year_end():
+    rows = growth_metrics(december_years_then_march_years(), [])
+    assert _row(rows, "revenue_growth_pct", year=2021).value == pytest.approx(100 / 101)
+    assert _row(rows, "revenue_growth_pct", year=2023).value is None
+    assert _row(rows, "revenue_growth_pct", year=2024).value == pytest.approx(0.5)
+    assert _row(rows, "revenue_growth_3y_pct", year=2024).value is None
+    assert _row(rows, "revenue_growth_3y_pct", year=2026).value is not None
+    assert _row(rows, "revenue_growth_window_pct", year=2026).value is None
+
+
+def test_annual_growth_is_empty_when_names_follow_on_but_the_years_do_not():
+    values = [_ending("FY", 2019, None, date(2019, 6, 28), 100.0), _ending("FY", 2020, None, date(2021, 1, 1), 120.0)]
+    assert _row(growth_metrics(values, []), "revenue_growth_pct", year=2020).value is None
+
+
+def test_a_quarter_after_the_move_is_compared_with_the_one_that_ended_a_year_earlier():
+    values = [_ending("Q", 2021, 2, date(2021, 6, 30), 80.0), _ending("Q", 2023, 1, date(2022, 6, 30), 100.0)]
+    assert _row(growth_metrics(values, []), "revenue_growth_pct", "Q", 2023, 1).value == pytest.approx(25.0)
+
+
+def test_trailing_growth_is_empty_when_the_twelve_months_before_hold_the_transition():
+    quarters = [(2021, 3, date(2021, 9, 30)), (2021, 4, date(2021, 12, 31)), (2023, 1, date(2022, 6, 30))]
+    values = [*(_ending("Q", 2021, number, end, 10.0) for number, end in ((1, date(2021, 3, 31)), (2, date(2021, 6, 30)))),
+              *(_ending("Q", year, number, end, 10.0) for year, number, end in quarters),
+              _ending("TTM", 2024, 1, date(2023, 6, 30), 48.0)]
+    assert _row(growth_metrics(values, []), "revenue_growth_pct", "TTM", 2024, 1).value is None

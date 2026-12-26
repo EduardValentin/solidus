@@ -90,7 +90,7 @@ async function answerFromTheMocks(page: Page, origin: string) {
   const listed = (runs: Schemas['Run'][]) => ({ runs, more: 0 })
   const mocks: Record<string, () => unknown> = {
     'GET /api/companies': () => [COMPANY],
-    'GET /api/companies/NKE': () => ({ ...COMPANY, gaps: gaps(finished), waiting: [] }),
+    'GET /api/companies/NKE': () => ({ ...COMPANY, gaps: gaps(finished), waiting: [], year_end_changes: [] }),
     'GET /api/companies/NKE/research': () => NO_RESEARCH,
     'GET /api/companies/NKE/thread': () => NO_QUESTIONS,
     'GET /api/companies/NKE/layout': () => ({

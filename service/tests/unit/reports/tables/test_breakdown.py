@@ -3,6 +3,7 @@ from datetime import date
 import pytest
 
 from solidus.reports.tables.breakdown import revenue_breakdown
+from solidus.kernel.facade import YearEndChange
 from solidus.kernel.records import BreakdownFigure
 
 MILLION = 1_000_000.0
@@ -72,3 +73,11 @@ def test_a_stored_breakdown_with_no_year_that_adds_up_points_at_the_checks():
 def test_a_breakdown_that_was_never_proposed_is_named_as_not_stored():
     with pytest.raises(ValueError, match="^no breakdown named segments is stored$"):
         revenue_breakdown("segments", [], {"regions"})
+
+
+def test_a_change_of_year_end_within_the_years_shown_is_named():
+    change = YearEndChange(2025, date(2025, 5, 31), 2026, date(2026, 1, 1))
+    figures = [figure("Europe", 1, year, MILLION, 100.0, None) for year in (2025, 2026)]
+
+    assert revenue_breakdown("regions", figures, {"regions"}, [change]).notes == (change.sentence,)
+    assert revenue_breakdown("regions", figures[1:], {"regions"}, [change]).notes == ()

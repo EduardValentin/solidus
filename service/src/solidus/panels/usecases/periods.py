@@ -1,9 +1,12 @@
+from collections.abc import Mapping
+from datetime import date
+
+from solidus.figures.facade import a_year_before
+
+QUARTER_MAX_DAYS = 130
+
 Period = tuple[int, int | None]
-
-
-def year_before(period: Period) -> Period:
-    year, quarter = period
-    return year - 1, quarter
+Ends = Mapping[Period, date | None]
 
 
 def time_order(period: Period) -> tuple[int, int]:
@@ -17,8 +20,10 @@ def period_label(period: Period) -> str:
     return f"FY{year}" if quarter is None else f"FY{year} Q{quarter}"
 
 
-def quarter_before(period: Period) -> Period:
+def quarter_before(period: Period, ends: Ends) -> Period | None:
     year, quarter = period
     if quarter is None:
-        return year - 1, None
-    return (year - 1, 4) if quarter == 1 else (year, quarter - 1)
+        return a_year_before(period, ends)
+    before = (year - 1, 4) if quarter == 1 else (year, quarter - 1)
+    ended, end = ends.get(before), ends.get(period)
+    return None if ended and end and (end - ended).days > QUARTER_MAX_DAYS else before

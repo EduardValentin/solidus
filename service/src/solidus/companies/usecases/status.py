@@ -22,6 +22,7 @@ NOT_LOADED = CompanySigns(None, ())
 class _Figures:
     gaps: dict | None
     revenue: dict | None
+    year_end_changes: list[str]
 
 
 def list_entry(ports: CompanyPorts, known: KnownCompany) -> dict:
@@ -30,7 +31,8 @@ def list_entry(ports: CompanyPorts, known: KnownCompany) -> dict:
 
 def company_status(ports: CompanyPorts, known: KnownCompany) -> dict:
     signs, figures = _signs(ports, known), _figures(ports, known)
-    return {**_entry(ports, known, signs, figures), "gaps": figures.gaps, "waiting": list(signs.waiting)}
+    return {**_entry(ports, known, signs, figures), "gaps": figures.gaps, "waiting": list(signs.waiting),
+            "year_end_changes": figures.year_end_changes}
 
 
 def company_depth(ports: CompanyPorts, ticker: str) -> str | None:
@@ -97,4 +99,6 @@ def _figures(ports: CompanyPorts, known: KnownCompany) -> _Figures:
     with reading(ports) as reader:
         values = reader.line_item_values(ticker)
         gaps = None if known.loaded_at is None else company_gaps(reader, ticker, values)
-        return _Figures(gaps, recent_revenue(values, reader.metrics(ticker)))
+        changes = reader.year_end_changes(ticker)
+        return _Figures(gaps, recent_revenue(values, reader.metrics(ticker), changes),
+                        [change.sentence for change in changes])

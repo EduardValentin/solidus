@@ -50,7 +50,7 @@ export function absent(from: PanelSeries, places: number[]): PanelSeries {
 export function years(count: number): PanelData['periods'] {
   return Array.from({ length: count }, (_, index) => {
     const year = 2027 - count + index
-    return { fiscal_year: year, fiscal_quarter: null, period_end: `${year}-05-31`, label: `FY${year}` }
+    return { fiscal_year: year, fiscal_quarter: null, period_end: `${year}-05-31`, label: `FY${year}`, after_transition: null }
   })
 }
 
@@ -60,7 +60,7 @@ export function quarters(count: number): PanelData['periods'] {
     const back = count - 1 - index
     const year = 2026 - Math.floor(back / 4)
     const quarter = 4 - (back % 4)
-    return { fiscal_year: year, fiscal_quarter: quarter, period_end: null, label: `FY${year} Q${quarter}` }
+    return { fiscal_year: year, fiscal_quarter: quarter, period_end: null, label: `FY${year} Q${quarter}`, after_transition: null }
   })
 }
 

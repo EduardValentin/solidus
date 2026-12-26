@@ -26,6 +26,13 @@ describe('StatusBanner', () => {
     expect(banner).toHaveTextContent('A bank does not fit the standard rows.')
   })
 
+  it('says that the fiscal year end moved', () => {
+    const moved = 'The fiscal year end moved from 31 December to 31 March.'
+    renderWithClient(<StatusBanner company={{ ...calm, year_end_changes: [moved] }} />)
+
+    expect(screen.getByRole('region', { name: 'Status' })).toHaveTextContent(moved)
+  })
+
   it('leaves the gaps to the count beside the name', () => {
     const { container } = renderWithClient(<StatusBanner company={{ ...calm, gaps: { line_items: [], breakdowns: ['regions'] } }} />)
 

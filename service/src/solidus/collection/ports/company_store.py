@@ -27,6 +27,7 @@ from solidus.kernel.facade import (
     Split,
     StoredDocument,
     TextFigure,
+    YearEndChange,
 )
 from solidus.collection.ports.errors import UnknownColumn, UnknownTable
 
@@ -88,6 +89,8 @@ READABLE_TABLES: Mapping[str, ReadableTable] = MappingProxyType({
          "saved_at"),
         ("ticker", "name", "period")),
     "price": ReadableTable(("ticker", "as_of", "close", "source"), ("ticker",)),
+    "year_end_changes": ReadableTable(
+        ("ticker", "year_before", "ended", "year_after", "started"), ("ticker", "year_after")),
     "filings": ReadableTable(
         ("ticker", "accession", "form", "filed", "period_end", "primary_document", "items"),
         ("ticker", "filed", "accession")),
@@ -148,6 +151,8 @@ class StoreReader(Protocol):
 
     def metrics(self, ticker: str) -> list[MetricValue]: ...
 
+    def year_end_changes(self, ticker: str) -> list[YearEndChange]: ...
+
     def filings(self, ticker: str) -> list[Filing]: ...
 
     def filed_rows_by_accession(self, ticker: str, statement: str, fiscal_year: int,
@@ -207,6 +212,8 @@ class Store(StoreReader, Protocol):
     def replace_values(self, ticker: str, values: Sequence[LineItemValue]) -> None: ...
 
     def replace_metrics(self, ticker: str, metrics: Sequence[MetricValue]) -> None: ...
+
+    def replace_year_end_changes(self, ticker: str, changes: Sequence[YearEndChange]) -> None: ...
 
     def replace_checks(self, ticker: str, checks: Sequence[CheckResult]) -> None: ...
 

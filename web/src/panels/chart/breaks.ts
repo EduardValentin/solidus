@@ -8,7 +8,8 @@ const QUARTERS_IN_A_YEAR = 4
 const placeInTime = ({ fiscal_year, fiscal_quarter }: Period) =>
   fiscal_quarter === null ? fiscal_year : fiscal_year * QUARTERS_IN_A_YEAR + fiscal_quarter
 
-const followsOn = (period: Period, before: Period) => placeInTime(period) - placeInTime(before) === 1
+const followsOn = (period: Period, before: Period) =>
+  !period.after_transition && placeInTime(period) - placeInTime(before) === 1
 
 /** What a chart puts along its axis: the place of each period, and null where periods are missing between two. */
 export function slotsOf(periods: Period[]): (number | null)[] {
@@ -29,13 +30,14 @@ export function withBreaks(periods: Period[], drawn: Drawn[]) {
 
 const breakBefore = (next: Period): Period => ({ ...next, label: `break before ${next.label}`, period_end: null })
 
-/** The periods a chart's breaks stand for, such as `FY2016 – FY2021`. */
+/** What a chart's breaks stand for, such as `FY2016 – FY2021` or a transition period between two year ends. */
 export function missingWords(periods: Period[]): string {
   return periods
     .slice(1)
     .flatMap((period, index) => {
       const before = periods[index]
       if (followsOn(period, before)) return []
+      if (period.after_transition) return [`the transition period ${period.after_transition}`]
       const ends = new Set([labelAt(placeInTime(before) + 1, period), labelAt(placeInTime(period) - 1, period)])
       return [[...ends].join(' – ')]
     })

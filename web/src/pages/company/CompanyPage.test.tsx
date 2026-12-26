@@ -13,7 +13,7 @@ import { company, renderWithClient, serve } from '../../testing.tsx'
 import { CompanyPage } from './CompanyPage.tsx'
 import { layoutOf, openCompany } from './testing.tsx'
 
-const calm: CompanyStatus = { ...company(), gaps: { line_items: [], breakdowns: [] }, waiting: [] }
+const calm: CompanyStatus = { ...company(), gaps: { line_items: [], breakdowns: [] }, waiting: [], year_end_changes: [] }
 const PANELS = [
   panel({ id: 1, key: 'revenue', title: 'Revenue' }),
   panel({ id: 2, key: 'returns', title: 'Returns' }),

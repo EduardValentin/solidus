@@ -16,7 +16,7 @@ from solidus.companies.usecases.facade import (
     CompanyService,
     link_peers,
 )
-from solidus.kernel.facade import Breakdown, BreakdownMember, Company, InvalidTicker, LineItemValue, MetricValue
+from solidus.kernel.facade import Breakdown, BreakdownMember, Company, InvalidTicker, LineItemValue, MetricValue, YearEndChange
 from solidus.sources.sec.parse.facade import SecParser
 
 NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
@@ -277,7 +277,7 @@ class TestStatus:
 
         status = world.service.open_company(ticker="MINI")
 
-        assert list(status) == [*LIST_ENTRY_FIELDS, "gaps", "waiting"]
+        assert list(status) == [*LIST_ENTRY_FIELDS, "gaps", "waiting", "year_end_changes"]
         assert (status["depth"], status["gaps"], status["loaded_at"], status["refreshed_at"]) == (
             None, None, None, None)
         assert status["waiting"] == []
@@ -455,6 +455,18 @@ class TestRevenue:
                                      {"fiscal_year": 2024, "value": 3.0}, {"fiscal_year": 2025, "value": None}],
                            "last_known": {"fiscal_year": 2024, "value": 3.0}, "growth_pct": None,
                            "compared_with": None}
+
+    def test_a_change_of_year_end_is_told_and_leaves_no_empty_year(self, world):
+        world.store_loaded(MINI)
+        _store(world, [_revenue(2021, 1.0), _revenue(2023, 3.0), _revenue(2024, 4.0)])
+        change = YearEndChange(2021, date(2021, 12, 31), 2023, date(2022, 4, 1))
+        with closing(world.storage.open()) as store:
+            store.replace_year_end_changes("MINI", [change])
+
+        status = world.service.open_company(ticker="MINI")
+
+        assert [year["fiscal_year"] for year in status["revenue"]["years"]] == [2021, 2023, 2024]
+        assert status["year_end_changes"] == [change.sentence]
 
     def test_a_company_without_revenue_has_none(self, world):
         world.store_loaded(MINI)

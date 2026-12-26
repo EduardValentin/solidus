@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from solidus.figures.annual import FiscalYearReference
+from solidus.figures.fiscal_years import FiscalYearReference
 from solidus.figures.quarterly import quarterly_values, trailing_twelve_months
 from solidus.kernel.records import Fact, LineItemValue, Period
 
@@ -609,3 +609,33 @@ def test_buybacks_inside_the_trailing_window_still_give_trailing_shares():
     shares = by_item(trailing_twelve_months(diluted_window((100.0, 98.0, 96.0, 94.0)), []))["diluted_shares"]
     assert shares.status == "computed"
     assert shares.value == pytest.approx((100.0 * 90 + 98.0 * 91 + 96.0 * 92 + 94.0 * 92) / 365)
+
+
+MOVED_TO_MARCH = FiscalYearReference(day("2023-03-31"), 2023, since=day("2023-03-31"),
+                                     earlier=FiscalYearReference(day("2021-12-31"), 2021))
+
+
+def test_quarters_on_each_side_of_a_year_end_change_are_numbered_in_their_own_year():
+    ends = [("2021-07-01", "2021-09-30"), ("2021-10-01", "2021-12-31"), ("2022-01-01", "2022-03-31"),
+            ("2022-04-01", "2022-06-30"), ("2022-07-01", "2022-09-30")]
+    facts = [
+        fact(REVENUE, "2021-01-01", "2021-12-31", 40.0, form="10-K"),
+        fact(REVENUE, "2022-04-01", "2023-03-31", 44.0, form="10-K"),
+        *(fact(REVENUE, start, end, 10.0) for start, end in ends),
+    ]
+
+    named = {value.period_end.isoformat(): (value.fiscal_year, value.fiscal_quarter)
+             for value in values_for(facts, "revenue", reference=MOVED_TO_MARCH) if value.value is not None}
+
+    assert named["2021-09-30"] == (2021, 3)
+    assert named["2021-12-31"] == (2021, 4)
+    assert "2022-03-31" not in named
+    assert (named["2022-06-30"], named["2022-09-30"]) == ((2023, 1), (2023, 2))
+
+
+def test_trailing_shares_of_a_fourth_quarter_with_no_quarter_before_its_year_are_the_fiscal_years():
+    quarters = [quarter_value("diluted_shares", 2025, number, end, 100.0) for number, end in QUARTER_ENDS_2025]
+
+    [trailing] = trailing_twelve_months(quarters, [annual_value("diluted_shares", 2025, "2025-12-31", 101.0)])
+
+    assert (trailing.period_type, trailing.fiscal_quarter, trailing.value) == ("TTM", 4, 101.0)

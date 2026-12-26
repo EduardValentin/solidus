@@ -83,7 +83,7 @@ const data = (periodType: string): Schemas['PanelDataAnswer'] => ({
   title: 'Revenue',
   period_type: periodType,
   follows_period_switch: true,
-  periods: [{ fiscal_year: 2026, fiscal_quarter: null, period_end: '2026-05-31', label: 'FY2026' }],
+  periods: [{ fiscal_year: 2026, fiscal_quarter: null, period_end: '2026-05-31', label: 'FY2026', after_transition: null }],
   more_periods: 0,
   series: [
     {
@@ -129,7 +129,7 @@ async function answerFromTheMocks(page: Page, origin: string, { more = [], statu
   const mocks: Record<string, () => unknown> = {
     'GET /api/companies': () => [NIKE],
     'GET /api/projections': () => NO_PROJECTIONS,
-    'GET /api/companies/NKE': () => ({ ...NIKE, gaps: { line_items: [], breakdowns: [] }, waiting: [] }),
+    'GET /api/companies/NKE': () => ({ ...NIKE, gaps: { line_items: [], breakdowns: [] }, waiting: [], year_end_changes: [] }),
     'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/NKE/research': () => NO_RESEARCH,
     'GET /api/companies/NKE/thread': () => NO_QUESTIONS,

@@ -55,6 +55,7 @@ class Gaps(BaseModel):
 class CompanyStatus(CompanyEntry):
     gaps: Gaps | None
     waiting: list[str]
+    year_end_changes: list[str]
 
 
 class SearchMatch(BaseModel):

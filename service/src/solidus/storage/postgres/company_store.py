@@ -38,6 +38,7 @@ from solidus.kernel.facade import (
     Split,
     StoredDocument,
     TextFigure,
+    YearEndChange,
 )
 from solidus.storage.postgres.company_lock import lock_company
 from solidus.storage.postgres.connection import ConnectionSource
@@ -63,13 +64,14 @@ RELATIONS: Mapping[str, str] = MappingProxyType({
     "documents": "document",
     "text_figures": "text_figure",
     "price": "price",
+    "year_end_changes": "year_end_change",
     "filings": "filing",
     "facts": "fact",
     "splits": "split",
     "projections": "projection_case",
     "projection_years": "projection_year",
 })
-UNNUMBERED = frozenset({"company", "peer_link", "no_breakdown_declaration", "price"})
+UNNUMBERED = frozenset({"company", "peer_link", "no_breakdown_declaration", "price", "year_end_change"})
 UNREADABLE_FILTER_VALUE = (
     errors.InvalidTextRepresentation,
     errors.InvalidDatetimeFormat,
@@ -324,6 +326,10 @@ class PostgresReader:
     def metrics(self, ticker: str) -> list[MetricValue]:
         return [_metric_value(row) for row in self._fetch("metrics", ticker, {})]
 
+    def year_end_changes(self, ticker: str) -> list[YearEndChange]:
+        return [YearEndChange(row["year_before"], row["ended"], row["year_after"], row["started"])
+                for row in self._fetch("year_end_changes", ticker, {})]
+
     def filings(self, ticker: str) -> list[Filing]:
         return [_filing(row) for row in self._fetch("filings", ticker, {})]
 
@@ -501,6 +507,10 @@ class PostgresStore(PostgresReader):
             (ticker, m.metric, m.period_type, m.fiscal_year, m.fiscal_quarter, m.value, ",".join(m.inputs),
              ",".join(m.inputs_not_reported))
             for m in ordered])
+
+    def replace_year_end_changes(self, ticker: str, changes: Sequence[YearEndChange]) -> None:
+        self._replace(_ReplacedRows("year_end_change", ticker), ("year_before", "ended", "year_after", "started"), [
+            (ticker, c.year_before, c.ended, c.year_after, c.started) for c in changes])
 
     def replace_checks(self, ticker: str, checks: Sequence[CheckResult]) -> None:
         ordered = sorted(checks, key=lambda c: _order(c.name, c.fiscal_year, c.status, c.detail))

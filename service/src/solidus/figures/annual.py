@@ -1,114 +1,24 @@
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 from datetime import date
-from types import MappingProxyType
+from itertools import pairwise
 
-from solidus.kernel.facade import Fact, Filing, is_annual
+from solidus.figures.fiscal_years import (
+    ANNUAL_REPORT_FORM,
+    fiscal_year_of,
+    fiscal_year_reference,
+    is_annual_report_duration,
+    NO_REPORTED_FISCAL_YEARS,
+    reference_at,
+    years_between,
+)
+from solidus.kernel.facade import Fact, Filing, YearEndChange
 
-FY_END_TOLERANCE_DAYS = 10
-EARLY_JANUARY_LAST_DAY = 10
-DAYS_PER_YEAR = 365.25
-ANNUAL_REPORT_FORM = "10-K"
 QUARTERLY_REPORT_FORM = "10-Q"
-NO_REPORTED_FISCAL_YEARS: Mapping[str, int] = MappingProxyType({})
-
-
-@dataclass(frozen=True)
-class FiscalYearReference:
-    end: date
-    label: int
-
-
-@dataclass(frozen=True)
-class _AnnualReport:
-    end: date
-    filed: date
 
 
 def _is_annual_report_fact(fact: Fact) -> bool:
-    return fact.form.startswith(ANNUAL_REPORT_FORM) and (
-        fact.period.is_instant or is_annual(fact.period)
-    )
-
-
-def _is_annual_report_duration(fact: Fact) -> bool:
-    return fact.form.startswith(ANNUAL_REPORT_FORM) and not fact.period.is_instant and is_annual(fact.period)
-
-
-def _shift_years(anchor: date, years: int) -> date:
-    try:
-        return anchor.replace(year=anchor.year + years)
-    except ValueError:
-        return anchor.replace(year=anchor.year + years, day=28)
-
-
-def _years_from(reference_end: date, end: date) -> int | None:
-    offset = round((end - reference_end).days / DAYS_PER_YEAR)
-    if abs((end - _shift_years(reference_end, offset)).days) > FY_END_TOLERANCE_DAYS:
-        return None
-    return offset
-
-
-def _reference_end(facts: Sequence[Fact]) -> date | None:
-    annual_ends = [f.period.end for f in facts if _is_annual_report_duration(f)]
-    if annual_ends:
-        return max(annual_ends)
-    instant_ends = [
-        f.period.end for f in facts
-        if f.form.startswith(ANNUAL_REPORT_FORM) and f.period.is_instant
-    ]
-    if not instant_ends:
-        return None
-    month, day = Counter((d.month, d.day) for d in instant_ends).most_common(1)[0][0]
-    return max(d for d in instant_ends if (d.month, d.day) == (month, day))
-
-
-def _calendar_label(reference_end: date) -> int:
-    if reference_end.month == 1 and reference_end.day <= EARLY_JANUARY_LAST_DAY:
-        return reference_end.year - 1
-    return reference_end.year
-
-
-def _annual_reports(facts: Sequence[Fact]) -> dict[str, _AnnualReport]:
-    reports: dict[str, _AnnualReport] = {}
-    for fact in facts:
-        if not _is_annual_report_duration(fact):
-            continue
-        known = reports.get(fact.accession, _AnnualReport(fact.period.end, fact.filed))
-        reports[fact.accession] = _AnnualReport(max(known.end, fact.period.end), max(known.filed, fact.filed))
-    return reports
-
-
-def _stated_label(
-    facts: Sequence[Fact], reported_fiscal_years: Mapping[str, int], reference_end: date
-) -> int | None:
-    votes: list[tuple[int, date]] = []
-    for accession, report in _annual_reports(facts).items():
-        stated = reported_fiscal_years.get(accession)
-        offset = _years_from(reference_end, report.end)
-        if stated is not None and offset is not None:
-            votes.append((stated - offset, report.filed))
-    if not votes:
-        return None
-    counts = Counter(label for label, _ in votes)
-    most = max(counts.values())
-    return max((vote for vote in votes if counts[vote[0]] == most), key=lambda vote: vote[1])[0]
-
-
-def fiscal_year_reference(
-    facts: Sequence[Fact], reported_fiscal_years: Mapping[str, int] = NO_REPORTED_FISCAL_YEARS
-) -> FiscalYearReference | None:
-    end = _reference_end(facts)
-    if end is None:
-        return None
-    label = _stated_label(facts, reported_fiscal_years, end)
-    return FiscalYearReference(end, _calendar_label(end) if label is None else label)
-
-
-def fiscal_year_of(end: date, reference: FiscalYearReference) -> int | None:
-    offset = _years_from(reference.end, end)
-    return None if offset is None else reference.label + offset
+    return is_annual_report_duration(fact) or fact.form.startswith(ANNUAL_REPORT_FORM) and fact.period.is_instant
 
 
 def _most_common(dates: Sequence[date]) -> date:
@@ -136,12 +46,13 @@ class AnnualFacts:
         self._concepts = frozenset(fact.concept for fact in facts)
         durations, instants = self._candidates(facts)
         duration_ends, instant_ends = _ends_by_year(durations), _ends_by_year(instants)
+        moved = self.reference is not None and self.reference.earlier is not None
         self._year_ends = {
             year: _most_common(duration_ends.get(year) or instant_ends[year])
-            for year in {*duration_ends, *instant_ends}
+            for year in (duration_ends if moved else {*duration_ends, *instant_ends})
         }
         self._labelled = [
-            *durations, *((year, fact) for year, fact in instants if fact.period.end == self._year_ends[year])
+            *durations, *((year, fact) for year, fact in instants if fact.period.end == self._year_ends.get(year))
         ]
         self.fiscal_years = sorted(self._year_ends)[-years:]
 
@@ -178,6 +89,24 @@ class AnnualFacts:
         if fiscal_year not in self._year_ends:
             raise UnknownFiscalYear(f"fiscal year {fiscal_year} has no annual report facts")
         return self._year_ends[fiscal_year]
+
+    def year_before(self, fiscal_year: int) -> int | None:
+        """The fiscal year that ended twelve months earlier; nothing when the year end moved in between."""
+        before = fiscal_year - 1
+        apart = years_between(self._year_ends[before], self.period_end(fiscal_year)) if before in self._year_ends else None
+        return before if apart == 1 else None
+
+    def year_end_changes(self) -> list[YearEndChange]:
+        return [
+            YearEndChange(before, self._year_ends[before], after, self._start_of(after))
+            for before, after in pairwise(self.fiscal_years)
+            if reference_at(self._year_ends[before], self.reference) != reference_at(self._year_ends[after], self.reference)
+        ]
+
+    def _start_of(self, fiscal_year: int) -> date:
+        end = self._year_ends[fiscal_year]
+        return _most_common([fact.period.start for _, fact in self._labelled
+                             if fact.period.end == end and not fact.period.is_instant])
 
     def annual_report_accessions(self) -> dict[int, str]:
         window = set(self.fiscal_years)

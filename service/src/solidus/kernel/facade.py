@@ -26,7 +26,7 @@ from solidus.kernel.numbers import (
     SCALE_WORDS,
     SCALES,
 )
-from solidus.kernel.periods import is_annual
+from solidus.kernel.periods import ANNUAL_SPAN_MIN_DAYS, is_annual
 from solidus.kernel.projection_trees import (
     Better,
     CASE_FIGURES,
@@ -86,9 +86,11 @@ from solidus.kernel.stored_projections import StoredProjection
 from solidus.kernel.table_names import PROJECTION_CASE_TABLE, QUARTER_TABLE, TABLE_NAMES
 from solidus.kernel.tickers import InvalidTicker, ticker_symbol
 from solidus.kernel.written_periods import period_name, written_period, WrittenPeriod
+from solidus.kernel.year_end_changes import YearEndChange
 from solidus.kernel.year_range import YearRange
 
 __all__ = [
+    "ANNUAL_SPAN_MIN_DAYS",
     "alternatives",
     "ASSUMPTION_NAMES",
     "Better",
@@ -196,5 +198,6 @@ __all__ = [
     "period_name",
     "written_period",
     "WrittenPeriod",
+    "YearEndChange",
     "YearRange",
 ]

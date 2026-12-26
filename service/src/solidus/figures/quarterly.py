@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from functools import partial
 from itertools import pairwise
 
-from solidus.figures.annual import DAYS_PER_YEAR, fiscal_year_of, FiscalYearReference
+from solidus.figures.fiscal_years import DAYS_PER_YEAR, fiscal_year_of, FiscalYearReference, reference_at
 from solidus.figures.shares import DILUTED_SHARES, share_tags, split_description, split_events, split_factor, SplitEvent
 from solidus.kernel.facade import concepts, evaluate, Fact, is_annual, LineItemValue, REGISTRY
 
@@ -268,8 +268,9 @@ def _following_year_end(end: date, year_ends: list[date], reference: FiscalYearR
     filed = next((year_end for year_end in year_ends if year_end > end), None)
     if filed is not None and (filed - end).days < DAYS_PER_YEAR:
         return filed
-    years_ahead = math.ceil((end - reference.end).days / DAYS_PER_YEAR)
-    return reference.end + timedelta(days=round(years_ahead * DAYS_PER_YEAR))
+    latest = (reference_at(end, reference) or reference).end
+    years_ahead = math.ceil((end - latest).days / DAYS_PER_YEAR)
+    return latest + timedelta(days=round(years_ahead * DAYS_PER_YEAR))
 
 
 def _label(end: date, year_ends: list[date], reference: FiscalYearReference) -> _Quarter | None:
@@ -360,6 +361,10 @@ def _trailing(latest: LineItemValue, value: float | None, detail: str) -> LineIt
     return replace(latest, period_type="TTM", value=value, status=status, detail=detail)
 
 
+def _fiscal_year_value(latest: LineItemValue, annual: LineItemValue) -> LineItemValue:
+    return replace(annual, period_type="TTM", fiscal_quarter=4, period_end=latest.period_end, detail="fiscal year value")
+
+
 def _has_values(window: list[LineItemValue | None]) -> bool:
     return all(v is not None and v.value is not None for v in window)
 
@@ -368,12 +373,13 @@ def _summed(latest: LineItemValue, window: list[LineItemValue | None], annual: L
     if _has_values(window):
         return _trailing(latest, sum(v.value for v in window), "sum of four quarters")
     if latest.fiscal_quarter == 4 and annual is not None and annual.value is not None:
-        return replace(annual, period_type="TTM", fiscal_quarter=4, period_end=latest.period_end,
-                       detail="fiscal year value")
+        return _fiscal_year_value(latest, annual)
     return _trailing(latest, None, INCOMPLETE_TRAILING_DETAIL)
 
 
-def _duration_weighted(latest: LineItemValue, labelled: Mapping[Label, LineItemValue]) -> LineItemValue:
+def _duration_weighted(
+    latest: LineItemValue, labelled: Mapping[Label, LineItemValue], annual: LineItemValue | None,
+) -> LineItemValue:
     labels = _labels_ending_at((latest.fiscal_year, latest.fiscal_quarter), TRAILING_QUARTERS + 1)
     window = [labelled.get(label) for label in labels[1:]]
     if not _has_values(window) or any(v.value <= 0 for v in window):
@@ -382,6 +388,8 @@ def _duration_weighted(latest: LineItemValue, labelled: Mapping[Label, LineItemV
     if max(counts) >= ONE_SHARE_BASIS_MAX_SPREAD * min(counts):
         return _trailing(latest, None, MIXED_SHARE_BASES_DETAIL)
     before = labelled.get(labels[0])
+    if before is None and latest.fiscal_quarter == 4 and annual is not None and annual.value is not None:
+        return _fiscal_year_value(latest, annual)
     if before is None:
         return _trailing(latest, None, f"no quarter end before {window[0].period_end} to weigh its days")
     days = [(current.period_end - previous.period_end).days for previous, current in pairwise([before, *window])]
@@ -401,12 +409,13 @@ def trailing_twelve_months(
     results: list[LineItemValue] = []
     for line_item, labelled in by_item.items():
         latest = max(labelled.values(), key=lambda v: v.period_end)
+        of_the_year = annual_by_year.get((line_item, latest.fiscal_year))
         if line_item in WEIGHTED_AVERAGE_ITEMS:
-            results.append(_duration_weighted(latest, labelled))
+            results.append(_duration_weighted(latest, labelled, of_the_year))
         elif REGISTRY[line_item].statement in INSTANT_STATEMENTS:
             results.append(replace(latest, period_type="TTM"))
         else:
             labels = _labels_ending_at((latest.fiscal_year, latest.fiscal_quarter), TRAILING_QUARTERS)
             window = [labelled.get(label) for label in labels]
-            results.append(_summed(latest, window, annual_by_year.get((line_item, latest.fiscal_year))))
+            results.append(_summed(latest, window, of_the_year))
     return results

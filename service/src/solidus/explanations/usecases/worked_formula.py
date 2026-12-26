@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from solidus.explanations.usecases.catalogue import entry
 from solidus.figure_addresses.ports.facade import FigureSource
 from solidus.figure_addresses.usecases.facade import resolve
-from solidus.figures.facade import GROWTH_FIGURES, names, parse
+from solidus.figures.facade import a_year_before, GROWTH_FIGURES, names, parse
 from solidus.kernel.facade import FigureAddress, FigurePoint, FigureSeries, MetricValue, REGISTRY
 from solidus.reports.tables.facade import figure_text
 
@@ -70,11 +70,13 @@ def _input(sources: Sequence[FigureSource], address: FigureAddress, row: MetricV
 def _year_before(sources: Sequence[FigureSource], address: FigureAddress, row: MetricValue, figure: str) -> _Input:
     series = _input_series(sources, address, figure)
     label = f"{series.label}, a year before"
-    point = _point_at(series, row.fiscal_year - 1, row.fiscal_quarter)
+    period = (row.fiscal_year, row.fiscal_quarter)
+    ends = {(point.fiscal_year, point.fiscal_quarter): point.period_end for point in series.points}
+    before = a_year_before(period, ends) or (row.fiscal_year - 1, row.fiscal_quarter)
+    point = _point_at(series, *before)
     if point.value is None and address.period_type == "TTM":
         quarters = _input_series(sources, replace(address, period_type="Q"), figure)
-        return _Input(series, label, _sum_of_four_quarters(quarters, row.fiscal_year - 1, row.fiscal_quarter),
-                      "computed")
+        return _Input(series, label, _sum_of_four_quarters(quarters, *before), "computed")
     return _Input(series, label, point.value, point.status)
 
 
