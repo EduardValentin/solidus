@@ -65,7 +65,8 @@ class World:
     def __init__(self, researched=True) -> None:
         self.projections = InMemoryProjectionStore()
         self.plan = ProposeProjectionPlan(
-            partial(proposal_problems, self.projections), lambda company: researched,
+            partial(proposal_problems, self.projections),
+            lambda company: None if researched else f"{company} is not researched; run research first",
             partial(projection_changed_at, self.projections))
         self.runs, self.storage, self.jobs = InMemoryRunStore(), InMemoryStorage(), InMemoryJobQueue()
         with closing(self.storage.open()) as store:
@@ -150,7 +151,7 @@ def test_the_problems_are_not_read_before_the_proposal_is_done():
     def problems(company):
         raise AssertionError("read too early")
 
-    plan = ProposeProjectionPlan(problems, lambda company: True, lambda company: None)
+    plan = ProposeProjectionPlan(problems, lambda company: None, lambda company: None)
 
     propose, confirm = plan.steps({"company": ALFA}, {})
 

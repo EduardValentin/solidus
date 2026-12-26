@@ -1,4 +1,4 @@
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 
 from solidus.collection.ports.facade import StoreReader
 from solidus.kernel.facade import MetricValue
@@ -13,14 +13,25 @@ LineItemGaps = Callable[[StoreReader, str], Sequence[Mapping]]
 MetricInputs = Mapping[tuple[str, int], tuple[str, ...]]
 
 
-def gap_line(figures: Iterable[FigureName], gaps: Sequence[Mapping], metrics: Sequence[MetricValue]) -> str | None:
-    """The annual gaps among the line items these figures are or are computed from, in one line."""
+def gap_notes(figures: Iterable[FigureName], gaps: Sequence[Mapping], metrics: Sequence[MetricValue],
+              answered: Collection[int] | None = None) -> list[dict]:
+    """The annual gaps among the line items these figures are or are computed from, each with the fiscal years it
+    concerns. `answered` leaves out the years the panel does not answer; a table answers them all."""
     inputs = {(row.metric, row.fiscal_year): row.inputs for row in metrics if row.period_type == "FY"}
-    years = {year for gap in gaps for year in gap["fiscal_years"]}
+    years = {year for gap in gaps for year in gap["fiscal_years"] if answered is None or year in answered}
     used = {(item, year) for figure in figures if figure.source in SOURCES_WITH_GAPS
             for year in years for item in _line_items(figure.name, year, inputs)}
-    named = [f"{gap['label']}: {gap['problem'].replace('; ', ' or ')} in {_year_ranges(affected)}" for gap in gaps
-             if (affected := [year for year in gap["fiscal_years"] if (gap["line_item"], year) in used])]
+    return [
+        {"text": f"{gap['label']}: {gap['problem'].replace('; ', ' or ')} in {_year_ranges(affected)}.",
+         "fiscal_years": affected}
+        for gap in gaps
+        if (affected := [year for year in gap["fiscal_years"] if (gap["line_item"], year) in used])
+    ]
+
+
+def gap_line(notes: Sequence[Mapping]) -> str | None:
+    """The notes in one line, the first three by name."""
+    named = [note["text"].removesuffix(".") for note in notes]
     left = len(named) - MOST_NAMED
     if left > 0:
         named = [*named[:MOST_NAMED], f"{left} more line item{'' if left == 1 else 's'}"]

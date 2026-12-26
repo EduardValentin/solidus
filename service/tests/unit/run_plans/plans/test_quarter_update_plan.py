@@ -24,7 +24,7 @@ from solidus.runs.ports.facade import AgentDefinition, AgentResult, RunRefused
 from solidus.runs.usecases.facade import RunPorts, RunScope, RunService
 
 AGENTS = tuple(AgentDefinition(name, "Works.", "You work.", (), "small", "low", False) for name in (
-    "call-analyst", "call-trend-analyst", "fact-checker", "judgment-analyst", "kpi-reader", "prose-reviewer"))
+    "call-analyst", "call-trend-analyst", "coherence-reviewer", "fact-checker", "judgment-analyst", "kpi-reader", "prose-reviewer"))
 REVIEWERS = ("prose-reviewer", "fact-checker")
 QUARTER = WrittenPeriod("Q", 2026, 1)
 STORES, MEMBERS = (KpiDefinition("ACME", name, name, "Counted at the quarter's end.", "count", "Q", "web")
@@ -68,7 +68,8 @@ class World:
             read_kpis_by_rule=self._read_by_rule,
             kpis_waiting=lambda company: [(each, QUARTER, None) for each in self.waiting.values()],
             withhold=self._withhold,
-            close=lambda company, keys, findings, points: "",
+            close=lambda company, keys, findings, points, broken=(): "",
+            states=lambda company: {CALL: "passed", "call_trends": "passed"},
             panels=lambda company: ((3, "Revenue"),),
         ))
         self.runs, self.storage, self.jobs = InMemoryRunStore(), InMemoryStorage(), InMemoryJobQueue()
@@ -126,6 +127,8 @@ class Analysts(FakeAgentRunner):
         self.world.done.append(task.step)
         if task.step == self.fails_at:
             return AgentResult("", "failed", "broke", (), 0.0, None)
+        if task.agent == "coherence-reviewer":
+            self.run_scope.report_findings(run_id=task.run_id, step=task.step, findings=[])
         if task.agent in REVIEWERS:
             subject = task.step.removeprefix("review.").rsplit(".", 2)[0]
             found = self.findings.get(subject, []) if task.agent == "fact-checker" else []
@@ -173,7 +176,8 @@ def reported(subject: str, finding: str) -> dict[str, StepResult]:
 
 
 def ended(subject: str) -> dict[str, StepResult]:
-    return {f"withhold.{subject}": StepResult("kept", (), None), f"cut.{subject}": CLEAN, f"close.{subject}": CLEAN}
+    return {f"withhold.{subject}": StepResult("kept", (), None), f"cut.{subject}": CLEAN,
+            f"check.{subject}.0": CLEAN, f"settle.{subject}": CLEAN}
 
 
 def test_nothing_starts_before_the_refresh_is_done():

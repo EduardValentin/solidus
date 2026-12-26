@@ -6,6 +6,11 @@ from solidus.research_items.usecases.renewal import latest_stamp
 from solidus.research_items.usecases.research_ports import reading, ResearchPorts
 
 
+# On a section withheld from a run: `run`, and `saved` once that run has saved it again
+HELD = "held"
+UNREAD = Finding("unread", 0, "cut after a review and not yet read for sense")
+
+
 def latest_stamp_of(ports: ResearchPorts, company: str) -> Stamp | None:
     with reading(ports) as reader:
         if reader.known_company(company) is None:

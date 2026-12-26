@@ -274,3 +274,34 @@ def test_a_formula_with_a_tag_outside_company_facts_is_computed_and_names_that_t
     assert other_assets.detail == (
         "stored mapping; mini:TreasuryBillsCurrent is not in the SEC's company facts; its amount comes from the "
         "filed statement")
+
+
+def test_a_revenue_row_under_an_older_tag_is_found_by_its_label_when_the_standard_total_is_only_in_a_note(
+        mini_annual_facts, mini):
+    income = [replace(row, concept="us-gaap:SalesRevenueGoodsNet", label="Net revenues")
+              if row.concept == "us-gaap:Revenues" else row for row in mini.rows["income"]]
+    filed = {2025: replace(mini, rows={**mini.rows, "income": income})}
+    in_a_note = [replace(each, value=1010.0) if each.concept == "us-gaap:Revenues" else each
+                 for each in mini_annual_facts]
+
+    result = resolve(annual_values=AnnualValues(AnnualFacts(in_a_note, years=10), filed), stored=[])
+
+    item = one(result, "revenue", 2025)
+    assert (item.value, item.status, item.expression) == (1000.0, "resolved", "us-gaap:SalesRevenueGoodsNet")
+
+
+def test_the_total_that_shows_the_rows_amount_is_taken_when_the_rows_own_tag_has_another_in_company_facts(
+        mini_annual_facts, mini):
+    income = [replace(row, concept="us-gaap:SalesRevenueGoodsNet", label="NET OPERATING REVENUES")
+              if row.concept == "us-gaap:Revenues" else row for row in mini.rows["income"]]
+    filed = {2025: replace(mini, rows={**mini.rows, "income": income})}
+    facts = [each for each in mini_annual_facts if each.concept != "us-gaap:Revenues"]
+    extra = [Fact(concept, "USD", FISCAL_2025, amount, "0000000000-26-000001", "10-K", date(2026, 2, 15))
+             for concept, amount in (("us-gaap:Revenues", 1010.0), ("us-gaap:SalesRevenueNet", 1000.0),
+                                     ("us-gaap:SalesRevenueGoodsNet", 900.0))]
+
+    result = resolve(annual_values=AnnualValues(AnnualFacts([*facts, *extra], years=10), filed), stored=[])
+
+    item = one(result, "revenue", 2025)
+    assert (item.value, item.status, item.expression) == (1000.0, "resolved", "us-gaap:SalesRevenueNet")
+    assert item.detail == 'the filed row "NET OPERATING REVENUES" shows this amount'

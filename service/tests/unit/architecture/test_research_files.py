@@ -27,7 +27,7 @@ SERVICE_AGENTS = REPO / "service" / "agents"
 SERVICE_AGENT_NAMES = {"data-collector", "kpi-reader", "company-assistant",
                        "business-analyst", "competitor-analyst", "management-analyst", "call-analyst",
                        "call-trend-analyst", "judgment-analyst", "projection-analyst",
-                       "verdict-analyst", "prose-reviewer", "fact-checker"}
+                       "verdict-analyst", "prose-reviewer", "fact-checker", "coherence-reviewer"}
 REVIEWERS = ("prose-reviewer", "fact-checker")
 ASSISTANT_WRITING_TOOLS = frozenset({"start_run", "save_panel", "replace_panel", "remove_panel", "define_kpi",
                                      "record_kpi_value", "set_projection_values", "set_projection_reasoning",
@@ -358,6 +358,7 @@ WEB_WRITER = (*READS_AND_SAVES_SECTIONS, "record_text_figure", "save_web_documen
     ("fact-checker", ("read_research", "read_research_item", "list_figures", "resolve_figure", "read_table",
                       "read_statement_as_filed", "list_documents", "search_documents", "read_document",
                       "report_findings"), "medium", "medium", False),
+    ("coherence-reviewer", ("read_research_item", "report_findings"), "small", "low", False),
 ])
 def test_a_research_agent_has_exactly_its_tools_tier_effort_and_web_search(name, tools, tier, effort, web_search):
     definition = DefinitionFiles(SERVICE_AGENTS, tool_names()).get(name)
