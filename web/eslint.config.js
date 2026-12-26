@@ -8,9 +8,6 @@ import tseslint from 'typescript-eslint'
 const legacyPages = [
   'src/features/explanations/ExplainRow.tsx',
   'src/features/explanations/HistoryPlace.tsx',
-  'src/features/projection/AssumptionCell.tsx',
-  'src/features/projection/CaseSummary.tsx',
-  'src/features/projection/Reasoning.tsx',
   'src/features/runs/BudgetDialog.tsx',
   'src/features/runs/StartRunDialog.test.tsx',
   'src/pages/company/FindFigure.tsx',
