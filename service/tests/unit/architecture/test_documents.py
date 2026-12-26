@@ -1,7 +1,10 @@
 import re
 import subprocess
+from fnmatch import fnmatchcase
+from os.path import normpath
 from pathlib import Path
 
+from fakes.tool_scopes import OWNERS_OWN
 from solidus.interfaces.wire.facade import tool_names
 
 REPO = Path(__file__).parents[4]
@@ -36,10 +39,14 @@ def is_path(token: str) -> bool:
 
 def exists(path: str, folder: Path) -> bool:
     pattern = re.sub(r"<[^>]*>", "*", path).rstrip("/")
-    for base in (REPO, folder, REPO / "service/src/solidus"):
-        if any(True for _ in base.glob(pattern)):
-            return True
-    return False
+    bases = [REPO, REPO / "service/src/solidus", folder]
+    return any(is_tracked(normpath(base.relative_to(REPO) / pattern)) for base in bases if base.is_relative_to(REPO))
+
+
+def is_tracked(pattern: str) -> bool:
+    parts = pattern.split("/")
+    return any(len(names := name.split("/")) == len(parts) and all(map(fnmatchcase, names, parts))
+               for name in TRACKED)
 
 
 def missing_paths(document: Path) -> list[str]:
@@ -70,3 +77,8 @@ def test_the_manual_names_every_tool_in_one_table():
     section = text.split("\n## Tools\n")[1].split("\n## ")[0]
     named = re.findall(r"^\| `(\w+)` \|", section, re.MULTILINE)
     assert sorted(named) == sorted(tool_names())
+
+
+def test_the_manual_marks_every_tool_a_run_may_not_call():
+    marked = re.findall(r"^\| `(\w+)` \|[^|]*\(not from a run\)", MANUAL.read_text(encoding="utf-8"), re.MULTILINE)
+    assert sorted(marked) == sorted(OWNERS_OWN)

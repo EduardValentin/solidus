@@ -10,10 +10,11 @@ GONE = re.compile(
     r"swot|deeper[ _-]report|resting[ _-]on[ _-]older[ _-]data|place_tables|check_report|update_index|tickers/",
     re.IGNORECASE)
 MODEL = re.compile(
-    r"(?<![a-z])(?:haiku|sonnet|opus|fable|gemini|llama|mistral|deepseek|grok)(?![a-z])|(?<![a-z])gpt-?\d",
+    r"(?<![a-z])(?:haiku|sonnet|opus|fable|gemini|llama|mistral|deepseek|grok)(?![a-z])|(?<![a-z])gpt-?\d|claude-[a-z]+-\d",
     re.IGNORECASE)
 MAY_NAME_A_MODEL = ("service/src/solidus/agent_runtimes/claude_sdk/", "service/src/solidus/app/config.py",
                     ".env.example", "deploy/env/")
+LOCK_FILES = ("service/uv.lock", "web/pnpm-lock.yaml")
 
 
 def tracked_texts() -> dict[str, str]:
@@ -42,14 +43,14 @@ def test_no_tracked_file_names_what_is_gone():
 
 
 def test_only_the_adapter_and_the_settings_name_a_model():
-    elsewhere = {name: text for name, text in tracked_texts().items() if not name.startswith(MAY_NAME_A_MODEL)}
+    elsewhere = {name: text for name, text in tracked_texts().items() if not name.startswith(MAY_NAME_A_MODEL + LOCK_FILES)}
     assert named(MODEL, elsewhere) == []
 
 
 @pytest.mark.parametrize(("pattern", "line"), [
     (GONE, "a SWOT of the company"), (GONE, "a Deeper-Report"), (GONE, "resting on older data"),
     (GONE, "call place_tables"), (GONE, "tickers/NKE"), (MODEL, "uses Opus"), (MODEL, "claude-haiku-9"),
-    (MODEL, "--color-sonnet-page"), (MODEL, "gpt-9"),
+    (MODEL, "--color-sonnet-page"), (MODEL, "gpt-9"), (MODEL, "claude-newfamily-5"),
 ])
 def test_a_banned_name_is_seen(pattern, line):
     assert len(named(pattern, {"sample.md": line})) == 1

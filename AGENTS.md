@@ -47,6 +47,7 @@ A web app and a data service for factual research on US-listed companies. The se
 
 - The repository is public. No address, host name, email, home path, secret or research on a real company in files, commits or pull requests.
 - Never commit `.env`. The SEC user agent goes to the SEC and no one else.
+- Never set an Anthropic API key beside the subscription token: it would be billed, and the service refuses to start.
 - Write only inside this checkout. Never write other repositories or global Git config.
 - The service writes only Postgres and the gitignored `.raw/`.
 - Only `service/src/solidus/agent_runtimes/claude_sdk/`, `service/src/solidus/app/config.py`, `.env.example` and `deploy/env/` name a model.
@@ -125,8 +126,8 @@ Paths without a folder are in `service/src/solidus/`. Each ends with `make check
 
 ### 5. An agent definition
 
-1. `service/agents/<name>.md`: front matter `name`, `description`, `tools`, `tier` (`small`, `medium`, `large`), `effort` (`low`, `medium`, `high`), `web_search`; then the instructions. an `@include` line inserts a file of `service/agents/shared/`.
-2. Service tools only, at most twelve; at most 600 words; no model, file path or git step.
+1. `service/agents/<name>.md`: front matter `name`, `description`, `tools`, `tier` (`small`, `medium`, `large`), `effort` (`low`, `medium`, `high`), `web_search`; then the instructions. An `@include` line inserts a file of `service/agents/shared/`.
+2. Service tools only, at most twelve (`company-assistant` alone may list more); at most 600 words; no model, file path or git step.
 3. A writer of sections has a `Sections you write:` line; each key has one writer.
 4. Its input is lines: `Company:`, `Task:`, then `Sections:` or `Target:`.
 5. `service/tests/unit/architecture/test_research_files.py`: `SERVICE_AGENT_NAMES` and its tools, tier, effort and web search.
@@ -185,17 +186,17 @@ The `research-data` server is the running service. 73 tools, none taking a `subj
 | `company_layout` | A company's page: template and panels | `GET {c}/layout` |
 | `list_panel_lines` | Names of shown panels, series and rows | `GET {c}/layout/lines` |
 | `panel_data` | One panel's computed data | `GET {c}/panels/{id}/data` |
-| `arrange_layout` | Order, levels, titles and hidden panels | `PUT {c}/layout` |
+| `arrange_layout` | Order, levels, titles and hidden panels (not from a run) | `PUT {c}/layout` |
 | `save_panel` | Save a company panel by key | `POST {c}/panels` |
 | `replace_panel` | Replace one panel by id | `PUT {c}/panels/{id}` |
 | `remove_panel` | Remove one panel by id | `DELETE {c}/panels/{id}` |
 | `list_layout_templates` | The layout templates | `GET /api/layout-templates` |
 | `layout_template` | One template and its panels | `GET /api/layout-templates/{id}` |
-| `create_layout_template` | New template, empty or copied | `POST /api/layout-templates` |
-| `update_layout_template` | Rename, set default, arrange | `PUT /api/layout-templates/{id}` |
-| `delete_layout_template` | Delete a template | `DELETE /api/layout-templates/{id}` |
-| `choose_layout_template` | Set the template a company follows | `PUT {c}/layout-template` |
-| `save_layout_as_template` | Save a page as a template | `POST {c}/layout/save-as-template` |
+| `create_layout_template` | New template, empty or copied (not from a run) | `POST /api/layout-templates` |
+| `update_layout_template` | Rename, set default, arrange (not from a run) | `PUT /api/layout-templates/{id}` |
+| `delete_layout_template` | Delete a template (not from a run) | `DELETE /api/layout-templates/{id}` |
+| `choose_layout_template` | Set the template a company follows (not from a run) | `PUT {c}/layout-template` |
+| `save_layout_as_template` | Save a page as a template (not from a run) | `POST {c}/layout/save-as-template` |
 | `save_section` | Save and check a research section | `PUT {c}/sections` |
 | `save_judgment` | Save and check a judgment | `PUT {c}/judgments` |
 | `confirm_judgment` | Restamp a judgment that still holds | `POST {c}/judgments/confirm` |
@@ -218,8 +219,8 @@ The `research-data` server is the running service. 73 tools, none taking a `subj
 | `list_runs` | Runs, newest first | `GET /api/runs` |
 | `list_run_kinds` | Kinds of run and their budgets | `GET /api/run-kinds` |
 | `run_events` | What a run did, as numbered events | `GET /api/runs/{run_id}/events` |
-| `cancel_run` | Cancel a run (not from an agent) | `POST /api/runs/{run_id}/cancel` |
-| `continue_run` | Continue an ended run (not from an agent) | `POST /api/runs/{run_id}/continue` |
+| `cancel_run` | Cancel a run (not from a run) | `POST /api/runs/{run_id}/cancel` |
+| `continue_run` | Continue an ended run (not from a run) | `POST /api/runs/{run_id}/continue` |
 | `report_findings` | A reviewer records findings (only inside a run) | none |
 | `define_kpi` | Define a company KPI | `PUT {c}/kpis/{name}` |
 | `record_kpi_value` | Store a KPI value after checking the quote | `POST {c}/kpis/{name}/values` |

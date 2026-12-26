@@ -38,9 +38,10 @@ API=http://localhost:8321/api
 | Add a peer | "Edit peers", then "Find a peer" | `curl -X PUT $API/companies/NKE/peers/LULU` |
 | Close gaps in the figures | "Close gaps" on the company page | a `close_gaps` run |
 | Research it | "Research this company" | a `research` run |
-| Judge it | "Judge this" on the research page | a `verdict` run |
 | Project its next five years | "Propose a projection" | a `propose_projection` run |
-| Settle the assumptions | edit the cells, or "Settle it by asking"; then "Get the verdict" | ask, as below |
+| Settle the assumptions | edit the cells, or "Settle it by asking" | ask, as below |
+| Judge it, once its projection is settled | "Get the verdict" on the projection page | a `verdict` run |
+| Judge one statement, line or panel | "Judge this" | a `judgment` run |
 | Update it for a new quarter | the update button on the company page, then "Start the update" | a `quarter_update` run |
 | Ask a question | the box on the Overview tab; "Ask a follow-up to this question" | `curl -X POST $API/companies/NKE/thread -H 'content-type: application/json' -d '{"text": "What drove gross margin?"}'` |
 | Ask for a new chart or table | ask for it as a question | the same |
@@ -83,7 +84,7 @@ You need [uv](https://docs.astral.sh/uv/), Docker, and Node 26 for the frontend.
 | `make test-postgres` | The database tests; empties the test database |
 | `make web-install`, then `make web-check` | Lint, types, tests and build of the frontend |
 | `make web-end-to-end` | The browser tests |
-| `make check` | All four, as CI does |
+| `make check` | All four, as CI does; run `make web-install` first |
 
 ## Back up and restore
 

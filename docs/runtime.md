@@ -22,7 +22,7 @@ Using the tools needs neither Docker nor `.env` when they run on the TEST server
 | `RESEARCH_POSTGRES_PORT` | Host port of Postgres, default `5432` |
 | `RESEARCH_TEST_DATABASE_URL` | The database the Postgres and live suites empty; its name must contain `test`. Default `research_test` on the Postgres port |
 | `RESEARCH_AGENT_RUNTIME` | What runs agents; default and only value `claude_sdk` |
-| `RESEARCH_AGENT_MODEL_SMALL`, `_MEDIUM`, `_LARGE` | The model of each tier; the defaults are in `service/src/solidus/app/config.py` |
+| `RESEARCH_AGENT_MODEL_SMALL`, `_MEDIUM`, `_LARGE` | The model of each tier; the defaults are in `service/src/solidus/app/config.py`, each the newest model of its size that the agent runtime knows. Set an exact model id to hold a tier on that model |
 | `RESEARCH_RUN_BUDGET_USD` | The most any run may be given, default `50` |
 | `RESEARCH_PARALLEL_STEPS` | How many steps of a run may work at once, default `3`; `deploy/` sets `1` |
 | `RESEARCH_RUN_ID_HEADER` | The header a run's tool calls carry, default `X-Research-Run` |
