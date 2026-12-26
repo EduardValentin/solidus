@@ -70,6 +70,19 @@ describe('latest labels that meet at one point', () => {
   })
 })
 
+describe('latest labels of several lines', () => {
+  const linesBelow = [{ left: 220, right: 290, top: 106, bottom: 160 }]
+  const at = (name: string, mark: number) =>
+    wanted(name, { latest: true, x: 285, asideOf: mark, centres: [mark - 15, mark + 15], clearOf: linesBelow })
+
+  it('stay in the order of their marks, and near them, even over a line', () => {
+    const all = placed(at('higher', 100), at('lower', 104))
+
+    expect(all.higher).toBeLessThan(all.lower)
+    expect(Math.abs(all.lower - 104)).toBeLessThanOrEqual(32)
+  })
+})
+
 describe('labelStep', () => {
   it('keeps every label when each has room, else every second or third', () => {
     expect(labelStep(['46.4', '9.9'], 60)).toBe(1)
