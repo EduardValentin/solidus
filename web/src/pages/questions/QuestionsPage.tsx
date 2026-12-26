@@ -1,41 +1,28 @@
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 
-import { useCompanies } from '../../api/companies.ts'
-import { PageHeading } from '../../app/PageHeading.tsx'
+import { useCompany } from '../../api/companies.ts'
 import { QuestionHistory } from '../../features/thread/QuestionHistory.tsx'
-import { Button } from '../../ui/Button.tsx'
-import { linkStyle } from '../../ui/linkStyle.ts'
+import { ButtonLink } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
-import { Spinner } from '../../ui/Spinner.tsx'
+import { Reading } from '../../ui/Page.tsx'
+import { Skeleton } from '../../ui/State.tsx'
+import { CompanyFrame } from '../../features/company/CompanyFrame.tsx'
 
 export function QuestionsPage() {
   const ticker = useParams().ticker!.toUpperCase()
-  const { data, error, refetch } = useCompanies()
-  const company = data?.find((each) => each.ticker === ticker)
+  const { data: company, error } = useCompany(ticker)
 
   return (
-    <div className="mx-auto max-w-reading">
-      <PageHeading title={`${company?.name ?? ticker} questions`} />
+    <CompanyFrame ticker={ticker} current="Questions">
       {company?.loaded_at ? (
-        <QuestionHistory key={ticker} ticker={ticker} />
-      ) : data ? (
-        <Notice>
-          {ticker} is not loaded. Add it on{' '}
-          <Link to="/" className={linkStyle}>
-            Companies
-          </Link>
-          , then ask about it here.
-        </Notice>
-      ) : error ? (
-        <Notice role="alert" tone="concern">
-          <p className="mb-8">The company could not be read: {error.message}</p>
-          <Button onClick={() => refetch()}>Try again</Button>
-        </Notice>
+        <Reading>
+          <QuestionHistory key={ticker} ticker={ticker} />
+        </Reading>
+      ) : company ? (
+        <Notice action={<ButtonLink to="/">Companies</ButtonLink>}>{ticker} is not loaded.</Notice>
       ) : (
-        <Notice>
-          <Spinner label="Loading questions" />
-        </Notice>
+        !error && <Skeleton label="Loading questions" lines={4} />
       )}
-    </div>
+    </CompanyFrame>
   )
 }

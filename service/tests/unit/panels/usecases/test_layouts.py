@@ -1,13 +1,18 @@
 from dataclasses import replace
+from typing import get_args
 
 import pytest
 
 from fakes import InMemoryPanelStore
-from solidus.panels.ports.facade import FigureName, PanelDescription, PanelOverride, SeriesSpec, StoredPanel
+from solidus.panels.ports.facade import FigureName, PanelDescription, PanelOverride, PanelType, SeriesSpec, StoredPanel
 from solidus.panels.usecases.held_figures import HeldFigures
 from solidus.panels.usecases.layouts import CompanyLayout, laid_out as laid_out_with
-from solidus.panels.usecases.panel_rules import sizes_of
+from solidus.panels.usecases.panel_rules import PANEL_RULES, sizes_of
 from solidus.panels.usecases.standard_panels import seed_standard_panels, STANDARD_PANELS
+
+
+def test_the_layout_exposes_every_supported_panel_type() -> None:
+    assert set(get_args(PanelType)) == set(PANEL_RULES)
 
 
 def revenue(key: str) -> PanelDescription:

@@ -1,21 +1,9 @@
-const MINUTE = 60_000
-const HOUR = 60 * MINUTE
-const DAY = 24 * HOUR
-
 const SCALES = [
   { size: 1, letter: '', decimals: 0 },
   { size: 1e3, letter: 'K', decimals: 0 },
   { size: 1e6, letter: 'M', decimals: 0 },
   { size: 1e9, letter: 'B', decimals: 1 },
 ]
-
-export function age(moment: string): string {
-  const elapsed = Date.now() - new Date(moment).getTime()
-  if (elapsed < MINUTE) return 'just now'
-  if (elapsed < HOUR) return `${Math.floor(elapsed / MINUTE)}m ago`
-  if (elapsed < DAY) return `${Math.floor(elapsed / HOUR)}h ago`
-  return `${Math.floor(elapsed / DAY)}d ago`
-}
 
 export function shortFigure(value: number, unit: string): string {
   const amount = Math.abs(value)
@@ -26,13 +14,13 @@ export function shortFigure(value: number, unit: string): string {
   return signed(value, amount.toFixed(unit === 'ratio' ? 2 : unit === 'days' ? 0 : 1))
 }
 
-export function axisTick(value: number, unit: string): string {
+export function axisTick(value: number, unit: string, currency = false): string {
   const amount = Math.abs(value)
   if (unit === 'percent') return signed(value, amount.toFixed(0), '', '%')
   if (unit === 'USD per share') return signed(value, amount.toFixed(2), '$')
   if (unit === 'USD' || unit === 'shares' || unit === 'count') {
     const { size, letter } = scaleOf(amount)
-    return signed(value, `${Number((amount / size).toFixed(2))}${letter}`)
+    return signed(value, `${Number((amount / size).toFixed(2))}${letter}`, currency && unit === 'USD' && amount !== 0 ? '$' : '')
   }
   return signed(value, String(Number(amount.toFixed(2))))
 }
@@ -98,7 +86,8 @@ export function unitWords(unit: string | null): string {
 
 /** An amount of estimated money; only a measured zero may read as zero. */
 export function dollars(amount: number): string {
-  return amount > 0 && amount < 0.01 ? 'under $0.01' : `$${amount.toFixed(2)}`
+  if (amount > 0 && amount < 0.01) return 'under $0.01'
+  return amount.toLocaleString('en-US', { style: 'currency', currency: 'USD' })
 }
 
 /** A table cell of the service, its negative sign written as the minus sign. */
@@ -107,6 +96,12 @@ export const withMinusSign = (text: string) => text.replace(/^-(?=[$\d.])/, '−
 export function signedPercent(pct: number): string {
   const size = Math.abs(pct).toFixed(1)
   return size === '0.0' ? '0.0%' : `${pct > 0 ? '+' : '−'}${size}%`
+}
+
+/** Which way a change goes, as it reads at one decimal: what shows as 0.0% goes neither way. */
+export function changeTone(pct: number): 'gain' | 'loss' | 'neutral' {
+  const shown = Number(pct.toFixed(1))
+  return shown > 0 ? 'gain' : shown < 0 ? 'loss' : 'neutral'
 }
 
 export function changeWords(headline: {
@@ -161,9 +156,18 @@ export function day(moment: string): string {
   return new Date(moment).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
+export const tokens = (count: number) => count.toLocaleString('en-US')
+
+export const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
 export const counted = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
 /** When a run did something, to the minute, in the reader's time zone. */
 export function runTime(moment: string): string {
   return new Date(moment).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+/** The time of day, in the reader's time zone. */
+export function clockTime(moment: string, seconds = false): string {
+  return new Date(moment).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: seconds ? '2-digit' : undefined })
 }

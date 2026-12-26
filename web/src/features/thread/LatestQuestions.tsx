@@ -1,13 +1,15 @@
-import { Link } from 'react-router'
+import { ArrowRight } from 'lucide-react'
 
 import { useThread } from '../../api/thread.ts'
-import { boxStyle } from '../../ui/boxStyle.ts'
+import { ButtonLink } from '../../ui/Button.tsx'
 import { day } from '../../ui/format.ts'
-import { linkStyle } from '../../ui/linkStyle.ts'
-import { Notice } from '../../ui/Notice.tsx'
-import { Spinner } from '../../ui/Spinner.tsx'
+import { ListRow, RecordList } from '../../ui/ListRow.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
+import { Panel } from '../../ui/Panel.tsx'
+import { Skeleton, State } from '../../ui/State.tsx'
+import { Status } from '../../ui/Status.tsx'
+import { Text } from '../../ui/Text.tsx'
 import { followUps } from './QuestionGroup.tsx'
-import { ReplyBadge } from './ReplyBadge.tsx'
 import { useWorkingReply } from './useWorkingReply.ts'
 
 const LATEST = 3
@@ -19,41 +21,45 @@ export function LatestQuestions({ ticker }: { ticker: string }) {
   const groups = history.data?.pages[0].groups.slice(0, LATEST)
 
   return (
-    <section aria-label="Latest questions" className={boxStyle}>
-      <h2 className="mb-14">Latest questions</h2>
-      {history.isError && (
-        <Notice role="alert" tone="concern">
-          The questions could not be read: {history.error.message}
-        </Notice>
+    <Panel
+      title="Latest questions"
+      inset="flush"
+      actions={
+        <ButtonLink to={page} variant="plain" trailing={ArrowRight}>
+          All questions
+        </ButtonLink>
+      }
+    >
+      {history.error && (
+        <div className="inset-panel pb-3">
+          <ReadFailure
+            what="The questions"
+            error={history.error}
+            onRetry={history.refetch}
+            retained={history.data !== undefined}
+          />
+        </div>
       )}
-      {history.isPending && (
-        <Notice>
-          <Spinner label="Loading questions" />
-        </Notice>
+      {history.isPending && <Skeleton label="Loading questions" />}
+      {groups?.length === 0 && <State kind="empty">No question yet.</State>}
+      {!!groups?.length && (
+        <RecordList frame="bare">
+          {groups.map((group) => (
+            <ListRow
+              key={group.question_id}
+              title={group.question}
+              to={`${page}#question-${group.question_id}`}
+              trailing={<Status status={group.state} />}
+              note={
+                <Text kind="note" as="p">
+                  {day(group.last_activity)}
+                  {group.follow_ups > 0 && ` · ${followUps(group.follow_ups)}`}
+                </Text>
+              }
+            />
+          ))}
+        </RecordList>
       )}
-      {groups?.length === 0 && <Notice>No question yet.</Notice>}
-      <ul>
-        {groups?.map((group) => (
-          <li
-            key={group.question_id}
-            className="flex flex-wrap items-center justify-between gap-8 border-t border-border py-8"
-          >
-            <span className="min-w-0 grow basis-row-label">
-              <Link to={`${page}#question-${group.question_id}`} className={linkStyle}>
-                {group.question}
-              </Link>
-              {group.follow_ups > 0 && (
-                <span className="block text-size-note text-muted">{followUps(group.follow_ups)}</span>
-              )}
-              <span className="block text-size-note text-muted">{day(group.last_activity)}</span>
-            </span>
-            <ReplyBadge state={group.state} />
-          </li>
-        ))}
-      </ul>
-      <Link to={page} className={linkStyle}>
-        All questions
-      </Link>
-    </section>
+    </Panel>
   )
 }

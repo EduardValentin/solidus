@@ -2,9 +2,9 @@ import { useState } from 'react'
 
 import type { Layout } from '../../../api/panels.ts'
 import type { Template, TemplateSummary } from '../../../api/templates.ts'
-import { Select } from '../../../ui/Select.tsx'
+import { ConfirmDialog } from '../../../ui/ConfirmDialog.tsx'
+import { Select } from '../../../ui/Field.tsx'
 import { changedByCompany } from './changedByCompany.ts'
-import { ConfirmDialog } from './ConfirmDialog.tsx'
 
 type Named = Pick<TemplateSummary, 'id' | 'name'>
 
@@ -37,9 +37,9 @@ export function TemplateChooser({ layout, templates, arrangement, unsaved, choos
     else onChoose(id)
   }
 
-  function close(confirmed: boolean) {
+  function use() {
     setAsked(undefined)
-    if (confirmed) onChoose(asked!.id)
+    onChoose(asked!.id)
   }
 
   return (
@@ -54,10 +54,14 @@ export function TemplateChooser({ layout, templates, arrangement, unsaved, choos
       {asked && (
         <ConfirmDialog
           title={`Use ${asked.name} for ${company}?`}
-          sentences={lost}
           action={`Use ${asked.name}`}
-          onClose={close}
-        />
+          onConfirm={use}
+          onClose={() => setAsked(undefined)}
+        >
+          {lost.map((sentence) => (
+            <p key={sentence}>{sentence}</p>
+          ))}
+        </ConfirmDialog>
       )}
     </>
   )

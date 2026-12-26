@@ -133,7 +133,7 @@ describe('QuarterUpdateChecklist', () => {
     await user.tab()
     await user.keyboard(' ')
     expect(box('Earnings trends')).not.toBeChecked()
-    for (let presses = 0; presses < 4; presses++) await user.tab()
+    for (let presses = 0; presses < 5; presses++) await user.tab()
     expect(screen.getByRole('button', { name: 'Start the update' })).toHaveFocus()
     await user.keyboard('{Enter}')
     expect(screen.getByRole('dialog', { name: 'Update for FY2027Q1' })).toBeVisible()
@@ -142,7 +142,7 @@ describe('QuarterUpdateChecklist', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
 
     act(() => screen.getByRole('button', { name: 'Start the update' }).focus())
-    await user.tab()
+    await user.tab({ shift: true })
     await user.keyboard('{Enter}')
     expect(onClose).toHaveBeenCalledOnce()
     expect(startedWith(fetched)).toEqual([])

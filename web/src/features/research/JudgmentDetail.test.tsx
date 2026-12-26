@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
 import { useResearch, type JudgmentItem } from '../../api/research.ts'
-import { term } from '../explanations/testing.ts'
+import { term } from '../../explanations/testing.ts'
 import { renderWithClient, serve } from '../../testing.tsx'
 import { JudgmentDetail } from './JudgmentDetail.tsx'
 import { judgment } from './testing.ts'
@@ -41,7 +41,7 @@ describe('JudgmentDetail', () => {
 
     await waitFor(() => expect(screen.queryByText(/Needs renewal/)).toBeNull())
     expect(screen.queryByRole('button', { name: 'Confirm unchanged' })).toBeNull()
-    expect(screen.getByText('The stored text.').parentElement).toHaveFocus()
+    expect(screen.getByText('The stored text.').closest('[tabindex="-1"]')).toHaveFocus()
     expect(posted()).toEqual([
       ['/api/companies/NKE/judgments/confirm', JSON.stringify({ target: 'statement:balance_sheet' })],
     ])

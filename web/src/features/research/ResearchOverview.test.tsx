@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ResearchItem } from '../../api/research.ts'
@@ -37,18 +38,19 @@ describe('ResearchOverview', () => {
       `${PAGE}#section-risks`,
       `${PAGE}#section-calls-FY2026Q1`,
     ])
-    expect(within(reports).getByRole('link', { name: /Business/ })).toHaveTextContent(
-      /Passed.*Needs renewal · rests on FY2025/,
-    )
-    expect(within(reports).getByRole('link', { name: /Risks/ })).toHaveTextContent('Withheld')
-    expect(within(reports).getByRole('link', { name: /Earnings calls/ })).toHaveTextContent('Earnings calls · 2 quarters')
+    const listed = (name: RegExp) => within(reports).getByRole('link', { name }).closest('li')!
+    expect(listed(/Business/)).toHaveTextContent(/Passed.*Needs renewal · rests on FY2025/)
+    expect(listed(/Risks/)).toHaveTextContent('Withheld')
+    expect(listed(/Earnings calls/)).toHaveTextContent('Earnings calls · 2 quarters')
 
     const judgments = screen.getByRole('list', { name: 'Financial judgments' })
-    expect(within(judgments).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+    expect(
+      within(judgments).getAllByRole('link').map((link) => [link.closest('li')!.textContent, link.getAttribute('href')]),
+    ).toEqual([
       [expect.stringContaining('Watch'), `${PAGE}#judgment-statement-balance_sheet`],
-      [expect.stringContaining('Missing'), `${PAGE}#judgment-statement-income_statement`],
+      [expect.stringContaining('Not written'), `${PAGE}#judgment-statement-income_statement`],
     ])
-    expect(screen.getByRole('link', { name: 'Read research →' })).toHaveAttribute('href', PAGE)
+    expect(screen.getByRole('link', { name: 'Read research' })).toHaveAttribute('href', PAGE)
   })
 
   it('shows no prose', async () => {
@@ -86,7 +88,7 @@ describe('ResearchOverview', () => {
 
     expect(await screen.findByRole('button', { name: 'Research this company' })).toBeVisible()
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Read research →' })).toHaveAttribute('href', PAGE)
+    expect(screen.getByRole('link', { name: 'Read research' })).toHaveAttribute('href', PAGE)
   })
 
   it('says why the research could not be read', async () => {
@@ -95,5 +97,22 @@ describe('ResearchOverview', () => {
     renderWithRouter(<ResearchOverview company={company({ depth: 'researched' })} />)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('the database is down')
+  })
+
+  it('reads the research again after a failed read', async () => {
+    let failing = true
+    serve((_method, url) => {
+      if (!url.includes('/research?')) return url.includes('/run-kinds') ? kinds : { runs: [], more: 0 }
+      return failing
+        ? Response.json({ error: 'the database is down' }, { status: 503 })
+        : { latest: {}, items: ITEMS, more: 0 }
+    })
+    renderWithRouter(<ResearchOverview company={company({ depth: 'researched' })} />)
+    await screen.findByRole('alert')
+
+    failing = false
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByRole('list', { name: 'Reports' })).toBeInTheDocument()
   })
 })

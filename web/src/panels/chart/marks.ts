@@ -1,8 +1,8 @@
 const token = (name: string) => `var(--color-${name})`
 
-const SERIES = ['one', 'two', 'three']
-const LATEST = SERIES.map((name) => token(`latest-${name}`))
-const OVERLAID = [token('margin'), token('dividend')]
+const SERIES = ['series', 'teal', 'warn']
+const LATEST = ['accent', 'gain', 'warn'].map(token)
+const OVERLAID = [token('teal'), token('warn')]
 
 /** How a series looks: `repeat` counts how often its colour was used before, and gives it a second or third mark. */
 export type Mark = { color: string; latest: string; repeat: number }
@@ -13,7 +13,7 @@ export const dashOf = (mark: Mark) => DASHES[mark.repeat % DASHES.length]
 
 export const barMark = (index: number): Mark => ({
   ...lineMark(index),
-  color: token(`series-${SERIES[index % SERIES.length]}`),
+  color: token(SERIES[index % SERIES.length]),
 })
 
 export const lineMark = (index: number) => cycled(LATEST, index)

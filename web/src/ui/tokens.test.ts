@@ -1,36 +1,25 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { expect, it } from 'vitest'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
+const tokens = read('./tokens.css')
 
-const rootBlock = (css: string) => /^:root \{\n[\s\S]*?^\}\n/m.exec(css)?.[0]
+it('defines one Tailwind theme with a single spacing scale and direct values', () => {
+  expect(tokens).toMatch(/^@theme static \{[^{}]+\}\s*$/)
+  expect(tokens).toContain('--color-*: initial')
+  expect(tokens).toContain('--spacing: .25rem')
+  expect(tokens).not.toMatch(/var\(|--spacing-\w/)
+})
 
-describe('tokens', () => {
-  it('holds one root block and nothing else', () => {
-    const tokens = read('./tokens.css')
+it('matches the token reference in the visual spec', () => {
+  expect(read('../../../designs/visual-spec.md')).toContain(tokens.trim())
+})
 
-    expect(tokens).toBe(rootBlock(tokens))
-  })
-
-  it('has every value the visual spec states', () => {
-    const spec = read('../../../designs/visual-spec.md')
-    const unstated = [...read('./tokens.css').matchAll(/^\s*(--[\w-]+):\s*([^;]+);/gm)]
-      .map(([, name, value]) => `\`${name}\` ${value}`)
-      .filter((token) => !spec.includes(token))
-
-    expect(unstated).toEqual([])
-  })
-
-  it('gives the Tailwind scales no value of their own', () => {
-    const theme = /@theme[^{]*\{([\s\S]*?)\n\}/.exec(read('./index.css'))?.[1] ?? ''
-    const own = theme
-      .split(';')
-      .map((line) => line.trim())
-      .filter((line) => /^--(color|spacing|text|radius)-/.test(line))
-      .filter((line) => !/: (var\(--[\w-]+\)|initial|0px|transparent|currentColor)$/.test(line))
-
-    expect(theme).toContain('--color-*: initial')
-    expect(own).toEqual([])
-  })
+it('keeps the phone and wide hooks aligned with the layout breakpoints', () => {
+  const hooks = read('./useIsPhone.ts')
+  const medium = Number(/--breakpoint-medium: (\d+)px/.exec(tokens)![1])
+  const wide = Number(/--breakpoint-wide: (\d+)px/.exec(tokens)![1])
+  expect(hooks).toContain('(max-width: ' + (medium - 1) + 'px)')
+  expect(hooks).toContain('(min-width: ' + wide + 'px)')
 })

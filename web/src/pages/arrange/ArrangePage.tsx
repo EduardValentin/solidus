@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 
 import { useLayout, type Layout } from '../../api/panels.ts'
-import { PageHeading } from '../../app/PageHeading.tsx'
-import { Button } from '../../ui/Button.tsx'
-import { Notice } from '../../ui/Notice.tsx'
-import { Spinner } from '../../ui/Spinner.tsx'
+import { ButtonLink } from '../../ui/Button.tsx'
+import { Page } from '../../ui/Page.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
+import { Skeleton } from '../../ui/State.tsx'
 import { Arranging } from './Arranging.tsx'
 import { LayoutTemplate } from './templates/LayoutTemplate.tsx'
 import type { Scope } from './templates/ScopeSelect.tsx'
@@ -23,6 +23,7 @@ function Arrange({ ticker }: { ticker: string }) {
   const layout = useLayout(ticker)
   const [opened, setOpened] = useState<Opening>()
   const [unsaved, setUnsaved] = useState(false)
+  const [actions, setActions] = useState<HTMLDivElement | null>(null)
   // A layout kept from before may be older than what another device has saved.
   if (!opened && layout.isSuccess && layout.isFetchedAfterMount) open(layout.data)
 
@@ -32,10 +33,9 @@ function Arrange({ ticker }: { ticker: string }) {
   }
 
   return (
-    <div className="mx-auto flex max-w-order flex-wrap items-center justify-between gap-x-9 desktop:px-32 [&_h1]:text-size-brand max-tablet:[&_h1]:text-[length:var(--space-20)]">
-      <PageHeading title="Arrange panels" />
+    <Page title="Arrange panels" meta={ticker} actions={<div ref={setActions} className="flex gap-2" />}>
       {opened ? (
-        <>
+        <div className="grid min-w-0 items-start gap-4 medium:grid-cols-12 medium:gap-x-6">
           {opened.scope === 'template' ? (
             <TemplateArranging
               key={opened.number}
@@ -43,32 +43,38 @@ function Arrange({ ticker }: { ticker: string }) {
               templateId={opened.layout.template.id}
               tabs={opened.layout.tabs}
               onUnsaved={setUnsaved}
+              actions={actions}
             />
           ) : (
-            <Arranging key={opened.number} ticker={ticker} start={opened.layout} onUnsaved={setUnsaved} />
+            <Arranging
+              key={opened.number}
+              ticker={ticker}
+              start={opened.layout}
+              onUnsaved={setUnsaved}
+              actions={actions}
+            />
           )}
-          <LayoutTemplate
-            ticker={ticker}
-            layout={opened.layout}
-            scope={opened.scope}
-            unsaved={unsaved}
-            onScope={(scope) => open(layout.data ?? opened.layout, scope)}
-            onChosen={open}
-          />
-        </>
+          <div className="min-w-0 medium:col-span-7 medium:col-start-1">
+            <LayoutTemplate
+              ticker={ticker}
+              layout={opened.layout}
+              scope={opened.scope}
+              unsaved={unsaved}
+              onScope={(scope) => open(layout.data ?? opened.layout, scope)}
+              onChosen={open}
+            />
+          </div>
+        </div>
       ) : layout.error ? (
-        <Notice role="alert" tone="concern" className="w-full">
-          <p className="mb-8">{layout.error.message}</p>
-          <Button onClick={() => layout.refetch()}>Try again</Button>
-          <Link to="/" className="ml-14 inline-flex min-h-target items-center text-accent underline">
+        <div className="grid justify-items-center gap-2">
+          <ReadFailure what="The panels" error={layout.error} onRetry={layout.refetch} />
+          <ButtonLink to="/" variant="plain">
             Companies
-          </Link>
-        </Notice>
+          </ButtonLink>
+        </div>
       ) : (
-        <Notice className="w-full">
-          <Spinner label="Loading panels" />
-        </Notice>
+        <Skeleton label="Loading panels" lines={6} />
       )}
-    </div>
+    </Page>
   )
 }

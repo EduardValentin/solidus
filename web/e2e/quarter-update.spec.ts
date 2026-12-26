@@ -118,8 +118,8 @@ test('updates a company for a new quarter', async ({ page, baseURL }) => {
   const { elsewhere, unmocked, finish } = await openNike(page, baseURL!)
   const offer = page.getByRole('button', { name: 'Update for FY2027Q1' })
   const form = page.getByRole('form', { name: 'Update for FY2027Q1' })
-  const marks = page.getByRole('tabpanel').getByText('Needs renewal')
-  await expect(page.getByRole('heading', { level: 1, name: 'NIKE, Inc.' })).toBeFocused()
+  const marks = page.getByRole('main').getByText('Needs renewal')
+  await expect(page.getByRole('heading', { level: 1, name: 'NKE' })).toBeFocused()
   await expect(marks).toHaveCount(3)
 
   await tabTo(page, offer)

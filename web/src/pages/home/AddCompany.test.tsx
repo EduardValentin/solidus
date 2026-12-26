@@ -1,8 +1,7 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
-import { AddCompany } from './AddCompany.tsx'
 import { HomePage } from './HomePage.tsx'
 import { MemoryRouter } from 'react-router'
 import { company, renderWithClient, serve } from '../../testing.tsx'
@@ -16,29 +15,45 @@ const job = (status: string, progress: string | null = null, error: string | nul
   error,
 })
 
-async function searchAndLoad() {
+const listed = (url: string) => (url.includes('/projections') ? { projections: [], total: 0, more: 0, rule: '' } : [])
+
+function renderPage() {
+  return renderWithClient(
+    <MemoryRouter>
+      <HomePage />
+    </MemoryRouter>,
+  )
+}
+
+async function openSearch() {
   const user = userEvent.setup()
-  await user.click(screen.getByText('Add a company'))
-  await user.type(screen.getByRole('searchbox', { name: 'Search SEC companies' }), 'nik')
-  await user.click(await screen.findByRole('button', { name: 'Load NIKE, Inc.' }))
+  await user.click(screen.getByRole('button', { name: 'Add company' }))
+  return { user, search: screen.getByRole('searchbox', { name: 'Search SEC companies' }) }
+}
+
+async function searchAndLoad() {
+  const { user, search } = await openSearch()
+  await user.type(search, 'nik')
+  await user.click(await screen.findByRole('button', { name: 'Add NIKE, Inc.' }))
   return user
 }
 
+const dialog = () => within(screen.getByRole('dialog', { name: 'Add company' }))
+
 describe('AddCompany', () => {
   it('shows a refusal with its reason', async () => {
-    serve((method) =>
-      method === 'POST'
-        ? new Response('{"error":"NKE files no US GAAP annual report"}', { status: 422 })
-        : [MATCH],
-    )
-    renderWithClient(<AddCompany />)
+    serve((method, url) => {
+      if (method === 'POST') return new Response('{"error":"NKE files no US GAAP annual report"}', { status: 422 })
+      return url.includes('/search') ? [MATCH] : listed(url)
+    })
+    renderPage()
 
     await searchAndLoad()
 
     const refusal = await screen.findByRole('alert')
     expect(refusal).toHaveTextContent('Refused')
     expect(refusal).toHaveTextContent('NKE files no US GAAP annual report')
-    expect(screen.queryByRole('button', { name: /Load/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Retry|Add NIKE/ })).not.toBeInTheDocument()
   })
 
   it('shows why a load failed and loads again', async () => {
@@ -47,13 +62,13 @@ describe('AddCompany', () => {
       if (method === 'POST') return { ...job('queued'), id: ++asked }
       if (url === '/api/jobs/1') return { ...job('failed', null, 'the SEC did not answer'), id: 1 }
       if (url === '/api/jobs/2') return { ...job('running', 'Collecting statements'), id: 2 }
-      return [MATCH]
+      return url.includes('/search') ? [MATCH] : listed(url)
     })
-    renderWithClient(<AddCompany />)
+    renderPage()
     const user = await searchAndLoad()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('the SEC did not answer')
-    await user.click(screen.getByRole('button', { name: 'Load NIKE, Inc. again' }))
+    await user.click(screen.getByRole('button', { name: 'Retry loading NIKE, Inc.' }))
 
     expect(await screen.findByText('Collecting statements')).toBeVisible()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -65,14 +80,14 @@ describe('AddCompany', () => {
       if (url === '/api/jobs/7') return job('done')
       if (url === '/api/companies')
         return [company({ warning: "a bank's statements do not fit the standard rows" })]
-      return [MATCH]
+      return url.includes('/search') ? [MATCH] : listed(url)
     })
-    renderWithClient(<AddCompany />)
+    renderPage()
 
     await searchAndLoad()
 
-    expect(await screen.findByText("a bank's statements do not fit the standard rows")).toBeVisible()
-    expect(screen.getByText('Loaded')).toBeVisible()
+    expect(await dialog().findByText("a bank's statements do not fit the standard rows")).toBeVisible()
+    expect(dialog().getByText('Loaded')).toBeVisible()
   })
 
   it('shows each progress text in order', async () => {
@@ -80,9 +95,9 @@ describe('AddCompany', () => {
     serve((method, url) => {
       if (method === 'POST') return job('queued')
       if (url === '/api/jobs/7') return answered
-      return [MATCH]
+      return url.includes('/search') ? [MATCH] : listed(url)
     })
-    const { client } = renderWithClient(<AddCompany />)
+    const { client } = renderPage()
     await searchAndLoad()
     expect(await screen.findByText('Waiting')).toBeVisible()
 
@@ -103,27 +118,26 @@ describe('AddCompany', () => {
   })
 
   it('marks a match already loaded and says when none matches', async () => {
-    serve((_, url) => (url.endsWith('nik') ? [{ ...MATCH, loaded: true }] : []))
-    renderWithClient(<AddCompany />)
-    const user = userEvent.setup()
-    await user.click(screen.getByText('Add a company'))
-    const search = screen.getByRole('searchbox', { name: 'Search SEC companies' })
+    serve((_, url) => (url.endsWith('nik') ? [{ ...MATCH, loaded: true }] : listed(url)))
+    renderPage()
+    const { user, search } = await openSearch()
 
     await user.type(search, 'nik')
-    expect(await screen.findByText('Loaded')).toBeVisible()
-    expect(screen.queryByRole('button', { name: /Load/ })).not.toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Open NIKE, Inc.' })).toHaveAttribute('href', '/companies/NKE')
+    expect(screen.queryByRole('button', { name: /Add NIKE/ })).not.toBeInTheDocument()
 
     await user.type(search, 'x')
     expect(await screen.findByText('No company at the SEC matches “nikx”.')).toBeVisible()
   })
 
   it('says why the search failed', async () => {
-    serve(() => new Response('{"error":"the SEC did not answer"}', { status: 503 }))
-    renderWithClient(<AddCompany />)
-    const user = userEvent.setup()
-    await user.click(screen.getByText('Add a company'))
+    serve((_, url) =>
+      url.includes('/search') ? new Response('{"error":"the SEC did not answer"}', { status: 503 }) : listed(url),
+    )
+    renderPage()
+    const { user, search } = await openSearch()
 
-    await user.type(screen.getByRole('searchbox', { name: 'Search SEC companies' }), 'nik')
+    await user.type(search, 'nik')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('the SEC did not answer')
   })
@@ -137,38 +151,58 @@ describe('AddCompany', () => {
         return job('done')
       }
       if (url === '/api/companies') return loaded ? [company()] : []
-      return [{ ...MATCH, loaded }]
+      return url.includes('/search') ? [{ ...MATCH, loaded }] : listed(url)
     })
-    renderWithClient(
-      <MemoryRouter>
-        <HomePage />
-      </MemoryRouter>,
-    )
-    await screen.findByText('No company yet. Add one below.')
+    renderPage()
+    await screen.findByText('No company yet')
 
-    await searchAndLoad()
+    const user = await searchAndLoad()
+    await user.keyboard('{Escape}')
 
     expect(await screen.findByRole('rowheader', { name: /NKE/ })).toBeVisible()
   })
 
-  it('opens and closes by keyboard', async () => {
-    renderWithClient(<AddCompany />)
-    const user = userEvent.setup()
-    const search = screen.getByLabelText('Search SEC companies')
-    expect(search).not.toBeVisible()
+  it('keeps the focus in the field after a company is added', async () => {
+    serve((method, url) => {
+      if (method === 'POST' || url === '/api/jobs/7') return job('queued')
+      return url.includes('/search') ? [MATCH] : listed(url)
+    })
+    renderPage()
 
-    await user.tab()
-    const summary = screen.getByText('Add a company')
-    expect(summary.tagName).toBe('SUMMARY')
-    expect(summary).toHaveFocus()
+    await searchAndLoad()
 
-    // A browser clicks a focused summary on Enter and Space; jsdom only does the toggling.
-    await user.click(summary)
-    expect(search).toBeVisible()
-    await user.tab()
+    expect(screen.getByRole('searchbox', { name: 'Search SEC companies' })).toHaveFocus()
+  })
+
+  it('keeps the focus in the field when the search is tried again', async () => {
+    let failing = true
+    serve((_, url) => {
+      if (!url.includes('/search')) return listed(url)
+      return failing ? new Response('{"error":"the SEC did not answer"}', { status: 503 }) : [MATCH]
+    })
+    renderPage()
+    const { user, search } = await openSearch()
+    await user.type(search, 'nik')
+    await screen.findByRole('alert')
+
+    failing = false
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByRole('button', { name: 'Add NIKE, Inc.' })).toBeVisible()
     expect(search).toHaveFocus()
+  })
 
-    await user.click(summary)
-    expect(search).not.toBeVisible()
+  it('opens in the search field and returns focus to its button when closed', async () => {
+    serve((_, url) => listed(url))
+    renderPage()
+    const user = userEvent.setup()
+
+    await user.tab()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByRole('searchbox', { name: 'Search SEC companies' })).toHaveFocus())
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add company' })).toHaveFocus()
   })
 })

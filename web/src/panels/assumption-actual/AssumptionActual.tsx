@@ -1,39 +1,37 @@
-import { LineChart } from 'recharts'
-
 import type { PanelData } from '../../api/panels.ts'
 import { ChartPanel } from '../chart/ChartPanel.tsx'
 import { ASSUMED_MARK, lineMark } from '../chart/marks.ts'
-import { chartProps, PlotContents } from '../chart/Plot.tsx'
 import { useChart } from '../chart/useChart.ts'
-import { DataTable } from '../frame/DataTable.tsx'
+import { SeriesTable } from '../frame/SeriesTable.tsx'
 import type { PanelProps } from '../registry.ts'
 
 const isAssumed = (each: { role: string | null }) => each.role === 'assumed'
 
-export function AssumptionActual({ data: answer, level, larger, rowActions }: PanelProps) {
+export function AssumptionActual(props: PanelProps) {
+  const { data: answer, level, rowActions, rowMarkers } = props
   const data = namedByRole(answer)
   const chart = useChart(data, (each) =>
     isAssumed(each)
       ? { shape: 'diamond', side: 'left', mark: ASSUMED_MARK }
       : { shape: 'line', side: 'left', mark: lineMark(0) },
   )
-  const plot = { periods: chart.shown.periods, drawn: chart.drawn }
 
   return (
     <ChartPanel
+      {...props}
       data={data}
-      level={level}
       chart={chart}
-      larger={larger}
-      rowActions={rowActions}
       beside={
-        level === 'trend' && <DataTable title={`${data.title}, two latest years`} data={twoLatestYears(data)} rowActions={rowActions} />
+        level === 'trend' && (
+          <SeriesTable
+            title={`${data.title}, two latest years`}
+            data={twoLatestYears(data)}
+            rowMarkers={rowMarkers}
+            rowActions={rowActions}
+          />
+        )
       }
-    >
-      <LineChart {...chartProps(plot)}>
-        <PlotContents {...plot} />
-      </LineChart>
-    </ChartPanel>
+    />
   )
 }
 

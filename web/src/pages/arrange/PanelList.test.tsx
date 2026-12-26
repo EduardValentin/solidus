@@ -17,6 +17,7 @@ function Arranging() {
         panels={draft.shown}
         selected={selected}
         onSelect={setSelected}
+        onOpen={setSelected}
         onMove={draft.move}
         announce={announce}
       />
@@ -26,12 +27,14 @@ function Arranging() {
 }
 
 const button = (name: string) => screen.getByRole('button', { name })
-const titles = () => screen.getAllByRole('listitem').map((row) => row.querySelector('b')!.textContent)
+const titles = () =>
+  screen
+    .getAllByRole('button', { name: /^Move .*(?<! up| down)$/ })
+    .map((handle) => handle.getAttribute('aria-label')!.replace('Move ', ''))
 
 describe('PanelList', () => {
-  it('numbers the rows and selects one by its handle', async () => {
+  it('selects a row by its handle or its name', async () => {
     render(<Arranging />)
-    expect(screen.getAllByRole('listitem')[1]).toHaveTextContent('2Revenue')
     expect(button('Move Free cash flow')).toHaveAttribute('aria-pressed', 'true')
 
     await userEvent.click(button('Move Returns'))
@@ -39,6 +42,9 @@ describe('PanelList', () => {
     expect(button('Move Returns')).toHaveAttribute('aria-pressed', 'true')
     expect(button('Move Free cash flow')).toHaveAttribute('aria-pressed', 'false')
     expect(titles()).toEqual(['Free cash flow', 'Revenue', 'Returns', 'Stores'])
+
+    await userEvent.click(button('Stores'))
+    expect(button('Move Stores')).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('moves with the arrow keys on the handle and with the buttons', async () => {

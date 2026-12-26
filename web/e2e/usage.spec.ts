@@ -66,9 +66,9 @@ test('opens usage and filters by a company', async ({ page, baseURL }) => {
   })
 
   await page.goto('/')
-  await tabTo(page, page.getByRole('link', { name: 'Runs' }))
+  await tabTo(page, page.getByRole('link', { name: 'Runs', exact: true }))
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { level: 1, name: 'Agent runs' })).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1, name: 'Runs', exact: true })).toBeFocused()
   await tabTo(page, page.getByRole('link', { name: 'Usage' }))
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { level: 1, name: 'Usage' })).toBeFocused()
@@ -83,7 +83,7 @@ test('opens usage and filters by a company', async ({ page, baseURL }) => {
   await expect(page.getByRole('table', { name: /^Per company/ })).toBeHidden()
   await page.reload()
   await expect(page.getByRole('combobox', { name: 'Company' })).toHaveValue('NKE')
-  await expect(page.getByRole('cell', { name: /cancelled/ })).toBeVisible()
+  await expect(page.getByRole('cell', { name: /cancelled/i })).toBeVisible()
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 800 })
     const runs = page.getByRole('region', { name: 'Runs', exact: true })

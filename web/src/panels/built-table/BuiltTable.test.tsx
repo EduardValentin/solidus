@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
-import { explanation } from '../../features/explanations/testing.ts'
+import { explanation } from '../../explanations/testing.ts'
 import { renderWithClient, serve } from '../../testing.tsx'
 import { panelData, series, table } from '../testing.ts'
 import { BuiltTable } from './BuiltTable.tsx'
@@ -15,7 +15,11 @@ const statement = table(['', ...YEARS], rows, {
   preview_rows: [0, 2, 8, 3],
 })
 const data = panelData({ type: 'built_table', title: 'Income statement', periods: [], series: [], table: statement })
-const headings = () => screen.getAllByRole('columnheader').slice(1).map((cell) => cell.textContent)
+const headings = () =>
+  screen
+    .getAllByRole('columnheader')
+    .slice(1)
+    .map((cell) => cell.textContent)
 
 describe('BuiltTable', () => {
   it('draws the named rows, in their order, and the five latest periods at trend', () => {
@@ -23,7 +27,10 @@ describe('BuiltTable', () => {
 
     expect(headings()).toEqual(['FY2026', 'FY2025', 'FY2024', 'FY2023', 'FY2022'])
     expect(screen.getAllByRole('rowheader').map((each) => each.textContent)).toEqual([
-      'Revenue', 'Gross profit', 'Net income', 'SG&A',
+      'Revenue',
+      'Gross profit',
+      'Net income',
+      'SG&A',
     ])
     expect(screen.getByRole('row', { name: 'Revenue 7 6 5 4 3' })).toBeInTheDocument()
   })
@@ -35,13 +42,17 @@ describe('BuiltTable', () => {
     expect(screen.getAllByRole('rowheader')).toHaveLength(9)
     expect(screen.getByRole('row', { name: 'Net income 7 6 5 4 3 2 1' })).toBeInTheDocument()
     expect(screen.getByText(statement.title)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
     expect(screen.getByText(statement.notes[0])).toBeInTheDocument()
   })
 
   it('names the latest quarter and its rows shortly, and keeps the full names at all data', () => {
     const quarter = table(
       ['', 'FY2027 Q1, ended 31 Aug 2026', 'FY2026 Q1, ended 31 Aug 2025'],
-      [['Gross margin (gross profit as a share of revenue)', 1, 2], ['Diluted earnings per share (US dollars)', 3, 4]],
+      [
+        ['Gross margin (gross profit as a share of revenue)', 1, 2],
+        ['Diluted earnings per share (US dollars)', 3, 4],
+      ],
       { name: 'quarter_results', preview_rows: [0, 1] },
     )
     const { rerender } = render(<BuiltTable data={{ ...data, table: quarter }} level="trend" stacked={false} />)
@@ -49,11 +60,26 @@ describe('BuiltTable', () => {
     expect(headings()).toEqual(['FY2027 Q1', 'FY2026 Q1'])
     expect(screen.getByText('Quarter ended 31 Aug 2026')).toBeInTheDocument()
     expect(screen.getAllByRole('rowheader').map((each) => each.textContent)).toEqual([
-      'Gross margin', 'Diluted earnings per share ($)',
+      'Gross margin',
+      'Diluted earnings per share ($)',
     ])
 
     rerender(<BuiltTable data={{ ...data, table: quarter }} level="all_data" stacked={false} />)
-    expect(screen.getByRole('rowheader', { name: 'Gross margin (gross profit as a share of revenue)' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('rowheader', { name: 'Gross margin (gross profit as a share of revenue)' }),
+    ).toBeInTheDocument()
+  })
+
+  it('writes an insider’s role under the person’s name, so that the first column of the table is a figure', () => {
+    const insiders = table(
+      ['Person', 'Role', 'Shares bought on the open market'],
+      [['A. Person', 'Director', 100]],
+      { name: 'insider_transactions', preview_rows: [0] },
+    )
+    render(<BuiltTable data={{ ...data, table: insiders }} level="trend" stacked={false} />)
+
+    expect(headings()).toEqual(['Shares bought on the open market'])
+    expect(screen.getByRole('rowheader', { name: 'A. Person Director' })).toBeInTheDocument()
   })
 
   it.each(['trend', 'all_data'] as const)('draws a marker in the row of its figure at %s', (level) => {
@@ -80,8 +106,9 @@ describe('BuiltTable', () => {
     const missing = series([], { missing: 'NKE has no figure revenue' })
     render(<BuiltTable data={{ ...data, series: [missing] }} level="trend" stacked={false} />)
 
-    expect(screen.getByText('NKE has no figure revenue')).toBeInTheDocument()
     expect(screen.getAllByRole('rowheader')).toHaveLength(4)
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
+    expect(screen.getByText('NKE has no figure revenue')).toBeInTheDocument()
   })
 
   it('leaves a value not reported out and says so', () => {
@@ -105,11 +132,12 @@ describe('BuiltTable', () => {
     render(<BuiltTable data={{ ...data, table: dated }} level="trend" stacked={false} />)
 
     expect(headings()).toEqual([headed[0], headed[1]])
-    expect(screen.getByRole('columnheader', { name: headed[0] })).toHaveClass('text-newest')
+    expect(screen.getByRole('columnheader', { name: headed[0] })).toHaveAttribute('data-latest')
+    expect(screen.getByRole('columnheader', { name: headed[1] })).not.toHaveAttribute('data-latest')
   })
 
   it('writes a negative cell with the minus sign', () => {
-    const loss = table(['', 'FY2026'], [['Free cash flow', '-64']], { preview_rows: [0] })
+    const loss = table(['', 'FY2026'], [['Free cash flow', -64]], { preview_rows: [0] })
     render(<BuiltTable data={{ ...data, table: loss }} level="trend" stacked={false} />)
 
     expect(screen.getByRole('row', { name: 'Free cash flow −64' })).toBeInTheDocument()
@@ -138,17 +166,17 @@ describe('BuiltTable', () => {
 
     it('gives a row that is no figure none', () => {
       draw()
-      expect(screen.getAllByRole('button')).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: /^Explain / })).toHaveLength(1)
     })
 
-    it('opens the explanation right after its row', async () => {
+    it('opens the explanation from its row', async () => {
       serve(() => explanation())
       const control = draw()
 
       await userEvent.click(control)
 
       const heading = await screen.findByRole('heading', { name: 'Return on equity' })
-      expect(control.closest('tr')!.nextElementSibling).toContainElement(heading)
+      expect(screen.getByRole('dialog')).toContainElement(heading)
     })
 
     it.each([
@@ -161,7 +189,9 @@ describe('BuiltTable', () => {
       await userEvent.click(draw(name))
 
       expect(fetched).toHaveBeenCalledExactlyOnceWith(
-        expect.stringContaining(`/companies/NKE/figures/explain?source=line_item&name=revenue&period_type=${periodType}`),
+        expect.stringContaining(
+          `/companies/NKE/figures/explain?source=line_item&name=revenue&period_type=${periodType}`,
+        ),
         expect.anything(),
       )
     })

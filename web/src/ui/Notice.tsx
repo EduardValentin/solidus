@@ -1,14 +1,34 @@
-import type { HTMLAttributes } from 'react'
+import { cx } from 'class-variance-authority'
+import { CircleCheck, CircleX, Info, TriangleAlert } from 'lucide-react'
+import type { HTMLAttributes, ReactNode } from 'react'
 
-import type { Tone } from './Badge.tsx'
+const tones = {
+  gain: [CircleCheck, 'text-gain'],
+  warn: [TriangleAlert, 'text-warn'],
+  loss: [CircleX, 'text-loss'],
+  info: [Info, 'text-secondary'],
+} as const
 
-const TONES: Record<Tone, string> = {
-  fine: 'text-fine',
-  watch: 'text-watch',
-  concern: 'text-concern',
-  info: 'text-muted',
-}
+type Props = HTMLAttributes<HTMLDivElement> & { tone?: keyof typeof tones; action?: ReactNode }
 
-export function Notice({ tone = 'info', className = '', ...rest }: HTMLAttributes<HTMLDivElement> & { tone?: Tone }) {
-  return <div className={`my-14 text-size-note ${TONES[tone]} ${className}`} {...rest} />
+export function Notice({ tone = 'info', className, children, action, role, ...rest }: Props) {
+  const [Icon, color] = tones[tone]
+  return (
+    <div
+      role={role ?? (tone === 'loss' ? 'alert' : tone === 'info' ? undefined : 'status')}
+      {...rest}
+      className={cx(
+        'flex flex-wrap items-center gap-3 rounded-control bg-raised p-3 text-control empty:hidden',
+        className,
+      )}
+    >
+      {children && (
+        <>
+          <Icon aria-hidden size={18} className={color} />
+          <div className="min-w-0 flex-1">{children}</div>
+          {action}
+        </>
+      )}
+    </div>
+  )
 }

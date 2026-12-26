@@ -1,5 +1,7 @@
 import type { PanelData } from '../../api/panels.ts'
 import { changeWords, shortFigure } from '../../ui/format.ts'
+import { Change } from '../../ui/Stat.tsx'
+import { headlineDirection } from './direction.tsx'
 
 type Props = { title: string; headline: NonNullable<PanelData['headline']> }
 
@@ -7,21 +9,21 @@ export function Headline({ title, headline }: Props) {
   if (headline.value === null) return <NoLatestValue title={title} headline={headline} />
 
   const figure = shortFigure(headline.value, headline.unit ?? '')
-  const [, amount, letter] = /^(.*?)([KMB]?)$/.exec(figure)!
   const words = changeWords({ ...headline, value: headline.value })
   const labelled =
     headline.label === title
       ? words
       : [headline.label, words && words[0].toLowerCase() + words.slice(1)].filter(Boolean).join(', ')
-  const tone = words.startsWith('Up') ? 'text-fine' : words.startsWith('Down') ? 'text-concern' : 'text-muted'
+  const direction = headlineDirection(headline)
 
   return (
-    <p className="my-9 flex flex-wrap items-center gap-10">
-      <span className="text-size-small-figure font-heading leading-title tracking-[-0.035em] @min-[441px]:text-size-figure">
-        {amount}
-        {letter && <span className="text-[0.64em]">{letter}</span>}
-      </span>
-      {labelled && <span className={`text-size-control font-label ${tone}`}>{labelled}</span>}
+    <p className="my-2 flex flex-wrap items-center gap-2">
+      <span className="text-section font-semibold">{figure}</span>
+      {labelled && (
+        <span data-direction={direction} className="text-control font-medium">
+          <Change tone={direction}>{labelled}</Change>
+        </span>
+      )}
     </p>
   )
 }
@@ -32,7 +34,7 @@ function NoLatestValue({ title, headline }: Props) {
   const known = last_known && ` Last known: ${shortFigure(last_known.value, unit ?? '')} in ${last_known.period}.`
 
   return (
-    <p className="my-9 text-size-control font-label text-muted">
+    <p className="my-2 text-control font-medium text-secondary">
       {label === title ? none : `${label}: ${none[0].toLowerCase()}${none.slice(1)}`}
       {known}
     </p>

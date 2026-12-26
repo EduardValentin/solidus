@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -30,7 +30,7 @@ function draw({ type = 'line', level = 'trend' as Level, data = history } = {}) 
   return { onLevel }
 }
 
-const opener = () => screen.getByRole('button', { name: 'Larger view' })
+const opener = () => screen.getByRole('button', { name: 'Larger view of Revenue' })
 
 async function open() {
   await userEvent.click(opener())
@@ -46,13 +46,13 @@ describe('the larger view', () => {
   ] as const)('is offered for a %s panel at %s: %s', (type, level, offered) => {
     draw({ type, level })
 
-    expect(screen.queryAllByRole('button', { name: 'Larger view' })).toHaveLength(offered ? 1 : 0)
+    expect(screen.queryAllByRole('button', { name: 'Larger view of Revenue' })).toHaveLength(offered ? 1 : 0)
   })
 
   it('is not offered when there is no value to draw', () => {
     draw({ data: { ...history, series: [series(values.map(() => null))] } })
 
-    expect(screen.queryByRole('button', { name: 'Larger view' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Larger view of Revenue' })).toBeNull()
   })
 
   it('holds the chart and its controls, with no table and no detail slider', async () => {
@@ -70,8 +70,9 @@ describe('the larger view', () => {
 
     await userEvent.click(within(dialog).getByRole('button', { name: /^Cost/ }))
     await userEvent.click(within(dialog).getByRole('button', { name: /^Chart range/ }))
-    await userEvent.click(within(dialog).getByRole('button', { name: '3 years' }))
-    expect(dialog).toHaveAttribute('open')
+    await userEvent.click(screen.getByRole('radio', { name: '3Y' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Apply range' }))
+    expect(dialog).toBeVisible()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
 
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -84,9 +85,9 @@ describe('the larger view', () => {
     draw()
     const dialog = await open()
     await userEvent.click(within(dialog).getByRole('button', { name: /^Chart range/ }))
-    const range = within(dialog).getByRole<HTMLDialogElement>('dialog', { name: 'Chart range' })
+    screen.getByRole('dialog', { name: 'Chart range' })
 
-    act(() => range.close())
+    await userEvent.keyboard('{Escape}')
 
     expect(screen.getByRole('dialog', { name: 'Revenue' })).toBeInTheDocument()
   })

@@ -1,4 +1,5 @@
 import type { Run } from '../../api/runs.ts'
+import { sentence } from '../../ui/format.ts'
 
 type Step = Run['steps'][number]
 
@@ -24,8 +25,6 @@ function subject(name: string) {
 }
 
 const words = (key: string) => key.replace(/[._]/g, ' ')
-
-const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 function target([kind, ...rest]: string[]) {
   if (kind === 'panel') return 'a panel'

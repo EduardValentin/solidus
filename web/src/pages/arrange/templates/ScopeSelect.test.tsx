@@ -21,8 +21,8 @@ describe('ScopeSelect', () => {
 
     await vi.waitFor(() => expect(rows()).toEqual(TEMPLATE))
     expect(await scope()).toHaveFocus()
-    expect(screen.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Trend')
-    expect(screen.queryByRole('heading', { name: 'Hidden panels' })).toBeNull()
+    expect(screen.getByRole('radio', { name: 'Trend' })).toBeChecked()
+    expect(screen.queryByText('Hidden panels')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Hide' })).toBeNull()
 

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { marks, markLabels, periodTicks } from '../chart/testing.ts'
@@ -30,6 +30,7 @@ describe('Figure', () => {
     const missing = series([], { key: 'fcf', label: 'Free cash flow', unit: null, missing: 'NKE has no figure fcf' })
     const { container } = render(<Figure data={{ ...data, series: [missing] }} level="trend" stacked={false} />)
 
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
     expect(screen.getByText('NKE has no figure fcf')).toBeInTheDocument()
     expect(marks(container, 'bar')).toHaveLength(0)
   })
@@ -40,6 +41,7 @@ describe('Figure', () => {
     )
 
     expect(marks(container, 'bar')).toHaveLength(4)
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
     expect(screen.getByText('Free cash flow: not reported in FY2026')).toBeInTheDocument()
   })
 })

@@ -16,7 +16,12 @@ const NIKE: Schemas['CompanyEntry'] = {
   warning: null,
   jobs: [],
   attention: [],
-  revenue: { years: [{ fiscal_year: 2026, value: 46_400_000_000 }], growth_pct: 0.2, compared_with: 2025, last_known: null },
+  revenue: {
+    years: [{ fiscal_year: 2026, value: 46_400_000_000 }],
+    growth_pct: 0.2,
+    compared_with: 2025,
+    last_known: null,
+  },
 }
 
 const sizes = { glance: { w: 3 }, trend: { w: 6 }, all_data: { w: 12 } }
@@ -83,7 +88,9 @@ const data = (periodType: string): Schemas['PanelDataAnswer'] => ({
   title: 'Revenue',
   period_type: periodType,
   follows_period_switch: true,
-  periods: [{ fiscal_year: 2026, fiscal_quarter: null, period_end: '2026-05-31', label: 'FY2026', after_transition: null }],
+  periods: [
+    { fiscal_year: 2026, fiscal_quarter: null, period_end: '2026-05-31', label: 'FY2026', after_transition: null },
+  ],
   more_periods: 0,
   series: [
     {
@@ -116,9 +123,19 @@ const HEADLINE: Schemas['PanelDataAnswer']['headline'] = {
   history: [44e9, 49e9, 51e9, 46.3e9, 46.4e9],
 }
 
-type Held = { more?: Schemas['PanelAnswer'][]; status?: Promise<void>; first?: Level; headline?: boolean }
+type Held = {
+  more?: Schemas['PanelAnswer'][]
+  status?: Promise<void>
+  saving?: Promise<void>
+  first?: Level
+  headline?: boolean
+}
 
-async function answerFromTheMocks(page: Page, origin: string, { more = [], status, first = 'trend', headline = false }: Held = {}) {
+async function answerFromTheMocks(
+  page: Page,
+  origin: string,
+  { more = [], status, saving, first = 'trend', headline = false }: Held = {},
+) {
   const elsewhere: string[] = []
   const unmocked: string[] = []
   const asked: string[] = []
@@ -135,7 +152,7 @@ async function answerFromTheMocks(page: Page, origin: string, { more = [], statu
     'GET /api/companies/NKE/quarter-update': () => NO_UPDATE,
     'GET /api/companies/NKE/thread': () => NO_QUESTIONS,
     'GET /api/companies/NKE/layout': () => layout(level, more),
-    'PUT /api/companies/NKE/layout': () => layout((level = 'all_data'), more),
+    'PUT /api/companies/NKE/layout': () => layout(level, more),
     'GET /api/companies/NKE/panels/1/data?period_type=FY&limit=200': () => dataOf('FY'),
     'GET /api/companies/NKE/panels/1/data?period_type=Q&limit=200': () => dataOf('Q'),
     ...Object.fromEntries(
@@ -164,6 +181,10 @@ async function answerFromTheMocks(page: Page, origin: string, { more = [], statu
       return route.abort()
     }
     asked.push(withQuery)
+    if (withQuery === 'PUT /api/companies/NKE/layout') {
+      await saving
+      level = request.postDataJSON().panels[0].level
+    }
     if (url.pathname === '/api/companies/NKE') await status
     return route.fulfill({ json: mock() })
   })
@@ -180,6 +201,83 @@ async function tabTo(page: Page, target: Locator, key = 'Tab') {
   throw new Error(`${key} never reached ${target}`)
 }
 
+test('focus follows a panel into the headline strip and back to its chart', async ({ page, baseURL }) => {
+  let saved!: () => void
+  const saving = new Promise<void>((resolve) => (saved = resolve))
+  await answerFromTheMocks(page, new URL(baseURL!).origin, { headline: true, saving })
+  await page.goto('/companies/NKE')
+  const actions = page.getByRole('button', { name: 'Revenue actions' })
+  await actions.click()
+  await page.getByRole('radio', { name: 'Trend' }).press('ArrowLeft')
+  await page.keyboard.press('Enter')
+  const stat = page.getByRole('button', { name: /^Revenue [$]/ })
+  await expect(stat).toBeFocused()
+  await page.keyboard.press('Enter')
+  const detail = page.getByRole('radio', { name: 'Glance' })
+  await expect(detail).toBeChecked()
+  const response = page.waitForResponse((response) => response.request().method() === 'PUT')
+  saved()
+  await response
+  await detail.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(actions).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Inspect' })).toBeVisible()
+})
+
+test('Space takes the detail an arrow key moved to', async ({ page, baseURL }) => {
+  const { asked } = await answerFromTheMocks(page, new URL(baseURL!).origin)
+  await page.goto('/companies/NKE')
+
+  await page.getByRole('button', { name: 'Revenue actions' }).press('Enter')
+  await expect(page.getByRole('radio', { name: 'Trend' })).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Space')
+
+  await expect(page.getByRole('table', { name: 'Revenue, exact values' })).toBeVisible()
+  expect(asked.filter((each) => each === 'PUT /api/companies/NKE/layout')).toHaveLength(1)
+})
+
+test('the insiders table shows a figure beside each name on a phone', async ({ page, baseURL }) => {
+  const insiders = panel('trend', 2, 'Insider trades', { type: 'built_table', table: 'insider_transactions' })
+  await answerFromTheMocks(page, new URL(baseURL!).origin, { more: [insiders] })
+  await page.route('**/api/companies/NKE/panels/2/data*', (route) =>
+    route.fulfill({
+      json: {
+        ...data('FY'),
+        panel_id: 2,
+        type: 'built_table',
+        title: 'Insider trades',
+        periods: [],
+        series: [],
+        table: {
+          name: 'insider_transactions',
+          title: 'Insider trades',
+          columns: ['Person', 'Role', 'Shares bought on the open market', 'Average price paid'],
+          rows: [
+            {
+              figure: null,
+              cells: ['Alexandra Example-Longname', 'Executive Vice President and Chief Financial Officer']
+                .map((text) => ({ text, value: null }))
+                .concat([
+                  { text: '12,500', value: null },
+                  { text: '71.20', value: null },
+                ]),
+            },
+          ],
+          notes: [],
+          preview_rows: [0],
+        },
+      },
+    }),
+  )
+  await page.setViewportSize({ width: 393, height: 852 })
+  await page.goto('/companies/NKE')
+
+  const row = page.getByRole('row', { name: /Alexandra Example-Longname/ })
+  await expect(row.getByRole('rowheader')).toContainText('Chief Financial Officer')
+  await expect(row.getByText('12,500')).toBeInViewport({ ratio: 1 })
+})
+
 test("open NKE from the home list, change a panel's level, switch to quarterly, add a peer", async ({
   page,
   baseURL,
@@ -191,10 +289,10 @@ test("open NKE from the home list, change a panel's level, switch to quarterly, 
 
   await tabTo(page, page.getByRole('link', { name: /NKE\s*NIKE, Inc\./ }))
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { level: 1, name: 'NIKE, Inc.' })).toBeFocused()
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'NKE' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'NKE' })).toBeFocused()
+  await expect(page.getByRole('navigation', { name: 'Company' }).getByRole('link', { name: 'Overview' })).toBeVisible()
 
-  const slider = page.getByRole('slider', { name: 'Revenue detail' })
+  const actions = page.getByRole('button', { name: 'Revenue actions' })
   await expect(page.getByRole('radio', { name: 'Annual' })).toBeChecked()
   await tabTo(page, page.getByRole('radio', { name: 'Annual' }))
   await page.keyboard.press('ArrowRight')
@@ -202,13 +300,16 @@ test("open NKE from the home list, change a panel's level, switch to quarterly, 
   await expect(page).toHaveURL(/\/companies\/NKE\?period=quarterly$/)
   await expect.poll(() => asked).toContain('GET /api/companies/NKE/panels/1/data?period_type=Q&limit=200')
 
-  await tabTo(page, slider)
+  await tabTo(page, actions)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('radio', { name: 'Trend' })).toBeFocused()
   await page.keyboard.press('ArrowRight')
-  await expect(slider).toHaveAttribute('aria-valuetext', 'All data')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('table', { name: 'Revenue, exact values' })).toBeVisible()
   await expect.poll(() => asked).toContain('PUT /api/companies/NKE/layout')
-  await expect(slider).toBeFocused()
+  await expect(actions).toBeFocused()
 
-  await tabTo(page, page.getByRole('tab', { name: 'Overview' }), 'Shift+Tab')
+  await tabTo(page, page.getByRole('link', { name: 'Overview' }), 'Shift+Tab')
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/companies\/NKE\?period=quarterly#peers$/)
@@ -223,7 +324,10 @@ test("open NKE from the home list, change a panel's level, switch to quarterly, 
   expect(unmocked, 'api calls without a mock').toEqual([])
 })
 
-test('stays at the panel the address names while the page fills, until the owner scrolls', async ({ page, baseURL }) => {
+test('stays at the panel the address names while the page fills, until the owner scrolls', async ({
+  page,
+  baseURL,
+}) => {
   let answerStatus = () => {}
   const status = new Promise<void>((resolve) => (answerStatus = resolve))
   await answerFromTheMocks(page, new URL(baseURL!).origin, { more: MORE_PANELS, status })
@@ -235,7 +339,7 @@ test('stays at the panel the address names while the page fills, until the owner
 
   answerStatus()
 
-  const heading = page.getByRole('heading', { level: 1, name: 'NIKE, Inc.' })
+  const heading = page.getByRole('heading', { level: 1, name: 'NKE' })
   await expect(heading).toBeAttached()
   await expect(page.getByRole('button', { name: 'Chart range FY2026' })).not.toHaveCount(0)
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
@@ -267,7 +371,8 @@ test("a panel's size follows its level, and a phone shows one column", async ({ 
   expect(second.y).toBeGreaterThanOrEqual(first.y + first.height)
 
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.getByRole('slider', { name: 'Revenue detail' }).press('ArrowRight')
+  await page.getByRole('button', { name: 'Revenue actions' }).click()
+  await page.getByText('All data', { exact: true }).click()
   await expect.poll(async () => (await box('Revenue')).width).toBeGreaterThan(trend.width * 1.9)
   expect((await box('Revenue')).height).toBeGreaterThan(trend.height)
 })
@@ -278,14 +383,16 @@ test('a tab is opened by its address, by back and by reload, and only its panels
 }) => {
   const { asked, unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, { more: ON_EVERY_TAB })
   const askedPanels = () => asked.flatMap((url) => /panels\/(\d+)\/data/.exec(url)?.[1] ?? [])
-  const selected = page.getByRole('tab', { selected: true })
+  const selected = page.getByRole('navigation', { name: 'Company' }).locator('a[aria-current="page"]')
 
   await page.goto('/companies/NKE#cash-debt')
   await expect(selected).toHaveText('Cash & debt')
-  await expect(page.getByRole('region', { name: 'cash-debt 2' }).getByRole('button', { name: 'Chart range FY2026' })).toBeVisible()
+  await expect(
+    page.getByRole('region', { name: 'cash-debt 2' }).getByRole('button', { name: 'Chart range FY2026' }),
+  ).toBeVisible()
   expect(new Set(askedPanels())).toEqual(new Set(['21', '22']))
 
-  await page.getByRole('tab', { name: 'Sales mix' }).click()
+  await page.getByRole('link', { name: 'Sales mix' }).click()
   await expect(page).toHaveURL(/#sales-mix$/)
   await page.goBack()
   await expect(selected).toHaveText('Cash & debt')
@@ -305,23 +412,28 @@ for (const { width, height } of [
     await answerFromTheMocks(page, new URL(baseURL!).origin, { more: ON_EVERY_TAB })
     await page.setViewportSize({ width, height })
     await page.goto('/companies/NKE#statements')
-    const list = page.getByRole('tablist', { name: 'Company figures' })
+    const list = page.getByRole('navigation', { name: 'Company' })
     const target = page.getByRole('region', { name: 'statements 2' })
     await expect(target).toBeVisible()
 
     await page.getByRole('combobox', { name: 'Jump to statement' }).selectOption('statements 2')
     await expect(target).toBeFocused()
-    await page.setViewportSize({ width, height: 400 })
-    await target.evaluate((element) => element.scrollIntoView())
-
-    const tabs = await Promise.all((await list.getByRole('tab').all()).map(async (tab) => (await tab.boundingBox())!))
-    expect(tabs).toHaveLength(7)
-    for (const tab of tabs) {
-      expect(tab.y).toBeGreaterThanOrEqual(0)
-      expect(tab.height).toBeGreaterThanOrEqual(48)
-      expect(tab.x + tab.width).toBeLessThanOrEqual(width)
+    if (width < 1001) {
+      const picker = page.getByRole('button', { name: 'Statements', exact: true })
+      await expect(picker).toBeInViewport()
+      const box = (await picker.boundingBox())!
+      expect((await target.boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height)
+      await picker.click()
+      await expect(list.getByRole('link')).toHaveCount(10)
+      await page.keyboard.press('Escape')
+      await page.setViewportSize({ width, height: 400 })
+      await target.evaluate((element) => element.scrollIntoView())
+      await expect(target).toBeInViewport()
+    } else {
+      await expect(list.getByRole('link')).toHaveCount(10)
+      await expect(list).toBeInViewport()
+      expect((await target.boundingBox())!.x).toBeGreaterThan((await list.boundingBox())!.x)
     }
-    expect((await target.boundingBox())!.y).toBeGreaterThanOrEqual(Math.max(...tabs.map((tab) => tab.y + tab.height)))
     expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0)
   })
 
@@ -332,7 +444,44 @@ for (const { width, height } of [
 
     for (const name of ['Revenue', 'Tile 2', 'Tile 3', 'Tile 4']) {
       const tile = page.getByRole('region', { name, exact: true })
-      await expect(tile.getByText('Up 0.2% vs FY2025')).toBeInViewport({ ratio: 1 })
+      await expect(tile.getByText('+0.2%')).toBeInViewport({ ratio: 1 })
     }
+  })
+}
+
+for (const width of [393, 1440]) {
+  test(`loading and resolved Stats occupy the same space at ${width}px`, async ({ page, baseURL }) => {
+    await answerFromTheMocks(page, new URL(baseURL!).origin, { more: ON_EVERY_TAB, first: 'glance' })
+    let release!: () => void
+    const loading = new Promise<void>((resolve) => (release = resolve))
+    const names = ['Revenue', 'Tile 2', 'Tile 3', 'Tile 4']
+    await page.route('**/panels/*/data*', async (route) => {
+      const id = Number(new URL(route.request().url()).pathname.split('/').at(-2))
+      const label = names[id - 1]
+      await loading
+      const headline = { ...HEADLINE, label, value: id === 3 ? null : HEADLINE.value }
+      await route.fulfill({ json: { ...data('FY'), panel_id: id, title: label, type: 'figure', headline } })
+    })
+    await page.setViewportSize({ width, height: 852 })
+    await page.goto('/companies/NKE')
+    const stats = names.map((name) => page.getByRole('region', { name, exact: true }))
+    for (const stat of stats) await expect(stat.getByRole('status')).toHaveText('Loading')
+    await page.evaluate(() => document.fonts.ready)
+    const boxes = () => Promise.all(stats.map((stat) => stat.boundingBox()))
+    const before = await boxes()
+    release()
+    for (const stat of stats) await expect(stat.getByRole('button')).toBeVisible()
+    await expect(stats[2].getByText('Data gaps')).toBeVisible()
+    expect(await boxes()).toEqual(before)
+  })
+
+  test(`Arrange panel opens the chosen panel's editor at ${width}px`, async ({ page, baseURL }) => {
+    await answerFromTheMocks(page, new URL(baseURL!).origin, { more: MORE_PANELS.slice(0, 1) })
+    await page.setViewportSize({ width, height: 852 })
+    await page.goto('/companies/NKE?period=quarterly')
+    await page.getByRole('button', { name: 'Panel 2 actions' }).click()
+    await page.getByRole('link', { name: 'Arrange panel' }).click()
+    await expect(page).toHaveURL(/arrange\?period=quarterly#panel-2$/)
+    await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Panel 2')
   })
 }

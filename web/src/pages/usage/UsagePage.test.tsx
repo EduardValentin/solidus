@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
 import { renderWithClient, serve } from '../../testing.tsx'
-import { ALPHA, NOTE, BETA, usageReport, usageRun, usageTotal } from './testing.tsx'
+import { ALPHA, BETA, usageReport, usageRun, usageTotal } from './testing.tsx'
 import { UsagePage } from './UsagePage.tsx'
 
 function open(answer: (url: string) => unknown, address = '/usage') {
@@ -31,19 +31,18 @@ describe('UsagePage', () => {
     const all = usageTotal({ runs: 7, estimated_usd: 1234.5 })
     open(() => usageReport({ totals: { ...usageReport().totals, all } }))
 
-    const total = await table(/^All runs/)
-    expect(within(total).getByRole('cell', { name: '7' })).toBeVisible()
-    expect(within(total).getByRole('cell', { name: '32,400' })).toBeVisible()
-    expect(within(total).getByRole('cell', { name: '50,000' })).toBeVisible()
-    expect(within(total).getByRole('cell', { name: '$1,234.50' })).toBeVisible()
-    expect(within(await table(/^Per company/)).getByRole('rowheader', { name: 'NKE' })).toBeVisible()
-    expect(
-      within(await table(/^Per kind of work/)).getByRole('rowheader', { name: 'single_agent/data-collector' }),
-    ).toBeVisible()
+    const models = await table(/^Tokens per model/)
+    expect(within(models).getByRole('rowheader', { name: 'alpha-model' })).toBeVisible()
+    expect(within(models).getByRole('cell', { name: '32,400' })).toBeVisible()
+    expect(within(models).getByRole('cell', { name: '50,000' })).toBeVisible()
+    expect(screen.getByText('$1,234.50')).toBeVisible()
+    expect(screen.getByText('7')).toBeVisible()
+    expect(within(await table(/^Per company/)).getByRole('rowheader', { name: /NKE/ })).toBeVisible()
+    expect(within(await table(/^Per kind of work/)).getByRole('rowheader', { name: /Data collector/ })).toBeVisible()
 
     const runs = await table(/^Runs/)
-    expect(within(runs).getByRole('rowheader', { name: 'NKE' })).toBeVisible()
-    expect(within(runs).getByRole('cell', { name: 'single_agent/data-collector' })).toBeVisible()
+    expect(within(runs).getByRole('rowheader', { name: /NKE/ })).toBeVisible()
+    expect(within(runs).getByRole('cell', { name: 'Data collector' })).toBeVisible()
     expect(within(runs).getByRole('cell', { name: /25 Dec 2026/ })).toBeVisible()
     expect(within(runs).getByRole('cell', { name: '$6.50' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Show older runs' })).not.toBeInTheDocument()
@@ -57,50 +56,54 @@ describe('UsagePage', () => {
     expect(fetched).toHaveBeenCalledWith('/api/usage?limit=50&offset=0&company=NKE', { method: 'GET' })
   })
 
-  it('shows the note beside the prices', async () => {
+  it('says once that the prices are estimates', async () => {
     open(() => usageReport())
 
-    for (const name of [/^All runs/, /^Per company/, /^Per kind of work/, /^Runs/]) {
-      expect(await table(name)).toHaveAccessibleName(expect.stringContaining(NOTE))
-    }
-    expect(screen.getAllByText(NOTE)).toHaveLength(5)
+    await table(/^Runs/)
+
+    expect(screen.getAllByText('Estimated at API list prices; the subscription is not charged per run')).toHaveLength(1)
   })
 
   it('puts the estimated price right after the name in every table, where it is not scrolled away', async () => {
     open(() => usageReport())
 
-    for (const name of [/^All runs/, /^Per company/, /^Per kind of work/, /^Runs/]) {
+    for (const name of [/^Per company/, /^Per kind of work/, /^Runs/]) {
       const headings = within(await table(name)).getAllByRole('columnheader')
       expect(headings[1]).toHaveTextContent('Estimated price')
     }
     expect(rowsOf(await table(/^Runs/))[0]).toContain('$6.50')
   })
 
-  it('shows a run with two models in two rows', async () => {
+  it('keeps a run with two models in one row and shows the tokens of each on request', async () => {
     open(() => usageReport({ runs: [usageRun({ usage: [ALPHA, BETA] })] }))
+    const user = userEvent.setup()
 
-    const rows = rowsOf(await table(/^Runs/))
+    const runs = await table(/^Runs/)
+    expect(rowsOf(runs)).toHaveLength(1)
+    await user.click(within(runs).getByRole('button', { name: 'Tokens of run 1, NKE' }))
 
-    expect(rows).toHaveLength(2)
-    expect(rows[1]).toEqual(['beta-model', '15,000', '900', '0', '0'])
-    expect(screen.getAllByRole('cell', { name: 'beta-model' })).toHaveLength(1)
+    const dialog = within(screen.getByRole('dialog', { name: 'Tokens of run 1, NKE' }))
+    expect(dialog.getByRole('heading', { name: 'beta-model' })).toBeVisible()
+    expect(dialog.getByText('32,400')).toBeVisible()
+    expect(dialog.getByText('15,000')).toBeVisible()
   })
 
-  it('says a run that used nothing used no tokens', async () => {
+  it('offers no tokens for a run that used nothing', async () => {
     open(() => usageReport({ runs: [usageRun({ usage: [], estimated_usd: 0 })] }))
 
     const runs = await table(/^Runs/)
 
-    expect(within(runs).getByRole('cell', { name: 'No tokens used' })).toHaveAttribute('colspan', '5')
+    expect(within(runs).queryByRole('button', { name: /Tokens/ })).not.toBeInTheDocument()
     expect(within(runs).getByRole('cell', { name: '$0.00' })).toBeVisible()
   })
 
-  it('marks a run that reached its budget', async () => {
+  it('marks a run that reached its budget and links it to its run', async () => {
     open(() => usageReport({ runs: [usageRun({ status: 'budget_reached', status_label: 'budget reached' })] }))
 
-    const outcome = within(await table(/^Runs/)).getByRole('cell', { name: /budget reached/ })
+    const runs = within(await table(/^Runs/))
 
-    expect(outcome).toHaveTextContent('⊣budget reached')
+    expect(runs.getByRole('cell', { name: 'Budget reached' })).toBeVisible()
+    expect(runs.getByRole('link', { name: 'NKE' })).toHaveAttribute('href', '/runs?run=1')
   })
 
   it('asks for older runs', async () => {
@@ -112,11 +115,12 @@ describe('UsagePage', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Show older runs' }))
 
-    expect(await within(await table(/^Runs/)).findByRole('rowheader', { name: 'DECK' })).toBeVisible()
-    expect(within(await table(/^Runs/)).getByRole('rowheader', { name: 'NKE' })).toBeVisible()
+    expect(await within(await table(/^Runs/)).findByRole('rowheader', { name: /DECK/ })).toBeVisible()
+    expect(within(await table(/^Runs/)).getByRole('rowheader', { name: /NKE/ })).toBeVisible()
     expect(fetched).toHaveBeenCalledWith('/api/usage?limit=50&offset=50', { method: 'GET' })
     expect(screen.queryByRole('button', { name: 'Show older runs' })).not.toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Runs' })).toHaveFocus()
+    expect(document.activeElement).toContainElement(screen.getByRole('region', { name: 'Runs, newest first' }))
+    expect(document.activeElement).not.toBe(document.body)
   })
 
   it('shows no run twice when one starts before older ones are asked for', async () => {
@@ -131,8 +135,8 @@ describe('UsagePage', () => {
     await userEvent.click(button)
 
     const table_ = within(await table(/^Runs/))
-    expect(await table_.findByRole('rowheader', { name: 'NKE' })).toBeVisible()
-    expect(table_.getAllByRole('rowheader', { name: 'LULU' })).toHaveLength(1)
+    expect(await table_.findByRole('rowheader', { name: /NKE/ })).toBeVisible()
+    expect(table_.getAllByRole('rowheader', { name: /LULU/ })).toHaveLength(1)
   })
 
   it('shows an empty list in words', async () => {

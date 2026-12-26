@@ -1,9 +1,12 @@
-import { useCallback, useId, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent } from 'react'
+import { useCallback, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
 
 import { isRefusal, useSetProjectionValue, type CaseName } from '../../api/projections.ts'
 import { Button } from '../../ui/Button.tsx'
-import { formatFigure, storedUnitWords } from '../../ui/format.ts'
-import { TextField } from '../../ui/TextField.tsx'
+import { Field } from '../../ui/Field.tsx'
+import { FormDialog } from '../../ui/FormDialog.tsx'
+import { formatFigure, sentence, storedUnitWords } from '../../ui/format.ts'
+import { useIsPhone } from '../../ui/useIsPhone.ts'
+import { Text } from '../../ui/Text.tsx'
 
 type Props = {
   ticker: string
@@ -16,9 +19,6 @@ type Props = {
   value: number
 }
 
-/** The room the label column takes, which stays in view over the other columns. */
-const CLEAR_OF_LABELS = 'scroll-ml-[calc(var(--size-scroll-inset)+var(--space-24))]'
-
 // A browser leaves a focused cell where it is when only the label column covers it.
 const uncover = (event: FocusEvent) => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 
@@ -27,41 +27,51 @@ const NOT_A_NUMBER = 'Enter a number.'
 const failureWords = (error: Error) =>
   isRefusal(error) ? `This value is not allowed: ${error.reasons.join('; ')}` : 'This could not be saved. Try again.'
 
-/** One assumption in one year: a button that opens into a field, saved with Enter and left with Escape. */
+/**
+ * One assumption in one year: a button that opens into a field, in place or in a sheet on a phone, saved with Enter
+ * and left with Escape.
+ */
 export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalYear, value }: Props) {
   const save = useSetProjectionValue(ticker)
+  const phone = useIsPhone()
   const [draft, setDraft] = useState<string | null>(null)
   const [unreadable, setUnreadable] = useState(false)
   const cell = useRef<HTMLDivElement>(null)
+  const field = useRef<HTMLInputElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
   const returnFocus = useRef(false)
-  const id = useId()
   const name = `${label}, FY${fiscalYear}`
 
   const focusButton = useCallback((button: HTMLButtonElement | null) => {
+    trigger.current = button
     if (button && returnFocus.current) {
       returnFocus.current = false
       button.focus()
     }
   }, [])
-  const focusField = useCallback((field: HTMLInputElement | null) => {
-    field?.focus()
-    field?.select()
+  const focusField = useCallback((input: HTMLInputElement | null) => {
+    field.current = input
+    input?.focus()
+    input?.select()
   }, [])
 
-  if (draft === null) {
-    const shownValue = formatFigure(value, unit)
-    return (
+  const shownValue = formatFigure(value, unit)
+  // The button's padding hangs outside the column's edge, so its figure ends where the read-only ones do; sized to
+  // its content, a narrow column cannot squeeze it and push the figure off that edge.
+  const button = (
+    <span className="-mr-3 inline-block w-max">
       <Button
         ref={focusButton}
-        className={`justify-end ${CLEAR_OF_LABELS}`}
+        variant="plain"
         aria-label={`${name}: ${shownValue}`}
         onFocus={uncover}
         onClick={() => setDraft(String(value))}
       >
         {shownValue}
       </Button>
-    )
-  }
+    </span>
+  )
+  if (draft === null && !phone) return button
 
   const clear = () => {
     setUnreadable(false)
@@ -70,15 +80,15 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
 
   // Focus goes back to the button only while it is still in this cell, so a late answer does not pull it away.
   const close = () => {
-    returnFocus.current = cell.current?.contains(document.activeElement) ?? false
+    // The sheet gives the focus back itself.
+    returnFocus.current = !phone && (cell.current?.contains(document.activeElement) ?? false)
     clear()
     setDraft(null)
   }
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
+  const commit = () => {
     if (save.isPending) return
-    const entry = draft.trim()
+    const entry = draft!.trim()
     const entered = Number(entry)
     if (entry === '' || !Number.isFinite(entered)) {
       save.reset()
@@ -96,43 +106,68 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
     close()
   }
 
-  const problem = unreadable ? NOT_A_NUMBER : save.error && failureWords(save.error)
+  const problem = unreadable ? NOT_A_NUMBER : (save.error && failureWords(save.error)) || undefined
+
+  const editor = () => {
+    const input = (
+      <Field
+        ref={focusField}
+        label={name}
+        hideLabel={!phone}
+        unit={storedUnitWords(unit)}
+        error={problem}
+        inputMode="decimal"
+        value={draft ?? ''}
+        readOnly={save.isPending}
+        onChange={(event) => {
+          setDraft(event.target.value)
+          clear()
+        }}
+        onFocus={uncover}
+        onKeyDown={cancel}
+      />
+    )
+    return (
+      <div ref={cell} className="grid justify-items-end gap-1 text-left whitespace-normal">
+        {/* On a phone the sheet is the form. */}
+        {phone ? (
+          <div className="w-full">{input}</div>
+        ) : (
+          <form
+            className="w-32"
+            onSubmit={(event) => {
+              event.preventDefault()
+              commit()
+            }}
+          >
+            {input}
+          </form>
+        )}
+        <span role="status">
+          <Text kind="note">{save.isPending ? 'saving' : ''}</Text>
+        </span>
+        {save.error && <Text kind="note">Stored: {value}</Text>}
+      </div>
+    )
+  }
+  if (!phone) return editor()
 
   return (
-    // Positioned, so that the hidden label stays inside the scrolling table and does not widen the page.
-    <div ref={cell} className="relative ml-auto flex max-w-label-limit flex-col items-end gap-4 whitespace-normal">
-      <form onSubmit={submit}>
-        <TextField
-          ref={focusField}
-          label={name}
-          hideLabel
-          className={CLEAR_OF_LABELS}
-          inputMode="decimal"
-          size={12}
-          value={draft}
-          readOnly={save.isPending}
-          aria-invalid={problem ? true : undefined}
-          aria-describedby={problem ? `${id}-unit ${id}-problem` : `${id}-unit`}
-          onChange={(event) => {
-            setDraft(event.target.value)
-            clear()
-          }}
-          onFocus={uncover}
-          onKeyDown={cancel}
-        />
-      </form>
-      <span id={`${id}-unit`} className="text-size-caption text-muted">
-        {storedUnitWords(unit)}
-      </span>
-      <span role="status" className="text-size-caption text-muted">
-        {save.isPending ? 'saving' : ''}
-      </span>
-      {save.error && <span className="text-size-caption text-muted">Stored: {value}</span>}
-      {problem && (
-        <span role="alert" id={`${id}-problem`} className="text-size-caption text-concern">
-          {problem}
-        </span>
-      )}
-    </div>
+    <>
+      {button}
+      <FormDialog
+        open={draft !== null}
+        title={`${sentence(shown)} case, FY${fiscalYear}`}
+        action="Save"
+        pending={save.isPending}
+        error={null}
+        onSubmit={commit}
+        onClose={() => !save.isPending && close()}
+        initialFocus={field}
+        finalFocus={trigger}
+      >
+        {draft !== null && editor()}
+      </FormDialog>
+    </>
   )
 }

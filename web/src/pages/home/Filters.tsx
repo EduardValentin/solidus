@@ -1,52 +1,66 @@
-import type { CompanyEntry } from '../../api/companies.ts'
-import { Checkbox } from '../../ui/Checkbox.tsx'
-import { Select } from '../../ui/Select.tsx'
-import { TextField } from '../../ui/TextField.tsx'
+import { Check } from '../../ui/Check.tsx'
+import { FilterBar } from '../../ui/FilterBar.tsx'
+import { Field, Select } from '../../ui/Field.tsx'
 import { DEPTH_WORDS } from './depth.ts'
+import { NO_FILTER, type Filter } from './filter.ts'
 
-export type Filter = { text: string; depth: keyof typeof DEPTH_WORDS | ''; attentionOnly: boolean }
+type Props = { filter: Filter; onChange: (filter: Filter) => void }
 
-export const NO_FILTER: Filter = { text: '', depth: '', attentionOnly: false }
-
-export function matches(company: CompanyEntry, { text, depth, attentionOnly }: Filter): boolean {
+export function Filters({ filter, onChange }: Props) {
   return (
-    `${company.ticker} ${company.name}`.toLowerCase().includes(text.trim().toLowerCase()) &&
-    (depth === '' || company.depth === depth) &&
-    (!attentionOnly || company.attention.length > 0)
+    <FilterBar
+      title="Filter companies"
+      value={filter}
+      onChange={onChange}
+      reset={{ ...NO_FILTER, text: filter.text }}
+      fields={({ value: next, onChange: change, inline }) => (
+        <>
+          <Depth value={next.depth} onChange={(depth) => change({ ...next, depth })} hideLabel={inline} />
+          <div className="medium:ml-auto">
+            <Attention checked={next.attentionOnly} onChange={(attentionOnly) => change({ ...next, attentionOnly })} />
+          </div>
+        </>
+      )}
+    >
+      <Field
+        type="search"
+        label="Name or ticker"
+        hideLabel
+        placeholder="Name or ticker"
+        className="flex-1 medium:max-w-80"
+        value={filter.text}
+        onChange={(event) => onChange({ ...filter, text: event.target.value })}
+      />
+    </FilterBar>
   )
 }
 
-export function Filters({ filter, onChange }: { filter: Filter; onChange: (filter: Filter) => void }) {
+function Depth({
+  value,
+  onChange,
+  hideLabel,
+}: {
+  value: Filter['depth']
+  onChange: (depth: Filter['depth']) => void
+  hideLabel?: boolean
+}) {
   return (
-    <div className="mb-20 flex flex-wrap items-center gap-16">
-      <div className="max-tablet:w-full">
-        <TextField
-          label="Search name or ticker"
-          hideLabel
-          type="search"
-          placeholder="Search name or ticker"
-          className="w-search max-tablet:w-full"
-          value={filter.text}
-          onChange={(event) => onChange({ ...filter, text: event.target.value })}
-        />
-      </div>
-      <Select
-        label="Depth"
-        value={filter.depth}
-        onChange={(event) => onChange({ ...filter, depth: event.target.value as Filter['depth'] })}
-      >
-        <option value="">All</option>
-        {Object.entries(DEPTH_WORDS).map(([depth, word]) => (
-          <option key={depth} value={depth}>
-            {word}
-          </option>
-        ))}
-      </Select>
-      <Checkbox
-        label="Needs attention"
-        checked={filter.attentionOnly}
-        onChange={(event) => onChange({ ...filter, attentionOnly: event.target.checked })}
-      />
-    </div>
+    <Select
+      label="Depth"
+      hideLabel={hideLabel}
+      value={value}
+      onChange={(event) => onChange(event.target.value as Filter['depth'])}
+    >
+      <option value="">All depths</option>
+      {Object.entries(DEPTH_WORDS).map(([depth, word]) => (
+        <option key={depth} value={depth}>
+          {word}
+        </option>
+      ))}
+    </Select>
   )
+}
+
+function Attention({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  return <Check label="Needs attention" checked={checked} onChange={(event) => onChange(event.target.checked)} />
 }

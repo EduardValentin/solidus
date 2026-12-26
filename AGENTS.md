@@ -23,7 +23,7 @@ A web app and a data service for factual research on US-listed companies. The se
 | `service/src/solidus/` | The service, one folder per component (below) |
 | `service/tests/` | `unit/`, `postgres/`, `live/`, `port_contracts/`, `fakes/`, `support/` |
 | `service/agents/` | The agents the service runs; `service/agents/shared/` holds what they include: briefs, lenses, settling rules, verdict questions, writing guide |
-| `web/` | The frontend: `web/src/app/`, `web/src/api/`, `web/src/ui/`, `web/src/features/`, `web/src/panels/`, `web/src/pages/`, `web/e2e/` |
+| `web/` | The frontend: `web/src/app/`, `web/src/api/`, `web/src/ui/`, `web/src/explanations/`, `web/src/features/`, `web/src/panels/`, `web/src/pages/`, `web/e2e/` |
 | `designs/visual-spec.md` | Every visual value and behaviour |
 | `.agents/skills/` | `stock-research`, `stock-verdict` (thin clients of the service), `explaining-financial-concepts`. `.claude/skills/` holds a relative symlink to each; never a second copy |
 | `tools/` | Behind `make setup` and `make load`; `tools/check_set/` run by hand |
@@ -94,14 +94,14 @@ Paths without a folder are in `service/src/solidus/`. Each ends with `make check
 
 ### 2. A panel type
 
-1. `service/src/solidus/panels/usecases/panel_rules.py`: its name, what it takes and its sizes; `CHARTS` if it draws a plot.
+1. `service/src/solidus/panels/usecases/panel_rules.py`: its name, what it takes and its sizes. Add the same name to `PanelType` in `service/src/solidus/panels/ports/descriptions.py` and to `CHARTS` for chart definitions.
 2. `service/src/solidus/panels/usecases/validation.py`: what is refused.
 3. `service/src/solidus/panels/usecases/panel_data.py`, and `service/src/solidus/panels/usecases/headline.py` if it leads with another series, `service/src/solidus/panels/usecases/basis.py` if its periods do not follow its series.
 4. `service/src/solidus/interfaces/wire/descriptions.py`: the list of types.
-5. `service/src/solidus/explanations/usecases/term_entries.py`: its `panel_type` entry, or tests fail.
-6. `web/src/panels/<type>/` (hyphenated, as `web/src/panels/bar-line/`): the component for Trend and All data; the frame draws Glance.
-7. `web/src/panels/registry.ts`: `COMPONENTS`, and `CHARTS` for a chart, which also uses `useChart` and `ChartPanel` ([`docs/frontend.md`](docs/frontend.md)).
-8. Regenerate the API types. Tests under `service/tests/unit/panels/` and beside the component.
+5. `service/src/solidus/explanations/usecases/term_entries.py`: its `panel_type` entry. Update `TERM_KEYS` in `service/tests/unit/explanations/usecases/test_entries.py`.
+6. In `web/src/panels/<type>/` (hyphenated, e.g. `bar-line/`), take `PanelProps` for Trend and All data. Pass `rowMarkers` and `rowActions` to any table of rows. The frame draws Glance. If the answer adds a data field, handle it in `web/src/panels/frame/Glance.tsx` and the type's emptiness check.
+7. Add the type to `KINDS` in `web/src/panels/registry.ts` with `component`, `plot` and `skeleton`. Override `isEmpty` only if the usual check misses the new data. A chart uses `useChart` and `ChartPanel`. Add a new mark to `Shape` in `web/src/panels/chart/drawn.ts` and `SHAPES` in `web/src/panels/chart/shapes.tsx`. Choose the label anchor. Only `column` receives `stacked`. A `point` uses its own height. See [the frontend guide](docs/frontend.md).
+8. Regenerate the API types. A missing registry entry then fails type-checking. Update the list of accepted types in the refusal in `service/tests/unit/panels/usecases/test_panels.py`. Test the service in `service/tests/unit/panels/`, the component beside its source and the shared fallback in `web/src/panels/registry.test.ts`.
 9. A panel on every company's page: `service/src/solidus/panels/usecases/standard_panels.py`.
 
 ### 3. A kind of run

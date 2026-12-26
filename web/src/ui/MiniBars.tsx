@@ -8,7 +8,7 @@ const rounded = (value: number) => Number(value.toFixed(2))
 
 export function MiniBars({
   values,
-  className = 'w-mini-phone tablet:w-mini',
+  className = 'w-20 medium:w-24',
 }: {
   values: (number | null)[]
   className?: string
@@ -32,11 +32,12 @@ export function MiniBars({
             y={rounded(value < 0 ? zero : zero - height)}
             width={rounded(slot * BAR_SHARE)}
             height={rounded(height)}
-            className={index === values.length - 1 ? 'fill-latest-one' : 'fill-series-one'}
+            data-latest={index === values.length - 1 || undefined}
+            className="fill-series data-latest:fill-accent"
           />
         )
       })}
-      {lowest < 0 && <line x1={0} x2={WIDTH} y1={rounded(zero)} y2={rounded(zero)} className="stroke-grid" />}
+      {lowest < 0 && <line x1={0} x2={WIDTH} y1={rounded(zero)} y2={rounded(zero)} className="stroke-edge" />}
     </svg>
   )
 }

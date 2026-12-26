@@ -1,4 +1,4 @@
-import { apiUrl } from '../app/basePath.ts'
+import { apiUrl } from './basePath.ts'
 
 export class ApiError extends Error {
   readonly status: number

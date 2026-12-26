@@ -1,8 +1,7 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
-import { LEVELS } from '../../panels/frame/levels.ts'
 import { openArrange } from './openArrange.tsx'
 import { layout, standard, tabbedLayout } from './testing.ts'
 
@@ -15,10 +14,7 @@ async function rename(title: string) {
   await userEvent.type(field, `${title}{Enter}`)
 }
 
-const chooseLevel = (name: string) =>
-  fireEvent.change(screen.getByRole('slider'), {
-    target: { value: String(LEVELS.findIndex((each) => each.name === name)) },
-  })
+const chooseLevel = (name: string) => userEvent.click(screen.getByRole('radio', { name }))
 
 async function editTemplate() {
   await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Apply to' }), 'The template')
@@ -60,7 +56,7 @@ describe('ArrangePage', () => {
     await rename('Cash')
     expect(screen.getByText('Renamed to Cash')).toBeInTheDocument()
 
-    chooseLevel('All data')
+    await chooseLevel('All data')
     expect(screen.getByText('Cash · All data')).toBeInTheDocument()
 
     await userEvent.click(button('Reset'))
@@ -72,7 +68,7 @@ describe('ArrangePage', () => {
     await ready()
 
     await rename('Cash')
-    chooseLevel('All data')
+    await chooseLevel('All data')
     await userEvent.click(button('Done'))
 
     expect(await screen.findByTestId('company')).toBeInTheDocument()
@@ -86,11 +82,11 @@ describe('ArrangePage', () => {
     await ready()
 
     await rename('Cash')
-    chooseLevel('Glance')
+    await chooseLevel('Glance')
     await userEvent.click(button('Reset'))
-    expect(screen.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Trend')
+    expect(screen.getByRole('radio', { name: 'Trend' })).toBeChecked()
     await userEvent.click(button('Move Returns'))
-    chooseLevel('All data')
+    await chooseLevel('All data')
     await userEvent.click(button('Done'))
 
     expect(await screen.findByTestId('company')).toBeInTheDocument()
@@ -204,12 +200,12 @@ describe('ArrangePage', () => {
     await userEvent.click(button('Delete'))
     await userEvent.click(button('Delete the panel'))
     await userEvent.click(button('Move Returns up'))
-    chooseLevel('Glance')
+    await chooseLevel('Glance')
     await userEvent.click(button('Done'))
     expect(await screen.findByRole('alert')).toHaveTextContent('try again')
 
     await userEvent.click(button('Move Returns down'))
-    chooseLevel('Trend')
+    await chooseLevel('Trend')
     await userEvent.click(button('Done'))
     expect(await screen.findByTestId('company')).toBeInTheDocument()
 
@@ -230,7 +226,7 @@ describe('ArrangePage', () => {
 
     await userEvent.click(button('Move Returns up'))
     await rename('Returns on capital')
-    chooseLevel('Glance')
+    await chooseLevel('Glance')
     await userEvent.click(button('Save for 3 companies'))
 
     expect(await screen.findByTestId('company')).toHaveTextContent('?period=quarterly#overview {"focus":"arrange"}')
@@ -250,7 +246,7 @@ describe('ArrangePage', () => {
     await editTemplate()
 
     await userEvent.click(button('Move Returns'))
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Move to tab' }), 'Statements')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Move to subject' }), 'Statements')
     await userEvent.click(button('Save for 3 companies'))
 
     expect(await screen.findByTestId('company')).toHaveTextContent('#statements')
@@ -266,7 +262,7 @@ describe('ArrangePage', () => {
     await userEvent.click(button('Delete'))
     const dialog = screen.getByRole('dialog', { name: 'Delete Balance?' })
     expect(dialog).toHaveTextContent('Standard and the pages of 3 companies lose this panel.')
-    await userEvent.click(button('Close'))
+    await userEvent.click(button('Cancel'))
     expect(button('Move Balance')).toBeVisible()
 
     await userEvent.click(button('Delete'))
@@ -322,8 +318,8 @@ describe('ArrangePage with tabs', () => {
       (method, url) => (method !== 'DELETE' && /\/layout(\?|$)/.test(url) ? tabbedLayout() : undefined),
       `/companies/NKE/arrange${hash}`,
     )
-  const arrangeTab = () => screen.getByRole('combobox', { name: 'Arrange tab' })
-  const moveTo = () => screen.getByRole('combobox', { name: 'Move to tab' })
+  const arrangeTab = () => screen.getByRole('combobox', { name: 'Subject' })
+  const moveTo = () => screen.getByRole('combobox', { name: 'Move to subject' })
   const rows = () => screen.queryAllByRole('button', { name: /^Move .*(?<! up| down)$/ })
   const titles = () => rows().map((handle) => handle.getAttribute('aria-label')!.replace('Move ', ''))
 
@@ -378,7 +374,7 @@ describe('ArrangePage with tabs', () => {
     open()
     await ready()
     await userEvent.selectOptions(arrangeTab(), 'insiders')
-    expect(screen.getByText('No panel is on this tab.')).toBeVisible()
+    expect(screen.getByText('No panel is on this subject.')).toBeVisible()
 
     await userEvent.selectOptions(arrangeTab(), 'overview')
     await userEvent.click(button('Move Stores'))

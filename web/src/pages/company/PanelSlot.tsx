@@ -1,57 +1,46 @@
-import { useContext } from 'react'
+import { useLocation } from 'react-router'
 
-import { useArrangeLayout, usePanelData, type Panel, type PeriodType } from '../../api/panels.ts'
+import { usePanelData, type Level, type Panel, type PeriodType } from '../../api/panels.ts'
 import type { Run } from '../../api/runs.ts'
 import type { JudgmentLookup } from '../../features/research/judgmentLookup.ts'
 import { PanelFrame } from '../../panels/frame/PanelFrame.tsx'
-import { useLevel } from '../../panels/frame/useLevel.ts'
-import { AllDataVisit } from './allDataVisit.ts'
-import { gridPlace } from './gridPlace.ts'
-import { panelJudgments } from './panelJudgments.tsx'
+import { usePanelJudgments } from './panelJudgments.tsx'
 
 type Props = {
   ticker: string
   panel: Panel
-  columns: number
-  hero: boolean
   periodType: PeriodType
   /** Whether other panels of the tab show quarters now, so that one that stays annual says so. */
   amongQuarters: boolean
   judgments: JudgmentLookup
   onRunStarted: (run: Run) => void
+  level: Level
+  saveError?: string
+  onLevel: (next: Level) => void
 }
 
-/** One panel of the page: reads its data, holds its level and saves a change of it for this company. */
 export function PanelSlot(props: Props) {
-  const { ticker, panel, columns, hero, periodType, amongQuarters, judgments, onRunStarted } = props
+  const { ticker, panel, periodType, amongQuarters, judgments, onRunStarted, level, onLevel, saveError } = props
   const { data, error, refetch } = usePanelData(ticker, panel, periodType)
-  const arrange = useArrangeLayout(ticker)
-  const { level, choose, error: saveError } = useLevel(panel.level, (next) =>
-    arrange.mutateAsync({ panels: [{ panel_id: panel.id, level: next }] }),
-  )
-  const visit = useContext(AllDataVisit)
-  const shown = visit.panels.has(panel.id) ? 'all_data' : level
-  const compact = panel.tab === 'overview' && panel.type === 'figure' && shown === 'glance'
+  const { search } = useLocation()
 
+  const { dialog, ...details } = usePanelJudgments({ ticker, panel, data, judgments, onRunStarted })
   return (
-    <div {...gridPlace(panel.sizes[shown], columns, compact)}>
+    <>
       <PanelFrame
         ticker={ticker}
         panel={panel}
-        level={shown}
+        level={level}
         data={data}
         error={error}
         onRetry={() => refetch()}
-        onLevel={(next) => {
-          visit.end(panel.id)
-          choose(next)
-        }}
+        onLevel={onLevel}
         saveError={saveError}
-        hero={hero}
-        compact={compact}
-        {...panelJudgments({ ticker, panel, data, judgments, onRunStarted, compact })}
+        arrange={{ pathname: '/companies/' + ticker + '/arrange', search, hash: 'panel-' + panel.id }}
+        {...details}
         mark={amongQuarters && panel.basis === 'annual' ? 'Annual' : null}
       />
-    </div>
+      {dialog}
+    </>
   )
 }

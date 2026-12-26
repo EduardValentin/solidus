@@ -16,7 +16,7 @@ const QUARTERS = 40
 const wave = (middle: number, swing: number, pace: number) => (step: number) =>
   Math.round((middle + swing * Math.sin(step * pace)) * 100) / 100
 
-const PANELS: { id: number; title: string; type: string; stacked: boolean; series: Named[] }[] = [
+const PANELS: { id: number; title: string; type: Panel['type']; stacked: boolean; series: Named[] }[] = [
   {
     id: 1,
     title: 'Revenue and margin',
@@ -24,7 +24,12 @@ const PANELS: { id: number; title: string; type: string; stacked: boolean; serie
     stacked: false,
     series: [
       { key: 'revenue', label: 'Revenue', unit: 'USD', at: (step) => 27.8e9 + step * 1.7e9 },
-      { key: 'income', label: 'Net income', unit: 'USD', at: (step) => (step % 7 === 3 ? -0.4e9 : 3.2e9 + step * 0.1e9) },
+      {
+        key: 'income',
+        label: 'Net income',
+        unit: 'USD',
+        at: (step) => (step % 7 === 3 ? -0.4e9 : 3.2e9 + step * 0.1e9),
+      },
       { key: 'margin', label: 'Operating margin', unit: 'percent', axis: 'line', at: wave(12, 4, 0.9) },
     ],
   },
@@ -74,7 +79,7 @@ const layout = (level: Level): Schemas['LayoutAnswer'] => ({
   grid: { columns: 12 },
   latest_periods: { FY: null, Q: null },
   tabs: [{ key: 'overview', label: 'Overview' }],
-  panels: PANELS.map(({ id, title, type, stacked }) => ({
+  panels: PANELS.map<Panel>(({ id, title, type, stacked }) => ({
     id,
     key: `panel_${id}`,
     type,
@@ -181,7 +186,8 @@ const rangeOf = (inside: Locator) => inside.getByRole('button', { name: /^Chart 
 
 async function choose(inside: Locator, preset: string) {
   await rangeOf(inside).click()
-  await inside.getByRole('dialog', { name: 'Chart range' }).getByRole('button', { name: preset, exact: true }).click()
+  await inside.page().getByRole('dialog', { name: 'Chart range' }).getByText(preset, { exact: true }).click()
+  await inside.page().getByRole('button', { name: 'Apply range' }).click()
 }
 
 /** The labels, period ticks and axis numbers of a plot that cover each other, by their boxes on the screen. */
@@ -202,7 +208,7 @@ const overlaps = (plot: Locator) =>
     )
   })
 
-const latestLabels = (plot: Locator) => plot.locator('[data-mark-label].font-title').count()
+const latestLabels = (plot: Locator) => plot.locator('[data-mark-label].font-semibold').count()
 
 for (const width of [390, 1440]) {
   for (const quarterly of [false, true]) {
@@ -216,9 +222,15 @@ for (const width of [390, 1440]) {
         const found: string[] = []
 
         for (const off of [null, ...series.map((each) => each.label)]) {
-          const entry = off && panel.getByRole('button', { name: new RegExp(`^${off}`) })
+          const entry = off && panel.getByRole('button', { name: new RegExp(`^${off}(?: [(]|$)`) })
           if (entry) await entry.click()
-          for (const [preset, years] of [['1 year', 1], ['3 years', 3], ['5 years', 5], ['10 years', 10], ['All', 12]] as const) {
+          for (const [preset, years] of [
+            ['1Y', 1],
+            ['3Y', 3],
+            ['5Y', 5],
+            ['10Y', 10],
+            ['All', 12],
+          ] as const) {
             await choose(panel, preset)
             const periodsShown = quarterly ? Math.min(years, 10) * 4 : years
             await expect(plotOf(panel)).toHaveAttribute('aria-valuemax', String(periodsShown))
@@ -238,7 +250,7 @@ for (const width of [390, 1440]) {
 test('series, range and exact values work by keyboard', async ({ page, baseURL }) => {
   await openCompany(page, baseURL!)
   const panel = region(page, 'Revenue and margin')
-  const revenue = panel.getByRole('button', { name: /^Revenue/ })
+  const revenue = panel.getByRole('button', { name: /^Revenue \(/ })
 
   await tabTo(page, revenue)
   await page.keyboard.press('Space')
@@ -259,15 +271,20 @@ test('series, range and exact values work by keyboard', async ({ page, baseURL }
 
   await tabTo(page, rangeOf(panel))
   await page.keyboard.press('Enter')
-  const dialog = panel.getByRole('dialog', { name: 'Chart range' })
-  await tabTo(page, dialog.getByRole('button', { name: '3 years' }))
+  const dialog = page.getByRole('dialog', { name: 'Chart range' })
+  await tabTo(page, dialog.getByRole('radio', { name: '5Y' }))
+  await page.keyboard.press('ArrowLeft')
+  await expect(dialog.getByRole('radio', { name: '3Y' })).toBeChecked()
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(rangeOf(panel)).toBeFocused()
   await expect(rangeOf(panel)).toHaveText(/FY2022 – FY2026/)
 
   await page.keyboard.press('Enter')
-  await tabTo(page, dialog.getByRole('button', { name: '3 years' }))
+  await tabTo(page, dialog.getByRole('radio', { name: '5Y' }))
+  await page.keyboard.press('ArrowLeft')
+  await expect(dialog.getByRole('radio', { name: '3Y' })).toBeChecked()
+  await tabTo(page, dialog.getByRole('button', { name: 'Apply range' }))
   await page.keyboard.press('Enter')
   await expect(rangeOf(panel)).toHaveText(/FY2024 – FY2026/)
   await expect(rangeOf(panel)).toBeFocused()
@@ -276,18 +293,14 @@ test('series, range and exact values work by keyboard', async ({ page, baseURL }
 test('the range opens again at once after Escape', async ({ page, baseURL }) => {
   await openCompany(page, baseURL!)
   const panel = region(page, 'Revenue and margin')
-  const dialog = panel.getByRole('dialog', { name: 'Chart range' })
+  const dialog = page.getByRole('dialog', { name: 'Chart range' })
   await rangeOf(panel).click()
   await expect(dialog).toBeVisible()
 
-  // The press comes before the browser sends the dialog's close event, which it queues as a task of its own.
-  await rangeOf(panel).evaluate(async (button: HTMLButtonElement) => {
-    button.parentElement!.querySelector('dialog')!.requestClose()
-    await Promise.resolve()
-    button.click()
-  })
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Enter')
 
-  await expect(dialog.getByRole('button', { name: '3 years' })).toBeVisible()
+  await expect(dialog.getByRole('radio', { name: '3Y' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(rangeOf(panel)).toBeFocused()
@@ -303,25 +316,22 @@ async function drag(page: Page, plot: Locator, across: number) {
   await page.mouse.up()
 }
 
-test('the larger view shares the settings, and a drag changes the level on the page only', async ({
-  page,
-  baseURL,
-}) => {
+test('the larger view shares the settings, and a drag never changes the level', async ({ page, baseURL }) => {
   const saved = await openCompany(page, baseURL!)
   const panel = region(page, 'Revenue and margin')
   const opener = panel.getByRole('button', { name: 'Larger view' })
-  const larger = panel.getByRole('dialog', { name: 'Revenue and margin' })
+  const larger = page.getByRole('dialog', { name: 'Revenue and margin' })
 
   await opener.click()
-  expect((await plotOf(larger).boundingBox())!.height).toBe(380)
-  await choose(larger, '10 years')
+  expect((await plotOf(larger).boundingBox())!.height).toBeCloseTo(414)
+  await choose(larger, '10Y')
   await expect(larger).toBeVisible()
   expect(await overlaps(plotOf(larger))).toEqual([])
   await drag(page, plotOf(larger), 120)
   await expect(larger.locator('[data-exact-values]')).toHaveCount(0)
   await rangeOf(larger).click()
   await page.keyboard.press('Escape')
-  await expect(larger.getByRole('dialog', { name: 'Chart range' })).toBeHidden()
+  await expect(page.getByRole('dialog', { name: 'Chart range' })).toBeHidden()
   await expect(larger).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(larger).toBeHidden()
@@ -330,10 +340,7 @@ test('the larger view shares the settings, and a drag changes the level on the p
   expect(saved.levels).toBe(0)
 
   await drag(page, plotOf(panel), 120)
-  await expect(panel.getByRole('slider', { name: 'Revenue and margin detail' })).toHaveAttribute(
-    'aria-valuetext',
-    'All data',
-  )
+  expect(saved.levels).toBe(0)
   await expect(panel.locator('[data-exact-values]')).toHaveCount(0)
 })
 

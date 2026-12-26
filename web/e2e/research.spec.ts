@@ -134,10 +134,12 @@ test('judge a panel, see its marker appear and open its reason on the research p
   const { elsewhere, unmocked } = await openNike(page, baseURL!)
   const panel = page.locator('#panel-1')
   const marker = panel.getByRole('button', { name: 'Fine judgment of Revenue', exact: true })
-  await expect(page.getByRole('heading', { level: 1, name: 'NIKE, Inc.' })).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1, name: 'NKE' })).toBeFocused()
   await expect(marker).toHaveCount(0)
 
-  await tabTo(page, panel.getByRole('button', { name: 'Judge this' }))
+  await tabTo(page, panel.getByRole('button', { name: 'Revenue actions' }))
+  await page.keyboard.press('Enter')
+  await tabTo(page, page.getByRole('dialog').getByRole('button', { name: 'Judge this' }))
   await page.keyboard.press('Enter')
   await expect(page.getByRole('spinbutton')).toHaveValue('2')
   await tabTo(page, page.getByRole('button', { name: 'Start' }))
@@ -146,10 +148,12 @@ test('judge a panel, see its marker appear and open its reason on the research p
   await expect(marker).toBeVisible({ timeout: 15_000 })
   await expect(page.getByText('New research: Revenue.')).toHaveAttribute('role', 'status')
 
-  const navigation = page.getByRole('navigation', { name: 'Main' })
+  const navigation = page.getByRole('navigation', { name: 'Company' })
   await navigation.getByRole('link', { name: 'Research' }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { level: 1, name: 'NIKE, Inc. research' })).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1, name: 'NKE' })).toBeFocused()
+  await tabTo(page, page.getByRole('link', { name: 'Judgments' }), 40)
+  await page.keyboard.press('Enter')
 
   const reason = page.locator('#judgment-panel-1')
   await tabTo(page, reason.locator('summary'), 40)
@@ -167,8 +171,9 @@ for (const width of [390, 1440]) {
   }) => {
     await page.setViewportSize({ width, height: 844 })
     const { unmocked } = await openNike(page, baseURL!)
-    const listed = page.getByRole('list', { name: 'Financial judgments' }).getByRole('link', { name: /Balance sheet/ })
-    await expect(listed).toContainText('Watch')
+    const row = page.getByRole('list', { name: 'Financial judgments' }).getByRole('listitem').filter({ hasText: 'Balance sheet' })
+    const listed = row.getByRole('link', { name: 'Balance sheet' })
+    await expect(row).toContainText('Watch')
     await expect(page.getByRole('textbox', { name: /Ask a new question/ })).toBeVisible()
     expect(await sidewaysScroll(page)).toBe(0)
 

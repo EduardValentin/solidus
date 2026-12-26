@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { marks, markLabels, periodTicks } from '../chart/testing.ts'
@@ -44,6 +44,7 @@ describe('AssumptionActual', () => {
       <AssumptionActual data={{ ...data, series: [actual, missing] }} level="trend" stacked={false} />,
     )
 
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
     expect(screen.getByText('NKE has no projection')).toBeInTheDocument()
     expect(marks(container, 'point')).toHaveLength(4)
     expect(marks(container, 'diamond')).toHaveLength(0)
@@ -55,6 +56,7 @@ describe('AssumptionActual', () => {
     )
 
     expect(marks(container, 'point')).toHaveLength(3)
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
     expect(screen.getByText('Actual: not reported in FY2024')).toBeInTheDocument()
     expect(screen.queryByText(/^Assumed: /)).toBeNull()
   })

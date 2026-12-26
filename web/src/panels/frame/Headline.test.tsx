@@ -27,6 +27,13 @@ describe('Headline', () => {
     expect(words('Returns')).toBe('Return on invested capital: no FY2025 figure. Last known: 14.1% in FY2020.')
   })
 
+  it('takes a change’s direction from its numbers, not from its sentence', () => {
+    const fell = { ...stale, label: 'Up-front costs', value: 14.1, previous: 16, previous_period: 'FY2024' }
+    const { container } = render(<Headline title="Up-front costs" headline={fell} />)
+
+    expect(container.querySelector('[data-direction]')).toHaveAttribute('data-direction', 'loss')
+  })
+
   it('stops at the period when no value was ever known', () => {
     expect(words('Return on invested capital', { ...stale, last_known: null })).toBe('No FY2025 figure.')
   })

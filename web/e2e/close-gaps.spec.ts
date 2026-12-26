@@ -23,7 +23,10 @@ const gaps = (closed: boolean) => ({
     ...(closed
       ? []
       : [{ sentence: '1 line item has no source', entries: [{ label: 'Operating income', fiscal_years: [2026] }] }]),
-    { sentence: '1 revenue breakdown is missing', entries: [{ label: 'No revenue breakdown by sales channel', fiscal_years: [] }] },
+    {
+      sentence: '1 revenue breakdown is missing',
+      entries: [{ label: 'No revenue breakdown by sales channel', fiscal_years: [] }],
+    },
   ],
 })
 
@@ -167,14 +170,14 @@ test('start closing gaps, see a step work and end, see the count of gaps fall', 
   await page.setViewportSize({ width: 390, height: 844 })
 
   await page.goto('/companies/NKE')
-  await expect(page.getByRole('heading', { level: 1, name: 'NIKE, Inc.' })).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1, name: 'NKE' })).toBeFocused()
   await tabTo(page, page.getByRole('button', { name: '2 data gaps' }))
   await page.keyboard.press('Enter')
   const gapList = page.getByRole('dialog', { name: /data gap/ })
-  await expect(gapList.getByRole('heading', { name: '1 line item has no source' })).toBeVisible()
+  await expect(gapList.getByText('1 line item has no source')).toBeVisible()
   await expect(gapList.getByText('Operating income (FY2026)')).toBeVisible()
 
-  await tabTo(page, page.getByRole('button', { name: 'Close gaps' }))
+  await tabTo(page, page.getByRole('dialog').locator('footer').getByRole('button', { name: 'Close gaps' }))
   await page.keyboard.press('Enter')
   const dialog = page.getByRole('dialog', { name: 'Close gaps' })
   await expect(dialog.getByRole('spinbutton', { name: 'Budget, in estimated dollars' })).toHaveValue('3')
@@ -187,8 +190,11 @@ test('start closing gaps, see a step work and end, see the count of gaps fall', 
   await expect(view.getByRole('heading', { level: 2 })).toBeFocused()
   await expect(view.getByRole('log', { name: 'Events of Collect NKE' })).toContainText('Reading the income statement.')
   await expect(view.getByText('Running')).toBeVisible()
-  const marked = page.getByRole('link', { name: 'Runs, 1 waiting or working' })
+  const marked = page.getByRole('button', { name: 'Menu, Run in progress' })
   await expect(marked).toBeVisible()
+  await marked.click()
+  await expect(page.getByRole('link', { name: 'Runs, 1 waiting or working' })).toBeVisible()
+  await page.keyboard.press('Escape')
   expect(await overflow(page), 'sideways scroll while the run works').toBeLessThanOrEqual(0)
 
   finish()
@@ -197,21 +203,27 @@ test('start closing gaps, see a step work and end, see the count of gaps fall', 
   await expect(view.getByRole('button', { name: 'Stop run' })).toBeHidden()
   await expect(marked).toBeHidden()
   await page.getByRole('button', { name: '1 data gap' }).click()
-  await expect(gapList.getByRole('heading', { name: '1 revenue breakdown is missing' })).toBeVisible()
+  await expect(gapList.getByText('1 revenue breakdown is missing')).toBeVisible()
   await expect(gapList.getByText('Operating income (FY2026)')).toHaveCount(0)
   await expect(gapList).toContainText('Closing was last tried on 25 Dec 2026: Closed operating income.')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: '1 data gap' })).toBeFocused()
   // The browser connects again by itself to the same address. Interception hides its Last-Event-ID header.
   expect(streams.slice(0, 2), 'the broken stream is taken up').toEqual(['?after=0', '?after=0'])
-  await expect(view.locator('[role="log"] li')).toHaveText(['Reading the income statement.', 'Called propose_mapping'])
+  await view.locator('summary', { hasText: 'Collect NKE' }).click()
+  const events = view.getByRole('log', { name: 'Events of Collect NKE' }).getByRole('listitem')
+  await expect(events).toHaveCount(2)
+  await expect(events).toContainText(['Reading the income statement.', 'Propose mapping'])
 
-  await tabTo(page, page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Runs' }), 'Shift+Tab')
+  await tabTo(page, page.getByRole('button', { name: 'Menu' }), 'Shift+Tab')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { level: 1, name: 'Agent runs' })).toBeFocused()
-  const entry = page.locator('summary', { hasText: 'NKE · Close gaps' })
-  await tabTo(page, entry)
+  await tabTo(page, page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Runs' }))
   await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: 'Runs' })).toBeFocused()
+  await tabTo(page, page.getByRole('table', { name: 'Newest first' }).getByRole('link', { name: 'NKE' }))
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/runs\?run=7$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'NKE · Close gaps' })).toBeFocused()
   await expect(page.getByText('Closed operating income. Still open: channels.')).toBeVisible()
   expect(await overflow(page), 'sideways scroll on the Runs page').toBeLessThanOrEqual(0)
 

@@ -50,24 +50,25 @@ test('search, load a company, see it in the list', async ({ page, baseURL }) => 
 
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1, name: 'Companies' })).toBeFocused()
-  await expect(page.getByText('No company yet. Add one below.')).toBeVisible()
+  await expect(page.getByText('No company yet')).toBeVisible()
 
-  await tabTo(page, page.getByText('Add a company', { exact: true }))
+  await tabTo(page, page.getByRole('button', { name: 'Add company' }))
   await page.keyboard.press('Enter')
   await tabTo(page, page.getByRole('searchbox', { name: 'Search SEC companies' }))
   await page.keyboard.type('nik')
-  await tabTo(page, page.getByRole('button', { name: 'Load NIKE, Inc.' }))
+  await tabTo(page, page.getByRole('button', { name: 'Add NIKE, Inc.' }))
   await page.keyboard.press('Enter')
 
-  await expect(page.getByText('Collecting statements')).toBeVisible()
+  await expect(page.getByRole('dialog').getByText('Collecting statements')).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(page.getByRole('rowheader', { name: /NKE/ })).toBeVisible()
   await expect(page.getByRole('cell', { name: /\$46\.4B/ })).toBeVisible()
 
-  const interLoaded = await page.evaluate(async () => {
+  const geistLoaded = await page.evaluate(async () => {
     await document.fonts.ready
-    return [...document.fonts].some((face) => face.family.replaceAll('"', '') === 'Inter' && face.status === 'loaded')
+    return [...document.fonts].some((face) => face.family.replaceAll('"', '') === 'Geist Variable' && face.status === 'loaded')
   })
-  expect(interLoaded, 'document.fonts holds a loaded Inter').toBe(true)
+  expect(geistLoaded, 'document.fonts holds a loaded Geist Variable').toBe(true)
   expect(elsewhere, 'requests to another origin').toEqual([])
   expect(unmocked, 'api calls without a mock').toEqual([])
 })
@@ -82,3 +83,36 @@ test('the companies list does not scroll sideways at 390 px', async ({ page, bas
 
   expect(await sidewaysScroll(page)).toBe(0)
 })
+
+const PROJECTED: Schemas['ProjectionListAnswer'] = {
+  rule: '',
+  total: 1,
+  more: 0,
+  projections: [
+    {
+      company: 'NKE',
+      name: 'NIKE, Inc.',
+      state: 'proposed',
+      settled_at: null,
+      base_fiscal_year: 2025,
+      cases: [{ case: 'base', yearly_return_pct: 8.4, share_price: 112, counts: { ahead: 2, on_track: 3, behind: 1, no_data: 0 } }],
+    },
+  ],
+}
+
+for (const width of [393, 800, 1440])
+  test(`an up-to-date row shows its base case and tracking at ${width} px`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 852 })
+    await answerFromTheMocks(page, new URL(baseURL!).origin, {
+      'GET /api/companies': () => [NIKE],
+      'GET /api/projections': () => PROJECTED,
+    })
+
+    await page.goto('/')
+
+    const row = page.getByRole('row', { name: /NKE/ })
+    await expect(row.getByRole('link', { name: /\+8\.4% a year/ })).toBeVisible()
+    await row.getByRole('button', { name: 'Tracking for NKE' }).click()
+    await expect(page.getByRole('dialog', { name: 'NKE notes' })).toContainText('2 ahead, 3 on track, 1 behind')
+    expect(await sidewaysScroll(page)).toBe(0)
+  })

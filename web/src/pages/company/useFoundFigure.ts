@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router'
 
 import type { Panel, PanelLine, PeriodType, Tab } from '../../api/panels.ts'
-import { keepInView } from './keepInView.ts'
+import { keepInView } from '../../features/company/keepInView.ts'
 
 type Found = { line: PanelLine; inTable: boolean }
 
@@ -48,6 +48,7 @@ export function useFoundFigure(
 function reveal({ line, inTable }: Found) {
   let shown: HTMLElement | undefined
   let marked: HTMLElement | undefined
+  let highlight: number | undefined
 
   const stop = keepInView(
     () => {
@@ -61,6 +62,9 @@ function reveal({ line, inTable }: Found) {
         if (isRow) {
           marked = element
           element.dataset.found = ''
+          highlight = window.setTimeout(() => {
+            delete element.dataset.found
+          }, 2500)
           element.tabIndex = -1
         }
         element.focus({ preventScroll: true })
@@ -72,6 +76,7 @@ function reveal({ line, inTable }: Found) {
 
   return () => {
     stop()
+    clearTimeout(highlight)
     delete marked?.dataset.found
     marked?.removeAttribute('tabindex')
   }

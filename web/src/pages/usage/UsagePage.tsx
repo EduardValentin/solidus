@@ -1,51 +1,44 @@
-import { PageHeading } from '../../app/PageHeading.tsx'
+import { ArrowLeft } from 'lucide-react'
+
 import { useUsage } from '../../api/usage.ts'
-import { Button } from '../../ui/Button.tsx'
-import { Notice } from '../../ui/Notice.tsx'
-import { Spinner } from '../../ui/Spinner.tsx'
+import { ButtonLink } from '../../ui/Button.tsx'
+import { sentence } from '../../ui/format.ts'
+import { Page } from '../../ui/Page.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
+import { Skeleton, State } from '../../ui/State.tsx'
+import { Text } from '../../ui/Text.tsx'
 import { CompanyFilter, useChosenCompany } from './CompanyFilter.tsx'
 import { RunsTable } from './RunsTable.tsx'
 import { TotalsTables } from './TotalsTables.tsx'
 
 export function UsagePage() {
   const [company] = useChosenCompany()
+  const { data, error, refetch } = useUsage(company)
 
   return (
-    <div className="mx-auto max-w-reading">
-      <PageHeading title="Usage" />
-      <Usage company={company} />
-    </div>
-  )
-}
-
-function Usage({ company }: { company: string | null }) {
-  const { data, error, refetch } = useUsage(company, 0)
-
-  return (
-    <>
-      {data && <p className="my-14 text-size-note text-muted">{data.estimate_note}</p>}
-      <div className="mb-20">
-        <CompanyFilter />
-      </div>
-      {data ? (
-        data.totals.all.runs === 0 ? (
-          <Notice>{company ? `No run yet for ${company}.` : 'No run yet.'}</Notice>
-        ) : (
-          <>
-            <TotalsTables report={data} />
-            <RunsTable key={company} company={company} note={data.estimate_note} />
-          </>
-        )
-      ) : error ? (
-        <Notice role="alert" tone="concern">
-          <p className="mb-8">The usage could not be read: {error.message}</p>
-          <Button onClick={() => refetch()}>Try again</Button>
-        </Notice>
+    <Page
+      title="Usage"
+      actions={<CompanyFilter />}
+      back={
+        <ButtonLink to="/runs" variant="plain" icon={ArrowLeft}>
+          Runs
+        </ButtonLink>
+      }
+    >
+      {error && <ReadFailure what="The usage" error={error} onRetry={refetch} retained={data !== undefined} />}
+      {!data ? (
+        !error && <Skeleton label="Loading usage" lines={6} />
+      ) : data.totals.all.runs === 0 ? (
+        <State kind="empty">{company ? `No run yet for ${company}.` : 'No run yet.'}</State>
       ) : (
-        <Notice>
-          <Spinner label="Loading usage" />
-        </Notice>
+        <>
+          <Text kind="quiet" as="p">
+            {sentence(data.estimate_note)}
+          </Text>
+          <TotalsTables report={data} />
+          <RunsTable key={company} company={company} />
+        </>
       )}
-    </>
+    </Page>
   )
 }

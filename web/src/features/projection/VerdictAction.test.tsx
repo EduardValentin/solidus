@@ -81,7 +81,7 @@ describe('VerdictAction', () => {
 
     await vi.waitFor(() => expect(invalidated).toHaveBeenCalledWith({ queryKey: ['verdict', 'NKE'] }))
     expect(invalidated).toHaveBeenCalledWith({ queryKey: ['research', 'NKE'] })
-    expect(await screen.findByRole('button', { name: 'Get the verdict' })).toHaveAttribute('aria-disabled', 'false')
+    expect(await screen.findByRole('button', { name: 'Get the verdict' })).not.toHaveAttribute('aria-disabled')
     expect(screen.getByRole('heading', { level: 2, name: 'NKE · Verdict' })).toBeVisible()
   })
 })

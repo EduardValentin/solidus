@@ -121,7 +121,7 @@ async function answerFromTheMocks(page: Page) {
   return { unmocked }
 }
 
-const titles = (page: Page) => page.getByRole('main').getByRole('heading', { level: 3 })
+const titles = (page: Page) => page.locator('main [id^="panel-"] :is(h2, h3)').filter({ visible: true })
 
 /** Picks an option of a native select by typing its first letters, as a keyboard user does. */
 async function pickByKeyboard(page: Page, label: string, option: string) {
@@ -164,7 +164,7 @@ for (const width of [1440, 390]) {
     await page.keyboard.press('ArrowUp')
     await save.press('Enter')
 
-    await expect(page.getByRole('link', { name: 'Arrange' })).toBeFocused()
+    await expect(page.getByRole('button', { name: 'Company actions' })).toBeFocused()
     await expect(titles(page)).toHaveText(['Returns', 'Revenue', 'Margin'])
     await page.goto('/companies/NKE')
     await expect(titles(page)).toHaveText(['Returns', 'Revenue', 'Margin', 'Stores'])

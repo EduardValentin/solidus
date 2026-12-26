@@ -1,44 +1,85 @@
-import { Link, useLocation } from 'react-router'
+import { TableOfContents } from 'lucide-react'
+import { useState } from 'react'
+import { useLocation } from 'react-router'
 
 import type { SectionItem } from '../../api/research.ts'
 import { sectionAnchor } from '../../features/research/anchors.ts'
-import { boxStyle } from '../../ui/boxStyle.ts'
-import { linkStyle } from '../../ui/linkStyle.ts'
-import { useMediaQuery } from '../../ui/useMediaQuery.ts'
+import { sectionKey } from '../../features/research/sections.ts'
+import { StateMark } from '../../features/research/StateMark.tsx'
+import { Button } from '../../ui/Button.tsx'
+import { NavList } from '../../ui/NavList.tsx'
+import { Dialog } from '../../ui/Dialog.tsx'
+import { Status } from '../../ui/Status.tsx'
 
-const BESIDE_THE_TEXT = '(min-width: 1091px)'
+type Props = { sections: SectionItem[]; current: SectionItem | undefined }
 
-const keyOf = ({ item }: SectionItem) => item.replace(/^section:/, '')
-
-/** The reports and calls by name: beside the text on a wide screen, a closed jump list above it otherwise. */
-export function Contents({ reports, calls }: { reports: SectionItem[]; calls: SectionItem[] }) {
-  const beside = useMediaQuery(BESIDE_THE_TEXT)
+export function Contents({ sections, current, onChoose }: Props & { onChoose?: () => void }) {
   const { search } = useLocation()
-
-  const link = (section: SectionItem, words: string) => (
-    <Link key={section.item} to={{ search, hash: `#${sectionAnchor(keyOf(section))}` }} className={`${linkStyle} no-underline`}>
-      {words}
-    </Link>
+  return (
+    <NavList
+      label="Report contents"
+      current={current?.item}
+      onChoose={onChoose}
+      items={sections.map((section) => ({
+        key: section.item,
+        label: <EntryLabel section={section} />,
+        to: { search, hash: `#${sectionAnchor(sectionKey(section))}` },
+      }))}
+    />
   )
+}
+
+/** A report's title, and beneath it what keeps it from being read as current. */
+function EntryLabel({ section: { title, state, needs_renewal } }: { section: SectionItem }) {
+  if (state === 'passed' && !needs_renewal) return title
 
   return (
-    <details
-      id="contents"
-      open={beside}
-      className={`${boxStyle} scroll-mt-16 py-0 [@media(min-width:1091px)_and_(min-height:1091px)]:sticky [@media(min-width:1091px)_and_(min-height:1091px)]:top-14`}
-    >
-      <summary className="flex min-h-target cursor-pointer items-center font-heading">Contents</summary>
-      <nav aria-label="Report contents" className="grid gap-4 pb-14 text-size-control">
-        {reports.map((report) => link(report, report.title))}
-        {calls.length > 0 && (
-          <>
-            <h3 className="mt-16 mb-4">Earnings calls</h3>
-            <div className="grid grid-cols-2 gap-4">
-              {calls.map((call) => link(call, keyOf(call).replace(/^calls\//, '').replace('Q', ' Q')))}
-            </div>
-          </>
-        )}
-      </nav>
-    </details>
+    <span className="grid min-w-0 justify-items-start">
+      <span>{title}</span>
+      {state !== 'passed' && (
+        <>
+          {' '}
+          <StateMark state={state} />
+        </>
+      )}
+      {needs_renewal && (
+        <>
+          {' '}
+          <Status status="needs_renewal" />
+        </>
+      )}
+    </span>
+  )
+}
+
+/** The contents behind a button, where there is no room for them beside the text. */
+export function ContentsButton(props: Props) {
+  const [open, setOpen] = useState(false)
+  const [chose, setChose] = useState(false)
+
+  return (
+    <>
+      <Button
+        variant="plain"
+        icon={TableOfContents}
+        aria-haspopup="dialog"
+        onClick={() => {
+          setChose(false)
+          setOpen(true)
+        }}
+      >
+        Contents
+      </Button>
+      {/* A choice moves the focus to its report, so the sheet does not take it back. */}
+      <Dialog open={open} title="Contents" onClose={() => setOpen(false)} finalFocus={() => !chose}>
+        <Contents
+          {...props}
+          onChoose={() => {
+            setChose(true)
+            setOpen(false)
+          }}
+        />
+      </Dialog>
+    </>
   )
 }

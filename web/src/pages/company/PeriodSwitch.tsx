@@ -1,22 +1,17 @@
-import { useId } from 'react'
-
 import type { PeriodType } from '../../api/panels.ts'
-import { Radio } from '../../ui/Radio.tsx'
+import { SegmentedControl } from '../../ui/SegmentedControl.tsx'
 
-const CHOICES: [PeriodType, string][] = [
-  ['FY', 'Annual'],
-  ['Q', 'Quarterly'],
-]
+const choices = [
+  { value: 'FY', label: 'Annual' },
+  { value: 'Q', label: 'Quarterly' },
+] as const
 
-export function PeriodSwitch({ periodType, onChange }: { periodType: PeriodType; onChange: (next: PeriodType) => void }) {
-  const name = useId()
-
-  return (
-    <fieldset className="m-0 flex flex-wrap items-center gap-16 border-0 p-0">
-      <legend className="sr-only">Period</legend>
-      {CHOICES.map(([value, label]) => (
-        <Radio key={value} name={name} label={label} checked={periodType === value} onChange={() => onChange(value)} />
-      ))}
-    </fieldset>
-  )
+export function PeriodSwitch({
+  periodType,
+  onChange,
+}: {
+  periodType: PeriodType
+  onChange: (next: PeriodType) => void
+}) {
+  return <SegmentedControl label="Period" value={periodType} options={choices} onChange={onChange} />
 }

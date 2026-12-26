@@ -1,5 +1,6 @@
 import type { ResearchItem } from '../../api/research.ts'
 import { calendarDay } from '../../ui/format.ts'
+import { sentence } from '../../ui/format.ts'
 
 type Source = ResearchItem['sources'][number]
 
@@ -12,8 +13,6 @@ const DATED: [RegExp, string][] = [
 ]
 
 const words = (name: string) => name.replace(/[_-]/g, ' ')
-
-const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 function figureName(ref: string, labels: ReadonlyMap<string, string>) {
   const [, name = ref, period = ''] = ref.split(':')

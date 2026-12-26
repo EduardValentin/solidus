@@ -1,103 +1,45 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, type RefObject } from 'react'
 
-import { isActive, useRun, useRunEvents, type Run } from '../../api/runs.ts'
-import { Notice } from '../../ui/Notice.tsx'
-import { Spinner } from '../../ui/Spinner.tsx'
-import { RunDates } from './RunDates.tsx'
+import { SectionHeading } from '../../ui/Panel.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
+import { Skeleton } from '../../ui/State.tsx'
 import { RunActions } from './RunActions.tsx'
-import { RunBadge } from './RunBadge.tsx'
-import { RunOutcome } from './RunOutcome.tsx'
+import { RunBody } from './RunBody.tsx'
 import { runTitle } from './runTitle.ts'
-import { StepList } from './StepList.tsx'
-import { stepName } from './stepName.ts'
-import { UsageSummary } from './UsageSummary.tsx'
-import { useRunEnded } from './useRunEnded.ts'
+import { useRunView } from './useRunView.ts'
 
-/** One run of any kind: its heading and state, and everything about it. */
-export function RunProgress({ runId }: { runId: number }) {
-  const { data: run } = useRun(runId)
-  const titleId = useId()
-
-  return (
-    <section
-      aria-labelledby={titleId}
-      className="mb-16 min-w-0 rounded-panel border border-border bg-panel px-20 py-12 wrap-anywhere max-tablet:px-14"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-10">
-        <h2 id={titleId} tabIndex={-1} className="m-0 focus:outline-none">
-          {run ? runTitle(run) : `Run ${runId}`}
-        </h2>
-        {run && <RunBadge run={run} />}
-      </div>
-      <RunDetails key={runId} runId={runId} />
-    </section>
-  )
+type Props = {
+  runId: number
+  /** Names the run whose heading is to take the focus; the run that takes it clears the request. */
+  focusRequestRef?: RefObject<number | undefined>
 }
 
-/** A run without its heading, for a place that already names it. Mounting it reads the run's events. */
-export function RunDetails({ runId }: { runId: number }) {
-  const { data: run, error } = useRun(runId)
-  const { events } = useRunEvents(runId)
-  useRunEnded(runId, run?.company ?? '')
-  const outcome = useRef<HTMLDivElement>(null)
-  const stopGone = useRef(false)
-  const onStopGone = useCallback(() => {
-    stopGone.current = true
-  }, [])
+/** One run shown within another page, under a heading of its own. */
+export function RunProgress({ runId, focusRequestRef }: Props) {
+  const { run, error, refetch, events, outcomeRef, onStopGone } = useRunView(runId)
+  const titleId = useId()
+  const heading = useRef<HTMLHeadingElement>(null)
 
-  // The Stop button left with the focus on it: the run's ending takes it over.
   useEffect(() => {
-    if (!stopGone.current || !outcome.current) return
-    stopGone.current = false
-    outcome.current.focus()
+    if (focusRequestRef?.current !== runId) return
+    focusRequestRef.current = undefined
+    heading.current?.focus()
   })
 
-  if (!run) {
-    return error ? (
-      <Notice role="alert" tone="concern">
-        {error.message}
-      </Notice>
-    ) : (
-      <Notice>
-        <Spinner label="Loading the run" />
-      </Notice>
-    )
-  }
-
   return (
-    <div className="min-w-0 wrap-anywhere">
-      <RunDates run={run} />
-      <RunOutcome ref={outcome} run={run} actions={<RunActions run={run} onStopGone={onStopGone} />} />
-      <UsageSummary run={run} />
-      <StepList steps={run.steps} events={events} />
-      <Announcement run={run} />
-    </div>
-  )
-}
-
-function stepState({ status, outcome }: Run['steps'][number]) {
-  const stopped = status === 'failed' && (outcome === 'budget_reached' || outcome === 'cancelled')
-  return stopped ? outcome.replaceAll('_', ' ') : status
-}
-
-/** The step states and the end of the run that are new since the last read. */
-function news(before: Run, now: Run) {
-  const held = new Map(before.steps.map((step) => [step.key, stepState(step)]))
-  const said = now.steps
-    .filter((step) => step.status !== 'waiting' && held.get(step.key) !== stepState(step))
-    .map((step) => `${stepName(step)}: ${stepState(step)}`)
-  if (isActive(before) && !isActive(now)) said.push(`Run ${now.status_label}`)
-  return said.join('. ')
-}
-
-/** Says what changes while the run is shown, and nothing of what it was when first shown. */
-function Announcement({ run }: { run: Run }) {
-  const [heard, setHeard] = useState({ run, words: '' })
-  if (heard.run !== run) setHeard({ run, words: news(heard.run, run) || heard.words })
-
-  return (
-    <p role="status" className="sr-only">
-      {heard.words}
-    </p>
+    <section aria-labelledby={titleId} className="mb-6 grid min-w-0 gap-3 wrap-anywhere">
+      <SectionHeading
+        id={titleId}
+        headingRef={heading}
+        title={run ? runTitle(run) : `Run ${runId}`}
+        actions={run && <RunActions run={run} onStopGone={onStopGone} />}
+      />
+      {error && <ReadFailure error={error} onRetry={refetch} retained={run !== undefined} />}
+      {run ? (
+        <RunBody run={run} events={events} outcomeRef={outcomeRef} headings="h3" />
+      ) : (
+        !error && <Skeleton label="Loading the run" />
+      )}
+    </section>
   )
 }

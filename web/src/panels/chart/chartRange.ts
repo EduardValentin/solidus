@@ -1,5 +1,5 @@
 import type { PanelData } from '../../api/panels.ts'
-import { shownPeriodType } from '../../features/explanations/shownPeriodType.ts'
+import { shownPeriodType } from '../../explanations/shownPeriodType.ts'
 
 /** The latest years, every period, or two period labels with all between them. */
 export type ChartRange = { last: number } | 'all' | { from: string; to: string }

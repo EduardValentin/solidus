@@ -67,7 +67,7 @@ describe('RunProgress', () => {
     stored = run({ status: 'cancelled', status_label: 'cancelled' })
     streams[0].end()
 
-    const ending = await screen.findByText('Cancelled: the run was stopped.')
+    const ending = await screen.findByRole('heading', { name: 'Outcome' })
     await vi.waitFor(() => expect(ending.closest('[tabindex="-1"]')).toHaveFocus())
   })
 
@@ -95,7 +95,7 @@ describe('RunProgress', () => {
     await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Run completed'))
   })
 
-  it('says when it ran, why it stopped and offers to continue above the steps', async () => {
+  it('says why it stopped, when it ran and what it used before the steps', async () => {
     stored = run({
       status: 'budget_reached',
       status_label: 'budget reached',
@@ -104,14 +104,29 @@ describe('RunProgress', () => {
     })
     show()
 
-    const shown = await view()
-    const text = shown.textContent!
+    const text = (await view()).textContent!
     const at = (words: string) => text.indexOf(words)
-    expect(at('Started 25 Dec 2026')).toBeGreaterThanOrEqual(0)
-    expect(at('Ended 25 Dec 2026')).toBeGreaterThan(at('Started'))
-    expect(at('Budget reached: the run stopped')).toBeLessThan(at('Continue run'))
-    expect(at('Continue run')).toBeLessThan(at('Collect NKE'))
-    expect(at('Continue run')).toBeLessThan(at('estimated'))
+    expect(at('Continue run')).toBeGreaterThanOrEqual(0)
+    expect(at('Budget reached')).toBeGreaterThan(at('Continue run'))
+    expect(at('Started25 Dec 2026')).toBeGreaterThan(at('Budget reached'))
+    expect(at('Ended25 Dec 2026')).toBeGreaterThan(at('Started'))
+    expect(at('Collect NKE')).toBeGreaterThan(at('Ended'))
+  })
+
+  it('shows its findings and the tokens of each model', async () => {
+    const usage = [
+      { model: 'alpha-model', input_tokens: 12000, output_tokens: 300, cache_read_tokens: 5000, cache_write_tokens: 2 },
+    ]
+    stored = run({ usage, steps: [runStep({ status: 'done', findings: ['Capex has two.'] })] })
+    show()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'All findings' }))
+    expect(screen.getByRole('dialog', { name: 'Findings' })).toHaveTextContent('Capex has two.')
+    await userEvent.keyboard('{Escape}')
+
+    await userEvent.click(screen.getByRole('button', { name: 'By model' }))
+    const tokens = screen.getByRole('dialog', { name: 'Token usage' })
+    expect(tokens).toHaveTextContent(/alpha-model.*Input12,000.*Output300.*Cache read5,000.*Cache write2/)
   })
 
   it('works by keyboard alone', async () => {
@@ -120,25 +135,12 @@ describe('RunProgress', () => {
 
     await userEvent.tab()
     expect(screen.getByRole('button', { name: 'Stop run' })).toHaveFocus()
-    // A native summary, which a browser toggles on Enter and jsdom does not.
     await userEvent.tab()
-    const summary = screen.getByText('Events', { exact: false, selector: 'summary' })
-    expect(summary).toHaveFocus()
+    expect(screen.getByText('Collect NKE').closest('summary')).toHaveFocus()
     await userEvent.tab({ shift: true })
     await userEvent.keyboard('{Enter}')
 
     expect(await screen.findByRole('button', { name: 'Stopping' })).toHaveFocus()
     expect(fetched).toHaveBeenCalledWith('/api/runs/7/cancel', expect.objectContaining({ method: 'POST' }))
-  })
-
-  // jsdom measures no widths, so this holds only what lets long words and rows wrap; the browser path measures.
-  it('fits 390 pixels without sideways scrolling', async () => {
-    stored = run({ steps: [runStep({ label: 'Collect', error: 'x'.repeat(200) })] })
-    show()
-
-    const shown = await view()
-    expect(shown).toHaveClass('min-w-0', 'wrap-anywhere')
-    expect(within(shown).getByRole('heading', { level: 2 }).parentElement).toHaveClass('flex-wrap')
-    expect(within(shown).getByText('Collect').parentElement).toHaveClass('flex-wrap')
   })
 })

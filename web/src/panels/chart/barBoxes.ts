@@ -1,5 +1,6 @@
 import type { Drawn } from './drawn.ts'
 import type { Box } from './placeLabels.ts'
+import { isColumn } from './shapes.tsx'
 
 const BAR_GAP = 2
 const LONE_SHARE = 0.59
@@ -10,7 +11,7 @@ const barsAcross = (bars: number, stacked: boolean) => (stacked ? 1 : Math.max(1
 
 /** The spacing a Recharts chart takes for these bars. */
 export function barSpacing(drawn: Drawn[], stacked = false) {
-  const across = barsAcross(drawn.filter((each) => each.shape === 'bar').length, stacked)
+  const across = barsAcross(drawn.filter(isColumn).length, stacked)
   return { barGap: BAR_GAP, barCategoryGap: `${50 * (1 - shareOfSlot(across))}%` }
 }
 

@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
-import { explanation } from '../../features/explanations/testing.ts'
+import { explanation } from '../../explanations/testing.ts'
 import { renderWithClient, serve } from '../../testing.tsx'
 import { absent, panelData, series, years } from '../testing.ts'
 import { Table } from './Table.tsx'
@@ -10,7 +10,11 @@ import { Table } from './Table.tsx'
 const eps = series([1, 2, 3, 4, 5, 6, 7], { key: 'eps', label: 'EPS', unit: 'USD per share' })
 const shares = series([11, 12, 13, 14, 15, 16, 17], { key: 'shares', label: 'Diluted shares', unit: 'shares' })
 const data = panelData({ type: 'table', title: 'Per share', periods: years(7), series: [eps, shares] })
-const headings = () => screen.getAllByRole('columnheader').slice(1).map((cell) => cell.textContent)
+const headings = () =>
+  screen
+    .getAllByRole('columnheader')
+    .slice(1)
+    .map((cell) => cell.textContent)
 
 describe('Table', () => {
   it('draws the five latest periods at trend', () => {
@@ -32,8 +36,9 @@ describe('Table', () => {
     const missing = series([], { key: 'shares', label: 'Diluted shares', unit: null, missing: 'NKE has no figure' })
     render(<Table data={{ ...data, series: [eps, missing] }} level="trend" stacked={false} />)
 
-    expect(screen.getByText('NKE has no figure')).toBeInTheDocument()
     expect(screen.getAllByRole('rowheader')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
+    expect(screen.getByText('NKE has no figure')).toBeInTheDocument()
   })
 
   it('leaves a value not reported out and says so', () => {
@@ -45,9 +50,7 @@ describe('Table', () => {
   describe.each(['trend', 'all_data'] as const)('at %s', (level) => {
     const figure = { source: 'metric', name: 'eps' }
     const draw = () =>
-      renderWithClient(
-        <Table data={{ ...data, series: [{ ...eps, figure }, shares] }} level={level} stacked={false} />,
-      )
+      renderWithClient(<Table data={{ ...data, series: [{ ...eps, figure }, shares] }} level={level} stacked={false} />)
 
     it('gives each row that is a figure an explain control', () => {
       draw()
@@ -73,7 +76,7 @@ describe('Table', () => {
       expect(screen.getAllByRole('button')).toHaveLength(1)
     })
 
-    it('opens the explanation right after its row', async () => {
+    it('opens the explanation from its row', async () => {
       serve(() => explanation())
       draw()
       const control = screen.getByRole('button', { name: 'Explain EPS' })
@@ -81,7 +84,7 @@ describe('Table', () => {
       await userEvent.click(control)
 
       const heading = await screen.findByRole('heading', { name: 'Return on equity' })
-      expect(control.closest('tr')!.nextElementSibling).toContainElement(heading)
+      expect(screen.getByRole('dialog')).toContainElement(heading)
     })
   })
 })

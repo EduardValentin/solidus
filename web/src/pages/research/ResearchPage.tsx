@@ -1,135 +1,123 @@
-import type { ReactNode } from 'react'
-import { Link, useLocation, useParams } from 'react-router'
+import { ArrowRight } from 'lucide-react'
+import { useLocation, useParams } from 'react-router'
 
-import { useCompanies, type CompanyEntry } from '../../api/companies.ts'
-import { isCall, type ResearchItem, type SectionItem } from '../../api/research.ts'
-import { PageHeading } from '../../app/PageHeading.tsx'
-import { JudgeAgainDialog } from '../../features/research/JudgeAgainDialog.tsx'
+import { useCompany } from '../../api/companies.ts'
+import { type ResearchItem, type SectionItem } from '../../api/research.ts'
+import type { Run } from '../../api/runs.ts'
+import { sectionAnchor } from '../../features/research/anchors.ts'
 import { JudgmentList } from '../../features/research/JudgmentList.tsx'
-import { ResearchAnnouncer } from '../../features/research/ResearchAnnouncer.tsx'
 import { ResearchAction } from '../../features/research/ResearchAction.tsx'
+import { ResearchAnnouncer } from '../../features/research/ResearchAnnouncer.tsx'
+import { ResearchControls } from '../../features/research/ResearchControls.tsx'
+import { openSection, readingOrder, sectionKey } from '../../features/research/sections.ts'
 import { SectionView } from '../../features/research/SectionView.tsx'
 import { useTitledResearch } from '../../features/research/useTitledResearch.ts'
-import { Button } from '../../ui/Button.tsx'
-import { linkStyle } from '../../ui/linkStyle.ts'
+import { ButtonLink } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
-import { Spinner } from '../../ui/Spinner.tsx'
-import { useRunViews } from '../company/useRunViews.tsx'
-import { Contents } from './Contents.tsx'
+import { Reading } from '../../ui/Page.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
+import { Skeleton, State } from '../../ui/State.tsx'
+import { NavTabs } from '../../ui/Tabs.tsx'
+import { useIsWide } from '../../ui/useIsPhone.ts'
+import { CompanyFrame } from '../../features/company/CompanyFrame.tsx'
+import { useRunViews } from '../../features/company/useRunViews.tsx'
+import { Contents, ContentsButton } from './Contents.tsx'
 import { useAddressedPart } from './useAddressedPart.ts'
 
 export function ResearchPage() {
   const ticker = useParams().ticker!.toUpperCase()
-  const { data, error, refetch } = useCompanies()
-  const company = data?.find((each) => each.ticker === ticker)
-
-  if (company?.loaded_at) return <Reading key={ticker} company={company} />
-
-  return (
-    <Narrow title={`${company?.name ?? ticker} research`}>
-      {data ? (
-        <Notice>
-          {ticker} is not loaded. Add it on{' '}
-          <Link to="/" className={linkStyle}>
-            Companies
-          </Link>
-          , then read its research here.
-        </Notice>
-      ) : error ? (
-        <Failure what="The company" error={error} retry={refetch} />
-      ) : (
-        <Notice>
-          <Spinner label="Loading research" />
-        </Notice>
-      )}
-    </Narrow>
-  )
+  return <Research key={ticker} ticker={ticker} />
 }
 
-function Narrow({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="mx-auto max-w-order">
-      <PageHeading title={title} />
-      {children}
-    </div>
-  )
-}
-
-function Reading({ company }: { company: CompanyEntry }) {
-  const { ticker, name, depth } = company
+function Research({ ticker }: { ticker: string }) {
+  const { data: company, error: companyError } = useCompany(ticker)
   const { items, error, refetch } = useTitledResearch(ticker)
   const { views, follow } = useRunViews(ticker)
-  const { search } = useLocation()
-  const researched = depth !== 'loaded'
+  const { hash } = useLocation()
+  const judging = /^#judgment/.test(hash)
+  const loaded = !!company?.loaded_at
+  const researched = !!company && company.depth !== 'loaded'
   const written = items?.some((item) => item.state !== 'missing') ?? false
-  useAddressedPart(items !== undefined)
+  useAddressedPart(items !== undefined && loaded)
 
   return (
-    <div className="mx-auto max-w-order desktop:max-w-[calc(var(--size-reading)+var(--size-search))]">
-      <PageHeading
-        title={`${name ?? ticker} research`}
-        subtitle={ticker}
-        action={
-          items && (
-            <div className="flex flex-wrap items-start gap-9">
-              {written && (
-                <Link to={{ search, hash: '#judgments' }} className={linkStyle}>
-                  Judgments
-                </Link>
-              )}
-              <Link to={`/companies/${ticker}/questions`} className={linkStyle}>
-                Questions
-              </Link>
-              {written && <ResearchAction ticker={ticker} researched={researched} onStarted={follow} />}
-              {written && researched && <JudgeAgainDialog ticker={ticker} items={items} onStarted={follow} />}
-            </div>
+    <CompanyFrame
+      ticker={ticker}
+      current="Research"
+      onStarted={follow}
+      controls={
+        items &&
+        loaded &&
+        written && <ResearchControls {...{ ticker, items, researched, judging }} onStarted={follow} />
+      }
+    >
+      <div className="grid min-w-0 gap-4">
+        {views}
+        <ResearchAnnouncer items={items} />
+        {company && !loaded ? (
+          <Notice action={<ButtonLink to="/">Companies</ButtonLink>}>{ticker} is not loaded.</Notice>
+        ) : !items || !company ? (
+          error ? (
+            <ReadFailure what="The research" error={error} onRetry={refetch} />
+          ) : (
+            !companyError && <Skeleton label="Loading research" lines={6} />
           )
-        }
-      />
-      {views}
-      <ResearchAnnouncer items={items} />
-      {!items ? (
-        error ? (
-          <Failure what="The research" error={error} retry={refetch} />
+        ) : written ? (
+          <Written ticker={ticker} items={items} judging={judging} onStarted={follow} />
         ) : (
-          <Notice>
-            <Spinner label="Loading research" />
-          </Notice>
-        )
-      ) : written ? (
-        <Reports ticker={ticker} items={items} onStarted={follow} />
+          <State kind="empty" action={<ResearchAction ticker={ticker} researched={false} onStarted={follow} />}>
+            No research yet
+          </State>
+        )}
+      </div>
+    </CompanyFrame>
+  )
+}
+
+type Props = { ticker: string; items: ResearchItem[]; judging: boolean; onStarted: (run: Run) => void }
+
+function Written({ ticker, items, judging, onStarted }: Props) {
+  const { hash, search } = useLocation()
+  const beside = useIsWide()
+  const sections = readingOrder(items)
+  const section = openSection(sections, hash, sectionAnchor)
+
+  return (
+    <>
+      <NavTabs
+        label="Research views"
+        value={judging ? 'judgments' : 'reports'}
+        items={[
+          { label: 'Reports', value: 'reports', to: { search } },
+          { label: 'Judgments', value: 'judgments', to: { search, hash: '#judgments' } },
+        ]}
+        end={!judging && !beside && <ContentsButton sections={sections} current={section} />}
+      />
+      {judging ? (
+        <JudgmentList ticker={ticker} items={items} onStarted={onStarted} />
       ) : (
-        <ResearchAction ticker={ticker} researched={false} onStarted={follow} />
+        <Reading contents={beside && <Contents sections={sections} current={section} />}>
+          {section && <Report ticker={ticker} section={section} sections={sections} />}
+        </Reading>
+      )}
+    </>
+  )
+}
+
+function Report({ ticker, section, sections }: { ticker: string; section: SectionItem; sections: SectionItem[] }) {
+  const { search } = useLocation()
+  const next = sections.slice(sections.indexOf(section) + 1).find((each) => each.state !== 'missing')
+
+  return (
+    <div className="grid min-w-0 justify-items-start gap-6">
+      <div className="w-full min-w-0">
+        <SectionView key={section.item} ticker={ticker} section={section} />
+      </div>
+      {next && (
+        <ButtonLink to={{ search, hash: `#${sectionAnchor(sectionKey(next))}` }} trailing={ArrowRight}>
+          {next.title}
+        </ButtonLink>
       )}
     </div>
-  )
-}
-
-function Reports({ ticker, items, onStarted }: { ticker: string; items: ResearchItem[]; onStarted: ReturnType<typeof useRunViews>['follow'] }) {
-  const sections = items.filter((item): item is SectionItem => item.kind === 'section')
-  const reports = sections.filter((section) => !isCall(section))
-  const calls = sections.filter(isCall).toSorted((first, second) => second.item.localeCompare(first.item))
-
-  return (
-    <div className="items-start gap-20 desktop:grid desktop:grid-cols-[var(--size-tile)_minmax(0,1fr)]">
-      <Contents reports={reports} calls={calls} />
-      <div className="min-w-0">
-        {[...reports, ...calls].map((section) => (
-          <SectionView key={section.item} ticker={ticker} section={section} />
-        ))}
-        <JudgmentList ticker={ticker} items={items} onStarted={onStarted} />
-      </div>
-    </div>
-  )
-}
-
-function Failure({ what, error, retry }: { what: string; error: Error; retry: () => void }) {
-  return (
-    <Notice role="alert" tone="concern">
-      <p className="mb-8">
-        {what} could not be read: {error.message}
-      </p>
-      <Button onClick={() => retry()}>Try again</Button>
-    </Notice>
   )
 }

@@ -3,6 +3,7 @@ import { DefaultZIndexes, usePlotArea, useXAxisScale, useYAxisScale, ZIndexLayer
 import { barBoxes } from './barBoxes.ts'
 import type { Drawn } from './drawn.ts'
 import { alongLine, labelStep, overlap, placeLabels, type Box, type WantedLabel } from './placeLabels.ts'
+import { isColumn, SHAPES } from './shapes.tsx'
 
 const FROM_BAR = 10
 const FROM_POINT = 15
@@ -20,18 +21,18 @@ export function MarkLabels({ periods, drawn, stacked }: { periods: string[]; dra
 
   const slot = area.width / periods.length
   const x = (period: number) => across(periods[period], { position: 'middle' }) ?? 0
-  const bars = drawn.filter((each) => each.shape === 'bar')
+  const bars = drawn.filter(isColumn)
   const boxes = barBoxes(bars, stacked, { x, y: (value) => scales.left?.(value) ?? 0, slot })
   const allBars = boxes.flat().filter((box) => box !== null)
   const marked = drawn
-    .filter((each) => each.shape !== 'bar')
+    .filter((each) => !isColumn(each))
     .map(({ shape, side, values }) => ({
-      shape,
+      joined: SHAPES[shape].joined,
       at: values.map((value, period) => (value === null ? null : { x: x(period), y: scales[side]?.(value) ?? 0 })),
     }))
   const points = marked.flatMap(({ at }) => at.flatMap((point) => (point ? [pointBox(point.x, point.y)] : [])))
   const lines = marked
-    .filter(({ shape }) => shape === 'line')
+    .filter(({ joined }) => joined)
     .flatMap(({ at }) => at.slice(1).flatMap((to, index) => (to && at[index] ? alongLine(at[index], to) : [])))
   const drawnLines = [...points, ...lines]
 
@@ -44,7 +45,7 @@ export function MarkLabels({ periods, drawn, stacked }: { periods: string[]; dra
       if (value === null || (last - period) % step !== 0) return []
       const latest = period === last
       const label = { key: `${each.key}-${period}`, text: each.scale.label(value), latest }
-      if (each.shape !== 'bar') {
+      if (!isColumn(each)) {
         const y = scales[each.side]?.(value) ?? 0
         const centres = [y - FROM_POINT, y + FROM_POINT]
         const clearOf = latest ? drawnLines : [...drawnLines, ...allBars]
@@ -57,7 +58,7 @@ export function MarkLabels({ periods, drawn, stacked }: { periods: string[]; dra
           x: (own.left + own.right) / 2,
           centres: stacked ? insideSegment(own) : besideBar(own, value < 0, latest),
           clearOf: stacked ? drawnLines : [...drawnLines, ...allBars.filter((box) => box !== own)],
-          color: `var(--color-${stacked || latest ? 'focus' : 'label'})`,
+          color: `var(--color-${stacked || latest ? 'ink' : 'secondary'})`,
         },
       ]
     }),
@@ -79,7 +80,7 @@ export function MarkLabels({ periods, drawn, stacked }: { periods: string[]; dra
 
 function MarkLabel({ label, backed }: { label: Label & { box: Box }; backed: boolean }) {
   const { box, text, color, latest } = label
-  const halo = 'stroke-panel [paint-order:stroke] [stroke-width:var(--space-4)]'
+  const halo = 'stroke-surface'
   return (
     <g>
       {backed && (
@@ -89,17 +90,21 @@ function MarkLabel({ label, backed }: { label: Label & { box: Box }; backed: boo
           width={box.right - box.left}
           height={box.bottom - box.top}
           rx={4}
-          className="fill-backing"
+          className="fill-surface"
         />
       )}
       <text
         data-mark-label
+        data-on-bar={backed || undefined}
         x={(box.left + box.right) / 2}
         y={(box.top + box.bottom) / 2}
         dy="0.35em"
         textAnchor="middle"
+        paintOrder="stroke"
+        strokeWidth={4}
         fill={color}
-        className={`text-size-axis ${latest ? 'font-title' : 'font-label'} ${backed ? '' : halo}`}
+        data-latest={latest || undefined}
+        className={`text-caption ${latest ? 'font-semibold' : 'font-medium'} ${backed ? '' : halo}`}
       >
         {text}
       </text>
@@ -107,7 +112,12 @@ function MarkLabel({ label, backed }: { label: Label & { box: Box }; backed: boo
   )
 }
 
-const pointBox = (x: number, y: number): Box => ({ left: x - POINT, right: x + POINT, top: y - POINT, bottom: y + POINT })
+const pointBox = (x: number, y: number): Box => ({
+  left: x - POINT,
+  right: x + POINT,
+  top: y - POINT,
+  bottom: y + POINT,
+})
 
 const isTall = (box: Box) => box.bottom - box.top >= LEAST_BACKED_BAR
 

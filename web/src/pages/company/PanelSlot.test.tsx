@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { Panel, PanelData } from '../../api/panels.ts'
 import type { ResearchItem } from '../../api/research.ts'
-import { explanation } from '../../features/explanations/testing.ts'
+import { explanation } from '../../explanations/testing.ts'
 import { judgmentLookup } from '../../features/research/judgmentLookup.ts'
 import { judgment, kinds } from '../../features/research/testing.ts'
 import { run } from '../../features/runs/testing.ts'
@@ -14,7 +14,15 @@ import { renderWithClient, serve } from '../../testing.tsx'
 import { PanelSlot } from './PanelSlot.tsx'
 
 const EPS = { source: 'line_item', name: 'eps' }
-const described = { key: 'eps', label: 'EPS', figure: { ...EPS, period_type: 'FY' }, formula: null, inputs: {}, axis: null, role: null }
+const described = {
+  key: 'eps',
+  label: 'EPS',
+  figure: { ...EPS, period_type: 'FY' },
+  formula: null,
+  inputs: {},
+  axis: null,
+  role: null,
+}
 const eps = series([1, 2, 3], { key: 'eps', label: 'EPS', figure: EPS })
 
 const table = (changes: Partial<Panel> = {}) =>
@@ -34,8 +42,8 @@ function draw(shown: Panel, items: ResearchItem[] = [], data: Partial<PanelData>
       <PanelSlot
         ticker="NKE"
         panel={shown}
-        columns={12}
-        hero={false}
+        level={shown.level}
+        onLevel={vi.fn()}
         periodType="FY"
         amongQuarters={false}
         judgments={judgmentLookup(items, [shown])}
@@ -44,7 +52,9 @@ function draw(shown: Panel, items: ResearchItem[] = [], data: Partial<PanelData>
     </MemoryRouter>,
   )
   const targets = () =>
-    fetched.mock.calls.filter(([, init]) => init?.method === 'POST').map(([, init]) => JSON.parse(String(init!.body)).request.target)
+    fetched.mock.calls
+      .filter(([, init]) => init?.method === 'POST')
+      .map(([, init]) => JSON.parse(String(init!.body)).request.target)
   return { onRunStarted, targets }
 }
 
@@ -58,6 +68,7 @@ describe('PanelSlot', () => {
     draw(table(), [judgment('panel:7', { level: 'watch', title: 'Per share' })])
 
     expect(await screen.findByRole('button', { name: 'Watch judgment of Per share' })).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Per share actions' }))
     expect(screen.getByRole('button', { name: 'Judge again' })).toBeVisible()
   })
 
@@ -66,6 +77,7 @@ describe('PanelSlot', () => {
 
     const row = await screen.findByRole('row', { name: /^EPS/ })
     expect(within(row).getByRole('button', { name: 'Fine judgment of EPS' })).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Per share actions' }))
     expect(screen.getByRole('button', { name: 'Judge this' })).toBeVisible()
   })
 
@@ -93,6 +105,7 @@ describe('PanelSlot', () => {
   it('judges the panel and names the run it started', async () => {
     const { onRunStarted, targets } = draw(table())
 
+    await userEvent.click(screen.getByRole('button', { name: 'Per share actions' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Judge this' }))
     await start()
 
@@ -102,15 +115,26 @@ describe('PanelSlot', () => {
 
   it.each([
     ['a table', table(), 'line:line_item:eps', EPS],
-    ['the exact values of a chart', panel({ level: 'all_data', series: table().series } as Partial<Panel>), 'line:line_item:eps', EPS],
+    [
+      'the exact values of a chart',
+      panel({ level: 'all_data', series: table().series } as Partial<Panel>),
+      'line:line_item:eps',
+      EPS,
+    ],
     ['a KPI', table(), 'kpi:stores', { source: 'kpi', name: 'stores' }],
   ])('judges a row of %s from the part its explanation opens', async (_, shown, target, figure) => {
-    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    )
     const { targets } = draw(shown, [], { series: [{ ...eps, figure }] })
 
     const control = await screen.findByRole('button', { name: 'Explain EPS' })
     await userEvent.click(control)
-    const opened = control.closest('tr')!.nextElementSibling as HTMLElement
+    const opened = screen.getByRole('dialog', { name: 'EPS' })
     await userEvent.click(within(opened).getByRole('button', { name: 'Judge this' }))
     expect(screen.getByRole('dialog', { name: 'Judge this' })).toHaveTextContent('Judges EPS from')
     await start()
@@ -124,7 +148,7 @@ describe('PanelSlot', () => {
     const control = await screen.findByRole('button', { name: 'Explain EPS' })
     await userEvent.click(control)
 
-    const opened = control.closest('tr')!.nextElementSibling as HTMLElement
+    const opened = screen.getByRole('dialog', { name: 'EPS' })
     expect(within(opened).getByRole('button', { name: 'Judge again' })).toBeVisible()
   })
 
@@ -135,22 +159,23 @@ describe('PanelSlot', () => {
     const control = await screen.findByRole('button', { name: 'Explain EPS' })
     await userEvent.click(control)
 
-    const opened = control.closest('tr')!.nextElementSibling as HTMLElement
+    const opened = screen.getByRole('dialog', { name: 'EPS' })
     expect(within(opened).getByRole('button', { name: 'Judge again' })).toBeVisible()
-    expect(screen.getAllByRole('button', { name: 'Judge again' })).toHaveLength(2)
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByRole('button', { name: 'Per share actions' }))
+    expect(await screen.findByRole('button', { name: 'Judge again' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Judge this' })).not.toBeInTheDocument()
   })
 
   it('keeps the explanation of a row open when Escape closes the dialog over it', async () => {
     draw(table())
     await userEvent.click(await screen.findByRole('button', { name: 'Explain EPS' }))
-    const control = screen.getByRole('button', { name: 'Explain EPS' })
-    const opened = control.closest('tr')!.nextElementSibling as HTMLElement
+    const opened = screen.getByRole('dialog', { name: 'EPS' })
     await userEvent.click(within(opened).getByRole('button', { name: 'Judge this' }))
     screen.getByRole('spinbutton').focus()
 
     await userEvent.keyboard('{Escape}')
 
-    expect(control).toHaveAttribute('aria-expanded', 'true')
+    expect(opened).toBeVisible()
   })
 })

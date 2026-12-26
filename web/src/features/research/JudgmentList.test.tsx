@@ -25,9 +25,10 @@ describe('JudgmentList', () => {
   it('lists the standard judgments in order with their levels', () => {
     show()
 
-    const rows = within(screen.getByRole('list', { name: 'Financial judgments' })).getAllByRole('listitem')
+    const list = screen.getByRole('list', { name: 'Financial judgments' })
+    const rows = within(list).getAllByRole('listitem').filter((each) => each.parentElement === list)
     const titles = ['Income statement', 'Balance sheet', 'Cash flow statement', 'Debt and its footnotes']
-    expect(rows.filter((each) => each.parentElement!.matches('[aria-labelledby]'))).toEqual(titles.map(row))
+    expect(rows).toEqual(titles.map(row))
     expect(row('Income statement').querySelector('summary')).toHaveTextContent('Watch')
     expect(row('Balance sheet').querySelector('summary')).toHaveTextContent('Needs renewal · rests on FY2025')
   })
@@ -63,7 +64,7 @@ describe('JudgmentList', () => {
     show()
     const missing = row('Debt and its footnotes')
 
-    expect(within(missing).getByText('Missing')).toBeVisible()
+    expect(within(missing).getByText('Not written')).toBeVisible()
     expect(missing.querySelector('details')).toBeNull()
     expect(within(missing).getByRole('button', { name: 'Judge this' })).toBeVisible()
   })

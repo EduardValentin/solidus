@@ -1,10 +1,11 @@
+import { Square } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 
 import { isActive, useCancelRun, useContinueRun, useRunKinds, type Run } from '../../api/runs.ts'
 import { Button } from '../../ui/Button.tsx'
 import { dollars } from '../../ui/format.ts'
 import { BudgetDialog } from './BudgetDialog.tsx'
-import { Refusal } from './Refusal.tsx'
+import { Refusal } from '../../ui/Refusal.tsx'
 
 /** What the owner can do with a run: stop one that waits or works, continue one that broke off. */
 export function RunActions({ run, onStopGone }: { run: Run; onStopGone?: () => void }) {
@@ -12,8 +13,6 @@ export function RunActions({ run, onStopGone }: { run: Run; onStopGone?: () => v
   if (run.status === 'failed' || run.status === 'budget_reached') return <ContinueRun run={run} />
   return null
 }
-
-const unavailable = 'aria-disabled:cursor-default aria-disabled:text-muted'
 
 function StopRun({ run, onGone }: { run: Run; onGone?: () => void }) {
   const cancel = useCancelRun()
@@ -29,10 +28,8 @@ function StopRun({ run, onGone }: { run: Run; onGone?: () => void }) {
   }, [onGone])
 
   return (
-    <div className="my-14">
-      {/* Not `disabled`, which would take the focus from the button that was just pressed. */}
-      <Button ref={button} aria-disabled={busy} className={unavailable} onClick={() => busy || cancel.mutate(run.id)}>
-        <span aria-hidden="true">■</span>
+    <div className="grid justify-items-end gap-2">
+      <Button ref={button} icon={Square} unavailable={busy} onClick={() => cancel.mutate(run.id)}>
         {run.cancel_requested ? 'Stopping' : 'Stop run'}
       </Button>
       <Refusal error={cancel.error} />
@@ -47,15 +44,14 @@ function ContinueRun({ run }: { run: Run }) {
   const spent = run.status === 'budget_reached' || run.estimated_usd >= run.budget_usd
 
   const press = () => {
-    if (resume.isPending) return
     resume.reset()
     if (spent) setAsking(true)
     else resume.mutate({ runId: run.id })
   }
 
   return (
-    <div className="my-14">
-      <Button aria-disabled={resume.isPending} className={unavailable} onClick={press}>
+    <div className="grid justify-items-end gap-2">
+      <Button variant="primary" unavailable={resume.isPending} onClick={press}>
         Continue run
       </Button>
       {asking ? (

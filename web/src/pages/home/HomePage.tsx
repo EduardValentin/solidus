@@ -1,52 +1,64 @@
-import { Link } from 'react-router'
+import { Plus } from 'lucide-react'
+import { useState } from 'react'
 
-import { useProjections } from '../../api/projections.ts'
-import { PageHeading } from '../../app/PageHeading.tsx'
 import { useCompanies } from '../../api/companies.ts'
+import { useProjections } from '../../api/projections.ts'
 import { Button } from '../../ui/Button.tsx'
-import { linkButtonStyle } from '../../ui/linkButtonStyle.ts'
-import { Notice } from '../../ui/Notice.tsx'
-import { Spinner } from '../../ui/Spinner.tsx'
+import { ListRow, RecordList } from '../../ui/ListRow.tsx'
+import { Page } from '../../ui/Page.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
+import { Skeleton, State } from '../../ui/State.tsx'
+import { useReturnFocus } from '../../ui/useReturnFocus.ts'
 import { AddCompany } from './AddCompany.tsx'
 import { CompanyTable } from './CompanyTable.tsx'
-
-export function HomePage() {
-  return (
-    <div className="mx-auto max-w-reading">
-      <PageHeading
-        title="Companies"
-        action={
-          <Link to="/projections" className={linkButtonStyle}>
-            Projections
-          </Link>
-        }
-      />
-      <CompanyList />
-      <AddCompany />
-    </div>
-  )
-}
+import { LoadProgress } from './LoadProgress.tsx'
+import { useLoads } from './useLoads.ts'
 
 // The most the service gives in one answer.
 const EVERY_PROJECTION = 200
 
-function CompanyList() {
+export function HomePage() {
   const { data, error, refetch } = useCompanies()
-  // Only adds a line to a row, so the list neither waits for it nor fails with it.
+  // Only adds a column, so the list neither waits for it nor fails with it.
   const projections = useProjections({ limit: EVERY_PROJECTION }).data?.pages[0].projections
+  const [adding, setAdding] = useState(false)
+  const loads = useLoads()
+  const leaving = useReturnFocus('companies', data !== undefined)
+  // Asked for here and not yet listed by the service: followed on the page once the dialog is closed.
+  const unlisted = Object.values(loads.loads).filter(
+    (load) => !data?.some((company) => company.ticker === load.match.ticker),
+  )
 
-  if (data?.length === 0) return <Notice>No company yet. Add one below.</Notice>
-  if (data) return <CompanyTable companies={data} projections={projections} />
-  if (error)
-    return (
-      <Notice role="alert" tone="concern">
-        <p className="mb-8">The companies could not be read: {error.message}</p>
-        <Button onClick={() => refetch()}>Try again</Button>
-      </Notice>
-    )
   return (
-    <Notice>
-      <Spinner label="Loading companies" />
-    </Notice>
+    <Page
+      title="Companies"
+      actions={
+        <Button variant="primary" icon={Plus} aria-haspopup="dialog" onClick={() => setAdding(true)}>
+          Add company
+        </Button>
+      }
+    >
+      {error && <ReadFailure what="The companies" error={error} onRetry={refetch} retained={data !== undefined} />}
+      {!adding && unlisted.length > 0 && (
+        <RecordList frame="plain" aria-label="Being added">
+          {unlisted.map(({ match, ...rest }) => (
+            <ListRow
+              key={match.ticker}
+              title={match.ticker}
+              detail={match.name}
+              note={<LoadProgress load={{ match, ...rest }} onRetry={() => loads.load(match)} />}
+            />
+          ))}
+        </RecordList>
+      )}
+      {data?.length === 0 ? (
+        unlisted.length === 0 && <State kind="empty">No company yet</State>
+      ) : data ? (
+        <CompanyTable companies={data} projections={projections} loads={loads} onFollow={leaving} />
+      ) : (
+        !error && <Skeleton label="Loading companies" lines={6} />
+      )}
+      <AddCompany open={adding} onClose={() => setAdding(false)} loads={loads} />
+    </Page>
   )
 }

@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router'
 
 import { useCompanies } from '../../api/companies.ts'
-import { Select } from '../../ui/Select.tsx'
+import { Select } from '../../ui/Field.tsx'
 
 export function useChosenCompany() {
   const [params, setParams] = useSearchParams()
@@ -16,7 +16,7 @@ export function CompanyFilter() {
   if (chosen && !tickers.includes(chosen)) tickers.push(chosen)
 
   return (
-    <Select label="Company" value={chosen ?? ''} onChange={(event) => choose(event.target.value)}>
+    <Select label="Company" hideLabel value={chosen ?? ''} onChange={(event) => choose(event.target.value)}>
       <option value="">All companies</option>
       {tickers.map((ticker) => (
         <option key={ticker} value={ticker}>

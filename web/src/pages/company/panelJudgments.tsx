@@ -7,6 +7,7 @@ import { JudgeAction } from '../../features/research/JudgeAction.tsx'
 import type { JudgmentLookup } from '../../features/research/judgmentLookup.ts'
 import { JudgmentMarker } from '../../features/research/JudgmentMarker.tsx'
 import { RenewalMark } from '../../features/research/RenewalMark.tsx'
+import { useJudgeItem } from '../../features/research/useJudgeItem.ts'
 import { rowKey } from '../../panels/frame/rowKey.ts'
 
 type Given = {
@@ -15,25 +16,26 @@ type Given = {
   data: PanelData | undefined
   judgments: JudgmentLookup
   onRunStarted: (run: Run) => void
-  /** On a phone a compact panel has no room to offer a judgment; it does at its other levels. */
-  compact: boolean
 }
 
 /** What a panel shows of its judgments and offers to judge: in its title row, its footer and its rows. */
-export function panelJudgments({ ticker, panel, data, judgments, onRunStarted, compact }: Given) {
+export function usePanelJudgments({ ticker, panel, data, judgments, onRunStarted }: Given) {
+  const target = 'panel:' + panel.id
+  const { item, dialog } = useJudgeItem({
+    ticker, target, title: panel.title, exists: judgments.written.has(target), onStarted: onRunStarted,
+  })
   const frame = judgments.frame[panel.id] ?? []
   const rows = judgments.rows[panel.id] ?? {}
 
   const markerOf = (judgment: JudgmentItem) => (
     <JudgmentMarker key={judgment.item} ticker={ticker} judgment={judgment} onStarted={onRunStarted} />
   )
-  const judge = (target: string, title: string, plain = false) => (
+  const judge = (target: string, title: string) => (
     <JudgeAction
       ticker={ticker}
       target={target}
       title={title}
       exists={judgments.written.has(target)}
-      plain={plain}
       onStarted={onRunStarted}
     />
   )
@@ -57,14 +59,9 @@ export function panelJudgments({ ticker, panel, data, judgments, onRunStarted, c
   const outdated = new Set(frame.filter((each) => each.needs_renewal).map((each) => each.rests_on))
 
   return {
-    controls: (
-      <>
-        {frame.map(markerOf)}
-        {panel.broken === null && (
-          <div className={compact ? 'max-tablet:hidden' : ''}>{judge(`panel:${panel.id}`, panel.title, true)}</div>
-        )}
-      </>
-    ),
+    markers: frame.length > 0 ? frame.map(markerOf) : null,
+    actions: panel.broken === null ? [item] : [],
+    dialog,
     renewal: outdated.size > 0 && [...outdated].map((restsOn) => <RenewalMark key={restsOn} restsOn={restsOn} />),
     rowMarkers,
     rowActions,

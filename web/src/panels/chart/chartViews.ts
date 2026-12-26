@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 import type { PanelData } from '../../api/panels.ts'
-import { shownPeriodType } from '../../features/explanations/shownPeriodType.ts'
+import { shownPeriodType } from '../../explanations/shownPeriodType.ts'
 import { DEFAULT_RANGE, type ChartRange } from './chartRange.ts'
 
 /** What the owner chose for one chart: the keys of the series turned off, and the range. */

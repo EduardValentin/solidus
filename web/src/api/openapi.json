@@ -7109,6 +7109,15 @@
           },
           "type": {
             "type": "string",
+            "enum": [
+              "line",
+              "bar",
+              "bar_line",
+              "table",
+              "figure",
+              "assumption_actual",
+              "built_table"
+            ],
             "title": "Type"
           },
           "title": {

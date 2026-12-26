@@ -1,14 +1,15 @@
-import { TextField } from '../../ui/TextField.tsx'
+import { Field } from '../../ui/Field.tsx'
+import { SectionHeading } from '../../ui/Panel.tsx'
 
 export function HistoryFilter({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
-    <div className="my-14 flex flex-wrap items-center justify-between gap-9">
-      <h2>Question history</h2>
-      <TextField
+    <div className="grid min-w-0 gap-2">
+      <SectionHeading title="Question history" />
+      <Field
         label="Filter"
+        hideLabel
         type="search"
-        placeholder="Questions and answers"
-        className="w-search max-w-full"
+        placeholder="Filter questions and answers"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />

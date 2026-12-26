@@ -1,13 +1,15 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
+import type { CompanyStatus } from '../../api/companies.ts'
 import type { ResearchItem } from '../../api/research.ts'
 import { judgment, kinds, section } from '../../features/research/testing.ts'
 import { panel } from '../../panels/testing.ts'
 import { company, renderWithClient, serve } from '../../testing.tsx'
 import { ResearchPage } from './ResearchPage.tsx'
+import { Button } from '../../ui/Button.tsx'
 
 const call = (quarter: string) => section(`calls/${quarter}`, { title: `Earnings call ${quarter}` })
 
@@ -19,15 +21,30 @@ const ITEMS = [
   judgment('statement:balance_sheet', { text: 'Cash covers the debt.' }),
 ]
 
-function open({ items = ITEMS as ResearchItem[], companies = [company({ depth: 'researched' })], hash = '' } = {}) {
-  const fetched = serve((_method, url) => {
-    if (url === '/api/companies') return companies
+type Served = { items?: ResearchItem[]; status?: Partial<CompanyStatus>; layout?: object }
+
+function answer({ items = ITEMS, status = { depth: 'researched' }, layout = {} }: Served) {
+  return serve((_method, url) => {
+    if (url === '/api/companies/NKE') {
+      return { ...company(status), gaps: { groups: [] }, waiting: [], year_end_changes: [] }
+    }
     if (url.includes('/research?')) return { latest: {}, items, more: 0 }
+    if (url.includes('/layout')) return { tabs: [], panels: [], hidden: [], defaults: [], ...layout }
     if (url.includes('/run-kinds')) return kinds
     return { runs: [], more: 0 }
   })
+}
+
+function open({ hash = '', wide = false, ...served }: Served & { hash?: string; wide?: boolean } = {}) {
+  const fetched = answer(served)
+  vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: wide }))
   showPage(hash)
   return fetched
+}
+
+function Back() {
+  const navigate = useNavigate()
+  return <Button onClick={() => navigate(-1)}>Back</Button>
 }
 
 function showPage(hash = '') {
@@ -37,42 +54,104 @@ function showPage(hash = '') {
       <Routes>
         <Route path="/companies/:ticker/research" element={<ResearchPage />} />
       </Routes>
+      <Back />
     </MemoryRouter>,
   )
 }
 
-const headings = () => screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+const report = () => screen.getByRole('article')
+const reportTitle = () => within(report()).getByRole('heading', { level: 2 }).textContent
+
+async function openContents() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Contents' }))
+  return within(screen.getByRole('navigation', { name: 'Report contents' }))
+}
 
 describe('ResearchPage', () => {
-  it("shows the reports in the service's order and the calls newest first", async () => {
+  it('opens on the first report that can be read, with the views and the request', async () => {
     open()
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'NIKE, Inc. research' })).toBeVisible()
-    await screen.findByRole('heading', { level: 2, name: 'Verdict' })
-    expect(headings()).toEqual([
-      'Verdict',
-      'What protects the business (moat)',
-      'Earnings call FY2026Q1',
-      'Earnings call FY2025Q4',
-      'Financial judgments',
-    ])
+    expect(await screen.findByRole('heading', { level: 1, name: 'NKE' })).toBeVisible()
+    await screen.findByRole('article')
+    expect(reportTitle()).toBe('What protects the business (moat)')
+    expect(screen.getByRole('link', { name: 'Reports' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Judgments' })).toHaveAttribute('href', '/companies/nke/research#judgments')
-    expect(screen.getByRole('link', { name: 'Questions' })).toHaveAttribute('href', '/companies/NKE/questions')
+    expect(screen.getByRole('link', { name: 'Earnings call FY2026Q1' })).toHaveAttribute(
+      'href',
+      '/companies/nke/research#section-calls-FY2026Q1',
+    )
     expect(await screen.findByRole('button', { name: 'Research again' })).toBeVisible()
-    expect(screen.getAllByRole('button', { name: 'Judge again' }).length).toBeGreaterThan(0)
   })
 
-  it('lists every report in the contents', async () => {
+  it("lists every report in the service's order and the calls newest first", async () => {
     open()
 
-    const contents = await screen.findByRole('navigation', { name: 'Report contents', hidden: true })
-    const links = within(contents).getAllByRole('link', { hidden: true })
-    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
-      ['Verdict', '/companies/nke/research#section-verdict'],
+    const contents = await openContents()
+    expect(contents.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Verdict Not written', '/companies/nke/research#section-verdict'],
       ['What protects the business (moat)', '/companies/nke/research#section-competitive_position'],
-      ['FY2026 Q1', '/companies/nke/research#section-calls-FY2026Q1'],
-      ['FY2025 Q4', '/companies/nke/research#section-calls-FY2025Q4'],
+      ['Earnings call FY2026Q1', '/companies/nke/research#section-calls-FY2026Q1'],
+      ['Earnings call FY2025Q4', '/companies/nke/research#section-calls-FY2025Q4'],
     ])
+  })
+
+  it('keeps the contents beside the report where there is room', async () => {
+    open({ wide: true })
+
+    expect(await screen.findByRole('navigation', { name: 'Report contents' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Contents' })).not.toBeInTheDocument()
+  })
+
+  it('opens the report chosen from the contents and gives it the focus', async () => {
+    open()
+
+    const contents = await openContents()
+    await userEvent.click(contents.getByRole('link', { name: 'Earnings call FY2025Q4' }))
+
+    await waitFor(() => expect(reportTitle()).toBe('Earnings call FY2025Q4'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(document.getElementById('section-calls-FY2025Q4')).toHaveFocus())
+  })
+
+  it('says beside a report’s title what keeps it from being read as current, in the column and the sheet', async () => {
+    const items = [
+      ...ITEMS,
+      section('strategy', { title: 'Strategy', state: 'has_findings', text: null }),
+      section('risks', { title: 'Risks', needs_renewal: true }),
+    ]
+    open({ items })
+    const contents = await openContents()
+
+    expect(contents.getByRole('link', { name: 'Verdict Not written' })).toBeVisible()
+    expect(contents.getByRole('link', { name: 'Strategy Withheld' })).toBeVisible()
+    expect(contents.getByRole('link', { name: 'Risks Needs renewal' })).toBeVisible()
+    expect(contents.getByRole('link', { name: 'What protects the business (moat)' })).toBeVisible()
+  })
+
+  it('says it in the contents kept beside the report too', async () => {
+    open({ wide: true })
+
+    expect(await screen.findByRole('link', { name: 'Verdict Not written' })).toBeVisible()
+  })
+
+  it('gives the focus to the report that Back shows again', async () => {
+    open()
+    const contents = await openContents()
+    await userEvent.click(contents.getByRole('link', { name: 'Earnings call FY2025Q4' }))
+    await waitFor(() => expect(reportTitle()).toBe('Earnings call FY2025Q4'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+
+    await waitFor(() => expect(reportTitle()).toBe('What protects the business (moat)'))
+    await waitFor(() => expect(report()).toContainElement(document.activeElement as HTMLElement))
+  })
+
+  it('shows the judgments, and judges again from there', async () => {
+    open({ hash: '#judgments' })
+
+    expect(await screen.findByRole('list', { name: 'Financial judgments' })).toBeVisible()
+    expect(screen.queryByRole('article')).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Judge again' }).length).toBeGreaterThan(0)
   })
 
   it('opens the judgment its address names', async () => {
@@ -83,44 +162,26 @@ describe('ResearchPage', () => {
     expect(reason.closest('details')!.querySelector('summary')).toHaveFocus()
   })
 
-  it('takes the reader back to the contents', async () => {
-    open()
-    const user = userEvent.setup()
-
-    await user.click((await screen.findAllByRole('link', { name: 'Contents ↑' }))[0]!)
-
-    const contents = screen.getByText('Contents').closest('details')!
-    await waitFor(() => expect(contents).toHaveAttribute('open'))
-    expect(screen.getByText('Contents').closest('summary')).toHaveFocus()
-  })
-
   it('names a judgment of a panel by the panel', async () => {
     const judged = judgment('panel:7', { title: '7', shown_with: null })
-    serve((_method, url) => {
-      if (url === '/api/companies') return [company({ depth: 'researched' })]
-      if (url.includes('/research?')) return { latest: {}, items: [judged], more: 0 }
-      if (url.includes('/layout')) return { panels: [panel({ id: 7, title: 'Revenue and margins' })], hidden: [] }
-      return { runs: [], more: 0 }
-    })
-    showPage()
+    open({ items: [judged], layout: { panels: [panel({ id: 7, title: 'Revenue and margins' })] }, hash: '#judgments' })
 
     expect(await screen.findByText('Revenue and margins')).toBeVisible()
   })
 
   it('offers research for a company that is only loaded', async () => {
     const items = [section('business', { state: 'missing', text: null }), judgment('statement:balance_sheet', { state: 'missing', level: null })]
-    open({ items, companies: [company()] })
+    open({ items, status: {} })
 
     expect(await screen.findByRole('button', { name: 'Research this company' })).toBeVisible()
-    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Judge again' })).not.toBeInTheDocument()
   })
 
   it('says a company that is not loaded has nothing to read', async () => {
-    const fetched = open({ companies: [] })
+    open({ items: [], status: { loaded_at: null } })
 
     expect(await screen.findByText(/NKE is not loaded/)).toBeVisible()
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    expect(fetched).not.toHaveBeenCalledWith(expect.stringContaining('/research'), expect.anything())
+    expect(screen.queryByRole('button', { name: /Research (this company|again)/ })).not.toBeInTheDocument()
   })
 })

@@ -1,5 +1,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { CircleCheck, OctagonAlert, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { JudgmentItem } from '../../api/research.ts'
@@ -15,20 +18,26 @@ function draw(changes: Partial<JudgmentItem> = {}, onStarted = vi.fn()) {
   return { fetched, onStarted }
 }
 
+function shapeOf(Icon: LucideIcon) {
+  const holder = document.createElement('div')
+  holder.innerHTML = renderToStaticMarkup(createElement(Icon))
+  return holder.querySelector('svg')!.innerHTML
+}
+
 const marker = () => screen.getByRole('button', { name: /judgment of Balance sheet$/ })
 const detail = () => screen.queryByRole('dialog', { name: 'Balance sheet' })
 
 describe('JudgmentMarker', () => {
   it.each([
-    ['fine', 'Fine', 'check'],
-    ['watch', 'Watch', 'triangle'],
-    ['concern', 'Concern', 'diamond'],
+    ['fine', 'Fine', CircleCheck],
+    ['watch', 'Watch', TriangleAlert],
+    ['concern', 'Concern', OctagonAlert],
   ] as const)('shows %s with its word and cue', (level, word, cue) => {
     draw({ level })
 
     expect(marker()).toHaveAccessibleName(`${word} judgment of Balance sheet`)
     expect(within(marker()).getByText(word)).toBeVisible()
-    expect(marker().querySelector('[data-cue]')).toHaveAttribute('data-cue', cue)
+    expect(marker().querySelector('svg')!.innerHTML).toBe(shapeOf(cue))
   })
 
   it('opens its detail with the keyboard and closes it with Escape', async () => {

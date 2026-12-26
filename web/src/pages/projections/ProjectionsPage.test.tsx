@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { listed, projectionList } from '../../features/projection/testing.ts'
 import { renderWithRouter, serve } from '../../testing.tsx'
@@ -20,7 +20,7 @@ describe('ProjectionsPage', () => {
     const cells = within(await row())
       .getAllByRole('cell')
       .map((cell) => cell.textContent)
-    expect(cells).toEqual(['Proposed', '+12.0%', '+8.4%', '−2.0%', '1', '2', '3', '4'])
+    expect(cells).toEqual(['+8.4%', 'Proposed', '1', '2', '3', '4'])
     expect(screen.getByRole('status')).toHaveTextContent('1 projection')
   })
 
@@ -30,10 +30,14 @@ describe('ProjectionsPage', () => {
     openPage()
     await row()
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Case' }), 'Bear')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Case' }), 'Bear case')
 
     await waitFor(async () => expect(within(await row()).getByRole('cell', { name: '5' })).toBeVisible())
-    expect(within(await row()).getAllByRole('cell')[1]).toHaveTextContent('—')
+    expect(within(await row()).getAllByRole('cell')[0]).toHaveTextContent('−2.0%')
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Case' }), 'Bull case')
+
+    await waitFor(async () => expect(within(await row()).getAllByRole('cell')[0]).toHaveTextContent('—'))
   })
 
   it('each filter asks the service again', async () => {
@@ -44,12 +48,28 @@ describe('ProjectionsPage', () => {
 
     await userEvent.type(screen.getByRole('searchbox', { name: 'Company' }), 'nik')
     await waitFor(() => expect(asked(fetched).get('query')).toBe('nik'))
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Case' }), 'Bull')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Case' }), 'Bull case')
     await waitFor(() => expect(asked(fetched).get('case')).toBe('bull'))
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tracking' }), 'Behind')
     await waitFor(() => expect(asked(fetched).get('status')).toBe('behind'))
     await userEvent.type(screen.getByRole('textbox', { name: 'Return at least (%)' }), '50')
     await waitFor(() => expect(asked(fetched).get('min_return_pct')).toBe('50'))
+  })
+
+  it('applies the whole phone draft with Enter in a single request', async () => {
+    vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: true }))
+    const fetched = serve(() => projectionList())
+    openPage()
+    await row()
+    const filters = screen.getByRole('button', { name: 'Filter projections' })
+    await userEvent.click(filters)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tracking' }), 'Behind')
+    await userEvent.type(screen.getByRole('textbox', { name: 'Return at least (%)' }), '5{Enter}')
+
+    await waitFor(() => expect(asked(fetched).get('min_return_pct')).toBe('5'))
+    expect(asked(fetched).get('status')).toBe('behind')
+    expect(fetched).toHaveBeenCalledTimes(2)
+    expect(filters).toHaveFocus()
   })
 
   it('does not send a return that is not a number', async () => {
@@ -96,7 +116,7 @@ describe('ProjectionsPage', () => {
     serve(() => projectionList())
     openPage()
 
-    expect(await screen.findByRole('link', { name: 'NKE' })).toHaveAttribute('href', '/companies/NKE/projection')
+    expect(await screen.findByRole('link', { name: 'NKE NIKE, Inc.' })).toHaveAttribute('href', '/companies/NKE/projection')
   })
 
   it('says why the list failed and tries again', async () => {

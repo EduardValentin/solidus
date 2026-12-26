@@ -54,17 +54,20 @@ function service({ more = 0 } = {}) {
 
 const open = (at = '/layout-templates') => renderWithRouter(<LayoutTemplatesPage />, { at })
 
-const section = (name: string) => screen.findByRole('region', { name })
+const row = async (name: string) => (await screen.findByText(name, { selector: 'li span' })).closest('li')!
+
+async function chooseAction(user: ReturnType<typeof userEvent.setup>, name: string, action: string) {
+  await user.click(screen.getByRole('button', { name: `Actions for ${name}` }))
+  await user.click(await screen.findByRole('button', { name: action }))
+}
 
 describe('LayoutTemplatesPage', () => {
   it('lists templates with their counts', async () => {
     service({ more: 3 })
     open('/layout-templates?company=NKE')
 
-    const standard = await section('Standard · Default')
-    expect(standard).toHaveTextContent('12 panels · 2 companies')
-    expect(standard).toHaveTextContent('Used for new companies')
-    expect(await section('Retail')).toHaveTextContent('1 panel · 1 company')
+    expect(await row('Standard')).toHaveTextContent('Default · 12 panels · 2 companies')
+    expect(await row('Retail')).toHaveTextContent('1 panel · 1 company')
     expect(screen.getByText('3 more templates are not shown.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Arrange NKE' })).toHaveAttribute('href', '/companies/NKE/arrange')
   })
@@ -73,32 +76,33 @@ describe('LayoutTemplatesPage', () => {
     const sent = service()
     const user = userEvent.setup()
     open()
-    await section('Retail')
-    const create = within(await section('Create a template')).getByRole('textbox', { name: 'Name' })
+    await row('Retail')
 
-    await user.type(create, 'Banks{Enter}')
-    expect(await section('Banks')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Create template' }))
+    const creating = within(screen.getByRole('dialog', { name: 'Create a template' }))
+    await user.type(creating.getByRole('textbox', { name: 'Name' }), 'Retail{Enter}')
+    expect(await creating.findByText('A template named Retail exists. Nothing was created.')).toBeInTheDocument()
+    await user.clear(creating.getByRole('textbox', { name: 'Name' }))
+    await user.type(creating.getByRole('textbox', { name: 'Name' }), 'Banks{Enter}')
+    expect(await row('Banks')).toBeInTheDocument()
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.getByRole('status')).toHaveTextContent('Banks was created.')
 
-    await user.type(create, 'Retail{Enter}')
-    await vi.waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('A template named Retail exists. Nothing was created.'),
-    )
-
-    const retail = within(await section('Retail'))
-    const name = retail.getByRole('textbox', { name: 'Name' })
+    await chooseAction(user, 'Retail', 'Rename')
+    const renaming = within(screen.getByRole('dialog', { name: 'Rename Retail' }))
+    const name = renaming.getByRole('textbox', { name: 'Name' })
     await user.clear(name)
     await user.type(name, 'Standard{Enter}')
-    const refusal = await retail.findByRole('alert')
+    const refusal = await renaming.findByRole('alert')
     expect(refusal).toHaveTextContent('the change was refused')
     expect(refusal).toHaveTextContent('a layout template named Standard exists; choose another name')
 
     await user.clear(name)
     await user.type(name, 'Shoes{Enter}')
-    expect(await section('Shoes')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Retail was renamed to Shoes.')
+    expect(await row('Shoes')).toBeInTheDocument()
+    await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Retail was renamed to Shoes.'))
 
-    const copy = within(await section('Shoes')).getByRole('button', { name: 'Copy Shoes' })
+    const copy = screen.getByRole('button', { name: 'Copy Shoes' })
     await user.click(copy)
     const dialog = within(screen.getByRole('dialog', { name: 'Copy Shoes' }))
     await user.type(dialog.getByRole('textbox', { name: 'Name for the copy' }), 'Banks{Enter}')
@@ -114,48 +118,74 @@ describe('LayoutTemplatesPage', () => {
 
   it('offers no delete for the default and no rename for Standard', async () => {
     service()
+    const user = userEvent.setup()
     open()
+    await row('Standard')
 
-    const standard = within(await section('Standard · Default'))
-    expect(standard.queryByRole('button', { name: /Rename|Delete|Make/ })).toBeNull()
-    expect(standard.queryByRole('textbox')).toBeNull()
-    expect(standard.getByRole('button', { name: 'Copy Standard' })).toBeInTheDocument()
-    const retail = within(await section('Retail'))
-    expect(retail.getByRole('button', { name: 'Delete Retail' })).toBeInTheDocument()
-    expect(retail.getByRole('button', { name: 'Rename Retail' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Actions for Standard' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Copy Standard' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Actions for Retail' }))
+    expect(await screen.findByRole('button', { name: 'Delete' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Rename' })).toBeInTheDocument()
   })
 
   it('names the companies a delete returns to the default', async () => {
     const sent = service()
     const user = userEvent.setup()
     open()
+    await row('Retail')
 
-    await user.click(within(await section('Retail')).getByRole('button', { name: 'Delete Retail' }))
+    await chooseAction(user, 'Retail', 'Delete')
     const dialog = within(screen.getByRole('dialog', { name: 'Delete Retail?' }))
     expect(await dialog.findByText('DECK returns to the default template, Standard.')).toBeInTheDocument()
 
     await user.click(dialog.getByRole('button', { name: 'Delete the template' }))
 
-    await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Retail' })).toBeNull())
+    await vi.waitFor(() => expect(screen.queryByText('Retail', { selector: 'li span' })).toBeNull())
     expect(screen.getByRole('status')).toHaveTextContent('Retail was deleted. DECK returns to Standard.')
-    expect(screen.getByRole('group', { name: 'Templates' })).toHaveFocus()
+    await vi.waitFor(() => expect(screen.getByRole('list', { name: 'Templates' })).toHaveFocus())
     expect(sent).toContainEqual({ method: 'DELETE', url: '/api/layout-templates/2', body: undefined })
     const readTheTemplate = vi.mocked(fetch).mock.calls.filter(([url, init]) => String(url).endsWith('/2') && init?.method === 'GET')
     expect(readTheTemplate, 'a deleted template is not read again').toHaveLength(1)
+  })
+
+  it('reads the companies of a template again, and keeps deleting unavailable until it has them', async () => {
+    service()
+    const answered = vi.mocked(fetch).getMockImplementation()!
+    let failing = true
+    vi.mocked(fetch).mockImplementation(async (url, init) =>
+      failing && String(url).endsWith('/layout-templates/2')
+        ? Response.json({ error: 'the database is down' }, { status: 503 })
+        : answered(url, init),
+    )
+    const user = userEvent.setup()
+    open()
+    await row('Retail')
+
+    await chooseAction(user, 'Retail', 'Delete')
+    const dialog = within(screen.getByRole('dialog', { name: 'Delete Retail?' }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Its companies could not be read: the database is down')
+    expect(dialog.getByRole('button', { name: 'Delete the template' })).toHaveAttribute('aria-disabled', 'true')
+
+    failing = false
+    await user.click(dialog.getByRole('button', { name: 'Try again' }))
+
+    expect(await dialog.findByText('DECK returns to the default template, Standard.')).toBeInTheDocument()
   })
 
   it('marks another template as the default', async () => {
     const sent = service()
     const user = userEvent.setup()
     open()
+    await row('Retail')
 
-    await user.click(within(await section('Retail')).getByRole('button', { name: 'Make Retail the default' }))
+    await chooseAction(user, 'Retail', 'Make default')
 
-    const retail = await section('Retail · Default')
-    expect(within(retail).queryByRole('button', { name: 'Delete Retail' })).toBeNull()
-    expect(within(retail).getByRole('heading')).toHaveFocus()
+    await vi.waitFor(async () => expect(await row('Retail')).toHaveTextContent('Default'))
+    await vi.waitFor(() => expect(screen.getByText('Retail', { selector: 'li span[tabindex]' })).toHaveFocus())
     expect(screen.getByRole('status')).toHaveTextContent('Retail is now the default.')
-    expect(await section('Standard')).not.toHaveTextContent('Used for new companies')
+    expect(await row('Standard')).not.toHaveTextContent('Default ·')
     expect(sent).toEqual([{ method: 'PUT', url: '/api/layout-templates/2', body: { is_default: true } }])
   })
 })
