@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from check_set.compare import main, report
 
 FIXTURES = Path(__file__).parents[2] / "fixtures" / "check_set"
@@ -114,6 +116,21 @@ def test_a_file_that_is_no_result_exits_2_with_the_sentence(tmp_path, capsys):
 
         assert code == 2
         assert capsys.readouterr().err == f"{other} is not a check-set result of format 1\n"
+
+
+@pytest.mark.parametrize("companies", [
+    {"NKE": {"status": "completed"}},
+    {"NKE": []},
+    [],
+])
+def test_a_malformed_file_of_the_format_exits_2_with_the_sentence(tmp_path, capsys, companies):
+    other = tmp_path / "other.json"
+    other.write_text(json.dumps({"format": 1, "agent_files": {}, "companies": companies}))
+
+    code = main([str(other), "--baseline", str(FIXTURES / "baseline.json")])
+
+    assert code == 2
+    assert capsys.readouterr().err == f"{other} is not a check-set result of format 1\n"
 
 
 def test_the_command_prints_the_comparison_and_returns_its_code(capsys):

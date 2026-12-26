@@ -47,7 +47,7 @@ class RunPlan(Protocol):
     def refusals(self, company: str, request: Mapping[str, object]) -> list[str]: ...
 
     def steps(self, request: Mapping[str, object], done: Mapping[str, StepResult]) -> Sequence[Step]:
-        """Every step not done yet. `request` holds the run's `company` too; `done` is in the order the steps ended.
+        """Every step not done yet. `request` holds the run's `company` and `run_created_at` too; `done` is in the order the steps ended.
         A step may wait for steps that are not done."""
 
     def result(self, request: Mapping[str, object], done: Mapping[str, StepResult]) -> str: ...

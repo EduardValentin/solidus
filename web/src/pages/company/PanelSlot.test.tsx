@@ -128,6 +128,19 @@ describe('PanelSlot', () => {
     expect(within(opened).getByRole('button', { name: 'Judge again' })).toBeVisible()
   })
 
+  it('offers to judge a withheld judgment again, for the panel and for a row', async () => {
+    const withheld = { state: 'has_findings', findings_count: 1 } as const
+    draw(table(), [judgment('panel:7', withheld), judgment('line:line_item:eps', withheld)])
+
+    const control = await screen.findByRole('button', { name: 'Explain EPS' })
+    await userEvent.click(control)
+
+    const opened = control.closest('tr')!.nextElementSibling as HTMLElement
+    expect(within(opened).getByRole('button', { name: 'Judge again' })).toBeVisible()
+    expect(screen.getAllByRole('button', { name: 'Judge again' })).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Judge this' })).not.toBeInTheDocument()
+  })
+
   it('keeps the explanation of a row open when Escape closes the dialog over it', async () => {
     draw(table())
     await userEvent.click(await screen.findByRole('button', { name: 'Explain EPS' }))

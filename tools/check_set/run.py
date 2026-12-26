@@ -70,12 +70,14 @@ def _research(client: Client, tickers: list[str], budget_usd: float | None,
 def _company(client: Client, ticker: str, budget_usd: float | None,
              sleep: Callable[[float], None], now: Callable[[], datetime]) -> dict:
     peers = COMPANIES[ticker]
+    run_id = None
     try:
         _ensure_loaded(client, ticker, sleep, now)
-        run = _followed(client, client.start_run(ticker, peers, budget_usd)["id"], ticker, sleep)
+        run_id = client.start_run(ticker, peers, budget_usd)["id"]
+        run = _followed(client, run_id, ticker, sleep)
         return company_result(run, {"items": client.research(ticker)}, peers)
     except Refused as error:
-        return _unmeasured(peers, str(error))
+        return _unmeasured(peers, str(error), run_id)
 
 
 def _ensure_loaded(client: Client, ticker: str, sleep: Callable[[float], None], now: Callable[[], datetime]) -> None:
@@ -112,8 +114,8 @@ def _followed(client: Client, run_id: int, ticker: str, sleep: Callable[[float],
         sleep(RUN_POLL_SECONDS)
 
 
-def _unmeasured(peers: list[str], error: str) -> dict:
-    return {"peers": peers, "run_id": None, "status": "failed", "error": error, "duration_seconds": None,
+def _unmeasured(peers: list[str], error: str, run_id: int | None) -> dict:
+    return {"peers": peers, "run_id": run_id, "status": "failed", "error": error, "duration_seconds": None,
             "usage": [], "estimated_usd": None, "sections": {}, "review_findings_by_rule": {},
             "stored_findings_by_rule": {}, "judgments": {}}
 
