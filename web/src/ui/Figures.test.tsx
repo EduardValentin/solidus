@@ -64,7 +64,7 @@ it('names the scroll region and scoped headers and preserves zero', async () => 
       caption="Income"
       unit="USD"
       columns={[{ key: 'date', label: '2025' }]}
-      rows={[{ key: 'sales', label: 'Sales', values: [0] }]}
+      rows={[{ key: 'sales', label: 'Sales', values: { date: 0 } }]}
     />,
   )
   await userEvent.tab()
@@ -73,4 +73,19 @@ it('names the scroll region and scoped headers and preserves zero', async () => 
   expect(within(region).getByRole('rowheader', { name: 'Sales' })).toHaveAttribute('scope', 'row')
   expect(within(region).getByRole('columnheader', { name: '2025' })).toHaveAttribute('scope', 'col')
   expect(within(region).getByRole('cell')).toHaveTextContent('0')
+})
+
+it('matches values to the key even when headings move', () => {
+  render(
+    <DataTable
+      caption="Results"
+      unit="Measure"
+      columns={[
+        { key: 'last', label: 'Latest' },
+        { key: 'first', label: 'Prior' },
+      ]}
+      rows={[{ key: 'size', label: 'Size', values: { first: '1 USD', last: '2 USD' } }]}
+    />,
+  )
+  expect(screen.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['2 USD', '1 USD'])
 })

@@ -10,7 +10,7 @@ type Row = {
   label: ReactNode
   /** The row in words, to name the button that shows its tokens. */
   of: string
-  cells: ReactNode[]
+  cells: Record<string, ReactNode>
   usage: ModelUsage[]
   estimatedUsd: number
 }
@@ -23,6 +23,6 @@ export function usageRow({ key, label, of, cells, usage, estimatedUsd }: Row): T
     key,
     label,
     info: <RowTokens of={of} usage={usage} />,
-    values: [<span className="font-semibold text-ink">{dollars(estimatedUsd)}</span>, ...cells],
+    values: { price: <span className="font-semibold text-ink">{dollars(estimatedUsd)}</span>, ...cells },
   }
 }

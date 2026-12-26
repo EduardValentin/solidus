@@ -47,7 +47,12 @@ function PerModel({ usage }: { usage: ModelUsage[] }) {
         rows={usage.map((used) => ({
           key: used.model,
           label: <span className="wrap-anywhere">{used.model}</span>,
-          values: [used.input_tokens, used.output_tokens, used.cache_read_tokens, used.cache_write_tokens].map(tokens),
+          values: {
+            input: tokens(used.input_tokens),
+            output: tokens(used.output_tokens),
+            cache_read: tokens(used.cache_read_tokens),
+            cache_write: tokens(used.cache_write_tokens),
+          },
         }))}
       />
     </Panel>
@@ -68,7 +73,7 @@ function Totals({ title, heading, totals }: Props) {
             key: name,
             label: <span>{name}</span>,
             of: name,
-            cells: [total.runs],
+            cells: { runs: total.runs },
             usage: total.usage,
             estimatedUsd: total.estimated_usd,
           }),

@@ -20,7 +20,7 @@ import { Bar, CartesianGrid, ComposedChart, LabelList, Line, ResponsiveContainer
 import { Button, ButtonLink, IconButton } from '../ui/Button.tsx'
 import { ChartFrame, ChartTooltip, Legend, RangeTrigger, type ChartSeries } from '../ui/ChartFrame.tsx'
 import { Check } from '../ui/Check.tsx'
-import { DataTable } from '../ui/DataTable.tsx'
+import { CellWords,DataTable } from '../ui/DataTable.tsx'
 import { Facts } from '../ui/Facts.tsx'
 import { Dialog } from '../ui/Dialog.tsx'
 import { Disclosure } from '../ui/Disclosure.tsx'
@@ -303,13 +303,13 @@ function Figures({ recent = history }: { recent?: typeof history }) {
           {
             key: 'revenue',
             label: 'Revenue',
-            values: periods.map((p) => p.amount),
+            values: Object.fromEntries(periods.map(p=>[p.year,p.amount])),
             info: <IconButton label="Explain revenue" icon={Info} onClick={() => setInfo(true)} />,
           },
-          { key: 'margin', label: 'Net margin', values: periods.map((p) => p.percent) },
+          { key: 'margin', label: 'Net margin', values: Object.fromEntries(periods.map(p=>[p.year,p.percent])) },
           { key: 'other', group: 'Cash flow' },
-          { key: 'investing', label: 'Investing cash flow', values: ['−$150M', '−$10M', '−$3M', '$0', null] },
-          { key: 'buyback', label: 'Share repurchases', values: ['not reported', '−$2M', '$0', '−$1M', null] },
+          { key: 'investing', label: 'Investing cash flow', values: {2025:'−$150M',2024:'−$10M',2023:'−$3M',2022:'$0',2021:null} },
+          { key: 'buyback', label: 'Share repurchases', values: {2025:<CellWords>not reported</CellWords>,2024:'−$2M',2023:'$0',2022:'−$1M',2021:null} },
         ]}
         notes={<Disclosure title="Notes">Year ended 31 December. USD in millions.</Disclosure>}
       />

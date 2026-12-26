@@ -65,7 +65,9 @@ function Results({ filters, shown }: { filters: ProjectionFilters; shown: CaseNa
       ) : (
         data &&
         !isPlaceholderData && (
-          <State kind={filtered ? 'unmatched' : 'empty'}>{filtered ? 'No projection matches these filters.' : 'No projection yet.'}</State>
+          <State kind={filtered ? 'unmatched' : 'empty'}>
+            {filtered ? 'No projection matches these filters.' : 'No projection yet.'}
+          </State>
         )
       )}
       {error ? (
@@ -104,7 +106,7 @@ function Projections({ rows, shown }: { rows: Listed[]; shown: CaseName }) {
         unit="Company"
         columns={[
           { key: 'return', label: `${chosen} return` },
-          { key: 'state', label: 'State' },
+          { key: 'state', label: 'State', kind: 'words' },
           ...TRACKING.map((status) => ({ key: status, label: <Status status={status} /> })),
         ]}
         rows={rows.map((row) => {
@@ -114,19 +116,20 @@ function Projections({ rows, shown }: { rows: Listed[]; shown: CaseName }) {
             key: row.company,
             label: (
               <span className="grid">
-                <Link to={`/companies/${encodeURIComponent(row.company)}/projection`} className="rounded-control text-accent">
+                <Link
+                  to={`/companies/${encodeURIComponent(row.company)}/projection`}
+                  className="rounded-control text-accent"
+                >
                   {row.company}
                 </Link>
                 <span className="truncate text-caption font-normal text-quiet">{row.name}</span>
               </span>
             ),
-            values: [
-              yearly === null ? null : signedPercent(yearly),
-              <span className="inline-block w-44 whitespace-normal">
-                <ProjectionState state={row.state} settledAt={row.settled_at} />
-              </span>,
-              ...TRACKING.map((status) => found?.counts?.[status] ?? null),
-            ],
+            values: {
+              return: yearly === null ? null : signedPercent(yearly),
+              state: <ProjectionState state={row.state} settledAt={row.settled_at} />,
+              ...(found?.counts ?? { ahead: null, on_track: null, behind: null, no_data: null }),
+            },
           }
         })}
       />

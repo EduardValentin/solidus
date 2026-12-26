@@ -30,15 +30,11 @@ export function Members({ data, members, markOf }: Props) {
               <span className="min-w-0">{label}</span>
             </span>
           ),
-          values: [
-            withMinusSign(text),
-            share_pct === null ? null : withMinusSign(share_pct.toFixed(1) + '%'),
-            words ? (
-              <Change tone={changeTone(growth_pct!)}>
-                {words}
-              </Change>
-            ) : null,
-          ],
+          values: {
+            period: withMinusSign(text),
+            share: share_pct === null ? null : withMinusSign(share_pct.toFixed(1) + '%'),
+            growth: words ? <Change tone={changeTone(growth_pct!)}>{words}</Change> : null,
+          },
         }
       })}
     />

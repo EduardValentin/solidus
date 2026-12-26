@@ -1,5 +1,5 @@
 import type { FigureExplanation } from '../../api/explanations.ts'
-import { DataTable } from '../../ui/DataTable.tsx'
+import { CellWords, DataTable } from '../../ui/DataTable.tsx'
 import { SectionHeading } from '../../ui/Panel.tsx'
 import { withUnit } from './withUnit.ts'
 
@@ -18,7 +18,7 @@ export function PeerValues({ unit, peers }: { unit: string; peers: Peer[] }) {
         rows={peers.map((peer) => ({
           key: peer.company,
           label: peer.name + ' (' + peer.company + ')',
-          values: [peerValue(peer, unit)],
+          values: { value: peerValue(peer, unit) },
         }))}
       />
     </section>
@@ -26,6 +26,6 @@ export function PeerValues({ unit, peers }: { unit: string; peers: Peer[] }) {
 }
 
 function peerValue({ value, text, fiscal_year, missing }: Peer, unit: string) {
-  if (value === null || text === null) return missing
+  if (value === null || text === null) return missing && <CellWords>{missing}</CellWords>
   return `${withUnit(text, unit)} (FY${fiscal_year})`
 }

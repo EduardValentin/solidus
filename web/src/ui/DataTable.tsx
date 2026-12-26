@@ -1,21 +1,28 @@
 import { cx } from 'class-variance-authority'
 import type { ReactNode } from 'react'
 
-type Column = { key: string; label: ReactNode; detail?: ReactNode; fullLabel?: string; latest?: boolean }
-export type TableRow = {
+type Column<Key extends string> = {
+  key: Key
+  kind?: 'figure' | 'words'
+  label: ReactNode
+  detail?: ReactNode
+  fullLabel?: string
+  latest?: boolean
+}
+export type TableRow<Key extends string = string> = {
   key: string
   label: ReactNode
   fullLabel?: string
   searchLabel?: string
   info?: ReactNode
-  values: ReactNode[]
+  values: Record<Key, ReactNode>
   id?: string
 }
-type Props = {
+type Props<Key extends string> = {
   caption: string
   unit: ReactNode
-  columns: Column[]
-  rows: (TableRow | { key: string; group: string })[]
+  columns: readonly Column<Key>[]
+  rows: (TableRow<NoInfer<Key>> | { key: string; group: string })[]
   notes?: ReactNode
   fit?: boolean
 }
@@ -24,7 +31,12 @@ const regular = 'min-w-[4.875rem] px-2 py-3 text-right whitespace-nowrap last:pr
 const pinned = 'sticky left-0 z-10 w-(--pinned) min-w-(--pinned) max-w-(--pinned) border-r border-rule pl-4 text-left'
 const latest = 'font-strong text-accent'
 
-export function DataTable({ caption, unit, columns, rows, notes, fit }: Props) {
+/** A missing-value sentence in a column of figures. */
+export function CellWords({ children }: { children: ReactNode }) {
+  return <span className="inline-block max-w-36 whitespace-normal wrap-normal text-quiet">{children}</span>
+}
+
+export function DataTable<Key extends string>({ caption, unit, columns, rows, notes, fit }: Props<Key>) {
   const numeric = fit ? 'min-w-15 px-1 py-3 text-right whitespace-nowrap last:pr-3 @pinned:px-2' : regular
   return (
     <>
@@ -53,11 +65,7 @@ export function DataTable({ caption, unit, columns, rows, notes, fit }: Props) {
                     aria-label={col.fullLabel}
                     className={cx(numeric, 'sticky top-0 z-20 bg-raised font-medium', col.latest && latest)}
                   >
-                    {typeof col.label === 'string' && col.label.length > 12 ? (
-                      <span className="inline-block min-w-24 max-w-36 whitespace-normal">{col.label}</span>
-                    ) : (
-                      col.label
-                    )}
+                    <span className="inline-block max-w-36 whitespace-normal">{col.label}</span>
                     {col.detail && <span className="block text-caption font-normal text-quiet">{col.detail}</span>}
                   </th>
                 ))}
@@ -97,7 +105,7 @@ export function DataTable({ caption, unit, columns, rows, notes, fit }: Props) {
                         {row.info}
                       </div>
                     </th>
-                    {columns.map((col, index) => (
+                    {columns.map((col) => (
                       <td
                         key={col.key}
                         className={cx(
@@ -106,12 +114,14 @@ export function DataTable({ caption, unit, columns, rows, notes, fit }: Props) {
                           col.latest && latest,
                         )}
                       >
-                        {typeof row.values[index] === 'string' && /[a-z]{3}/i.test(String(row.values[index])) ? (
-                          <span className="inline-block max-w-36 whitespace-normal wrap-normal text-quiet">
-                            {row.values[index]}
+                        {row.values[col.key] == null ? (
+                          <span className="text-quiet">—</span>
+                        ) : col.kind === 'words' ? (
+                          <span className="inline-block max-w-44 whitespace-normal wrap-normal">
+                            {row.values[col.key]}
                           </span>
                         ) : (
-                          (row.values[index] ?? <span className="text-quiet">—</span>)
+                          row.values[col.key]
                         )}
                       </td>
                     ))}

@@ -1,6 +1,6 @@
 import type { FigureExplanation } from '../../api/explanations.ts'
 import { periodLabel } from './periodLabel.ts'
-import { DataTable } from '../../ui/DataTable.tsx'
+import { CellWords, DataTable } from '../../ui/DataTable.tsx'
 import { SectionHeading } from '../../ui/Panel.tsx'
 import { withUnit } from './withUnit.ts'
 
@@ -30,7 +30,7 @@ export function WorkedFormula({ ticker, periodType, unit, formula }: Props) {
         rows={formula.inputs.map((input, index) => ({
           key: String(index),
           label: input.label,
-          values: [inputValue(input)],
+          values: { value: inputValue(input) },
         }))}
       />
       <p>
@@ -41,6 +41,6 @@ export function WorkedFormula({ ticker, periodType, unit, formula }: Props) {
 }
 
 function inputValue({ counted_as_zero, value, text, unit }: Formula['inputs'][number]) {
-  if (counted_as_zero) return 'not reported, counted as zero'
-  return value === null ? text : withUnit(text, unit)
+  if (counted_as_zero) return <CellWords>not reported, counted as zero</CellWords>
+  return value === null ? <CellWords>{text}</CellWords> : withUnit(text, unit)
 }

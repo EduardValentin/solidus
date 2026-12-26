@@ -1,6 +1,6 @@
 import type { PanelData } from '../../api/panels.ts'
 import { shownPeriodType } from '../../features/explanations/shownPeriodType.ts'
-import { DataTable } from '../../ui/DataTable.tsx'
+import { CellWords, DataTable } from '../../ui/DataTable.tsx'
 import { unitWords, withMinusSign } from '../../ui/format.ts'
 import type { PanelProps } from '../registry.ts'
 import { figureRow } from './figureRow.tsx'
@@ -32,7 +32,12 @@ export function SeriesTable({ title, data, ...actions }: Props) {
           actions,
           shared === null && unit ? label + ' (' + unitWords(unit) + ')' : label,
         ),
-        values: points.toReversed().map((point) => withMinusSign(point.text)),
+        values: Object.fromEntries(
+          points.map((point, i) => [
+            data.periods[i].label,
+            point.value === null ? <CellWords>{point.text}</CellWords> : withMinusSign(point.text),
+          ]),
+        ),
       }))}
     />
   )

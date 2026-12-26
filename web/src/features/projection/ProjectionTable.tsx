@@ -34,24 +34,29 @@ export function ProjectionTable({ projection, case: shown }: { projection: Proje
         key: row.name,
         label: <RowLabel row={row} />,
         info: (row.computed || row.formula !== null) && <RowExplanation row={row} />,
-        values: row.values.map((value, column) => {
-          // The base year is reported, so only a projected year of an assumption is edited.
-          const assumed = column === 0 || row.computed ? undefined : found.values[row.name]?.[column - 1]
-          return assumed === undefined ? (
-            formatFigure(value, row.unit)
-          ) : (
-            <AssumptionCell
-              key={`${shown}-${row.name}-${years[column]}`}
-              ticker={projection.company}
-              case={shown}
-              node={row.name}
-              label={row.label}
-              unit={row.unit}
-              fiscalYear={years[column]}
-              value={assumed}
-            />
-          )
-        }),
+        values: Object.fromEntries(
+          row.values.map((value, column) => {
+            // The base year is reported, so only a projected year of an assumption is edited.
+            const assumed = column === 0 || row.computed ? undefined : found.values[row.name]?.[column - 1]
+            return [
+              years[column],
+              assumed === undefined ? (
+                formatFigure(value, row.unit)
+              ) : (
+                <AssumptionCell
+                  key={`${shown}-${row.name}-${years[column]}`}
+                  ticker={projection.company}
+                  case={shown}
+                  node={row.name}
+                  label={row.label}
+                  unit={row.unit}
+                  fiscalYear={years[column]}
+                  value={assumed}
+                />
+              ),
+            ]
+          }),
+        ),
       }))}
     />
   )

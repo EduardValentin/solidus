@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import type { CaseName, Projection, ProjectionTracking } from '../../api/projections.ts'
-import { DataTable } from '../../ui/DataTable.tsx'
+import { CellWords, DataTable } from '../../ui/DataTable.tsx'
 import { formatFigure, rowUnitWords } from '../../ui/format.ts'
 import { Panel } from '../../ui/Panel.tsx'
 import { Status } from '../../ui/Status.tsx'
@@ -9,7 +9,12 @@ import { Status } from '../../ui/Status.tsx'
 type Tracked = ProjectionTracking['cases'][number]['assumptions'][number]
 type Node = Projection['nodes'][number]
 
-const COLUMNS = ['Fiscal year', 'Assumed', 'Reported', 'Status']
+const COLUMNS = [
+  { key: 'year', label: 'Fiscal year' },
+  { key: 'assumed', label: 'Assumed' },
+  { key: 'reported', label: 'Reported' },
+  { key: 'status', label: 'Status' },
+] as const
 
 type Props = { projection: Projection; tracking: ProjectionTracking; case: CaseName }
 
@@ -26,7 +31,7 @@ export function TrackingStatus({ projection, tracking, case: shown }: Props) {
         fit
         caption="Tracked assumptions"
         unit="Assumption"
-        columns={COLUMNS.map((column) => ({ key: column, label: column }))}
+        columns={COLUMNS}
         rows={projection.nodes
           .filter((node) => node.kind === 'assumption')
           .flatMap((node) => assumptionRows(node, judged.get(node.name)))}
@@ -44,29 +49,43 @@ function assumptionRows(node: Node, tracked: Tracked | undefined) {
       <div className="text-caption font-normal text-secondary">{rowUnitWords(node.unit)}</div>
     </div>
   )
-  const row = (key: string, values: ReactNode[]) => ({ key: `${node.name}-${key}`, label, values })
+  const row = (key: string, values: Record<(typeof COLUMNS)[number]['key'], ReactNode>) => ({
+    key: `${node.name}-${key}`,
+    label,
+    values,
+  })
 
-  if (!tracked) return [row('untracked', [null, null, null, <Status key="status" status="missing" label="Not tracked" />])]
+  if (!tracked)
+    return [
+      row('untracked', {
+        year: null,
+        assumed: null,
+        reported: null,
+        status: <Status status="missing" label="Not tracked" />,
+      }),
+    ]
 
   const { completed, in_progress: running, unit, reason, status } = tracked
   const inProgress =
     running &&
-    row('running', [
-      <span key="period">
-        TTM to Q{running.fiscal_quarter} FY{running.fiscal_year}
-        <span className="block text-caption text-secondary">In progress</span>
-      </span>,
-      formatFigure(running.assumed, unit),
-      formatFigure(running.reported, unit),
-      <Status key="status" status={running.status} />,
-    ])
+    row('running', {
+      year: (
+        <span key="period">
+          TTM to Q{running.fiscal_quarter} FY{running.fiscal_year}
+          <span className="block text-caption text-secondary">In progress</span>
+        </span>
+      ),
+      assumed: formatFigure(running.assumed, unit),
+      reported: formatFigure(running.reported, unit),
+      status: <Status status={running.status} />,
+    })
   if (!completed && inProgress) return [inProgress]
 
-  const done = row('completed', [
-    completed ? `FY${completed.fiscal_year}` : null,
-    formatFigure(completed?.assumed ?? null, unit),
-    completed ? formatFigure(completed.reported, unit) : reason,
-    <Status key="status" status={status} />,
-  ])
+  const done = row('completed', {
+    year: completed ? `FY${completed.fiscal_year}` : null,
+    assumed: formatFigure(completed?.assumed ?? null, unit),
+    reported: completed ? formatFigure(completed.reported, unit) : reason && <CellWords>{reason}</CellWords>,
+    status: <Status status={status} />,
+  })
   return inProgress ? [done, inProgress] : [done]
 }

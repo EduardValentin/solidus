@@ -14,7 +14,7 @@ import { PRICE_COLUMN, usageRow } from './usageRows.tsx'
 
 const COLUMNS = [
   PRICE_COLUMN,
-  { key: 'work', label: 'Kind of work' },
+  { key: 'work', label: 'Kind of work', kind: 'words' as const },
   { key: 'when', label: 'When' },
   { key: 'outcome', label: 'Outcome' },
 ]
@@ -28,11 +28,11 @@ const row = (run: UsageRun) =>
       </Link>
     ),
     of: `run ${run.run_id}, ${run.company}`,
-    cells: [
-      <span>{workName(run.work)}</span>,
-      <time dateTime={run.ran_at}>{runTime(run.ran_at)}</time>,
-      <RunBadge run={run} />,
-    ],
+    cells: {
+      work: workName(run.work),
+      when: <time dateTime={run.ran_at}>{runTime(run.ran_at)}</time>,
+      outcome: <RunBadge run={run} />,
+    },
     usage: run.usage,
     estimatedUsd: run.estimated_usd,
   })
