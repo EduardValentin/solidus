@@ -21,12 +21,14 @@ import { Button, ButtonLink, IconButton } from '../ui/Button.tsx'
 import { ChartFrame, ChartTooltip, Legend, RangeTrigger, type ChartSeries } from '../ui/ChartFrame.tsx'
 import { Check } from '../ui/Check.tsx'
 import { DataTable } from '../ui/DataTable.tsx'
+import { Facts } from '../ui/Facts.tsx'
 import { Dialog } from '../ui/Dialog.tsx'
 import { Disclosure } from '../ui/Disclosure.tsx'
 import { Field, Select } from '../ui/Field.tsx'
 import { ListRow, RecordList } from '../ui/ListRow.tsx'
 import { RowTable } from '../ui/RowTable.tsx'
 import { Menu } from '../ui/Menu.tsx'
+import { Meter } from '../ui/Meter.tsx'
 import { MiniBars } from '../ui/MiniBars.tsx'
 import { CompanyIndex, CompanyLayout, Page, Reading, SubjectPicker } from '../ui/Page.tsx'
 import { Panel, SectionHeading } from '../ui/Panel.tsx'
@@ -36,6 +38,7 @@ import { Skeleton, State } from '../ui/State.tsx'
 import { Status, statuses, type StatusName } from '../ui/Status.tsx'
 import { NavTabs, Tabs } from '../ui/Tabs.tsx'
 import { Notice } from '../ui/Notice.tsx'
+import { Timeline } from '../ui/Timeline.tsx'
 import { useToast } from '../ui/Toast.tsx'
 import { Comparison } from '../ui/Comparison.tsx'
 import { ConfirmDialog } from '../ui/ConfirmDialog.tsx'
@@ -44,6 +47,7 @@ import { PinnedControls } from '../ui/PinnedControls.tsx'
 import { TitleWithState } from '../ui/TitleWithState.tsx'
 import { Cite, Prose } from '../ui/Prose.tsx'
 import { SortableList, SortableRow } from '../ui/SortableRow.tsx'
+import { useReturnFocus } from '../ui/useReturnFocus.ts'
 
 const subjects = [
   { label: 'Overview', icon: LayoutGrid, to: '?view=company' },
@@ -264,6 +268,7 @@ function Feedback() {
           {(Object.keys(statuses) as StatusName[]).map((status) => (
             <Status key={status} status={status} period={status === 'needs_renewal' ? 'FY2025' : undefined} />
           ))}
+          <Status status="done" iconOnly />
         </div>
         <Notice tone="watch">Waiting for the next filing.</Notice>
         <Disclosure title="Source notes" meta="FY2025">
@@ -454,6 +459,32 @@ function Charts() {
         <Plot {...view} enlarged />
       </Dialog>
     </>
+  )
+}
+
+function RunRecord() {
+  const remember = useReturnFocus('gallery', true)
+  return (
+    <Panel
+      title="Run record"
+      actions={
+        <ButtonLink variant="plain" to="?view=company" onClick={() => remember('?view=company')}>
+          Open and return
+        </ButtonLink>
+      }
+    >
+      <div className="grid gap-4">
+        <Meter label="Estimate" words="$0.42 of $3.00" value={0.42} max={3} />
+        <Facts facts={[['Started', '26 Dec 2025, 11:00'], ['Ended', '26 Dec 2025, 11:40']]} />
+        <Timeline
+          entries={[
+            { key: 1, at: '2025-12-26T11:00:00Z', action: 'Read a document', target: 'QZRX' },
+            { key: 2, at: '2025-12-26T11:01:00Z', action: 'Saved a section', target: 'Business', detail: 'Accepted.' },
+            { key: 3, at: '2025-12-26T11:02:00Z', action: 'Search failed', failed: true },
+          ]}
+        />
+      </div>
+    </Panel>
   )
 }
 
@@ -738,6 +769,7 @@ export default function SystemPage() {
         </div>
         <Charts />
         <Rows />
+        <RunRecord />
         <LongForms />
         <States />
       </div>
