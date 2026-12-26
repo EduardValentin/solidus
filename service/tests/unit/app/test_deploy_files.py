@@ -178,7 +178,7 @@ STUB_DF = """#!/bin/bash
 echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
 echo "/dev/sda1 28000000 0 $FREE_KB 0% /"
 """
-REPOSITORY = "ghcr.io/owner/investing-research"
+REPOSITORY = "ghcr.io/owner/solidus"
 OTHER_REPOSITORY = "ghcr.io/owner/other-app"
 THREE_GB_IN_KB = 3 * 1024 * 1024
 
@@ -210,7 +210,7 @@ def deploy(host, **changed):
         "RUNNING_IMAGE": "",
         "FREE_KB": str(THREE_GB_IN_KB),
         "SRV_ROOT": str(host),
-        "APP_IMAGE": "ghcr.io/owner/investing-research@sha256:" + "a" * 64,
+        "APP_IMAGE": "ghcr.io/owner/solidus@sha256:" + "a" * 64,
         "EDGE_HOSTNAME": "edge.example.net",
         "OWNER_SOURCE_IPS": "100.64.0.1, 100.64.0.2",
         "HOST_LABEL": "edge.example.net",
@@ -362,7 +362,7 @@ def test_a_step_that_fails_ends_the_deploy_before_the_route(host, step):
 
 @pytest.mark.parametrize("name, value", [
     ("APP_IMAGE", ""),
-    ("APP_IMAGE", "ghcr.io/owner/investing-research:latest"),
+    ("APP_IMAGE", "ghcr.io/owner/solidus:latest"),
     ("EDGE_HOSTNAME", ""),
     ("EDGE_HOSTNAME", "edge`) || Host(`other"),
     ("OWNER_SOURCE_IPS", ""),
@@ -384,24 +384,43 @@ def test_a_value_it_cannot_use_is_refused_by_name(host, name, value):
 
 
 WORKFLOW = ".github/workflows/ci.yml"
-FEATURE_BRANCH = "docs/research-platform-plan"
+CONNECT = ".github/actions/remote-connect/action.yml"
+ADDRESS_SECRETS = ("TEST_NODE_HOSTNAME", "TEST_EDGE_HOSTNAME", "TEST_OWNER_SOURCE_IPS", "TEST_SSH_KNOWN_HOSTS")
 
 
 def jobs():
     return blocks_under("jobs", text_of(WORKFLOW))
 
 
-def test_every_job_can_be_switched_to_the_owners_runner():
+def test_every_job_runs_on_a_machine_of_github():
     named = [re.findall(r"^    runs-on: (.*)$", block, re.M) for block in jobs().values()]
-    assert named == [["${{ vars.CI_RUNNER || 'ubuntu-24.04' }}"]] * len(jobs())
+    assert named == [["ubuntu-24.04"]] * len(jobs())
+    assert "self-hosted" not in text_of(WORKFLOW)
 
 
-def test_the_feature_branch_is_named_once():
-    named = [path.read_text().count(FEATURE_BRANCH) for path in (ROOT / ".github").rglob("*") if path.is_file()]
-    assert sum(named) == 1
+def test_main_is_the_only_branch_that_is_pushed_and_deployed():
     workflow = text_of(WORKFLOW)
-    assert f"  FEATURE_BRANCH: &feature_branch {FEATURE_BRANCH}\n" in workflow
-    assert "    branches: [main, *feature_branch]\n" in workflow
+    assert "  push:\n    branches: [main]\n" in workflow
+    assert workflow.count("        if: github.ref == 'refs/heads/main'\n") == 2
+    assert "pull_request_target" not in workflow
+    assert re.search(r"^permissions:\n  contents: read\n\n", workflow, re.M)
+
+
+def test_the_addresses_are_secrets_and_the_base_path_is_a_variable():
+    workflow = text_of(WORKFLOW)
+    for name in ADDRESS_SECRETS:
+        assert f"secrets.{name} }}}}" in workflow
+        assert f"vars.{name}" not in workflow
+    assert re.findall(r"vars\.(\w+)", workflow) == ["TEST_APP_BASE_PATH"]
+
+
+def test_only_the_deploy_job_reads_secrets_and_only_in_the_test_environment():
+    assert [name for name, block in jobs().items() if "secrets." in block] == ["deploy_test"]
+    assert "    environment: test\n" in jobs()["deploy_test"]
+
+
+def test_the_image_is_named_after_the_repository():
+    assert "ghcr.io/${owner}/solidus:${GITHUB_SHA}" in jobs()["image"]
 
 
 LOCK_USERS = {"unit-tests": "make test", "postgres-tests": "service/tests/postgres", "image": "docker/build-push-action"}
@@ -426,11 +445,8 @@ def test_a_weekly_run_keeps_clear_of_the_backup():
     assert '  schedule:\n    - cron: "17 1 * * 0"\n' in text_of(WORKFLOW)
 
 
-def test_the_deploy_job_runs_only_for_the_two_branches():
-    assert (
-        "      deployable: ${{ github.ref == 'refs/heads/main' "
-        "|| github.ref == format('refs/heads/{0}', env.FEATURE_BRANCH) }}\n"
-    ) in jobs()["image"]
+def test_the_deploy_job_runs_only_for_main():
+    assert "      deployable: ${{ github.ref == 'refs/heads/main' }}\n" in jobs()["image"]
     assert (
         "    if: github.event_name != 'pull_request' && needs.image.outputs.deployable == 'true'\n"
     ) in jobs()["deploy_test"]
@@ -516,8 +532,8 @@ def run_head_check(tmp_path, branch_head):
         "CALLS": str(calls),
         "BRANCH_HEAD": branch_head,
         "GITHUB_OUTPUT": str(outputs),
-        "GITHUB_REPOSITORY": "owner/investing-research",
-        "GITHUB_REF": f"refs/heads/{FEATURE_BRANCH}",
+        "GITHUB_REPOSITORY": "owner/solidus",
+        "GITHUB_REF": "refs/heads/main",
         "GITHUB_SHA": DEPLOYED_SHA,
     }
     ran = subprocess.run(["bash", "-e", "-c", script], env=environment, capture_output=True, text=True)
@@ -529,14 +545,14 @@ def test_the_head_of_the_branch_is_deployed(tmp_path):
     ran, outputs, asked = run_head_check(tmp_path, DEPLOYED_SHA)
     assert ran.returncode == 0, ran.stderr
     assert outputs == "current=true\n"
-    assert f"repos/owner/investing-research/git/ref/heads/{FEATURE_BRANCH} " in asked
+    assert "repos/owner/solidus/git/ref/heads/main " in asked
 
 
 def test_a_commit_the_branch_has_moved_past_is_skipped_and_passes(tmp_path):
     ran, outputs, _ = run_head_check(tmp_path, "b" * 40)
     assert ran.returncode == 0, ran.stderr
     assert outputs == "current=false\n"
-    assert f"Not deploying {DEPLOYED_SHA}: the head of {FEATURE_BRANCH} is now {'b' * 40}." in ran.stdout
+    assert f"Not deploying {DEPLOYED_SHA}: the head of main is now {'b' * 40}." in ran.stdout
 
 
 def test_a_branch_head_that_cannot_be_read_fails_the_deploy(tmp_path):
@@ -555,3 +571,102 @@ def test_every_step_that_changes_the_host_follows_the_head_check():
     assert "if:" not in steps[HEAD_CHECK]
     for name in changing:
         assert "        if: steps.head.outputs.current == 'true'\n" in steps[name]
+
+
+MASKING = "Mask each address"
+
+
+def step_script(step, indent):
+    lines = step.split(f"{indent}run: |\n", 1)[1].splitlines()
+    body = indent + "  "
+    script = []
+    for line in lines:
+        if line and not line.startswith(body):
+            break
+        script.append(line.removeprefix(body))
+    return "\n".join(script)
+
+
+def run_masking(**secrets):
+    script = step_script(deploy_steps()[MASKING], "        ")
+    environment = {"PATH": os.environ["PATH"]} | dict.fromkeys(ADDRESS_SECRETS, "") | secrets
+    ran = subprocess.run(["bash", "-e", "-c", script], env=environment, capture_output=True, text=True)
+    assert ran.returncode == 0, ran.stderr
+    assert all(line.startswith("::add-mask::") for line in ran.stdout.splitlines())
+    return {line.removeprefix("::add-mask::") for line in ran.stdout.splitlines()}
+
+
+def test_the_addresses_are_masked_before_any_other_step_reads_them():
+    names = list(deploy_steps())
+    assert names[names.index(MASKING) + 1] == "Check the deploy configuration"
+    assert not [name for name in names[:names.index(MASKING)] if "secrets." in deploy_steps()[name]]
+
+
+def test_each_part_of_each_address_is_masked_by_itself():
+    masked = run_masking(
+        TEST_NODE_HOSTNAME="node-one.example-net.example.",
+        TEST_EDGE_HOSTNAME="edge-one.example-net.example",
+        TEST_OWNER_SOURCE_IPS="100.64.0.1, 100.64.0.2,\n100.64.0.3",
+        TEST_SSH_KNOWN_HOSTS="node-one,100.64.0.9 ssh-ed25519 AAAAkeyone\nalias-two ssh-ed25519 AAAAkeytwo",
+    )
+    assert masked >= {
+        "node-one.example-net.example", "node-one", "example-net.example", "example-net",
+        "edge-one.example-net.example", "edge-one", "100.64.0.1", "100.64.0.2", "100.64.0.3",
+        "100.64.0.9", "AAAAkeyone", "alias-two", "AAAAkeytwo",
+    }
+    assert "ssh-ed25519" not in masked
+
+
+def test_masking_nothing_is_no_error():
+    assert run_masking() == set()
+
+
+STUB_TAILSCALE = """#!/bin/bash
+echo "$*" >> "$CALLS"
+case "$1" in
+  status) cat "$STATUS" ;;
+  ping) echo "pong from node-one (100.64.0.9) via 203.0.113.7:41641"; exit "$PING_EXIT" ;;
+esac
+"""
+
+
+def connect(tmp_path, ping_exit="0"):
+    steps = re.split(r"^    - name: ", text_of(CONNECT), flags=re.M)
+    [step] = [step for step in steps if step.startswith("Resolve the host")]
+    stub = tmp_path / "tailscale"
+    stub.write_text(STUB_TAILSCALE)
+    stub.chmod(0o755)
+    (tmp_path / "status").write_text(
+        '{"Peer": {"a": {"DNSName": "node-one.example.test.", "TailscaleIPs": ["100.64.0.9"]}}}'
+    )
+    environment = {
+        "PATH": f"{tmp_path}:{os.environ['PATH']}",
+        "CALLS": str(tmp_path / "calls"),
+        "STATUS": str(tmp_path / "status"),
+        "PING_EXIT": ping_exit,
+        "REACH_SECONDS": "0",
+        "RUNNER_TEMP": str(tmp_path),
+        "GITHUB_ACTION_PATH": str(ROOT / ".github/actions/remote-connect"),
+        "NODE_HOSTNAME": "node-one.example.test",
+        "SSH_KNOWN_HOSTS": "node-one.example.test ssh-ed25519 AAAAkey",
+    }
+    return subprocess.run(
+        ["bash", "-c", step_script(step, "      ")], env=environment, capture_output=True, text=True, timeout=30,
+    )
+
+
+def test_the_resolved_address_is_masked_and_the_ping_prints_nothing(tmp_path):
+    ran = connect(tmp_path)
+    assert ran.returncode == 0, ran.stderr
+    assert ran.stdout == "::add-mask::100.64.0.9\n"
+    assert (tmp_path / "remote-deploy/ssh-target").read_text() == "root@100.64.0.9"
+
+
+def test_a_host_that_does_not_answer_fails_the_connection(tmp_path):
+    ran = connect(tmp_path, ping_exit="1")
+    assert ran.returncode == 1
+    assert "203.0.113.7" not in ran.stdout + ran.stderr
+
+
+def test_the_tailscale_action_pings_nothing():
+    assert "ping:" not in text_of(CONNECT)

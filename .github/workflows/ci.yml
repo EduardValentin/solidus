@@ -1,14 +1,11 @@
 name: CI
 
-env:
-  FEATURE_BRANCH: &feature_branch docs/research-platform-plan
-
 on:
   pull_request:
   schedule:
     - cron: "17 1 * * 0"
   push:
-    branches: [main, *feature_branch]
+    branches: [main]
   workflow_dispatch:
     inputs:
       health_path:
@@ -21,7 +18,7 @@ permissions:
 jobs:
   agent-sdk:
     name: Newest agent SDK
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,7 +34,7 @@ jobs:
 
   unit-tests:
     needs: agent-sdk
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,7 +49,7 @@ jobs:
 
   postgres-tests:
     needs: agent-sdk
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       postgres:
@@ -77,7 +74,7 @@ jobs:
       - run: uv run --project service pytest service/tests/postgres -m postgres -q
 
   frontend-tests:
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -90,7 +87,7 @@ jobs:
       - run: make web-install web-check
 
   frontend-e2e:
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -104,14 +101,14 @@ jobs:
   image:
     name: Image
     needs: agent-sdk
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
       packages: write
     outputs:
       image: ${{ steps.push.outputs.image }}
-      deployable: ${{ github.ref == 'refs/heads/main' || github.ref == format('refs/heads/{0}', env.FEATURE_BRANCH) }}
+      deployable: ${{ github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -125,7 +122,7 @@ jobs:
         id: name
         run: |
           owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
-          echo "tag=ghcr.io/${owner}/investing-research:${GITHUB_SHA}" >> "${GITHUB_OUTPUT}"
+          echo "tag=ghcr.io/${owner}/solidus:${GITHUB_SHA}" >> "${GITHUB_OUTPUT}"
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -141,7 +138,7 @@ jobs:
           tags: ${{ steps.name.outputs.tag }}
 
       - name: Log in to GHCR
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
         with:
           registry: ghcr.io
@@ -150,7 +147,7 @@ jobs:
 
       - name: Push the image
         id: push
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         env:
           TAG: ${{ steps.name.outputs.tag }}
         run: |
@@ -163,7 +160,7 @@ jobs:
 
   all_checks:
     name: All checks passed
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     needs: [unit-tests, postgres-tests, frontend-tests, frontend-e2e, image]
@@ -185,10 +182,12 @@ jobs:
 
   deploy_test:
     name: Deploy to TEST
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     needs: [unit-tests, postgres-tests, frontend-tests, frontend-e2e, image]
     if: github.event_name != 'pull_request' && needs.image.outputs.deployable == 'true'
+    # Holds the deploy's secrets, and only main may use it
+    environment: test
     permissions:
       contents: read
       packages: read
@@ -200,13 +199,51 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Mask each address
+        env:
+          TEST_NODE_HOSTNAME: ${{ secrets.TEST_NODE_HOSTNAME }}
+          TEST_EDGE_HOSTNAME: ${{ secrets.TEST_EDGE_HOSTNAME }}
+          TEST_OWNER_SOURCE_IPS: ${{ secrets.TEST_OWNER_SOURCE_IPS }}
+          TEST_SSH_KNOWN_HOSTS: ${{ secrets.TEST_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+
+          # GitHub masks a secret only as a whole, so each part that can be printed alone is masked too
+          mask() {
+            if ((${#1} >= 4)); then echo "::add-mask::$1"; fi
+          }
+          mask_host() {
+            local name="${1%.}" domain
+            mask "${name}"
+            mask "${name%%.*}"
+            if [[ "${name}" == *.* ]]; then
+              domain="${name#*.}"
+              mask "${domain}"
+              mask "${domain%%.*}"
+            fi
+          }
+
+          mask_host "${TEST_NODE_HOSTNAME}"
+          mask_host "${TEST_EDGE_HOSTNAME}"
+          read -r -d '' -a addresses <<< "${TEST_OWNER_SOURCE_IPS//,/ }" || true
+          for address in ${addresses[@]+"${addresses[@]}"}; do
+            mask "${address}"
+          done
+          while read -r hosts _ key _; do
+            IFS=, read -r -a names <<< "${hosts}"
+            for name in ${names[@]+"${names[@]}"}; do
+              mask_host "${name}"
+            done
+            mask "${key}"
+          done <<< "${TEST_SSH_KNOWN_HOSTS}"
+
       - name: Check the deploy configuration
         env:
-          TEST_NODE_HOSTNAME: ${{ vars.TEST_NODE_HOSTNAME }}
-          TEST_EDGE_HOSTNAME: ${{ vars.TEST_EDGE_HOSTNAME }}
-          TEST_SSH_KNOWN_HOSTS: ${{ vars.TEST_SSH_KNOWN_HOSTS }}
+          TEST_NODE_HOSTNAME: ${{ secrets.TEST_NODE_HOSTNAME }}
+          TEST_EDGE_HOSTNAME: ${{ secrets.TEST_EDGE_HOSTNAME }}
+          TEST_SSH_KNOWN_HOSTS: ${{ secrets.TEST_SSH_KNOWN_HOSTS }}
           TEST_APP_BASE_PATH: ${{ vars.TEST_APP_BASE_PATH }}
-          TEST_OWNER_SOURCE_IPS: ${{ vars.TEST_OWNER_SOURCE_IPS }}
+          TEST_OWNER_SOURCE_IPS: ${{ secrets.TEST_OWNER_SOURCE_IPS }}
           TAILSCALE_OAUTH_CLIENT_ID: ${{ secrets.TAILSCALE_OAUTH_CLIENT_ID }}
           TAILSCALE_OAUTH_SECRET: ${{ secrets.TAILSCALE_OAUTH_SECRET }}
         run: |
@@ -228,8 +265,8 @@ jobs:
       - name: Connect to the TEST host
         uses: ./.github/actions/remote-connect
         with:
-          node-hostname: ${{ vars.TEST_NODE_HOSTNAME }}
-          ssh-known-hosts: ${{ vars.TEST_SSH_KNOWN_HOSTS }}
+          node-hostname: ${{ secrets.TEST_NODE_HOSTNAME }}
+          ssh-known-hosts: ${{ secrets.TEST_SSH_KNOWN_HOSTS }}
           tailscale-oauth-client-id: ${{ secrets.TAILSCALE_OAUTH_CLIENT_ID }}
           tailscale-oauth-secret: ${{ secrets.TAILSCALE_OAUTH_SECRET }}
           tailscale-hostname: gha-investing-research-ci
@@ -264,9 +301,9 @@ jobs:
         if: steps.head.outputs.current == 'true'
         env:
           APP_IMAGE: ${{ needs.image.outputs.image }}
-          EDGE_HOSTNAME: ${{ vars.TEST_EDGE_HOSTNAME }}
-          OWNER_SOURCE_IPS: ${{ vars.TEST_OWNER_SOURCE_IPS }}
-          HOST_LABEL: ${{ vars.TEST_EDGE_HOSTNAME }}
+          EDGE_HOSTNAME: ${{ secrets.TEST_EDGE_HOSTNAME }}
+          OWNER_SOURCE_IPS: ${{ secrets.TEST_OWNER_SOURCE_IPS }}
+          HOST_LABEL: ${{ secrets.TEST_EDGE_HOSTNAME }}
           HEALTH_PATH: ${{ inputs.health_path }}
           GHCR_USERNAME: ${{ github.actor }}
           GHCR_TOKEN: ${{ github.token }}

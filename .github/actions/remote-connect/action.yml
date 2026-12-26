@@ -1,7 +1,7 @@
 name: Connect to an app host
 description: >-
-  Joins the tailnet, resolves the host's Tailscale IP and pins its SSH host key
-  for the steps that reach the host afterwards.
+  Joins the tailnet, resolves the host's Tailscale IP, masks it and pins the
+  host's SSH key for the steps that reach the host afterwards.
 
 inputs:
   node-hostname:
@@ -33,7 +33,6 @@ runs:
         oauth-secret: ${{ inputs.tailscale-oauth-secret }}
         hostname: ${{ inputs.tailscale-hostname }}
         tags: ${{ inputs.tailscale-tags }}
-        ping: ${{ inputs.node-hostname }}
 
     - name: Resolve the host over Tailscale and pin its SSH key
       shell: bash
@@ -46,14 +45,24 @@ runs:
 
         node_hostname="${NODE_HOSTNAME%.}"
         short_hostname="${node_hostname%%.*}"
-        ssh_ip="$(tailscale status --json | jq -r --arg fqdn "${node_hostname}." --arg raw "$node_hostname" --arg host "$short_hostname" '
-          [(.Peer // [])[] | select(.DNSName == $fqdn or .DNSName == $raw or .HostName == $host) | .TailscaleIPs[0]][0] // empty
-        ')"
-
-        if [[ -z "${ssh_ip}" ]]; then
-          echo "Could not resolve ${node_hostname} to a Tailscale IP"
-          exit 1
-        fi
+        # The action's own ping would print the host's addresses before they could be masked
+        deadline=$((SECONDS + ${REACH_SECONDS:-180}))
+        while true; do
+          ssh_ip="$(tailscale status --json | jq -r --arg fqdn "${node_hostname}." --arg raw "$node_hostname" --arg host "$short_hostname" '
+            [(.Peer // [])[] | select(.DNSName == $fqdn or .DNSName == $raw or .HostName == $host) | .TailscaleIPs[0]][0] // empty
+          ')"
+          if [[ -n "${ssh_ip}" ]]; then
+            echo "::add-mask::${ssh_ip}"
+            if tailscale ping --until-direct=false -c 1 "${ssh_ip}" > /dev/null 2>&1; then
+              break
+            fi
+          fi
+          if ((SECONDS >= deadline)); then
+            echo "Could not reach ${node_hostname} over Tailscale"
+            exit 1
+          fi
+          sleep 2
+        done
 
         install -d -m 0700 "${REMOTE_STATE_DIRECTORY}"
         printf 'root@%s' "${ssh_ip}" > "${REMOTE_STATE_DIRECTORY}/ssh-target"

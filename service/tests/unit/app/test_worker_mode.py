@@ -102,8 +102,7 @@ def test_the_tool_file_names_the_server_endpoint():
     assert list(servers) == ["research-data"]
     server = servers["research-data"]
     assert set(server) == {"type", "url"} and server["type"] == "http"
-    assert server["url"].startswith("https://") and server["url"].endswith("/investing-research/mcp")
-    assert "localhost" not in server["url"] and "127.0.0.1" not in server["url"]
+    assert server["url"] == "https://${RESEARCH_TEST_HOST}/investing-research/mcp"
 
 
 @pytest.fixture
