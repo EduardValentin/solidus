@@ -90,3 +90,23 @@ it('labels the mixed checkbox and supports native keyboard selection', async () 
   await userEvent.keyboard('{ArrowRight}')
   expect(options.getByLabelText('Quarterly')).toBeChecked()
 })
+
+it('keeps an unavailable action focusable, explains it and blocks submission', async () => {
+  const click = vi.fn()
+  const submit = vi.fn((event) => event.preventDefault())
+  render(
+    <form onSubmit={submit}>
+      <Button unavailable="A run is working" type="submit" onClick={click}>
+        Start
+      </Button>
+    </form>,
+  )
+  const button = screen.getByRole('button', { name: 'Start' })
+  await userEvent.tab()
+  expect(button).toHaveFocus()
+  expect(button).toHaveAccessibleDescription('A run is working')
+  await userEvent.keyboard('{Enter}')
+  await userEvent.click(button)
+  expect(click).not.toHaveBeenCalled()
+  expect(submit).not.toHaveBeenCalled()
+})

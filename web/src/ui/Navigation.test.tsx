@@ -28,7 +28,7 @@ it.each([false, true])('navigates enabled menu rows, selects and dismisses (phon
         trigger={<Button>Open</Button>}
         items={[
           { label: 'First', to: '/' },
-          { label: 'Disabled', disabled: true, onSelect: choose },
+          { label: 'Unavailable', unavailable: 'Already running', onSelect: choose },
           { label: 'Last', onSelect: choose },
         ]}
       />
@@ -39,6 +39,12 @@ it.each([false, true])('navigates enabled menu rows, selects and dismisses (phon
   await user.click(trigger)
   const first = await screen.findByRole('link', { name: 'First' })
   first.focus()
+  await user.keyboard('{ArrowDown}')
+  const unavailable = screen.getByRole('button', { name: 'Unavailable' })
+  expect(unavailable).toHaveFocus()
+  expect(unavailable).toHaveAccessibleDescription('Already running')
+  await user.keyboard('{Enter}')
+  expect(choose).not.toHaveBeenCalled()
   await user.keyboard('{ArrowDown}')
   expect(screen.getByRole('button', { name: 'Last' })).toHaveFocus()
   await user.keyboard('{Enter}')
@@ -114,6 +120,6 @@ it('keeps the anchor, focus target and action of a disclosure without content', 
   render(<Disclosure id="entry" tabIndex={-1} title="Entry" action={<Button onClick={request}>Judge</Button>} />)
   document.getElementById('entry')!.focus()
   expect(document.getElementById('entry')).toHaveFocus()
-  await userEvent.click(screen.getByRole('button',{name:'Judge'}))
+  await userEvent.click(screen.getByRole('button', { name: 'Judge' }))
   expect(request).toHaveBeenCalledOnce()
 })

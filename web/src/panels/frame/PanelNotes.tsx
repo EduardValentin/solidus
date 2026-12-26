@@ -62,6 +62,7 @@ export function PanelNotes({ title, notes }: { title: string; notes: Notes }) {
   return (
     <>
       <Button
+        size="compact"
         icon={notes.hasGaps ? TriangleAlert : NotebookText}
         variant="plain"
         aria-haspopup="dialog"

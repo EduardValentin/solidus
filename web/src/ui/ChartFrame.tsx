@@ -113,6 +113,7 @@ export function RangeTrigger({
   return (
     <Button
       ref={ref}
+      size="compact"
       icon={CalendarDays}
       trailing={ChevronDown}
       variant="plain"
@@ -148,8 +149,8 @@ export function ChartFrame({ legend, children, range, inspection, notes, enlarge
       </div>
       <div
         className={cx(
-          'flex flex-wrap items-center justify-between border-t border-rule px-2 py-2 @max-actions:px-1 @max-actions:[&_button]:px-2 @max-range:[&_button>span>svg:first-child]:hidden',
-          notes && inspection && '@max-plot:[&_button>span>svg:first-child]:hidden @max-plot:[&_button]:px-1',
+          'flex flex-wrap items-center justify-between border-t border-rule px-2 py-2 @max-actions:px-1 group',
+          notes && inspection && 'packed',
         )}
       >
         {range}

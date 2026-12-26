@@ -1,6 +1,6 @@
 import { cva, cx, type VariantProps } from 'class-variance-authority'
 import { LoaderCircle, type LucideIcon } from 'lucide-react'
-import type { ComponentProps } from 'react'
+import { useId, type ComponentProps } from 'react'
 import { Link } from 'react-router'
 
 const action = cva(
@@ -19,34 +19,57 @@ const action = cva(
 )
 
 type Action = VariantProps<typeof action> & { icon?: LucideIcon; trailing?: LucideIcon }
-type Props = Action & ComponentProps<'button'> & { pending?: boolean }
+type Props = Action & ComponentProps<'button'> & { pending?: boolean; unavailable?: boolean | string; size?: 'compact' }
 
 export function Button({
   variant,
   icon: Icon,
   trailing: End,
   pending,
+  unavailable,
+  size,
   className,
   children,
   type = 'button',
   ...rest
 }: Props) {
+  const reasonId = useId()
+  const reason = typeof unavailable === 'string' && unavailable
+  const blocked = pending || !!unavailable || rest['aria-disabled'] === true || rest['aria-disabled'] === 'true'
+  const compact = size === 'compact'
   return (
-    <button
-      type={type}
-      className={action({ variant, className })}
-      {...rest}
-      aria-busy={pending || undefined}
-      aria-disabled={pending || rest['aria-disabled']}
-      onClick={pending ? (event) => event.preventDefault() : rest.onClick}
-    >
-      {pending && <LoaderCircle aria-hidden size={18} className="absolute animate-spin" />}
-      <span className={cx('inline-flex items-center gap-2', pending && 'opacity-0')}>
-        {Icon && <Icon aria-hidden size={18} />}
-        {children}
-        {End && <End aria-hidden size={18} />}
-      </span>
-    </button>
+    <>
+      <button
+        type={type}
+        className={action({
+          variant,
+          className: cx(compact && '@max-actions:px-2 @max-plot:group-[.packed]:px-1', className),
+        })}
+        {...rest}
+        aria-busy={pending || undefined}
+        aria-disabled={blocked || undefined}
+        aria-describedby={[rest['aria-describedby'], reason && reasonId].filter(Boolean).join(' ') || undefined}
+        onClick={blocked ? (event) => event.preventDefault() : rest.onClick}
+      >
+        {pending && <LoaderCircle aria-hidden size={18} className="absolute animate-spin" />}
+        <span className={cx('inline-flex items-center gap-2', pending && 'opacity-0')}>
+          {Icon && (
+            <Icon
+              aria-hidden
+              size={18}
+              className={compact ? '@max-range:hidden @max-plot:group-[.packed]:hidden' : undefined}
+            />
+          )}
+          {children}
+          {End && <End aria-hidden size={18} />}
+        </span>
+      </button>
+      {reason && (
+        <span id={reasonId} className={variant === 'plain' ? 'sr-only' : 'block text-caption text-quiet'}>
+          {reason}
+        </span>
+      )}
+    </>
   )
 }
 
