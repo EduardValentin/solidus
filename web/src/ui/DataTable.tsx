@@ -65,7 +65,7 @@ export function DataTable<Key extends string>({ caption, unit, columns, rows, no
                     aria-label={col.fullLabel}
                     className={cx(numeric, 'sticky top-0 z-20 bg-raised font-medium', col.latest && latest)}
                   >
-                    <span className="inline-block max-w-36 whitespace-normal">{col.label}</span>
+                    <span className="inline-block w-max max-w-36 whitespace-normal">{col.label}</span>
                     {col.detail && <span className="block text-caption font-normal text-quiet">{col.detail}</span>}
                   </th>
                 ))}

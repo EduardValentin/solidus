@@ -7,6 +7,7 @@ import { expect, it, vi } from 'vitest'
 import { ChartTooltip, Legend, RangeTrigger, type ChartSeries } from './ChartFrame.tsx'
 import { DataTable } from './DataTable.tsx'
 import { ListRow } from './ListRow.tsx'
+import { RowTable } from './RowTable.tsx'
 import { Stat, StatStrip } from './Stat.tsx'
 
 const series: ChartSeries[] = [
@@ -88,4 +89,20 @@ it('matches values to the key even when headings move', () => {
     />,
   )
   expect(screen.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['2 USD', '1 USD'])
+})
+
+it('refuses columns that would overlap in a stacked row', () => {
+  expect(() =>
+    render(
+      <RowTable
+        label="Companies"
+        columns={[
+          { key: 'name', head: 'Name', stacked: 'title' },
+          { key: 'status', head: 'Status', stacked: 'beside' },
+          { key: 'price', head: 'Price', stacked: 'beside' },
+        ]}
+        rows={[]}
+      />,
+    ),
+  ).toThrow('Repeated stacked column in Companies')
 })

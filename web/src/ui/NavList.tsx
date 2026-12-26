@@ -1,9 +1,10 @@
 import { ChevronDown, type LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Link, type To } from 'react-router'
 
 import { moveFocus } from './moveFocus.ts'
 
-type Item = { key: string; label: string; to: To; icon?: LucideIcon; divider?: boolean }
+type Item = { key: string; label: ReactNode; to: To; icon?: LucideIcon; divider?: boolean }
 
 type Props = {
   label: string
