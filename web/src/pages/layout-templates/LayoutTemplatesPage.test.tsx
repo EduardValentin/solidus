@@ -150,6 +150,30 @@ describe('LayoutTemplatesPage', () => {
     expect(readTheTemplate, 'a deleted template is not read again').toHaveLength(1)
   })
 
+  it('reads the companies of a template again, and keeps deleting unavailable until it has them', async () => {
+    service()
+    const answered = vi.mocked(fetch).getMockImplementation()!
+    let failing = true
+    vi.mocked(fetch).mockImplementation(async (url, init) =>
+      failing && String(url).endsWith('/layout-templates/2')
+        ? Response.json({ error: 'the database is down' }, { status: 503 })
+        : answered(url, init),
+    )
+    const user = userEvent.setup()
+    open()
+    await row('Retail')
+
+    await chooseAction(user, 'Retail', 'Delete')
+    const dialog = within(screen.getByRole('dialog', { name: 'Delete Retail?' }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Its companies could not be read: the database is down')
+    expect(dialog.getByRole('button', { name: 'Delete the template' })).toHaveAttribute('aria-disabled', 'true')
+
+    failing = false
+    await user.click(dialog.getByRole('button', { name: 'Try again' }))
+
+    expect(await dialog.findByText('DECK returns to the default template, Standard.')).toBeInTheDocument()
+  })
+
   it('marks another template as the default', async () => {
     const sent = service()
     const user = userEvent.setup()

@@ -72,6 +72,29 @@ describe('the list of runs', () => {
     expect(screen.queryByRole('button', { name: 'Show older runs' })).toBeNull()
   })
 
+  it('reads the failed older page again', async () => {
+    let failing = true
+    const fetched = serve((_method, url) => {
+      if (url.includes('offset=0')) return { runs: [DONE], more: 1 }
+      if (failing) return Response.json({ error: 'the database is down' }, { status: 503 })
+      return { runs: [run({ id: 1, company: 'ON' })], more: 0 }
+    })
+    renderWithClient(
+      <MemoryRouter>
+        <RunsPage />
+      </MemoryRouter>,
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Show older runs' }))
+    await screen.findByRole('alert')
+    failing = false
+    fetched.mockClear()
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByRole('link', { name: 'ON' })).toBeInTheDocument()
+    expect(fetched.mock.calls.map(([url]) => url)).toEqual(['/api/runs?limit=20&offset=1'])
+  })
+
   it('says when no agent has run', async () => {
     show({ runs: [] })
 

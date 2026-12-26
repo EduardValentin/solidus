@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ResearchItem } from '../../api/research.ts'
@@ -96,5 +97,22 @@ describe('ResearchOverview', () => {
     renderWithRouter(<ResearchOverview company={company({ depth: 'researched' })} />)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('the database is down')
+  })
+
+  it('reads the research again after a failed read', async () => {
+    let failing = true
+    serve((_method, url) => {
+      if (!url.includes('/research?')) return url.includes('/run-kinds') ? kinds : { runs: [], more: 0 }
+      return failing
+        ? Response.json({ error: 'the database is down' }, { status: 503 })
+        : { latest: {}, items: ITEMS, more: 0 }
+    })
+    renderWithRouter(<ResearchOverview company={company({ depth: 'researched' })} />)
+    await screen.findByRole('alert')
+
+    failing = false
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByRole('list', { name: 'Reports' })).toBeInTheDocument()
   })
 })

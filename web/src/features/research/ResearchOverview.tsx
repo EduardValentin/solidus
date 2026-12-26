@@ -4,8 +4,8 @@ import type { CompanyStatus } from '../../api/companies.ts'
 import { useResearch } from '../../api/research.ts'
 import type { Run } from '../../api/runs.ts'
 import { ButtonLink } from '../../ui/Button.tsx'
-import { Notice } from '../../ui/Notice.tsx'
 import { Panel } from '../../ui/Panel.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
 import { Skeleton } from '../../ui/State.tsx'
 import { JudgmentLinks } from './JudgmentLinks.tsx'
 import { ReportLinks } from './ReportLinks.tsx'
@@ -19,7 +19,7 @@ type Props = {
 /** What a company's research says at a glance, without its prose. */
 export function ResearchOverview({ company, onStarted }: Props) {
   const { ticker, depth } = company
-  const { data, error } = useResearch(ticker)
+  const { data, error, refetch } = useResearch(ticker)
   const written = data?.items.some((item) => item.state !== 'missing') ?? false
   const researched = depth !== 'loaded'
 
@@ -44,9 +44,7 @@ export function ResearchOverview({ company, onStarted }: Props) {
           {data ? (
             <ResearchAction ticker={ticker} researched={false} onStarted={onStarted} />
           ) : error ? (
-            <Notice role="alert" tone="loss">
-              The research could not be read: {error.message}
-            </Notice>
+            <ReadFailure what="The research" error={error} onRetry={refetch} />
           ) : (
             <Skeleton label="Loading research" />
           )}

@@ -1,5 +1,6 @@
 import { useDeleteTemplate, useLayoutTemplate, type TemplateSummary } from '../../api/templates.ts'
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
 import { Skeleton } from '../../ui/State.tsx'
 import { returned } from './sentences.ts'
 
@@ -27,23 +28,21 @@ export function DeleteTemplateDialog({ template, defaultName, announce, onClose 
     )
   }
 
-  const unread = detail.error && !detail.data
-
   return (
     <ConfirmDialog
       title={`Delete ${template.name}?`}
-      action={unread ? 'Try again' : 'Delete the template'}
-      destructive={!unread}
+      action="Delete the template"
+      destructive
       pending={remove.isPending}
-      unavailable={!unread && !detail.data}
+      unavailable={!detail.data}
       error={remove.error}
-      onConfirm={unread ? () => void detail.refetch() : confirm}
+      onConfirm={confirm}
       onClose={() => onClose(false)}
     >
       {detail.data ? (
         <p>{returned(detail.data.companies, `the default template, ${defaultName}`)}</p>
       ) : detail.error ? (
-        <p>Its companies could not be read: {detail.error.message}</p>
+        <ReadFailure what="Its companies" error={detail.error} onRetry={detail.refetch} retained />
       ) : (
         <Skeleton label="Reading its companies" lines={1} />
       )}

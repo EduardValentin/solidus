@@ -52,7 +52,8 @@ const row = (run: Run): Row<Cell> => ({
 
 /** Every run, newest first. */
 function RunList() {
-  const { data: runs, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = useRuns()
+  const read = useRuns()
+  const { data: runs, error, hasNextPage, fetchNextPage, isFetchingNextPage } = read
   const remember = useReturnFocus('runs', runs !== undefined)
   const list = useRef<HTMLDivElement>(null)
 
@@ -65,7 +66,14 @@ function RunList() {
         </ButtonLink>
       }
     >
-      {error && <ReadFailure what="The runs" error={error} onRetry={refetch} retained={runs !== undefined} />}
+      {error && (
+        <ReadFailure
+          what="The runs"
+          error={error}
+          onRetry={read.isFetchNextPageError ? fetchNextPage : read.refetch}
+          retained={runs !== undefined}
+        />
+      )}
       {!runs && !error && <Skeleton label="Loading runs" lines={6} />}
       {runs?.length === 0 && <State kind="empty">No agent run yet.</State>}
       {runs && runs.length > 0 && (
