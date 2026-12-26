@@ -48,7 +48,7 @@ export function CellTable({ ticker, table, corner, newest = 1, markOf, compact, 
         values: Object.fromEntries(
           values.map((cell, i) => [
             columns[i].key,
-            cell.value === null ? <CellWords>{cell.text}</CellWords> : withMinusSign(cell.text),
+            cell.value === null ? <CellWords>{withMinusSign(cell.text)}</CellWords> : withMinusSign(cell.text),
           ]),
         ),
       }))}

@@ -77,7 +77,7 @@ function ChartView({
         notes={notes && <PanelNotes title={data.title} notes={notes} />}
         inspection={
           (!inspection || enlarged || !notes) && (
-            <Button icon={ScanSearch} variant="plain" onClick={() => setInspecting(true)} aria-haspopup="dialog">
+            <Button size="compact" icon={ScanSearch} variant="plain" onClick={() => setInspecting(true)} aria-haspopup="dialog">
               Inspect
             </Button>
           )

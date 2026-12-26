@@ -47,7 +47,7 @@ export function Button({
         })}
         {...rest}
         aria-busy={pending || undefined}
-        aria-disabled={blocked || undefined}
+        aria-disabled={blocked || rest['aria-disabled']}
         aria-describedby={[rest['aria-describedby'], reason && reasonId].filter(Boolean).join(' ') || undefined}
         onClick={blocked ? (event) => event.preventDefault() : rest.onClick}
       >

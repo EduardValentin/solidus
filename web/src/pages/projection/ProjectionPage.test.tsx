@@ -160,7 +160,8 @@ describe('ProjectionPage', () => {
     answerWith({ warnings: ['The price is a week old.', 'Revenue has no reported figure.'] })
     openPage()
 
-    const items = await screen.findAllByRole('listitem')
+    await screen.findByText('The price is a week old.')
+    const items = screen.getAllByRole('listitem')
     expect(items.map((item) => item.textContent)).toEqual(
       expect.arrayContaining(['The price is a week old.', 'Revenue has no reported figure.']),
     )
