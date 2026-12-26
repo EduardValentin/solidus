@@ -3,7 +3,7 @@ from dataclasses import replace
 from datetime import datetime
 
 from solidus.collection.ports.facade import Storage
-from solidus.kernel.facade import PROJECTION_CASES, StoredProjection, ticker_symbol
+from solidus.kernel.facade import StoredProjection, ticker_symbol
 from solidus.projections.ports.facade import ProjectionStore, ProseCheck, ReportedFigures
 from solidus.projections.usecases.base_year import base_values, company_names, read_company, require_loaded, tracked_series
 from solidus.projections.usecases.given import (
@@ -20,7 +20,7 @@ from solidus.projections.usecases.given import (
 from solidus.projections.usecases.listing import projection_list
 from solidus.projections.usecases.reading import projection_answer
 from solidus.projections.usecases.reasoning import set_reasoning
-from solidus.projections.usecases.saving import refuse_any, required_projection, saved_tree, with_case_values
+from solidus.projections.usecases.saving import refuse_any, required_projection, saved_tree, settle_problems, with_case_values
 from solidus.projections.usecases.tracking import projection_tracking
 
 MAXIMUM_NODES = 60
@@ -70,11 +70,7 @@ class ProjectionService:
         ticker = ticker_symbol(company)
         with self._store.writing(ticker) as writer:
             held = required_projection(ticker, writer.stored())
-            refuse_any([
-                f"the {case} case has no values, so the projection cannot be settled; "
-                "set them with set_projection_values"
-                for case in PROJECTION_CASES if case not in held.values
-            ])
+            refuse_any(settle_problems(held))
             settled = replace(held, settled_at=self._now())
             writer.mark_settled(settled.settled_at)
         return projection_answer(settled)

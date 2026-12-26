@@ -147,6 +147,7 @@ def test_a_company_that_is_not_loaded_is_refused():
 
 
 NOW = datetime(2026, 12, 21, 8, 0, tzinfo=UTC)
+NO_LENS = "the projection has no lens, so it cannot be settled; set one with set_projection_reasoning"
 ALL_CASES = ("bull", "base", "bear")
 YEARS = range(2027, 2032)
 ASSUMED = {
@@ -217,6 +218,12 @@ class Desk:
 @pytest.fixture
 def desk():
     return Desk(collected())
+
+
+def reason(desk):
+    nodes = desk.service.read_projection(company="MINI")["nodes"]
+    bases = {node["name"]: "A fact of the research." for node in nodes if node["kind"] == "assumption"}
+    desk.service.set_projection_reasoning(company="MINI", lens="value", rationale=None, basis=bases)
 
 
 def case_of(answer, case="base"):
@@ -563,7 +570,31 @@ def test_values_without_a_projection_are_refused(desk):
         desk.set(every_value())
 
 
+def test_settling_without_a_lens_is_refused(valued):
+    valued.service.set_projection_reasoning(
+        company="MINI", lens=None, rationale=None, basis=dict.fromkeys(ASSUMED, "A fact."))
+
+    assert valued.refused(lambda: valued.service.settle_projection(company="MINI")) == [NO_LENS]
+
+
+def test_settling_names_each_assumption_without_a_basis(valued):
+    valued.service.set_projection_reasoning(company="MINI", lens="value", rationale=None, basis={"revenue": "A fact."})
+
+    assert valued.refused(lambda: valued.service.settle_projection(company="MINI")) == [
+        f"{name} has no basis, so the projection cannot be settled; write one with set_projection_reasoning"
+        for name in ASSUMED if name != "revenue"]
+
+
+def test_settling_stamps_the_date(valued):
+    reason(valued)
+
+    settled = valued.service.settle_projection(company="MINI")
+
+    assert settled["settled_at"] == valued.store.stored("MINI").settled_at.isoformat()
+
+
 def test_settling_then_changing_reads_changed_since_settled(valued):
+    reason(valued)
     settled = valued.service.settle_projection(company="mini")
     assert (settled["state"], settled["settled_at"]) == ("settled", valued.store.stored("MINI").settled_at.isoformat())
     assert valued.service.read_projection(company="MINI") == settled
@@ -577,9 +608,22 @@ def test_settling_then_changing_reads_changed_since_settled(valued):
 def test_a_case_without_values_cannot_be_settled(desk):
     desk.save(values={"base": every_value()})
 
+    reason(desk)
+
     assert desk.refused(lambda: desk.service.settle_projection(company="MINI")) == [
         f"the {case} case has no values, so the projection cannot be settled; set them with set_projection_values"
         for case in ("bull", "bear")]
+
+
+def test_a_saved_tree_keeps_the_reasoning_of_the_assumptions_that_remain(valued):
+    reason(valued)
+    nodes = given_nodes(given_node("gross_profit", formula="revenue / 2"))
+
+    assumed = [each for each in every_value() if each["node"] != "gross_profit"]
+    answer = valued.save(nodes, values={case: assumed for case in ALL_CASES})
+
+    bases = {node["name"]: node["basis"] for node in answer["nodes"]}
+    assert (answer["lens"], bases["gross_profit"], bases["revenue"]) == ("value", None, "A fact of the research.")
 
 
 def test_reading_lists_the_three_cases_in_order(desk):

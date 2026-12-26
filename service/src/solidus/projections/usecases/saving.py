@@ -39,6 +39,19 @@ def required_projection(company: str, held: StoredProjection | None) -> StoredPr
     return held
 
 
+def settle_problems(held: StoredProjection) -> list[str]:
+    missing = [
+        f"the {case} case has no values, so the projection cannot be settled; set them with set_projection_values"
+        for case in PROJECTION_CASES if case not in held.values
+    ]
+    if held.lens is None:
+        missing.append("the projection has no lens, so it cannot be settled; set one with set_projection_reasoning")
+    return missing + [
+        f"{name} has no basis, so the projection cannot be settled; write one with set_projection_reasoning"
+        for name in assumptions_of(held.tree) if name not in held.basis
+    ]
+
+
 def saved_tree(held: StoredProjection | None, nodes: tuple[ProjectionNode, ...], base_fiscal_year: int | None,
                given: Mapping[str, ValuesByYear], company: ReportedCompany, figures: ReportedFigures,
                at: datetime) -> StoredProjection:
