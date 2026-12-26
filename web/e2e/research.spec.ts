@@ -93,7 +93,7 @@ async function openNike(page: Page, baseURL: string) {
     'GET /api/companies/NKE/thread': () => NO_QUESTIONS,
     'GET /api/companies/NKE/research': () => ({
       latest: null,
-      items: judged() ? [...WRITTEN, judgment('panel:1', 'Revenue', 'fine')] : WRITTEN,
+      items: judged() ? [...WRITTEN, judgment('panel:1', '1', 'fine')] : WRITTEN,
       more: 0,
     }),
     'GET /api/companies/NKE/layout': () => ({
@@ -138,6 +138,7 @@ test('judge a panel, see its marker appear and open its reason on the research p
 
   await tabTo(page, panel.getByRole('button', { name: 'Judge this' }))
   await page.keyboard.press('Enter')
+  await expect(page.getByRole('spinbutton')).toHaveValue('2')
   await tabTo(page, page.getByRole('button', { name: 'Start' }))
   await page.keyboard.press('Enter')
 

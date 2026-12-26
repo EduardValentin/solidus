@@ -114,8 +114,8 @@ async function openNike(page: Page, baseURL: string, width: number) {
   let started = false
   const items = () => [
     judgment('statement:income_statement', 'Income statement', { shown_with: 'income_statement', level: 'watch' }),
-    judgment('line:line_item:revenue', 'Revenue line', { level: 'concern', needs_renewal: true, rests_on: 'FY2025 Q4' }),
-    judgment('panel:1', 'Revenue', { needs_renewal: !confirmed, rests_on: confirmed ? 'FY2027 Q1' : 'FY2026 Q4' }),
+    judgment('line:line_item:revenue', 'line_item:revenue', { level: 'concern', needs_renewal: true, rests_on: 'FY2025 Q4' }),
+    judgment('panel:1', '1', { needs_renewal: !confirmed, rests_on: confirmed ? 'FY2027 Q1' : 'FY2026 Q4' }),
   ]
   const asked = await answerFromTheMocks(page, new URL(baseURL).origin, {
     'GET /api/companies/NKE': () => ({
@@ -287,8 +287,8 @@ for (const width of [390, 1440]) {
       await expect(page.locator('#panel-2').getByRole('button', { name: 'Judge this' })).toBeHidden()
     }
 
-    await marker(page, 'Concern', 'Revenue line').first().click()
-    const reason = page.getByRole('dialog', { name: 'Revenue line' })
+    await marker(page, 'Concern', 'Revenue').first().click()
+    const reason = page.getByRole('dialog', { name: 'Revenue', exact: true })
     await expect(reason).toBeInViewport({ ratio: 1 })
   })
 }
