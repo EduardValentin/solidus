@@ -52,6 +52,13 @@ describe('RunsPage', () => {
     await waitFor(() => expect(streams).toHaveLength(1))
   })
 
+  it('dates each run in its summary', async () => {
+    show()
+
+    await screen.findByText('CROX · Close gaps')
+    expect(entry('CROX · Close gaps').querySelector('summary')).toHaveTextContent('25 Dec 2026')
+  })
+
   it("reads a closed run's events once it is opened", async () => {
     show({ runs: [DONE] })
     const summary = await screen.findByText('CROX · Close gaps')

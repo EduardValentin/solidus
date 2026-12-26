@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { alongLine, labelStep, placeLabels, type WantedLabel } from './placeLabels.ts'
+import { alongLine, labelStep, overlap, placeLabels, type WantedLabel } from './placeLabels.ts'
 
 const plot = { left: 0, right: 300, top: 0, bottom: 200 }
 
@@ -67,6 +67,36 @@ describe('latest labels that meet at one point', () => {
 
     expect(first.box.right).toBeLessThanOrEqual(point.left)
     expect(Math.abs((second.box.top + second.box.bottom) / 2 - 100)).toBeLessThanOrEqual(16)
+  })
+})
+
+describe('latest labels of several lines', () => {
+  const linesBelow = [{ left: 220, right: 290, top: 106, bottom: 160 }]
+  const at = (name: string, mark: number) =>
+    wanted(name, { latest: true, x: 285, asideOf: mark, centres: [mark - 15, mark + 15], clearOf: linesBelow })
+
+  it('stay in the order of their marks, and near them, even over a line', () => {
+    const all = placed(at('higher', 100), at('lower', 104))
+
+    expect(all.higher).toBeLessThan(all.lower)
+    expect(Math.abs(all.lower - 104)).toBeLessThanOrEqual(32)
+  })
+})
+
+describe('latest labels of lines that nearly meet at the bottom of the plot', () => {
+  const at = (name: string, mark: number) =>
+    wanted(name, { latest: true, x: 285, asideOf: mark, centres: [mark - 15, mark + 15] })
+
+  it('form one column in the order of their marks, moved up to fit', () => {
+    const labels = placeLabels([at('a', 188), at('b', 189), at('c', 190), at('d', 191)], plot)
+    const tops = Object.fromEntries(labels.map(({ name, box }) => [name, box.top]))
+
+    expect(labels).toHaveLength(4)
+    expect(['a', 'b', 'c', 'd'].toSorted((one, other) => tops[one]! - tops[other]!)).toEqual(['a', 'b', 'c', 'd'])
+    for (const { box } of labels) expect(box.bottom).toBeLessThanOrEqual(plot.bottom)
+    for (const [index, { box }] of labels.entries()) {
+      for (const other of labels.slice(index + 1)) expect(overlap(box, other.box)).toBe(false)
+    }
   })
 })
 

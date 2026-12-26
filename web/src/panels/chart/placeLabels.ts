@@ -4,6 +4,7 @@ const LABEL_HEIGHT = 16
 const LINE_STEP = 3
 // More than half the width of a mark's own box, so that the text clears the point it names.
 const ASIDE = 6
+const NEAR_STEPS = 2
 
 export type Box = { left: number; right: number; top: number; bottom: number }
 
@@ -27,25 +28,79 @@ export function labelStep(texts: string[], slot: number): number {
   return Math.max(1, Math.ceil(Math.max(0, ...texts.map(labelWidth)) / slot))
 }
 
-/** Places labels clear of marks and of each other, the latest first; a latest label moves until it is free. */
-export function placeLabels<Label extends WantedLabel>(wanted: Label[], plot: Box): (Label & { box: Box })[] {
-  const placed: (Label & { box: Box })[] = []
+type Placed<Label> = Label & { box: Box }
 
-  for (const label of [...wanted.filter((each) => each.latest), ...wanted.filter((each) => !each.latest)]) {
-    const isFree = (box: Box, others: Box[]) =>
-      box.top >= plot.top && box.bottom <= plot.bottom && !others.some((other) => overlap(box, other))
-    const taken = placed.map((each) => each.box)
-    const boxes = label.centres.map((centre) => boxAround(label, centre, plot))
-    const places = [...boxes, ...besides(label, plot)]
-    const clear = [...taken, ...label.clearOf]
-    const further = label.latest && boxes.length > 0 ? nearby(places, plot) : []
-    const box =
-      places.find((each) => isFree(each, clear)) ??
-      further.find((each) => isFree(each, clear)) ??
-      further.find((each) => isFree(each, taken))
+/**
+ * Places labels clear of marks and of each other, the latest first. The latest labels of one period's lines
+ * read in the order of their marks: each near its own, over a line if it must, or else all in one column.
+ */
+export function placeLabels<Label extends WantedLabel>(wanted: Label[], plot: Box): Placed<Label>[] {
+  const placed: Placed<Label>[] = []
+  const latest = wanted.filter((each) => each.latest)
+  const onLines = latest.filter((each) => each.asideOf !== undefined && each.centres.length > 0)
+
+  for (const label of latest.filter((each) => !onLines.includes(each))) {
+    const box = firstPlace(label, plot, placed, label.centres.length > 0)
+    if (box) placed.push({ ...label, box })
+  }
+  for (const x of new Set(onLines.map((each) => each.x))) {
+    const period = onLines.filter((each) => each.x === x).sort((one, other) => one.asideOf! - other.asideOf!)
+    placed.push(...(nearTheirMarks(period, plot, placed) ?? inOneColumn(period, plot, placed)))
+  }
+  for (const label of wanted.filter((each) => !each.latest)) {
+    const box = firstPlace(label, plot, placed, false)
     if (box) placed.push({ ...label, box })
   }
   return placed
+}
+
+const fits = (box: Box, plot: Box, others: Box[]) =>
+  box.top >= plot.top && box.bottom <= plot.bottom && !others.some((other) => overlap(box, other))
+
+const placesOf = (label: WantedLabel, plot: Box) => [
+  ...label.centres.map((centre) => boxAround(label, centre, plot)),
+  ...besides(label, plot),
+]
+
+function firstPlace(label: WantedLabel, plot: Box, placed: Placed<WantedLabel>[], mayMoveFurther: boolean) {
+  const taken = placed.map((each) => each.box)
+  const clear = [...taken, ...label.clearOf]
+  const places = placesOf(label, plot)
+  const further = mayMoveFurther ? nearby(places, Math.ceil((plot.bottom - plot.top) / LABEL_HEIGHT)) : []
+  return (
+    places.find((each) => fits(each, plot, clear)) ??
+    further.find((each) => fits(each, plot, clear)) ??
+    further.find((each) => fits(each, plot, taken))
+  )
+}
+
+function nearTheirMarks<Label extends WantedLabel>(period: Label[], plot: Box, placed: Placed<Label>[]) {
+  const own: Placed<Label>[] = []
+
+  for (const label of period) {
+    const taken = [...placed, ...own].map((each) => each.box)
+    const near = nearby(placesOf(label, plot), NEAR_STEPS)
+    const inOrder = (box: Box) => own.every((above) => box.top >= above.box.top)
+    const box =
+      near.find((each) => fits(each, plot, [...taken, ...label.clearOf]) && inOrder(each)) ??
+      near.find((each) => fits(each, plot, taken) && inOrder(each))
+    if (!box) return null
+    own.push({ ...label, box })
+  }
+  return own
+}
+
+/** Stacked from above the highest mark, moved up to fit the plot, and aside from labels already there. */
+function inOneColumn<Label extends WantedLabel>(period: Label[], plot: Box, placed: Placed<Label>[]): Placed<Label>[] {
+  const taken = placed.map((each) => each.box)
+  const lowest = plot.bottom - (period.length - 0.5) * LABEL_HEIGHT
+  const first = Math.max(plot.top + LABEL_HEIGHT / 2, Math.min(period[0]!.centres[0]!, lowest))
+  const from = (start: number) =>
+    period.map((label, place) => ({ ...label, box: boxAround(label, start + place * LABEL_HEIGHT, plot) }))
+  const steps = Math.ceil((plot.bottom - plot.top) / LABEL_HEIGHT)
+  const starts = Array.from({ length: steps }, (_, step) => first - step * LABEL_HEIGHT)
+  const free = starts.find((start) => from(start).every(({ box }) => fits(box, plot, taken)))
+  return from(free ?? first)
 }
 
 export const overlap = (one: Box, other: Box) =>
@@ -81,8 +136,7 @@ function besides({ text, x, asideOf }: WantedLabel, plot: Box): Box[] {
     .map((middle) => boxAround({ text, x: middle }, asideOf, plot))
 }
 
-function nearby(boxes: Box[], plot: Box): Box[] {
-  const steps = Math.ceil((plot.bottom - plot.top) / LABEL_HEIGHT)
+function nearby(boxes: Box[], steps: number): Box[] {
   const further = Array.from({ length: steps }, (_, index) => (index + 1) * LABEL_HEIGHT)
   const moved = (box: Box, by: number) => ({ ...box, top: box.top + by, bottom: box.bottom + by })
   return [...boxes, ...further.flatMap((far) => boxes.flatMap((box) => [moved(box, -far), moved(box, far)]))]

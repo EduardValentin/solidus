@@ -85,20 +85,33 @@ describe('useArrangementDraft', () => {
     expect(result.current.changes()).toEqual({ arrangement: null, removed: [9] })
   })
 
-  it('reset returns the default order and levels and keeps titles', () => {
+  it('reset returns the default order and levels, brings back the hidden panels and keeps titles', () => {
     const { result, change, shown, hidden } = open()
 
     change((draft) => draft.rename(1, 'Sales'))
     change((draft) => draft.move(9, 0))
     change((draft) => draft.reset())
 
-    expect(shown()).toEqual([1, 2, 3, 9])
-    expect(hidden()).toEqual([4])
+    expect(shown()).toEqual([1, 2, 3, 4, 9])
+    expect(hidden()).toEqual([])
     expect(result.current.shown[0]).toMatchObject({ title: 'Sales', level: 'trend' })
-    expect(result.current.hidden[0].level).toBe('trend')
     expect(result.current.changes()).toEqual({
-      arrangement: { reset: true, panels: [{ panel_id: 1, title: 'Sales' }] },
+      arrangement: { reset: true, panels: [{ panel_id: 1, title: 'Sales' }, { panel_id: 4, hidden: false }] },
       removed: [],
+    })
+  })
+
+  it('brings back a panel that was hidden, saved and then reset', () => {
+    const { result, change, shown } = open()
+    change((draft) => draft.hide(2))
+    change((draft) => draft.markSaved())
+
+    change((draft) => draft.reset())
+
+    expect(shown()).toContain(2)
+    expect(result.current.changes().arrangement).toEqual({
+      reset: true,
+      panels: [{ panel_id: 2, hidden: false }, { panel_id: 4, hidden: false }],
     })
   })
 
@@ -110,7 +123,11 @@ describe('useArrangementDraft', () => {
     change((draft) => draft.move(3, 0))
 
     expect(result.current.changes()).toEqual({
-      arrangement: { reset: true, order: [3, 1, 2, 9], panels: [{ panel_id: 1, level: 'all_data' }] },
+      arrangement: {
+        reset: true,
+        order: [3, 1, 2, 4, 9],
+        panels: [{ panel_id: 1, level: 'all_data' }, { panel_id: 4, hidden: false }],
+      },
       removed: [],
     })
   })
@@ -118,8 +135,8 @@ describe('useArrangementDraft', () => {
   it('compares with what was saved once the changes are stored, a reset included', () => {
     const { result, change } = open()
     change((draft) => draft.rename(1, 'Sales'))
-    change((draft) => draft.hide(2))
     change((draft) => draft.reset())
+    change((draft) => draft.hide(2))
 
     change((draft) => draft.markSaved())
     expect(result.current.changes()).toEqual(NOTHING)
@@ -128,7 +145,7 @@ describe('useArrangementDraft', () => {
     change((draft) => draft.setLevel(1, 'all_data'))
     change((draft) => draft.restore(2))
     expect(result.current.changes().arrangement).toEqual({
-      order: [1, 3, 9, 2],
+      order: [1, 3, 4, 9, 2],
       panels: [
         { panel_id: 1, level: 'all_data', title: 'Revenue' },
         { panel_id: 2, hidden: false },
@@ -190,6 +207,6 @@ describe('useArrangementDraft', () => {
     change((draft) => draft.reset())
 
     expect(result.current.shown.find((panel) => panel.id === 2)!.tab).toBe('overview')
-    expect(result.current.changes().arrangement).toEqual({ reset: true })
+    expect(result.current.changes().arrangement).toEqual({ reset: true, panels: [{ panel_id: 4, hidden: false }] })
   })
 })

@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router'
 
-import type { SectionItem } from '../../api/research.ts'
+import { isCall, type SectionItem } from '../../api/research.ts'
 import { boxStyle } from '../../ui/boxStyle.ts'
 import { linkStyle } from '../../ui/linkStyle.ts'
 import { sectionAnchor } from './anchors.ts'
@@ -9,7 +9,6 @@ import { SectionProse } from './SectionProse.tsx'
 import { StateMark } from './StateMark.tsx'
 import { WithheldSection } from './WithheldSection.tsx'
 
-export const isCall = (section: SectionItem) => section.item.startsWith('section:calls/')
 
 /** One section of the research: its title, period and state, and what its state lets be read. */
 export function SectionView({ ticker, section }: { ticker: string; section: SectionItem }) {

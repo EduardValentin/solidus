@@ -67,8 +67,8 @@ describe('JudgmentMarker', () => {
 
     const sources = within(screen.getByRole('list', { name: 'Sources' })).getAllByRole('listitem')
     expect(sources.map((each) => each.textContent)).toEqual([
-      'Figure: line_item:total_debt:FY',
-      'Document: NKE/notes.md, note 7, long-term debt',
+      'Figure: Total debt',
+      'Document: Notes, note 7, long-term debt',
     ])
   })
 

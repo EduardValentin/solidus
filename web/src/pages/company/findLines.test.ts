@@ -26,6 +26,15 @@ describe('findLines', () => {
     expect(found('EPS')).toEqual(['Income statement: Diluted earnings per share'])
   })
 
+  it("finds a panel by the abbreviation of the series that bears its title, and names it once", () => {
+    const tile = [
+      line({ panel: 'Return on invested capital', label: 'Return on invested capital', kind: 'panel', panel_id: 7 }),
+      line({ panel: 'Return on invested capital', label: 'Return on invested capital', kind: 'series', panel_id: 7, abbreviations: ['roic'] }),
+    ]
+
+    expect(findLines(tile, 'roic').map((each) => [each.panel_id, each.kind])).toEqual([[7, 'panel']])
+  })
+
   it('names a panel once when its only series bears its title', () => {
     expect(found('revenue')).toEqual(['Revenue: Revenue'])
   })

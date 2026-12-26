@@ -90,15 +90,22 @@ function changed(draft: Draft, id: number, change: Partial<DraftPanel>): Draft {
   return { ...draft, shown: apply(draft.shown), hidden: apply(draft.hidden) }
 }
 
+/** The default page: every panel in its default place, the hidden ones among them. */
 function atDefaults(draft: Draft, defaults: Defaults): Draft {
-  const arrange = (panels: DraftPanel[]) =>
-    defaults.flatMap(({ id, level, tab }) => only(panels, id).map((panel) => ({ ...panel, level, tab })))
-  return { ...draft, shown: arrange(draft.shown), hidden: arrange(draft.hidden), reset: true }
+  return { ...draft, shown: inDefaultPlaces([...draft.shown, ...draft.hidden], defaults), hidden: [], reset: true }
 }
+
+/** What the service holds once it has reset a page: the default places, while a hidden panel stays hidden. */
+function afterServiceReset(saved: Draft, defaults: Defaults): Draft {
+  return { ...saved, shown: inDefaultPlaces(saved.shown, defaults), hidden: inDefaultPlaces(saved.hidden, defaults) }
+}
+
+const inDefaultPlaces = (panels: DraftPanel[], defaults: Defaults) =>
+  defaults.flatMap(({ id, level, tab }) => only(panels, id).map((panel) => ({ ...panel, level, tab })))
 
 /** What differs from what is saved, or from the defaults once the page was reset. */
 function changesBetween(saved: Draft, draft: Draft, defaults: Defaults): ArrangementChanges {
-  const start = draft.reset ? atDefaults(saved, defaults) : saved
+  const start = draft.reset ? afterServiceReset(saved, defaults) : saved
   const startOrder = (draft.reset ? defaults : saved.shown).map(({ id }) => id)
 
   const order = draft.shown.map(({ id }) => id)

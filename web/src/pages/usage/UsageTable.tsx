@@ -4,7 +4,8 @@ import type { ModelUsage } from '../../api/usage.ts'
 import { boxStyle } from '../../ui/boxStyle.ts'
 import { price, tokens } from './format.ts'
 
-const MODEL_HEADINGS = ['Model', 'Input', 'Output', 'Cache read', 'Cache write', 'Estimated price']
+const PRICE_HEADING = 'Estimated price'
+const MODEL_HEADINGS = ['Model', 'Input', 'Output', 'Cache read', 'Cache write']
 export const TOKEN_COLUMNS = 5
 
 const cell = 'border-b border-border p-10'
@@ -18,7 +19,7 @@ type TableProps = {
   children: ReactNode
 }
 
-/** One box holding one table, which scrolls sideways on its own. The last columns are one row per model. */
+/** One box holding one table, which scrolls sideways on its own. The price leads, so it is seen without scrolling. */
 export function UsageTable({ title, note, headings, regionRef, children }: TableProps) {
   const [name, ...others] = headings
 
@@ -39,7 +40,7 @@ export function UsageTable({ title, note, headings, regionRef, children }: Table
               <th scope="col" className={nameCell}>
                 {name}
               </th>
-              {[...others, ...MODEL_HEADINGS].map((heading) => (
+              {[PRICE_HEADING, ...others, ...MODEL_HEADINGS].map((heading) => (
                 <th key={heading} scope="col" className={`${cell} font-label`}>
                   {heading}
                 </th>
@@ -75,6 +76,9 @@ export function UsageGroup({ name, cells, usage, estimatedUsd }: GroupProps) {
                 <th scope="rowgroup" rowSpan={rows} className={nameCell}>
                   {name}
                 </th>
+                <td rowSpan={rows} className={`${cell} font-heading text-newest`}>
+                  {price(estimatedUsd)}
+                </td>
                 {cells.map((content, column) => (
                   <td key={column} rowSpan={rows} className={cell}>
                     {content}
@@ -93,11 +97,6 @@ export function UsageGroup({ name, cells, usage, estimatedUsd }: GroupProps) {
             ) : (
               <td colSpan={TOKEN_COLUMNS} className={`${cell} text-left text-muted`}>
                 No tokens used
-              </td>
-            )}
-            {row === 0 && (
-              <td rowSpan={rows} className={`${cell} font-heading text-newest`}>
-                {price(estimatedUsd)}
               </td>
             )}
           </tr>
