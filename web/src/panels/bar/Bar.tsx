@@ -1,5 +1,5 @@
 import type { PanelSeries, TableData } from '../../api/panels.ts'
-import { newestFirst } from '../built-table/periodOrder.ts'
+import { newestFirst } from '../frame/periodOrder.ts'
 import { ChartPanel } from '../chart/ChartPanel.tsx'
 import { Swatch } from '../chart/Legend.tsx'
 import { barMark } from '../chart/marks.ts'

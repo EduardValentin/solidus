@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
-import { apiUrl } from '../app/basePath.ts'
+import { apiUrl } from './basePath.ts'
 import { ApiError, request } from './client.ts'
 import type { components } from './schema'
 

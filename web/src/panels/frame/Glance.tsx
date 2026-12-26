@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import type { PanelData } from '../../api/panels.ts'
 import { shortFigure, signedPercent, withMinusSign } from '../../ui/format.ts'
 import { Stat, StatPeriod, StatSkeleton } from '../../ui/Stat.tsx'
-import { newestFirst } from '../built-table/periodOrder.ts'
+import { kindOf } from '../registry.ts'
+import { newestFirst } from './periodOrder.ts'
 import { DirectedChange, headlineDirection } from './direction.tsx'
 
 const shortLabels: Record<string, string> = {
@@ -19,12 +20,13 @@ export function GlanceSkeleton({ title, status }: Label) {
 
 export function Glance({ title, data, onOpen, status }: Label & { data: PanelData | undefined; onOpen?: () => void }) {
   const label = shortLabels[title] ?? title
-  if (!data || data.unavailable || (!data.headline && !data.series.length && !data.table?.rows.length))
-    return <Stat status={status} label={label} fullLabel={title} onOpen={onOpen} value={null} />
+  const empty = <Stat status={status} label={label} fullLabel={title} onOpen={onOpen} value={null} />
+  if (!data || data.unavailable || kindOf(data.type).isEmpty(data)) return empty
   const { headline, table, series } = data
   if (!headline) {
     const row = table && newestFirst(table).rows[table.preview_rows[0] ?? 0]?.cells
     const count = table?.rows.length ?? series.length
+    if (!count) return empty
     const latest = series[0]?.points.at(-1)
     return (
       <Stat

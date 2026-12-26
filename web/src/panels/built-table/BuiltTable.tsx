@@ -1,8 +1,9 @@
 import type { TableData } from '../../api/panels.ts'
+import { Text } from '../../ui/Text.tsx'
 import { CellTable } from '../frame/CellTable.tsx'
 import { TableNotes } from '../frame/PanelNotes.tsx'
 import type { PanelProps } from '../registry.ts'
-import { isOverPeriods, newestFirst } from './periodOrder.ts'
+import { isOverPeriods, newestFirst } from '../frame/periodOrder.ts'
 
 const TREND_PERIODS = 5
 
@@ -15,7 +16,11 @@ export function BuiltTable({ data, level, rowMarkers, rowActions }: PanelProps) 
 
   return (
     <>
-      {quarter?.caption && <p className="inset-panel pb-3 text-caption text-secondary">{quarter.caption}</p>}
+      {quarter?.caption && (
+        <div className="inset-panel pb-3">
+          <Text as="p" kind="note">{quarter.caption}</Text>
+        </div>
+      )}
       <CellTable
         ticker={data.company}
         table={quarter?.table ?? shown}

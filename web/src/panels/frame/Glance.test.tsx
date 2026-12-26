@@ -5,6 +5,12 @@ import { panelData, series } from '../testing.ts'
 import { Glance } from './Glance.tsx'
 
 describe('Glance', () => {
+  it('uses the panel empty check for a named series with no periods', () => {
+    const data = panelData({ headline: null, periods: [], series: [series([])] })
+    render(<Glance title="Revenue" data={data} />)
+    expect(screen.getByText('—')).toBeVisible()
+  })
+
   it('shows the figure, its change and bars', () => {
     const { container } = render(<Glance title="Revenue" data={panelData()} />)
 
