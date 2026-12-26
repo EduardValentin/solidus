@@ -43,7 +43,6 @@ export function PanelFrame(props: Props) {
   const close = () => setDialog(undefined)
   const id = 'panel-' + panel.id
   const title = panel.title
-  const period = data && rangeWords(periodsAt(level, data.periods))
   const detail = (dismiss: () => void) => (
     <SegmentedControl
       label={title + ' detail'}
@@ -75,18 +74,13 @@ export function PanelFrame(props: Props) {
   const explain = () => setDialog('explain')
   const items: MenuItem[] = [{ label: 'Explain', icon: Info, onSelect: explain }]
   if (arrange) items.push({ label: 'Arrange panel', icon: PanelsTopLeft, to: arrange })
-  const compact =
-    level === 'glance' &&
-    data &&
-    !panel.broken &&
-    !data.unavailable &&
-    (data.headline || data.series.length || data.table?.rows.length)
+  const compact = level === 'glance' && (data || panel.broken)
   const error = saveError && <Notice tone="concern">{saveError}</Notice>
   return (
     <>
       {compact ? (
         <section id={id} tabIndex={-1} aria-label={title} className="flex min-w-0 flex-col bg-surface">
-          <Glance title={title} data={data} onOpen={() => setDialog('detail')} />
+          <Glance title={title} data={panel.broken ? undefined : data} onOpen={() => setDialog('detail')} />
           {mark && <span className="inset-panel pb-2 text-caption text-secondary">{mark}</span>}
           {markers && <div className="inset-panel flex flex-wrap gap-1 pb-2">{markers}</div>}
           {renewal}
@@ -137,16 +131,12 @@ export function PanelFrame(props: Props) {
           <PanelBody {...body} larger={dialog === 'larger' ? { onClose: close } : undefined} />
         </Panel>
       )}
-      {dialog === 'detail' && data && (
+      {dialog === 'detail' && (
         <Dialog open title={title} onClose={close}>
           <div className="grid gap-3">
             {detail(close)}
-            {period && (!drawsPlot(panel, 'trend', data) || data.headline?.value === null) && (
-              <p className="text-caption text-secondary">{period}</p>
-            )}
-            {data.headline && <Headline title={title} headline={data.headline} />}
-            {data.headline?.value !== null && <PanelBody {...body} level="trend" />}
-            {(gap || data.headline?.value === null) && notes}
+            <DetailBody {...body} />
+            {(gap || panel.broken || data?.unavailable || data?.headline?.value === null) && notes}
             <div className="flex flex-wrap gap-2">
               <Button icon={Info} onClick={explain}>
                 Explain
@@ -171,6 +161,23 @@ export function PanelFrame(props: Props) {
           <ExplanationContent title={title} target={explainTarget(ticker, panel, data)} />
         </Dialog>
       )}
+    </>
+  )
+}
+
+function DetailBody(props: BodyProps) {
+  const { panel, data, level } = props
+  const trend = <PanelBody {...props} level="trend" />
+  if (!data || data.unavailable || panel.broken) return trend
+  const period = rangeWords(periodsAt(level, data.periods))
+  const missing = data.headline?.value === null
+  return (
+    <>
+      {period && (missing || !drawsPlot(panel, 'trend', data)) && (
+        <p className="text-caption text-secondary">{period}</p>
+      )}
+      {data.headline && <Headline title={panel.title} headline={data.headline} />}
+      {!missing && trend}
     </>
   )
 }

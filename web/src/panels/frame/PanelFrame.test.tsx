@@ -68,7 +68,7 @@ describe('PanelFrame', () => {
     expect(props.onRetry).toHaveBeenCalledOnce()
   })
 
-  it('shows the reason a panel is not available', () => {
+  it('opens an unavailable panel from the one short cue in the headline strip', async () => {
     draw({
       data: panelData({
         unavailable: 'not available for this company',
@@ -77,15 +77,17 @@ describe('PanelFrame', () => {
       }),
     })
 
+    expect(screen.queryByText('Not available for this company')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Revenue Data gaps' }))
     expect(screen.getByText('Not available for this company')).toBeInTheDocument()
     expect(screen.getByText('NKE reports no stores')).toBeInTheDocument()
   })
 
   it('shows the sentence of a panel that cannot be built, and of a broken one', () => {
-    draw({ data: panelData({ unavailable: 'NKE has no stored quarter' }) })
+    draw({ level: 'trend', data: panelData({ unavailable: 'NKE has no stored quarter' }) })
     expect(screen.getByText('NKE has no stored quarter')).toBeInTheDocument()
 
-    draw({ panel: panel({ id: 8, broken: 'the series names no figure' }), data: undefined })
+    draw({ level: 'trend', panel: panel({ id: 8, broken: 'the series names no figure' }), data: undefined })
     expect(screen.getByText('the series names no figure')).toBeInTheDocument()
   })
 
@@ -102,7 +104,7 @@ describe('PanelFrame', () => {
       { data: undefined, panel: panel({ broken: 'the series names no figure' } as Partial<Panel>) },
     ]
     for (const state of states) {
-      const { unmount } = draw(state)
+      const { unmount } = draw({ ...state, level: 'trend' })
       await userEvent.click(screen.getByRole('button', { name: 'Revenue actions' }))
       expect(screen.getByRole('button', { name: 'Explain' })).toBeInTheDocument()
       unmount()
@@ -125,14 +127,14 @@ describe('PanelFrame', () => {
   })
 
   it('says when there is nothing to show', () => {
-    draw({ data: panelData({ periods: [], series: [], headline: null }) })
+    draw({ level: 'trend', data: panelData({ periods: [], series: [], headline: null }) })
 
     expect(screen.getByText('Nothing to show')).toBeInTheDocument()
   })
 
   it('says why a built table is empty, in the notes of the service', () => {
     const empty = table(['', 'FY2026'], [], { notes: ['The latest annual report has no income statement.'] })
-    draw({ data: panelData({ periods: [], series: [], headline: null, table: empty }) })
+    draw({ level: 'trend', data: panelData({ periods: [], series: [], headline: null, table: empty }) })
 
     expect(screen.getByText('The latest annual report has no income statement.')).toBeInTheDocument()
   })

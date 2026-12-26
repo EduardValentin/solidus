@@ -8,9 +8,11 @@ const shortLabels: Record<string, string> = {
   'Diluted earnings per share': 'Diluted EPS',
 }
 
-export function Glance({ title, data, onOpen }: { title: string; data: PanelData; onOpen?: () => void }) {
-  const { headline, table, series } = data
+export function Glance({ title, data, onOpen }: { title: string; data: PanelData | undefined; onOpen?: () => void }) {
   const label = shortLabels[title] ?? title
+  if (!data || data.unavailable || (!data.headline && !data.series.length && !data.table?.rows.length))
+    return <Stat label={label} fullLabel={title} onOpen={onOpen} value={null} />
+  const { headline, table, series } = data
   if (!headline) {
     const row = table && newestFirst(table).rows[table.preview_rows[0] ?? 0]?.cells
     const count = table?.rows.length ?? series.length
@@ -47,7 +49,15 @@ function Comparison({ headline, title }: { headline: Headline; title: string }) 
     <>
       {title !== label && <span>{label} </span>}
       {difference}
-      {difference && previous_period && (change_pct !== null ? ' vs ' : ' · ') + previous_period}
+      {difference && previous_period && (
+        <>
+          {' '}
+          <span className="inline-block">
+            {change_pct !== null ? 'vs ' : '· '}
+            {previous_period}
+          </span>
+        </>
+      )}
     </>
   )
 }
