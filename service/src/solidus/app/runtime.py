@@ -83,6 +83,8 @@ from solidus.research_items.usecases.facade import (
     target_refusals,
     withhold_sections,
 )
+from solidus.quarter_updates.ports.facade import QuarterUpdateOperations
+from solidus.quarter_updates.usecases.facade import QuarterPorts, QuarterUpdateService
 from solidus.run_plans.engine.facade import EnginePorts, RunEngine
 from solidus.run_plans.plans.facade import (
     CloseGapsPlan,
@@ -107,6 +109,7 @@ RESEARCH_PAGE = 100
 PANEL_PAGE = 100
 MOST_ACTIVE_RUNS = 100
 LATEST_QUARTERS = 8
+QUARTER_UPDATE_BUDGET_USD = 5.0
 
 
 def build_context() -> ServiceContext:
@@ -140,6 +143,7 @@ class ServiceOperations:
     runs: RunOperations
     kpis: KpiOperations
     threads: ThreadOperations
+    quarter_updates: QuarterUpdateOperations
 
 
 class ResearchProseCheck:
@@ -202,7 +206,41 @@ def build_operations() -> ServiceOperations:
         KpiService(ports.kpis),
         build_thread_service(PostgresThreadStore(PooledConnections(config.database_url())), context.storage, companies,
                              research, run_store, runs),
+        build_quarter_update_service(ports, research),
     )
+
+
+def build_quarter_update_service(ports: DomainPorts, research: ResearchOperations) -> QuarterUpdateService:
+    return QuarterUpdateService(QuarterPorts(
+        research=partial(loaded_research, ports.research.storage, research),
+        depth=partial(company_depth, ports.companies),
+        latest_quarter=partial(latest_quarter, ports.research),
+        kpis_waiting=partial(waiting_kpi_labels, ports.kpis),
+        budget_usd=min(QUARTER_UPDATE_BUDGET_USD, config.run_budget_usd()),
+    ))
+
+
+def loaded_research(storage: Storage, research: ResearchOperations, company: str) -> dict | None:
+    return whole_research(research, company) if is_loaded(storage, company) else None
+
+
+def whole_research(research: ResearchOperations, company: str) -> dict:
+    """Every page of read_research joined, without the texts."""
+    items: list[dict] = []
+    more = True
+    while more:
+        page = research.read_research(company=company, include_text=False, limit=RESEARCH_PAGE, offset=len(items))
+        items += page["items"]
+        more = page["more"] > 0
+    return {"company": company, "latest": page["latest"], "items": items}
+
+
+def latest_quarter(research: ResearchPorts, company: str) -> str | None:
+    return next(iter(reported_quarters(research, company)), None)
+
+
+def waiting_kpi_labels(kpis: KpiPorts, company: str) -> list[tuple[str, str]]:
+    return [(definition.name, definition.label) for definition, _, _ in waiting_kpis(kpis, company)]
 
 
 def build_thread_service(
@@ -235,13 +273,7 @@ def reply_header(companies: CompanyOperations, research: ResearchOperations, com
     entry = next((each for each in companies.list_companies() if each["ticker"] == company), None)
     if entry is None or entry["loaded_at"] is None:
         return None
-    items: list[dict] = []
-    more = True
-    while more:
-        page = research.read_research(company=company, include_text=False, limit=RESEARCH_PAGE, offset=len(items))
-        items += page["items"]
-        more = page["more"] > 0
-    return company_header(entry, items)
+    return company_header(entry, whole_research(research, company)["items"])
 
 
 def started_runs(store: RunStore, runs: RunOperations, run_id: int) -> list[dict]:

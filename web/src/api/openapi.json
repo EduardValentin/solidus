@@ -4042,6 +4042,46 @@
           }
         }
       }
+    },
+    "/api/companies/{ticker}/quarter-update": {
+      "get": {
+        "summary": "Shows what a quarter update would renew for a company, with its budget, and changes nothing.",
+        "description": "Shows what a quarter update would renew for a company, with its budget, and changes nothing.\nWhen no update is offered, reason says why. Items renewed by the annual report are only counted.",
+        "operationId": "preview_quarter_update_api_companies__ticker__quarter_update_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuarterUpdatePreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5894,6 +5934,41 @@
         ],
         "title": "JudgmentSave"
       },
+      "JudgmentToRenew": {
+        "properties": {
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "rests_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rests On"
+          },
+          "selected": {
+            "type": "boolean",
+            "title": "Selected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "target",
+          "title",
+          "rests_on",
+          "selected"
+        ],
+        "title": "JudgmentToRenew"
+      },
       "KindUsageTotal": {
         "properties": {
           "runs": {
@@ -7739,6 +7814,106 @@
         ],
         "title": "ProjectionTrackingAnswer"
       },
+      "QuarterUpdatePreview": {
+        "properties": {
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "offered": {
+            "type": "boolean",
+            "title": "Offered"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "quarter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quarter"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionToRenew"
+            },
+            "type": "array",
+            "title": "Sections"
+          },
+          "judgments": {
+            "items": {
+              "$ref": "#/components/schemas/JudgmentToRenew"
+            },
+            "type": "array",
+            "title": "Judgments"
+          },
+          "kpis_waiting": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingKpiAnswer"
+            },
+            "type": "array",
+            "title": "Kpis Waiting"
+          },
+          "annual_report_items": {
+            "type": "integer",
+            "title": "Annual Report Items"
+          },
+          "annual_report_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annual Report Note"
+          },
+          "budget_usd": {
+            "type": "number",
+            "title": "Budget Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "company",
+          "offered",
+          "reason",
+          "quarter",
+          "period_end",
+          "sections",
+          "judgments",
+          "kpis_waiting",
+          "annual_report_items",
+          "annual_report_note",
+          "budget_usd"
+        ],
+        "title": "QuarterUpdatePreview"
+      },
       "QuestionGroup": {
         "properties": {
           "question_id": {
@@ -9043,6 +9218,50 @@
         ],
         "title": "SectionSave"
       },
+      "SectionToRenew": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "why": {
+            "type": "string",
+            "enum": [
+              "new",
+              "needs renewal"
+            ],
+            "title": "Why"
+          },
+          "rests_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rests On"
+          },
+          "selected": {
+            "type": "boolean",
+            "title": "Selected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "why",
+          "rests_on",
+          "selected"
+        ],
+        "title": "SectionToRenew"
+      },
       "SentMessage": {
         "properties": {
           "message": {
@@ -10184,6 +10403,24 @@
           "values"
         ],
         "title": "ValueChanges"
+      },
+      "WaitingKpiAnswer": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "label"
+        ],
+        "title": "WaitingKpiAnswer"
       },
       "WebDocument": {
         "properties": {

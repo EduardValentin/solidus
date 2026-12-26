@@ -1387,6 +1387,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{ticker}/quarter-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shows what a quarter update would renew for a company, with its budget, and changes nothing.
+         * @description Shows what a quarter update would renew for a company, with its budget, and changes nothing.
+         *     When no update is offered, reason says why. Items renewed by the annual report are only counted.
+         */
+        get: operations["preview_quarter_update_api_companies__ticker__quarter_update_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2026,6 +2047,17 @@ export interface components {
              */
             sources: components["schemas"]["SourceGiven"][];
         };
+        /** JudgmentToRenew */
+        JudgmentToRenew: {
+            /** Target */
+            target: string;
+            /** Title */
+            title: string;
+            /** Rests On */
+            rests_on: string | null;
+            /** Selected */
+            selected: boolean;
+        };
         /** KindUsageTotal */
         KindUsageTotal: {
             /** Runs */
@@ -2638,6 +2670,31 @@ export interface components {
             /** Cases */
             cases: components["schemas"]["CaseTracking"][];
         };
+        /** QuarterUpdatePreview */
+        QuarterUpdatePreview: {
+            /** Company */
+            company: string;
+            /** Offered */
+            offered: boolean;
+            /** Reason */
+            reason: string | null;
+            /** Quarter */
+            quarter: string | null;
+            /** Period End */
+            period_end: string | null;
+            /** Sections */
+            sections: components["schemas"]["SectionToRenew"][];
+            /** Judgments */
+            judgments: components["schemas"]["JudgmentToRenew"][];
+            /** Kpis Waiting */
+            kpis_waiting: components["schemas"]["WaitingKpiAnswer"][];
+            /** Annual Report Items */
+            annual_report_items: number;
+            /** Annual Report Note */
+            annual_report_note: string | null;
+            /** Budget Usd */
+            budget_usd: number;
+        };
         /** QuestionGroup */
         QuestionGroup: {
             /** Question Id */
@@ -3101,6 +3158,22 @@ export interface components {
              */
             body: string;
         };
+        /** SectionToRenew */
+        SectionToRenew: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /**
+             * Why
+             * @enum {string}
+             */
+            why: "new" | "needs renewal";
+            /** Rests On */
+            rests_on: string | null;
+            /** Selected */
+            selected: boolean;
+        };
         /** SentMessage */
         SentMessage: {
             message: components["schemas"]["ThreadMessage"];
@@ -3475,6 +3548,13 @@ export interface components {
                 fiscal_year: number;
                 value: number;
             }[];
+        };
+        /** WaitingKpiAnswer */
+        WaitingKpiAnswer: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
         };
         /** WebDocument */
         WebDocument: {
@@ -6075,6 +6155,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_quarter_update_api_companies__ticker__quarter_update_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuarterUpdatePreview"];
                 };
             };
             /** @description Validation Error */

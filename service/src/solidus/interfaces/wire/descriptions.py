@@ -733,3 +733,7 @@ MESSAGE_ID = "The id of the message, as thread gives it."
 THREAD_SEARCH = "Keeps the questions in which any message or reply holds this text, whatever its case and spacing."
 THREAD_LIMIT = "How many questions to return, from 1 to 50."
 THREAD_OFFSET = "How many questions to skip before the first one returned."
+
+PREVIEW_QUARTER_UPDATE = (
+    "Shows what a quarter update would renew for a company, with its budget, and changes nothing.\n"
+    "When no update is offered, reason says why. Items renewed by the annual report are only counted.")

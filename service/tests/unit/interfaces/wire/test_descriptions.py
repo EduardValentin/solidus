@@ -29,6 +29,8 @@ def test_no_route_and_no_tool_names_a_subject():
 
 
 OPENING_SENTENCES = {
+    "preview_quarter_update": "Shows what a quarter update would renew for a company, with its budget, and changes "
+                              "nothing.",
     "declare_no_breakdown": "Declares that a company reports no revenue breakdown of one kind (segments, regions, "
                             "products or channels), so open_company stops listing it as a gap.",
     "list_companies": "Lists every company the service knows, with its depth, its data age and the jobs waiting for it.",
@@ -119,6 +121,7 @@ AT_MOST_60_WORDS = (
     "read_kpis_by_rule", "send_message", "retry_message", "thread",
     "read_usage", "list_layout_templates", "layout_template", "create_layout_template", "update_layout_template",
     "delete_layout_template", "choose_layout_template", "save_layout_as_template",
+    "preview_quarter_update",
 )
 
 

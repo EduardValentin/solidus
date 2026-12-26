@@ -58,18 +58,19 @@ ALLOWED = {
     "run_plans.plans": {"kernel", "runs.ports", "run_plans.ports", "run_plans.plans"},
     "threads.ports": {"kernel", "threads.ports"},
     "threads.usecases": {"kernel", "threads.ports", "threads.usecases"},
-    "quarter_updates.usecases": {"kernel", "quarter_updates.usecases"},
+    "quarter_updates.ports": {"kernel", "quarter_updates.ports"},
+    "quarter_updates.usecases": {"kernel", "quarter_updates.ports", "quarter_updates.usecases"},
     "agent_runtimes.claude_sdk": {"kernel", "runs.ports", "agent_runtimes.claude_sdk"},
     "agent_runtimes.definition_files": {"kernel", "runs.ports", "agent_runtimes.definition_files"},
-    "interfaces.wire": {"kernel", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports", "kpis.ports", "threads.ports", "interfaces.wire"},
-    "interfaces.http": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports", "kpis.ports", "threads.ports", "interfaces.wire", "interfaces.http"},
-    "interfaces.mcp": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports", "kpis.ports", "threads.ports", "interfaces.wire", "interfaces.mcp"},
+    "interfaces.wire": {"kernel", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports", "kpis.ports", "threads.ports", "quarter_updates.ports", "interfaces.wire"},
+    "interfaces.http": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports", "kpis.ports", "threads.ports", "quarter_updates.ports", "interfaces.wire", "interfaces.http"},
+    "interfaces.mcp": {"kernel", "portfolio", "collection.ports", "companies.ports", "figure_addresses.ports", "explanations.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports", "kpis.ports", "threads.ports", "quarter_updates.ports", "interfaces.wire", "interfaces.mcp"},
     "interfaces.worker": {"kernel", "jobs.ports", "interfaces.worker"},
     "portfolio": {"kernel", "portfolio"},
 }
 PORT_LEAVES = {
     "collection.ports", "jobs.ports", "panels.ports", "research_items.ports", "projections.ports", "runs.ports",
-    "kpis.ports", "threads.ports",
+    "kpis.ports", "threads.ports", "quarter_updates.ports",
 }
 LEAVES_BY_DEPTH = sorted(ALLOWED, key=lambda leaf: -len(leaf))
 STARTUP_MODULES = {"solidus.app.config", "solidus.app.runtime"}
