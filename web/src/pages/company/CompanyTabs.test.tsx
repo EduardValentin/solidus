@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { Layout } from '../../api/panels.ts'
+import { notOffered } from '../../features/quarter-update/testing.ts'
 import { thread } from '../../features/thread/testing.ts'
 import { panel, panelData } from '../../panels/testing.ts'
 import { company, renderWithClient, serve } from '../../testing.tsx'
@@ -27,6 +28,7 @@ function open(at = '/companies/NKE', layout: Layout = LAYOUT) {
     if (url.includes('/layout')) return layout
     if (url.includes('/peer_links')) return { rows: [{ ticker: 'NKE', peer: 'DECK' }] }
     if (url.includes('/explanations')) return { kind: 'panel_type', entries: [], more: 0 }
+    if (url.endsWith('/quarter-update')) return notOffered
     if (url.includes('/research?')) return { latest: {}, items: [], more: 0 }
     if (url.includes('/thread?')) return thread([])
     if (url.endsWith('/api/companies')) return [company()]

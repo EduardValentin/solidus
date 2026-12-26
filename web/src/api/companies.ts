@@ -55,6 +55,7 @@ export function useCompany(ticker: string) {
       client.invalidateQueries({ queryKey: ['layout', ticker] })
       client.invalidateQueries({ queryKey: ['panel-data', ticker] })
       client.invalidateQueries({ queryKey: ['explain', ticker] })
+      client.invalidateQueries({ queryKey: ['quarter-update', ticker] })
     }
     wasCollecting.current = collecting
   }, [collecting, ticker, client])

@@ -37,7 +37,7 @@ class Research:
 
     def read_research(self, *, company: str, include_text: bool, limit: int, offset: int) -> dict:
         self.asked.append(include_text)
-        return {"items": self.items[offset:offset + 2], "more": max(len(self.items) - offset - 2, 0)}
+        return {"latest": None, "items": self.items[offset:offset + 2], "more": max(len(self.items) - offset - 2, 0)}
 
 
 def item(name: str, state: str = "passed") -> dict:
