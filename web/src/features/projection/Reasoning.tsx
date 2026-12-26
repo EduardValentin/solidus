@@ -10,13 +10,13 @@ export function Reasoning({ projection: { lens, rationale, nodes } }: { projecti
     <section className={`${boxStyle} wrap-anywhere`}>
       <h2 className="mt-0">Reasoning</h2>
       {lens !== null && <p className="font-label">Lens: {lens}</p>}
-      {rationale !== null && <p className="mt-9 whitespace-pre-line">{rationale}</p>}
+      {rationale !== null && <p className="mt-9 max-w-[65ch] whitespace-pre-line">{rationale}</p>}
       {reasoned.length > 0 && (
         <dl className="m-0 mt-14">
           {reasoned.map((node) => (
             <div key={node.name} className="mt-9">
               <dt className="text-size-note text-muted">{node.label}</dt>
-              <dd className="m-0">{node.basis}</dd>
+              <dd className="m-0 max-w-[65ch]">{node.basis}</dd>
             </div>
           ))}
         </dl>
