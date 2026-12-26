@@ -6,10 +6,20 @@ import type { CompanyStatus } from '../../api/companies.ts'
 import type { Run } from '../../api/runs.ts'
 import { run } from '../../features/runs/testing.ts'
 import { renderWithClient, serve } from '../../testing.tsx'
-import { CloseGapsAction } from './CloseGapsAction.tsx'
+import { Gaps } from './Gaps.tsx'
 import { calm } from './testing.tsx'
 
-const gapped: CompanyStatus = { ...calm, gaps: { groups: [{ sentence: '1 revenue breakdown is missing', entries: [{ label: 'No revenue breakdown by region', fiscal_years: [] }] }] } }
+const gapped: CompanyStatus = {
+  ...calm,
+  gaps: {
+    groups: [
+      {
+        sentence: '1 revenue breakdown is missing',
+        entries: [{ label: 'No revenue breakdown by region', fiscal_years: [] }],
+      },
+    ],
+  },
+}
 const completed = run({
   status: 'completed',
   status_label: 'completed',
@@ -20,11 +30,12 @@ const completed = run({
 function show({ company = gapped, active = [] as Run[], last = [] as Run[], onStarted = vi.fn() } = {}) {
   const fetched = serve((method, url) => {
     if (method === 'POST') return run({ id: 9, status: 'queued' })
-    if (url.includes('/run-kinds')) return { kinds: [{ kind: 'close_gaps', default_budget_usd: 3 }], budget_limit_usd: 50 }
+    if (url.includes('/run-kinds'))
+      return { kinds: [{ kind: 'close_gaps', default_budget_usd: 3 }], budget_limit_usd: 50 }
     if (url.includes('active=true')) return { runs: active, more: 0 }
     return { runs: last, more: 0 }
   })
-  renderWithClient(<CloseGapsAction company={company} onStarted={onStarted} />)
+  renderWithClient(<Gaps company={company} open setOpen={vi.fn()} onStarted={onStarted} />)
   return { fetched, onStarted }
 }
 
@@ -43,7 +54,7 @@ describe('CloseGapsAction', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Start' }))
 
     await vi.waitFor(() => expect(onStarted).toHaveBeenCalledWith(expect.objectContaining({ id: 9 })))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Close gaps' })).toBeNull()
     expect(fetched).toHaveBeenCalledWith(
       '/api/runs',
       expect.objectContaining({
@@ -71,7 +82,9 @@ describe('CloseGapsAction', () => {
   it('shows when closing was last tried and its result', async () => {
     show({ last: [completed] })
 
-    expect(await screen.findByText('Closing was last tried on 24 Dec 2026: Regions are not reported.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Closing was last tried on 24 Dec 2026: Regions are not reported.'),
+    ).toBeInTheDocument()
   })
 
   it.each([

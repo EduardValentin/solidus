@@ -4,7 +4,7 @@ import { TriangleAlert } from 'lucide-react'
 import { Disclosure } from '../../ui/Disclosure.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
-import { CloseGapsAction } from './CloseGapsAction.tsx'
+import { useCloseGaps } from './useCloseGaps.tsx'
 
 type Props = { open: boolean; setOpen: (open: boolean) => void; company: CompanyStatus; onStarted: (run: Run) => void }
 
@@ -26,32 +26,36 @@ export function Gaps({ open, setOpen, company, onStarted }: Props) {
       >
         {entries} {entries === 1 ? 'gap' : 'gaps'}
       </Button>
-      {open && (
-        <Dialog open title={count} onClose={() => setOpen(false)}>
-          <div className="divide-y divide-rule">
-            {groups.map(({ sentence, entries }, index) => (
-              <Disclosure key={sentence} title={sentence} open={index === 0}>
-                <ul aria-label={sentence} className="grid gap-2">
-                  {entries.map(({ label, fiscal_years }) => (
-                    <li key={label}>
-                      {label}
-                      {fiscal_years.length > 0 && ' (' + yearRanges(fiscal_years) + ')'}
-                    </li>
-                  ))}
-                </ul>
-              </Disclosure>
-            ))}
-          </div>
-          <CloseGapsAction
-            company={company}
-            onStarted={(run) => {
-              setOpen(false)
-              onStarted(run)
-            }}
-          />
-        </Dialog>
-      )}
+      {open && <GapsDialog count={count} company={company} setOpen={setOpen} onStarted={onStarted} />}
     </>
+  )
+}
+
+function GapsDialog({ count, company, setOpen, onStarted }: Omit<Props, 'open'> & { count: string }) {
+  const groups = company.gaps!.groups
+  const { action, history, confirmation } = useCloseGaps(company.ticker, (run) => {
+    setOpen(false)
+    onStarted(run)
+  })
+  return (
+    <Dialog open title={count} onClose={() => setOpen(false)} footer={action}>
+      <div className="divide-y divide-rule">
+        {groups.map(({ sentence, entries }, index) => (
+          <Disclosure key={sentence} title={sentence} open={index === 0}>
+            <ul aria-label={sentence} className="grid gap-2">
+              {entries.map(({ label, fiscal_years }) => (
+                <li key={label}>
+                  {label}
+                  {fiscal_years.length > 0 && ' (' + yearRanges(fiscal_years) + ')'}
+                </li>
+              ))}
+            </ul>
+          </Disclosure>
+        ))}
+      </div>
+      {history}
+      {confirmation}
+    </Dialog>
   )
 }
 

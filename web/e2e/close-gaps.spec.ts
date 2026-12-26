@@ -177,7 +177,7 @@ test('start closing gaps, see a step work and end, see the count of gaps fall', 
   await expect(gapList.getByText('1 line item has no source')).toBeVisible()
   await expect(gapList.getByText('Operating income (FY2026)')).toBeVisible()
 
-  await tabTo(page, page.getByRole('button', { name: 'Close gaps' }))
+  await tabTo(page, page.getByRole('dialog').locator('footer').getByRole('button', { name: 'Close gaps' }))
   await page.keyboard.press('Enter')
   const dialog = page.getByRole('dialog', { name: 'Close gaps' })
   await expect(dialog.getByRole('spinbutton', { name: 'Budget, in estimated dollars' })).toHaveValue('3')
