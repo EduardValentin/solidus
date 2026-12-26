@@ -1,7 +1,6 @@
 import type { ResearchItem } from '../../api/research.ts'
-import { ListRow } from '../../ui/ListRow.tsx'
+import { ListRow, RecordList } from '../../ui/ListRow.tsx'
 import { Panel } from '../../ui/Panel.tsx'
-import { RecordList } from '../../ui/RecordList.tsx'
 import { judgmentAnchor } from './anchors.ts'
 import { JudgmentState } from './JudgmentState.tsx'
 import { standardJudgments } from './standardJudgments.ts'
@@ -10,7 +9,7 @@ import { standardJudgments } from './standardJudgments.ts'
 export function JudgmentLinks({ ticker, items }: { ticker: string; items: ResearchItem[] }) {
   return (
     <Panel title="Financial judgments" as="h3" inset="flush">
-      <RecordList bare aria-label="Financial judgments">
+      <RecordList frame="bare" aria-label="Financial judgments">
         {standardJudgments(items).map((judgment) => (
           <ListRow
             density="compact"

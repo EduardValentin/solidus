@@ -2,7 +2,7 @@ import { RotateCcw } from 'lucide-react'
 
 import { Button } from '../../ui/Button.tsx'
 import { Disclosure } from '../../ui/Disclosure.tsx'
-import { ListRow } from '../../ui/ListRow.tsx'
+import { ListRow, RecordList } from '../../ui/ListRow.tsx'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 import type { DraftPanel } from './useArrangementDraft.ts'
 
@@ -12,7 +12,7 @@ export function HiddenPanels({ panels, onRestore }: Props) {
   if (panels.length === 0) return null
   return (
     <Disclosure title="Hidden panels" meta={panels.length} open>
-      <ul>
+      <RecordList frame="plain">
         {panels.map((panel) => (
           <ListRow
             key={panel.id}
@@ -24,7 +24,7 @@ export function HiddenPanels({ panels, onRestore }: Props) {
             }
           />
         ))}
-      </ul>
+      </RecordList>
     </Disclosure>
   )
 }

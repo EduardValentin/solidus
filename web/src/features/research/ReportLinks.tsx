@@ -2,9 +2,8 @@ import { ArrowRight } from 'lucide-react'
 
 import { isCall, type ResearchItem, type SectionItem } from '../../api/research.ts'
 import { ButtonLink } from '../../ui/Button.tsx'
-import { ListRow } from '../../ui/ListRow.tsx'
+import { ListRow, RecordList } from '../../ui/ListRow.tsx'
 import { Panel } from '../../ui/Panel.tsx'
-import { RecordList } from '../../ui/RecordList.tsx'
 import { sectionAnchor } from './anchors.ts'
 import { RenewalMark } from './RenewalMark.tsx'
 import { StateMark } from './StateMark.tsx'
@@ -29,7 +28,7 @@ export function ReportLinks({ ticker, items }: { ticker: string; items: Research
         </ButtonLink>
       }
     >
-      <RecordList bare aria-label="Reports">
+      <RecordList frame="bare" aria-label="Reports">
         {sections
           .filter((section) => !isCall(section))
           .map((report) => (

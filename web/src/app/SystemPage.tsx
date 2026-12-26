@@ -24,7 +24,8 @@ import { DataTable } from '../ui/DataTable.tsx'
 import { Dialog } from '../ui/Dialog.tsx'
 import { Disclosure } from '../ui/Disclosure.tsx'
 import { Field, Select } from '../ui/Field.tsx'
-import { ListRow, RowTable } from '../ui/ListRow.tsx'
+import { ListRow, RecordList } from '../ui/ListRow.tsx'
+import { RowTable } from '../ui/RowTable.tsx'
 import { Menu } from '../ui/Menu.tsx'
 import { MiniBars } from '../ui/MiniBars.tsx'
 import { CompanyIndex, CompanyLayout, Page, Reading, SubjectPicker } from '../ui/Page.tsx'
@@ -491,7 +492,7 @@ function Rows() {
         ]}
       />
       <Panel title="Lists" footer="Fiscal year ended 31 December 2025">
-        <ul>
+        <RecordList frame="plain">
           <ListRow
             title="Financial statements"
             detail="FY2025"
@@ -501,7 +502,7 @@ function Rows() {
               </ButtonLink>
             }
           />
-        </ul>
+        </RecordList>
       </Panel>
     </>
   )

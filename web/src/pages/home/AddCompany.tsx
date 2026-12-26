@@ -5,7 +5,7 @@ import { useCompanySearch, type SearchMatch } from '../../api/companies.ts'
 import { Button, ButtonLink } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { Field } from '../../ui/Field.tsx'
-import { ListRow } from '../../ui/ListRow.tsx'
+import { ListRow, RecordList } from '../../ui/ListRow.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { State } from '../../ui/State.tsx'
 import { useDebounced } from '../../ui/useDebounced.ts'
@@ -51,11 +51,11 @@ function Search({ input, loads }: { input: React.RefObject<HTMLInputElement | nu
       {search.isError && <Notice tone="concern">The search failed: {search.error.message}</Notice>}
       {search.data?.length === 0 && <State kind="empty">No company at the SEC matches “{query}”.</State>}
       {rows.length > 0 && (
-        <ul>
+        <RecordList frame="plain">
           {rows.map((match) => (
             <Match key={match.ticker} match={match} loads={loads} />
           ))}
-        </ul>
+        </RecordList>
       )}
     </div>
   )

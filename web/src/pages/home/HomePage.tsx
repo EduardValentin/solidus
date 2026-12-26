@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useCompanies } from '../../api/companies.ts'
 import { useProjections } from '../../api/projections.ts'
 import { Button } from '../../ui/Button.tsx'
-import { ListRow } from '../../ui/ListRow.tsx'
+import { ListRow, RecordList } from '../../ui/ListRow.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Page } from '../../ui/Page.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
@@ -44,7 +44,7 @@ export function HomePage() {
         </Notice>
       )}
       {!adding && unlisted.length > 0 && (
-        <ul aria-label="Being added">
+        <RecordList frame="plain" aria-label="Being added">
           {unlisted.map(({ match, ...rest }) => (
             <ListRow
               key={match.ticker}
@@ -53,7 +53,7 @@ export function HomePage() {
               note={<LoadProgress load={{ match, ...rest }} onRetry={() => loads.load(match)} />}
             />
           ))}
-        </ul>
+        </RecordList>
       )}
       {data?.length === 0 ? (
         unlisted.length === 0 && <State kind="empty">No company yet</State>

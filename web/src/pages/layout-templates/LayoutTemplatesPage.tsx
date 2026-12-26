@@ -6,7 +6,7 @@ import { useLayoutTemplates, type TemplateSummary } from '../../api/templates.ts
 import { Button, ButtonLink } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Page } from '../../ui/Page.tsx'
-import { RecordList } from '../../ui/RecordList.tsx'
+import { RecordList } from '../../ui/ListRow.tsx'
 import { Skeleton } from '../../ui/State.tsx'
 import { CopyTemplateDialog } from './CopyTemplateDialog.tsx'
 import { CreateTemplate } from './CreateTemplate.tsx'

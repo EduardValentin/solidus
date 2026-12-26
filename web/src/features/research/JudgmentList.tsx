@@ -1,7 +1,7 @@
 import type { JudgmentItem, ResearchItem } from '../../api/research.ts'
 import type { Run } from '../../api/runs.ts'
 import { Disclosure } from '../../ui/Disclosure.tsx'
-import { RecordList } from '../../ui/RecordList.tsx'
+import { RecordList } from '../../ui/ListRow.tsx'
 import { judgmentAnchor, targetOf } from './anchors.ts'
 import { JudgeAction } from './JudgeAction.tsx'
 import { JudgmentDetail } from './JudgmentDetail.tsx'

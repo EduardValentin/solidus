@@ -5,7 +5,7 @@ import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
-import { ListRow } from '../../ui/ListRow.tsx'
+import { ListRow, RecordList } from '../../ui/ListRow.tsx'
 import { Field } from '../../ui/Field.tsx'
 import { findLines } from './findLines.ts'
 import type { PageTab } from './pageTabs.ts'
@@ -85,7 +85,7 @@ function Search({ ticker, tabs, onChoose, input }: Props & { input: React.RefObj
               No matching figure{query && ' for “' + query + '”'}.
             </State>
           )}
-          <ul className="mt-2">
+          <RecordList frame="plain" className="mt-2">
             {results.map((line) => (
               <ListRow
                 key={[line.panel_id, line.kind, line.key, line.row, line.label].join(' ')}
@@ -94,7 +94,7 @@ function Search({ ticker, tabs, onChoose, input }: Props & { input: React.RefObj
                 onChoose={() => onChoose(line)}
               />
             ))}
-          </ul>
+          </RecordList>
           {data.more > 0 && <p className="text-caption text-secondary">{data.more} more lines are not searched.</p>}
         </>
       )}
