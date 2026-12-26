@@ -391,6 +391,11 @@ def jobs():
     return blocks_under("jobs", text_of(WORKFLOW))
 
 
+def test_every_job_can_be_switched_to_the_owners_runner():
+    named = [re.findall(r"^    runs-on: (.*)$", block, re.M) for block in jobs().values()]
+    assert named == [["${{ vars.CI_RUNNER || 'ubuntu-24.04' }}"]] * len(jobs())
+
+
 def test_the_feature_branch_is_named_once():
     named = [path.read_text().count(FEATURE_BRANCH) for path in (ROOT / ".github").rglob("*") if path.is_file()]
     assert sum(named) == 1
