@@ -1,4 +1,17 @@
-from check_set.measures import ReviewFinding, ReviewKey, review_findings, review_key, section_results
+import json
+from pathlib import Path
+
+from check_set.measures import (
+    ReviewFinding,
+    ReviewKey,
+    company_result,
+    findings_by_rule,
+    judgment_levels,
+    review_findings,
+    review_key,
+    section_results,
+    stored_findings_by_rule,
+)
 
 
 def step(key, *findings):
@@ -70,3 +83,44 @@ def test_the_verdict_and_calls_older_than_eight_quarters_are_not_measured():
     items = [section("verdict"), *(section(key) for key in reversed(quarters))]
 
     assert sorted(section_results(items, [])) == quarters[-8:]
+
+
+def answer(name):
+    return json.loads((Path(__file__).parent / "fixtures" / name).read_text())
+
+
+def test_findings_are_counted_by_rule_over_all_rounds():
+    findings = review_findings(answer("run.json")["steps"])
+
+    assert findings_by_rule(findings) == {"clarity": 1, "completeness": 1, "source": 2}
+
+
+def test_stored_findings_are_counted_by_rule():
+    counted = stored_findings_by_rule(answer("research.json")["items"])
+
+    assert counted == {"excluded_phrase": 1, "unsupported_figure": 2}
+
+
+def test_each_standard_judgment_has_its_level_or_missing():
+    levels = judgment_levels(answer("research.json")["items"])
+
+    assert len(levels) == 9
+    assert levels["statement:income_statement"] == "fine"
+    assert levels["statement:insider_transactions"] == "watch"
+    assert levels["statement:guidance_against_results"] == "missing"
+
+
+def test_the_company_result_has_duration_usage_and_price():
+    run = answer("run.json")
+
+    result = company_result(run, answer("research.json"), ["LULU", "DECK"])
+
+    assert result == {
+        "peers": ["LULU", "DECK"], "run_id": 12, "status": "completed", "error": None,
+        "duration_seconds": 2550, "usage": run["usage"], "estimated_usd": 4.25,
+        "sections": {"business": "after_one_fix", "risks": "reported", "calls/FY2026Q1": "after_one_fix"},
+        "review_findings_by_rule": {"clarity": 1, "completeness": 1, "source": 2},
+        "stored_findings_by_rule": {"excluded_phrase": 1, "unsupported_figure": 2},
+        "judgments": judgment_levels(answer("research.json")["items"]),
+    }
+    assert company_result({**run, "finished_at": None}, {"items": []}, [])["duration_seconds"] is None
