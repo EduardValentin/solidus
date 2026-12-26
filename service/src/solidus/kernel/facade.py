@@ -43,7 +43,6 @@ from solidus.kernel.projection_trees import (
 )
 from solidus.kernel.report_data import CompanyData, ReportData
 from solidus.kernel.records import (
-    ASSUMPTION_NAMES,
     BREAKDOWN_NAMES,
     Breakdown,
     BreakdownFigure,
@@ -69,11 +68,6 @@ from solidus.kernel.records import (
     PriceQuote,
     PROJECTED_YEARS,
     PROJECTION_CASES,
-    PROJECTION_STAGES,
-    ProjectionAssumptions,
-    ProjectionBase,
-    ProjectionCase,
-    ProjectionYear,
     SavedDocument,
     SegmentFigure,
     Split,
@@ -91,7 +85,6 @@ from solidus.kernel.year_range import YearRange
 
 __all__ = [
     "alternatives",
-    "ASSUMPTION_NAMES",
     "Better",
     "Breakdown",
     "BreakdownFigure",
@@ -162,14 +155,9 @@ __all__ = [
     "ProjectedYear",
     "PROJECTION_CASES",
     "projection_refusals",
-    "PROJECTION_STAGES",
-    "ProjectionAssumptions",
-    "ProjectionBase",
-    "ProjectionCase",
     "ProjectionNode",
     "ProjectionRefused",
     "ProjectionTree",
-    "ProjectionYear",
     "QUARTER_TABLE",
     "REGISTRY",
     "ReportData",
