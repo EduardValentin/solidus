@@ -57,6 +57,19 @@ describe('a line between marks', () => {
   })
 })
 
+describe('latest labels that meet at one point', () => {
+  const point = { left: 95, right: 105, top: 95, bottom: 105 }
+  const line = [{ left: 99, right: 101, top: 0, bottom: 200 }]
+  const latest = { latest: true, asideOf: 100, centres: [85, 115], clearOf: [point, ...line] }
+
+  it('stay beside their point, clear of its own mark', () => {
+    const [first, second] = placeLabels([wanted('a', latest), wanted('b', latest)], plot)
+
+    expect(first.box.right).toBeLessThanOrEqual(point.left)
+    expect(Math.abs((second.box.top + second.box.bottom) / 2 - 100)).toBeLessThanOrEqual(16)
+  })
+})
+
 describe('labelStep', () => {
   it('keeps every label when each has room, else every second or third', () => {
     expect(labelStep(['46.4', '9.9'], 60)).toBe(1)

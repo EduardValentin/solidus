@@ -72,7 +72,7 @@ def test_a_metric_shows_its_formula_with_the_latest_inputs(storage):
                    *line_items(fy(2026), "unmapped", operating_income=None, revenue=None))
 
     assert formula_of(storage, "operating_margin_pct") == {
-        "text": "operating_income / revenue * 100",
+        "text": "Operating income ÷ Revenue × 100",
         "fiscal_year": 2025,
         "fiscal_quarter": None,
         "inputs": [
@@ -100,8 +100,8 @@ def test_a_quarterly_metric_shows_the_inputs_of_the_latest_quarter(storage):
 
 
 @pytest.mark.parametrize("reported,text", [
-    ({"gross_profit": 80.0, "revenue": 200.0}, "gross_profit / revenue * 100"),
-    ({"cost_of_revenue": 120.0, "revenue": 200.0}, "(revenue - cost_of_revenue) / revenue * 100"),
+    ({"gross_profit": 80.0, "revenue": 200.0}, "Gross profit ÷ Revenue × 100"),
+    ({"cost_of_revenue": 120.0, "revenue": 200.0}, "(Revenue − Cost of revenue) ÷ Revenue × 100"),
 ])
 def test_the_formula_shown_is_the_one_the_value_came_from(storage, reported, text):
     store_computed(storage, *line_items(fy(2025), **reported))
@@ -148,7 +148,8 @@ def test_growth_shows_the_value_a_year_before(storage, name, label, values):
     found = formula_of(storage, f"{name}_growth_pct")
 
     latest, before = found["inputs"]
-    assert (found["text"], found["result"]) == (f"({name} - prior({name})) / prior({name}) * 100", 25.0)
+    said = latest["label"]
+    assert (found["text"], found["result"]) == (f"({said} − {said} a year before) ÷ {said} a year before × 100", 25.0)
     assert (latest["name"], before["name"]) == (name, name)
     assert label is None or latest["label"] == label
     assert before["label"] == f"{latest['label']}, a year before"

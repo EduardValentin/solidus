@@ -88,6 +88,23 @@ describe('Find a figure', () => {
     expect(fetched.mock.calls.filter(([, init]) => init?.method === 'PUT')).toEqual([])
   })
 
+  it('marks the row of a breakdown member, and only the row of exactly that name', async () => {
+    const member = line({ panel_id: 1, label: 'Europe', panel: 'Revenue', key: 'regions/Europe', kind: 'series' })
+    const rows = table(['', 'FY2026'], [['Europe and Africa', 1], ['Europe', 2]])
+    openCompany((method, url) => {
+      if (url.includes('/layout/lines')) return { company: 'NKE', lines: [member], more: 0 }
+      if (url.includes('/layout') && method === 'GET') return layoutOf([panel({ id: 1, type: 'bar' })])
+      if (url.includes('/panels/1/data')) return panelData({ type: 'bar', table: rows })
+      return undefined
+    }, '/companies/NKE')
+
+    await find('europe', /Europe/)
+
+    const row = (await screen.findByRole('rowheader', { name: 'Europe' })).closest('tr')!
+    await waitFor(() => expect(row).toHaveAttribute('data-found'))
+    expect(screen.getByRole('rowheader', { name: 'Europe and Africa' }).closest('tr')).not.toHaveAttribute('data-found')
+  })
+
   it('switches to Annual for a figure that is only annual, and focuses its panel', async () => {
     open('/companies/NKE?period=quarterly')
 

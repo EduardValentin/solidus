@@ -9,7 +9,9 @@ export type ExplainedFigureRef = {
 }
 
 /** The opened explanation of one figure; rendering it reads it from the service. */
-export function FigureExplanationContent({ ticker, figure, periodType }: ExplainedFigureRef) {
+type Props = ExplainedFigureRef & { named?: string }
+
+export function FigureExplanationContent({ ticker, figure, periodType, named }: Props) {
   const read = useExplainFigure(ticker, figure, periodType, true)
-  return <ReadState read={read}>{(explanation) => <Explanation explanation={explanation} />}</ReadState>
+  return <ReadState read={read}>{(explanation) => <Explanation explanation={explanation} named={named} />}</ReadState>
 }

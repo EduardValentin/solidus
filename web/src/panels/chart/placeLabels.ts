@@ -2,7 +2,8 @@ const CHARACTER = 6.8
 const PADDING = 6
 const LABEL_HEIGHT = 16
 const LINE_STEP = 3
-const ASIDE = 4
+// More than half the width of a mark's own box, so that the text clears the point it names.
+const ASIDE = 6
 
 export type Box = { left: number; right: number; top: number; bottom: number }
 
@@ -35,10 +36,11 @@ export function placeLabels<Label extends WantedLabel>(wanted: Label[], plot: Bo
       box.top >= plot.top && box.bottom <= plot.bottom && !others.some((other) => overlap(box, other))
     const taken = placed.map((each) => each.box)
     const boxes = label.centres.map((centre) => boxAround(label, centre, plot))
+    const places = [...boxes, ...besides(label, plot)]
     const clear = [...taken, ...label.clearOf]
-    const further = label.latest ? nearby(boxes, plot) : []
+    const further = label.latest && boxes.length > 0 ? nearby(places, plot) : []
     const box =
-      [...boxes, ...besides(label, plot)].find((each) => isFree(each, clear)) ??
+      places.find((each) => isFree(each, clear)) ??
       further.find((each) => isFree(each, clear)) ??
       further.find((each) => isFree(each, taken))
     if (box) placed.push({ ...label, box })
@@ -83,5 +85,5 @@ function nearby(boxes: Box[], plot: Box): Box[] {
   const steps = Math.ceil((plot.bottom - plot.top) / LABEL_HEIGHT)
   const further = Array.from({ length: steps }, (_, index) => (index + 1) * LABEL_HEIGHT)
   const moved = (box: Box, by: number) => ({ ...box, top: box.top + by, bottom: box.bottom + by })
-  return [...boxes, ...boxes.slice(0, 1).flatMap((box) => further.flatMap((far) => [moved(box, -far), moved(box, far)]))]
+  return [...boxes, ...further.flatMap((far) => boxes.flatMap((box) => [moved(box, -far), moved(box, far)]))]
 }
