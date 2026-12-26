@@ -26,13 +26,13 @@ export function shortFigure(value: number, unit: string): string {
   return signed(value, amount.toFixed(unit === 'ratio' ? 2 : unit === 'days' ? 0 : 1))
 }
 
-export function axisTick(value: number, unit: string): string {
+export function axisTick(value: number, unit: string, currency = false): string {
   const amount = Math.abs(value)
   if (unit === 'percent') return signed(value, amount.toFixed(0), '', '%')
   if (unit === 'USD per share') return signed(value, amount.toFixed(2), '$')
   if (unit === 'USD' || unit === 'shares' || unit === 'count') {
     const { size, letter } = scaleOf(amount)
-    return signed(value, `${Number((amount / size).toFixed(2))}${letter}`)
+    return signed(value, `${Number((amount / size).toFixed(2))}${letter}`, currency && unit === 'USD' && amount !== 0 ? '$' : '')
   }
   return signed(value, String(Number(amount.toFixed(2))))
 }
