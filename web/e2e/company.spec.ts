@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
-import { NO_PROJECTIONS, NO_QUESTIONS, NO_RESEARCH, sidewaysScroll } from './support.ts'
+import { NO_PROJECTIONS, NO_QUESTIONS, NO_RESEARCH, NO_UPDATE, sidewaysScroll } from './support.ts'
 
 type Schemas = components['schemas']
 type Level = Schemas['PanelAnswer']['level']
@@ -132,6 +132,7 @@ async function answerFromTheMocks(page: Page, origin: string, { more = [], statu
     'GET /api/companies/NKE': () => ({ ...NIKE, gaps: { line_items: [], breakdowns: [] }, waiting: [], year_end_changes: [] }),
     'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/NKE/research': () => NO_RESEARCH,
+    'GET /api/companies/NKE/quarter-update': () => NO_UPDATE,
     'GET /api/companies/NKE/thread': () => NO_QUESTIONS,
     'GET /api/companies/NKE/layout': () => layout(level, more),
     'PUT /api/companies/NKE/layout': () => layout((level = 'all_data'), more),

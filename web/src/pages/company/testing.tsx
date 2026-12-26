@@ -2,6 +2,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 
 import type { CompanyStatus, Job } from '../../api/companies.ts'
 import type { Layout, Panel, PanelLine } from '../../api/panels.ts'
+import { notOffered } from '../../features/quarter-update/testing.ts'
 import { thread } from '../../features/thread/testing.ts'
 import { panel, panelData } from '../../panels/testing.ts'
 import { company, renderWithClient, serve } from '../../testing.tsx'
@@ -76,6 +77,7 @@ export function openCompany(answer: Answer = () => undefined, path = '/companies
     if (url.includes('/api/runs?')) return { runs: [], more: 0 }
     if (url.endsWith('/api/run-kinds')) return { kinds: [], budget_limit_usd: 50 }
     if (url.includes('/layout')) return layoutOf(PANELS)
+    if (url.endsWith('/quarter-update')) return notOffered
     if (url.includes('/research?')) return { latest: {}, items: [], more: 0 }
     if (url.includes('/thread?')) return thread([])
     if (url.endsWith('/api/companies')) return [company()]

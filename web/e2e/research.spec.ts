@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
-import { answerFromTheMocks, LOADED, NO_QUESTIONS, run, sidewaysScroll, tabTo } from './support.ts'
+import { answerFromTheMocks, LOADED, NO_QUESTIONS, NO_UPDATE, run, sidewaysScroll, tabTo } from './support.ts'
 
 type Schemas = components['schemas']
 
@@ -90,6 +90,7 @@ async function openNike(page: Page, baseURL: string) {
   const asked = await answerFromTheMocks(page, new URL(baseURL).origin, {
     'GET /api/companies': () => [COMPANY],
     'GET /api/companies/NKE': () => ({ ...COMPANY, gaps: { line_items: [], breakdowns: [] }, waiting: [], year_end_changes: [] }),
+    'GET /api/companies/NKE/quarter-update': () => NO_UPDATE,
     'GET /api/companies/NKE/thread': () => NO_QUESTIONS,
     'GET /api/companies/NKE/research': () => ({
       latest: null,

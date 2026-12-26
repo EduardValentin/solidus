@@ -15,6 +15,7 @@ from solidus.companies.usecases.facade import (
     CompanyPorts,
     CompanyService,
     link_peers,
+    refresh_and_wait,
 )
 from solidus.kernel.facade import Breakdown, BreakdownMember, Company, InvalidTicker, LineItemValue, MetricValue, YearEndChange
 from solidus.sources.sec.parse.facade import SecParser
@@ -722,4 +723,42 @@ class TestPeerLoads:
 
         assert str(given_up.value) == (
             "PEER is still loading after 30 minutes; continue the run when its load has ended")
+        assert waits == [5] * 360
+
+
+class TestRefreshAndWait:
+    def test_waiting_ends_when_the_refresh_is_done(self, world):
+        world.store_loaded(MINI)
+        _store(world, [_revenue(2024, 900.0), _revenue(2025, 1000.0)])
+        waits = []
+
+        def wait(seconds: float) -> None:
+            waits.append(seconds)
+            world.jobs.finish(world.jobs.claim(("refresh_company",)).id, "done")
+
+        assert refresh_and_wait(world.ports(), "mini", wait) == "collected through 2025-12-31"
+        assert waits == [5]
+        assert [job.kind for job in world.every_job()] == ["refresh_company"]
+
+    def test_a_failed_refresh_is_an_error_with_its_reason(self, world):
+        world.store_loaded(MINI)
+
+        def wait(seconds: float) -> None:
+            world.jobs.finish(world.jobs.claim(("refresh_company",)).id, "failed", "the SEC did not answer")
+
+        with pytest.raises(RuntimeError) as refused:
+            refresh_and_wait(world.ports(), "MINI", wait)
+
+        assert str(refused.value) == (
+            "the refresh of MINI failed: the SEC did not answer; continue the run when a refresh works")
+
+    def test_waiting_for_a_refresh_gives_up_after_thirty_minutes(self, world):
+        world.store_loaded(MINI)
+        waits = []
+
+        with pytest.raises(RuntimeError) as given_up:
+            refresh_and_wait(world.ports(), "MINI", waits.append)
+
+        assert str(given_up.value) == (
+            "the refresh of MINI is still working after 30 minutes; continue the run when it has ended")
         assert waits == [5] * 360

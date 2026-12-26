@@ -30,6 +30,9 @@ export function useConfirmJudgment() {
   return useMutation<Schemas['ConfirmedJudgment'], ApiError, { ticker: string; target: string }>({
     mutationFn: ({ ticker, target }) =>
       request<Schemas['ConfirmedJudgment']>('POST', `${researchPath(ticker)}/judgments/confirm`, { target }),
-    onSuccess: (_, { ticker }) => client.invalidateQueries({ queryKey: researchKey(ticker) }),
+    onSuccess: (_, { ticker }) => {
+      void client.invalidateQueries({ queryKey: ['quarter-update', ticker] })
+      return client.invalidateQueries({ queryKey: researchKey(ticker) })
+    },
   })
 }

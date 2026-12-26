@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
-import { NO_QUESTIONS, NO_RESEARCH } from './support.ts'
+import { NO_QUESTIONS, NO_RESEARCH, NO_UPDATE } from './support.ts'
 
 type Schemas = components['schemas']
 type Panel = Schemas['PanelAnswer']
@@ -134,6 +134,7 @@ async function openNike(page: Page) {
     '/api/companies/NKE': COMPANY,
     '/api/companies/NKE/research': NO_RESEARCH,
     '/api/companies/NKE/thread': NO_QUESTIONS,
+    '/api/companies/NKE/quarter-update': NO_UPDATE,
     '/api/companies/NKE/layout': {
       company: 'NKE',
       template: { id: 1, name: 'Standard', is_default: true },

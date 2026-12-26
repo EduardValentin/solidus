@@ -22,7 +22,7 @@ class Tools:
     def __init__(self) -> None:
         self.recorded = RecordingOperations()
         self.scope = RecordingRunScope()
-        areas = ("collection", "companies", "figures", "explanations", "panels", "research", "projections", "documents", "runs", "kpis", "threads")
+        areas = ("collection", "companies", "figures", "explanations", "panels", "research", "projections", "documents", "runs", "kpis", "threads", "quarter_updates")
         self.operations = operations_with(**dict.fromkeys(areas, self.recorded))
 
     def call(self, name: str, arguments: dict, run: str | None = "7:agent") -> dict:

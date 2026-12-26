@@ -40,6 +40,7 @@ describe('useRunEnded', () => {
       ['company', 'NKE'],
       ['companies'],
       ['research', 'NKE'],
+      ['quarter-update', 'NKE'],
       ['runs'],
     ])
   })
