@@ -1,20 +1,18 @@
-import type { Run } from '../../api/runs.ts'
-import { RunRequest } from './RunRequest.tsx'
+import { useState } from 'react'
 
-const SENTENCE =
-  'Writes every section and the nine standard judgments. It uses the linked peers, or picks three or four from the annual report when none is linked.'
+import type { Run } from '../../api/runs.ts'
+import { RequestButton } from './RequestButton.tsx'
+import { ResearchDialog, researchLabel } from './ResearchDialog.tsx'
 
 type Props = { ticker: string; researched: boolean; onStarted?: (run: Run) => void }
 
 export function ResearchAction({ ticker, researched, onStarted }: Props) {
+  const [asking, setAsking] = useState(false)
+
   return (
-    <RunRequest
-      ticker={ticker}
-      label={researched ? 'Research again' : 'Research this company'}
-      sentence={SENTENCE}
-      kind="research"
-      request={{}}
-      onStarted={onStarted}
-    />
+    <>
+      <RequestButton ticker={ticker} label={researchLabel(researched)} onClick={() => setAsking(true)} />
+      {asking && <ResearchDialog {...{ ticker, researched, onStarted }} onClose={() => setAsking(false)} />}
+    </>
   )
 }

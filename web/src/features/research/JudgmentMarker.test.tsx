@@ -20,15 +20,15 @@ const detail = () => screen.queryByRole('dialog', { name: 'Balance sheet' })
 
 describe('JudgmentMarker', () => {
   it.each([
-    ['fine', 'Fine', 'check'],
-    ['watch', 'Watch', 'triangle'],
-    ['concern', 'Concern', 'diamond'],
+    ['fine', 'Fine', 'circle-check'],
+    ['watch', 'Watch', 'triangle-alert'],
+    ['concern', 'Concern', 'octagon-alert'],
   ] as const)('shows %s with its word and cue', (level, word, cue) => {
     draw({ level })
 
     expect(marker()).toHaveAccessibleName(`${word} judgment of Balance sheet`)
     expect(within(marker()).getByText(word)).toBeVisible()
-    expect(marker().querySelector('[data-cue]')).toHaveAttribute('data-cue', cue)
+    expect(marker().querySelector('svg')).toHaveClass(`lucide-${cue}`)
   })
 
   it('opens its detail with the keyboard and closes it with Escape', async () => {

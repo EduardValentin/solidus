@@ -1,9 +1,7 @@
 import { useId } from 'react'
 
-import { useActiveRuns } from '../../api/runs.ts'
 import { Button } from '../../ui/Button.tsx'
-
-const RESEARCH_KINDS = ['research', 'judgment']
+import { useResearchWork } from './useResearchWork.ts'
 
 type Props = {
   ticker: string
@@ -18,25 +16,22 @@ type Props = {
  * keyboard, does nothing and says why.
  */
 export function RequestButton({ ticker, label, plain = false, onClick }: Props) {
-  const { data: active } = useActiveRuns(ticker)
+  const { working, unavailable } = useResearchWork(ticker)
   const reasonId = useId()
-  const working = active?.some((run) => RESEARCH_KINDS.includes(run.kind)) ?? false
-  const disabled = working || active === undefined
 
   return (
-    <div className="flex flex-col items-start gap-4">
+    <div className="flex flex-col items-start gap-1">
       <Button
         variant={plain ? 'plain' : 'secondary'}
-        className={`${plain ? 'px-4 text-size-note text-accent' : ''} aria-disabled:cursor-default aria-disabled:text-muted`}
-        aria-disabled={disabled}
+        aria-disabled={unavailable}
         aria-describedby={working ? reasonId : undefined}
-        onClick={() => !disabled && onClick()}
+        onClick={() => !unavailable && onClick()}
       >
         {label}
       </Button>
       {/* A panel's title row holds its height, and the run's own view says the same in sight. */}
       {working && (
-        <p id={reasonId} className={plain ? 'sr-only' : 'm-0 text-size-note text-muted'}>
+        <p id={reasonId} className={plain ? 'sr-only' : 'text-caption text-quiet'}>
           A run is working for this company
         </p>
       )}

@@ -51,11 +51,13 @@ export function Reading({ children, contents }: { children: ReactNode; contents?
   return (
     <div
       className={cx(
-        'grid min-w-0 justify-center gap-6',
-        contents && 'wide:grid-cols-[minmax(0,65ch)_12.5rem] large:grid-cols-[minmax(0,65ch)_16rem]',
+        'grid min-w-0 gap-6',
+        contents
+          ? 'wide:grid-cols-[minmax(0,1fr)_12.5rem] large:grid-cols-[minmax(0,1fr)_16rem]'
+          : 'justify-center',
       )}
     >
-      <article className="min-w-0 max-w-[65ch] text-body leading-[1.6875rem] medium:text-reading [&_p+p]:mt-5">
+      <article className="min-w-0 max-w-[65ch]">
         {children}
       </article>
       {contents && <aside className="self-start wide:sticky wide:top-4">{contents}</aside>}

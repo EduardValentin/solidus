@@ -1,17 +1,12 @@
 import type { ResearchItem } from '../../api/research.ts'
-import { Badge, type Tone } from '../../ui/Badge.tsx'
+import { Status, type StatusName } from '../../ui/Status.tsx'
 
-const STATES: Record<ResearchItem['state'], { tone: Tone; symbol: string; words: string }> = {
-  passed: { tone: 'fine', symbol: '✓', words: 'Passed' },
-  has_findings: { tone: 'concern', symbol: '×', words: 'Withheld' },
-  missing: { tone: 'info', symbol: '○', words: 'Not written' },
+const STATES: Record<ResearchItem['state'], StatusName> = {
+  passed: 'passed',
+  has_findings: 'withheld',
+  missing: 'not_written',
 }
 
 export function StateMark({ state }: { state: ResearchItem['state'] }) {
-  const { tone, symbol, words } = STATES[state]
-  return (
-    <Badge tone={tone} symbol={symbol}>
-      {words}
-    </Badge>
-  )
+  return <Status status={STATES[state]} />
 }

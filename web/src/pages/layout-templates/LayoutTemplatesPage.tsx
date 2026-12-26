@@ -6,6 +6,7 @@ import { useLayoutTemplates, type TemplateSummary } from '../../api/templates.ts
 import { Button, ButtonLink } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Page } from '../../ui/Page.tsx'
+import { RecordList } from '../../ui/RecordList.tsx'
 import { Skeleton } from '../../ui/State.tsx'
 import { CopyTemplateDialog } from './CopyTemplateDialog.tsx'
 import { CreateTemplate } from './CreateTemplate.tsx'
@@ -49,7 +50,7 @@ export function LayoutTemplatesPage() {
     >
       <Notice role="status">{announced}</Notice>
       {data && (
-        <ul ref={list} aria-label="Templates" tabIndex={-1} className="border-y border-rule">
+        <RecordList ref={list} aria-label="Templates" tabIndex={-1}>
           {data.templates.map((template) => (
             <TemplateRow
               key={template.id}
@@ -60,7 +61,7 @@ export function LayoutTemplatesPage() {
               onDelete={() => setAsked({ action: 'delete', template })}
             />
           ))}
-        </ul>
+        </RecordList>
       )}
       {data && data.more > 0 && (
         <Notice>{data.more === 1 ? '1 more template is not shown.' : `${data.more} more templates are not shown.`}</Notice>

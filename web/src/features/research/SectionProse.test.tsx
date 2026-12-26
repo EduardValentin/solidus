@@ -53,6 +53,6 @@ describe('SectionProse', () => {
     expect(container.querySelector('em')).toHaveTextContent('NIKE')
     expect(container.querySelector('li')).toHaveTextContent('One')
     expect(container.querySelector('blockquote')).toHaveTextContent('Quoted')
-    expect(screen.getByText('[annual report 2026, business]')).toHaveClass('text-muted')
+    expect(screen.getByText('[annual report 2026, business]')).toHaveClass('text-quiet')
   })
 })

@@ -18,8 +18,7 @@ describe('SectionView', () => {
     expect(screen.getByText('FY2026')).toBeVisible()
     expect(screen.getByText('Passed')).toBeVisible()
     expect(screen.getByText('The stored text.')).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Contents ↑' })).toHaveAttribute('href', '/#contents')
-    expect(container.querySelector('article')).toHaveAttribute('id', 'section-business')
+    expect(container.querySelector('#section-business')).toHaveAttribute('tabindex', '-1')
   })
 
   it('shows no body for one not written', () => {
@@ -28,7 +27,6 @@ describe('SectionView', () => {
     expect(screen.getByText('Not written')).toBeVisible()
     expect(screen.queryByText('The stored text.')).not.toBeInTheDocument()
     expect(screen.queryByText('FY2026')).not.toBeInTheDocument()
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('keeps the period of one that needs renewal in its mark', () => {

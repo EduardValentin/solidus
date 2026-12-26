@@ -1,55 +1,58 @@
-import { useId } from 'react'
-import { Link } from 'react-router'
+import { ArrowRight } from 'lucide-react'
 
 import { isCall, type ResearchItem, type SectionItem } from '../../api/research.ts'
-import { boxStyle } from '../../ui/boxStyle.ts'
+import { ButtonLink } from '../../ui/Button.tsx'
+import { ListRow } from '../../ui/ListRow.tsx'
+import { Panel } from '../../ui/Panel.tsx'
+import { RecordList } from '../../ui/RecordList.tsx'
 import { sectionAnchor } from './anchors.ts'
-import { LISTED_LINK } from './listedLink.ts'
 import { RenewalMark } from './RenewalMark.tsx'
 import { StateMark } from './StateMark.tsx'
+import { newestCallsFirst, sectionKey } from './sections.ts'
 
 /** Each report by name with its state, and one line for the calls. */
 export function ReportLinks({ ticker, items }: { ticker: string; items: ResearchItem[] }) {
-  const headingId = useId()
   const sections = items.filter((item): item is SectionItem => item.kind === 'section')
-  const calls = sections.filter(isCall).toSorted((first, second) => second.item.localeCompare(first.item))
+  const calls = newestCallsFirst(sections.filter(isCall))
   const stale = calls.find((call) => call.needs_renewal)
-
-  const to = (section: SectionItem) => ({
-    pathname: `/companies/${ticker}/research`,
-    hash: `#${sectionAnchor(section.item.replace(/^section:/, ''))}`,
-  })
+  const page = `/companies/${ticker}/research`
+  const to = (section: SectionItem) => ({ pathname: page, hash: `#${sectionAnchor(sectionKey(section))}` })
 
   return (
-    <div className={boxStyle}>
-      <h3 id={headingId} className="m-0">
-        Reports
-      </h3>
-      <ul aria-labelledby={headingId} className="m-0 list-none p-0">
+    <Panel
+      title="Reports"
+      as="h3"
+      inset="flush"
+      actions={
+        <ButtonLink to={page} variant="plain" trailing={ArrowRight}>
+          Read research
+        </ButtonLink>
+      }
+    >
+      <RecordList bare aria-label="Reports">
         {sections
           .filter((section) => !isCall(section))
           .map((report) => (
-            <li key={report.item} className="border-b border-border last:border-0">
-              <Link to={to(report)} className={LISTED_LINK}>
-                <span className="text-accent">{report.title}</span>
-                <span className="flex flex-wrap justify-end gap-4">
+            <ListRow
+              key={report.item}
+              to={to(report)}
+              title={report.title}
+              trailing={
+                <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
                   <StateMark state={report.state} />
                   {report.needs_renewal && <RenewalMark restsOn={report.rests_on} />}
                 </span>
-              </Link>
-            </li>
+              }
+            />
           ))}
         {calls.length > 0 && (
-          <li>
-            <Link to={to(calls[0]!)} className={LISTED_LINK}>
-              <span className="text-accent">
-                Earnings calls · {calls.length} {calls.length === 1 ? 'quarter' : 'quarters'} →
-              </span>
-              {stale && <RenewalMark restsOn={stale.rests_on} />}
-            </Link>
-          </li>
+          <ListRow
+            to={to(calls[0]!)}
+            title={`Earnings calls · ${calls.length} ${calls.length === 1 ? 'quarter' : 'quarters'}`}
+            trailing={stale && <RenewalMark restsOn={stale.rests_on} />}
+          />
         )}
-      </ul>
-    </div>
+      </RecordList>
+    </Panel>
   )
 }
