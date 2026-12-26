@@ -16,6 +16,7 @@ from solidus.interfaces.mcp import (
     kpi_tools,
     panel_tools,
     projection_tools,
+    quarter_update_tools,
     research_tools,
     run_tools,
     thread_tools,
@@ -48,6 +49,7 @@ def build_server(operations: Operations, run_scope: RunScopeOperations, run_head
     kpi_tools.register(server, operations.kpis, gate)
     thread_tools.register(server, operations.threads, gate)
     usage_tools.register(server, operations.runs, gate)
+    quarter_update_tools.register(server, operations.quarter_updates, gate)
     return server
 
 

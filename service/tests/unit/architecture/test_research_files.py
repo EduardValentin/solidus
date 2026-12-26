@@ -61,7 +61,8 @@ BRIEF_ROW = re.compile(r"^\| `([^`]+)` \|", re.M)
 WRITTEN_SECTIONS = re.compile(r"^Sections you write: (.+)$", re.M)
 INCLUDE_TARGET = re.compile(r"^@include[ \t]+(\S+)", re.M)
 BACKTICKED_SNAKE_CASE = re.compile(r"`([a-z]+(?:_[a-z]+)+)`")
-FIELD_NAMES_A_SKILL_MAY_QUOTE = frozenset({"status_label", "estimate_note", "follow_up_to"})
+FIELD_NAMES_A_SKILL_MAY_QUOTE = frozenset({"status_label", "estimate_note", "follow_up_to", "quarter_update",
+                                           "annual_report_note", "budget_usd"})
 QUOTED_BY_THE_VERDICT_SKILL = FIELD_NAMES_A_SKILL_MAY_QUOTE | {
     "propose_projection", "yearly_return_pct", "changed_since_settled", "question_id", "message_id", "returns_note"}
 VERDICT_DEFINITIONS = (SERVICE_AGENTS / "projection-analyst.md", SERVICE_AGENTS / "verdict-analyst.md",

@@ -109,6 +109,17 @@ COMPANY_ANSWERS = {
     "job": JOB_ANSWER,
 }
 
+QUARTER_UPDATE_PREVIEW = {
+    "company": "MINI", "offered": True, "reason": None, "quarter": "FY2026Q1", "period_end": "2025-08-31",
+    "sections": [{"key": "calls/FY2026Q1", "title": "Earnings call FY2026Q1", "why": "new", "rests_on": None,
+                  "selected": True}],
+    "judgments": [{"target": "statement:insider_transactions", "title": "Insider transactions",
+                   "rests_on": "2025-05-31", "selected": True}],
+    "kpis_waiting": [{"name": "stores", "label": "Stores"}], "annual_report_items": 1,
+    "annual_report_note": "1 items wait for a research run, because they are renewed by the annual report",
+    "budget_usd": 5.0,
+}
+
 
 class RecordingOperations:
     def __init__(self) -> None:
@@ -133,6 +144,8 @@ class RecordingOperations:
             return THREAD_ANSWERS[operation]
         if operation in KPI_ANSWERS:
             return KPI_ANSWERS[operation]
+        if operation == "preview_quarter_update":
+            return QUARTER_UPDATE_PREVIEW
         if operation in DOCUMENT_ANSWERS:
             return DOCUMENT_ANSWERS[operation]
         if operation in PROJECTIONS:
@@ -304,6 +317,9 @@ class RecordingOperations:
     def list_kpis(self, *, company, limit, offset):
         return self._call("list_kpis", company=company, limit=limit, offset=offset)
 
+    def preview_quarter_update(self, *, ticker):
+        return self._call("preview_quarter_update", ticker=ticker)
+
     def list_documents(self, *, company, kind, limit, offset):
         return self._call("list_documents", company=company, kind=kind, limit=limit, offset=offset)
 
@@ -384,6 +400,7 @@ class FakeOperations:
     runs: RecordingOperations
     kpis: RecordingOperations
     threads: RecordingOperations
+    quarter_updates: RecordingOperations
 
 
 def operations_with(**areas) -> FakeOperations:
@@ -393,4 +410,4 @@ def operations_with(**areas) -> FakeOperations:
                              "projections": RecordingOperations(),
                              "documents": RecordingOperations(),
                              "runs": RecordingOperations(), "kpis": RecordingOperations(),
-                             "threads": RecordingOperations(), **areas})
+                             "threads": RecordingOperations(), "quarter_updates": RecordingOperations(), **areas})

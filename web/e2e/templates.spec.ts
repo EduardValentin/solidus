@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
-import { LOADED, NO_QUESTIONS, NO_RESEARCH } from './support.ts'
+import { LOADED, NO_QUESTIONS, NO_RESEARCH, NO_UPDATE } from './support.ts'
 import { sidewaysScroll, tabTo } from './support'
 
 type Schemas = components['schemas']
@@ -102,6 +102,7 @@ async function answerFromTheMocks(page: Page) {
       return route.fulfill({ json: layout(company) })
     }
     if (asked === `GET /api/companies/${company}/research`) return route.fulfill({ json: NO_RESEARCH })
+    if (asked === `GET /api/companies/${company}/quarter-update`) return route.fulfill({ json: NO_UPDATE })
     if (asked === `GET /api/companies/${company}/thread`) return route.fulfill({ json: { ...NO_QUESTIONS, company } })
     if (asked === 'GET /api/companies') return route.fulfill({ json: [] })
     if (asked === `GET /api/companies/${company}/layout`) return route.fulfill({ json: layout(company) })

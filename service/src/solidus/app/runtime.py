@@ -45,6 +45,7 @@ from solidus.companies.usecases.facade import (
     CompanyPorts,
     CompanyService,
     link_peers,
+    refresh_and_wait,
 )
 from solidus.explanations.ports.facade import ExplanationOperations
 from solidus.explanations.usecases.facade import ExplanationService, KpiMeanings
@@ -86,11 +87,15 @@ from solidus.research_items.usecases.facade import (
     VERDICT_KEY,
     withhold_sections,
 )
+from solidus.quarter_updates.ports.facade import QuarterUpdateOperations
+from solidus.quarter_updates.usecases.facade import QuarterPorts, QuarterUpdateService, Selectable, selectable
 from solidus.run_plans.engine.facade import EnginePorts, RunEngine
 from solidus.run_plans.plans.facade import (
     CloseGapsPlan,
     JudgmentPlan,
     ProposeProjectionPlan,
+    QuarterUpdatePlan,
+    QuarterWork,
     ReadKpisPlan,
     ResearchPlan,
     ResearchWork,
@@ -144,6 +149,7 @@ class ServiceOperations:
     runs: RunOperations
     kpis: KpiOperations
     threads: ThreadOperations
+    quarter_updates: QuarterUpdateOperations
 
 
 class ResearchProseCheck:
@@ -207,7 +213,53 @@ def build_operations() -> ServiceOperations:
         KpiService(ports.kpis),
         build_thread_service(PostgresThreadStore(PooledConnections(config.database_url())), context.storage, companies,
                              research, run_store, runs),
+        QuarterUpdateService(quarter_ports(ports.research, ports.companies, ports.kpis)),
     )
+
+
+def quarter_ports(research: ResearchPorts, companies: CompanyPorts, kpis: KpiPorts) -> QuarterPorts:
+    return QuarterPorts(
+        research=partial(loaded_research, research.storage, ResearchService(research)),
+        depth=partial(company_depth, companies),
+        latest_quarter=partial(latest_quarter, research),
+        kpis_waiting=partial(waiting_kpi_labels, kpis),
+        budget_usd=min(QuarterUpdatePlan.default_budget_usd, config.run_budget_usd()),
+    )
+
+
+def quarter_selection(ports: QuarterPorts, company: str) -> Selectable | None:
+    # start_run already gives the reason for a company that is invalid or not loaded
+    try:
+        company = ticker_symbol(company)
+    except InvalidTicker:
+        return None
+    research = ports.research(company)
+    if research is None:
+        return None
+    return selectable(research, ports.depth(company), ports.latest_quarter(company))
+
+
+def loaded_research(storage: Storage, research: ResearchOperations, company: str) -> dict | None:
+    return whole_research(research, company) if is_loaded(storage, company) else None
+
+
+def whole_research(research: ResearchOperations, company: str) -> dict:
+    """Every page of read_research joined, without the texts."""
+    items: list[dict] = []
+    more = True
+    while more:
+        page = research.read_research(company=company, include_text=False, limit=RESEARCH_PAGE, offset=len(items))
+        items += page["items"]
+        more = page["more"] > 0
+    return {"company": company, "latest": page["latest"], "items": items}
+
+
+def latest_quarter(research: ResearchPorts, company: str) -> str | None:
+    return next(iter(reported_quarters(research, company)), None)
+
+
+def waiting_kpi_labels(kpis: KpiPorts, company: str) -> list[tuple[str, str]]:
+    return [(definition.name, definition.label) for definition, _, _ in waiting_kpis(kpis, company)]
 
 
 def build_thread_service(
@@ -240,13 +292,7 @@ def reply_header(companies: CompanyOperations, research: ResearchOperations, com
     entry = next((each for each in companies.list_companies() if each["ticker"] == company), None)
     if entry is None or entry["loaded_at"] is None:
         return None
-    items: list[dict] = []
-    more = True
-    while more:
-        page = research.read_research(company=company, include_text=False, limit=RESEARCH_PAGE, offset=len(items))
-        items += page["items"]
-        more = page["more"] > 0
-    return company_header(entry, items)
+    return company_header(entry, whole_research(research, company)["items"])
 
 
 def started_runs(store: RunStore, runs: RunOperations, run_id: int) -> list[dict]:
@@ -302,6 +348,7 @@ def build_run_plans(
                               partial(has_projection, projections)),
         VerdictPlan(partial(has_passed_research, research), research.verdict_inputs.inputs,
                     partial(has_verdict, research)),
+        QuarterUpdatePlan(quarter_work(research, companies, kpis, panels)),
     )
     return {plan.kind: plan for plan in plans}
 
@@ -326,6 +373,19 @@ def research_work(research: ResearchPorts, companies: CompanyPorts, panels: Pane
         latest_quarters=partial(latest_quarters, research),
         panels=partial(shown_panels, panels),
         withhold=partial(withhold_named, research),
+    )
+
+
+def quarter_work(
+    research: ResearchPorts, companies: CompanyPorts, kpis: KpiPorts, panels: PanelOperations,
+) -> QuarterWork:
+    return QuarterWork(
+        selectable=partial(quarter_selection, quarter_ports(research, companies, kpis)),
+        refresh=partial(refresh_and_wait, companies, wait=time.sleep),
+        read_kpis_by_rule=partial(read_kpis_text, kpis),
+        kpis_waiting=partial(waiting_kpis, kpis),
+        withhold=partial(withhold_named, research),
+        panels=partial(shown_panels, panels),
     )
 
 

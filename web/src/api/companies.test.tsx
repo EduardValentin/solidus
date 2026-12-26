@@ -106,6 +106,7 @@ describe('companies', () => {
     await waitFor(() => expect(invalidated).toHaveBeenCalledWith({ queryKey: ['layout', 'NKE'] }))
     expect(invalidated).toHaveBeenCalledWith({ queryKey: ['panel-data', 'NKE'] })
     expect(invalidated).toHaveBeenCalledWith({ queryKey: ['explain', 'NKE'] })
+    expect(invalidated).toHaveBeenCalledWith({ queryKey: ['quarter-update', 'NKE'] })
   })
 
   it.each([
