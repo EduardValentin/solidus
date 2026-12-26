@@ -98,10 +98,10 @@ Paths without a folder are in `service/src/solidus/`. Each ends with `make check
 2. `service/src/solidus/panels/usecases/validation.py`: what is refused.
 3. `service/src/solidus/panels/usecases/panel_data.py`, and `service/src/solidus/panels/usecases/headline.py` if it leads with another series, `service/src/solidus/panels/usecases/basis.py` if its periods do not follow its series.
 4. `service/src/solidus/interfaces/wire/descriptions.py`: the list of types.
-5. `service/src/solidus/explanations/usecases/term_entries.py`: its `panel_type` entry, or tests fail.
+5. `service/src/solidus/explanations/usecases/term_entries.py`: its `panel_type` entry. Update `TERM_KEYS` in `service/tests/unit/explanations/usecases/test_entries.py`.
 6. In `web/src/panels/<type>/` (hyphenated, e.g. `bar-line/`), take `PanelProps` for Trend and All data. Pass `rowMarkers` and `rowActions` to any table of rows. The frame draws Glance. If the answer adds a data field, handle it in `web/src/panels/frame/Glance.tsx` and the type's emptiness check.
-7. Add the type to `KINDS` in `web/src/panels/registry.ts` with `component`, `plot`, `skeleton` and `isEmpty`. A chart uses `useChart` and `ChartPanel`. Add a new mark to `Shape` in `web/src/panels/chart/drawn.ts` and `SHAPES` in `web/src/panels/chart/shapes.tsx`. For another drawing pass a `plot` component to `ChartPanel` that takes `PlotProps` and renders `PeriodGuide`. See [the frontend guide](docs/frontend.md).
-8. Regenerate the API types. A missing registry entry then fails type-checking. Test the service in `service/tests/unit/panels/`, the component beside its source and the shared fallback in `web/src/panels/registry.test.ts`.
+7. Add the type to `KINDS` in `web/src/panels/registry.ts` with `component`, `plot` and `skeleton`. Override `isEmpty` only if the usual check misses the new data. A chart uses `useChart` and `ChartPanel`. Add a new mark to `Shape` in `web/src/panels/chart/drawn.ts` and `SHAPES` in `web/src/panels/chart/shapes.tsx`. Choose the label anchor. Only `column` receives `stacked`. A `point` uses its own height. See [the frontend guide](docs/frontend.md).
+8. Regenerate the API types. A missing registry entry then fails type-checking. Update the list of accepted types in the refusal in `service/tests/unit/panels/usecases/test_panels.py`. Test the service in `service/tests/unit/panels/`, the component beside its source and the shared fallback in `web/src/panels/registry.test.ts`.
 9. A panel on every company's page: `service/src/solidus/panels/usecases/standard_panels.py`.
 
 ### 3. A kind of run
