@@ -9,7 +9,13 @@ import pytest
 from fakes import FakeSecSource, InMemoryJobQueue, InMemoryStorage, edit_recent_filings
 from solidus.collection.ports.facade import SecUnavailable
 from solidus.companies.ports.facade import CompanySigns, LoadRefused, NotFound
-from solidus.companies.usecases.facade import await_peer_loads, CompanyPorts, CompanyService, link_peers
+from solidus.companies.usecases.facade import (
+    await_peer_loads,
+    company_depth,
+    CompanyPorts,
+    CompanyService,
+    link_peers,
+)
 from solidus.kernel.facade import Breakdown, BreakdownMember, Company, InvalidTicker, LineItemValue, MetricValue
 from solidus.sources.sec.parse.facade import SecParser
 
@@ -325,6 +331,16 @@ class TestStatus:
         assert loaded["depth"] == "projected"
         assert loaded["waiting"] == ["the research is running", "a verdict waits for its assumptions"]
         assert (not_loaded["depth"], not_loaded["waiting"]) == (None, [])
+
+    def test_the_depth_of_a_company_is_read_without_queueing_anything(self, world):
+        world.store_loaded(MINI, days_old=30)
+        world.store_known(PEER)
+        ports = world.ports(signs=(FixedSigns(CompanySigns("researched", ())),))
+
+        depths = [company_depth(ports, ticker) for ticker in ("mini", "PEER", "NONE", "not a ticker")]
+
+        assert depths == ["researched", None, None, None]
+        assert world.every_job() == []
 
     def test_the_list_holds_every_known_company_and_queues_nothing(self, world):
         world.store_loaded(MINI, days_old=30)
