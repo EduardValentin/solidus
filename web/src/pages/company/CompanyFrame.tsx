@@ -35,6 +35,7 @@ import { OpenGaps } from '../../panels/frame/PanelNotes.tsx'
 import { useActiveRuns, type Run } from '../../api/runs.ts'
 import { Button, ButtonLink, IconButton } from '../../ui/Button.tsx'
 import { Menu, type MenuItem } from '../../ui/Menu.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { CompanyLayout, Page, type Subject } from '../../ui/Page.tsx'
 import { FigureDialog } from './FindFigure.tsx'
@@ -158,9 +159,7 @@ export function CompanyFrame({ ticker, current, controls, children, onFind, onSt
     >
       {data && <StatusBanner company={data} />}
       {company.error && (
-        <Notice tone="loss" action={<Button onClick={() => company.refetch()}>Try again</Button>}>
-          The status could not be read: {company.error.message}
-        </Notice>
+        <ReadFailure what="The status" error={company.error} onRetry={company.refetch} retained={!!data} />
       )}
       {favourite.error && <Notice tone="loss">{favourite.error.message}</Notice>}
       {(refresh.error || job?.status === 'failed') && (

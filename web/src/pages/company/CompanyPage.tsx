@@ -8,8 +8,7 @@ import { QuarterUpdateOffer } from '../../features/quarter-update/QuarterUpdateO
 import { judgmentLookup } from '../../features/research/judgmentLookup.ts'
 import { useTitledResearch } from '../../features/research/useTitledResearch.ts'
 import { ResearchAnnouncer } from '../../features/research/ResearchAnnouncer.tsx'
-import { Button } from '../../ui/Button.tsx'
-import { Notice } from '../../ui/Notice.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
 import { PeriodControls } from '../../ui/Page.tsx'
 import { Skeleton } from '../../ui/State.tsx'
 import { AllDataVisit } from './allDataVisit.ts'
@@ -119,24 +118,13 @@ function Company({ ticker }: { ticker: string }) {
               </AllDataVisit>
             </>
           ) : layout.error ? (
-            <Failure what="The panels" error={layout.error} retry={layout.refetch} />
+            <ReadFailure what="The panels" error={layout.error} onRetry={layout.refetch} />
           ) : (
             <Skeleton label="Loading panels" />
           )}
         </div>
       )}
     </CompanyFrame>
-  )
-}
-
-function Failure({ what, error, retry }: { what: string; error: Error; retry: () => void }) {
-  return (
-    <Notice role="alert" tone="loss">
-      <p className="mb-2">
-        {what} could not be read: {error.message}
-      </p>
-      <Button onClick={() => retry()}>Try again</Button>
-    </Notice>
   )
 }
 

@@ -1,6 +1,6 @@
 import { useExplanations } from '../../api/explanations.ts'
 import { EntryParts } from './EntryParts.tsx'
-import { ReadState } from './ReadState.tsx'
+import { ReadState } from '../../ui/ReadState.tsx'
 
 export function TermExplanation({ entryKind, entryKey }: { entryKind: string; entryKey: string }) {
   const read = useExplanations(entryKind, true)
