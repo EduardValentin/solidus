@@ -8,18 +8,24 @@ import { dashOf } from './marks.ts'
 /** What a shape's marks need to know of the chart around them. */
 export type MarkContext = { stacked: boolean; last: number; hatches: string; overColumns: boolean }
 
-type ShapeRecord = {
-  /** Where its value is written: beside a column, which stands next to the other columns, or at a point. */
-  anchor: 'column' | 'point'
+export type ShapeRecord = Anchored & {
   /** Whether its points are joined, so that labels keep clear of what joins them. */
   joined: boolean
   /** Whether its value axis starts at zero. */
   fromZero: boolean
-  /** Its marks, as children of the Recharts chart. */
-  marks: (drawn: Drawn, chart: MarkContext) => ReactNode
   /** Its mark in the legend, emptied to the outline while the series is off. */
   swatch: (drawn: Drawn, look: { on: boolean; hatches: string }) => ReactNode
 }
+
+/**
+ * Where a shape's value is written: beside a column, which stands next to the other columns, or at a point.
+ * Only a column is told of stacking, since a point's value is written at its own height.
+ */
+type Anchored =
+  { anchor: 'column'; marks: Marks<MarkContext> } | { anchor: 'point'; marks: Marks<Omit<MarkContext, 'stacked'>> }
+
+/** A shape's marks, as children of the Recharts chart. */
+type Marks<Chart> = (drawn: Drawn, chart: Chart) => ReactNode
 
 const EMPTIED = { fill: 'none', stroke: 'currentColor' }
 
@@ -43,7 +49,14 @@ export const SHAPES: Record<Shape, ShapeRecord> = {
     swatch: (drawn, { on, hatches }) => (
       <SquareSwatch>
         <Hatches id={hatches} drawn={[drawn]} />
-        <rect x={0.5} y={0.5} width={9} height={9} rx={2} {...(on ? { fill: hatched(hatches, drawn, true) } : EMPTIED)} />
+        <rect
+          x={0.5}
+          y={0.5}
+          width={9}
+          height={9}
+          rx={2}
+          {...(on ? { fill: hatched(hatches, drawn, true) } : EMPTIED)}
+        />
       </SquareSwatch>
     ),
   },
