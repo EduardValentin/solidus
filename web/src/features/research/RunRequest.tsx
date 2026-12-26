@@ -10,16 +10,17 @@ type Props = {
   sentence: string
   kind: 'research' | 'judgment'
   request: object
+  plain?: boolean
   onStarted?: (run: Run) => void
 }
 
 /** A button that starts one kind of research run, once the owner has confirmed its budget. */
-export function RunRequest({ ticker, label, sentence, kind, request, onStarted }: Props) {
+export function RunRequest({ ticker, label, sentence, kind, request, plain, onStarted }: Props) {
   const [asking, setAsking] = useState(false)
 
   return (
     <>
-      <RequestButton ticker={ticker} label={label} onClick={() => setAsking(true)} />
+      <RequestButton ticker={ticker} label={label} plain={plain} onClick={() => setAsking(true)} />
       {asking && (
         <StartRunDialog
           title={label}
