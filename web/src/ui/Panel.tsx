@@ -40,7 +40,7 @@ export function SectionHeading({ title, size = 'panel', as, id, headingRef, meta
   )
 }
 
-type PanelProps = Omit<HeadingProps, 'size' | 'headingRef'> & {
+type PanelProps = Omit<HeadingProps, 'size'> & {
   /** Without any, the panel is its heading alone. */
   children?: ReactNode
   footer?: ReactNode
@@ -50,7 +50,7 @@ type PanelProps = Omit<HeadingProps, 'size' | 'headingRef'> & {
   className?: string
 }
 
-export function Panel({ title, as, id, meta, actions, children, footer, inset = 'normal', className, ref, tabIndex }: PanelProps) {
+export function Panel({ title, as, id, meta, actions, children, footer, inset = 'normal', className, ref, tabIndex, headingRef }: PanelProps) {
   const label = useId()
   return (
     <section
@@ -61,7 +61,7 @@ export function Panel({ title, as, id, meta, actions, children, footer, inset = 
       className={cx('min-w-0 rounded-panel border border-rule bg-surface', className)}
     >
       <header className="inset-panel grid min-h-15 items-center py-2">
-        <SectionHeading id={label} {...{ title, as, meta, actions }} />
+        <SectionHeading id={label} {...{ title, as, meta, actions, headingRef }} />
       </header>
       {children != null && (
         <div className={inset === 'normal' ? 'inset-panel pb-4 medium:pb-5' : 'rounded-b-panel'}>{children}</div>

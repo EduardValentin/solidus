@@ -3,6 +3,7 @@ import type { Ref } from 'react'
 import { useQuarterUpdate } from '../../api/quarterUpdate.ts'
 import { useActiveRuns } from '../../api/runs.ts'
 import { Button } from '../../ui/Button.tsx'
+import { Notice } from '../../ui/Notice.tsx'
 import { updateTitle } from './request.ts'
 
 type Props = { ticker: string; open: boolean; onToggle: () => void; ref?: Ref<HTMLButtonElement> }
@@ -14,13 +15,14 @@ export function QuarterUpdateOffer({ ticker, open, onToggle, ref }: Props) {
   if (!update?.offered || active?.length !== 0) return null
 
   return (
-    <>
-      <Button ref={ref} aria-expanded={open} onClick={onToggle}>
-        {updateTitle(update)}
-      </Button>
-      <p className="m-0 text-size-note text-muted">
-        The research can be brought up to {update.quarter ?? update.period_end}.
-      </p>
-    </>
+    <Notice
+      action={
+        <Button ref={ref} aria-expanded={open} onClick={onToggle}>
+          {updateTitle(update)}
+        </Button>
+      }
+    >
+      The research can be brought up to {update.quarter ?? update.period_end}.
+    </Notice>
   )
 }

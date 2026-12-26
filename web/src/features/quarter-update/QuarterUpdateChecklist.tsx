@@ -2,10 +2,10 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 import { useQuarterUpdate } from '../../api/quarterUpdate.ts'
 import { useActiveRuns, type Run } from '../../api/runs.ts'
-import { boxStyle } from '../../ui/boxStyle.ts'
 import { Button } from '../../ui/Button.tsx'
-import { Checkbox } from '../../ui/Checkbox.tsx'
+import { Check } from '../../ui/Check.tsx'
 import { dollars } from '../../ui/format.ts'
+import { Panel } from '../../ui/Panel.tsx'
 import { RenewalMark } from '../research/RenewalMark.tsx'
 import { StateMark } from '../research/StateMark.tsx'
 import { useTitledResearch } from '../research/useTitledResearch.ts'
@@ -22,7 +22,6 @@ export function QuarterUpdateChecklist({ ticker, onStarted, onClose }: Props) {
   const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set())
   const [asking, setAsking] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
-  const headingId = useId()
 
   useEffect(() => heading.current?.focus(), [])
 
@@ -40,47 +39,49 @@ export function QuarterUpdateChecklist({ ticker, onStarted, onClose }: Props) {
   return (
     <>
       <form
-        aria-labelledby={headingId}
-        className={boxStyle}
+        aria-label={title}
         onSubmit={(submit) => {
           submit.preventDefault()
           setAsking(true)
         }}
       >
-        <h2 ref={heading} id={headingId} tabIndex={-1} className="mt-0 mb-14 focus:outline-none">
-          {title}
-        </h2>
-        {sections.length > 0 && (
-          <Choices legend="Sections">
-            {sections.map(({ key, title: name, why, rests_on }) => (
-              <Choice key={key} label={name} {...choice(key)}>
-                {why === 'new' ? <StateMark state="missing" /> : <RenewalMark restsOn={rests_on} />}
+        <Panel title={title} headingRef={heading}>
+          <div className="grid gap-4 text-control">
+            {sections.length > 0 && (
+              <Choices legend="Sections">
+                {sections.map(({ key, title: name, why, rests_on }) => (
+                  <Choice key={key} label={name} {...choice(key)}>
+                    {why === 'new' ? <StateMark state="missing" /> : <RenewalMark restsOn={rests_on} />}
+                  </Choice>
+                ))}
+              </Choices>
+            )}
+            {judgments.length > 0 && (
+              <Choices legend="Judgments">
+                {judgments.map(({ target, title: name, rests_on }) => (
+                  <Choice key={target} label={titleOf(target) ?? name} {...choice(target)}>
+                    <RenewalMark restsOn={rests_on} />
+                  </Choice>
+                ))}
+              </Choices>
+            )}
+            {kpis_waiting.length > 0 && (
+              <Choice label={kpiWords(kpis_waiting.length)} {...choice(KPIS)}>
+                <span className="text-caption text-quiet">{kpis_waiting.map(({ label }) => label).join(', ')}</span>
               </Choice>
-            ))}
-          </Choices>
-        )}
-        {judgments.length > 0 && (
-          <Choices legend="Judgments">
-            {judgments.map(({ target, title: name, rests_on }) => (
-              <Choice key={target} label={titleOf(target) ?? name} {...choice(target)}>
-                <RenewalMark restsOn={rests_on} />
-              </Choice>
-            ))}
-          </Choices>
-        )}
-        {kpis_waiting.length > 0 && (
-          <Choice label={kpiWords(kpis_waiting.length)} {...choice(KPIS)}>
-            <span className="text-size-note text-muted">{kpis_waiting.map(({ label }) => label).join(', ')}</span>
-          </Choice>
-        )}
-        {annual_report_note && <p className="my-8 text-size-note text-muted">{annual_report_note}.</p>}
-        <p className="my-8">Budget: {dollars(budget_usd)}, estimated</p>
-        <div className="mt-14 flex flex-wrap gap-9">
-          <Button type="submit">Start the update</Button>
-          <Button variant="plain" className="px-14" onClick={onClose}>
-            Cancel
-          </Button>
-        </div>
+            )}
+            {annual_report_note && <p className="text-secondary">{annual_report_note}.</p>}
+            <p>Budget: {dollars(budget_usd)}, estimated</p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="plain" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary">
+                Start the update
+              </Button>
+            </div>
+          </div>
+        </Panel>
       </form>
       {asking && (
         <StartRunDialog
@@ -103,9 +104,9 @@ const kpiWords = (count: number) => (count === 1 ? 'Read the 1 KPI that waits' :
 
 function Choices({ legend, children }: { legend: string; children: ReactNode }) {
   return (
-    <fieldset className="m-0 mb-14 min-w-0 border-0 p-0">
-      <legend className="p-0 text-size-note font-label text-muted">{legend}</legend>
-      {children}
+    <fieldset className="min-w-0">
+      <legend className="font-semibold">{legend}</legend>
+      <div className="divide-y divide-rule">{children}</div>
     </fieldset>
   )
 }
@@ -116,8 +117,8 @@ type ChoiceProps = { label: string; checked: boolean; onChange: () => void; chil
 function Choice({ children, ...box }: ChoiceProps) {
   const noteId = useId()
   return (
-    <div className="flex flex-wrap items-center gap-x-14 py-4">
-      <Checkbox {...box} aria-describedby={noteId} />
+    <div className="flex flex-wrap items-center justify-between gap-x-4">
+      <Check {...box} aria-describedby={noteId} />
       <span id={noteId}>{children}</span>
     </div>
   )
