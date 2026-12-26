@@ -164,6 +164,9 @@ compose infrastructure up -d --wait --wait-timeout "${POSTGRES_START_SECONDS}" \
 echo "pulling the image"
 registry pull --quiet "${APP_IMAGE}" > /dev/null || fail "the image could not be pulled"
 
+docker network inspect "investing-research-${DEPLOY_ENV}-edge" > /dev/null 2>&1 \
+  || refuse "the proxy network is missing; the host's edge stack creates it"
+
 echo "starting the app"
 compose application up -d --wait --wait-timeout "${API_START_SECONDS}" \
   || fail "the api or the worker did not start; read docker logs investing-research-test-api on the host"

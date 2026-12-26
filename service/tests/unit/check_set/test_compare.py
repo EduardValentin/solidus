@@ -49,15 +49,15 @@ def test_a_section_that_needed_one_more_fix_does_not_fail():
 
 def test_price_and_duration_are_two_figures_and_never_fail():
     usage = [{**result_file()["companies"]["NKE"]["usage"][0], "input_tokens": 9000},
-             {"model": "claude-haiku-5-5", "input_tokens": 1, "output_tokens": 2,
+             {"model": "alpha-model", "input_tokens": 1, "output_tokens": 2,
               "cache_read_tokens": 3, "cache_write_tokens": 4}]
 
     text, code = compared(estimated_usd=40.0, duration_seconds=None, usage=usage)
 
     assert "estimated price: 4.25 and 40.00" in text
     assert "duration in seconds: 2550 and none" in text
-    assert "claude-sonnet-5-6 input tokens: 1000 and 9000" in text
-    assert "claude-haiku-5-5 cache write tokens: none and 4" in text
+    assert "beta-model input tokens: 1000 and 9000" in text
+    assert "alpha-model cache write tokens: none and 4" in text
     assert code == 0
 
 

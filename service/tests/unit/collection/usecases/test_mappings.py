@@ -257,8 +257,3 @@ def test_a_proposal_using_an_own_tag_absent_from_the_statement_is_rejected(colle
                              line_item="operating_income", expression="mini:TreasuryBillsCurrent")
     assert not result.accepted
     assert result.reasons == ["mini:TreasuryBillsCurrent is not on the income statement in 2024, 2025"]
-
-
-def propose_operating_income(context):
-    return propose_mapping(context, ticker="MINI", line_item="operating_income",
-                           expression=OPERATING_INCOME_FORMULA)

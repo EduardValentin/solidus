@@ -9,7 +9,7 @@ const TOTAL: Schemas['UsageTotal'] = {
   runs: 1,
   usage: [
     {
-      model: 'claude-haiku-5-5',
+      model: 'alpha-model',
       input_tokens: 32400,
       output_tokens: 1200,
       cache_read_tokens: 50000,

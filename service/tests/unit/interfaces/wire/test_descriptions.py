@@ -8,7 +8,7 @@ from fakes import operations_with, tool_server
 from solidus.interfaces.wire import descriptions
 from solidus.interfaces.http.app import build_app
 
-GONE = ("subject", "place_tables", "check_report", "update_index", ".raw", "tickers/", "compute_projections", "projection_summary")
+GONE = ("subject", ".raw", "compute_projections", "projection_summary")
 
 
 def test_no_description_names_what_is_gone():

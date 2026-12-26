@@ -1,6 +1,6 @@
 # Platform rules
 
-Decisions that still bind the code. `AGENTS.md` describes how each feature behaves; these are the reasons a change must not break.
+Decisions that still bind the code. The pages under `docs/` describe how each feature behaves; these are the reasons a change must not break.
 
 ## Product
 

@@ -36,8 +36,6 @@ Dark theme. Page, header, panels and controls form successive surfaces. Put the 
 
 `--color-handle` #2c293a · `--color-picked` #322849 · `--color-current` #282338
 
-`--color-opus-page` #000 · `--color-opus-panel` #0f0e14 · `--color-opus-sales` #9d70ff
-
 
 `--color-tab` #dacaff · `--color-legend` #d7d4e4 · `--color-newest` #dccbff
 

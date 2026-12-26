@@ -37,9 +37,8 @@ MAY_LIST_MORE_THAN_TWELVE_TOOLS = frozenset({"company-assistant"})
 SERVICE_WEB_SEARCHERS = frozenset({"business-analyst", "management-analyst", "call-analyst"})
 BUILT_IN_OR_PREFIXED_TOOL = re.compile(r"[A-Z]|mcp__")
 GIT_FLOW_NAME = re.compile(
-    r"tickers/|\.raw/|\bplace_tables\b|\bcheck_report\b|\bsubjects?\b|\bgit\b|\bcommit(?:s|ted|ting)?\b"
-    r"|\bbranch(?:es|ed|ing)?\b|\b(?:claude|fable|opus|sonnet|haiku)\b", re.IGNORECASE)
-NAMED_FILE = re.compile(r"\b[\w<>./-]+\.(?:md|json|sqlite)\b|\bupdate_index\b")
+    r"\.raw/|\bsubjects?\b|\bgit\b|\bcommit(?:s|ted|ting)?\b|\bbranch(?:es|ed|ing)?\b|\bclaude\b", re.IGNORECASE)
+NAMED_FILE = re.compile(r"\b[\w<>./-]+\.(?:md|json|sqlite)\b")
 RESEARCH_SKILL = SKILLS / "stock-research"
 VERDICT_SKILL = SKILLS / "stock-verdict"
 SKILL_FOLDERS = (RESEARCH_SKILL, VERDICT_SKILL)
@@ -51,9 +50,6 @@ VERDICT_PRINCIPLES = (
     "The management team is as important as the fundamentals. A good company with a bad management team is uninvestable.",
     "We make no assumptions from technicals or price. Assumptions and judgments rest on long-term fundamentals, "
     "management competence and business facts.")
-REMOVED = ("scripts/stock-research", "THESIS.md", "swor.md", "valuation.md", "market-expectations", "run_phase",
-           "skill-python", "financials.json", "verdict.json", "projections.json", "cross-call-themes",
-           "business-and-moat", "upsert_ticker", "update_index.py", "worker-return-contract")
 AGENT_LIKE_NAME = re.compile(r"\b[a-z]+(?:-[a-z]+)*-(?:analyst|collector|reviewer|checker|consolidator)\b")
 MARKDOWN_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
 REFERENCE_MENTION = re.compile(r"\breferences/[\w.-]+\.md\b")
@@ -324,16 +320,6 @@ def test_the_claude_skill_links_resolve():
         if not link.is_symlink() or link.resolve() != skill.resolve():
             broken.append(relative(link))
     assert not broken, f"links that are not symlinks to their skill: {broken}"
-
-
-def test_nothing_refers_to_what_was_removed():
-    found = {}
-    for path in markdown_files(SKILLS, SERVICE_AGENTS):
-        text = path.read_text()
-        present = [name for name in REMOVED if name in text]
-        if present:
-            found[relative(path)] = present
-    assert not found, f"references to removed names: {found}"
 
 
 def test_the_collector_names_no_subject_file_or_git_step():

@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
 import { renderWithClient, serve } from '../../testing.tsx'
-import { HAIKU, NOTE, SONNET, usageReport, usageRun, usageTotal } from './testing.tsx'
+import { ALPHA, NOTE, BETA, usageReport, usageRun, usageTotal } from './testing.tsx'
 import { UsagePage } from './UsagePage.tsx'
 
 function open(answer: (url: string) => unknown, address = '/usage') {
@@ -67,13 +67,13 @@ describe('UsagePage', () => {
   })
 
   it('shows a run with two models in two rows', async () => {
-    open(() => usageReport({ runs: [usageRun({ usage: [HAIKU, SONNET] })] }))
+    open(() => usageReport({ runs: [usageRun({ usage: [ALPHA, BETA] })] }))
 
     const rows = rowsOf(await table(/^Runs/))
 
     expect(rows).toHaveLength(2)
-    expect(rows[1]).toEqual(['claude-sonnet-5-6', '15,000', '900', '0', '0'])
-    expect(screen.getAllByRole('cell', { name: 'claude-sonnet-5-6' })).toHaveLength(1)
+    expect(rows[1]).toEqual(['beta-model', '15,000', '900', '0', '0'])
+    expect(screen.getAllByRole('cell', { name: 'beta-model' })).toHaveLength(1)
   })
 
   it('says a run that used nothing used no tokens', async () => {
