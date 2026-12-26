@@ -6677,6 +6677,17 @@
             ],
             "title": "Growth Pct"
           },
+          "share_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Pct"
+          },
           "compared_with": {
             "anyOf": [
               {
@@ -6694,6 +6705,7 @@
           "label",
           "text",
           "growth_pct",
+          "share_pct",
           "compared_with"
         ],
         "title": "Member"

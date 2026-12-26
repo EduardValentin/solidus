@@ -25,15 +25,16 @@ export function ExplainControl({ label, target }: { label: string; target: Expla
       </Button>
       {open && (
         <Dialog open title={label} onClose={() => setOpen(false)}>
-          <Content target={target} />
+          <Content target={target} title={label} />
         </Dialog>
       )}
     </>
   )
 }
 
-function Content({ target }: { target: ExplainTarget }) {
+function Content({ target, title }: { target: ExplainTarget; title: string }) {
   if (target.kind === 'term') return <TermExplanation entryKind={target.entryKind} entryKey={target.key} />
   if (target.kind === 'panel') return <PanelExplanation ticker={target.ticker} panel={target.panel} data={target.data} />
-  return <FigureExplanationContent ticker={target.ticker} figure={target.figure} periodType={target.periodType} />
+  const { ticker, figure, periodType } = target
+  return <FigureExplanationContent ticker={ticker} figure={figure} periodType={periodType} named={title} />
 }

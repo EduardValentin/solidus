@@ -77,10 +77,12 @@ def breakdown_summary(figures: Sequence[BreakdownFigure], company_latest: Period
     latest = sorted((figure for figure in figures if figure.fiscal_year == max(years)), key=lambda each: each.position)
     largest = max((figure for figure in latest if figure.value is not None), key=lambda each: each.value).member
     shares = {(figure.fiscal_year, None): figure.share_pct for figure in figures if figure.member == largest}
+    headline = headline_of(largest, "percent", shares, company_latest=company_latest)
+    of_year = "" if headline["value"] is None else f" in {headline['period']}"
     return {
-        "headline": headline_of(largest, "percent", shares, company_latest=company_latest),
+        "headline": headline | {"label": f"{largest}, share of revenue{of_year}"},
         "members": [{"label": figure.member, "text": figure_text(figure.value, "USD"), "growth_pct": figure.growth_pct,
-                     "compared_with": None if figure.growth_pct is None else period_label((max(years) - 1, None))}
+                     "share_pct": figure.share_pct, "compared_with": None if figure.growth_pct is None else period_label((max(years) - 1, None))}
                     for figure in latest],
     }
 

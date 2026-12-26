@@ -49,7 +49,7 @@ export function Legend({ entries, onToggle, onShowAll }: Props) {
 const withUnit = ({ label, scale }: LegendEntry) => (scale.unit ? `${label} (${scale.unit})` : label)
 
 /** The mark of a series, emptied to its outline while the series is off. */
-function Swatch({ entry }: { entry: LegendEntry }) {
+export function Swatch({ entry }: { entry: LegendEntry }) {
   const id = useId()
   const { shape, mark, on } = entry
   const emptied = { fill: 'none', stroke: 'currentColor' }

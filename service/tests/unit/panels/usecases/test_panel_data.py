@@ -128,9 +128,9 @@ def test_a_breakdown_answers_its_members_and_its_table(storage):
     answer = data_of(storage, panel("bar", BY_SEGMENT, stacked=True), table_data=table_data)
 
     assert answer["members"] == [
-        {"label": "North America", "text": "75", "growth_pct": 25.0, "compared_with": "FY2025"},
-        {"label": "Europe", "text": "25", "growth_pct": -37.5, "compared_with": "FY2025"},
-        {"label": "Closed", "text": "—", "growth_pct": None, "compared_with": None},
+        {"label": "North America", "text": "75", "growth_pct": 25.0, "share_pct": None, "compared_with": "FY2025"},
+        {"label": "Europe", "text": "25", "growth_pct": -37.5, "share_pct": None, "compared_with": "FY2025"},
+        {"label": "Closed", "text": "—", "growth_pct": None, "share_pct": None, "compared_with": None},
     ]
     assert (answer["table"], asked) == (SEGMENT_TABLE, [("MINI", "revenue_by_segment")])
     assert len(answer["series"]) == 3
@@ -141,7 +141,7 @@ def test_the_members_are_of_the_latest_year_with_an_amount(storage):
 
     answer = data_of(storage, panel("bar", BY_SEGMENT), table_data=lambda company, spec: SEGMENT_TABLE)
 
-    assert answer["members"] == [{"label": "Europe", "text": "40", "growth_pct": None, "compared_with": None}]
+    assert answer["members"] == [{"label": "Europe", "text": "40", "growth_pct": None, "share_pct": None, "compared_with": None}]
 
 
 def test_a_company_without_the_breakdown_has_no_members_and_no_table(storage):

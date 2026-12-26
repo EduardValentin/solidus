@@ -15,6 +15,7 @@ import {
 import type { PanelData } from '../../api/panels.ts'
 import { axisTick } from '../../ui/format.ts'
 import { barSpacing } from './barBoxes.ts'
+import { slotsOf, withBreaks } from './breaks.ts'
 import { chartRows, type Drawn, type Side } from './drawn.ts'
 import { Hatches, hatched } from './Hatches.tsx'
 import { PeriodGuide } from './InspectedPeriod.tsx'
@@ -26,18 +27,20 @@ import { sliverScale } from './sliverScale.ts'
 type Period = PanelData['periods'][number]
 type Props = { periods: Period[]; drawn: Drawn[]; stacked?: boolean }
 
-const AXIS_WIDTH = 46
 const PERIODS_THAT_FIT = 8
 const QUARTER_TICK_OVERHANG = 22
 const FIRST_SIZE = { width: 560, height: 270 }
 
 /** What a chart of any type passes to Recharts. */
-export const chartProps = ({ periods, drawn, stacked }: Props) => ({
-  accessibilityLayer: false,
-  margin: { top: 24, right: tickOverhang(periods, drawn), bottom: 0, left: 0 },
-  data: chartRows(periods, drawn),
-  ...barSpacing(drawn, stacked),
-})
+export function chartProps({ stacked, ...shown }: Props) {
+  const { periods, drawn } = withBreaks(shown.periods, shown.drawn)
+  return {
+    accessibilityLayer: false,
+    margin: { top: 24, right: tickOverhang(periods, drawn), bottom: 0, left: 0 },
+    data: chartRows(periods, drawn),
+    ...barSpacing(drawn, stacked),
+  }
+}
 
 /** Room beyond the last period for its year, which is wider than a narrow band; a right axis leaves room. */
 function tickOverhang(periods: Period[], drawn: Drawn[]) {
@@ -54,8 +57,9 @@ export function PlotArea({ children }: { children: ReactNode }) {
 }
 
 /** The guides, axes, marks and labels of a chart; a Recharts chart is its parent. */
-export function PlotContents({ periods, drawn, stacked = false }: Props) {
+export function PlotContents({ stacked = false, ...shown }: Props) {
   const id = useId()
+  const { periods, drawn, breaks } = withBreaks(shown.periods, shown.drawn)
   const right = drawn.filter((each) => each.side === 'right')
   const overBars = drawn.some((each) => each.shape === 'bar')
   const signed = drawn.some((each) => each.side === 'left' && each.values.some((value) => value !== null && value < 0))
@@ -64,7 +68,7 @@ export function PlotContents({ periods, drawn, stacked = false }: Props) {
     <>
       <Hatches id={id} drawn={drawn} />
       <CartesianGrid yAxisId="left" vertical={false} strokeDasharray="3 4" stroke="var(--color-grid)" />
-      <PeriodGuide periods={periods.length} />
+      <PeriodGuide slots={slotsOf(shown.periods)} />
       <XAxis
         dataKey="period"
         scale="band"
@@ -72,7 +76,7 @@ export function PlotContents({ periods, drawn, stacked = false }: Props) {
         axisLine={false}
         tickLine={false}
         height={26}
-        tick={<PeriodTick periods={periods} />}
+        tick={<PeriodTick periods={periods} breaks={breaks} />}
       />
       {valueAxis('left', drawn, stacked)}
       {right.length > 0 && valueAxis('right', drawn, stacked)}
@@ -126,7 +130,7 @@ function valueAxis(side: Side, drawn: Drawn[], stacked: boolean) {
       key={side}
       yAxisId={side}
       orientation={side}
-      width={AXIS_WIDTH}
+      width="auto"
       domain={flatOrEmpty ? [0, 1] : (sliver?.domain ?? (bars ? [lowest, highest] : ['auto', 'auto']))}
       allowDataOverflow={flatOrEmpty}
       ticks={flatOrEmpty ? [0] : sliver?.ticks}
@@ -192,10 +196,16 @@ function PointMark({ dot, drawn, latest }: { dot: DotItemDotProps; drawn: Drawn;
   )
 }
 
-function PeriodTick({ periods, x, y, index = 0 }: { periods: Period[]; x?: number; y?: number; index?: number }) {
+type TickProps = { periods: Period[]; breaks: boolean[]; x?: number | string; y?: number | string; index?: number }
+
+function PeriodTick({ periods, breaks, x = 0, y = 0, index = 0 }: TickProps) {
   const area = usePlotArea()
   const words = periods.map(shortPeriod)
   const last = periods.length - 1
+  if (breaks[index]) {
+    const slashes = `M${Number(x) - 6} ${Number(y) + 10}l5 -10M${Number(x) + 1} ${Number(y) + 10}l5 -10`
+    return <path data-axis-break d={slashes} fill="none" stroke="var(--color-axis)" strokeWidth={1.5} />
+  }
   if (!area || (last - index) % labelStep(words, area.width / periods.length) !== 0) return null
   return (
     <text

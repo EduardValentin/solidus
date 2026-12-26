@@ -28,7 +28,12 @@ const ROE = { source: 'metric', name: 'roe_pct' }
 const roe = series([1, 2, 3], { key: 'roe', label: 'Return on equity', unit: 'percent', figure: ROE })
 const button = (name: string) => screen.getByRole('button', { name })
 
-function open(description: Panel, data?: PanelData, entries = [term()]) {
+const MEANINGS = [
+  term({ key: 'roe_pct', what: 'What the owners earn.' }),
+  term({ key: 'segments', what: 'Revenue split by segment.' }),
+]
+
+function open(description: Panel, data?: PanelData, entries = [term(), ...MEANINGS]) {
   const fetched = serve((_, url) =>
     url.includes('/explanations') ? { kind: 'panel_type', entries, more: 0 } : explanation(),
   )
@@ -37,16 +42,19 @@ function open(description: Panel, data?: PanelData, entries = [term()]) {
 }
 
 describe('PanelExplanation', () => {
-  it("lists the series and shows the chosen figure's explanation", async () => {
+  it('says what each figure shown means, and gives its whole explanation on request', async () => {
     const asked = open(panel({ series: [described({ figure: ROE })] }), panelData({ series: [roe] }))
-    expect(await screen.findByText('A value over time.')).toBeInTheDocument()
-    expect(button('Return on equity')).toHaveAttribute('aria-expanded', 'false')
+    expect(await screen.findByText('What the owners earn.')).toBeInTheDocument()
+    expect(screen.queryByText('A value over time.')).toBeNull()
+    const more = button('More about Return on equity')
+    expect(more).toHaveAttribute('aria-expanded', 'false')
     expect(asked()).toEqual([])
 
-    await userEvent.click(button('Return on equity'))
+    await userEvent.click(more)
 
-    expect(button('Return on equity')).toHaveAttribute('aria-expanded', 'true')
+    expect(more).toHaveAttribute('aria-expanded', 'true')
     expect(await screen.findByText('Profit earned on the money the owners have in the company.')).toBeInTheDocument()
+    expect(screen.queryByText('What the owners earn.')).toBeNull()
     expect(asked()).toEqual([expect.stringContaining('source=metric&name=roe_pct&period_type=FY')])
   })
 
@@ -57,8 +65,7 @@ describe('PanelExplanation', () => {
       panel({ series: [share] }),
       panelData({ series: [series([1], { key: 'share', label: 'Reinvested' })] }),
     )
-    await userEvent.click(button('Reinvested'))
-
+    expect(screen.getByRole('heading', { name: 'Reinvested' })).toBeInTheDocument()
     const item = screen.getByText('capex / cfo').closest('li')!
     expect(within(item).getByRole('button', { name: 'cfo' })).toBeInTheDocument()
     expect(asked()).toEqual([])
@@ -76,19 +83,20 @@ describe('PanelExplanation', () => {
       panelData({ period_type: 'Q', series: [roe, quarterly] }),
     )
 
-    await userEvent.click(button('Return on equity'))
-    await userEvent.click(button('Margin'))
+    await userEvent.click(button('More about Return on equity'))
+    await userEvent.click(button('More about Margin'))
 
     expect(asked()).toEqual([expect.stringContaining('period_type=FY'), expect.stringContaining('period_type=Q')])
   })
 
-  it('finds the description of each member of a described breakdown', async () => {
+  it('says once what a breakdown means, then finds the description of each member', async () => {
     const every = described({ key: 'segments', figure: { source: 'breakdown', name: 'segments/*' }, period_type: 'FY' })
     const member = { source: 'breakdown', name: 'segments/Converse' }
     const drawn = series([1], { key: 'segments/Converse', label: 'Converse', figure: member })
     const asked = open(panel({ series: [every] }), panelData({ period_type: 'Q', series: [drawn] }))
 
-    await userEvent.click(button('Converse'))
+    expect(await screen.findAllByText('Revenue split by segment.')).toHaveLength(1)
+    await userEvent.click(button('More about Converse'))
 
     expect(asked()).toEqual([expect.stringContaining('name=segments%2FConverse&period_type=FY')])
   })
@@ -97,8 +105,16 @@ describe('PanelExplanation', () => {
     const drawn = [series([1], { role: 'actual' }), series([1], { key: 'assumed', role: 'assumed' })]
     open(panel(), panelData({ series: drawn }))
 
-    expect(button('Revenue (actual)')).toBeInTheDocument()
-    expect(button('Revenue (assumed)')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Revenue (actual)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Revenue (assumed)' })).toBeInTheDocument()
+  })
+
+  it('says why a figure is missing and offers no more about it', () => {
+    const missing = series([], { label: 'Channels', missing: 'NKE has no revenue breakdown by sales channel.' })
+    open(panel({ series: [described({})] }), panelData({ series: [missing] }))
+
+    expect(screen.getByText('NKE has no revenue breakdown by sales channel.')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).toBeNull()
   })
 
   it("shows the type's entry alone without data and for a broken panel, or says there is none", async () => {

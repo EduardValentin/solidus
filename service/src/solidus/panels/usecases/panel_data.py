@@ -237,11 +237,16 @@ def _series_answer(panel: PanelDescription, figures: _FigureReader, reader: Stor
 
 def _headline(panel: PanelDescription, every: Sequence[_DrawnSeries], figures: _FigureReader, reader: StoreReader,
               company: str) -> dict | None:
-    lead = next(each for each in every if leads(panel.type, each.spec))
+    leading = [each for each in every if leads(panel.type, each.spec)]
+    lead = next((each for each in leading if _has_value(each)), leading[0])
     return headline_of(lead.label, unit_after(lead.spec.transform, lead.unit),
                        {period: point.value for period, point in lead.points.items()},
                        company_latest=latest_period(reader, company, figures.period_of(lead.spec)),
                        earlier=compared_with(lead.spec))
+
+
+def _has_value(series: _DrawnSeries) -> bool:
+    return any(point.value is not None for point in series.points.values())
 
 
 def _with_values(series: _DrawnSeries, periods: Sequence[Period], values: Sequence[float | None]) -> _DrawnSeries:
