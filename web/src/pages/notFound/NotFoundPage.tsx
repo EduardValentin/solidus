@@ -1,18 +1,13 @@
-import { Link } from 'react-router'
-
-import { PageHeading } from '../../app/PageHeading.tsx'
+import { ButtonLink } from '../../ui/Button.tsx'
+import { Page } from '../../ui/Page.tsx'
 
 export function NotFoundPage() {
   return (
-    <div className="mx-auto max-w-reading">
-      <PageHeading title="Page not found" />
-      <p className="mb-14">There is no page at this address.</p>
-      <Link
-        to="/"
-        className="inline-flex items-center rounded-control font-label text-accent underline underline-offset-[0.2em] hover:bg-hover hover:text-focus"
-      >
-        Companies
-      </Link>
-    </div>
+    <Page title="Page not found" layout="reading">
+      <p className="text-body text-secondary">There is no page at this address.</p>
+      <div>
+        <ButtonLink to="/">Companies</ButtonLink>
+      </div>
+    </Page>
   )
 }
