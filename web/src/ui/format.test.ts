@@ -10,6 +10,8 @@ import {
   growthWords,
   markScale,
   rowUnitWords,
+  unitWords,
+  runTime,
   shortFigure,
   signedPercent,
   withMinusSign,
@@ -156,5 +158,17 @@ describe('format', () => {
     expect(age('2026-12-25T11:55:00+00:00')).toBe('5m ago')
     expect(age('2026-12-25T09:00:00+00:00')).toBe('3h ago')
     expect(age('2026-12-23T11:00:00+00:00')).toBe('2d ago')
+  })
+})
+
+describe('runTime', () => {
+  it('writes the day and the time of a run', () => {
+    expect(runTime('2026-12-25T12:00:00+00:00')).toMatch(/25 Dec 2026, \d\d:00/)
+  })
+})
+
+describe('unitWords', () => {
+  it('names share counts by their scale alone, the series saying they are shares', () => {
+    expect(unitWords('shares')).toBe('millions')
   })
 })

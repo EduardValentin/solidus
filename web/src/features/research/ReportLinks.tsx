@@ -1,12 +1,11 @@
 import { useId } from 'react'
 import { Link } from 'react-router'
 
-import type { ResearchItem, SectionItem } from '../../api/research.ts'
+import { isCall, type ResearchItem, type SectionItem } from '../../api/research.ts'
 import { boxStyle } from '../../ui/boxStyle.ts'
 import { sectionAnchor } from './anchors.ts'
 import { LISTED_LINK } from './listedLink.ts'
 import { RenewalMark } from './RenewalMark.tsx'
-import { isCall } from './SectionView.tsx'
 import { StateMark } from './StateMark.tsx'
 
 /** Each report by name with its state, and one line for the calls. */

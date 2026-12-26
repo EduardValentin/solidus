@@ -10,6 +10,8 @@ import { TextField } from '../../../ui/TextField.tsx'
 type Props = {
   ticker: string
   unsaved: boolean
+  /** How many panels the saved page hides; a template holds none of them. */
+  hiddenCount: number
   /** Called once it is closed, with the template the company is to use, if any. */
   onClose: (use?: number) => void
 }
@@ -17,7 +19,7 @@ type Props = {
 const takeFocus = (element: HTMLElement | null) => element?.focus()
 
 /** Mounted while it is open; it closes itself first, so the focus returns to the button that opened it. */
-export function SaveAsTemplateDialog({ ticker, unsaved, onClose }: Props) {
+export function SaveAsTemplateDialog({ ticker, unsaved, hiddenCount, onClose }: Props) {
   const save = useSaveAsTemplate(ticker)
   const [name, setName] = useState('')
   const [open, setOpen] = useState(true)
@@ -41,7 +43,7 @@ export function SaveAsTemplateDialog({ ticker, unsaved, onClose }: Props) {
           <p ref={takeFocus} tabIndex={-1} className="mb-14 focus:outline-none">
             {saved.name} was saved
             {saved.not_copied.length === 0
-              ? ' with every panel of the page.'
+              ? ` with every panel ${hiddenCount > 0 ? 'the page shows' : 'of the page'}.`
               : `. ${counted(saved.not_copied.length, 'panel was', 'panels were')} not copied:`}
           </p>
           {saved.not_copied.length > 0 && (
@@ -50,6 +52,13 @@ export function SaveAsTemplateDialog({ ticker, unsaved, onClose }: Props) {
                 <li key={key}>{reason}</li>
               ))}
             </ul>
+          )}
+          {hiddenCount > 0 && (
+            <p className="mb-14">
+              {unsaved
+                ? `The saved page hid ${counted(hiddenCount, 'panel, which was', 'panels, which were')} left out.`
+                : `${counted(hiddenCount, 'hidden panel was', 'hidden panels were')} left out.`}
+            </p>
           )}
           {unsaved && <p className="mb-14">Using it discards the unsaved changes on this page.</p>}
           <Button className="mr-9" onClick={useSaved}>
@@ -60,6 +69,15 @@ export function SaveAsTemplateDialog({ ticker, unsaved, onClose }: Props) {
         <>
           {unsaved && (
             <p className="mb-14">The unsaved changes are not in the template. Save them first to include them.</p>
+          )}
+          {hiddenCount > 0 && (
+            <p className="mb-14">
+              {unsaved
+                ? `The saved page hides ${counted(hiddenCount, 'panel, which is', 'panels, which are')} left out of the template.`
+                : hiddenCount === 1
+                ? '1 hidden panel is left out of the template. To include it, restore it and press Done first.'
+                : `${hiddenCount} hidden panels are left out of the template. To include them, restore them and press Done first.`}
+            </p>
           )}
           <form className="flex flex-wrap items-center gap-9" onSubmit={submit}>
             <TextField label="Name" value={name} onChange={(event) => setName(event.target.value)} />

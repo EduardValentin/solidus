@@ -58,6 +58,19 @@ describe('RunProgress', () => {
     expect(fetched).toHaveBeenCalledTimes(2)
   })
 
+  it('gives focus to the ending once the stopped run has no Stop button', async () => {
+    show()
+    const stop = await screen.findByRole('button', { name: 'Stop run' })
+    stop.focus()
+    await vi.waitFor(() => expect(streams).toHaveLength(1))
+
+    stored = run({ status: 'cancelled', status_label: 'cancelled' })
+    streams[0].end()
+
+    const ending = await screen.findByText('Cancelled: the run was stopped.')
+    await vi.waitFor(() => expect(ending.closest('[tabindex="-1"]')).toHaveFocus())
+  })
+
   it('announces a new step state without moving focus', async () => {
     show()
     const stop = await screen.findByRole('button', { name: 'Stop run' })
@@ -82,16 +95,36 @@ describe('RunProgress', () => {
     await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Run completed'))
   })
 
+  it('says when it ran, why it stopped and offers to continue above the steps', async () => {
+    stored = run({
+      status: 'budget_reached',
+      status_label: 'budget reached',
+      finished_at: '2026-12-25T13:00:00Z',
+      steps: [runStep({ status: 'done' })],
+    })
+    show()
+
+    const shown = await view()
+    const text = shown.textContent!
+    const at = (words: string) => text.indexOf(words)
+    expect(at('Started 25 Dec 2026')).toBeGreaterThanOrEqual(0)
+    expect(at('Ended 25 Dec 2026')).toBeGreaterThan(at('Started'))
+    expect(at('Budget reached: the run stopped')).toBeLessThan(at('Continue run'))
+    expect(at('Continue run')).toBeLessThan(at('Collect NKE'))
+    expect(at('Continue run')).toBeLessThan(at('estimated'))
+  })
+
   it('works by keyboard alone', async () => {
     const { fetched } = show()
     await view()
 
     await userEvent.tab()
-    const summary = screen.getByText('Events', { exact: false, selector: 'summary' })
-    expect(summary).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Stop run' })).toHaveFocus()
     // A native summary, which a browser toggles on Enter and jsdom does not.
     await userEvent.tab()
-    expect(screen.getByRole('button', { name: 'Stop run' })).toHaveFocus()
+    const summary = screen.getByText('Events', { exact: false, selector: 'summary' })
+    expect(summary).toHaveFocus()
+    await userEvent.tab({ shift: true })
     await userEvent.keyboard('{Enter}')
 
     expect(await screen.findByRole('button', { name: 'Stopping' })).toHaveFocus()

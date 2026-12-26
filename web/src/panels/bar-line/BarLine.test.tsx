@@ -31,6 +31,14 @@ describe('BarLine', () => {
     expect(container.querySelectorAll('.recharts-yAxis')).toHaveLength(2)
   })
 
+  it('puts no label but the latest period’s on a bar', () => {
+    const { container } = render(<BarLine data={data} level="trend" stacked={false} />)
+
+    const onBars = [...container.querySelectorAll('rect.fill-backing + [data-mark-label]')]
+    expect(onBars.filter((label) => !label.classList.contains('font-title'))).toEqual([])
+    expect(markLabels(container)).toEqual(expect.arrayContaining(['46.4', '42.9%']))
+  })
+
   it('draws the same range at all data, and the exact values of every period', () => {
     const { container } = render(<BarLine data={data} level="all_data" stacked={false} />)
 

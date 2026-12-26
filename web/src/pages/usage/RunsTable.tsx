@@ -5,7 +5,7 @@ import { Badge, type Tone } from '../../ui/Badge.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Spinner } from '../../ui/Spinner.tsx'
-import { runTime } from './format.ts'
+import { runTime } from '../../ui/format.ts'
 import { TOKEN_COLUMNS, UsageGroup, UsageTable } from './UsageTable.tsx'
 
 const OUTCOMES: Record<UsageRun['status'], { tone: Tone; symbol: string }> = {

@@ -47,14 +47,15 @@ export function MarkLabels({ periods, drawn, stacked }: { periods: string[]; dra
       if (each.shape !== 'bar') {
         const y = scales[each.side]?.(value) ?? 0
         const centres = [y - FROM_POINT, y + FROM_POINT]
-        return [{ ...label, x: x(period), centres, asideOf: y, clearOf: drawnLines, color: each.mark.latest }]
+        const clearOf = latest ? drawnLines : [...drawnLines, ...allBars]
+        return [{ ...label, x: x(period), centres, asideOf: y, clearOf, color: each.mark.latest }]
       }
       const own = boxes[bars.indexOf(each)][period]!
       return [
         {
           ...label,
           x: (own.left + own.right) / 2,
-          centres: stacked ? insideSegment(own) : besideBar(own, value < 0),
+          centres: stacked ? insideSegment(own) : besideBar(own, value < 0, latest),
           clearOf: stacked ? drawnLines : [...drawnLines, ...allBars.filter((box) => box !== own)],
           color: `var(--color-${stacked || latest ? 'focus' : 'label'})`,
         },
@@ -112,10 +113,10 @@ const isTall = (box: Box) => box.bottom - box.top >= LEAST_BACKED_BAR
 
 const insideSegment = (box: Box) => (isTall(box) ? [(box.top + box.bottom) / 2] : [])
 
-function besideBar(box: Box, negative: boolean) {
+function besideBar(box: Box, negative: boolean, mayGoInside: boolean) {
   const outwards = negative ? 1 : -1
   const end = negative ? box.bottom : box.top
   const beyond = end + outwards * FROM_BAR
   const further = beyond + outwards * FROM_BAR * 2
-  return isTall(box) ? [beyond, end - outwards * FROM_BAR, further] : [beyond, further]
+  return mayGoInside && isTall(box) ? [beyond, end - outwards * FROM_BAR, further] : [beyond, further]
 }

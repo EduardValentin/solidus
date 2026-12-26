@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 import { isActive, useCancelRun, useContinueRun, useRunKinds, type Run } from '../../api/runs.ts'
 import { Button } from '../../ui/Button.tsx'
@@ -7,22 +7,31 @@ import { BudgetDialog } from './BudgetDialog.tsx'
 import { Refusal } from './Refusal.tsx'
 
 /** What the owner can do with a run: stop one that waits or works, continue one that broke off. */
-export function RunActions({ run }: { run: Run }) {
-  if (isActive(run)) return <StopRun run={run} />
+export function RunActions({ run, onStopGone }: { run: Run; onStopGone?: () => void }) {
+  if (isActive(run)) return <StopRun run={run} onGone={onStopGone} />
   if (run.status === 'failed' || run.status === 'budget_reached') return <ContinueRun run={run} />
   return null
 }
 
 const unavailable = 'aria-disabled:cursor-default aria-disabled:text-muted'
 
-function StopRun({ run }: { run: Run }) {
+function StopRun({ run, onGone }: { run: Run; onGone?: () => void }) {
   const cancel = useCancelRun()
   const busy = cancel.isPending || run.cancel_requested
+  const button = useRef<HTMLButtonElement>(null)
+
+  // Tells that the button left with the focus on it, while it is still there to be asked.
+  useLayoutEffect(() => {
+    const element = button.current
+    return () => {
+      if (document.activeElement === element) onGone?.()
+    }
+  }, [onGone])
 
   return (
     <div className="my-14">
       {/* Not `disabled`, which would take the focus from the button that was just pressed. */}
-      <Button aria-disabled={busy} className={unavailable} onClick={() => busy || cancel.mutate(run.id)}>
+      <Button ref={button} aria-disabled={busy} className={unavailable} onClick={() => busy || cancel.mutate(run.id)}>
         <span aria-hidden="true">■</span>
         {run.cancel_requested ? 'Stopping' : 'Stop run'}
       </Button>

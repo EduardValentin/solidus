@@ -5,6 +5,7 @@ import { RunBadge } from '../../features/runs/RunBadge.tsx'
 import { RunDetails } from '../../features/runs/RunProgress.tsx'
 import { runTitle } from '../../features/runs/runTitle.ts'
 import { boxStyle } from '../../ui/boxStyle.ts'
+import { runTime } from '../../ui/format.ts'
 
 /** One run of the list. Open when it works or is named, and then as the owner leaves it. */
 export function RunEntry({ run, named }: { run: Run; named: boolean }) {
@@ -24,7 +25,10 @@ export function RunEntry({ run, named }: { run: Run; named: boolean }) {
         <span className="mr-8">
           <RunBadge run={run} />
         </span>
-        {runTitle(run)}
+        {runTitle(run)}{' '}
+        <time dateTime={run.created_at} className="text-size-note font-body text-muted">
+          {runTime(run.created_at)}
+        </time>
       </summary>
       {state.open && (
         <div className="mt-8 pb-12">

@@ -66,6 +66,16 @@ describe('UsagePage', () => {
     expect(screen.getAllByText(NOTE)).toHaveLength(5)
   })
 
+  it('puts the estimated price right after the name in every table, where it is not scrolled away', async () => {
+    open(() => usageReport())
+
+    for (const name of [/^All runs/, /^Per company/, /^Per kind of work/, /^Runs/]) {
+      const headings = within(await table(name)).getAllByRole('columnheader')
+      expect(headings[1]).toHaveTextContent('Estimated price')
+    }
+    expect(rowsOf(await table(/^Runs/))[0]).toContain('$6.50')
+  })
+
   it('shows a run with two models in two rows', async () => {
     open(() => usageReport({ runs: [usageRun({ usage: [ALPHA, BETA] })] }))
 

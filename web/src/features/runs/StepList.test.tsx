@@ -17,9 +17,9 @@ describe('StepList', () => {
     render(<StepList steps={steps} events={[]} />)
 
     expect(items().map((item) => item.textContent)).toEqual([
-      expect.stringContaining('Collect NKE✓Done'),
       expect.stringContaining('Collect DECK▶Running'),
       expect.stringContaining('Summary◷Waiting'),
+      expect.stringContaining('Collect NKE✓Done'),
     ])
   })
 

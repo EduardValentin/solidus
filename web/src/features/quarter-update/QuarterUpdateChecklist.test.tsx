@@ -27,6 +27,9 @@ function OfferAndChecklist(handlers: Pick<ComponentProps<typeof QuarterUpdateChe
 async function open({ preview = quarterUpdate(), start = (): unknown => started }: { preview?: QuarterUpdate; start?: () => unknown } = {}) {
   let active: Run[] = []
   const fetched = serve((method, url) => {
+    if (url.includes('/figures/resolve')) {
+      return { points: [{ fiscal_year: 2027, fiscal_quarter: 1, period_end: '2026-08-31' }] }
+    }
     if (method === 'POST') return start()
     if (url.endsWith('/quarter-update')) return preview
     if (url.includes('/run-kinds')) return { kinds: [{ kind: 'quarter_update', default_budget_usd: 5 }], budget_limit_usd: 50 }
@@ -65,6 +68,17 @@ describe('QuarterUpdateChecklist', () => {
     )
     expect(judgments.getByRole('checkbox', { name: 'Revenue' })).toHaveAccessibleDescription(
       'Needs renewal · rests on FY2026 Q3',
+    )
+  })
+
+  it('names the fiscal quarter of an item that rests on a date', async () => {
+    const dated = { target: 'panel:1', title: '1', rests_on: '2026-08-31', selected: true }
+    await open({ preview: quarterUpdate({ judgments: [dated] }) })
+
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('group', { name: 'Judgments' })).getByRole('checkbox'),
+      ).toHaveAccessibleDescription('Needs renewal · rests on FY2027 Q1'),
     )
   })
 

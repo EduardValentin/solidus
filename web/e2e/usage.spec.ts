@@ -84,6 +84,12 @@ test('opens usage and filters by a company', async ({ page, baseURL }) => {
   await page.reload()
   await expect(page.getByRole('combobox', { name: 'Company' })).toHaveValue('NKE')
   await expect(page.getByRole('cell', { name: /cancelled/ })).toBeVisible()
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    const runs = page.getByRole('region', { name: 'Runs', exact: true })
+    const [shown, cell] = await Promise.all([runs.boundingBox(), runs.getByRole('cell', { name: '$6.50' }).boundingBox()])
+    expect(cell!.x + cell!.width, `price inside the table's box at ${width}`).toBeLessThanOrEqual(shown!.x + shown!.width)
+  }
   expect(elsewhere, 'requests to another origin').toEqual([])
   expect(unmocked, 'api calls without a mock').toEqual([])
 })

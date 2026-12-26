@@ -1,3 +1,5 @@
+import type { ReactNode, Ref } from 'react'
+
 import { isActive, type Run } from '../../api/runs.ts'
 import { dollars } from '../../ui/format.ts'
 
@@ -10,14 +12,17 @@ function ending(run: Run) {
   return undefined
 }
 
-/** How an ended run ended: why it stopped, and what it says it did. */
-export function RunOutcome({ run }: { run: Run }) {
-  if (isActive(run)) return null
+type Props = { run: Run; actions?: ReactNode; ref?: Ref<HTMLDivElement> }
+
+/** How an ended run ended: why it stopped, what the owner can do, and what it says it did. */
+export function RunOutcome({ run, actions, ref }: Props) {
+  if (isActive(run)) return actions
   const reason = ending(run)
 
   return (
-    <div className="my-14">
+    <div ref={ref} tabIndex={-1} className="my-14">
       {reason && <p className={`my-8 ${run.status === 'failed' ? 'text-concern' : 'text-watch'}`}>{reason}</p>}
+      {actions}
       {run.result !== null && <p className="my-8 whitespace-pre-line">{run.result}</p>}
     </div>
   )

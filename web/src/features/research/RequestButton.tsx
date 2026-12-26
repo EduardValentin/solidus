@@ -34,8 +34,9 @@ export function RequestButton({ ticker, label, plain = false, onClick }: Props) 
       >
         {label}
       </Button>
+      {/* A panel's title row holds its height, and the run's own view says the same in sight. */}
       {working && (
-        <p id={reasonId} className="m-0 text-size-note text-muted">
+        <p id={reasonId} className={plain ? 'sr-only' : 'm-0 text-size-note text-muted'}>
           A run is working for this company
         </p>
       )}
