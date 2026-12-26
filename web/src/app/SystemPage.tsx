@@ -24,7 +24,7 @@ import { DataTable } from '../ui/DataTable.tsx'
 import { Dialog } from '../ui/Dialog.tsx'
 import { Disclosure } from '../ui/Disclosure.tsx'
 import { Field, Select } from '../ui/Field.tsx'
-import { ListRow } from '../ui/ListRow.tsx'
+import { ListRow, RowTable } from '../ui/ListRow.tsx'
 import { Menu } from '../ui/Menu.tsx'
 import { MiniBars } from '../ui/MiniBars.tsx'
 import { CompanyIndex, CompanyLayout, Page, Reading, SubjectPicker } from '../ui/Page.tsx'
@@ -451,48 +451,59 @@ function Charts() {
 function Rows() {
   const [favourite, setFavourite] = useState(false)
   return (
-    <Panel title="Companies" inset="flush" footer="Fiscal year ended 31 December 2025">
-      <ul>
-        <ListRow
-          variant="directory"
-          title="QZRX"
-          detail="Quarry Finch Works"
-          to="?view=company"
-          leading={
-            <IconButton
-              icon={Star}
-              label="Favourite QZRX"
-              pressed={favourite}
-              onClick={() => setFavourite(!favourite)}
-            />
-          }
-          trend={<MiniBars values={trend} className="w-16" />}
-          amount="$51M"
-          change={<Change tone="gain">+18.6%</Change>}
-          meta="FY2025"
-          trailing={<Status status="gaps" />}
-        />
-        <ListRow
-          variant="run"
-          title="Refresh"
-          detail="QZRX"
-          amount="2 min"
-          change="12 steps"
-          meta="Today"
-          trailing={<Status status="done" />}
-        />
-        <ListRow
-          title="Financial statements"
-          detail="FY2025"
-          amount="$51M"
-          trailing={
-            <ButtonLink variant="plain" to="?view=company">
-              View
-            </ButtonLink>
-          }
-        />
-      </ul>
-    </Panel>
+    <>
+      <RowTable
+        label="Example companies"
+        columns={[
+          { key: 'favourite', head: 'Favourite', unseenHead: true, stacked: 'lead', controls: true },
+          { key: 'company', head: 'Company', share: 2, stacked: 'title' },
+          { key: 'trend', head: 'Revenue · 5Y', stacked: 'middle', align: 'end' },
+          { key: 'revenue', head: 'Revenue', share: 1, stacked: 'end', align: 'end', stackedHead: 'Revenue' },
+          { key: 'depth', head: 'Depth', share: 1, stacked: 'below', secondary: true },
+          { key: 'status', head: 'Status', share: 1, stacked: 'belowEnd' },
+        ]}
+        rows={[
+          {
+            key: 'QZRX',
+            to: '?view=company',
+            cells: {
+              favourite: (
+                <IconButton
+                  icon={Star}
+                  label="Favourite QZRX"
+                  pressed={favourite}
+                  onClick={() => setFavourite(!favourite)}
+                />
+              ),
+              company: (
+                <>
+                  <span className="block text-body font-medium">QZRX</span>
+                  <span className="block text-caption text-secondary">Quarry Finch Works</span>
+                </>
+              ),
+              trend: <MiniBars values={trend} className="w-16" />,
+              revenue: '$51M',
+              depth: 'Researched',
+              status: <Status status="gaps" />,
+            },
+            note: <Notice tone="watch">Waiting for the next filing.</Notice>,
+          },
+        ]}
+      />
+      <Panel title="Lists" footer="Fiscal year ended 31 December 2025">
+        <ul>
+          <ListRow
+            title="Financial statements"
+            detail="FY2025"
+            trailing={
+              <ButtonLink variant="plain" to="?view=company">
+                View
+              </ButtonLink>
+            }
+          />
+        </ul>
+      </Panel>
+    </>
   )
 }
 
