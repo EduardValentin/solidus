@@ -6,6 +6,7 @@ import { RunFindings } from './RunFindings.tsx'
 import { RunOutcome } from './RunOutcome.tsx'
 import { StepList } from './StepList.tsx'
 import { stepName } from './stepName.ts'
+import { stoppedBy } from './stoppedBy.ts'
 import { TokenUsage } from './TokenUsage.tsx'
 
 type Props = {
@@ -42,10 +43,7 @@ export function RunBody({ run, events, outcomeRef, headings = 'h2' }: Props) {
   )
 }
 
-function stepState({ status, outcome }: Run['steps'][number]) {
-  const stopped = status === 'failed' && (outcome === 'budget_reached' || outcome === 'cancelled')
-  return stopped ? outcome.replaceAll('_', ' ') : status
-}
+const stepState = (step: Run['steps'][number]) => stoppedBy(step)?.replaceAll('_', ' ') ?? step.status
 
 /** The step states and the end of the run that are new since the last read. */
 function news(before: Run, now: Run) {

@@ -1,6 +1,7 @@
 import type { JudgmentItem } from '../../api/research.ts'
 import { Status } from '../../ui/Status.tsx'
 import { RenewalMark } from './RenewalMark.tsx'
+import { StateMark } from './StateMark.tsx'
 import { withheldWords } from './withheldWords.ts'
 
 /** A judgment's level, or why it has none, and whether it needs renewal. */
@@ -13,7 +14,7 @@ export function JudgmentState({ judgment }: { judgment: JudgmentItem }) {
       ) : state === 'has_findings' ? (
         <Status status="withheld" label={withheldWords(findings_count)} />
       ) : (
-        <Status status="missing" />
+        <StateMark state="missing" />
       )}
       {needs_renewal && <RenewalMark restsOn={rests_on} />}
     </span>

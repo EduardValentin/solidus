@@ -47,7 +47,7 @@ describe('ResearchOverview', () => {
       within(judgments).getAllByRole('link').map((link) => [link.closest('li')!.textContent, link.getAttribute('href')]),
     ).toEqual([
       [expect.stringContaining('Watch'), `${PAGE}#judgment-statement-balance_sheet`],
-      [expect.stringContaining('Missing'), `${PAGE}#judgment-statement-income_statement`],
+      [expect.stringContaining('Not written'), `${PAGE}#judgment-statement-income_statement`],
     ])
     expect(screen.getByRole('link', { name: 'Read research' })).toHaveAttribute('href', PAGE)
   })

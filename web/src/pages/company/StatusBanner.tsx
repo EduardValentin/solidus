@@ -1,5 +1,5 @@
 import type { CompanyStatus } from '../../api/companies.ts'
-import { Status } from '../../ui/Status.tsx'
+import { JobStatus } from '../../features/jobs/JobStatus.tsx'
 
 const JOB_WORDS: Record<string, string> = {
   load_company: 'Loading',
@@ -23,7 +23,7 @@ export function StatusBanner({ company }: { company: CompanyStatus }) {
       {/* Last, so that the progress stands next to what follows. */}
       {jobs.map((job) => (
         <p key={job.id} className="flex flex-wrap items-center gap-2 text-secondary">
-          <Status status={job.status === 'running' ? 'running' : 'waiting'} />
+          <JobStatus jobs={[job]} />
           {JOB_WORDS[job.kind] ?? job.kind}: {job.progress ?? (job.status === 'running' ? 'working' : 'waiting')}
         </p>
       ))}

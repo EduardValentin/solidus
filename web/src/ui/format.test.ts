@@ -5,7 +5,9 @@ import {
   axisTick,
   calendarDay,
   changeWords,
+  changeTone,
   dollars,
+  tokens,
   formatFigure,
   growthWords,
   markScale,
@@ -18,6 +20,20 @@ import {
 } from './format.ts'
 
 describe('format', () => {
+  it('groups the thousands of money and of a token count', () => {
+    expect(dollars(1234.5)).toBe('$1,234.50')
+    expect(tokens(1234567)).toBe('1,234,567')
+  })
+
+  it('reads the direction of a change as it shows at one decimal', () => {
+    expect([changeTone(0.2), changeTone(-3), changeTone(0.02), changeTone(-0.02)]).toEqual([
+      'gain',
+      'loss',
+      'neutral',
+      'neutral',
+    ])
+  })
+
   it('writes estimated money to the cent, and a smaller amount as under a cent', () => {
     expect(dollars(3)).toBe('$3.00')
     expect(dollars(0)).toBe('$0.00')

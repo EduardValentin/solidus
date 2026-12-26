@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 
 import { ApiError } from '../../api/client.ts'
 import { useCompanies, useJob, type SearchMatch } from '../../api/companies.ts'
+import { JobStatus } from '../../features/jobs/JobStatus.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Status } from '../../ui/Status.tsx'
@@ -55,7 +56,7 @@ function JobProgress({ jobId, match, onRetry }: { jobId: number; match: SearchMa
 
   return (
     <div aria-live="polite" className="grid gap-1 text-caption text-secondary">
-      <Status status={job.status === 'running' ? 'running' : 'waiting'} />
+      <JobStatus jobs={[job]} />
       {steps.length > 0 && (
         <ol aria-label={`Progress of ${match.name}`}>
           {steps.map((step) => (

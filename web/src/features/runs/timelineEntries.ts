@@ -1,9 +1,8 @@
 import type { RunEvent } from '../../api/runs.ts'
 import type { TimelineEntry } from '../../ui/Timeline.tsx'
+import { sentence } from '../../ui/format.ts'
 
 const words = (name: string) => name.replace(/[_-]/g, ' ')
-
-const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 function argumentsOf(text: unknown): Record<string, unknown> {
   try {

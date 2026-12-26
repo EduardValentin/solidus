@@ -4,9 +4,9 @@ import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { useAddPeer, useCompanies, useCompanySearch, useJob, usePeers, useRemovePeer } from '../../api/companies.ts'
+import { JobStatus } from '../../features/jobs/JobStatus.tsx'
 import { Panel } from '../../ui/Panel.tsx'
 import { Button, IconButton } from '../../ui/Button.tsx'
-import { Status } from '../../ui/Status.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Skeleton } from '../../ui/State.tsx'
 import { Field } from '../../ui/Field.tsx'
@@ -139,7 +139,7 @@ function PeerLoad({ ticker, jobId }: { ticker: string; jobId: number }) {
         <Text kind="problem">The load failed: {job.error}</Text>
       ) : (
         <>
-          <Status status={job.status === 'running' ? 'running' : 'waiting'} />
+          <JobStatus jobs={[job]} />
           {job.progress}
         </>
       )}

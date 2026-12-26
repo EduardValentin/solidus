@@ -4,10 +4,9 @@ import type { ModelUsage } from '../../api/usage.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { Facts } from '../../ui/Facts.tsx'
+import { tokens } from '../../ui/format.ts'
 import { ListRow } from '../../ui/ListRow.tsx'
 import { SectionHeading } from '../../ui/Panel.tsx'
-
-const tokens = (count: number) => count.toLocaleString('en-US')
 
 /** The tokens of each model, listed one under the other. */
 export function ModelTokens({ usage }: { usage: ModelUsage[] }) {

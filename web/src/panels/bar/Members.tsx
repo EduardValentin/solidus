@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 import type { PanelData } from '../../api/panels.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
-import { signedPercent, withMinusSign } from '../../ui/format.ts'
+import { changeTone, signedPercent, withMinusSign } from '../../ui/format.ts'
 import { Change } from '../../ui/Stat.tsx'
 
 type Props = { data: PanelData; members: NonNullable<PanelData['members']>; markOf: (member: string) => ReactNode }
@@ -34,7 +34,7 @@ export function Members({ data, members, markOf }: Props) {
             withMinusSign(text),
             share_pct === null ? null : withMinusSign(share_pct.toFixed(1) + '%'),
             words ? (
-              <Change tone={words.startsWith('+') ? 'gain' : words.startsWith('−') ? 'loss' : 'neutral'}>
+              <Change tone={changeTone(growth_pct!)}>
                 {words}
               </Change>
             ) : null,

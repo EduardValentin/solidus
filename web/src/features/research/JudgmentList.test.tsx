@@ -64,7 +64,7 @@ describe('JudgmentList', () => {
     show()
     const missing = row('Debt and its footnotes')
 
-    expect(within(missing).getByText('Missing')).toBeVisible()
+    expect(within(missing).getByText('Not written')).toBeVisible()
     expect(missing.querySelector('details')).toBeNull()
     expect(within(missing).getByRole('button', { name: 'Judge this' })).toBeVisible()
   })

@@ -1,8 +1,9 @@
 import { Text } from '../../ui/Text.tsx'
 import type { CompanyEntry } from '../../api/companies.ts'
 import type { ProjectionList } from '../../api/projections.ts'
+import { JobStatus } from '../../features/jobs/JobStatus.tsx'
 import { ButtonLink } from '../../ui/Button.tsx'
-import { calendarDay, counted, shortFigure, signedPercent } from '../../ui/format.ts'
+import { calendarDay, changeTone, counted, shortFigure, signedPercent } from '../../ui/format.ts'
 import { WhenColumns, WhenStacked } from '../../ui/RowTable.tsx'
 import { Change } from '../../ui/Stat.tsx'
 import { Status } from '../../ui/Status.tsx'
@@ -68,7 +69,7 @@ export function Growth({ revenue }: { revenue: Revenue }) {
   const text = signedPercent(growth)
   return (
     <>
-      <Change tone={text.startsWith('+') ? 'gain' : text.startsWith('−') ? 'loss' : 'neutral'}>{text}</Change>
+      <Change tone={changeTone(growth)}>{text}</Change>
       {' '}
       <VisuallyHidden>from FY{before}</VisuallyHidden>
     </>
@@ -99,9 +100,7 @@ export function Depth({ company }: { company: CompanyEntry }) {
 
 export function CompanyState({ company, onNotes }: { company: CompanyEntry; onNotes: () => void }) {
   const { jobs, loaded_at, warning, attention, ticker } = company
-  const working = jobs.some((job) => job.status === 'running')
-
-  if (jobs.length > 0) return <Status status={working ? (loaded_at ? 'running' : 'loading') : 'waiting'} />
+  if (jobs.length > 0) return <JobStatus jobs={jobs} firstLoad={!loaded_at} />
   if (!loaded_at) return <Status status="failed" label="Not loaded" />
   if (warning) return <Status status="warning" onOpen={onNotes} label={<Named word="Warning" ticker={ticker} />} />
   if (attention.length > 0)

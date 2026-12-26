@@ -1,6 +1,7 @@
 import type { Layout, Panel } from '../../api/panels.ts'
 import type { ResearchItem } from '../../api/research.ts'
 import { targetOf } from './anchors.ts'
+import { sentence } from '../../ui/format.ts'
 
 type Named = Panel | Layout['hidden'][number]
 
@@ -8,7 +9,7 @@ type Named = Panel | Layout['hidden'][number]
 function wordsOf(row: string) {
   const name = row.slice(row.indexOf(':') + 1)
   const words = name.slice(name.lastIndexOf('/') + 1).replace(/_pct$/, '').replaceAll('_', ' ')
-  return words.charAt(0).toUpperCase() + words.slice(1)
+  return sentence(words)
 }
 
 function titleOf(target: string, panels: Named[]) {

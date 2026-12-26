@@ -1,9 +1,9 @@
 import type { ModelUsage, UsageReport, UsageTotal } from '../../api/usage.ts'
 import { workName } from '../../features/runs/runTitle.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
+import { dollars, tokens } from '../../ui/format.ts'
 import { Panel } from '../../ui/Panel.tsx'
 import { Stat, StatStrip } from '../../ui/Stat.tsx'
-import { price, tokens } from './format.ts'
 import { PRICE_COLUMN, usageRow } from './usageRows.tsx'
 
 export function TotalsTables({ report }: { report: UsageReport }) {
@@ -12,7 +12,7 @@ export function TotalsTables({ report }: { report: UsageReport }) {
   return (
     <>
       <StatStrip>
-        <Stat label="Estimated spend" value={price(all.estimated_usd)} />
+        <Stat label="Estimated spend" value={dollars(all.estimated_usd)} />
         <Stat label="Runs" value={all.runs.toLocaleString('en-US')} />
       </StatStrip>
       <PerModel usage={all.usage} />

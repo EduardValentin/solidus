@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 import type { ModelUsage } from '../../api/usage.ts'
 import type { TableRow } from '../../ui/DataTable.tsx'
-import { price } from './format.ts'
+import { dollars } from '../../ui/format.ts'
 import { RowTokens } from './RowTokens.tsx'
 
 type Row = {
@@ -23,6 +23,6 @@ export function usageRow({ key, label, of, cells, usage, estimatedUsd }: Row): T
     key,
     label,
     info: <RowTokens of={of} usage={usage} />,
-    values: [<span className="font-semibold text-ink">{price(estimatedUsd)}</span>, ...cells],
+    values: [<span className="font-semibold text-ink">{dollars(estimatedUsd)}</span>, ...cells],
   }
 }
