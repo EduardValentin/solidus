@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useQuarterUpdate } from '../../api/quarterUpdate.ts'
 import { useActiveRuns, type Run } from '../../api/runs.ts'
 import { Button } from '../../ui/Button.tsx'
-import { Check } from '../../ui/Check.tsx'
+import { Check, Choices } from '../../ui/Check.tsx'
 import { dollars } from '../../ui/format.ts'
 import { Panel } from '../../ui/Panel.tsx'
 import { RenewalMark } from '../research/RenewalMark.tsx'
@@ -98,15 +98,6 @@ export function QuarterUpdateChecklist({ ticker, onStarted, onClose }: Props) {
 const without = (held: ReadonlySet<string>, name: string) => new Set([...held].filter((each) => each !== name))
 
 const kpiWords = (count: number) => (count === 1 ? 'Read the 1 KPI that waits' : `Read the ${count} KPIs that wait`)
-
-function Choices({ legend, children }: { legend: string; children: ReactNode }) {
-  return (
-    <fieldset className="min-w-0">
-      <legend className="font-semibold">{legend}</legend>
-      <div className="divide-y divide-rule">{children}</div>
-    </fieldset>
-  )
-}
 
 type ChoiceProps = { label: string; checked: boolean; onChange: () => void; children: ReactNode }
 

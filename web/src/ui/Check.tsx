@@ -31,3 +31,12 @@ export function Check({ label, detail, type = 'checkbox', mixed = false, ...prop
     </label>
   )
 }
+
+export function Choices({ legend, children }: { legend: string; children: ReactNode }) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="font-semibold">{legend}</legend>
+      <div className="divide-y divide-rule">{children}</div>
+    </fieldset>
+  )
+}

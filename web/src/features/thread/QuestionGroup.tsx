@@ -37,7 +37,7 @@ export function QuestionGroup({ ticker, group, open, onOpenChange, draft, onDraf
           state={<Status status={group.state} />}
           title={
             <span className="block">
-              <Text kind="note" className="block font-normal">
+              <Text kind="note" className="block">
                 {day(group.last_activity)}
                 {group.follow_ups > 0 && ` · ${followUps(group.follow_ups)}`}
               </Text>

@@ -47,7 +47,7 @@ function assumptionRows(node: Node, tracked: Tracked | undefined) {
   const label = (
     <div className="wrap-anywhere">
       <div>{node.label}</div>
-      <Text kind="note" as="p" className="font-normal">
+      <Text kind="note" as="p">
         {rowUnitWords(node.unit)}
       </Text>
     </div>

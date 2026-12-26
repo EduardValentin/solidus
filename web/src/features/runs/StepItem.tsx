@@ -24,7 +24,7 @@ export function StepItem({ step, entries }: Props) {
       <span className="min-w-0 wrap-anywhere">
         <span className="block">{name}</span>
         {step.agent && (
-          <Text kind="quiet" className="block font-normal">
+          <Text kind="quiet" className="block">
             {step.agent}
           </Text>
         )}
@@ -45,7 +45,7 @@ export function StepItem({ step, entries }: Props) {
         {detailed && (
           <div className="grid gap-3 wrap-anywhere">
             {step.error !== null && (
-              <Text kind="problem" as="p" className="whitespace-pre-line">
+              <Text kind="problem" as="p">
                 {step.error}
               </Text>
             )}

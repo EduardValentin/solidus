@@ -1,4 +1,5 @@
 import type { Projection } from '../../api/projections.ts'
+import { Facts } from '../../ui/Facts.tsx'
 import { Panel } from '../../ui/Panel.tsx'
 import { Prose } from '../../ui/Prose.tsx'
 
@@ -14,14 +15,7 @@ export function Reasoning({ projection: { lens, rationale, nodes } }: { projecti
           {lens !== null && <p className="font-semibold">Lens: {lens}</p>}
           {rationale !== null && <p className="whitespace-pre-line">{rationale}</p>}
           {reasoned.length > 0 && (
-            <dl className="grid gap-3">
-              {reasoned.map((node) => (
-                <div key={node.name}>
-                  <dt className="text-control font-medium text-secondary">{node.label}</dt>
-                  <dd>{node.basis}</dd>
-                </div>
-              ))}
-            </dl>
+            <Facts stacked facts={reasoned.map((node) => [node.label, node.basis])} />
           )}
         </Prose>
       </div>

@@ -32,7 +32,8 @@ export function MiniBars({
             y={rounded(value < 0 ? zero : zero - height)}
             width={rounded(slot * BAR_SHARE)}
             height={rounded(height)}
-            className={index === values.length - 1 ? 'fill-accent' : 'fill-series'}
+            data-latest={index === values.length - 1 || undefined}
+            className="fill-series data-latest:fill-accent"
           />
         )
       })}

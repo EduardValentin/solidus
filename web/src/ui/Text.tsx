@@ -2,10 +2,10 @@ import { cx } from 'class-variance-authority'
 import type { ReactNode } from 'react'
 
 const styles = {
-  note: 'text-caption text-secondary',
-  quiet: 'text-caption text-quiet',
+  note: 'text-caption font-normal text-secondary',
+  quiet: 'text-caption font-normal text-quiet',
   strong: 'text-body font-strong',
-  problem: 'text-loss',
+  problem: 'whitespace-pre-line text-loss',
 }
 
 type Props = { kind: keyof typeof styles; as?: 'span' | 'p'; className?: string; children: ReactNode }

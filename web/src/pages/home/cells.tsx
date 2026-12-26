@@ -1,5 +1,3 @@
-import { cx } from 'class-variance-authority'
-
 import type { CompanyEntry } from '../../api/companies.ts'
 import type { ProjectionList } from '../../api/projections.ts'
 import { JobStatus } from '../../features/jobs/JobStatus.tsx'
@@ -77,9 +75,7 @@ export function Growth({ revenue }: { revenue: Revenue }) {
   const text = signedPercent(growth)
   return (
     <>
-      <Change tone={changeTone(growth)}>{text}</Change>
-      {' '}
-      <VisuallyHidden>from FY{before}</VisuallyHidden>
+      <Change tone={changeTone(growth)}>{text}</Change> <VisuallyHidden>from FY{before}</VisuallyHidden>
     </>
   )
 }
@@ -162,11 +158,14 @@ export function BaseReturn({ projection, onTracking, named }: BaseProps) {
   const words = yearlyReturn(projection)
 
   return (
-    <span className={cx('flex flex-wrap items-center gap-x-3', named && 'justify-between')}>
-      <ButtonLink variant="plain" className="-ml-3 whitespace-nowrap" to={`/companies/${company}/projection`}>
-        {named && (words === 'Not valued' ? 'Base · ' : 'Base ')}
-        {words}
-        {' '}
+    <span
+      className={named ? 'flex flex-wrap items-center justify-between gap-x-3' : 'flex flex-wrap items-center gap-x-3'}
+    >
+      <ButtonLink variant="plain" className="-ml-3" to={`/companies/${company}/projection`}>
+        <span className="whitespace-nowrap">
+          {named && (words === 'Not valued' ? 'Base · ' : 'Base ')}
+          {words}
+        </span>{' '}
         <VisuallyHidden>{named ? `for ${company}` : `base case of ${company}`}</VisuallyHidden>
       </ButtonLink>
       {onTracking && (

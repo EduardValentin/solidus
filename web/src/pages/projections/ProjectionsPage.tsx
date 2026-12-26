@@ -116,9 +116,9 @@ function Projections({ rows, shown }: { rows: Listed[]; shown: CaseName }) {
                 >
                   {row.company}
                 </Link>
-                <Text kind="quiet" className="truncate font-normal">
-                  {row.name}
-                </Text>
+                <span className="truncate">
+                  <Text kind="quiet">{row.name}</Text>
+                </span>
               </span>
             ),
             values: {
