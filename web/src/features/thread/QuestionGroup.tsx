@@ -5,6 +5,7 @@ import { Status } from '../../ui/Status.tsx'
 import { TitleWithState } from '../../ui/TitleWithState.tsx'
 import { Exchange } from './Exchange.tsx'
 import { FollowUpForm } from './FollowUpForm.tsx'
+import { Text } from '../../ui/Text.tsx'
 
 type Props = {
   ticker: string
@@ -36,10 +37,10 @@ export function QuestionGroup({ ticker, group, open, onOpenChange, draft, onDraf
           state={<Status status={group.state} />}
           title={
             <span className="block">
-              <span className="block text-caption font-normal text-secondary">
+              <Text kind="note" className="block font-normal">
                 {day(group.last_activity)}
                 {group.follow_ups > 0 && ` · ${followUps(group.follow_ups)}`}
-              </span>
+              </Text>
               <b id={`${id}-text`} className="font-semibold">
                 {group.question}
               </b>

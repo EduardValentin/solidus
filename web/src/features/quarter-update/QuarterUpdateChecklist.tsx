@@ -11,6 +11,7 @@ import { StateMark } from '../research/StateMark.tsx'
 import { useTitledResearch } from '../research/useTitledResearch.ts'
 import { useRunAsk } from '../runs/useRunAsk.tsx'
 import { KPIS, updateRequest, updateTitle } from './request.ts'
+import { Text } from '../../ui/Text.tsx'
 
 type Props = { ticker: string; onStarted: (run: Run) => void; onClose: () => void }
 
@@ -73,7 +74,7 @@ export function QuarterUpdateChecklist({ ticker, onStarted, onClose }: Props) {
             )}
             {kpis_waiting.length > 0 && (
               <Choice label={kpiWords(kpis_waiting.length)} {...choice(KPIS)}>
-                <span className="text-caption text-quiet">{kpis_waiting.map(({ label }) => label).join(', ')}</span>
+                <Text kind="quiet">{kpis_waiting.map(({ label }) => label).join(', ')}</Text>
               </Choice>
             )}
             {annual_report_note && <p className="text-secondary">{annual_report_note}.</p>}

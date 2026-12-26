@@ -5,6 +5,7 @@ import { CellWords, DataTable } from '../../ui/DataTable.tsx'
 import { formatFigure, rowUnitWords } from '../../ui/format.ts'
 import { Panel } from '../../ui/Panel.tsx'
 import { Status } from '../../ui/Status.tsx'
+import { Text } from '../../ui/Text.tsx'
 
 type Tracked = ProjectionTracking['cases'][number]['assumptions'][number]
 type Node = Projection['nodes'][number]
@@ -46,7 +47,9 @@ function assumptionRows(node: Node, tracked: Tracked | undefined) {
   const label = (
     <div className="wrap-anywhere">
       <div>{node.label}</div>
-      <div className="text-caption font-normal text-secondary">{rowUnitWords(node.unit)}</div>
+      <Text kind="note" as="p" className="font-normal">
+        {rowUnitWords(node.unit)}
+      </Text>
     </div>
   )
   const row = (key: string, values: Record<(typeof COLUMNS)[number]['key'], ReactNode>) => ({
@@ -72,7 +75,9 @@ function assumptionRows(node: Node, tracked: Tracked | undefined) {
       year: (
         <span key="period">
           TTM to Q{running.fiscal_quarter} FY{running.fiscal_year}
-          <span className="block text-caption text-secondary">In progress</span>
+          <Text kind="note" className="block">
+            In progress
+          </Text>
         </span>
       ),
       assumed: formatFigure(running.assumed, unit),

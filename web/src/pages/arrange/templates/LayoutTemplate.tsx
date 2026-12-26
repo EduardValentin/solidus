@@ -7,6 +7,7 @@ import { Button, ButtonLink } from '../../../ui/Button.tsx'
 import { counted } from '../../../ui/format.ts'
 import { Notice } from '../../../ui/Notice.tsx'
 import { Panel } from '../../../ui/Panel.tsx'
+import { ReadFailure } from '../../../ui/ReadState.tsx'
 import { Skeleton } from '../../../ui/State.tsx'
 import { SaveAsTemplateDialog } from './SaveAsTemplateDialog.tsx'
 import { ScopeSelect, type Scope } from './ScopeSelect.tsx'
@@ -65,11 +66,14 @@ export function LayoutTemplate({ ticker, layout, scope, unsaved, onScope, onChos
           )}
           <ScopeSelect scope={scope} unsaved={unsaved} onScope={onScope} />
         </div>
-        {templates.data ? null : templates.error ? (
-          <Notice role="alert" tone="loss" action={<Button onClick={() => templates.refetch()}>Try again</Button>}>
-            The templates could not be read: {templates.error.message}
-          </Notice>
-        ) : (
+        {templates.error ? (
+          <ReadFailure
+            what="The templates"
+            error={templates.error}
+            onRetry={templates.refetch}
+            retained={templates.data !== undefined}
+          />
+        ) : templates.data ? null : (
           <Skeleton label="Loading templates" lines={1} />
         )}
         <Refusal error={choice.error} />

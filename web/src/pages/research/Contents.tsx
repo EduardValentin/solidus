@@ -5,9 +5,11 @@ import { useLocation } from 'react-router'
 import type { SectionItem } from '../../api/research.ts'
 import { sectionAnchor } from '../../features/research/anchors.ts'
 import { sectionKey } from '../../features/research/sections.ts'
+import { StateMark } from '../../features/research/StateMark.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { NavList } from '../../ui/NavList.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
+import { Status } from '../../ui/Status.tsx'
 
 type Props = { sections: SectionItem[]; current: SectionItem | undefined }
 
@@ -20,10 +22,33 @@ export function Contents({ sections, current, onChoose }: Props & { onChoose?: (
       onChoose={onChoose}
       items={sections.map((section) => ({
         key: section.item,
-        label: section.title,
+        label: <EntryLabel section={section} />,
         to: { search, hash: `#${sectionAnchor(sectionKey(section))}` },
       }))}
     />
+  )
+}
+
+/** A report's title, and beneath it what keeps it from being read as current. */
+function EntryLabel({ section: { title, state, needs_renewal } }: { section: SectionItem }) {
+  if (state === 'passed' && !needs_renewal) return title
+
+  return (
+    <span className="grid min-w-0 justify-items-start">
+      <span>{title}</span>
+      {state !== 'passed' && (
+        <>
+          {' '}
+          <StateMark state={state} />
+        </>
+      )}
+      {needs_renewal && (
+        <>
+          {' '}
+          <Status status="needs_renewal" />
+        </>
+      )}
+    </span>
   )
 }
 

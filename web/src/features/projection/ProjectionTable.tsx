@@ -10,6 +10,7 @@ import { formatFigure, rowUnitWords } from '../../ui/format.ts'
 import { State } from '../../ui/State.tsx'
 import { AssumptionCell } from './AssumptionCell.tsx'
 import { projectionRows, type ProjectionRow } from './rows.ts'
+import { Text } from '../../ui/Text.tsx'
 
 const INDENTS = ['', 'pl-2', 'pl-4', 'pl-6', 'pl-8']
 
@@ -71,7 +72,11 @@ function RowLabel({ row }: { row: ProjectionRow }) {
       className={`font-normal wrap-anywhere ${INDENTS[row.depth]}`}
     >
       <div className="font-medium">{row.label}</div>
-      {!saysItsUnit(row.unit) && <div className="text-caption text-secondary">{rowUnitWords(row.unit)}</div>}
+      {!saysItsUnit(row.unit) && (
+        <Text kind="note" as="p">
+          {rowUnitWords(row.unit)}
+        </Text>
+      )}
     </div>
   )
 }

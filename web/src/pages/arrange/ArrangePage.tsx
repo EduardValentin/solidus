@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { useParams } from 'react-router'
 
 import { useLayout, type Layout } from '../../api/panels.ts'
-import { Button, ButtonLink } from '../../ui/Button.tsx'
-import { Notice } from '../../ui/Notice.tsx'
+import { ButtonLink } from '../../ui/Button.tsx'
 import { Page } from '../../ui/Page.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
 import { Skeleton } from '../../ui/State.tsx'
 import { Arranging } from './Arranging.tsx'
 import { LayoutTemplate } from './templates/LayoutTemplate.tsx'
@@ -66,20 +66,12 @@ function Arrange({ ticker }: { ticker: string }) {
           </div>
         </div>
       ) : layout.error ? (
-        <Notice
-          role="alert"
-          tone="loss"
-          action={
-            <>
-              <Button onClick={() => layout.refetch()}>Try again</Button>
-              <ButtonLink to="/" variant="plain">
-                Companies
-              </ButtonLink>
-            </>
-          }
-        >
-          {layout.error.message}
-        </Notice>
+        <div className="grid justify-items-center gap-2">
+          <ReadFailure what="The panels" error={layout.error} onRetry={layout.refetch} />
+          <ButtonLink to="/" variant="plain">
+            Companies
+          </ButtonLink>
+        </div>
       ) : (
         <Skeleton label="Loading panels" lines={6} />
       )}

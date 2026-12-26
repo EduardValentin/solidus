@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { CompanyStatus } from '../../api/companies.ts'
@@ -9,6 +9,7 @@ import { judgment, kinds, section } from '../../features/research/testing.ts'
 import { panel } from '../../panels/testing.ts'
 import { company, renderWithClient, serve } from '../../testing.tsx'
 import { ResearchPage } from './ResearchPage.tsx'
+import { Button } from '../../ui/Button.tsx'
 
 const call = (quarter: string) => section(`calls/${quarter}`, { title: `Earnings call ${quarter}` })
 
@@ -41,6 +42,11 @@ function open({ hash = '', wide = false, ...served }: Served & { hash?: string; 
   return fetched
 }
 
+function Back() {
+  const navigate = useNavigate()
+  return <Button onClick={() => navigate(-1)}>Back</Button>
+}
+
 function showPage(hash = '') {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   renderWithClient(
@@ -48,6 +54,7 @@ function showPage(hash = '') {
       <Routes>
         <Route path="/companies/:ticker/research" element={<ResearchPage />} />
       </Routes>
+      <Back />
     </MemoryRouter>,
   )
 }
@@ -81,7 +88,7 @@ describe('ResearchPage', () => {
 
     const contents = await openContents()
     expect(contents.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
-      ['Verdict', '/companies/nke/research#section-verdict'],
+      ['Verdict Not written', '/companies/nke/research#section-verdict'],
       ['What protects the business (moat)', '/companies/nke/research#section-competitive_position'],
       ['Earnings call FY2026Q1', '/companies/nke/research#section-calls-FY2026Q1'],
       ['Earnings call FY2025Q4', '/companies/nke/research#section-calls-FY2025Q4'],
@@ -104,6 +111,39 @@ describe('ResearchPage', () => {
     await waitFor(() => expect(reportTitle()).toBe('Earnings call FY2025Q4'))
     expect(screen.queryByRole('dialog')).toBeNull()
     await waitFor(() => expect(document.getElementById('section-calls-FY2025Q4')).toHaveFocus())
+  })
+
+  it('says beside a report’s title what keeps it from being read as current, in the column and the sheet', async () => {
+    const items = [
+      ...ITEMS,
+      section('strategy', { title: 'Strategy', state: 'has_findings', text: null }),
+      section('risks', { title: 'Risks', needs_renewal: true }),
+    ]
+    open({ items })
+    const contents = await openContents()
+
+    expect(contents.getByRole('link', { name: 'Verdict Not written' })).toBeVisible()
+    expect(contents.getByRole('link', { name: 'Strategy Withheld' })).toBeVisible()
+    expect(contents.getByRole('link', { name: 'Risks Needs renewal' })).toBeVisible()
+    expect(contents.getByRole('link', { name: 'What protects the business (moat)' })).toBeVisible()
+  })
+
+  it('says it in the contents kept beside the report too', async () => {
+    open({ wide: true })
+
+    expect(await screen.findByRole('link', { name: 'Verdict Not written' })).toBeVisible()
+  })
+
+  it('gives the focus to the report that Back shows again', async () => {
+    open()
+    const contents = await openContents()
+    await userEvent.click(contents.getByRole('link', { name: 'Earnings call FY2025Q4' }))
+    await waitFor(() => expect(reportTitle()).toBe('Earnings call FY2025Q4'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+
+    await waitFor(() => expect(reportTitle()).toBe('What protects the business (moat)'))
+    await waitFor(() => expect(report()).toContainElement(document.activeElement as HTMLElement))
   })
 
   it('shows the judgments, and judges again from there', async () => {

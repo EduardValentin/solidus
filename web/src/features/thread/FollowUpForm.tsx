@@ -3,7 +3,7 @@ import { useId, type FormEvent } from 'react'
 import { useSendMessage } from '../../api/thread.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Field } from '../../ui/Field.tsx'
-import { Notice } from '../../ui/Notice.tsx'
+import { Refusal } from '../../ui/Refusal.tsx'
 import { BusyNote } from './BusyNote.tsx'
 
 type Props = {
@@ -43,10 +43,15 @@ export function FollowUpForm({ ticker, questionId, questionTextId, draft, onDraf
         value={draft}
         onChange={(event) => onDraft(event.target.value)}
       />
-      {send.isError && <Notice tone="loss">{send.error.message}</Notice>}
+      <Refusal error={send.error} />
       <div className="flex flex-wrap items-center justify-end gap-3">
         {busy && <BusyNote unseen id={busyId} />}
-        <Button type="submit" disabled={busy || send.isPending} aria-describedby={busy ? busyId : undefined}>
+        <Button
+          type="submit"
+          pending={send.isPending}
+          unavailable={busy}
+          aria-describedby={busy ? busyId : undefined}
+        >
           Send follow-up
         </Button>
       </div>

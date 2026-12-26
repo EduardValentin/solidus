@@ -3,9 +3,10 @@ import { useId } from 'react'
 import { useRetryMessage, type Message } from '../../api/thread.ts'
 import { Button, ButtonLink } from '../../ui/Button.tsx'
 import { day } from '../../ui/format.ts'
-import { Notice } from '../../ui/Notice.tsx'
 import { Prose } from '../../ui/Prose.tsx'
+import { Refusal } from '../../ui/Refusal.tsx'
 import { Status } from '../../ui/Status.tsx'
+import { Text } from '../../ui/Text.tsx'
 import { BusyNote } from './BusyNote.tsx'
 
 type Props = {
@@ -27,9 +28,9 @@ export function Exchange({ ticker, message, position, busy, onSent }: Props) {
   return (
     <div className="grid min-w-0 gap-2 border-rule pb-4 not-first:border-t not-first:pt-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-caption text-quiet">
+        <Text kind="quiet">
           {position === 0 ? 'Original question' : `Follow-up ${position}`} · {day(message.sent_at)}
-        </span>
+        </Text>
         <Status status={state} />
       </div>
       {position > 0 && (
@@ -52,7 +53,8 @@ export function Exchange({ ticker, message, position, busy, onSent }: Props) {
             {busy && <BusyNote unseen id={busyId} />}
             <Button
               aria-describedby={busy ? busyId : undefined}
-              disabled={busy || retry.isPending}
+              pending={retry.isPending}
+              unavailable={busy}
               onClick={() =>
                 retry.mutateAsync(message.id).then(
                   (sent) => onSent(sent.message.id),
@@ -65,7 +67,7 @@ export function Exchange({ ticker, message, position, busy, onSent }: Props) {
           </>
         )}
       </div>
-      {retry.isError && <Notice tone="loss">{retry.error.message}</Notice>}
+      <Refusal error={retry.error} />
     </div>
   )
 }

@@ -4,6 +4,7 @@ import type { Verdict } from '../../api/projections.ts'
 import { ButtonLink } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Status } from '../../ui/Status.tsx'
+import { Text } from '../../ui/Text.tsx'
 
 const CONCLUSIONS = { investable: 'Investable', uninvestable: 'Uninvestable' }
 
@@ -25,7 +26,9 @@ export function VerdictSummary({ verdict }: { verdict: Verdict }) {
         </p>
       )}
       {projection_changed_since && <Notice tone="warn">The projection changed after this verdict.</Notice>}
-      <p className="text-caption text-secondary">{returns_note}</p>
+      <Text kind="note" as="p">
+        {returns_note}
+      </Text>
       {state !== 'missing' && (
         <ButtonLink
           to={`/companies/${company}/research#section-verdict`}

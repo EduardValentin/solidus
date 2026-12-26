@@ -1,10 +1,9 @@
 import { Plus } from 'lucide-react'
-import { useId, useState, type FormEvent } from 'react'
+import { useState } from 'react'
 
 import { useCreateTemplate } from '../../api/templates.ts'
-import { Refusal } from '../../ui/Refusal.tsx'
 import { Button } from '../../ui/Button.tsx'
-import { Dialog } from '../../ui/Dialog.tsx'
+import { FormDialog } from '../../ui/FormDialog.tsx'
 import { Field } from '../../ui/Field.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { alreadyExists } from './sentences.ts'
@@ -13,7 +12,6 @@ export function CreateTemplate({ announce }: { announce: (sentence: string) => v
   const create = useCreateTemplate()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
-  const form = useId()
 
   function close() {
     setOpen(false)
@@ -21,9 +19,7 @@ export function CreateTemplate({ announce }: { announce: (sentence: string) => v
     create.reset()
   }
 
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    if (create.isPending) return
+  function submit() {
     announce('')
     create.mutateAsync({ name }).then(
       (answer) => {
@@ -40,24 +36,18 @@ export function CreateTemplate({ announce }: { announce: (sentence: string) => v
       <Button variant="primary" icon={Plus} onClick={() => setOpen(true)}>
         Create template
       </Button>
-      <Dialog
+      <FormDialog
         open={open}
         title="Create a template"
+        action="Create"
         onClose={close}
-        footer={
-          <Button type="submit" variant="primary" form={form} pending={create.isPending}>
-            Create
-          </Button>
-        }
+        onSubmit={submit}
+        pending={create.isPending}
+        error={create.error}
       >
-        <div className="grid gap-3">
-          <form id={form} onSubmit={submit}>
-            <Field label="Name" value={name} onChange={(event) => setName(event.target.value)} />
-          </form>
-          <Notice role="status">{create.data?.created === false && alreadyExists(create.data.name)}</Notice>
-          <Refusal error={create.error} />
-        </div>
-      </Dialog>
+        <Field label="Name" value={name} onChange={(event) => setName(event.target.value)} />
+        <Notice role="status">{create.data?.created === false && alreadyExists(create.data.name)}</Notice>
+      </FormDialog>
     </>
   )
 }

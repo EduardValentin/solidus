@@ -1,11 +1,12 @@
 import { ArrowUp } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 
 import { useThread } from '../../api/thread.ts'
-import { Button, ButtonLink } from '../../ui/Button.tsx'
-import { Notice } from '../../ui/Notice.tsx'
+import { ButtonLink } from '../../ui/Button.tsx'
 import { RecordList } from '../../ui/ListRow.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
+import { ShowMore } from '../../ui/ShowMore.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
 import { useDebounced } from '../../ui/useDebounced.ts'
 import { AskQuestion } from './AskQuestion.tsx'
@@ -20,6 +21,7 @@ const TYPING_PAUSE_MS = 300
 
 export function QuestionHistory({ ticker }: { ticker: string }) {
   const [filter, setFilter] = useState('')
+  const list = useRef<HTMLUListElement>(null)
   const typed = filter.trim()
   const paused = useDebounced(typed, TYPING_PAUSE_MS)
   // An emptied filter counts at once; only typing waits for a pause.
@@ -61,17 +63,20 @@ export function QuestionHistory({ ticker }: { ticker: string }) {
       <AskQuestion ticker={ticker} onSent={(questionId) => showSent(questionId, questionId)} />
       <div className="grid min-w-0 gap-3">
         {hasHistory && <HistoryFilter value={filter} onChange={setFilter} />}
-        {history.isError && (
-          <Notice tone="loss" action={<Button onClick={() => history.refetch()}>Try again</Button>}>
-            The questions could not be read: {history.error.message}
-          </Notice>
+        {history.error && (
+          <ReadFailure
+            what="The questions"
+            error={history.error}
+            onRetry={() => (history.isFetchNextPageError ? history.fetchNextPage() : history.refetch())}
+            retained={history.data !== undefined}
+          />
         )}
         {history.isPending && <Skeleton label="Loading questions" lines={4} />}
         {history.data && groups.length === 0 && (
           <State kind={searched ? 'unmatched' : 'empty'}>{searched ? 'No matching questions' : 'No question yet.'}</State>
         )}
         {groups.length > 0 && (
-          <RecordList aria-label="Questions">
+          <RecordList ref={list} aria-label="Questions" tabIndex={-1}>
             {groups.map((group) => (
               <li key={group.question_id}>
                 <QuestionGroup
@@ -105,11 +110,14 @@ export function QuestionHistory({ ticker }: { ticker: string }) {
           >
             Ask a new question
           </ButtonLink>
-          {history.hasNextPage && (
-            <Button disabled={history.isFetchingNextPage} onClick={() => history.fetchNextPage()}>
-              Show older questions ({pages[pages.length - 1].more})
-            </Button>
-          )}
+          <ShowMore
+            more={!!history.hasNextPage}
+            pending={history.isFetchingNextPage}
+            target={list}
+            onMore={() => history.fetchNextPage()}
+          >
+            {`Show older questions (${pages[pages.length - 1].more})`}
+          </ShowMore>
         </div>
       )}
     </div>

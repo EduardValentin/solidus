@@ -4,7 +4,7 @@ import { useCompanies } from '../../api/companies.ts'
 import { useSendMessage } from '../../api/thread.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Field } from '../../ui/Field.tsx'
-import { Notice } from '../../ui/Notice.tsx'
+import { Refusal } from '../../ui/Refusal.tsx'
 import { BusyNote } from './BusyNote.tsx'
 import { ReplyAnnouncer } from './ReplyAnnouncer.tsx'
 import { useWorkingReply } from './useWorkingReply.ts'
@@ -39,10 +39,16 @@ export function AskQuestion({ ticker, onSent }: { ticker: string; onSent: (quest
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
       />
-      {send.isError && <Notice tone="loss">{send.error.message}</Notice>}
+      <Refusal error={send.error} />
       <div className="flex flex-wrap items-center justify-end gap-3">
         {working && <BusyNote id={busyId} />}
-        <Button type="submit" variant="primary" disabled={disabled} aria-describedby={working ? busyId : undefined}>
+        <Button
+          type="submit"
+          variant="primary"
+          pending={send.isPending}
+          unavailable={working !== null}
+          aria-describedby={working ? busyId : undefined}
+        >
           Send
         </Button>
       </div>

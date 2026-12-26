@@ -3,10 +3,11 @@ import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { useLayoutTemplates, type TemplateSummary } from '../../api/templates.ts'
-import { Button, ButtonLink } from '../../ui/Button.tsx'
+import { ButtonLink } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Page } from '../../ui/Page.tsx'
 import { RecordList } from '../../ui/ListRow.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
 import { Skeleton } from '../../ui/State.tsx'
 import { CopyTemplateDialog } from './CopyTemplateDialog.tsx'
 import { CreateTemplate } from './CreateTemplate.tsx'
@@ -61,9 +62,7 @@ export function LayoutTemplatesPage() {
         <Notice>{data.more === 1 ? '1 more template is not shown.' : `${data.more} more templates are not shown.`}</Notice>
       )}
       {error ? (
-        <Notice role="alert" tone="loss" action={<Button onClick={() => refetch()}>Try again</Button>}>
-          The templates could not be read: {error.message}
-        </Notice>
+        <ReadFailure what="The templates" error={error} onRetry={refetch} retained={data !== undefined} />
       ) : (
         !data && <Skeleton label="Loading templates" />
       )}

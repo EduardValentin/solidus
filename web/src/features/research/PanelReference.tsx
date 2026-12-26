@@ -5,17 +5,16 @@ import { PanelBody } from '../../panels/frame/PanelBody.tsx'
 import { ButtonLink } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Panel } from '../../ui/Panel.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
 import { Skeleton } from '../../ui/State.tsx'
 
 /** A panel a section refers to: the company's panel at Glance, with its period and a link to it on the company page. */
 export function PanelReference({ ticker, panelId }: { ticker: string; panelId: number }) {
-  const { data: layout, error } = useLayout(ticker)
+  const { data: layout, error, refetch } = useLayout(ticker)
 
   if (!layout) {
     return error ? (
-      <Notice role="alert" tone="loss">
-        The panel could not be read: {error.message}
-      </Notice>
+      <ReadFailure what="The panel" error={error} onRetry={refetch} />
     ) : (
       <Skeleton label="Loading the panel" />
     )

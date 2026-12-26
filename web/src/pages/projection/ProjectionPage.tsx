@@ -19,10 +19,10 @@ import { Reasoning } from '../../features/projection/Reasoning.tsx'
 import { TrackingStatus } from '../../features/projection/TrackingStatus.tsx'
 import { VerdictAction } from '../../features/projection/VerdictAction.tsx'
 import { VerdictSummary } from '../../features/projection/VerdictSummary.tsx'
-import { Button, ButtonLink } from '../../ui/Button.tsx'
-import { Notice } from '../../ui/Notice.tsx'
+import { ButtonLink } from '../../ui/Button.tsx'
 import { Panel } from '../../ui/Panel.tsx'
 import { PinnedControls } from '../../ui/PinnedControls.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
 import { CompanyFrame } from '../company/CompanyFrame.tsx'
 
@@ -68,7 +68,7 @@ function CompanyProjection({ ticker }: { ticker: string }) {
             {data ? (
               <Stored ticker={ticker} projection={data} />
             ) : error && !missing ? (
-              <Failure what="The projection" error={error} retry={refetch} />
+              <ReadFailure what="The projection" error={error} onRetry={refetch} />
             ) : (
               !missing && <Skeleton label="Loading the projection" lines={6} />
             )}
@@ -95,7 +95,7 @@ function Stored({ ticker, projection }: { ticker: string; projection: Projection
         {tracking.data ? (
           <TrackingStatus projection={projection} tracking={tracking.data} case={shown} />
         ) : (
-          tracking.error && <Failure what="The tracking" error={tracking.error} retry={tracking.refetch} />
+          tracking.error && <ReadFailure what="The tracking" error={tracking.error} onRetry={tracking.refetch} />
         )}
       </PinnedControls>
     </>
@@ -111,20 +111,12 @@ function CompanyVerdict({ ticker, state }: { ticker: string; state: Projection['
         {data ? (
           <VerdictSummary verdict={data} />
         ) : error ? (
-          <Failure what="The verdict" error={error} retry={refetch} />
+          <ReadFailure what="The verdict" error={error} onRetry={refetch} />
         ) : (
           <Skeleton label="Loading the verdict" />
         )}
         <VerdictAction ticker={ticker} state={state} />
       </div>
     </Panel>
-  )
-}
-
-function Failure({ what, error, retry }: { what: string; error: Error; retry: () => void }) {
-  return (
-    <Notice tone="loss" action={<Button onClick={() => retry()}>Try again</Button>}>
-      {what} could not be read: {error.message}
-    </Notice>
   )
 }

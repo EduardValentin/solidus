@@ -3,119 +3,91 @@ import { useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import { useAddPeer, useCompanies, useCompanySearch, useJob, usePeers, useRemovePeer } from '../../api/companies.ts'
+import { useAddPeer, useCompanies, useJob, usePeers, useRemovePeer } from '../../api/companies.ts'
+import { CompanySearch } from '../../features/companies/CompanySearch.tsx'
 import { JobStatus } from '../../features/jobs/JobStatus.tsx'
 import { Panel } from '../../ui/Panel.tsx'
-import { Button, IconButton } from '../../ui/Button.tsx'
+import { IconButton } from '../../ui/Button.tsx'
+import { ListRow, RecordList } from '../../ui/ListRow.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
+import { Refusal } from '../../ui/Refusal.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Skeleton } from '../../ui/State.tsx'
-import { Field } from '../../ui/Field.tsx'
-import { useDebounced } from '../../ui/useDebounced.ts'
-import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
-
-const TYPING_PAUSE_MS = 300
 
 export function PeersEditor({ ticker }: { ticker: string }) {
   const peers = usePeers(ticker)
   const companies = useCompanies().data
   const addPeer = useAddPeer(ticker)
   const removePeer = useRemovePeer(ticker)
-  const [text, setText] = useState('')
-  const query = useDebounced(text.trim(), TYPING_PAUSE_MS)
-  const search = useCompanySearch(query)
   const [loads, setLoads] = useState<Record<string, number>>({})
-  const field = useRef<HTMLDivElement>(null)
+  const search = useRef<HTMLInputElement>(null)
 
   const linked = peers.data ?? []
-  const matches = text.trim() ? (search.data ?? []) : []
-  const offered = matches.filter((match) => match.ticker !== ticker && !linked.includes(match.ticker))
-  const failure = addPeer.error ?? removePeer.error
-
-  // The pressed button leaves the page with its row, so the focus goes to the search field.
-  const focusSearch = () => field.current?.querySelector('input')?.focus()
 
   function add(peer: string) {
-    focusSearch()
-    setText('')
     addPeer.mutateAsync(peer).then(
       ({ job }) => job && setLoads((current) => ({ ...current, [peer]: job.id })),
       () => {},
     )
   }
 
+  // The pressed button leaves the page with its row, so the focus goes to the search field.
   function remove(peer: string) {
-    focusSearch()
+    search.current?.focus()
     removePeer.mutate(peer)
   }
 
   return (
     <Panel title="Edit peers" as="h3">
-      {peers.isPending && <Skeleton label="Loading peers" />}
-      {peers.isError && (
-        <Notice role="alert" tone="loss">
-          The peers could not be read: {peers.error.message} <Button onClick={() => peers.refetch()}>Try again</Button>
-        </Notice>
-      )}
-      {peers.data?.length === 0 && <Notice>No peer yet.</Notice>}
-      <ul className="mb-2 grid gap-x-6 text-control medium:grid-cols-2 empty:hidden">
-        {linked.map((peer) => (
-          <li key={peer} className="flex items-center gap-2 border-t border-rule">
-            <span className="min-w-12 font-medium">{peer}</span>
-            <span className="min-w-0 flex-1 text-caption text-secondary">
-              {companies?.find((entry) => entry.ticker === peer)?.name}
-            </span>
-            {loads[peer] !== undefined && <PeerLoad ticker={ticker} jobId={loads[peer]} />}
-            <IconButton
-              icon={X}
-              label={'Remove ' + peer}
-              disabled={removePeer.isPending && removePeer.variables === peer}
-              onClick={() => remove(peer)}
-            />
-          </li>
-        ))}
-      </ul>
-      <div ref={field}>
-        <Field
+      <div className="grid gap-3">
+        {peers.isPending && <Skeleton label="Loading peers" />}
+        {peers.error && (
+          <ReadFailure
+            what="The peers"
+            error={peers.error}
+            onRetry={peers.refetch}
+            retained={peers.data !== undefined}
+          />
+        )}
+        {peers.data?.length === 0 && <Notice>No peer yet.</Notice>}
+        {linked.length > 0 && (
+          <RecordList frame="plain">
+            {linked.map((peer) => (
+              <ListRow
+                key={peer}
+                density="compact"
+                title={peer}
+                detail={companies?.find((entry) => entry.ticker === peer)?.name}
+                note={loads[peer] !== undefined && <PeerLoad ticker={ticker} jobId={loads[peer]} />}
+                trailing={
+                  <IconButton
+                    icon={X}
+                    label={'Remove ' + peer}
+                    disabled={removePeer.isPending && removePeer.variables === peer}
+                    onClick={() => remove(peer)}
+                  />
+                }
+              />
+            ))}
+          </RecordList>
+        )}
+        <CompanySearch
+          input={search}
           label="Find a peer"
-          hideLabel
-          type="search"
           placeholder="Find a peer"
-          className="max-w-md"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
+          addLabel="Add peer"
+          onAdd={(match, clear) => {
+            clear()
+            add(match.ticker)
+          }}
+          results={(matches) =>
+            matches
+              .filter((match) => match.ticker !== ticker && !linked.includes(match.ticker))
+              .map((match) => ({ match }))
+          }
         />
+        <Refusal error={addPeer.error ?? removePeer.error} />
       </div>
-      {search.isLoading && (
-        <Notice>
-          <Skeleton label="Searching" />
-        </Notice>
-      )}
-      {search.isError && (
-        <Notice role="alert" tone="loss">
-          The search failed: {search.error.message}
-        </Notice>
-      )}
-      {search.data?.length === 0 && <Notice role="status">No company at the SEC matches “{query}”.</Notice>}
-      <ul>
-        {offered.map((match) => (
-          <li
-            key={match.ticker}
-            className="flex flex-wrap items-center justify-between gap-3 border-t border-rule py-2"
-          >
-            <span>
-              {match.name} · {match.ticker}
-            </span>
-            <Button onClick={() => add(match.ticker)}>
-              Add peer <VisuallyHidden>{match.name}</VisuallyHidden>
-            </Button>
-          </li>
-        ))}
-      </ul>
-      {failure && (
-        <Notice role="alert" tone="loss">
-          {failure.message}
-        </Notice>
-      )}
     </Panel>
   )
 }

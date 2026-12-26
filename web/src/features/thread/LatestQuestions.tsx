@@ -4,10 +4,11 @@ import { useThread } from '../../api/thread.ts'
 import { ButtonLink } from '../../ui/Button.tsx'
 import { day } from '../../ui/format.ts'
 import { ListRow, RecordList } from '../../ui/ListRow.tsx'
-import { Notice } from '../../ui/Notice.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
 import { Panel } from '../../ui/Panel.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
 import { Status } from '../../ui/Status.tsx'
+import { Text } from '../../ui/Text.tsx'
 import { followUps } from './QuestionGroup.tsx'
 import { useWorkingReply } from './useWorkingReply.ts'
 
@@ -29,7 +30,16 @@ export function LatestQuestions({ ticker }: { ticker: string }) {
         </ButtonLink>
       }
     >
-      {history.isError && <Notice tone="loss">The questions could not be read: {history.error.message}</Notice>}
+      {history.error && (
+        <div className="inset-panel pb-3">
+          <ReadFailure
+            what="The questions"
+            error={history.error}
+            onRetry={history.refetch}
+            retained={history.data !== undefined}
+          />
+        </div>
+      )}
       {history.isPending && <Skeleton label="Loading questions" />}
       {groups?.length === 0 && <State kind="empty">No question yet.</State>}
       {!!groups?.length && (
@@ -41,10 +51,10 @@ export function LatestQuestions({ ticker }: { ticker: string }) {
               to={`${page}#question-${group.question_id}`}
               trailing={<Status status={group.state} />}
               note={
-                <p className="text-caption text-secondary">
+                <Text kind="note" as="p">
                   {day(group.last_activity)}
                   {group.follow_ups > 0 && ` · ${followUps(group.follow_ups)}`}
-                </p>
+                </Text>
               }
             />
           ))}

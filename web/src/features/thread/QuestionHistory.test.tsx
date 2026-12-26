@@ -92,7 +92,7 @@ describe('QuestionHistory', () => {
     const sends = screen.getAllByRole('button', { name: /^Send/ })
     expect(sends.map((each) => each.textContent)).toEqual(['Send', 'Send again', 'Send follow-up'])
     for (const send of sends) {
-      expect(send).toBeDisabled()
+      expect(send).toHaveAttribute('aria-disabled', 'true')
       expect(send).toHaveAccessibleDescription('A reply is in progress. Your draft will stay here.')
     }
     expect(followUp).toHaveValue('a follow-up')

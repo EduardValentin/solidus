@@ -1,8 +1,8 @@
 import { createElement } from 'react'
 
 import type { Level, Panel, PanelData } from '../../api/panels.ts'
-import { Button } from '../../ui/Button.tsx'
 import { PanelSkeleton } from '../../ui/ChartFrame.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
 import { State } from '../../ui/State.tsx'
 import { componentFor, hasPlot, kindOf, type PanelProps } from '../registry.ts'
 import { Glance } from './Glance.tsx'
@@ -26,12 +26,7 @@ export function PanelBody({ panel, level, data, error, onRetry, ...drawing }: Bo
       const { plot, skeleton } = kindOf(panel.type)
       return <PanelSkeleton plot={plot} series={panel.series.length} {...skeleton(panel, level)} />
     }
-    return (
-      <State kind="failure" action={<Button onClick={onRetry}>Try again</Button>}>
-        <p>Failed to load</p>
-        <p>{error.message}</p>
-      </State>
-    )
+    return <ReadFailure what="The panel" error={error} onRetry={onRetry} />
   }
   if (data.unavailable !== null) {
     return (

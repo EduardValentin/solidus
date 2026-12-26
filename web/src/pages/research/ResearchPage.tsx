@@ -12,9 +12,10 @@ import { ResearchControls } from '../../features/research/ResearchControls.tsx'
 import { openSection, readingOrder, sectionKey } from '../../features/research/sections.ts'
 import { SectionView } from '../../features/research/SectionView.tsx'
 import { useTitledResearch } from '../../features/research/useTitledResearch.ts'
-import { Button, ButtonLink } from '../../ui/Button.tsx'
+import { ButtonLink } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Reading } from '../../ui/Page.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
 import { NavTabs } from '../../ui/Tabs.tsx'
 import { useIsWide } from '../../ui/useIsPhone.ts'
@@ -57,9 +58,7 @@ function Research({ ticker }: { ticker: string }) {
           <Notice action={<ButtonLink to="/">Companies</ButtonLink>}>{ticker} is not loaded.</Notice>
         ) : !items || !company ? (
           error ? (
-            <Notice tone="loss" action={<Button onClick={() => refetch()}>Try again</Button>}>
-              The research could not be read: {error.message}
-            </Notice>
+            <ReadFailure what="The research" error={error} onRetry={refetch} />
           ) : (
             !companyError && <Skeleton label="Loading research" lines={6} />
           )

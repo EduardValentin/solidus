@@ -2,8 +2,7 @@ import { useState } from 'react'
 
 import type { Layout } from '../../../api/panels.ts'
 import { useLayoutTemplate, type Template } from '../../../api/templates.ts'
-import { Button } from '../../../ui/Button.tsx'
-import { Notice } from '../../../ui/Notice.tsx'
+import { ReadFailure } from '../../../ui/ReadState.tsx'
 import { Skeleton } from '../../../ui/State.tsx'
 import { Arranging } from '../Arranging.tsx'
 import type { DraftStart } from '../useArrangementDraft.ts'
@@ -35,14 +34,9 @@ export function TemplateArranging({ ticker, templateId, tabs, onUnsaved, actions
   }
   if (read.error) {
     return (
-      <Notice
-        role="alert"
-        tone="loss"
-        className="medium:col-span-7 medium:col-start-1"
-        action={<Button onClick={() => read.refetch()}>Try again</Button>}
-      >
-        The template could not be read: {read.error.message}
-      </Notice>
+      <div className="medium:col-span-7 medium:col-start-1">
+        <ReadFailure what="The template" error={read.error} onRetry={read.refetch} />
+      </div>
     )
   }
   return (

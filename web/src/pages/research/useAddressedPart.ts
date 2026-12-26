@@ -1,20 +1,26 @@
 import { useEffect, useRef } from 'react'
-import { useLocation } from 'react-router'
+import { useLocation, useNavigationType } from 'react-router'
 
 import { keepInView } from '../company/keepInView.ts'
 
 /** Opens the page at the section or judgment the address names, once what the page holds has arrived. */
 export function useAddressedPart(ready: boolean) {
   const { hash, search, key } = useLocation()
+  const how = useNavigationType()
   const seenSearch = useRef(search)
+  const seenHash = useRef(hash)
 
   useEffect(() => {
     // A change of the query alone, such as the run now shown, leaves the reader where they are.
     const onlyQuery = seenSearch.current !== search
     seenSearch.current = search
-    if (!ready || !hash || onlyQuery) return
-    return keepInView(() => document.getElementById(hash.slice(1)), show)
-  }, [ready, hash, search, key])
+    const left = seenHash.current
+    seenHash.current = hash
+    if (!ready || onlyQuery) return
+    if (hash) return keepInView(() => document.getElementById(hash.slice(1)), show)
+    // Back to an address that names no part takes away the report that held the focus.
+    if (how === 'POP' && left) document.querySelector<HTMLElement>('[data-report]')?.focus()
+  }, [ready, hash, search, key, how])
 }
 
 function show(part: HTMLElement) {

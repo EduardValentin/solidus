@@ -12,6 +12,7 @@ import { JudgeAction } from './JudgeAction.tsx'
 import { LEVEL_WORDS } from './levels.ts'
 import { RenewalMark } from './RenewalMark.tsx'
 import { sourceName } from './sourceName.ts'
+import { Text } from '../../ui/Text.tsx'
 
 const SOURCE_KINDS = { figure: 'Figure', document: 'Document', table: 'Table' }
 
@@ -56,7 +57,11 @@ export function JudgmentDetail({ ticker, judgment, onStarted }: Props) {
         {needs_renewal ? (
           <RenewalMark restsOn={rests_on} />
         ) : (
-          rests_on && <p className="text-caption text-quiet">Rests on {rests_on}</p>
+          rests_on && (
+            <Text kind="quiet" as="p">
+              Rests on {rests_on}
+            </Text>
+          )
         )}
       </div>
       <div className="flex flex-wrap items-start gap-2">

@@ -6,6 +6,7 @@ import { Dialog } from '../../ui/Dialog.tsx'
 import { Field } from '../../ui/Field.tsx'
 import { formatFigure, storedUnitWords } from '../../ui/format.ts'
 import { useIsPhone } from '../../ui/useIsPhone.ts'
+import { Text } from '../../ui/Text.tsx'
 
 type Props = {
   ticker: string
@@ -130,10 +131,10 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
           onKeyDown={cancel}
         />
       </form>
-      <span role="status" className="text-caption text-secondary">
-        {save.isPending ? 'saving' : ''}
+      <span role="status">
+        <Text kind="note">{save.isPending ? 'saving' : ''}</Text>
       </span>
-      {save.error && <span className="text-caption text-secondary">Stored: {value}</span>}
+      {save.error && <Text kind="note">Stored: {value}</Text>}
     </div>
   )
   if (!phone) return editor
@@ -149,7 +150,7 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
         finalFocus={trigger}
         footer={
           <>
-            <Button variant="plain" onClick={close} disabled={save.isPending}>
+            <Button variant="plain" onClick={close} unavailable={save.isPending}>
               Cancel
             </Button>
             <Button type="submit" form={form} variant="primary" pending={save.isPending}>

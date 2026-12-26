@@ -85,7 +85,7 @@ describe('PanelFrame', () => {
   it('shows a failure with a retry button', async () => {
     const { props } = draw({ data: undefined, error: new Error('the service answered 500; try again') })
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Failed to load')
+    expect(screen.getByRole('alert')).toHaveTextContent('The panel could not be read')
     expect(screen.getByRole('alert')).toHaveTextContent('the service answered 500; try again')
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(props.onRetry).toHaveBeenCalledOnce()

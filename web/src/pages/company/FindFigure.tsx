@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { usePanelLines, type PanelLine } from '../../api/panels.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
-import { Notice } from '../../ui/Notice.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
 import { ListRow, RecordList } from '../../ui/ListRow.tsx'
 import { Field } from '../../ui/Field.tsx'
@@ -83,10 +83,7 @@ function Search({ ticker, tabs, onChoose, input }: Props & { input: React.RefObj
         onKeyDown={onKeyDown}
       />
       {error && !data ? (
-        <Notice role="alert" tone="loss">
-          <p className="mb-2">The figures could not be listed: {error.message}</p>
-          <Button onClick={() => refetch()}>Try again</Button>
-        </Notice>
+        <ReadFailure what="The figures" error={error} onRetry={refetch} />
       ) : !data ? (
         <Skeleton label="Loading figures" />
       ) : (
