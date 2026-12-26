@@ -273,3 +273,11 @@ def test_closing_gaps_passes_over_a_peer_that_is_not_loaded():
 
     assert [step.key for step in plan.steps({"company": "ACME"}, {})] == [
         "collect.ACME", "collect.BETA", "summary"]
+
+
+def test_a_verdict_is_refused_with_every_reason_for_a_company_with_nothing():
+    judging = run_plans(InMemoryStorage())["verdict"]
+
+    assert judging.default_budget_usd == 5.0
+    assert judging.refusals("NONE", {}) == [
+        "NONE is not researched; run research first", "NONE has no projection; propose and settle one first"]

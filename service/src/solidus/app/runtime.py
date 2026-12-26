@@ -82,6 +82,7 @@ from solidus.research_items.usecases.facade import (
     SavedDocumentService,
     reported_quarters,
     target_refusals,
+    VERDICT_KEY,
     withhold_sections,
 )
 from solidus.run_plans.engine.facade import EnginePorts, RunEngine
@@ -93,6 +94,7 @@ from solidus.run_plans.plans.facade import (
     ResearchPlan,
     ResearchWork,
     SingleAgentPlan,
+    VerdictPlan,
     WaitingKpi,
 )
 from solidus.run_plans.ports.facade import RunPlan
@@ -297,6 +299,8 @@ def build_run_plans(
         JudgmentPlan(partial(judgment_target_refusals, research)),
         ProposeProjectionPlan(partial(proposal_problems, projections), partial(is_researched, companies),
                               partial(has_projection, projections)),
+        VerdictPlan(partial(is_researched, companies), research.verdict_inputs.inputs,
+                    partial(has_verdict, research)),
     )
     return {plan.kind: plan for plan in plans}
 
@@ -307,6 +311,10 @@ def is_researched(companies: CompanyPorts, company: str) -> bool:
 
 def has_projection(projections: ProjectionStore, company: str) -> bool:
     return projections.stored(company) is not None
+
+
+def has_verdict(research: ResearchPorts, company: str) -> bool:
+    return any(section.key == VERDICT_KEY for section in research.research.sections(company))
 
 
 def research_work(research: ResearchPorts, companies: CompanyPorts, panels: PanelOperations) -> ResearchWork:
