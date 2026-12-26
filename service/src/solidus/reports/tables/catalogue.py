@@ -7,9 +7,7 @@ from solidus.reports.tables.model import BuiltTable
 from solidus.reports.tables.peers import peer_growth, peer_margins, peer_returns
 from solidus.reports.tables.people import insider_transactions
 from solidus.reports.tables.presented import statement_as_presented
-from solidus.reports.tables.projections import CASE_USAGE, projection_assumptions, projection_case, projection_summary
 from solidus.kernel.facade import (
-    PROJECTION_CASE_TABLE,
     QUARTER_TABLE,
     ReportData,
     TABLE_NAMES,
@@ -49,8 +47,6 @@ _BUILDERS: dict[str, Callable[[ReportData], BuiltTable]] = {
     "peer_growth": lambda data: peer_growth(data.company, data.peers),
     "peer_margins": lambda data: peer_margins(data.company, data.peers),
     "peer_returns": lambda data: peer_returns(data.company, data.peers),
-    "projection_assumptions": lambda data: projection_assumptions(data.projections, data.company.ticker),
-    "projection_summary": lambda data: projection_summary(data.projections, data.company.ticker),
 }
 
 
@@ -67,8 +63,6 @@ _ARGUMENT_BUILDERS: dict[str, ArgumentTable] = {
         f"{QUARTER_TABLE} needs a quarter, such as {QUARTER_TABLE} FY2026Q2",
         f"{QUARTER_TABLE} takes one argument, a quarter such as FY2026Q2",
     ),
-    PROJECTION_CASE_TABLE: ArgumentTable(
-        lambda data, case: projection_case(data.projections, case, data.company.ticker), CASE_USAGE, CASE_USAGE),
 }
 
 

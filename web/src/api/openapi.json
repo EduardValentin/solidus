@@ -451,10 +451,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The table to read; one of companies: every company the service knows, with its SIC code, whether it is a favourite, and when it was collected, first loaded and last refreshed; peer_links: which companies are linked as peers of which; income_statement, balance_sheet, cash_flow: annual line items of that statement; quarters: quarterly and trailing-twelve-month line items; metrics: ratios and growth figures computed from the line items; inputs_not_reported names the inputs counted as zero because the company does not report that line (only long_term_debt, current_debt and short_term_investments ever are); segments: revenue and other figures broken down by segment, geography or product; filed_statement: statements as the company presented them; mappings: saved sources for line items; declarations: line items declared not reported with declare_not_reported, with the fiscal years each covers; no_breakdown_declarations: breakdown names declared with declare_no_breakdown as not reported; breakdowns: saved breakdowns of revenue by segment, region, product or channel, with their members and the fiscal years each covers; breakdown_figures: each breakdown member's amount, share of the total and growth against the prior year, by fiscal year; checks: results of the checks against the filed statements; insider_transactions: insider buys and sells; documents: the documents saved (annual report sections and notes to the financial statements, press releases, executive-change filings, proxy statement), with the address and the time saved for a web page; text_figures: figures recorded from documents, each with a fingerprint of its passage; a figure from a web document has no passage, only the page's address and the time it was saved; price: the latest closing price; filings: the filings collected; facts: the raw tagged figures with the filing each came from; splits: share splits; projections: one row per stored projection case (the case is in the column scenario) with its stage, the ten assumptions, the base fiscal year, the closing price and its date, the year-five share price and the yearly return; projection_years: each stored case (the case is in the column scenario) with its base year (year_offset 0) and its five projected years, with revenue, net income, free cash flow, share count, earnings per share and dividend per share.",
+              "description": "The table to read; one of companies: every company the service knows, with its SIC code, whether it is a favourite, and when it was collected, first loaded and last refreshed; peer_links: which companies are linked as peers of which; income_statement, balance_sheet, cash_flow: annual line items of that statement; quarters: quarterly and trailing-twelve-month line items; metrics: ratios and growth figures computed from the line items; inputs_not_reported names the inputs counted as zero because the company does not report that line (only long_term_debt, current_debt and short_term_investments ever are); segments: revenue and other figures broken down by segment, geography or product; filed_statement: statements as the company presented them; mappings: saved sources for line items; declarations: line items declared not reported with declare_not_reported, with the fiscal years each covers; no_breakdown_declarations: breakdown names declared with declare_no_breakdown as not reported; breakdowns: saved breakdowns of revenue by segment, region, product or channel, with their members and the fiscal years each covers; breakdown_figures: each breakdown member's amount, share of the total and growth against the prior year, by fiscal year; checks: results of the checks against the filed statements; insider_transactions: insider buys and sells; documents: the documents saved (annual report sections and notes to the financial statements, press releases, executive-change filings, proxy statement), with the address and the time saved for a web page; text_figures: figures recorded from documents, each with a fingerprint of its passage; a figure from a web document has no passage, only the page's address and the time it was saved; price: the latest closing price; filings: the filings collected; facts: the raw tagged figures with the filing each came from; splits: share splits.",
               "title": "Table"
             },
-            "description": "The table to read; one of companies: every company the service knows, with its SIC code, whether it is a favourite, and when it was collected, first loaded and last refreshed; peer_links: which companies are linked as peers of which; income_statement, balance_sheet, cash_flow: annual line items of that statement; quarters: quarterly and trailing-twelve-month line items; metrics: ratios and growth figures computed from the line items; inputs_not_reported names the inputs counted as zero because the company does not report that line (only long_term_debt, current_debt and short_term_investments ever are); segments: revenue and other figures broken down by segment, geography or product; filed_statement: statements as the company presented them; mappings: saved sources for line items; declarations: line items declared not reported with declare_not_reported, with the fiscal years each covers; no_breakdown_declarations: breakdown names declared with declare_no_breakdown as not reported; breakdowns: saved breakdowns of revenue by segment, region, product or channel, with their members and the fiscal years each covers; breakdown_figures: each breakdown member's amount, share of the total and growth against the prior year, by fiscal year; checks: results of the checks against the filed statements; insider_transactions: insider buys and sells; documents: the documents saved (annual report sections and notes to the financial statements, press releases, executive-change filings, proxy statement), with the address and the time saved for a web page; text_figures: figures recorded from documents, each with a fingerprint of its passage; a figure from a web document has no passage, only the page's address and the time it was saved; price: the latest closing price; filings: the filings collected; facts: the raw tagged figures with the filing each came from; splits: share splits; projections: one row per stored projection case (the case is in the column scenario) with its stage, the ten assumptions, the base fiscal year, the closing price and its date, the year-five share price and the yearly return; projection_years: each stored case (the case is in the column scenario) with its base year (year_offset 0) and its five projected years, with revenue, net income, free cash flow, share count, earnings per share and dividend per share."
+            "description": "The table to read; one of companies: every company the service knows, with its SIC code, whether it is a favourite, and when it was collected, first loaded and last refreshed; peer_links: which companies are linked as peers of which; income_statement, balance_sheet, cash_flow: annual line items of that statement; quarters: quarterly and trailing-twelve-month line items; metrics: ratios and growth figures computed from the line items; inputs_not_reported names the inputs counted as zero because the company does not report that line (only long_term_debt, current_debt and short_term_investments ever are); segments: revenue and other figures broken down by segment, geography or product; filed_statement: statements as the company presented them; mappings: saved sources for line items; declarations: line items declared not reported with declare_not_reported, with the fiscal years each covers; no_breakdown_declarations: breakdown names declared with declare_no_breakdown as not reported; breakdowns: saved breakdowns of revenue by segment, region, product or channel, with their members and the fiscal years each covers; breakdown_figures: each breakdown member's amount, share of the total and growth against the prior year, by fiscal year; checks: results of the checks against the filed statements; insider_transactions: insider buys and sells; documents: the documents saved (annual report sections and notes to the financial statements, press releases, executive-change filings, proxy statement), with the address and the time saved for a web page; text_figures: figures recorded from documents, each with a fingerprint of its passage; a figure from a web document has no passage, only the page's address and the time it was saved; price: the latest closing price; filings: the filings collected; facts: the raw tagged figures with the filing each came from; splits: share splits."
           },
           {
             "name": "ticker",
@@ -579,71 +579,6 @@
         }
       }
     },
-    "/api/companies/{ticker}/projections/{case}": {
-      "put": {
-        "summary": "Projects a company's next five fiscal years from the assumptions you choose and stores the result as one case, bull, base or bear.",
-        "description": "Projects a company's next five fiscal years from the assumptions you choose and stores the result as one case, bull, base or bear.\nRevenue compounds at a yearly growth that moves in equal steps from the year-one to the year-five assumption. Net income and free cash flow are revenue times a margin that moves the same way. The diluted share count compounds at its yearly change, and earnings per share is net income over the share count. The dividend per share starts at the year-one amount and grows at its yearly rate. The year-five share price is year-five earnings per share times the price-to-earnings multiple, and is empty when those earnings are zero or negative. The yearly return is the year-five share price plus the five years' dividends per share, over the stored closing price, to the power of one fifth, less one.\nYou choose the assumptions and never a result: every figure that follows is computed from them. The base is the company's latest fiscal year in the database, and the price is its stored closing price, so the company must have been collected with collect_company and collect_price first. Computing a case again replaces the stored one.\nReturns whether it was accepted, the reasons, the case and stage, the base fiscal year, the price and its date, and the year-five revenue in US dollars, not millions, earnings per share, share price and yearly return. The stored years are read with read_data from projection_years, and read_table builds the three projection tables from them.\nA refused call stores nothing and names every problem, such as an assumption that is missing, not a number or out of range, assumptions that give figures of 1e15 or more, a case or stage that does not exist, a company that has not been collected, or a closing price, revenue or diluted share count that is missing.",
-        "operationId": "compute_projections_api_companies__ticker__projections__case__put",
-        "parameters": [
-          {
-            "name": "ticker",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The company's ticker, such as NKE.",
-              "title": "Ticker"
-            },
-            "description": "The company's ticker, such as NKE."
-          },
-          {
-            "name": "case",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The case to store: one of bull, base, bear.",
-              "title": "Case"
-            },
-            "description": "The case to store: one of bull, base, bear."
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProjectionProposal"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Compute Projections Api Companies  Ticker  Projections  Case  Put"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/companies/{ticker}/report-tables/{table}": {
       "get": {
         "summary": "Builds one table of figures for a company and returns it as Markdown. It changes nothing.",
@@ -667,10 +602,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The table to build: one of income_statement, balance_sheet, cash_flow, returns, growth, compound_growth, income_statement_as_presented, balance_sheet_as_presented, cash_flow_as_presented, unresolved_line_items, revenue_by_segment, revenue_by_region, revenue_by_product, revenue_by_channel, cash_spent, insider_transactions, quarterly_results, quarter_results, peer_growth, peer_margins, peer_returns, projection_assumptions, projection_case, projection_summary. quarterly_results shows the latest eight quarters side by side, and quarter_results one quarter beside the same quarter a year earlier. The revenue_by_ tables need a breakdown saved with propose_breakdown, and the peer_ tables set the company beside the companies linked to it as peers. The three projection tables need the cases stored with compute_projections; projection_case shows one case.",
+              "description": "The table to build: one of income_statement, balance_sheet, cash_flow, returns, growth, compound_growth, income_statement_as_presented, balance_sheet_as_presented, cash_flow_as_presented, unresolved_line_items, revenue_by_segment, revenue_by_region, revenue_by_product, revenue_by_channel, cash_spent, insider_transactions, quarterly_results, quarter_results, peer_growth, peer_margins, peer_returns. quarterly_results shows the latest eight quarters side by side, and quarter_results one quarter beside the same quarter a year earlier. The revenue_by_ tables need a breakdown saved with propose_breakdown, and the peer_ tables set the company beside the companies linked to it as peers.",
               "title": "Table"
             },
-            "description": "The table to build: one of income_statement, balance_sheet, cash_flow, returns, growth, compound_growth, income_statement_as_presented, balance_sheet_as_presented, cash_flow_as_presented, unresolved_line_items, revenue_by_segment, revenue_by_region, revenue_by_product, revenue_by_channel, cash_spent, insider_transactions, quarterly_results, quarter_results, peer_growth, peer_margins, peer_returns, projection_assumptions, projection_case, projection_summary. quarterly_results shows the latest eight quarters side by side, and quarter_results one quarter beside the same quarter a year earlier. The revenue_by_ tables need a breakdown saved with propose_breakdown, and the peer_ tables set the company beside the companies linked to it as peers. The three projection tables need the cases stored with compute_projections; projection_case shows one case."
+            "description": "The table to build: one of income_statement, balance_sheet, cash_flow, returns, growth, compound_growth, income_statement_as_presented, balance_sheet_as_presented, cash_flow_as_presented, unresolved_line_items, revenue_by_segment, revenue_by_region, revenue_by_product, revenue_by_channel, cash_spent, insider_transactions, quarterly_results, quarter_results, peer_growth, peer_margins, peer_returns. quarterly_results shows the latest eight quarters side by side, and quarter_results one quarter beside the same quarter a year earlier. The revenue_by_ tables need a breakdown saved with propose_breakdown, and the peer_ tables set the company beside the companies linked to it as peers."
           },
           {
             "name": "argument",
@@ -685,10 +620,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The quarter for quarter_results, such as FY2026Q2, where the fiscal year is the company's own name for the year, or the case for projection_case, one of bull, base, bear. No other table takes one.",
+              "description": "The quarter for quarter_results, such as FY2026Q2, where the fiscal year is the company's own name for the year. No other table takes one.",
               "title": "Argument"
             },
-            "description": "The quarter for quarter_results, such as FY2026Q2, where the fiscal year is the company's own name for the year, or the case for projection_case, one of bull, base, bear. No other table takes one."
+            "description": "The quarter for quarter_results, such as FY2026Q2, where the fiscal year is the company's own name for the year. No other table takes one."
           }
         ],
         "responses": {
@@ -7807,81 +7742,6 @@
           "more"
         ],
         "title": "ProjectionListAnswer"
-      },
-      "ProjectionProposal": {
-        "properties": {
-          "stage": {
-            "type": "string",
-            "title": "Stage",
-            "description": "The stage of the case: one of proposed, settled. Use proposed for assumptions you propose or the owner is still discussing. Use settled only after the owner has agreed to this case's assumptions; the assumptions table then states that the owner settled them."
-          },
-          "assumptions": {
-            "properties": {
-              "revenue_growth_pct_year1": {
-                "type": "number",
-                "description": "Growth of revenue against the prior year in the first projected year, as a percent: 8.5 means 8.5%. Accepted: above -100 and at most 1000."
-              },
-              "revenue_growth_pct_year5": {
-                "type": "number",
-                "description": "Growth of revenue against the prior year in the fifth projected year, as a percent: 5 means 5%. The years between move in equal steps. Accepted: above -100 and at most 1000."
-              },
-              "net_margin_pct_year1": {
-                "type": "number",
-                "description": "Net income as a percent of revenue in the first projected year: 12 means 12%. Accepted: -100 to 100."
-              },
-              "net_margin_pct_year5": {
-                "type": "number",
-                "description": "Net income as a percent of revenue in the fifth projected year: 14 means 14%. The years between move in equal steps. Accepted: -100 to 100."
-              },
-              "fcf_margin_pct_year1": {
-                "type": "number",
-                "description": "Free cash flow as a percent of revenue in the first projected year: 10 means 10%. Accepted: -100 to 100."
-              },
-              "fcf_margin_pct_year5": {
-                "type": "number",
-                "description": "Free cash flow as a percent of revenue in the fifth projected year: 12 means 12%. The years between move in equal steps. Accepted: -100 to 100."
-              },
-              "share_count_change_pct": {
-                "type": "number",
-                "description": "Yearly percent change of the diluted share count, negative when buybacks shrink it: -1.5 means 1.5% fewer shares each year. Accepted: above -100 and at most 1000."
-              },
-              "dividend_per_share_year1": {
-                "type": "number",
-                "description": "The dividend per share of the first projected year in US dollars, such as 1.20; 0 for a company that pays none. Accepted: 0 to 1000000."
-              },
-              "dividend_growth_pct": {
-                "type": "number",
-                "description": "Yearly percent growth of the dividend per share: 6 means 6%. Accepted: above -100 and at most 1000."
-              },
-              "pe_year5": {
-                "type": "number",
-                "description": "The price-to-earnings multiple applied to year-five earnings per share, such as 22. Accepted: above 0 and at most 1000."
-              }
-            },
-            "additionalProperties": false,
-            "type": "object",
-            "required": [
-              "revenue_growth_pct_year1",
-              "revenue_growth_pct_year5",
-              "net_margin_pct_year1",
-              "net_margin_pct_year5",
-              "fcf_margin_pct_year1",
-              "fcf_margin_pct_year5",
-              "share_count_change_pct",
-              "dividend_per_share_year1",
-              "dividend_growth_pct",
-              "pe_year5"
-            ],
-            "title": "Assumptions",
-            "description": "The ten assumptions, each a number: revenue_growth_pct_year1, revenue_growth_pct_year5, net_margin_pct_year1, net_margin_pct_year5, fcf_margin_pct_year1, fcf_margin_pct_year5, share_count_change_pct, dividend_per_share_year1, dividend_growth_pct, pe_year5. A percent is written as a number, so 8.5 means 8.5%."
-          }
-        },
-        "type": "object",
-        "required": [
-          "stage",
-          "assumptions"
-        ],
-        "title": "ProjectionProposal"
       },
       "ProjectionTrackingAnswer": {
         "properties": {

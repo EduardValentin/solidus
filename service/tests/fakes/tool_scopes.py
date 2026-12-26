@@ -7,7 +7,7 @@ WRITES = {
         "request_refresh", "set_favourite", "add_peer", "remove_peer", "save_panel", "replace_panel", "remove_panel",
     ), "ticker"),
     **dict.fromkeys((
-        "compute_projections", "save_section", "save_judgment", "confirm_judgment", "save_verdict", "save_projection_tree",
+        "save_section", "save_judgment", "confirm_judgment", "save_verdict", "save_projection_tree",
         "set_projection_values", "set_projection_reasoning", "settle_projection", "start_run", "define_kpi", "record_kpi_value",
         "read_kpis_by_rule",
     ), "company"),

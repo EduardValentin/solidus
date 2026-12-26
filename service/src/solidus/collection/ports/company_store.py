@@ -21,7 +21,6 @@ from solidus.kernel.facade import (
     MetricValue,
     NotReportedDeclaration,
     PriceQuote,
-    ProjectionCase,
     SavedDocument,
     SegmentFigure,
     Split,
@@ -95,16 +94,6 @@ READABLE_TABLES: Mapping[str, ReadableTable] = MappingProxyType({
         ("ticker", "concept", "unit", "period_start", "period_end", "value", "accession", "form", "filed"),
         ("ticker", "concept", "period_end", "filed", "period_start", "unit", "accession", "value")),
     "splits": ReadableTable(("ticker", "date", "ratio"), ("ticker", "date")),
-    "projections": ReadableTable(
-        ("ticker", "scenario", "stage", "revenue_growth_pct_year1", "revenue_growth_pct_year5", "net_margin_pct_year1",
-         "net_margin_pct_year5", "fcf_margin_pct_year1", "fcf_margin_pct_year5", "share_count_change_pct",
-         "dividend_per_share_year1", "dividend_growth_pct", "pe_year5", "base_fiscal_year", "price", "price_as_of",
-         "dividends_per_share_total", "share_price_year5", "yearly_return_pct", "computed_at"),
-        ("ticker", "scenario")),
-    "projection_years": ReadableTable(
-        ("ticker", "scenario", "year_offset", "fiscal_year", "revenue", "diluted_shares", "revenue_growth_pct",
-         "net_margin_pct", "net_income", "fcf_margin_pct", "fcf", "eps", "dividend_per_share"),
-        ("ticker", "scenario", "year_offset")),
 })
 
 
@@ -166,8 +155,6 @@ class StoreReader(Protocol):
     def documents_at(self, path: str) -> list[SavedDocument]: ...
 
     def documents(self, ticker: str) -> list[StoredDocument]: ...
-
-    def projection_cases(self, ticker: str) -> list[ProjectionCase]: ...
 
     def price(self, ticker: str) -> PriceQuote | None: ...
 
@@ -231,7 +218,6 @@ class Store(StoreReader, Protocol):
 
     def replace_splits(self, ticker: str, splits: Sequence[Split]) -> None: ...
 
-    def replace_projection_case(self, ticker: str, case: ProjectionCase) -> None: ...
 
 
 class Storage(Protocol):

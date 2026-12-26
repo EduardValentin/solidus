@@ -51,12 +51,6 @@ class BreakdownProposal(BaseModel):
     fiscal_year_to: int | None = Field(default=None, description=descriptions.BREAKDOWN_YEAR_TO)
 
 
-class ProjectionProposal(BaseModel):
-    stage: str = Field(description=descriptions.PROJECTION_STAGE)
-    assumptions: Annotated[Any, WithJsonSchema(descriptions.PROJECTION_ASSUMPTIONS_SCHEMA)] = Field(
-        description=descriptions.PROJECTION_ASSUMPTIONS)
-
-
 class WebDocument(BaseModel):
     url: str = Field(description=descriptions.WEB_ADDRESS)
     name: str = Field(description=descriptions.WEB_DOCUMENT_NAME)
@@ -128,15 +122,6 @@ def build_router(operations: CollectionOperations) -> APIRouter:
     def propose_breakdown(ticker: Company, proposal: BreakdownProposal) -> Result:
         return answer("propose_breakdown", lambda: operations.propose_breakdown(
             ticker=ticker, **proposal.model_dump()))
-
-    @router.put(f"{COMPANY_PATH}/projections/{{case}}", **described(descriptions.COMPUTE_PROJECTIONS))
-    def compute_projections(
-        ticker: Company,
-        case: Annotated[str, Path(description=descriptions.PROJECTION_CASE)],
-        proposal: ProjectionProposal,
-    ) -> Result:
-        return answer("compute_projections", lambda: operations.compute_projections(
-            company=ticker, case=case, **proposal.model_dump()))
 
     @router.get(f"{COMPANY_PATH}/report-tables/{{table}}", **described(descriptions.READ_TABLE))
     def read_table(
