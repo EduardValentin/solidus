@@ -40,6 +40,7 @@ from solidus.collection.ports.facade import CollectionOperations, Storage, Store
 from solidus.companies.ports.facade import CompanyOperations, NotFound
 from solidus.companies.usecases.facade import (
     await_peer_loads,
+    company_depth,
     company_gaps,
     CompanyPorts,
     CompanyService,
@@ -64,12 +65,19 @@ from solidus.kpis.usecases.facade import (
 from solidus.panels.ports.facade import PanelOperations
 from solidus.panels.usecases.facade import PanelService, seed_standard_panels
 from solidus.projections.ports.facade import ProjectionOperations, ProjectionStore
-from solidus.projections.usecases.facade import ProjectionFigureSource, ProjectionService, ProjectionSigns
+from solidus.projections.usecases.facade import (
+    proposal_problems,
+    ProjectionFigureSource,
+    ProjectionService,
+    ProjectionSigns,
+)
 from solidus.research_items.ports.facade import DocumentOperations, ResearchOperations
 from solidus.research_items.usecases.facade import (
+    findings_of,
     ResearchPorts,
     ResearchService,
     ResearchSignSource,
+    supporting_figures,
     SavedDocumentService,
     reported_quarters,
     target_refusals,
@@ -79,6 +87,7 @@ from solidus.run_plans.engine.facade import EnginePorts, RunEngine
 from solidus.run_plans.plans.facade import (
     CloseGapsPlan,
     JudgmentPlan,
+    ProposeProjectionPlan,
     ReadKpisPlan,
     ResearchPlan,
     ResearchWork,
@@ -133,6 +142,16 @@ class ServiceOperations:
     threads: ThreadOperations
 
 
+class ResearchProseCheck:
+    def __init__(self, research: ResearchPorts) -> None:
+        self._research = research
+
+    def findings(self, company: str, texts: Sequence[str]) -> list[list[str]]:
+        supporting = supporting_figures(self._research, company)
+        # The text's own length as the word limit: the projection counts its words itself.
+        return [[finding.text for finding in findings_of(text, len(text), supporting, company)] for text in texts]
+
+
 @dataclass(frozen=True)
 class DomainPorts:
     """What the operations of the API and the plans of the worker's runs are both built on."""
@@ -177,7 +196,7 @@ def build_operations() -> ServiceOperations:
         ExplanationService(context.storage, ports.sources_of, (KpiMeanings(ports.kpis.store.definition),)),
         ports.panels,
         research,
-        build_projection_service(ports.projections, ports.reported_sources_of, context.now),
+        build_projection_service(ports.projections, ports.reported_sources_of, context.now, ports.research),
         SavedDocumentService(context.storage, context.files),
         runs,
         KpiService(ports.kpis),
@@ -257,14 +276,14 @@ def shown_panels(panels: PanelOperations, company: str) -> list[tuple[int, str]]
 
 def build_run_service(ports: DomainPorts, store: RunStore) -> RunService:
     plans = build_run_plans(build_definitions(), ports.kpis.storage, ports.kpis, ports.research, ports.companies,
-                            ports.panels)
+                            ports.panels, ports.projections)
     return RunService(RunPorts(store, ports.kpis.storage, build_job_queue(), tuple(plans.values()),
                                config.run_budget_usd(), config.agent_auth()))
 
 
 def build_run_plans(
     definitions: DefinitionFiles, storage: Storage, kpis: KpiPorts, research: ResearchPorts, companies: CompanyPorts,
-    panels: PanelOperations,
+    panels: PanelOperations, projections: ProjectionStore,
 ) -> dict[str, RunPlan]:
     """Every kind of run by its name. The service starts these kinds and the worker's engine works them."""
     close_gaps = CloseGapsPlan(partial(gaps_of, storage), partial(loaded_peers_of, storage))
@@ -274,8 +293,18 @@ def build_run_plans(
         ReadKpisPlan(partial(read_kpis_text, kpis), partial(waiting_kpis, kpis)),
         ResearchPlan(research_work(research, companies, panels), close_gaps),
         JudgmentPlan(partial(judgment_target_refusals, research)),
+        ProposeProjectionPlan(partial(proposal_problems, projections), partial(is_researched, companies),
+                              partial(has_projection, projections)),
     )
     return {plan.kind: plan for plan in plans}
+
+
+def is_researched(companies: CompanyPorts, company: str) -> bool:
+    return company_depth(companies, company) in ("researched", "projected")
+
+
+def has_projection(projections: ProjectionStore, company: str) -> bool:
+    return projections.stored(company) is not None
 
 
 def research_work(research: ResearchPorts, companies: CompanyPorts, panels: PanelOperations) -> ResearchWork:
@@ -358,7 +387,7 @@ def build_run_engine(context: ServiceContext) -> RunEngine:
     definitions = build_definitions()
     domain = build_domain_ports(context)
     plans = build_run_plans(definitions, context.storage, domain.kpis, domain.research, domain.companies,
-                            domain.panels)
+                            domain.panels, domain.projections)
     ports = EnginePorts(build_run_store(), runner, definitions, config.parallel_steps())
     return RunEngine(ports, plans)
 
@@ -387,10 +416,11 @@ def build_panel_service(
 
 def build_projection_service(
     store: ProjectionStore, sources_of: Callable[[StoreReader], Sequence[FigureSource]], now: Callable[[], datetime],
+    research: ResearchPorts,
 ) -> ProjectionService:
     # Its own pool: a writer holds the lock's connection while it reads figures, so sharing one could run dry.
     storage = PostgresStorage(PooledConnections(config.database_url()))
-    return ProjectionService(store, storage, FigureService(storage, sources_of), now)
+    return ProjectionService(store, storage, FigureService(storage, sources_of), now, ResearchProseCheck(research))
 
 
 def build_run_scope() -> RunScopeOperations:

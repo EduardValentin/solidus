@@ -3,39 +3,17 @@
 import json
 from contextlib import closing
 from datetime import UTC, date, datetime
-from pathlib import Path
 
 import pytest
-from starlette.testclient import TestClient
 
-from fakes import (
-    Call,
-    FakeAgentRunner,
-    InMemoryJobQueue,
-    InMemoryKpiStore,
-    InMemoryPanelStore,
-    InMemoryRunStore,
-    InMemoryStorage,
-    InMemoryThreadStore,
-    operations_with,
-    tool_endpoint,
-)
-from fakes.tool_server import RUN_HEADER
-from solidus.agent_runtimes.definition_files.facade import DefinitionFiles
+from fakes import Call, InMemoryKpiStore, InMemoryPanelStore, InMemoryStorage, operations_with
+from fakes.scripted_assistant import ScriptedAssistant, tool
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
-from solidus.interfaces.http.facade import build_app, TOOL_PATH
-from solidus.interfaces.wire.facade import tool_names
-from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import Company, CompanyDocument, LineItemValue
 from solidus.kpis.usecases.facade import KpiFigureSource, KpiPorts, KpiService
 from solidus.panels.ports.facade import PanelRefused
 from solidus.panels.usecases.facade import PanelService, seed_standard_panels
-from solidus.run_plans.engine.facade import EnginePorts, RunEngine
-from solidus.run_plans.plans.facade import SingleAgentPlan
-from solidus.runs.usecases.facade import RunPorts, RunScope, RunService
-from solidus.threads.usecases.facade import ThreadPorts, ThreadService
 
-AGENTS = Path(__file__).parents[4] / "agents"
 STORES_DOCUMENT = "NKE/release.txt"
 STORES_PASSAGE = "NIKE Direct stores | 1,045"
 
@@ -48,10 +26,6 @@ STORES_KPI = {"company": "NKE", "name": "direct_stores", "label": "Direct stores
               "where_reported": "press_release"}
 STORES_VALUE = {"company": "NKE", "name": "direct_stores", "period": "FY2026", "number_as_written": "1,045",
                 "scale": "units", "document": STORES_DOCUMENT, "passage": STORES_PASSAGE}
-
-
-def tool(called: str, /, **arguments) -> Call:
-    return Call(called, json.dumps(arguments))
 
 
 class World:
@@ -67,52 +41,22 @@ class World:
                     "revenue", "FY", 2026, None, date(2026, 5, 31), 46e9, "resolved", None, "")])
         self.panel_store, self.kpi_store = InMemoryPanelStore(), InMemoryKpiStore()
         seed_standard_panels(self.panel_store)
-        self.runs, self.jobs = InMemoryRunStore(), InMemoryJobQueue()
-        self.definitions = DefinitionFiles(AGENTS, tool_names())
         kpis = KpiPorts(self.kpi_store, self.storage, lambda ticker, path: CompanyDocument(
             path, f"Fiscal 2026\n\n{STORES_PASSAGE}\n", "press_release"))
         self.panels = PanelService(self.panel_store, self.storage, self._figure_sources,
                                    lambda company, spec: {"name": spec},
                                    lambda company, specs: {}, lambda reader, company: [])
-        self.run_service = RunService(RunPorts(
-            self.runs, self.storage, self.jobs, (SingleAgentPlan(self.definitions),), 50, "subscription"))
-        self.threads = ThreadService(ThreadPorts(
-            InMemoryThreadStore(), self._start_reply, lambda run_id: self.run_service.run(run_id=run_id),
-            lambda run_id: [], lambda company: set(), lambda company: f"Company: {company}", lambda company: True))
-        self.operations = operations_with(
-            panels=self.panels, kpis=KpiService(kpis), figures=FigureService(self.storage, self._figure_sources))
+        self.assistant = ScriptedAssistant(self.storage, operations_with(
+            panels=self.panels, kpis=KpiService(kpis), figures=FigureService(self.storage, self._figure_sources)))
 
     def _figure_sources(self, reader):
         return *store_figure_sources(reader), KpiFigureSource(self.kpi_store, reader)
 
     def reply(self, *calls: Call) -> list[tuple[str, dict]]:
-        """Sends a message and works its run with the script; each call's tool with what the server answered."""
-        runner = FakeAgentRunner(*calls, call_tool=self._call_tool)
-        engine = RunEngine(EnginePorts(self.runs, runner, self.definitions, 1),
-                           {SingleAgentPlan.kind: SingleAgentPlan(self.definitions)})
-        run_id = self.threads.send_message(company="NKE", text="Show me a panel.")["run_id"]
-        JobRunner(self.jobs, ("agent_run",), {"agent_run": engine.execute}).work_next()
-        run = self.run_service.run(run_id=run_id)
-        assert run["status"] == "completed", run["error"]
-        events, _ = self.runs.events(run_id, 0, 1000)
-        return [(event.payload["tool"], json.loads(event.payload["text"]))
-                for event in events if event.kind == "tool_result"]
+        return self.assistant.reply("Show me a panel.", *calls).answers
 
     def layout(self, ticker: str = "NKE") -> list[dict]:
         return self.panels.company_layout(ticker=ticker, limit=200, offset=0)["panels"]
-
-    def _start_reply(self, company: str, text: str) -> dict:
-        return self.run_service.start_run(kind=SingleAgentPlan.kind, company=company, budget_usd=1,
-                                          request={"agent": "company-assistant", "input": text})
-
-    def _call_tool(self, task, name: str, arguments: dict) -> dict:
-        endpoint = tool_endpoint(self.operations, RunScope(self.runs, self.storage))
-        headers = {"Accept": "application/json, text/event-stream", RUN_HEADER: f"{task.run_id}:{task.step}"}
-        message = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}}
-        with TestClient(build_app(self.operations, tool_endpoint=endpoint), base_url="http://localhost") as client:
-            result = client.post(TOOL_PATH, json=message, headers=headers).json()["result"]
-        assert not result.get("isError"), result
-        return result["structuredContent"]
 
 
 @pytest.fixture
@@ -150,7 +94,7 @@ def test_a_scripted_reply_defines_a_kpi_records_a_value_and_saves_the_panel(worl
         tool("save_panel", ticker="NKE", panel=STORES_PANEL))
 
     assert not [answer for _, answer in answers if "error" in answer]
-    assert len(world.runs.list("NKE", None, False, 10, 0)[0]) == 1
+    assert len(world.assistant.runs.list("NKE", None, False, 10, 0)[0]) == 1
     [value] = world.kpi_store.values("NKE", "direct_stores")
     assert (value.value, value.origin, value.document) == (1045, "agent", STORES_DOCUMENT)
     panel = world.layout()[-1]

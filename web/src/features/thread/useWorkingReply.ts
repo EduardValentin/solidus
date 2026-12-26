@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
+import { projectionKey, trackingKey } from '../../api/projections.ts'
 import { runKey } from '../../api/runs.ts'
 import { threadKey, useThread } from '../../api/thread.ts'
 import { useRunEnded } from '../runs/useRunEnded.ts'
@@ -16,7 +17,10 @@ export function useWorkingReply(ticker: string) {
   if (working && working.run_id !== followed) setFollowed(working.run_id)
   const ended = isWorking ? undefined : followed
 
-  useRunEnded(followed, ticker)
+  useRunEnded(followed, ticker, () => {
+    client.invalidateQueries({ queryKey: projectionKey(ticker) })
+    client.invalidateQueries({ queryKey: trackingKey(ticker) })
+  })
 
   // A run is not polled, so it is read again here to be seen to have ended.
   useEffect(() => {

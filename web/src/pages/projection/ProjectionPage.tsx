@@ -6,12 +6,15 @@ import { useProjection, useProjectionTracking, type CaseName, type Projection } 
 import { PageHeading } from '../../app/PageHeading.tsx'
 import { CaseSummary } from '../../features/projection/CaseSummary.tsx'
 import { CaseSwitch } from '../../features/projection/CaseSwitch.tsx'
+import { ProposeAction } from '../../features/projection/ProposeAction.tsx'
 import { ProjectionState } from '../../features/projection/ProjectionState.tsx'
 import { ProjectionTable } from '../../features/projection/ProjectionTable.tsx'
+import { Reasoning } from '../../features/projection/Reasoning.tsx'
 import { TrackingStatus } from '../../features/projection/TrackingStatus.tsx'
 import { boxStyle } from '../../ui/boxStyle.ts'
 import { Button } from '../../ui/Button.tsx'
 import { linkButtonStyle } from '../../ui/linkButtonStyle.ts'
+import { linkStyle } from '../../ui/linkStyle.ts'
 import { Notice } from '../../ui/Notice.tsx'
 import { Spinner } from '../../ui/Spinner.tsx'
 
@@ -22,6 +25,7 @@ export function ProjectionPage() {
 
 function CompanyProjection({ ticker }: { ticker: string }) {
   const { data, error, refetch } = useProjection(ticker)
+  const missing = error instanceof ApiError && error.status === 404
 
   return (
     <div className="mx-auto max-w-reading">
@@ -33,9 +37,10 @@ function CompanyProjection({ ticker }: { ticker: string }) {
           </Link>
         }
       />
+      <ProposeAction ticker={ticker} offer={data ? 'again' : missing ? 'first' : undefined} />
       {data ? (
         <Stored ticker={ticker} projection={data} />
-      ) : error instanceof ApiError && error.status === 404 ? (
+      ) : missing ? (
         <Notice>No projection yet.</Notice>
       ) : error ? (
         <Failure what="The projection" error={error} retry={refetch} />
@@ -56,8 +61,12 @@ function Stored({ ticker, projection }: { ticker: string; projection: Projection
     <>
       <div className="mb-14">
         <ProjectionState state={projection.state} settledAt={projection.settled_at} />
+        <Link to={`/companies/${ticker}/questions`} className={linkStyle}>
+          Settle it by asking
+        </Link>
       </div>
       <CaseSummary projection={projection} />
+      <Reasoning projection={projection} />
       <section className={boxStyle}>
         <h2 className="mt-0">Projection</h2>
         <CaseSwitch value={shown} onChange={setShown} />

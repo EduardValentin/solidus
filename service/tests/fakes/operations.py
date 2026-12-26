@@ -4,7 +4,9 @@ from dataclasses import dataclass
 from fakes.explanation_service import explained_figure, explanation_list
 
 LISTS = {"read_statement_as_filed", "list_figures"}
-PROJECTIONS = {"save_projection_tree", "set_projection_values", "settle_projection", "read_projection"}
+PROJECTIONS = {
+    "save_projection_tree", "set_projection_values", "set_projection_reasoning", "settle_projection",
+    "read_projection"}
 TRACKING_ANSWERS = {
     "read_projection_tracking": {
         "company": "MINI", "base_fiscal_year": 2026, "rule": "rule",
@@ -14,7 +16,7 @@ TRACKING_ANSWERS = {
 PROJECTION_ANSWER = {
     "company": "MINI", "base_fiscal_year": 2026, "fiscal_years": [2027, 2028, 2029, 2030, 2031], "state": "proposed",
     "settled_at": None, "changed_at": "2026-12-21T08:00:00+00:00", "price": None, "price_as_of": None, "nodes": [],
-    "derived": [], "base_year": {}, "cases": [], "warnings": [],
+    "derived": [], "base_year": {}, "cases": [], "warnings": [], "lens": None, "rationale": None,
 }
 
 SAVED_ITEM = {"item": "section:business", "title": "Business", "status": "passed", "findings": [], "words": 1,
@@ -307,6 +309,9 @@ class RecordingOperations:
 
     def set_projection_values(self, *, company, case, values):
         return self._call("set_projection_values", company=company, case=case, values=values)
+
+    def set_projection_reasoning(self, *, company, lens, rationale, basis):
+        return self._call("set_projection_reasoning", company=company, lens=lens, rationale=rationale, basis=basis)
 
     def settle_projection(self, *, company):
         return self._call("settle_projection", company=company)

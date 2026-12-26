@@ -1,6 +1,7 @@
 from solidus.run_plans.plans.close_gaps import CloseGapsPlan
 from solidus.run_plans.plans.defaults import PlanDefaults
 from solidus.run_plans.plans.judgment import judge_step, JudgmentPlan
+from solidus.run_plans.plans.propose_projection import ProposeProjectionPlan
 from solidus.run_plans.plans.read_kpis import kpi_reader_step, read_by_rule_step, ReadKpisPlan, WaitingKpi
 from solidus.run_plans.plans.research import ResearchPlan, ResearchWork
 from solidus.run_plans.plans.review import MAX_FIXES, open_findings, Review, review_state, review_steps
@@ -22,6 +23,7 @@ __all__ = [
     "MAX_FIXES",
     "open_findings",
     "PlanDefaults",
+    "ProposeProjectionPlan",
     "read_by_rule_step",
     "ReadKpisPlan",
     "ResearchPlan",

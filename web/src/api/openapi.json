@@ -2480,7 +2480,7 @@
       },
       "get": {
         "summary": "Shows a company's projection: its tree, its three cases and its state.",
-        "description": "Shows a company's projection: its tree, its three cases and its state.\nReturns the base year, price, nodes, each case's values, five years, share price, yearly return and dividends, and warnings.",
+        "description": "Shows a company's projection: its tree, its three cases and its state.\nReturns the lens, rationale, base year, price, nodes with their bases, each case's values, five years, share price, yearly return and dividends, and warnings.",
         "operationId": "read_projection_api_companies__ticker__projection_get",
         "parameters": [
           {
@@ -2582,10 +2582,62 @@
         }
       }
     },
+    "/api/companies/{ticker}/projection/reasoning": {
+      "put": {
+        "summary": "Sets the lens, the rationale and the assumptions' bases of a company's projection.",
+        "description": "Sets the lens, the rationale and the assumptions' bases of a company's projection.\nParts left out stay as stored. A figure must be a stored one. Returns the projection as read_projection does. A refused call stores nothing and lists every reason.",
+        "operationId": "set_projection_reasoning_api_companies__ticker__projection_reasoning_put",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The company's ticker, such as NKE.",
+              "title": "Ticker"
+            },
+            "description": "The company's ticker, such as NKE."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasoningChanges"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectionAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/companies/{ticker}/projection/settle": {
       "post": {
         "summary": "Marks a company's projection as settled by the owner.",
-        "description": "Marks a company's projection as settled by the owner.\nEvery case, bull, base and bear, needs values. Returns the projection as read_projection does.",
+        "description": "Marks a company's projection as settled by the owner.\nEvery case needs values, and the projection a lens and a basis for every assumption. Returns the projection as read_projection does.",
         "operationId": "settle_projection_api_companies__ticker__projection_settle_post",
         "parameters": [
           {
@@ -6783,6 +6835,17 @@
               }
             ],
             "title": "Base Value"
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
           }
         },
         "type": "object",
@@ -6795,7 +6858,8 @@
           "inputs",
           "better",
           "reported",
-          "base_value"
+          "base_value",
+          "basis"
         ],
         "title": "NodeAnswer"
       },
@@ -7456,6 +7520,28 @@
             ],
             "title": "Price As Of"
           },
+          "lens": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lens"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          },
           "nodes": {
             "items": {
               "$ref": "#/components/schemas/NodeAnswer"
@@ -7502,6 +7588,8 @@
           "changed_at",
           "price",
           "price_as_of",
+          "lens",
+          "rationale",
           "nodes",
           "derived",
           "base_year",
@@ -7794,6 +7882,51 @@
           "document"
         ],
         "title": "ReadKpiValue"
+      },
+      "ReasoningChanges": {
+        "properties": {
+          "lens": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lens",
+            "description": "The lens the projection is argued through: one of growth, quality-growth, value, dividend, speculative."
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale",
+            "description": "Why this lens and these cases, at most 300 words of prose without tables or headings."
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis",
+            "description": "An object from assumption name to the reason behind its values, at most 60 words each; assumptions left out keep theirs."
+          }
+        },
+        "type": "object",
+        "title": "ReasoningChanges"
       },
       "RecordedKpiValue": {
         "properties": {

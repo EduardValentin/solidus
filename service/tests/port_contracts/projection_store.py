@@ -53,7 +53,7 @@ def projection(company=ALFA, *, cases=("base",), nodes=None, changed_at=CHANGED_
     }
     base = {"revenue": 900.0, "gross_margin": 41.5} if cases else {}
     results = {case: project_tree(tree, values[case], base, PRICE) for case in cases}
-    return StoredProjection(tree, values, base, results, PRICE, PRICE_AS_OF, changed_at, None)
+    return StoredProjection(tree, values, base, results, PRICE, PRICE_AS_OF, changed_at, None, None, None, {})
 
 
 def save(store, saved):
@@ -151,3 +151,29 @@ def test_removing_a_node_removes_its_values(store):
     assert "capital_spending" not in [each.name for each in kept.tree.nodes]
     assert "capital_spending" not in kept.values["base"].values
     assert all("capital_spending" not in year.figures for year in kept.results["base"].years)
+
+
+def reasoned(**fields):
+    basis = {"revenue": "Stores open every year.", "gross_margin": "Freight has eased."}
+    return replace(projection(**fields), lens="value", rationale="Sales grow.\n\nMargins hold.", basis=basis)
+
+
+def test_the_reasoning_is_kept_across_a_replace(store):
+    save(store, reasoned())
+    newer = reasoned(revenue=2000.0, changed_at=LATER)
+
+    save(store, newer)
+
+    assert store.stored(ALFA) == newer
+    assert store.every_stored() == [newer]
+
+
+def test_a_removed_node_loses_its_basis(store):
+    nodes = (*nodes_of(), node("capital_spending"))
+    kept = reasoned()
+    save(store, replace(reasoned(nodes=nodes, capital_spending=70.0),
+                        basis={**kept.basis, "capital_spending": "Two plants."}))
+
+    save(store, replace(kept, basis={**kept.basis, "capital_spending": "Two plants."}))
+
+    assert store.stored(ALFA).basis == kept.basis

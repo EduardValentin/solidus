@@ -12,6 +12,7 @@ from fakes import (
     FakeAgentDefinitions,
     FakeSecSource,
     InMemoryJobQueue,
+    InMemoryProjectionStore,
     InMemoryKpiStore,
     InMemoryResearchStore,
     InMemoryRunStore,
@@ -227,13 +228,21 @@ def run_plans(storage: InMemoryStorage) -> dict:
                              lambda company: ())
     companies = CompanyPorts(FakeSecSource({}), SecParser(), storage, InMemoryJobQueue(), (), lambda: datetime.now(UTC))
     return runtime.build_run_plans(FakeAgentDefinitions(), storage,
-                                   kpi_ports(storage), research, companies, panels)
+                                   kpi_ports(storage), research, companies, panels,
+                                   InMemoryProjectionStore())
 
 
 def test_the_research_and_judgment_kinds_are_known():
     plans = run_plans(InMemoryStorage())
 
     assert (plans["research"].default_budget_usd, plans["judgment"].default_budget_usd) == (25.0, 2.0)
+
+
+def test_a_projection_is_proposed_only_for_a_researched_company():
+    proposing = run_plans(InMemoryStorage())["propose_projection"]
+
+    assert proposing.default_budget_usd == 5.0
+    assert proposing.refusals("NONE", {}) == ["NONE is not researched; run research first"]
 
 
 def test_a_judgment_on_an_unknown_company_adds_no_reason_of_its_own():

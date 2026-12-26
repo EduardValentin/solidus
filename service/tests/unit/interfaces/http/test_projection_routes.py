@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime
 
 from fastapi.testclient import TestClient
 
-from fakes import InMemoryProjectionStore, InMemoryStorage, operations_with
+from fakes import FakeProseCheck, InMemoryProjectionStore, InMemoryStorage, operations_with
 from port_contracts.projection_store import ALFA, projection, save
 from solidus.figure_addresses.usecases.facade import FigureService, store_figure_sources
 from solidus.interfaces.http.app import build_app
@@ -12,6 +12,7 @@ from solidus.projections.usecases.facade import ProjectionService
 ROUTES = (
     ("put", "/api/companies/{ticker}/projection"),
     ("put", "/api/companies/{ticker}/projection/cases/{case}/values"),
+    ("put", "/api/companies/{ticker}/projection/reasoning"),
     ("post", "/api/companies/{ticker}/projection/settle"),
     ("get", "/api/companies/{ticker}/projection"),
 )
@@ -48,7 +49,8 @@ def service_of_alfa():
     ])
     held = InMemoryProjectionStore()
     save(held, projection(cases=("bull", "base")))
-    return ProjectionService(held, storage, FigureService(storage, store_figure_sources), lambda: datetime.now(UTC))
+    return ProjectionService(held, storage, FigureService(storage, store_figure_sources), lambda: datetime.now(UTC),
+                             FakeProseCheck())
 
 
 def test_the_declared_answer_keeps_every_field_of_a_projection():

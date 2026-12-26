@@ -4,6 +4,7 @@ from solidus.kernel.figure_names import LINE_ITEM_NAMES, METRIC_NAMES, METRIC_UN
 from solidus.kernel.figures import FigureAddress, FigurePoint, FigureSeries, FigureSourceName, PERIOD_TYPES, PeriodType
 from solidus.kernel.jobs import COLLECTION_KINDS, Job, JobFailed, JobKind, JobStatus, WAITING_STATUSES
 from solidus.kernel.kpis import KPI_DOCUMENT_KINDS, KPI_PERIOD_TYPES, KpiDefinition, KpiOrigin, KpiValue
+from solidus.kernel.lenses import LENSES
 from solidus.kernel.line_items import (
     COVER_STATEMENT,
     DECLARABLE_STATEMENTS,
@@ -136,6 +137,7 @@ __all__ = [
     "KpiDefinition",
     "KpiOrigin",
     "KpiValue",
+    "LENSES",
     "LINE_ITEM_NAMES",
     "LineItem",
     "LineItemMapping",
