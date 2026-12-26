@@ -4,9 +4,10 @@ import { RunActions } from '../../features/runs/RunActions.tsx'
 import { RunBody } from '../../features/runs/RunBody.tsx'
 import { runTitle } from '../../features/runs/runTitle.ts'
 import { useRunView } from '../../features/runs/useRunView.ts'
-import { Button, ButtonLink } from '../../ui/Button.tsx'
+import { ButtonLink } from '../../ui/Button.tsx'
 import { Page } from '../../ui/Page.tsx'
-import { Skeleton, State } from '../../ui/State.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
+import { Skeleton } from '../../ui/State.tsx'
 
 /** One run on the whole content area. */
 export function RunPage({ runId }: { runId: number }) {
@@ -27,14 +28,11 @@ export function RunPage({ runId }: { runId: number }) {
       }
       actions={run && <RunActions run={run} onStopGone={onStopGone} />}
     >
+      {error && <ReadFailure error={error} onRetry={refetch} retained={run !== undefined} />}
       {run ? (
         <RunBody run={run} events={events} outcomeRef={outcomeRef} />
-      ) : error ? (
-        <State kind="failure" action={<Button onClick={() => void refetch()}>Try again</Button>}>
-          {error.message}
-        </State>
       ) : (
-        <Skeleton label="Loading the run" />
+        !error && <Skeleton label="Loading the run" />
       )}
     </Page>
   )

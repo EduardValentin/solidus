@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react'
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 
 import { isActive, useActiveRuns, useRun } from '../../api/runs.ts'
 import { Button } from '../../ui/Button.tsx'
@@ -32,7 +32,6 @@ export function CompanyRunAction({ ticker, kind, label, blocked, title, sentence
   const [followed, setFollowed] = useState<number>()
   const { data: run } = useRun(followed)
   const startedRunRef = useRef<number>(undefined)
-  const reasonId = useId()
 
   const working = active?.find((each) => each.kind === kind)
   if (working && working.id !== followed) setFollowed(working.id)
@@ -48,21 +47,14 @@ export function CompanyRunAction({ ticker, kind, label, blocked, title, sentence
 
   const button = label && offered && (
     <div className="flex min-w-0 flex-wrap items-center gap-3">
-      {/* Disabled for assistive technology only, so the keyboard reaches it and its reason is read. */}
       <Button
         variant={primary ? 'primary' : 'secondary'}
         icon={primary ? Plus : undefined}
-        aria-disabled={blocked !== undefined}
-        aria-describedby={blocked === undefined ? undefined : reasonId}
-        onClick={() => blocked === undefined && ask({ title, sentence, kind, company: ticker, request: {} })}
+        unavailable={blocked}
+        onClick={() => ask({ title, sentence, kind, company: ticker, request: {} })}
       >
         {label}
       </Button>
-      {blocked !== undefined && (
-        <p id={reasonId} className="text-caption text-secondary">
-          {blocked}
-        </p>
-      )}
     </div>
   )
   const progressed = (

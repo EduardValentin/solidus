@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type RefObject } from 'react'
 
 import { SectionHeading } from '../../ui/Panel.tsx'
-import { Notice } from '../../ui/Notice.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
 import { Skeleton } from '../../ui/State.tsx'
 import { RunActions } from './RunActions.tsx'
 import { RunBody } from './RunBody.tsx'
@@ -16,7 +16,7 @@ type Props = {
 
 /** One run shown within another page, under a heading of its own. */
 export function RunProgress({ runId, focusRequestRef }: Props) {
-  const { run, error, events, outcomeRef, onStopGone } = useRunView(runId)
+  const { run, error, refetch, events, outcomeRef, onStopGone } = useRunView(runId)
   const titleId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
 
@@ -34,12 +34,11 @@ export function RunProgress({ runId, focusRequestRef }: Props) {
         title={run ? runTitle(run) : `Run ${runId}`}
         actions={run && <RunActions run={run} onStopGone={onStopGone} />}
       />
+      {error && <ReadFailure error={error} onRetry={refetch} retained={run !== undefined} />}
       {run ? (
         <RunBody run={run} events={events} outcomeRef={outcomeRef} headings="h3" />
-      ) : error ? (
-        <Notice tone="loss">{error.message}</Notice>
       ) : (
-        <Skeleton label="Loading the run" />
+        !error && <Skeleton label="Loading the run" />
       )}
     </section>
   )

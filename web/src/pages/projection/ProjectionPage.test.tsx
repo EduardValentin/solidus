@@ -127,7 +127,7 @@ describe('ProjectionPage', () => {
     openPage()
 
     expect(await screen.findByText('Investable')).toBeVisible()
-    expect(await screen.findByRole('button', { name: 'Get the verdict' })).toHaveAttribute('aria-disabled', 'false')
+    expect(await screen.findByRole('button', { name: 'Get the verdict' })).not.toHaveAttribute('aria-disabled')
     const order = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
     expect(order.filter((title) => title !== 'Projection').slice(0, 3)).toEqual(['Annual return', 'Verdict', 'Reasoning'])
   })

@@ -29,8 +29,7 @@ function StopRun({ run, onGone }: { run: Run; onGone?: () => void }) {
 
   return (
     <div className="grid justify-items-end gap-2">
-      {/* Not `disabled`, which would take the focus from the button that was just pressed. */}
-      <Button ref={button} icon={Square} aria-disabled={busy} onClick={() => busy || cancel.mutate(run.id)}>
+      <Button ref={button} icon={Square} unavailable={busy} onClick={() => cancel.mutate(run.id)}>
         {run.cancel_requested ? 'Stopping' : 'Stop run'}
       </Button>
       <Refusal error={cancel.error} />
@@ -45,7 +44,6 @@ function ContinueRun({ run }: { run: Run }) {
   const spent = run.status === 'budget_reached' || run.estimated_usd >= run.budget_usd
 
   const press = () => {
-    if (resume.isPending) return
     resume.reset()
     if (spent) setAsking(true)
     else resume.mutate({ runId: run.id })
@@ -53,7 +51,7 @@ function ContinueRun({ run }: { run: Run }) {
 
   return (
     <div className="grid justify-items-end gap-2">
-      <Button variant="primary" aria-disabled={resume.isPending} onClick={press}>
+      <Button variant="primary" unavailable={resume.isPending} onClick={press}>
         Continue run
       </Button>
       {asking ? (

@@ -1,10 +1,8 @@
-import { useId, useState, type SyntheticEvent } from 'react'
+import { useState } from 'react'
 
-import { Button } from '../../ui/Button.tsx'
-import { Dialog } from '../../ui/Dialog.tsx'
 import { Field } from '../../ui/Field.tsx'
 import { dollars } from '../../ui/format.ts'
-import { Refusal } from '../../ui/Refusal.tsx'
+import { FormDialog } from '../../ui/FormDialog.tsx'
 
 type Props = {
   title: string
@@ -25,13 +23,10 @@ export function BudgetDialog(props: Props) {
   const { title, sentence, label, action, initial, limit, pending, refusal, onConfirm, onClose } = props
   const [typed, setTyped] = useState<string>()
   const [refused, setRefused] = useState(false)
-  const form = useId()
   const value = typed ?? initial ?? ''
-  const waiting = pending || limit === undefined
 
-  const confirm = (submit: SyntheticEvent) => {
-    submit.preventDefault()
-    if (waiting) return
+  const confirm = () => {
+    if (limit === undefined) return
     const amount = Number(value)
     const passes = amount > 0 && amount <= limit
     setRefused(!passes)
@@ -39,36 +34,24 @@ export function BudgetDialog(props: Props) {
   }
 
   return (
-    <Dialog
-      open
+    <FormDialog
       title={title}
+      action={action}
+      pending={pending || limit === undefined}
+      error={refusal}
+      onSubmit={confirm}
       onClose={onClose}
-      footer={
-        <>
-          <Button variant="plain" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" form={form} variant="primary" aria-disabled={waiting}>
-            {action}
-          </Button>
-        </>
-      }
     >
-      <form id={form} noValidate onSubmit={confirm} className="grid gap-4 text-control">
-        <p>{sentence}</p>
-        <Field
-          label={label}
-          type="number"
-          inputMode="decimal"
-          step="any"
-          value={value}
-          error={
-            refused && limit !== undefined ? `Give an amount above $0.00 and at most ${dollars(limit)}.` : undefined
-          }
-          onChange={(change) => setTyped(change.target.value)}
-        />
-        <Refusal error={refusal} />
-      </form>
-    </Dialog>
+      <p className="text-control">{sentence}</p>
+      <Field
+        label={label}
+        type="number"
+        inputMode="decimal"
+        step="any"
+        value={value}
+        error={refused && limit !== undefined ? `Give an amount above $0.00 and at most ${dollars(limit)}.` : undefined}
+        onChange={(change) => setTyped(change.target.value)}
+      />
+    </FormDialog>
   )
 }

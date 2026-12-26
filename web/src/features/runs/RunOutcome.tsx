@@ -7,6 +7,7 @@ import { dollars, runTime, sentence } from '../../ui/format.ts'
 import { Meter } from '../../ui/Meter.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Panel } from '../../ui/Panel.tsx'
+import { Text } from '../../ui/Text.tsx'
 import { RunBadge } from './RunBadge.tsx'
 
 const moment = (when: string) => <time dateTime={when}>{runTime(when)}</time>
@@ -64,7 +65,9 @@ export function RunOutcome({ run, as, ref }: { run: Run; as?: 'h2' | 'h3'; ref?:
           max={run.budget_usd}
         />
         <Facts facts={dates(run)} />
-        <p className="text-caption text-quiet">{sentence(run.estimate_note)}</p>
+        <Text kind="quiet" as="p">
+          {sentence(run.estimate_note)}
+        </Text>
       </div>
     </Panel>
   )

@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import type { Run } from '../../api/runs.ts'
 import { Disclosure } from '../../ui/Disclosure.tsx'
+import { Text } from '../../ui/Text.tsx'
 import { clockTime } from '../../ui/format.ts'
 import type { TimelineEntry } from '../../ui/Timeline.tsx'
 import { StepBadge } from './RunBadge.tsx'
@@ -22,7 +23,11 @@ export function StepItem({ step, entries }: Props) {
       <StepBadge step={step} />
       <span className="min-w-0 wrap-anywhere">
         <span className="block">{name}</span>
-        {step.agent && <span className="block text-caption font-normal text-quiet">{step.agent}</span>}
+        {step.agent && (
+          <Text kind="quiet" className="block font-normal">
+            {step.agent}
+          </Text>
+        )}
       </span>
     </span>
   )
@@ -39,7 +44,11 @@ export function StepItem({ step, entries }: Props) {
       >
         {detailed && (
           <div className="grid gap-3 wrap-anywhere">
-            {step.error !== null && <p className="whitespace-pre-line text-loss">{step.error}</p>}
+            {step.error !== null && (
+              <Text kind="problem" as="p" className="whitespace-pre-line">
+                {step.error}
+              </Text>
+            )}
             {(entries.length > 0 || step.status === 'running') && open && <StepEvents name={name} entries={entries} />}
             {step.findings.length > 0 && (
               <ul aria-label={`Findings of ${name}`} className="list-disc pl-5">

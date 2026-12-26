@@ -1,13 +1,8 @@
-import { SlidersHorizontal } from 'lucide-react'
-import { useState } from 'react'
-
 import type { CaseName } from '../../api/projections.ts'
 import { CASES } from '../../features/projection/cases.ts'
-import { Button, IconButton } from '../../ui/Button.tsx'
-import { Dialog } from '../../ui/Dialog.tsx'
 import { Field, Select } from '../../ui/Field.tsx'
+import { FilterBar } from '../../ui/FilterBar.tsx'
 import { statuses } from '../../ui/Status.tsx'
-import { useIsPhone } from '../../ui/useIsPhone.ts'
 
 export const TRACKING = ['ahead', 'on_track', 'behind', 'no_data'] as const
 
@@ -17,11 +12,17 @@ type Props = { filter: Filter; onChange: (filter: Filter) => void }
 
 /** The company and case are always at hand; on a phone the rest waits behind one button. */
 export function ProjectionFilterBar({ filter, onChange }: Props) {
-  const phone = useIsPhone()
   const change = (changes: Partial<Filter>) => onChange({ ...filter, ...changes })
 
   return (
-    <div role="search" className="flex flex-wrap items-end gap-3">
+    <FilterBar
+      title="Filter projections"
+      value={filter}
+      reset={{ ...filter, status: '', least: '' }}
+      filtered={filter.status !== '' || filter.least !== ''}
+      onChange={onChange}
+      fields={(next, edit, inline) => <Narrowing filter={next} onChange={edit} inline={inline} />}
+    >
       <Field
         type="search"
         label="Company"
@@ -43,12 +44,7 @@ export function ProjectionFilterBar({ filter, onChange }: Props) {
           </option>
         ))}
       </Select>
-      {phone ? (
-        <FilterSheet filter={filter} onChange={onChange} />
-      ) : (
-        <Narrowing filter={filter} onChange={onChange} inline />
-      )}
-    </div>
+    </FilterBar>
   )
 }
 
@@ -77,47 +73,6 @@ function Narrowing({ filter, onChange, inline }: Props & { inline?: boolean }) {
         value={filter.least}
         onChange={(event) => onChange({ ...filter, least: event.target.value })}
       />
-    </>
-  )
-}
-
-function FilterSheet({ filter, onChange }: Props) {
-  const [draft, setDraft] = useState<Filter>()
-  const narrowed = filter.status !== '' || filter.least !== ''
-  const close = () => setDraft(undefined)
-  const apply = (next: Filter) => {
-    onChange(next)
-    close()
-  }
-
-  return (
-    <>
-      <IconButton
-        icon={SlidersHorizontal}
-        label={narrowed ? 'Filter projections, filtered' : 'Filter projections'}
-        pressed={narrowed}
-        aria-haspopup="dialog"
-        onClick={() => setDraft(filter)}
-      />
-      <Dialog
-        open={draft !== undefined}
-        title="Filter projections"
-        onClose={close}
-        footer={
-          <>
-            <Button onClick={() => apply({ ...filter, status: '', least: '' })}>Reset</Button>
-            <Button variant="primary" onClick={() => draft && apply(draft)}>
-              Apply
-            </Button>
-          </>
-        }
-      >
-        {draft && (
-          <div className="grid gap-4">
-            <Narrowing filter={draft} onChange={setDraft} />
-          </div>
-        )}
-      </Dialog>
     </>
   )
 }

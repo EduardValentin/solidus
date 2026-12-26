@@ -1,17 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import { useProjections, type CaseName, type ProjectionFilters, type ProjectionList } from '../../api/projections.ts'
 import { CASES } from '../../features/projection/cases.ts'
 import { ProjectionState } from '../../features/projection/ProjectionState.tsx'
-import { Button } from '../../ui/Button.tsx'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { signedPercent } from '../../ui/format.ts'
-import { Notice } from '../../ui/Notice.tsx'
 import { Page } from '../../ui/Page.tsx'
 import { Panel } from '../../ui/Panel.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
+import { ShowMore } from '../../ui/ShowMore.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
 import { Status } from '../../ui/Status.tsx'
+import { Text } from '../../ui/Text.tsx'
 import { useDebounced } from '../../ui/useDebounced.ts'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 import { ProjectionFilterBar, TRACKING, type Filter } from './ProjectionFilterBar.tsx'
@@ -43,17 +44,12 @@ export function ProjectionsPage() {
 }
 
 function Results({ filters, shown }: { filters: ProjectionFilters; shown: CaseName }) {
-  const { data, error, refetch, hasNextPage, fetchNextPage, isPlaceholderData } = useProjections(filters)
+  const read = useProjections(filters)
+  const { data, error, hasNextPage, fetchNextPage, isPlaceholderData } = read
   const results = useRef<HTMLDivElement>(null)
-  const askedForMore = useRef(false)
   const rows = data?.pages.flatMap((page) => page.projections) ?? []
   const total = data?.pages.at(-1)?.total
   const filtered = Boolean(filters.query || filters.status || filters.min_return_pct !== undefined)
-
-  useEffect(() => {
-    // The button that had focus is gone with the last page.
-    if (askedForMore.current && !hasNextPage && document.activeElement === document.body) results.current?.focus()
-  }, [hasNextPage, rows.length])
 
   return (
     <div ref={results} tabIndex={-1} className="grid min-w-0 gap-3 focus:outline-none">
@@ -71,27 +67,25 @@ function Results({ filters, shown }: { filters: ProjectionFilters; shown: CaseNa
         )
       )}
       {error ? (
-        <Notice
-          tone="loss"
-          action={<Button onClick={() => void (hasNextPage ? fetchNextPage() : refetch())}>Try again</Button>}
-        >
-          The projections could not be read: {error.message}
-        </Notice>
+        <ReadFailure
+          what="The projections"
+          error={error}
+          onRetry={read.isFetchNextPageError ? fetchNextPage : read.refetch}
+          retained={rows.length > 0}
+        />
       ) : (
         (!data || (rows.length === 0 && isPlaceholderData)) && <Skeleton label="Loading projections" lines={6} />
       )}
-      {rows.length > 0 && hasNextPage && (
-        <div className="flex justify-center">
-          <Button
-            onClick={() => {
-              askedForMore.current = true
-              void fetchNextPage()
-            }}
-          >
-            Show more
-          </Button>
-        </div>
-      )}
+      <div className="flex justify-center empty:hidden">
+        <ShowMore
+          more={rows.length > 0 && hasNextPage}
+          pending={read.isFetchingNextPage}
+          target={results}
+          onMore={() => void fetchNextPage()}
+        >
+          Show more
+        </ShowMore>
+      </div>
     </div>
   )
 }
@@ -122,7 +116,9 @@ function Projections({ rows, shown }: { rows: Listed[]; shown: CaseName }) {
                 >
                   {row.company}
                 </Link>
-                <span className="truncate text-caption font-normal text-quiet">{row.name}</span>
+                <Text kind="quiet" className="truncate font-normal">
+                  {row.name}
+                </Text>
               </span>
             ),
             values: {

@@ -7,11 +7,11 @@ import { useRuns, type Run } from '../../api/runs.ts'
 import { namedRunId } from '../../features/runs/namedRunId.ts'
 import { RunBadge } from '../../features/runs/RunBadge.tsx'
 import { kindName } from '../../features/runs/runTitle.ts'
-import { Button, ButtonLink } from '../../ui/Button.tsx'
+import { ButtonLink } from '../../ui/Button.tsx'
 import { dollars, runTime } from '../../ui/format.ts'
 import { RowTable, type Columns, type Row } from '../../ui/RowTable.tsx'
-import { Notice } from '../../ui/Notice.tsx'
 import { Page } from '../../ui/Page.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
 import { ShowMore } from '../../ui/ShowMore.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
 import { useReturnFocus } from '../../ui/useReturnFocus.ts'
@@ -65,11 +65,7 @@ function RunList() {
         </ButtonLink>
       }
     >
-      {error && (
-        <Notice tone="loss" action={<Button onClick={() => void refetch()}>Try again</Button>}>
-          The runs could not be read: {error.message}
-        </Notice>
-      )}
+      {error && <ReadFailure what="The runs" error={error} onRetry={refetch} retained={runs !== undefined} />}
       {!runs && !error && <Skeleton label="Loading runs" lines={6} />}
       {runs?.length === 0 && <State kind="empty">No agent run yet.</State>}
       {runs && runs.length > 0 && (

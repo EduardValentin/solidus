@@ -1,15 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import { useRereadUsage, useUsagePages, type UsageRun } from '../../api/usage.ts'
 import { RunBadge } from '../../features/runs/RunBadge.tsx'
 import { workName } from '../../features/runs/runTitle.ts'
-import { Button } from '../../ui/Button.tsx'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { runTime } from '../../ui/format.ts'
-import { Notice } from '../../ui/Notice.tsx'
 import { Panel } from '../../ui/Panel.tsx'
-import { Skeleton } from '../../ui/State.tsx'
+import { ReadFailure } from '../../ui/ReadState.tsx'
+import { ShowMore } from '../../ui/ShowMore.tsx'
 import { PRICE_COLUMN, usageRow } from './usageRows.tsx'
 
 const COLUMNS = [
@@ -53,32 +52,21 @@ export function RunsTable({ company }: { company: string | null }) {
     setPages(pages + 1)
   }
 
-  useEffect(() => {
-    // The button that had focus is gone with the last page.
-    if (pages > 1 && !more && document.activeElement === document.body) {
-      table.current?.querySelector<HTMLElement>('[role="region"]')?.focus()
-    }
-  }, [pages, more])
-
   return (
     <>
-      <div ref={table} className="min-w-0">
+      <div ref={table} tabIndex={-1} className="min-w-0">
         <Panel title="Runs" inset="flush">
           <DataTable caption="Runs, newest first" unit="Company" columns={COLUMNS} rows={[...runs.values()].map(row)} />
         </Panel>
       </div>
-      {last.error ? (
-        <Notice tone="loss" action={<Button onClick={() => void last.refetch()}>Try again</Button>}>
-          The older runs could not be read: {last.error.message}
-        </Notice>
-      ) : (
-        !last.data && <Skeleton label="Loading older runs" />
+      {last.error && (
+        <ReadFailure what="The older runs" error={last.error} onRetry={last.refetch} retained />
       )}
-      {more && (
-        <div className="flex justify-center">
-          <Button onClick={showOlder}>Show older runs</Button>
-        </div>
-      )}
+      <div className="flex justify-center empty:hidden">
+        <ShowMore more={more} pending={!last.data && !last.error} target={table} onMore={showOlder}>
+          Show older runs
+        </ShowMore>
+      </div>
     </>
   )
 }
