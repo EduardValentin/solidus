@@ -41,7 +41,8 @@ export function SectionHeading({ title, size = 'panel', as, id, headingRef, meta
 }
 
 type PanelProps = Omit<HeadingProps, 'size' | 'headingRef'> & {
-  children: ReactNode
+  /** Without any, the panel is its heading alone. */
+  children?: ReactNode
   footer?: ReactNode
   ref?: Ref<HTMLElement>
   tabIndex?: number
@@ -62,7 +63,9 @@ export function Panel({ title, as, id, meta, actions, children, footer, inset = 
       <header className="inset-panel grid min-h-15 items-center py-2">
         <SectionHeading id={label} {...{ title, as, meta, actions }} />
       </header>
-      <div className={inset === 'normal' ? 'inset-panel pb-4 medium:pb-5' : 'rounded-b-panel'}>{children}</div>
+      {children != null && (
+        <div className={inset === 'normal' ? 'inset-panel pb-4 medium:pb-5' : 'rounded-b-panel'}>{children}</div>
+      )}
       {footer && (
         <footer className="inset-panel border-t border-rule py-3 text-caption text-secondary">{footer}</footer>
       )}

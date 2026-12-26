@@ -1,80 +1,98 @@
-import { Link, useSearchParams } from 'react-router'
+import { ChartNoAxesColumn, ChevronRight } from 'lucide-react'
+import { useRef } from 'react'
+import { useSearchParams } from 'react-router'
 
-import { RUNS_PAGE, useRun, useRuns, type Run } from '../../api/runs.ts'
-import { PageHeading } from '../../app/PageHeading.tsx'
+import { useRuns, type Run } from '../../api/runs.ts'
 import { namedRunId } from '../../features/runs/namedRunId.ts'
-import { Button } from '../../ui/Button.tsx'
-import { linkStyle } from '../../ui/linkStyle.ts'
+import { RunBadge } from '../../features/runs/RunBadge.tsx'
+import { kindName } from '../../features/runs/runTitle.ts'
+import { Button, ButtonLink } from '../../ui/Button.tsx'
+import { dollars, runTime } from '../../ui/format.ts'
+import { RowTable, type Column, type Row } from '../../ui/ListRow.tsx'
 import { Notice } from '../../ui/Notice.tsx'
-import { Spinner } from '../../ui/Spinner.tsx'
-import { RunEntry } from './RunEntry.tsx'
+import { Page } from '../../ui/Page.tsx'
+import { Skeleton, State } from '../../ui/State.tsx'
+import { useReturnFocus } from '../../ui/useReturnFocus.ts'
+import { RunPage } from './RunPage.tsx'
 
+/** The list of runs, or the one run its address names. */
 export function RunsPage() {
-  return (
-    <div className="mx-auto max-w-reading">
-      <div className="flex flex-wrap items-center justify-between gap-9">
-        <PageHeading title="Agent runs" />
-        <Link to="/usage" className={linkStyle}>
-          Usage
-        </Link>
-      </div>
-      <RunList />
-    </div>
-  )
-}
-
-/** The runs, newest first. The one the address names stands above them when the first page lacks it. */
-function RunList() {
   const [params] = useSearchParams()
   const named = namedRunId(params)
-  const { data: runs, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = useRuns()
-  const above = named !== undefined && runs && !runs.slice(0, RUNS_PAGE).some((run) => run.id === named)
-  const aboveRun = useRun(above ? named : undefined)
-
-  if (!runs) {
-    return error ? (
-      <Failure error={error} retry={refetch} />
-    ) : (
-      <Notice>
-        <Spinner label="Loading runs" />
-      </Notice>
-    )
-  }
-
-  const entries: Run[] = above
-    ? [...(aboveRun.data ? [aboveRun.data] : []), ...runs.filter((run) => run.id !== named)]
-    : runs
-
-  return (
-    <>
-      {above && aboveRun.error && (
-        <Notice role="alert" tone="concern">
-          {aboveRun.error.message}
-        </Notice>
-      )}
-      {entries.length === 0 && <Notice>No agent run yet.</Notice>}
-      {entries.map((run) => (
-        <RunEntry key={run.id} run={run} named={run.id === named} />
-      ))}
-      {error && <Failure error={error} retry={refetch} />}
-      {hasNextPage && (
-        <Button
-          aria-disabled={isFetchingNextPage}
-          className="aria-disabled:cursor-default aria-disabled:text-muted"
-          onClick={() => isFetchingNextPage || fetchNextPage()}
-        >
-          Show older runs
-        </Button>
-      )}
-    </>
-  )
+  return named === undefined ? <RunList /> : <RunPage key={named} runId={named} />
 }
 
-function Failure({ error, retry }: { error: Error; retry: () => void }) {
+type Cell = 'company' | 'kind' | 'outcome' | 'created' | 'estimate' | 'open'
+
+const COLUMNS: Column<Cell>[] = [
+  { key: 'company', head: 'Company', share: 2, stacked: 'title' },
+  { key: 'kind', head: 'Run', share: 3, stacked: 'beside' },
+  { key: 'outcome', head: 'Outcome', share: 3, stacked: 'end' },
+  { key: 'created', head: 'Created', share: 3, stacked: 'below' },
+  { key: 'estimate', head: 'Estimate', align: 'end', stacked: 'belowEnd' },
+  { key: 'open', head: 'Open', unseenHead: true, stacked: 'none' },
+]
+
+const href = (runId: string | number) => `/runs?run=${runId}`
+
+const row = (run: Run): Row<Cell> => ({
+  key: String(run.id),
+  to: href(run.id),
+  cells: {
+    company: <span className="text-body font-semibold">{run.company}</span>,
+    kind: kindName(run.kind),
+    outcome: <RunBadge run={run} />,
+    created: <time dateTime={run.created_at}>{runTime(run.created_at)}</time>,
+    estimate: <span className="tabular-nums">{dollars(run.estimated_usd)}</span>,
+    open: <ChevronRight size={18} aria-hidden className="text-quiet" />,
+  },
+})
+
+/** Every run, newest first. */
+function RunList() {
+  const { data: runs, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = useRuns()
+  const remember = useReturnFocus('runs', runs !== undefined)
+  const list = useRef<HTMLDivElement>(null)
+
+  const older = async () => {
+    const { hasNextPage: more } = await fetchNextPage()
+    // The button that was pressed has gone with the last page.
+    if (!more) list.current?.focus()
+  }
+
   return (
-    <Notice role="alert" tone="concern">
-      <p className="mb-8">The runs could not be read: {error.message}</p>
-      <Button onClick={() => retry()}>Try again</Button>
-    </Notice>
+    <Page
+      title="Runs"
+      actions={
+        <ButtonLink to="/usage" icon={ChartNoAxesColumn}>
+          Usage
+        </ButtonLink>
+      }
+    >
+      {error && (
+        <Notice tone="concern" action={<Button onClick={() => void refetch()}>Try again</Button>}>
+          The runs could not be read: {error.message}
+        </Notice>
+      )}
+      {!runs && !error && <Skeleton label="Loading runs" lines={6} />}
+      {runs?.length === 0 && <State kind="empty">No agent run yet.</State>}
+      {runs && runs.length > 0 && (
+        <div ref={list} tabIndex={-1} className="min-w-0">
+          <RowTable
+            label="Newest first"
+            columns={COLUMNS}
+            rows={runs.map(row)}
+            onFollow={(key) => remember(href(key))}
+          />
+        </div>
+      )}
+      {hasNextPage && (
+        <div className="flex justify-center">
+          <Button pending={isFetchingNextPage} onClick={() => void older()}>
+            Show older runs
+          </Button>
+        </div>
+      )}
+    </Page>
   )
 }

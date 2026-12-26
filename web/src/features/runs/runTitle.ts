@@ -1,7 +1,12 @@
 import type { Run } from '../../api/runs.ts'
 
-/** The company and the kind in words, such as `NKE · Close gaps`; a run has no label for its kind. */
-export function runTitle({ company, kind }: Run) {
+/** A kind of run in words; a run has no label for its kind. */
+export function kindName(kind: string) {
   const words = kind.replaceAll('_', ' ')
-  return `${company} · ${words.charAt(0).toUpperCase()}${words.slice(1)}`
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`
+}
+
+/** The company and the kind in words, such as `NKE · Close gaps`. */
+export function runTitle({ company, kind }: Run) {
+  return `${company} · ${kindName(kind)}`
 }

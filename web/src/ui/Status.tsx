@@ -78,7 +78,7 @@ export function Status({ status, period, label, onOpen }: Props) {
       {period && ' · ' + period}
     </>
   )
-  const style = cx('inline-flex items-center gap-1.5 text-caption font-medium whitespace-nowrap', tones[tone])
+  const style = cx('inline-flex items-center gap-1.5 align-middle text-caption font-medium whitespace-nowrap', tones[tone])
   return onOpen ? (
     <button data-ui="" type="button" className={cx('hit rounded-control over:bg-hover', style)} onClick={onOpen}>
       {content}

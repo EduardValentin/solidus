@@ -167,3 +167,8 @@ export const counted = (count: number, one: string, many: string) => `${count} $
 export function runTime(moment: string): string {
   return new Date(moment).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
 }
+
+/** The time of day, in the reader's time zone. */
+export function clockTime(moment: string, seconds = false): string {
+  return new Date(moment).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: seconds ? '2-digit' : undefined })
+}

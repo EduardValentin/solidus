@@ -1,3 +1,4 @@
+import { Square } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 
 import { isActive, useCancelRun, useContinueRun, useRunKinds, type Run } from '../../api/runs.ts'
@@ -13,8 +14,6 @@ export function RunActions({ run, onStopGone }: { run: Run; onStopGone?: () => v
   return null
 }
 
-const unavailable = 'aria-disabled:cursor-default aria-disabled:text-muted'
-
 function StopRun({ run, onGone }: { run: Run; onGone?: () => void }) {
   const cancel = useCancelRun()
   const busy = cancel.isPending || run.cancel_requested
@@ -29,10 +28,9 @@ function StopRun({ run, onGone }: { run: Run; onGone?: () => void }) {
   }, [onGone])
 
   return (
-    <div className="my-14">
+    <div className="grid justify-items-end gap-2">
       {/* Not `disabled`, which would take the focus from the button that was just pressed. */}
-      <Button ref={button} aria-disabled={busy} className={unavailable} onClick={() => busy || cancel.mutate(run.id)}>
-        <span aria-hidden="true">■</span>
+      <Button ref={button} icon={Square} aria-disabled={busy} onClick={() => busy || cancel.mutate(run.id)}>
         {run.cancel_requested ? 'Stopping' : 'Stop run'}
       </Button>
       <Refusal error={cancel.error} />
@@ -54,8 +52,8 @@ function ContinueRun({ run }: { run: Run }) {
   }
 
   return (
-    <div className="my-14">
-      <Button aria-disabled={resume.isPending} className={unavailable} onClick={press}>
+    <div className="grid justify-items-end gap-2">
+      <Button variant="primary" aria-disabled={resume.isPending} onClick={press}>
         Continue run
       </Button>
       {asking ? (
