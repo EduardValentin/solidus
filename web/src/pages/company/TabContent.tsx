@@ -27,7 +27,6 @@ export function TabContent({ ticker, company, tab, periodType, judgments, onRunS
   return (
     <div className="grid min-w-0 gap-4">
       {tab.key === 'statements' && <JumpToStatement panels={panels} />}
-      {tab.key === 'peers' && <PeersEditor ticker={ticker} />}
       <PanelGrid
         ticker={ticker}
         panels={panels}
@@ -35,6 +34,7 @@ export function TabContent({ ticker, company, tab, periodType, judgments, onRunS
         judgments={judgments}
         onRunStarted={onRunStarted}
       />
+      {tab.key === 'peers' && <PeersEditor ticker={ticker} />}
       {tab.key === 'overview' && company?.loaded_at && <OverviewEnd company={company} onRunStarted={onRunStarted} />}
     </div>
   )

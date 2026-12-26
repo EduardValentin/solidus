@@ -14,6 +14,7 @@ export function Members({ data, members, markOf }: Props) {
     <DataTable
       caption={data.title + ', members'}
       unit="Member"
+      fit
       columns={[
         { key: 'period', label: period, fullLabel: period + ' (USD millions)', latest: true },
         { key: 'share', label: 'Share', fullLabel: 'Share of revenue' },
@@ -24,10 +25,10 @@ export function Members({ data, members, markOf }: Props) {
         return {
           key: label,
           label: (
-            <>
+            <span className="flex items-start">
               {markOf(label)}
-              {label}
-            </>
+              <span className="min-w-0">{label}</span>
+            </span>
           ),
           values: [
             withMinusSign(text),

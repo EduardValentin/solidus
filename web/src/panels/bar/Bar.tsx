@@ -17,7 +17,7 @@ export function Bar(props: PanelProps) {
     const entry = chart.legend.find((each) => each.label === member)
     return (
       entry && (
-        <span className="mr-1.5 inline-flex align-middle">
+        <span className="mr-1.5 inline-flex h-5 shrink-0 items-center">
           <Swatch entry={{ ...entry, on: true }} />
         </span>
       )

@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import { useAddPeer, useCompanySearch, useJob, usePeers, useRemovePeer } from '../../api/companies.ts'
+import { useAddPeer, useCompanies, useCompanySearch, useJob, usePeers, useRemovePeer } from '../../api/companies.ts'
 import { Panel } from '../../ui/Panel.tsx'
-import { Button } from '../../ui/Button.tsx'
+import { Button, IconButton } from '../../ui/Button.tsx'
 import { Status } from '../../ui/Status.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Skeleton } from '../../ui/State.tsx'
@@ -15,6 +16,7 @@ const TYPING_PAUSE_MS = 300
 
 export function PeersEditor({ ticker }: { ticker: string }) {
   const peers = usePeers(ticker)
+  const companies = useCompanies().data
   const addPeer = useAddPeer(ticker)
   const removePeer = useRemovePeer(ticker)
   const [text, setText] = useState('')
@@ -54,18 +56,20 @@ export function PeersEditor({ ticker }: { ticker: string }) {
         </Notice>
       )}
       {peers.data?.length === 0 && <Notice>No peer yet.</Notice>}
-      <ul>
+      <ul className="mb-2 grid gap-x-6 text-control medium:grid-cols-2 empty:hidden">
         {linked.map((peer) => (
-          <li key={peer} className="flex flex-wrap items-center justify-between gap-3 border-t border-rule py-2">
-            <span>{peer}</span>
+          <li key={peer} className="flex items-center gap-2 border-t border-rule">
+            <span className="min-w-12 font-medium">{peer}</span>
+            <span className="min-w-0 flex-1 text-caption text-secondary">
+              {companies?.find((entry) => entry.ticker === peer)?.name}
+            </span>
             {loads[peer] !== undefined && <PeerLoad ticker={ticker} jobId={loads[peer]} />}
-            <Button
-              variant="destructive"
-              pending={removePeer.isPending && removePeer.variables === peer}
+            <IconButton
+              icon={X}
+              label={'Remove ' + peer}
+              disabled={removePeer.isPending && removePeer.variables === peer}
               onClick={() => remove(peer)}
-            >
-              Remove <VisuallyHidden>{peer}</VisuallyHidden>
-            </Button>
+            />
           </li>
         ))}
       </ul>

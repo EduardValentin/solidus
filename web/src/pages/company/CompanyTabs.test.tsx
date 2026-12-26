@@ -177,7 +177,7 @@ describe('the tabs of the company page', () => {
     expect(list).toHaveDisplayValue('Jump to statement')
   })
 
-  it('edits the peers at the top of Peers, also without panels there', async () => {
+  it('edits the peers even when the subject has no comparison panels', async () => {
     open('/companies/NKE#peers')
 
     expect(await screen.findByRole('button', { name: 'Remove DECK' })).toBeInTheDocument()

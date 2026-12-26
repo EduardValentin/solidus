@@ -23,7 +23,7 @@ export function CellTable({ ticker, table, corner, newest = 1, markOf, compact, 
       unit={corner}
       columns={table.columns.slice(1).map((column, index) => ({
         key: column + index,
-        label: compact ? column.split(', ended ')[0] : column,
+        ...columnHeading(column, compact),
         fullLabel: column,
         latest: index + 1 === newest,
       }))}
@@ -35,13 +35,23 @@ export function CellTable({ ticker, table, corner, newest = 1, markOf, compact, 
           figure,
           name.text,
           actions,
-          <>
-            {markOf?.(name.text)}
-            {name.text}
-          </>,
+          markOf ? (
+            <span className="flex items-start">
+              {markOf(name.text)}
+              <span className="min-w-0">{name.text}</span>
+            </span>
+          ) : (
+            name.text
+          ),
         ),
         values: values.map((cell) => withMinusSign(cell.text)),
       }))}
     />
   )
+}
+
+function columnHeading(column: string, compact?: boolean) {
+  const peer = /^([^,]+), year ended (.+) \(fiscal (\d{4})\)$/i.exec(column)
+  if (peer) return { label: peer[1], detail: 'FY' + peer[3] }
+  return { label: compact ? column.split(', ended ')[0] : column }
 }
