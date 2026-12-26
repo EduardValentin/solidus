@@ -13,46 +13,32 @@ const TITLE = 'Find a figure'
 
 type Props = { ticker: string; tabs: PageTab[]; onChoose: (line: PanelLine) => void }
 
-/** The button at the end of the bar of tabs, and the search over every tab's panels, series and table rows. */
-export function FindFigure({ ticker, tabs, onChoose }: Props) {
-  const chosen = useRef(false)
-  const search = useRef<HTMLInputElement>(null)
+export function FindFigure(props: Props) {
   const [open, setOpen] = useState(false)
-
   return (
     <>
-      <Button
-        variant="plain"
-        aria-haspopup="dialog"
-        onClick={() => {
-          chosen.current = false
-          setOpen(true)
-        }}
-        className="px-5 text-size-note text-accent focus-visible:[outline-offset:calc(-1*var(--size-focus))] desktop:px-12 desktop:text-size-control max-[800px]:px-2 max-[800px]:text-size-caption max-[800px]:leading-title"
-      >
-        {TITLE}
-      </Button>
-      {open && (
-        <Dialog
-          open
-          initialFocus={search}
-          finalFocus={() => !chosen.current}
-          title={TITLE}
-          onClose={() => setOpen(false)}
-        >
-          <Search
-            input={search}
-            ticker={ticker}
-            tabs={tabs}
-            onChoose={(line) => {
-              chosen.current = true
-              setOpen(false)
-              onChoose(line)
-            }}
-          />
-        </Dialog>
-      )}
+      <Button onClick={() => setOpen(true)}>{TITLE}</Button>
+      {open && <FigureDialog {...props} onClose={() => setOpen(false)} />}
     </>
+  )
+}
+
+export function FigureDialog({ ticker, tabs, onChoose, onClose }: Props & { onClose: () => void }) {
+  const chosen = useRef(false)
+  const search = useRef<HTMLInputElement>(null)
+  return (
+    <Dialog open initialFocus={search} finalFocus={() => !chosen.current} title={TITLE} onClose={onClose}>
+      <Search
+        input={search}
+        ticker={ticker}
+        tabs={tabs}
+        onChoose={(line) => {
+          chosen.current = true
+          onClose()
+          onChoose(line)
+        }}
+      />
+    </Dialog>
   )
 }
 
