@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import type { Panel, PanelData } from '../../api/panels.ts'
 import type { JudgmentItem } from '../../api/research.ts'
 import type { Run } from '../../api/runs.ts'
-import { targetOf } from '../../features/research/anchors.ts'
 import { JudgeAction } from '../../features/research/JudgeAction.tsx'
 import type { JudgmentLookup } from '../../features/research/judgmentLookup.ts'
 import { JudgmentMarker } from '../../features/research/JudgmentMarker.tsx'
@@ -24,7 +23,6 @@ type Given = {
 export function panelJudgments({ ticker, panel, data, judgments, onRunStarted, compact }: Given) {
   const frame = judgments.frame[panel.id] ?? []
   const rows = judgments.rows[panel.id] ?? {}
-  const judged = new Set([...frame, ...Object.values(rows)].map((each) => targetOf(each.item)))
 
   const markerOf = (judgment: JudgmentItem) => (
     <JudgmentMarker key={judgment.item} ticker={ticker} judgment={judgment} onStarted={onRunStarted} />
@@ -34,7 +32,7 @@ export function panelJudgments({ ticker, panel, data, judgments, onRunStarted, c
       ticker={ticker}
       target={target}
       title={title}
-      exists={judged.has(target)}
+      exists={judgments.written.has(target)}
       plain={plain}
       onStarted={onRunStarted}
     />

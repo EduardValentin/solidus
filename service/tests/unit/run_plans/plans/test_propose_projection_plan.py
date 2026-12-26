@@ -15,6 +15,7 @@ from fakes import (
 )
 import pytest
 
+from solidus.app.runtime import projection_changed_at
 from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import Company, FigureAddress
 from solidus.projections.usecases.facade import proposal_problems
@@ -56,7 +57,7 @@ class Analyst(FakeAgentRunner):
         self._store, self._proposals = store, list(proposals)
 
     def run(self, task, on_event, cancelled):
-        save(self._store, self._proposals.pop(0))
+        save(self._store, replace(self._proposals.pop(0), changed_at=datetime.now(UTC)))
         return super().run(task, on_event, cancelled)
 
 
@@ -65,7 +66,7 @@ class World:
         self.projections = InMemoryProjectionStore()
         self.plan = ProposeProjectionPlan(
             partial(proposal_problems, self.projections), lambda company: researched,
-            lambda company: self.projections.stored(company) is not None)
+            partial(projection_changed_at, self.projections))
         self.runs, self.storage, self.jobs = InMemoryRunStore(), InMemoryStorage(), InMemoryJobQueue()
         with closing(self.storage.open()) as store:
             store.register_company(Company(ALFA, "0000000002", ALFA, "1231"))
@@ -136,11 +137,20 @@ def test_an_existing_projection_is_updated_not_proposed():
     assert [task.input for task in analyst.tasks] == ["Company: ALFA\nTask: update"]
 
 
+def test_an_update_that_saves_nothing_does_not_end_as_proposed():
+    world = World()
+    save(world.projections, complete())
+
+    run = world.work(FakeAgentRunner(Say("nothing saved")))
+
+    assert (run["status"], run["result"]) == ("completed", "projection unchanged: this run saved nothing")
+
+
 def test_the_problems_are_not_read_before_the_proposal_is_done():
     def problems(company):
         raise AssertionError("read too early")
 
-    plan = ProposeProjectionPlan(problems, lambda company: True, lambda company: False)
+    plan = ProposeProjectionPlan(problems, lambda company: True, lambda company: None)
 
     propose, confirm = plan.steps({"company": ALFA}, {})
 

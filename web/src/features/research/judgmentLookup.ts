@@ -7,6 +7,8 @@ export type JudgmentLookup = {
   frame: Record<number, JudgmentItem[]>
   /** The markers of each panel's rows, by panel id and then by `<source>:<name>`. */
   rows: Record<number, Record<string, JudgmentItem>>
+  /** The targets that have a judgment, shown or withheld. */
+  written: Set<string>
 }
 
 const isShown = (item: ResearchItem): item is JudgmentItem => item.kind === 'judgment' && item.state === 'passed'
@@ -31,7 +33,8 @@ function place(judgment: JudgmentItem, panel: Panel): { frame: true } | { row: s
 }
 
 export function judgmentLookup(items: ResearchItem[], panels: Panel[]): JudgmentLookup {
-  const lookup: JudgmentLookup = { frame: {}, rows: {} }
+  const written = items.filter((item) => item.kind === 'judgment' && item.state !== 'missing')
+  const lookup: JudgmentLookup = { frame: {}, rows: {}, written: new Set(written.map((item) => targetOf(item.item))) }
   for (const judgment of items.filter(isShown)) {
     for (const panel of panels) {
       const at = place(judgment, panel)

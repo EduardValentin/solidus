@@ -24,7 +24,6 @@ from solidus.reports.tables.facade import TableRenderer
 from solidus.sources.sec.parse.facade import SecParser
 from solidus.collection.usecases.collect_company import collect_company
 from solidus.collection.usecases.context import ServiceContext
-from solidus.collection.usecases.prices import collect_price
 
 pytest.register_assert_rewrite("port_contracts.company_store")
 pytest.register_assert_rewrite("port_contracts.job_queue")
@@ -217,12 +216,6 @@ def context_nike() -> ServiceContext:
 def collected_mini(context_mini) -> ServiceContext:
     collect_company(context_mini, ticker="MINI")
     return context_mini
-
-
-@pytest.fixture
-def priced_mini(collected_mini) -> ServiceContext:
-    collect_price(collected_mini, ticker="MINI")
-    return collected_mini
 
 
 @pytest.fixture

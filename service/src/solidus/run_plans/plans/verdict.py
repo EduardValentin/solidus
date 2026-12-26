@@ -1,4 +1,5 @@
 from collections.abc import Callable, Mapping
+from datetime import datetime
 
 from solidus.kernel.facade import projection_refusals, VerdictInputs
 from solidus.run_plans.plans.defaults import PlanDefaults
@@ -12,16 +13,16 @@ SAVED = "verdict saved"
 
 
 class VerdictPlan(PlanDefaults):
-    """The analyst saves a verdict, which is reviewed and fixed, and the service confirms it is there. Never cut."""
+    """The analyst saves a verdict, which is reviewed and fixed, and the service confirms this run saved it. Never cut."""
 
     kind = "verdict"
     default_budget_usd = 5.0
 
     def __init__(self, researched: Callable[[str], bool], inputs: Callable[[str], VerdictInputs | None],
-                 saved: Callable[[str], bool]) -> None:
+                 saved_at: Callable[[str], datetime | None]) -> None:
         self._researched = researched
         self._inputs = inputs
-        self._saved = saved
+        self._saved_at = saved_at
 
     def refusals(self, company: str, request: Mapping[str, object]) -> list[str]:
         unresearched = [] if self._researched(company) else [f"{company} is not researched; run research first"]
@@ -34,7 +35,7 @@ class VerdictPlan(PlanDefaults):
         review = _review(company)
         if review_state(review, done) == "working":
             return review_steps(review, done)
-        return [ServiceStep(CONFIRM, lambda: self._confirmed(company))]
+        return [ServiceStep(CONFIRM, lambda: self._confirmed(company, request["run_created_at"]))]
 
     def result(self, request: Mapping[str, object], done: Mapping[str, StepResult]) -> str:
         review = _review(request["company"])
@@ -42,8 +43,9 @@ class VerdictPlan(PlanDefaults):
             return SAVED
         return "\n".join([SAVED, "Findings left:", *open_findings(review, done)])
 
-    def _confirmed(self, company: str) -> str:
-        if not self._saved(company):
+    def _confirmed(self, company: str, run_created_at: datetime) -> str:
+        saved_at = self._saved_at(company)
+        if saved_at is None or saved_at < run_created_at:
             raise ValueError("the verdict was not saved")
         return SAVED
 

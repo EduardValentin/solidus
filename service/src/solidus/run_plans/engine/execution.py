@@ -33,7 +33,7 @@ class PlanExecution:
         self._parallel_steps = ports.parallel_steps
         self._plan = plan
         self._run = run
-        self._request = {**run.request, "company": run.company}
+        self._request = {**run.request, "company": run.company, "run_created_at": run.created_at}
         self._spend = RunSpend(ports.runs, run)
         self._step_work = StepWork(ports, run, self._spend)
         self._started: set[str] = set()
