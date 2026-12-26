@@ -37,7 +37,7 @@ export function axisTick(value: number, unit: string): string {
   return signed(value, String(Number(amount.toFixed(2))))
 }
 
-const NAMED_UNITS: Record<string, string> = { USD: 'USD millions', shares: 'Shares millions', percent: '%' }
+const NAMED_UNITS: Record<string, string> = { USD: 'USD millions', shares: 'millions', percent: '%' }
 const UNIT_WORDS: Record<string, string> = { percent: '%', 'USD per share': '$', shares: '', count: '' }
 const LEAST_SHORTENED_COUNT = 10_000
 
