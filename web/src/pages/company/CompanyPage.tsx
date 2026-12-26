@@ -7,6 +7,7 @@ import { useLayout } from '../../api/panels.ts'
 import { useResearch } from '../../api/research.ts'
 import { PageHeading } from '../../app/PageHeading.tsx'
 import { judgmentLookup } from '../../features/research/judgmentLookup.ts'
+import { ResearchAnnouncer } from '../../features/research/ResearchAnnouncer.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Spinner } from '../../ui/Spinner.tsx'
@@ -99,6 +100,7 @@ function Company({ ticker }: { ticker: string }) {
         company.error && <Failure what="The status" error={company.error} retry={company.refetch} />
       )}
       {views}
+      <ResearchAnnouncer items={research.data?.items} />
       {layout.data ? (
         <>
           <div ref={barStart} />
@@ -118,6 +120,7 @@ function Company({ ticker }: { ticker: string }) {
                   <Activity mode={tab.key === open ? 'visible' : 'hidden'}>
                     <TabContent
                       ticker={ticker}
+                      company={company.data}
                       tab={tab}
                       layout={layout.data}
                       periodType={periodType}

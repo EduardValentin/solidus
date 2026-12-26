@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from 'vitest'
 import type { CompanyStatus } from '../../api/companies.ts'
 import type { Run } from '../../api/runs.ts'
 import { fakeStreams, run } from '../../features/runs/testing.ts'
+import { judgment } from '../../features/research/testing.ts'
+import { group, message, thread } from '../../features/thread/testing.ts'
 import { panel, panelData } from '../../panels/testing.ts'
 import { company, renderWithClient, serve } from '../../testing.tsx'
 import { CompanyPage } from './CompanyPage.tsx'
@@ -33,6 +35,9 @@ function open({ status = calm, data = () => panelData(), save = () => ({}), path
     if (url.includes('/api/runs?')) return { runs: [], more: 0 }
     if (url.endsWith('/api/run-kinds')) return { kinds: [], budget_limit_usd: 50 }
     if (url.includes('/layout')) return layoutOf(PANELS)
+    if (url.includes('/research?')) return { latest: {}, items: [], more: 0 }
+    if (url.includes('/thread?')) return thread([])
+    if (url === '/api/companies') return [company()]
     return data(Number(/panels\/(\d+)\/data/.exec(url)![1]))
   })
   renderWithClient(
@@ -290,5 +295,63 @@ describe('CompanyPage', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     await vi.waitFor(async () => expect(within(await runView()).getByRole('heading', { level: 2 })).toHaveFocus())
     await vi.waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('?period=quarterly&run=9#overview'))
+  })
+
+  const questions: Parameters<typeof openCompany>[0] = (method, url) => {
+    if (url === '/api/companies') return [company()]
+    if (method === 'POST') return { message: message(2, 'What about debt?', 'waiting', null), question_id: 2, run_id: 102 }
+    if (url.includes('/thread?')) return thread([group(message(1, 'Did cash cover it?'))])
+    if (url.includes('/research?')) return { latest: {}, items: [], more: 0 }
+  }
+
+  it('shows the latest questions and the box to ask', async () => {
+    openCompany(questions)
+
+    expect(await screen.findByRole('link', { name: 'Did cash cover it?' })).toHaveAttribute(
+      'href',
+      '/companies/NKE/questions#question-1',
+    )
+    expect(screen.getByRole('textbox', { name: 'Ask a new question about NIKE, Inc.' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Research this company' })).toBeVisible()
+  })
+
+  it('shows no questions for a company that is not loaded', async () => {
+    const { asked } = openCompany((_method, url) =>
+      url.endsWith('/api/companies/NKE') ? { ...calm, loaded_at: null, depth: null } : undefined,
+    )
+
+    await screen.findByRole('region', { name: 'Revenue' })
+    expect(screen.queryByRole('textbox', { name: /Ask a new question/ })).not.toBeInTheDocument()
+    expect(asked('/thread')).toEqual([])
+  })
+
+  it('opens the history at the question that was sent', async () => {
+    openCompany(questions)
+    const user = userEvent.setup()
+
+    await user.type(await screen.findByRole('textbox', { name: /Ask a new question/ }), 'What about debt?')
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+
+    expect(await screen.findByTestId('history')).toHaveTextContent('/companies/NKE/questions#question-2')
+  })
+
+  it('announces a new item without moving focus', async () => {
+    let written = false
+    const { client } = openCompany((_method, url) => {
+      if (url.includes('/research?')) {
+        return { latest: {}, items: written ? [judgment('panel:1', { title: 'Revenue' })] : [], more: 0 }
+      }
+      if (url.includes('/thread?')) return thread([])
+      if (url === '/api/companies') return [company()]
+    })
+    const arrange = screen.getByRole('link', { name: 'Arrange' })
+    await screen.findByRole('button', { name: 'Research this company' })
+    arrange.focus()
+
+    written = true
+    await act(() => client.invalidateQueries({ queryKey: ['research', 'NKE'] }))
+
+    expect(await screen.findByText('New research: Revenue.')).toHaveAttribute('role', 'status')
+    expect(arrange).toHaveFocus()
   })
 })

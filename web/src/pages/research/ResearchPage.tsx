@@ -6,6 +6,7 @@ import { useResearch, type ResearchItem, type SectionItem } from '../../api/rese
 import { PageHeading } from '../../app/PageHeading.tsx'
 import { JudgeAgainDialog } from '../../features/research/JudgeAgainDialog.tsx'
 import { JudgmentList } from '../../features/research/JudgmentList.tsx'
+import { ResearchAnnouncer } from '../../features/research/ResearchAnnouncer.tsx'
 import { ResearchAction } from '../../features/research/ResearchAction.tsx'
 import { isCall, SectionView } from '../../features/research/SectionView.tsx'
 import { Button } from '../../ui/Button.tsx'
@@ -85,6 +86,7 @@ function Reading({ company }: { company: CompanyEntry }) {
         }
       />
       {views}
+      <ResearchAnnouncer items={data?.items} />
       {!data ? (
         error ? (
           <Failure what="The research" error={error} retry={refetch} />
@@ -96,7 +98,7 @@ function Reading({ company }: { company: CompanyEntry }) {
       ) : written ? (
         <Reports ticker={ticker} items={data.items} onStarted={follow} />
       ) : (
-        <ResearchAction ticker={ticker} researched={researched} onStarted={follow} />
+        <ResearchAction ticker={ticker} researched={false} onStarted={follow} />
       )}
     </div>
   )

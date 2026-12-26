@@ -1,6 +1,12 @@
+import { useNavigate } from 'react-router'
+
+import type { CompanyStatus } from '../../api/companies.ts'
 import type { Layout, PeriodType } from '../../api/panels.ts'
 import type { Run } from '../../api/runs.ts'
 import type { JudgmentLookup } from '../../features/research/judgmentLookup.ts'
+import { ResearchOverview } from '../../features/research/ResearchOverview.tsx'
+import { AskQuestion } from '../../features/thread/AskQuestion.tsx'
+import { LatestQuestions } from '../../features/thread/LatestQuestions.tsx'
 import { isChart } from '../../panels/registry.ts'
 import { useIsPhone } from '../../ui/useIsPhone.ts'
 import { JumpToStatement } from './JumpToStatement.tsx'
@@ -11,6 +17,7 @@ import { periodWords } from './tabPeriods.ts'
 
 type Props = {
   ticker: string
+  company: CompanyStatus | undefined
   tab: PageTab
   layout: Layout
   periodType: PeriodType
@@ -19,7 +26,7 @@ type Props = {
 }
 
 /** One tab: its heading with the periods it shows, what is fixed on it, and its panels. */
-export function TabContent({ ticker, tab, layout, periodType, judgments, onRunStarted }: Props) {
+export function TabContent({ ticker, company, tab, layout, periodType, judgments, onRunStarted }: Props) {
   const isPhone = useIsPhone()
   const panels =
     isPhone && tab.key === 'overview' ? phoneOrder(tab.panels, layout.defaults, isChart) : tab.panels
@@ -41,6 +48,25 @@ export function TabContent({ ticker, tab, layout, periodType, judgments, onRunSt
         judgments={judgments}
         onRunStarted={onRunStarted}
       />
+      {tab.key === 'overview' && company?.loaded_at && (
+        <OverviewEnd company={company} onRunStarted={onRunStarted} />
+      )}
+    </>
+  )
+}
+
+/** After the panels of Overview, outside what Arrange moves: the research and the questions. */
+function OverviewEnd({ company, onRunStarted }: { company: CompanyStatus; onRunStarted: (run: Run) => void }) {
+  const navigate = useNavigate()
+  const { ticker } = company
+  const toQuestion = (questionId: number) =>
+    navigate({ pathname: `/companies/${ticker}/questions`, hash: `#question-${questionId}` })
+
+  return (
+    <>
+      <ResearchOverview company={company} onStarted={onRunStarted} />
+      <LatestQuestions ticker={ticker} />
+      <AskQuestion ticker={ticker} onSent={toQuestion} />
     </>
   )
 }

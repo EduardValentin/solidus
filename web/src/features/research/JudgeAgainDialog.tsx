@@ -9,22 +9,19 @@ import { StartRunDialog } from '../runs/StartRunDialog.tsx'
 import { targetOf } from './anchors.ts'
 import { judgeSentence } from './judgeSentence.ts'
 import { RequestButton } from './RequestButton.tsx'
+import { standardJudgments } from './standardJudgments.ts'
 
 const LABEL = 'Judge again'
 
-/** The nine standard judgments are those of a statement; those that need renewal come first. */
-const standardJudgments = (items: ResearchItem[]) =>
-  items
-    .filter((item) => item.kind === 'judgment' && targetOf(item.item).startsWith('statement:'))
-    .toSorted((first, second) => Number(second.needs_renewal) - Number(first.needs_renewal))
-
 type Props = { ticker: string; items: ResearchItem[]; onStarted?: (run: Run) => void }
 
-/** Asks which standard judgment to make again, and then for the run's budget. */
+/** Asks which standard judgment to make again, those that need renewal first, and then for the run's budget. */
 export function JudgeAgainDialog({ ticker, items, onStarted }: Props) {
   const [step, setStep] = useState<'closed' | 'choosing' | 'confirming'>('closed')
   const [picked, setPicked] = useState<string>()
-  const judgments = standardJudgments(items)
+  const judgments = standardJudgments(items).toSorted(
+    (first, second) => Number(second.needs_renewal) - Number(first.needs_renewal),
+  )
   const chosen = judgments.find((each) => each.item === picked) ?? judgments[0]
   const close = () => setStep('closed')
 
