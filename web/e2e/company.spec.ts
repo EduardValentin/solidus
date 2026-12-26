@@ -123,12 +123,18 @@ const HEADLINE: Schemas['PanelDataAnswer']['headline'] = {
   history: [44e9, 49e9, 51e9, 46.3e9, 46.4e9],
 }
 
-type Held = { more?: Schemas['PanelAnswer'][]; status?: Promise<void>; first?: Level; headline?: boolean }
+type Held = {
+  more?: Schemas['PanelAnswer'][]
+  status?: Promise<void>
+  saving?: Promise<void>
+  first?: Level
+  headline?: boolean
+}
 
 async function answerFromTheMocks(
   page: Page,
   origin: string,
-  { more = [], status, first = 'trend', headline = false }: Held = {},
+  { more = [], status, saving, first = 'trend', headline = false }: Held = {},
 ) {
   const elsewhere: string[] = []
   const unmocked: string[] = []
@@ -175,7 +181,10 @@ async function answerFromTheMocks(
       return route.abort()
     }
     asked.push(withQuery)
-    if (withQuery === 'PUT /api/companies/NKE/layout') level = request.postDataJSON().panels[0].level
+    if (withQuery === 'PUT /api/companies/NKE/layout') {
+      await saving
+      level = request.postDataJSON().panels[0].level
+    }
     if (url.pathname === '/api/companies/NKE') await status
     return route.fulfill({ json: mock() })
   })
@@ -193,7 +202,9 @@ async function tabTo(page: Page, target: Locator, key = 'Tab') {
 }
 
 test('focus follows a panel into the headline strip and back to its chart', async ({ page, baseURL }) => {
-  await answerFromTheMocks(page, new URL(baseURL!).origin, { headline: true })
+  let saved!: () => void
+  const saving = new Promise<void>((resolve) => (saved = resolve))
+  await answerFromTheMocks(page, new URL(baseURL!).origin, { headline: true, saving })
   await page.goto('/companies/NKE')
   const actions = page.getByRole('button', { name: 'Revenue actions' })
   await actions.click()
@@ -201,7 +212,12 @@ test('focus follows a panel into the headline strip and back to its chart', asyn
   const stat = page.getByRole('button', { name: /^Revenue [$]/ })
   await expect(stat).toBeFocused()
   await page.keyboard.press('Enter')
-  await page.getByRole('radio', { name: 'Glance' }).press('ArrowRight')
+  const detail = page.getByRole('radio', { name: 'Glance' })
+  await expect(detail).toBeChecked()
+  const response = page.waitForResponse((response) => response.request().method() === 'PUT')
+  saved()
+  await response
+  await detail.press('ArrowRight')
   await expect(actions).toBeFocused()
   await expect(page.getByRole('button', { name: 'Inspect' })).toBeVisible()
 })

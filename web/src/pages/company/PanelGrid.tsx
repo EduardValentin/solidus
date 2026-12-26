@@ -10,6 +10,7 @@ import { panelRows } from './gridPlace.ts'
 import { keepInView } from './keepInView.ts'
 import { PanelSlot } from './PanelSlot.tsx'
 import { followsSwitch } from './tabPeriods.ts'
+import { usePanelLevels } from './usePanelLevels.ts'
 
 type Props = {
   ticker: string
@@ -21,6 +22,7 @@ type Props = {
 
 export function PanelGrid({ panels, ...props }: Props) {
   const visit = useContext(AllDataVisit)
+  const { shown, choose, changes } = usePanelLevels(props.ticker, panels)
   const stop = useRef<() => void>(undefined)
   useEffect(() => () => stop.current?.(), [])
   function follow(id: number) {
@@ -30,9 +32,21 @@ export function PanelGrid({ panels, ...props }: Props) {
   const amongQuarters = props.periodType === 'Q' && followsSwitch(panels)
   return (
     <div className="@container grid min-w-0 gap-3 medium:gap-4">
-      {panelRows(panels, visit.panels).map(({ kind, panels }) => {
+      {panelRows(shown, visit.panels).map(({ kind, panels }) => {
         const content = panels.map((panel) => (
-          <PanelSlot key={panel.id} {...props} panel={panel} onResize={follow} amongQuarters={amongQuarters} />
+          <PanelSlot
+            key={panel.id}
+            {...props}
+            panel={panel}
+            amongQuarters={amongQuarters}
+            level={visit.panels.has(panel.id) ? 'all_data' : panel.level}
+            saveError={changes[panel.id]?.error}
+            onLevel={(next) => {
+              follow(panel.id)
+              visit.end(panel.id)
+              if (next !== panel.level) choose(panel.id, next)
+            }}
+          />
         ))
         return kind === 'stats' ? (
           <StatStrip key={panels[0].id}>{content}</StatStrip>
