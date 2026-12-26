@@ -78,18 +78,26 @@ def test_the_withhold_step_is_given_the_findings_of_the_service_and_the_fact_che
     assert asked == [("ACME", SUBJECT.keys, (f"fact-checker: {FACT}",))]
 
 
-def test_the_writer_cuts_only_what_the_findings_name_in_its_own_conversation():
+def test_the_writer_cuts_and_repairs_in_its_own_conversation():
     fixed = WITHHELD | {"fix.management.2": StepResult(
         "", (), AgentResult("", "completed", None, (), 0.0, "conversation-7"))}
 
     step = end_step("ACME", SUBJECT, fixed, never, never)
 
     assert (step.agent, step.conversation) == ("management-analyst", "conversation-7")
-    assert step.input.splitlines() == [
-        "Company: ACME", "Sections: management, capital_allocation", "Task: cut",
-        "Delete the sentence or item that each finding below names. Rewrite nothing and add nothing, also where "
-        "another of your rules says to keep the sentence. Save each named section with save_section.",
-        f"fact-checker: {FACT}"]
+    assert step.input.splitlines()[:3] == ["Company: ACME", "Sections: management, capital_allocation", "Task: cut"]
+    assert step.input.splitlines()[-1] == f"fact-checker: {FACT}"
+
+
+@pytest.mark.parametrize("rule", [
+    "Delete the statement that each finding below names",
+    "says only that a true statement names no source, and gives the source that shows it, keep the statement and add",
+    "repair only what depended on a deleted statement",
+    "a count or total of listed items",
+    "Add no new fact, figure or other source",
+])
+def test_the_cut_is_told_what_it_may_change(rule):
+    assert rule in end_step("ACME", SUBJECT, WITHHELD, never, never).input
 
 
 @pytest.mark.parametrize("facts, withheld", [

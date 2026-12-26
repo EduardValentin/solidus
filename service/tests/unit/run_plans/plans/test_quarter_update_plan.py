@@ -358,7 +358,7 @@ def test_a_finding_left_after_two_fixes_is_cut_from_the_section():
     assert "write.call_trends" in runner.steps
     assert "cut.calls.FY2026Q1" in runner.steps
     assert run["result"].splitlines()[-6:] == [
-        f"sections passed: {CALL}, call_trends", "sections withheld: none", "Cut what these findings name:",
+        f"sections passed: {CALL}, call_trends", "sections withheld: none", "Cut, or given a source, for these findings:",
         finding, "judgments renewed: 2", "nothing needs renewal"]
 
 

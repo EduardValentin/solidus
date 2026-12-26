@@ -142,5 +142,5 @@ def test_a_stopped_run_goes_on_under_the_new_rule_without_writing_or_reviewing_a
         task.step for task in runner.tasks}
     assert "Open prose points: 4." in run["result"].splitlines()
     assert run["result"].splitlines()[2:5] == [
-        "Cut what these findings name:", f"calls/FY2026Q3: {FACT_OPEN['FY2026Q3']}",
+        "Cut, or given a source, for these findings:", f"calls/FY2026Q3: {FACT_OPEN['FY2026Q3']}",
         f"calls/FY2026Q1: {FACT_OPEN['FY2026Q1']}"]

@@ -146,7 +146,7 @@ def review_lines(company: str, subjects: Sequence[Subject], done: Mapping[str, S
     cut = [finding for subject in subjects for finding in cut_findings(company, subject, done)]
     points = point_count(company, subjects, done)
     return [
-        *(["Cut what these findings name:", *cut] if cut else []),
+        *(["Cut, or given a source, for these findings:", *cut] if cut else []),
         *([f"Open prose points: {points}."] if points else []),
     ]
 
