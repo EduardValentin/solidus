@@ -1,6 +1,8 @@
+import { Scale } from 'lucide-react'
 import { useId } from 'react'
 
 import { Button } from '../../ui/Button.tsx'
+import { MenuAction } from '../../ui/Menu.tsx'
 import { useResearchWork } from './useResearchWork.ts'
 
 type Props = {
@@ -18,18 +20,18 @@ type Props = {
 export function RequestButton({ ticker, label, plain = false, onClick }: Props) {
   const { working, unavailable } = useResearchWork(ticker)
   const reasonId = useId()
+  const request = () => !unavailable && onClick()
+  const describedBy = working ? reasonId : undefined
 
   return (
     <div className="flex flex-col items-start gap-1">
-      <Button
-        variant={plain ? 'plain' : 'secondary'}
-        aria-disabled={unavailable}
-        aria-describedby={working ? reasonId : undefined}
-        onClick={() => !unavailable && onClick()}
-      >
-        {label}
-      </Button>
-      {/* A panel's title row holds its height, and the run's own view says the same in sight. */}
+      {plain ? (
+        <MenuAction icon={Scale} label={label} unavailable={unavailable} describedBy={describedBy} onClick={request} />
+      ) : (
+        <Button aria-disabled={unavailable} aria-describedby={describedBy} onClick={request}>
+          {label}
+        </Button>
+      )}
       {working && (
         <p id={reasonId} className={plain ? 'sr-only' : 'text-caption text-quiet'}>
           A run is working for this company

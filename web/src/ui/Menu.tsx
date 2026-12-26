@@ -1,9 +1,10 @@
 import { Popover } from '@base-ui/react/popover'
 import { cx } from 'class-variance-authority'
 import { Check, type LucideIcon } from 'lucide-react'
-import { useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react'
+import { createContext, useContext, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react'
 import { Link, type To } from 'react-router'
 
+import { Button } from './Button.tsx'
 import { Dialog } from './Dialog.tsx'
 import { useMediaQuery } from './useMediaQuery.ts'
 
@@ -38,6 +39,29 @@ function move(event: KeyboardEvent<HTMLButtonElement | HTMLAnchorElement>) {
   }
 }
 
+const itemStyle = 'flex min-h-12 w-full items-center gap-3 rounded-control px-3 py-2 text-left hover:bg-hover medium:min-h-11 medium:text-control'
+const InsideMenu = createContext(false)
+
+type ActionProps = {
+  icon: LucideIcon
+  label: string
+  unavailable?: boolean
+  describedBy?: string
+  onClick: () => void
+}
+
+export function MenuAction({ icon: Icon, label, unavailable, describedBy, onClick }: ActionProps) {
+  const props = { 'aria-disabled': unavailable, 'aria-describedby': describedBy, onClick }
+  if (!useContext(InsideMenu))
+    return <Button variant="plain" {...props}>{label}</Button>
+  return (
+    <button type="button" onKeyDown={move} className={itemStyle} {...props}>
+      <Icon aria-hidden size={18} />
+      {label}
+    </button>
+  )
+}
+
 export function Menu({ title, trigger, items, header, footer }: Props) {
   const sheet = useMediaQuery('(max-width: 760px)')
   const [open, setOpen] = useState(false)
@@ -56,7 +80,7 @@ export function Menu({ title, trigger, items, header, footer }: Props) {
             </>
           )
           const row = cx(
-            'flex min-h-12 w-full items-center gap-3 rounded-control px-3 py-2 text-left hover:bg-hover medium:min-h-11 medium:text-control',
+            itemStyle,
             selected && 'bg-tint text-accent',
             'destructive' in item && item.destructive && 'text-loss',
           )
@@ -90,8 +114,12 @@ export function Menu({ title, trigger, items, header, footer }: Props) {
             </li>
           )
         })}
+        {footer && (
+          <li>
+            <InsideMenu value>{footer}</InsideMenu>
+          </li>
+        )}
       </ul>
-      {footer}
     </>
   )
   if (sheet)
@@ -107,7 +135,7 @@ export function Menu({ title, trigger, items, header, footer }: Props) {
         <Popover.Positioner align="end" sideOffset={6} className="z-50">
           <Popover.Popup
             aria-label={title}
-            className="max-h-(--available-height) w-72 max-w-(--available-width) overflow-auto rounded-panel border border-rule bg-surface p-2 text-ink shadow-floating"
+            className="max-h-(--available-height) w-72 max-w-(--available-width) overflow-auto rounded-panel border border-rule bg-raised p-2 text-ink shadow-floating"
           >
             {rows}
           </Popover.Popup>
