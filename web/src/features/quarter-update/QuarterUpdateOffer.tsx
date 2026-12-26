@@ -17,7 +17,7 @@ export function QuarterUpdateOffer({ ticker, open, onToggle, ref }: Props) {
   return (
     <Notice
       action={
-        <Button ref={ref} aria-expanded={open} onClick={onToggle}>
+        <Button variant="plain" ref={ref} aria-expanded={open} onClick={onToggle}>
           {updateTitle(update)}
         </Button>
       }

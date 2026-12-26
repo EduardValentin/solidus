@@ -117,9 +117,11 @@ type ChoiceProps = { label: string; checked: boolean; onChange: () => void; chil
 function Choice({ children, ...box }: ChoiceProps) {
   const noteId = useId()
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4">
+    <div className="grid pb-2">
       <Check {...box} aria-describedby={noteId} />
-      <span id={noteId}>{children}</span>
+      <span id={noteId} className="pl-8">
+        {children}
+      </span>
     </div>
   )
 }
