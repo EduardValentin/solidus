@@ -2,7 +2,7 @@ import { Plus } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 
 import { useCreateTemplate } from '../../api/templates.ts'
-import { Refusal } from '../../features/runs/Refusal.tsx'
+import { Refusal } from '../../ui/Refusal.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { Field } from '../../ui/Field.tsx'

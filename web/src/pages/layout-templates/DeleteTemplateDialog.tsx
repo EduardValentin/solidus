@@ -1,5 +1,5 @@
 import { useDeleteTemplate, useLayoutTemplate, type TemplateSummary } from '../../api/templates.ts'
-import { Refusal } from '../../features/runs/Refusal.tsx'
+import { Refusal } from '../../ui/Refusal.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { Skeleton } from '../../ui/State.tsx'

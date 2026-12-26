@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router'
 
-import { ApiError } from '../../api/client.ts'
 import type { Level, Tab } from '../../api/panels.ts'
 import type { Template } from '../../api/templates.ts'
 import { LEVELS, levelIndex } from '../../panels/frame/levels.ts'
@@ -10,7 +9,7 @@ import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { Select } from '../../ui/Field.tsx'
 import { counted } from '../../ui/format.ts'
-import { Notice } from '../../ui/Notice.tsx'
+import { Refusal } from '../../ui/Refusal.tsx'
 import { Panel } from '../../ui/Panel.tsx'
 import { State } from '../../ui/State.tsx'
 import { useIsPhone } from '../../ui/useIsPhone.ts'
@@ -157,7 +156,7 @@ export function Arranging({ ticker, start, template, onUnsaved, actions }: Props
           actions,
         )}
       <div ref={rest} className="grid min-w-0 content-start gap-4 medium:col-span-7 medium:col-start-1">
-        {save.error && <Refusal error={save.error} />}
+        {save.error && <Refusal lead="The arrangement could not be saved" error={save.error} />}
         <Select
           label="Subject"
           data-control="tab"
@@ -199,21 +198,5 @@ export function Arranging({ ticker, start, template, onUnsaved, actions }: Props
           </aside>
         ))}
     </>
-  )
-}
-
-function Refusal({ error }: { error: Error }) {
-  const reasons = error instanceof ApiError ? error.reasons : []
-  return (
-    <Notice role="alert" tone="loss">
-      <p>The arrangement could not be saved{reasons.length === 0 && `: ${error.message}`}</p>
-      {reasons.length > 0 && (
-        <ul className="list-disc pl-5">
-          {reasons.map((reason) => (
-            <li key={reason}>{reason}</li>
-          ))}
-        </ul>
-      )}
-    </Notice>
   )
 }

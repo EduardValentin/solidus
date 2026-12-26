@@ -4,7 +4,7 @@ import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { Field } from '../../ui/Field.tsx'
 import { dollars } from '../../ui/format.ts'
-import { Refusal } from './Refusal.tsx'
+import { Refusal } from '../../ui/Refusal.tsx'
 
 type Props = {
   title: string

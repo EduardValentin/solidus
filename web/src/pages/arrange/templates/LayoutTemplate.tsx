@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import type { Layout } from '../../../api/panels.ts'
 import { useChooseTemplate, useLayoutTemplate, useLayoutTemplates } from '../../../api/templates.ts'
-import { Refusal } from '../../../features/runs/Refusal.tsx'
+import { Refusal } from '../../../ui/Refusal.tsx'
 import { Button, ButtonLink } from '../../../ui/Button.tsx'
 import { counted } from '../../../ui/format.ts'
 import { Notice } from '../../../ui/Notice.tsx'

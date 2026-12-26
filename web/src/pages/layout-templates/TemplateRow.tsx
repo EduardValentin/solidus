@@ -2,7 +2,7 @@ import { Copy, Ellipsis, Pencil, Star, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { useUpdateTemplate, type TemplateSummary } from '../../api/templates.ts'
-import { Refusal } from '../../features/runs/Refusal.tsx'
+import { Refusal } from '../../ui/Refusal.tsx'
 import { Button, IconButton } from '../../ui/Button.tsx'
 import { counted } from '../../ui/format.ts'
 import { ListRow } from '../../ui/ListRow.tsx'

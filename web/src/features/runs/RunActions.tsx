@@ -5,7 +5,7 @@ import { isActive, useCancelRun, useContinueRun, useRunKinds, type Run } from '.
 import { Button } from '../../ui/Button.tsx'
 import { dollars } from '../../ui/format.ts'
 import { BudgetDialog } from './BudgetDialog.tsx'
-import { Refusal } from './Refusal.tsx'
+import { Refusal } from '../../ui/Refusal.tsx'
 
 /** What the owner can do with a run: stop one that waits or works, continue one that broke off. */
 export function RunActions({ run, onStopGone }: { run: Run; onStopGone?: () => void }) {
