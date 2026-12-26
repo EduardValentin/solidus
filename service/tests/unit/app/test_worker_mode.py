@@ -19,6 +19,7 @@ from fakes import (
     InMemoryStorage,
 )
 from fakes.panel_service import seeded_panels
+from port_contracts.projection_store import ALFA, projection, save
 from solidus.app import runtime
 from solidus.app.__main__ import main
 from solidus.app.config import PLACEHOLDER_USER_AGENT
@@ -27,7 +28,9 @@ from solidus.figure_addresses.usecases.facade import store_figure_sources
 from solidus.interfaces.worker.facade import run_worker
 from solidus.kernel.facade import Company, KpiDefinition, KpiValue, LineItemValue
 from solidus.kpis.usecases.facade import KpiPorts
-from solidus.research_items.usecases.facade import ResearchPorts
+from solidus.projections.usecases.facade import ProjectionSigns, ProjectionVerdictInputs
+from solidus.research_items.ports.facade import Finding, Section, Stamp
+from solidus.research_items.usecases.facade import ResearchPorts, ResearchSignSource
 from solidus.sources.sec.parse.facade import SecParser
 
 COMPOSE_FILE = Path(__file__).parents[4] / "compose.yaml"
@@ -222,14 +225,16 @@ def test_a_waiting_kpi_comes_with_its_last_value():
     assert (definition.name, period.fiscal_quarter, last) == ("stores_opened", 2, LAST_VALUE)
 
 
-def run_plans(storage: InMemoryStorage) -> dict:
+def run_plans(storage: InMemoryStorage, items: InMemoryResearchStore | None = None,
+              projections: InMemoryProjectionStore | None = None) -> dict:
     _, panels = seeded_panels()
-    research = ResearchPorts(InMemoryResearchStore(), storage, store_figure_sources, lambda: datetime.now(UTC),
-                             lambda company: ())
-    companies = CompanyPorts(FakeSecSource({}), SecParser(), storage, InMemoryJobQueue(), (), lambda: datetime.now(UTC))
+    projections = projections or InMemoryProjectionStore()
+    research = ResearchPorts(items or InMemoryResearchStore(), storage, store_figure_sources, lambda: datetime.now(UTC),
+                             lambda company: (), ProjectionVerdictInputs(projections))
+    companies = CompanyPorts(FakeSecSource({}), SecParser(), storage, InMemoryJobQueue(),
+                             (ResearchSignSource(research), ProjectionSigns(projections)), lambda: datetime.now(UTC))
     return runtime.build_run_plans(FakeAgentDefinitions(), storage,
-                                   kpi_ports(storage), research, companies, panels,
-                                   InMemoryProjectionStore())
+                                   kpi_ports(storage), research, companies, panels, projections)
 
 
 def test_the_research_and_judgment_kinds_are_known():
@@ -272,3 +277,49 @@ def test_closing_gaps_passes_over_a_peer_that_is_not_loaded():
 
     assert [step.key for step in plan.steps({"company": "ACME"}, {})] == [
         "collect.ACME", "collect.BETA", "summary"]
+
+
+def test_a_verdict_is_refused_with_every_reason_for_a_company_with_nothing():
+    judging = run_plans(InMemoryStorage())["verdict"]
+
+    assert judging.default_budget_usd == 5.0
+    assert judging.refusals("NONE", {}) == [
+        "NONE is not researched; run research first", "NONE has no projection; propose and settle one first"]
+
+
+def settled_company() -> tuple[InMemoryStorage, InMemoryProjectionStore]:
+    storage, projections = InMemoryStorage(), InMemoryProjectionStore()
+    with closing(storage.open()) as store:
+        store.register_company(Company(ALFA, "0000000002", ALFA, "1231"))
+        store.mark_loaded(ALFA, datetime.now(UTC))
+    save(projections, projection(cases=("bull", "base", "bear")))
+    with projections.writing(ALFA) as writer:
+        writer.mark_settled(datetime.now(UTC))
+    return storage, projections
+
+
+def saved_section(key: str, *findings: Finding) -> Section:
+    return Section(ALFA, key, key, "It sells shoes.", {}, "has_findings" if findings else "passed", findings,
+                   Stamp(date(2026, 5, 31), 2026), None, datetime.now(UTC))
+
+
+def test_a_settled_projection_does_not_stand_in_for_research():
+    storage, projections = settled_company()
+
+    judging = run_plans(storage, projections=projections)["verdict"]
+
+    assert judging.refusals(ALFA, {}) == [f"{ALFA} is not researched; run research first"]
+
+
+@pytest.mark.parametrize("section, refusals", [
+    (saved_section("verdict"), [f"{ALFA} is not researched; run research first"]),
+    (saved_section("business", Finding("heading", 1, "a section holds no heading")),
+     [f"{ALFA} is not researched; run research first"]),
+    (saved_section("business"), []),
+])
+def test_only_a_passed_item_besides_the_verdict_is_research_for_a_verdict(section, refusals):
+    storage, projections = settled_company()
+    items = InMemoryResearchStore()
+    items.save_section(section)
+
+    assert run_plans(storage, items, projections)["verdict"].refusals(ALFA, {}) == refusals

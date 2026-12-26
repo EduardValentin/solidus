@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { projection, tracked, tracking, valuedCase } from '../src/features/projection/testing.ts'
+import { noVerdict, projection, tracked, tracking, valuedCase, verdict } from '../src/features/projection/testing.ts'
 import { answerFromTheMocks, run, sidewaysScroll, tabTo } from './support.ts'
 
 const edited = projection({
@@ -14,6 +14,7 @@ test('open a stored projection and change an assumption by keyboard', async ({ p
     'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/NKE/projection': () => stored,
     'GET /api/companies/NKE/projection/tracking': () => tracking([tracked('growth')]),
+    'GET /api/companies/NKE/verdict': noVerdict,
     'PUT /api/companies/NKE/projection/cases/base/values': () => (stored = edited),
   })
 
@@ -78,6 +79,7 @@ test('have a projection proposed at phone width', async ({ page, baseURL }) => {
       return proposing()
     },
     'GET /api/companies/NKE/projection/tracking': () => tracking([tracked('growth')]),
+    'GET /api/companies/NKE/verdict': noVerdict,
   })
   await page.route('**/api/companies/NKE/projection', (route) =>
     ended ? route.fulfill({ json: reasoned }) : route.fulfill({ status: 404, json: { error: 'NKE has no projection' } }),
@@ -113,6 +115,56 @@ test('have a projection proposed at phone width', async ({ page, baseURL }) => {
   )
   expect(await sidewaysScroll(page), 'sideways scroll with the reasoning').toBeLessThanOrEqual(0)
 
+  expect(elsewhere, 'requests to another origin').toEqual([])
+  expect(unmocked, 'api calls without a mock').toEqual([])
+})
+
+test('get the verdict by keyboard at phone width', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  let started = false
+  let ended = false
+  let finish = () => {}
+  const released = new Promise<void>((resolve) => (finish = resolve))
+  const judging = () => ({ ...run(9, ended ? 'completed' : 'running'), kind: 'verdict' })
+  const { elsewhere, unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, {
+    'GET /api/runs': () => ({ runs: started && !ended ? [judging()] : [], more: 0 }),
+    'GET /api/runs/9': judging,
+    'GET /api/run-kinds': () => ({ kinds: [{ kind: 'verdict', default_budget_usd: 5 }], budget_limit_usd: 50 }),
+    'POST /api/runs': () => {
+      started = true
+      return judging()
+    },
+    'GET /api/companies/NKE/projection': () =>
+      projection({ state: 'settled', settled_at: '2026-12-20T12:00:00+00:00' }),
+    'GET /api/companies/NKE/projection/tracking': () => tracking([tracked('growth')]),
+    'GET /api/companies/NKE/verdict': () => (ended ? verdict() : noVerdict()),
+  })
+  await page.route('**/api/runs/9/events/stream**', async (route) => {
+    await released
+    ended = true
+    await route.fulfill({ contentType: 'text/event-stream', body: 'event: end\ndata: {}\n\n' })
+  })
+
+  await page.goto('/companies/NKE/projection')
+  await expect(page.getByText('No verdict yet.')).toBeVisible()
+  await tabTo(page, page.getByRole('button', { name: 'Get the verdict' }))
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Get the verdict' })
+  await expect(dialog.getByRole('spinbutton', { name: 'Budget, in estimated dollars' })).toHaveValue('5')
+  await tabTo(page, dialog.getByRole('button', { name: 'Start' }))
+  await page.keyboard.press('Enter')
+
+  const progress = page.getByRole('region', { name: 'NKE · Verdict' })
+  await expect(progress.getByRole('heading', { level: 2 })).toBeFocused()
+  expect(await sidewaysScroll(page), 'sideways scroll while the run works').toBeLessThanOrEqual(0)
+
+  finish()
+
+  await expect(page.getByText('Investable')).toBeVisible()
+  await expect(page.getByText('Management: passes')).toBeVisible()
+  await expect(progress).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Get the verdict' })).toBeVisible()
+  expect(await sidewaysScroll(page), 'sideways scroll with the verdict').toBeLessThanOrEqual(0)
   expect(elsewhere, 'requests to another origin').toEqual([])
   expect(unmocked, 'api calls without a mock').toEqual([])
 })

@@ -32,5 +32,6 @@ describe('useWorkingReply', () => {
     await waitFor(() => expect(result.current).toBeNull())
     await waitFor(() => expect(read()).toContainEqual(['projection', 'NKE']))
     expect(read()).toContainEqual(['projection-tracking', 'NKE'])
+    expect(read()).toContainEqual(['verdict', 'NKE'])
   })
 })

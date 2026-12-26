@@ -85,6 +85,7 @@ from solidus.kernel.run_caller import calling_run, RunCaller
 from solidus.kernel.stored_projections import StoredProjection
 from solidus.kernel.table_names import PROJECTION_CASE_TABLE, QUARTER_TABLE, TABLE_NAMES
 from solidus.kernel.tickers import InvalidTicker, ticker_symbol
+from solidus.kernel.verdicts import projection_refusals, VerdictInputs
 from solidus.kernel.written_periods import period_name, written_period, WrittenPeriod
 from solidus.kernel.year_end_changes import YearEndChange
 from solidus.kernel.year_range import YearRange
@@ -163,6 +164,7 @@ __all__ = [
     "ProjectedYear",
     "PROJECTION_CASE_TABLE",
     "PROJECTION_CASES",
+    "projection_refusals",
     "PROJECTION_STAGES",
     "ProjectionAssumptions",
     "ProjectionBase",
@@ -193,6 +195,7 @@ __all__ = [
     "TextFigure",
     "TreeProjection",
     "UNRESOLVED_PROBLEMS",
+    "VerdictInputs",
     "WAITING_STATUSES",
     "ticker_symbol",
     "period_name",

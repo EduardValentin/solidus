@@ -5,7 +5,7 @@ from datetime import datetime
 
 from solidus.collection.ports.facade import Storage, StoreReader
 from solidus.figure_addresses.ports.facade import FigureSource
-from solidus.research_items.ports.facade import PanelsOf, ResearchStore
+from solidus.research_items.ports.facade import PanelsOf, ResearchStore, VerdictInputsSource
 
 
 @dataclass(frozen=True)
@@ -15,6 +15,7 @@ class ResearchPorts:
     sources_of: Callable[[StoreReader], Sequence[FigureSource]]
     now: Callable[[], datetime]
     panels_of: PanelsOf
+    verdict_inputs: VerdictInputsSource
 
 
 @contextmanager

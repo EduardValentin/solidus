@@ -102,6 +102,8 @@ ROUTES = {
     ("post", "/api/companies/{ticker}/judgments/confirm"),
     ("get", "/api/companies/{ticker}/research"),
     ("get", "/api/companies/{ticker}/research/item"),
+    ("put", "/api/companies/{ticker}/verdict"),
+    ("get", "/api/companies/{ticker}/verdict"),
     ("put", "/api/companies/{ticker}/projection"),
     ("put", "/api/companies/{ticker}/projection/cases/{case}/values"),
     ("put", "/api/companies/{ticker}/projection/reasoning"),
@@ -445,7 +447,7 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
                 for operation in operations.values() if "requestBody" in operation]
     schemas = [request["content"]["application/json"]["schema"] for request in requests]
     bodies = [schema["$ref"].rsplit("/", 1)[1] for schema in schemas if "$ref" in schema]
-    assert len(bodies) == 25
+    assert len(bodies) == 26
     plain_objects = [schema for schema in schemas if "$ref" not in schema]
     assert len(plain_objects) == 2 and all(schema["description"].strip() for schema in plain_objects)
     for body in bodies:
@@ -669,6 +671,7 @@ STUB_FIGURE = {"name": "revenue", "period": "FY2025", "number_as_written": "1,00
 STUB_RESOLVE = {"company": "MINI", "source": "breakdown", "name": "segments/Europe, Middle East and Africa",
                 "period_type": "FY"}
 STUB_SECTION = {"key": "business", "body": "Sells shoes."}
+STUB_VERDICT = {"business_fundamentals": "passes", "management": "fails", "body": "Ten answers."}
 STUB_JUDGMENT = {"target": "panel:7", "level": "fine", "text": "Steady.",
                  "sources": [{"kind": "table", "ref": "balance_sheet", "note": ""}]}
 STUB_NODES = [{"name": "revenue", "label": "Revenue", "unit": "USD"}]
@@ -736,6 +739,8 @@ STUB_ROUTES = [
      {"company": "MINI", "include_text": True, "limit": 3, "offset": 2}),
     ("get", f"{COMPANY}/research/item", {"params": {"item": "section:business"}}, "read_research_item",
      {"company": "MINI", "item": "section:business"}),
+    ("put", f"{COMPANY}/verdict", {"json": STUB_VERDICT}, "save_verdict", {"company": "MINI", **STUB_VERDICT}),
+    ("get", f"{COMPANY}/verdict", {}, "read_verdict", {"company": "MINI"}),
     ("get", f"{COMPANY}/documents", {"params": {"kind": "web", "limit": 3, "offset": 2}}, "list_documents",
      {"company": "MINI", "kind": "web", "limit": 3, "offset": 2}),
     ("get", f"{COMPANY}/documents/search", {"params": {"query": "debt", "path": "MINI/a.md"}}, "search_documents",

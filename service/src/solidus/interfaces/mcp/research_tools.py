@@ -60,3 +60,17 @@ def register(server: MCPServer, operations: ResearchOperations, gate: RunGate) -
         company: Company, item: Annotated[str, Field(description=descriptions.RESEARCH_ITEM)],
     ) -> Result:
         return answer("read_research_item", lambda: operations.read_research_item(company=company, item=item))
+
+    @described(descriptions.SAVE_VERDICT, scope=writes("company"))
+    def save_verdict(
+        company: Company,
+        business_fundamentals: Annotated[str, Field(description=descriptions.BUSINESS_FUNDAMENTALS)],
+        management: Annotated[str, Field(description=descriptions.VERDICT_MANAGEMENT)],
+        body: Annotated[str, Field(description=descriptions.VERDICT_BODY)],
+    ) -> Result:
+        return answer("save_verdict", lambda: operations.save_verdict(
+            company=company, business_fundamentals=business_fundamentals, management=management, body=body))
+
+    @described(descriptions.READ_VERDICT, scope=READS)
+    def read_verdict(company: Company) -> Result:
+        return answer("read_verdict", lambda: operations.read_verdict(company=company))
