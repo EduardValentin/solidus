@@ -48,6 +48,16 @@ describe('JudgeAction', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('adds no line to a panel title row while a run works, and still says why to a screen reader', async () => {
+    serveRuns([run({ kind: 'judgment' })])
+    renderWithClient(<JudgeAction ticker="NKE" target="panel:7" exists={false} plain />)
+    const button = screen.getByRole('button', { name: 'Judge this' })
+
+    await vi.waitFor(() => expect(button).toHaveAccessibleDescription('A run is working for this company'))
+
+    expect(screen.getByText('A run is working for this company')).toHaveClass('sr-only')
+  })
+
   it("shows the service's reasons when the start is refused", async () => {
     serve((method, url) => {
       if (method === 'POST') {
