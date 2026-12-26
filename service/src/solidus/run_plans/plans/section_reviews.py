@@ -13,8 +13,13 @@ from solidus.run_plans.ports.facade import AgentStep, ServiceStep, Step, StepRes
 
 REVIEWERS = (ADVISER, "fact-checker")
 CUT = ("Task: cut\n"
-       "Delete the sentence or item that each finding below names. Rewrite nothing and add nothing, also where "
-       "another of your rules says to keep the sentence. Save each named section with save_section.")
+       "Delete the statement that each finding below names. But where a finding says only that a true statement names "
+       "no source, and gives the source that shows it, keep the statement and add that source.\n"
+       "Then repair only what depended on a deleted statement, so that what is left is true and reads as whole "
+       "sentences: a pronoun or topic that lost its noun, a bold topic, a count or total of listed items, a link such "
+       "as \"the middle\", an item that no longer says what it is about.\n"
+       "Add no new fact, figure or other source, and change nothing else. This holds also where another of your rules "
+       "says to keep a sentence. Save each named section with save_section.")
 
 # (company, the subject's keys, the open findings) -> the keys withheld, joined by ", "
 Withhold = Callable[[str, Sequence[str], Sequence[str]], str]
@@ -74,7 +79,7 @@ def withheld_keys(subject: Subject, done: Mapping[str, StepResult]) -> tuple[str
 
 
 def cut_findings(company: str, subject: Subject, done: Mapping[str, StepResult]) -> list[str]:
-    """The findings whose statement a cut deleted, of the keys no longer withheld, without the reviewer's name."""
+    """The findings a cut answered, of the keys no longer withheld, without the reviewer's name."""
     if f"cut.{subject.name}" not in done:
         return []
     given = _cuttable(open_findings(section_review(company, subject), done))

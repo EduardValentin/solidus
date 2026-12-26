@@ -330,7 +330,7 @@ def test_a_finding_left_after_two_fixes_is_cut_and_the_result_names_it():
         ("ACME", ("management", "capital_allocation"), (f"fact-checker: {FINDING}",))]
     assert run["status"] == "completed"
     assert run["result"] == ("Peers: LULU.\n11 of 11 sections passed their reviews.\n"
-                             f"Cut what these findings name:\n{FINDING}\n"
+                             f"Cut, or given a source, for these findings:\n{FINDING}\n"
                              "No section was withheld.\n9 judgments were asked for.")
 
 
