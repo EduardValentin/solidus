@@ -33,9 +33,8 @@ function Entry({ ticker, judgment, onStarted }: { ticker: string; judgment: Judg
   if (state !== 'passed' || !level) {
     return (
       <div id={anchor} tabIndex={-1} className="flex min-h-13 items-center gap-3 py-2">
-        <div className="grid min-w-0 flex-1 justify-items-start gap-1 medium:flex medium:items-center medium:justify-between medium:gap-3">
-          <span className="text-control font-medium">{title}</span>
-          <JudgmentState judgment={judgment} />
+        <div className="min-w-0 flex-1 text-control font-medium">
+          <Named judgment={judgment} />
         </div>
         <JudgeAction
           ticker={ticker}
@@ -50,8 +49,18 @@ function Entry({ ticker, judgment, onStarted }: { ticker: string; judgment: Judg
   }
 
   return (
-    <Disclosure id={anchor} title={title} meta={<JudgmentState judgment={judgment} />}>
+    <Disclosure id={anchor} title={<Named judgment={judgment} />}>
       <JudgmentDetail ticker={ticker} judgment={judgment} onStarted={onStarted} />
     </Disclosure>
+  )
+}
+
+/** The judgment's title with its state: under it on a phone, at the other end where there is room. */
+function Named({ judgment }: { judgment: JudgmentItem }) {
+  return (
+    <span className="grid min-w-0 justify-items-start gap-1 medium:flex medium:items-center medium:justify-between medium:gap-3">
+      <span>{judgment.title}</span>
+      <JudgmentState judgment={judgment} />
+    </span>
   )
 }
