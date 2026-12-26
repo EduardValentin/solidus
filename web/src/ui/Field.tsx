@@ -23,7 +23,7 @@ function FieldLabel({ label, hideLabel, className, error, id, children }: Label 
         {children}
       </div>
       {error && (
-        <span id={id + '-error'} className="text-loss">
+        <span id={id + '-error'} role="alert" className="text-loss">
           {error}
         </span>
       )}

@@ -1,72 +1,69 @@
-import type { Projection, ProjectionCase } from '../../api/projections.ts'
-import { boxStyle } from '../../ui/boxStyle.ts'
+import type { CaseName, Projection, ProjectionCase } from '../../api/projections.ts'
+import { Comparison } from '../../ui/Comparison.tsx'
 import { formatFigure, signedPercent } from '../../ui/format.ts'
+import { Notice } from '../../ui/Notice.tsx'
+import { Panel } from '../../ui/Panel.tsx'
 import { CASES } from './cases.ts'
-
-const RETURN =
-  'm-0 mt-4 text-size-feature leading-title font-heading tracking-[-0.035em] max-tablet:text-size-small-figure max-[370px]:text-size-brand'
 
 /** The three cases side by side: the yearly return of each and where it stands in the last year. */
 export function CaseSummary({ projection }: { projection: Projection }) {
   const last = projection.fiscal_years.at(-1)!
+  const cases = CASES.map(({ value, label }) => ({
+    value,
+    label,
+    found: projection.cases.find((each) => each.case === value),
+  }))
+  const inLastYear = (found: ProjectionCase | undefined, name: string) =>
+    found?.years.find((year) => year.fiscal_year === last)?.figures[name] ?? null
 
   return (
-    <section className={boxStyle}>
-      <h2 className="mt-0">Annual return</h2>
-      <p className="text-size-note text-muted">Share price and figures of FY{last}; revenue in US dollars, millions.</p>
-      <dl className="m-0 mt-12 grid grid-cols-3 gap-12 max-tablet:gap-6">
-        {CASES.map(({ value, label }) => (
-          <Column key={value} label={label} found={projection.cases.find((each) => each.case === value)} last={last} />
-        ))}
-      </dl>
-      {projection.warnings.length > 0 && (
-        <ul className="m-0 mt-14 pl-20 text-size-note text-watch">
-          {projection.warnings.map((warning) => (
-            <li key={warning} className="list-disc">
-              {warning}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  )
-}
-
-function Column({ label, found, last }: { label: string; found: ProjectionCase | undefined; last: number }) {
-  const figures = found?.years.find((year) => year.fiscal_year === last)?.figures
-  const yearly = found?.yearly_return_pct ?? null
-  const beneath = [
-    ['Share price', formatFigure(found?.share_price ?? null, 'USD per share')],
-    ['Revenue', formatFigure(figures?.revenue ?? null, 'USD')],
-    ['EPS', formatFigure(figures?.eps ?? null, 'USD per share')],
-  ]
-
-  return (
-    <div className="min-w-0">
-      <dt className="text-size-note text-muted">{label}</dt>
-      <dd className={`${RETURN} ${tone(label, yearly)}`}>
-        {yearly === null ? (
-          '—'
-        ) : (
-          <>
-            {signedPercent(yearly).slice(0, -1)}
-            <span className="text-[length:0.64em]">%</span>
-          </>
+    <Panel title="Annual return" meta={`To FY${last}`}>
+      <div className="grid min-w-0 gap-3">
+        <Comparison
+          caption="The three cases"
+          columns={cases.map(({ value, label, found }) => ({
+            key: value,
+            label,
+            tone: tone(value, found?.yearly_return_pct ?? null),
+          }))}
+          rows={[
+            {
+              label: 'Annual return',
+              values: cases.map(({ found }) =>
+                found?.yearly_return_pct == null ? '—' : signedPercent(found.yearly_return_pct),
+              ),
+            },
+            {
+              label: 'Share price',
+              values: cases.map(({ found }) => formatFigure(found?.share_price ?? null, 'USD per share')),
+            },
+            {
+              label: 'Revenue, $M',
+              values: cases.map(({ found }) => formatFigure(inLastYear(found, 'revenue'), 'USD')),
+            },
+            {
+              label: 'EPS',
+              values: cases.map(({ found }) => formatFigure(inLastYear(found, 'eps'), 'USD per share')),
+            },
+          ]}
+        />
+        {projection.warnings.length > 0 && (
+          <Notice tone="watch">
+            <ul>
+              {projection.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          </Notice>
         )}
-      </dd>
-      {beneath.map(([name, value]) => (
-        <dd key={name} className="m-0 mt-8 text-size-note">
-          <span className="block text-size-caption text-muted">{name}</span>
-          {value}
-        </dd>
-      ))}
-    </div>
+      </div>
+    </Panel>
   )
 }
 
 // A loss reads as one in any case; of the gains, only the bull case is coloured.
-function tone(label: string, yearly: number | null) {
-  if (yearly === null) return ''
-  if (yearly < 0) return 'text-concern'
-  return label === 'Bull' && yearly > 0 ? 'text-fine' : ''
+function tone(shown: CaseName, yearly: number | null) {
+  if (yearly === null) return undefined
+  if (yearly < 0) return 'loss'
+  return shown === 'bull' && yearly > 0 ? 'gain' : undefined
 }

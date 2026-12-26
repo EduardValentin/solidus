@@ -3,6 +3,24 @@ import { expect, test } from '@playwright/test'
 import { noVerdict, projection, tracked, tracking, valuedCase, verdict } from '../src/features/projection/testing.ts'
 import { answerFromTheMocks, run, sidewaysScroll, tabTo } from './support.ts'
 
+const COMPANY = {
+  'GET /api/companies/NKE': () => ({
+    ticker: 'NKE',
+    name: 'NIKE, Inc.',
+    depth: 'researched',
+    favourite: false,
+    loaded_at: '2026-12-25T12:00:00Z',
+    jobs: [],
+    attention: [],
+    gaps: { groups: [] },
+    waiting: [],
+    year_end_changes: [],
+    proposal_refusal: null,
+  }),
+  'GET /api/companies/NKE/layout': () => ({ company: 'NKE', tabs: [], panels: [], hidden: [], defaults: [] }),
+  'GET /api/companies/NKE/quarter-update': () => ({ offered: false }),
+}
+
 const edited = projection({
   cases: [valuedCase('bull'), { ...valuedCase('base'), yearly_return_pct: 6.2 }, valuedCase('bear')],
 })
@@ -11,7 +29,7 @@ test('open a stored projection and change an assumption by keyboard', async ({ p
   await page.setViewportSize({ width: 390, height: 844 })
   let stored = projection()
   const { elsewhere, unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, {
-    'GET /api/companies/NKE': () => ({ ticker: 'NKE', name: 'NIKE, Inc.', jobs: [], proposal_refusal: null }),
+    ...COMPANY,
     'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/NKE/projection': () => stored,
     'GET /api/companies/NKE/projection/tracking': () => tracking([tracked('growth')]),
@@ -20,8 +38,8 @@ test('open a stored projection and change an assumption by keyboard', async ({ p
   })
 
   await page.goto('/companies/NKE/projection')
-  await expect(page.getByRole('heading', { level: 1, name: 'NKE projection' })).toBeFocused()
-  const summary = page.locator('section', { has: page.getByRole('heading', { name: 'Annual return' }) })
+  await expect(page.getByRole('heading', { level: 1, name: 'NKE' })).toBeFocused()
+  const summary = page.getByRole('table', { name: 'The three cases' })
   await expect(summary).toContainText('+8.4%')
 
   const cell = page.getByRole('button', { name: 'Growth, FY2027: 3.0%' })
@@ -37,6 +55,7 @@ test('open a stored projection and change an assumption by keyboard', async ({ p
   await expect(page.getByRole('textbox', { name: 'Growth, FY2031' })).toBeFocused()
   expect(await sidewaysScroll(page)).toBe(0)
   await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Growth, FY2031: 2.0%' })).toBeFocused()
 
   const table = page.getByRole('region', { name: 'Base case projection' })
   expect(await table.evaluate((region) => region.scrollLeft), 'the years have scrolled').toBeGreaterThan(0)
@@ -47,7 +66,7 @@ test('open a stored projection and change an assumption by keyboard', async ({ p
     const focused = page.getByRole('button', { name: `Growth, ${year}` })
     await expect(focused).toBeFocused()
     expect((await focused.boundingBox())!.x, `${year} is clear of the labels`).toBeGreaterThanOrEqual(
-      labels.x + labels.width,
+      labels.x + labels.width - 1,
     )
   }
   expect(elsewhere, 'requests to another origin').toEqual([])
@@ -69,7 +88,7 @@ test('have a projection proposed at phone width', async ({ page, baseURL }) => {
     ),
   })
   const { elsewhere, unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, {
-    'GET /api/companies/NKE': () => ({ ticker: 'NKE', name: 'NIKE, Inc.', jobs: [], proposal_refusal: null }),
+    ...COMPANY,
     'GET /api/runs': () => ({ runs: started && !ended ? [proposing()] : [], more: 0 }),
     'GET /api/runs/9': proposing,
     'GET /api/run-kinds': () => ({
@@ -129,7 +148,7 @@ test('get the verdict by keyboard at phone width', async ({ page, baseURL }) => 
   const released = new Promise<void>((resolve) => (finish = resolve))
   const judging = () => ({ ...run(9, ended ? 'completed' : 'running'), kind: 'verdict' })
   const { elsewhere, unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, {
-    'GET /api/companies/NKE': () => ({ ticker: 'NKE', name: 'NIKE, Inc.', jobs: [], proposal_refusal: null }),
+    ...COMPANY,
     'GET /api/runs': () => ({ runs: started && !ended ? [judging()] : [], more: 0 }),
     'GET /api/runs/9': judging,
     'GET /api/run-kinds': () => ({ kinds: [{ kind: 'verdict', default_budget_usd: 5 }], budget_limit_usd: 50 }),

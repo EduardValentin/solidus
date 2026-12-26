@@ -2,8 +2,10 @@ import { useCallback, useId, useRef, useState, type FocusEvent, type FormEvent, 
 
 import { isRefusal, useSetProjectionValue, type CaseName } from '../../api/projections.ts'
 import { Button } from '../../ui/Button.tsx'
+import { Dialog } from '../../ui/Dialog.tsx'
+import { Field } from '../../ui/Field.tsx'
 import { formatFigure, storedUnitWords } from '../../ui/format.ts'
-import { TextField } from '../../ui/TextField.tsx'
+import { useIsPhone } from '../../ui/useIsPhone.ts'
 
 type Props = {
   ticker: string
@@ -16,9 +18,6 @@ type Props = {
   value: number
 }
 
-/** The room the label column takes, which stays in view over the other columns. */
-const CLEAR_OF_LABELS = 'scroll-ml-[calc(var(--size-scroll-inset)+var(--space-24))]'
-
 // A browser leaves a focused cell where it is when only the label column covers it.
 const uncover = (event: FocusEvent) => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 
@@ -27,41 +26,48 @@ const NOT_A_NUMBER = 'Enter a number.'
 const failureWords = (error: Error) =>
   isRefusal(error) ? `This value is not allowed: ${error.reasons.join('; ')}` : 'This could not be saved. Try again.'
 
-/** One assumption in one year: a button that opens into a field, saved with Enter and left with Escape. */
+/**
+ * One assumption in one year: a button that opens into a field, in place or in a sheet on a phone, saved with Enter
+ * and left with Escape.
+ */
 export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalYear, value }: Props) {
   const save = useSetProjectionValue(ticker)
+  const phone = useIsPhone()
   const [draft, setDraft] = useState<string | null>(null)
   const [unreadable, setUnreadable] = useState(false)
   const cell = useRef<HTMLDivElement>(null)
+  const field = useRef<HTMLInputElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
   const returnFocus = useRef(false)
   const id = useId()
   const name = `${label}, FY${fiscalYear}`
 
   const focusButton = useCallback((button: HTMLButtonElement | null) => {
+    trigger.current = button
     if (button && returnFocus.current) {
       returnFocus.current = false
       button.focus()
     }
   }, [])
-  const focusField = useCallback((field: HTMLInputElement | null) => {
-    field?.focus()
-    field?.select()
+  const focusField = useCallback((input: HTMLInputElement | null) => {
+    field.current = input
+    input?.focus()
+    input?.select()
   }, [])
 
-  if (draft === null) {
-    const shownValue = formatFigure(value, unit)
-    return (
-      <Button
-        ref={focusButton}
-        className={`justify-end ${CLEAR_OF_LABELS}`}
-        aria-label={`${name}: ${shownValue}`}
-        onFocus={uncover}
-        onClick={() => setDraft(String(value))}
-      >
-        {shownValue}
-      </Button>
-    )
-  }
+  const shownValue = formatFigure(value, unit)
+  const button = (
+    <Button
+      ref={focusButton}
+      variant="plain"
+      aria-label={`${name}: ${shownValue}`}
+      onFocus={uncover}
+      onClick={() => setDraft(String(value))}
+    >
+      {shownValue}
+    </Button>
+  )
+  if (draft === null && !phone) return button
 
   const clear = () => {
     setUnreadable(false)
@@ -70,7 +76,8 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
 
   // Focus goes back to the button only while it is still in this cell, so a late answer does not pull it away.
   const close = () => {
-    returnFocus.current = cell.current?.contains(document.activeElement) ?? false
+    // The sheet gives the focus back itself.
+    returnFocus.current = !phone && (cell.current?.contains(document.activeElement) ?? false)
     clear()
     setDraft(null)
   }
@@ -78,7 +85,7 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (save.isPending) return
-    const entry = draft.trim()
+    const entry = draft!.trim()
     const entered = Number(entry)
     if (entry === '' || !Number.isFinite(entered)) {
       save.reset()
@@ -96,23 +103,21 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
     close()
   }
 
-  const problem = unreadable ? NOT_A_NUMBER : save.error && failureWords(save.error)
+  const problem = unreadable ? NOT_A_NUMBER : (save.error && failureWords(save.error)) || undefined
+  const form = `${id}-form`
 
-  return (
-    // Positioned, so that the hidden label stays inside the scrolling table and does not widen the page.
-    <div ref={cell} className="relative ml-auto flex max-w-label-limit flex-col items-end gap-4 whitespace-normal">
-      <form onSubmit={submit}>
-        <TextField
+  const editor = (
+    <div ref={cell} className="grid justify-items-end gap-1 text-left whitespace-normal">
+      <form id={form} onSubmit={submit} className={phone ? 'w-full' : 'w-32'}>
+        <Field
           ref={focusField}
           label={name}
-          hideLabel
-          className={CLEAR_OF_LABELS}
+          hideLabel={!phone}
+          unit={storedUnitWords(unit)}
+          error={problem}
           inputMode="decimal"
-          size={12}
-          value={draft}
+          value={draft ?? ''}
           readOnly={save.isPending}
-          aria-invalid={problem ? true : undefined}
-          aria-describedby={problem ? `${id}-unit ${id}-problem` : `${id}-unit`}
           onChange={(event) => {
             setDraft(event.target.value)
             clear()
@@ -121,18 +126,36 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
           onKeyDown={cancel}
         />
       </form>
-      <span id={`${id}-unit`} className="text-size-caption text-muted">
-        {storedUnitWords(unit)}
-      </span>
-      <span role="status" className="text-size-caption text-muted">
+      <span role="status" className="text-caption text-secondary">
         {save.isPending ? 'saving' : ''}
       </span>
-      {save.error && <span className="text-size-caption text-muted">Stored: {value}</span>}
-      {problem && (
-        <span role="alert" id={`${id}-problem`} className="text-size-caption text-concern">
-          {problem}
-        </span>
-      )}
+      {save.error && <span className="text-caption text-secondary">Stored: {value}</span>}
     </div>
+  )
+  if (!phone) return editor
+
+  return (
+    <>
+      {button}
+      <Dialog
+        open={draft !== null}
+        title={`${shown[0].toUpperCase()}${shown.slice(1)} case, FY${fiscalYear}`}
+        onClose={() => !save.isPending && close()}
+        initialFocus={field}
+        finalFocus={trigger}
+        footer={
+          <>
+            <Button variant="plain" onClick={close} disabled={save.isPending}>
+              Cancel
+            </Button>
+            <Button type="submit" form={form} variant="primary" pending={save.isPending}>
+              Save
+            </Button>
+          </>
+        }
+      >
+        {draft !== null && editor}
+      </Dialog>
+    </>
   )
 }

@@ -11,5 +11,5 @@ export function ProjectionState({ state, settledAt }: Props) {
     changed_since_settled: `Changed since it was settled${on}`,
   }[state]
 
-  return <p className="text-size-note text-muted">{words}</p>
+  return <p className="text-control text-secondary">{words}</p>
 }

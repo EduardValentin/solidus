@@ -47,7 +47,7 @@ describe('ProjectionTable', () => {
 
     await userEvent.click(link)
 
-    expect(within(row('gross_margin')).getByRole('rowheader')).toHaveFocus()
+    expect(document.getElementById('row-gross_margin')).toHaveFocus()
   })
 
   it('notes each computed figure once, and no assumption', () => {

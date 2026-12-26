@@ -1,13 +1,14 @@
+import type { ReactNode } from 'react'
+
 import type { CaseName, Projection, ProjectionTracking } from '../../api/projections.ts'
-import { CELL, ROW_HEADING, ScrollRegion } from '../../panels/frame/tableParts.tsx'
-import { boxStyle } from '../../ui/boxStyle.ts'
+import { DataTable } from '../../ui/DataTable.tsx'
 import { formatFigure, rowUnitWords } from '../../ui/format.ts'
-import { StatusMarker } from '../../ui/StatusMarker.tsx'
+import { Panel } from '../../ui/Panel.tsx'
+import { Status } from '../../ui/Status.tsx'
 
 type Tracked = ProjectionTracking['cases'][number]['assumptions'][number]
 type Node = Projection['nodes'][number]
 
-const WRAPPED = `${CELL} min-w-row-label whitespace-normal`
 const COLUMNS = ['Fiscal year', 'Assumed', 'Reported', 'Status']
 
 type Props = { projection: Projection; tracking: ProjectionTracking; case: CaseName }
@@ -20,87 +21,48 @@ export function TrackingStatus({ projection, tracking, case: shown }: Props) {
   const judged = new Map(found.assumptions.map((each) => [each.node, each]))
 
   return (
-    <section className={boxStyle}>
-      <h2 className="mt-0">Tracking</h2>
-      <ScrollRegion label="Tracking">
-        <thead className="text-muted">
-          <tr>
-            <th scope="col" className={ROW_HEADING}>
-              Assumption
-            </th>
-            {COLUMNS.map((column) => (
-              <th key={column} scope="col" className={`${CELL} font-label`}>
-                {column}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        {projection.nodes
+    <Panel title="Tracking" inset="flush">
+      <DataTable
+        caption="Tracked assumptions"
+        unit="Assumption"
+        columns={COLUMNS.map((column) => ({ key: column, label: column }))}
+        rows={projection.nodes
           .filter((node) => node.kind === 'assumption')
-          .map((node) => (
-            <AssumptionRows key={node.name} node={node} tracked={judged.get(node.name)} />
-          ))}
-      </ScrollRegion>
-      <p className="mb-0 text-size-note text-muted">{tracking.rule}</p>
-    </section>
+          .flatMap((node) => assumptionRows(node, judged.get(node.name)))}
+        notes={<p className="py-3">{tracking.rule}</p>}
+      />
+    </Panel>
   )
 }
 
 /** The completed year, then a year in progress apart from it, each with its own status. */
-function AssumptionRows({ node, tracked }: { node: Node; tracked: Tracked | undefined }) {
-  const { completed, in_progress: running } = tracked ?? {}
-  const lines = tracked && completed && running ? 2 : 1
-  const heading = (
-    <th scope="row" rowSpan={lines} className={ROW_HEADING}>
+function assumptionRows(node: Node, tracked: Tracked | undefined) {
+  const label = (
+    <div className="wrap-anywhere">
       <div>{node.label}</div>
-      <div className="mt-4 text-size-caption font-body text-muted">{rowUnitWords(node.unit)}</div>
-    </th>
+      <div className="text-caption font-normal text-secondary">{rowUnitWords(node.unit)}</div>
+    </div>
   )
+  const row = (key: string, values: ReactNode[]) => ({ key: `${node.name}-${key}`, label, values })
 
-  if (!tracked) {
-    return (
-      <tbody>
-        <tr>
-          {heading}
-          <td colSpan={COLUMNS.length} className={`${CELL} text-muted`}>
-            Not tracked
-          </td>
-        </tr>
-      </tbody>
-    )
-  }
+  if (!tracked) return [row('untracked', [null, null, null, <Status key="status" status="missing" label="Not tracked" />])]
 
-  const inProgress = running && (
-    <>
-      <td className={WRAPPED}>
-        in progress, trailing twelve months through Q{running.fiscal_quarter} FY{running.fiscal_year}
-      </td>
-      <td className={CELL}>{formatFigure(running.assumed, tracked.unit)}</td>
-      <td className={CELL}>{formatFigure(running.reported, tracked.unit)}</td>
-      <td className={CELL}>
-        <StatusMarker status={running.status} />
-      </td>
-    </>
-  )
+  const { completed, in_progress: running, unit, reason, status } = tracked
+  const inProgress =
+    running &&
+    row('running', [
+      `in progress, trailing twelve months through Q${running.fiscal_quarter} FY${running.fiscal_year}`,
+      formatFigure(running.assumed, unit),
+      formatFigure(running.reported, unit),
+      <Status key="status" status={running.status} />,
+    ])
+  if (!completed && inProgress) return [inProgress]
 
-  return (
-    <tbody>
-      <tr>
-        {heading}
-        {completed || !running ? (
-          <>
-            <td className={CELL}>{completed ? `FY${completed.fiscal_year}` : '—'}</td>
-            <td className={CELL}>{formatFigure(completed?.assumed ?? null, tracked.unit)}</td>
-            <td className={WRAPPED}>{completed ? formatFigure(completed.reported, tracked.unit) : tracked.reason}</td>
-            <td className={CELL}>
-              <StatusMarker status={tracked.status} />
-            </td>
-          </>
-        ) : (
-          inProgress
-        )}
-      </tr>
-      {lines === 2 && <tr>{inProgress}</tr>}
-    </tbody>
-  )
+  const done = row('completed', [
+    completed ? `FY${completed.fiscal_year}` : null,
+    formatFigure(completed?.assumed ?? null, unit),
+    completed ? formatFigure(completed.reported, unit) : reason,
+    <Status key="status" status={status} />,
+  ])
+  return inProgress ? [done, inProgress] : [done]
 }

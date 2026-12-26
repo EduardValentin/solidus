@@ -22,6 +22,7 @@ export function ProposeAction({ ticker, offer }: Props) {
       ticker={ticker}
       kind="propose_projection"
       label={offer && !company.isPending ? LABELS[offer] : undefined}
+      primary={offer === 'first'}
       blocked={company.data?.proposal_refusal ?? undefined}
       title="Propose a projection"
       sentence={`An agent proposes a bull, a base and a bear case for ${ticker} from its research.`}

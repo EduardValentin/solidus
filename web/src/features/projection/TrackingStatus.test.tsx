@@ -70,7 +70,7 @@ describe('TrackingStatus', () => {
     show(tracking([tracked('growth')]))
 
     const margin = screen.getByRole('rowheader', { name: /^Gross margin/ }).closest('tr')!
-    expect(cells(margin)).toEqual(['Not tracked'])
+    expect(cells(margin)).toEqual(['—', '—', '—', 'Not tracked'])
     expect(screen.queryByRole('rowheader', { name: /^Revenue/ })).not.toBeInTheDocument()
   })
 

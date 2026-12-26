@@ -1,5 +1,6 @@
 import type { Projection } from '../../api/projections.ts'
-import { boxStyle } from '../../ui/boxStyle.ts'
+import { Panel } from '../../ui/Panel.tsx'
+import { Prose } from '../../ui/Prose.tsx'
 
 /** Why the projection is what it is: its lens, its rationale and the basis of each assumption that has one. */
 export function Reasoning({ projection: { lens, rationale, nodes } }: { projection: Projection }) {
@@ -7,20 +8,23 @@ export function Reasoning({ projection: { lens, rationale, nodes } }: { projecti
   if (lens === null && rationale === null && reasoned.length === 0) return null
 
   return (
-    <section className={`${boxStyle} wrap-anywhere`}>
-      <h2 className="mt-0">Reasoning</h2>
-      {lens !== null && <p className="font-label">Lens: {lens}</p>}
-      {rationale !== null && <p className="mt-9 max-w-[65ch] whitespace-pre-line">{rationale}</p>}
-      {reasoned.length > 0 && (
-        <dl className="m-0 mt-14">
-          {reasoned.map((node) => (
-            <div key={node.name} className="mt-9">
-              <dt className="text-size-note text-muted">{node.label}</dt>
-              <dd className="m-0 max-w-[65ch]">{node.basis}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-    </section>
+    <Panel title="Reasoning">
+      <div className="wrap-anywhere">
+        <Prose>
+          {lens !== null && <p className="font-semibold">Lens: {lens}</p>}
+          {rationale !== null && <p className="whitespace-pre-line">{rationale}</p>}
+          {reasoned.length > 0 && (
+            <dl className="grid gap-3">
+              {reasoned.map((node) => (
+                <div key={node.name}>
+                  <dt className="text-control font-medium text-secondary">{node.label}</dt>
+                  <dd>{node.basis}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </Prose>
+      </div>
+    </Panel>
   )
 }
