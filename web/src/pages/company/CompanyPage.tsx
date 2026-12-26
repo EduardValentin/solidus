@@ -4,9 +4,9 @@ import { Link, useLocation, useParams } from 'react-router'
 import { useCompany } from '../../api/companies.ts'
 import { ApiError } from '../../api/client.ts'
 import { useLayout } from '../../api/panels.ts'
-import { useResearch } from '../../api/research.ts'
 import { PageHeading } from '../../app/PageHeading.tsx'
 import { judgmentLookup } from '../../features/research/judgmentLookup.ts'
+import { useTitledResearch } from '../../features/research/useTitledResearch.ts'
 import { ResearchAnnouncer } from '../../features/research/ResearchAnnouncer.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
@@ -39,14 +39,14 @@ export function CompanyPage() {
 function Company({ ticker }: { ticker: string }) {
   const company = useCompany(ticker)
   const layout = useLayout(ticker)
-  const research = useResearch(ticker)
+  const research = useTitledResearch(ticker)
   const [periodType, choosePeriodType] = usePeriodType()
   useScrollToPanel(layout.data !== undefined)
   const { arrangeLink, search, hash } = useArrangeLink()
   const tabs = useMemo(() => (layout.data ? tabsOf(layout.data) : []), [layout.data])
   const judgments = useMemo(
-    () => judgmentLookup(research.data?.items ?? [], layout.data?.panels ?? []),
-    [research.data, layout.data],
+    () => judgmentLookup(research.items ?? [], layout.data?.panels ?? []),
+    [research.items, layout.data],
   )
   const { open, opened, choose, barStart } = useOpenTab(tabs)
   const shown = tabs.find((tab) => tab.key === open)
@@ -100,7 +100,7 @@ function Company({ ticker }: { ticker: string }) {
         company.error && <Failure what="The status" error={company.error} retry={company.refetch} />
       )}
       {views}
-      <ResearchAnnouncer items={research.data?.items} />
+      <ResearchAnnouncer items={research.items} />
       {layout.data ? (
         <>
           <div ref={barStart} />

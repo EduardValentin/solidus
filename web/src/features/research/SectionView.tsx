@@ -33,9 +33,11 @@ export function SectionView({ ticker, section }: { ticker: string; section: Sect
       {state === 'passed' && text && <SectionProse ticker={ticker} text={text} />}
       {state === 'has_findings' && <WithheldSection section={section} />}
       {state !== 'missing' && (
-        <Link to={{ search, hash: '#contents' }} className={`${linkStyle} ml-auto flex text-size-note`}>
-          Contents ↑
-        </Link>
+        <div className="flex justify-end text-size-note">
+          <Link to={{ search, hash: '#contents' }} className={linkStyle}>
+            Contents ↑
+          </Link>
+        </div>
       )}
     </article>
   )

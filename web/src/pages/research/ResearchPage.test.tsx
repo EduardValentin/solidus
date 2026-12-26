@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { ResearchItem } from '../../api/research.ts'
 import { judgment, kinds, section } from '../../features/research/testing.ts'
+import { panel } from '../../panels/testing.ts'
 import { company, renderWithClient, serve } from '../../testing.tsx'
 import { ResearchPage } from './ResearchPage.tsx'
 
@@ -25,6 +26,11 @@ function open({ items = ITEMS as ResearchItem[], companies = [company({ depth: '
     if (url.includes('/run-kinds')) return kinds
     return { runs: [], more: 0 }
   })
+  showPage(hash)
+  return fetched
+}
+
+function showPage(hash = '') {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   renderWithClient(
     <MemoryRouter initialEntries={[`/companies/nke/research${hash}`]}>
@@ -33,7 +39,6 @@ function open({ items = ITEMS as ResearchItem[], companies = [company({ depth: '
       </Routes>
     </MemoryRouter>,
   )
-  return fetched
 }
 
 const headings = () => screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
@@ -87,6 +92,19 @@ describe('ResearchPage', () => {
     const contents = screen.getByText('Contents').closest('details')!
     await waitFor(() => expect(contents).toHaveAttribute('open'))
     expect(screen.getByText('Contents').closest('summary')).toHaveFocus()
+  })
+
+  it('names a judgment of a panel by the panel', async () => {
+    const judged = judgment('panel:7', { title: '7', shown_with: null })
+    serve((_method, url) => {
+      if (url === '/api/companies') return [company({ depth: 'researched' })]
+      if (url.includes('/research?')) return { latest: {}, items: [judged], more: 0 }
+      if (url.includes('/layout')) return { panels: [panel({ id: 7, title: 'Revenue and margins' })], hidden: [] }
+      return { runs: [], more: 0 }
+    })
+    showPage()
+
+    expect(await screen.findByText('Revenue and margins')).toBeVisible()
   })
 
   it('offers research for a company that is only loaded', async () => {

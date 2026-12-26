@@ -27,7 +27,7 @@ export function JudgmentLinks({ ticker, items }: { ticker: string; items: Resear
               to={{ pathname: `/companies/${ticker}/research`, hash: `#${judgmentAnchor(judgment.item)}` }}
               className={LISTED_LINK}
             >
-              <span>{judgment.title}</span>
+              <span className="text-accent">{judgment.title}</span>
               <span className="flex flex-wrap justify-end gap-4">
                 <Level judgment={judgment} />
                 {judgment.needs_renewal && <RenewalMark restsOn={judgment.rests_on} />}

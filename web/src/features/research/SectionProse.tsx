@@ -5,6 +5,8 @@ import { PanelReference } from './PanelReference.tsx'
 
 const PANEL_LINE = /^[ \t]*\[\[panel:(\d+)\]\][ \t]*$/m
 const SOURCE = /(\[[^\]]*\])/
+const SPACED =
+  '[&>p]:my-18 [&_ul]:my-18 [&_ul]:list-disc [&_ul]:pl-20 [&_ol]:my-18 [&_ol]:list-decimal [&_ol]:pl-20 [&_blockquote]:my-18 [&_blockquote]:border-l [&_blockquote]:border-edge [&_blockquote]:pl-20'
 const ALLOWED = ['p', 'em', 'strong', 'ul', 'ol', 'li', 'blockquote']
 
 /** A source named in brackets stands back from the sentence it supports. */
@@ -34,7 +36,7 @@ const COMPONENTS: Components = { p: withMutedSources('p'), li: withMutedSources(
 export function SectionProse({ ticker, text }: { ticker: string; text: string }) {
   // The split leaves prose at the even places and the ids of panels at the odd ones.
   return (
-    <div className="max-w-[65ch] text-size-heading leading-reading">
+    <div className={`max-w-[65ch] text-size-heading leading-reading ${SPACED}`}>
       {text.split(PANEL_LINE).map((part, place) =>
         place % 2 ? (
           <div key={place} className="text-size-body leading-body">

@@ -32,7 +32,7 @@ export function ReportLinks({ ticker, items }: { ticker: string; items: Research
           .map((report) => (
             <li key={report.item} className="border-b border-border last:border-0">
               <Link to={to(report)} className={LISTED_LINK}>
-                <span>{report.title}</span>
+                <span className="text-accent">{report.title}</span>
                 <span className="flex flex-wrap justify-end gap-4">
                   <StateMark state={report.state} />
                   {report.needs_renewal && <RenewalMark restsOn={report.rests_on} />}

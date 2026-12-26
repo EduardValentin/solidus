@@ -2,13 +2,14 @@ import type { ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 
 import { useCompanies, type CompanyEntry } from '../../api/companies.ts'
-import { useResearch, type ResearchItem, type SectionItem } from '../../api/research.ts'
+import type { ResearchItem, SectionItem } from '../../api/research.ts'
 import { PageHeading } from '../../app/PageHeading.tsx'
 import { JudgeAgainDialog } from '../../features/research/JudgeAgainDialog.tsx'
 import { JudgmentList } from '../../features/research/JudgmentList.tsx'
 import { ResearchAnnouncer } from '../../features/research/ResearchAnnouncer.tsx'
 import { ResearchAction } from '../../features/research/ResearchAction.tsx'
 import { isCall, SectionView } from '../../features/research/SectionView.tsx'
+import { useTitledResearch } from '../../features/research/useTitledResearch.ts'
 import { Button } from '../../ui/Button.tsx'
 import { linkStyle } from '../../ui/linkStyle.ts'
 import { Notice } from '../../ui/Notice.tsx'
@@ -56,12 +57,12 @@ function Narrow({ title, children }: { title: string; children: ReactNode }) {
 
 function Reading({ company }: { company: CompanyEntry }) {
   const { ticker, name, depth } = company
-  const { data, error, refetch } = useResearch(ticker)
+  const { items, error, refetch } = useTitledResearch(ticker)
   const { views, follow } = useRunViews(ticker)
   const { search } = useLocation()
   const researched = depth !== 'loaded'
-  const written = data?.items.some((item) => item.state !== 'missing') ?? false
-  useAddressedPart(data !== undefined)
+  const written = items?.some((item) => item.state !== 'missing') ?? false
+  useAddressedPart(items !== undefined)
 
   return (
     <div className="mx-auto max-w-order desktop:max-w-[calc(var(--size-reading)+var(--size-search))]">
@@ -69,7 +70,7 @@ function Reading({ company }: { company: CompanyEntry }) {
         title={`${name ?? ticker} research`}
         subtitle={ticker}
         action={
-          data && (
+          items && (
             <div className="flex flex-wrap items-start gap-9">
               {written && (
                 <Link to={{ search, hash: '#judgments' }} className={linkStyle}>
@@ -80,14 +81,14 @@ function Reading({ company }: { company: CompanyEntry }) {
                 Questions
               </Link>
               {written && <ResearchAction ticker={ticker} researched={researched} onStarted={follow} />}
-              {written && researched && <JudgeAgainDialog ticker={ticker} items={data.items} onStarted={follow} />}
+              {written && researched && <JudgeAgainDialog ticker={ticker} items={items} onStarted={follow} />}
             </div>
           )
         }
       />
       {views}
-      <ResearchAnnouncer items={data?.items} />
-      {!data ? (
+      <ResearchAnnouncer items={items} />
+      {!items ? (
         error ? (
           <Failure what="The research" error={error} retry={refetch} />
         ) : (
@@ -96,7 +97,7 @@ function Reading({ company }: { company: CompanyEntry }) {
           </Notice>
         )
       ) : written ? (
-        <Reports ticker={ticker} items={data.items} onStarted={follow} />
+        <Reports ticker={ticker} items={items} onStarted={follow} />
       ) : (
         <ResearchAction ticker={ticker} researched={false} onStarted={follow} />
       )}
