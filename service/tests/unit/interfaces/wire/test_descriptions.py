@@ -61,6 +61,7 @@ OPENING_SENTENCES = {
     "read_document": "Reads a range of numbered lines of one saved document.",
     "save_projection_tree": "Stores a company's projection tree, with values for its cases.",
     "set_projection_values": "Changes values of one projection case and recalculates every valued case.",
+    "set_projection_reasoning": "Sets the lens, the rationale and the assumptions' bases of a company's projection.",
     "settle_projection": "Marks a company's projection as settled by the owner.",
     "read_projection": "Shows a company's projection: its tree, its three cases and its state.",
     "read_projection_tracking": "Shows whether each assumption of a company's projection is on track against what "
@@ -109,7 +110,8 @@ def test_each_research_description_is_at_most_sixty_words():
 AT_MOST_60_WORDS = (
     "explain_figure", "list_explanations", "company_layout", "panel_data", "save_panel", "replace_panel",
     "remove_panel", "list_documents", "search_documents", "read_document", "save_projection_tree",
-    "set_projection_values", "settle_projection", "read_projection", "read_projection_tracking",
+    "set_projection_values", "set_projection_reasoning", "settle_projection", "read_projection",
+    "read_projection_tracking",
     "list_projections", "start_run", "run", "list_runs", "list_run_kinds", "run_events", "cancel_run",
     "continue_run", "report_findings", "define_kpi", "record_kpi_value", "list_kpis", "arrange_layout",
     "read_kpis_by_rule", "send_message", "retry_message", "thread",

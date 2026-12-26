@@ -12,6 +12,7 @@ from solidus.projections.usecases.facade import ProjectionService
 ROUTES = (
     ("put", "/api/companies/{ticker}/projection"),
     ("put", "/api/companies/{ticker}/projection/cases/{case}/values"),
+    ("put", "/api/companies/{ticker}/projection/reasoning"),
     ("post", "/api/companies/{ticker}/projection/settle"),
     ("get", "/api/companies/{ticker}/projection"),
 )

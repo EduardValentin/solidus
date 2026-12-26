@@ -39,6 +39,18 @@ def register(server: MCPServer, operations: ProjectionOperations, gate: RunGate)
         return answer("set_projection_values", lambda: operations.set_projection_values(
             company=company, case=case, values=values))
 
+    @described(descriptions.SET_PROJECTION_REASONING, scope=writes("company"))
+    def set_projection_reasoning(
+        company: Company,
+        lens: Annotated[Any, WithJsonSchema({"anyOf": [{"type": "string"}, {"type": "null"}]}),
+                        Field(description=descriptions.LENS)] = None,
+        rationale: Annotated[Any, WithJsonSchema({"anyOf": [{"type": "string"}, {"type": "null"}]}),
+                             Field(description=descriptions.RATIONALE)] = None,
+        basis: Annotated[Any, WithJsonSchema(descriptions.BASIS_SCHEMA), Field(description=descriptions.BASIS)] = None,
+    ) -> Result:
+        return answer("set_projection_reasoning", lambda: operations.set_projection_reasoning(
+            company=company, lens=lens, rationale=rationale, basis=basis))
+
     @described(descriptions.SETTLE_PROJECTION, scope=writes("company"))
     def settle_projection(company: Company) -> Result:
         return answer("settle_projection", lambda: operations.settle_projection(company=company))

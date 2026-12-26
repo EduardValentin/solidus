@@ -880,7 +880,7 @@ export interface paths {
         /**
          * Shows a company's projection: its tree, its three cases and its state.
          * @description Shows a company's projection: its tree, its three cases and its state.
-         *     Returns the base year, price, nodes, each case's values, five years, share price, yearly return and dividends, and warnings.
+         *     Returns the lens, rationale, base year, price, nodes with their bases, each case's values, five years, share price, yearly return and dividends, and warnings.
          */
         get: operations["read_projection_api_companies__ticker__projection_get"];
         /**
@@ -917,6 +917,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{ticker}/projection/reasoning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sets the lens, the rationale and the assumptions' bases of a company's projection.
+         * @description Sets the lens, the rationale and the assumptions' bases of a company's projection.
+         *     Parts left out stay as stored. A figure must be a stored one. Returns the projection as read_projection does. A refused call stores nothing and lists every reason.
+         */
+        put: operations["set_projection_reasoning_api_companies__ticker__projection_reasoning_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/companies/{ticker}/projection/settle": {
         parameters: {
             query?: never;
@@ -929,7 +950,7 @@ export interface paths {
         /**
          * Marks a company's projection as settled by the owner.
          * @description Marks a company's projection as settled by the owner.
-         *     Every case, bull, base and bear, needs values. Returns the projection as read_projection does.
+         *     Every case needs values, and the projection a lens and a basis for every assumption. Returns the projection as read_projection does.
          */
         post: operations["settle_projection_api_companies__ticker__projection_settle_post"];
         delete?: never;
@@ -2291,6 +2312,8 @@ export interface components {
             reported: components["schemas"]["ReportedAddress"] | null;
             /** Base Value */
             base_value: number | null;
+            /** Basis */
+            basis: string | null;
         };
         /** NotCopiedPanel */
         NotCopiedPanel: {
@@ -2443,6 +2466,10 @@ export interface components {
             price: number | null;
             /** Price As Of */
             price_as_of: string | null;
+            /** Lens */
+            lens: string | null;
+            /** Rationale */
+            rationale: string | null;
             /** Nodes */
             nodes: components["schemas"]["NodeAnswer"][];
             /** Derived */
@@ -2586,6 +2613,26 @@ export interface components {
             value: number;
             /** Document */
             document: string;
+        };
+        /** ReasoningChanges */
+        ReasoningChanges: {
+            /**
+             * Lens
+             * @description The lens the projection is argued through: one of growth, quality-growth, value, dividend, speculative.
+             */
+            lens?: string | null;
+            /**
+             * Rationale
+             * @description Why this lens and these cases, at most 300 words of prose without tables or headings.
+             */
+            rationale?: string | null;
+            /**
+             * Basis
+             * @description An object from assumption name to the reason behind its values, at most 60 words each; assumptions left out keep theirs.
+             */
+            basis?: {
+                [key: string]: string;
+            } | null;
         };
         /** RecordedKpiValue */
         RecordedKpiValue: {
@@ -5057,6 +5104,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ValueChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectionAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_projection_reasoning_api_companies__ticker__projection_reasoning_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company's ticker, such as NKE. */
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasoningChanges"];
             };
         };
         responses: {

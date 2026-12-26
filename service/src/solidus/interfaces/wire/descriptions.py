@@ -11,6 +11,7 @@ from solidus.collection.ports.facade import (
 from solidus.kernel.facade import (
     ASSUMPTION_NAMES,
     BREAKDOWN_NAMES,
+    LENSES,
     NODE_UNITS,
     PROJECTION_CASE_TABLE,
     QUARTER_TABLE,
@@ -544,13 +545,24 @@ SET_PROJECTION_VALUES = (
     "Changes values of one projection case and recalculates every valued case.\n"
     "A case's first call gives five years of every assumption; later calls may give one entry. Returns the "
     "projection as read_projection does. A refused call stores nothing and lists every reason.")
+SET_PROJECTION_REASONING = (
+    "Sets the lens, the rationale and the assumptions' bases of a company's projection.\n"
+    "Parts left out stay as stored. A figure must be a stored one. Returns the projection as read_projection does. "
+    "A refused call stores nothing and lists every reason.")
+LENS = f"The lens the projection is argued through: one of {', '.join(LENSES)}."
+RATIONALE = "Why this lens and these cases, at most 300 words of prose without tables or headings."
+BASIS = (
+    "An object from assumption name to the reason behind its values, at most 60 words each; assumptions left out "
+    "keep theirs.")
+BASIS_SCHEMA = {"anyOf": [{"type": "object", "additionalProperties": {"type": "string"}}, {"type": "null"}]}
 SETTLE_PROJECTION = (
     "Marks a company's projection as settled by the owner.\n"
-    "Every case, bull, base and bear, needs values. Returns the projection as read_projection does.")
+    "Every case needs values, and the projection a lens and a basis for every assumption. Returns the projection as "
+    "read_projection does.")
 READ_PROJECTION = (
     "Shows a company's projection: its tree, its three cases and its state.\n"
-    "Returns the base year, price, nodes, each case's values, five years, share price, yearly return and "
-    "dividends, and warnings.")
+    "Returns the lens, rationale, base year, price, nodes with their bases, each case's values, five years, share "
+    "price, yearly return and dividends, and warnings.")
 READ_PROJECTION_TRACKING = (
     "Shows whether each assumption of a company's projection is on track against what it has reported.\n"
     "Returns the rule in words and, for each valued case, the count per status and each assumption's assumed "

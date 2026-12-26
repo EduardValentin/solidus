@@ -58,7 +58,7 @@ TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statemen
          "company_layout", "panel_data", "save_panel", "replace_panel", "remove_panel",
          "arrange_layout", "save_section", "save_judgment", "confirm_judgment", "read_research", "read_research_item",
          "list_documents", "search_documents", "read_document",
-         "save_projection_tree", "set_projection_values", "settle_projection", "read_projection",
+         "save_projection_tree", "set_projection_values", "set_projection_reasoning", "settle_projection", "read_projection",
          "read_projection_tracking", "list_projections",
          "start_run", "run", "list_runs", "list_run_kinds", "run_events", "cancel_run", "continue_run",
          "report_findings", "define_kpi", "record_kpi_value", "list_kpis",
@@ -396,6 +396,8 @@ def test_build_operations_shows_a_settled_projection_as_depth_figure_and_explana
 
     operations.projections.save_projection_tree(
         company="MINI", nodes=nodes, base_fiscal_year=None, values={case: entries for case in PROJECTION_CASES})
+    operations.projections.set_projection_reasoning(
+        company="MINI", lens="value", rationale="Units grow.", basis=dict.fromkeys(REQUIRED_NODES, "Units grow."))
     operations.projections.settle_projection(company="MINI")
 
     assert operations.companies.open_company(ticker="MINI")["depth"] == "projected"
@@ -597,6 +599,8 @@ STUB_TOOLS = [
      {"company": "MINI", "nodes": STUB_NODES, "base_fiscal_year": None, "values": None}),
     ("set_projection_values", {"company": "MINI", "case": "base", "values": STUB_ENTRIES},
      {"company": "MINI", "case": "base", "values": STUB_ENTRIES}),
+    ("set_projection_reasoning", {"company": "MINI", "lens": "value"},
+     {"company": "MINI", "lens": "value", "rationale": None, "basis": None}),
     ("settle_projection", {"company": "MINI"}, {"company": "MINI"}),
     ("read_projection", {"company": "MINI"}, {"company": "MINI"}),
     ("read_projection_tracking", {"company": "MINI"}, {"company": "MINI"}),
