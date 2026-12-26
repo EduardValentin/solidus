@@ -33,7 +33,7 @@ function renderShell(path = '/') {
 }
 
 describe('Shell', () => {
-  it('has a wordmark that skips to the content, one main and a labelled navigation', async () => {
+  it('has a home link, skip link, one main and a labelled navigation', async () => {
     renderShell()
     const user = userEvent.setup()
 
@@ -43,9 +43,9 @@ describe('Shell', () => {
     expect(screen.getByRole('link', { name: 'Runs' })).toHaveAttribute('href', '/investing-research/runs')
     expect(screen.queryByRole('link', { name: 'Usage' })).toBeNull()
 
-    const wordmark = screen.getByRole('link', { name: 'Solidus · Skip to content' })
+    const wordmark = screen.getByRole('link', { name: 'Solidus' })
     expect(wordmark).toHaveAttribute('href', '/investing-research')
-    await user.click(wordmark)
+    await user.click(screen.getByRole('link', { name: 'Skip to content' }))
     expect(screen.getByRole('main')).toHaveFocus()
   })
 

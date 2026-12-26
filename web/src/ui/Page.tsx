@@ -1,0 +1,110 @@
+import { cx } from 'class-variance-authority'
+import { ChevronDown, Search, type LucideIcon } from 'lucide-react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Link, useLocation, type To } from 'react-router'
+
+import { Button, IconButton } from './Button.tsx'
+import { Dialog } from './Dialog.tsx'
+import { SectionHeading } from './Panel.tsx'
+
+export const MastheadSlot = createContext<HTMLElement | null>(null)
+
+type PageProps = {
+  title: string
+  meta?: ReactNode
+  actions?: ReactNode
+  children: ReactNode
+  layout?: 'global' | 'reading' | 'company'
+}
+
+export function Page({ title, meta, actions, children, layout = 'global' }: PageProps) {
+  const { pathname } = useLocation()
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { document.title = title + ' · Solidus' }, [title])
+  useEffect(() => { heading.current?.focus() }, [pathname])
+  return (
+    <div data-page="" className={cx('inset-page mx-auto grid min-w-0 gap-5 pt-5 pb-[calc(3rem+env(safe-area-inset-bottom))] medium:gap-6 medium:pt-8',
+      { global: 'max-w-[74rem]', reading: 'max-w-[55rem]', company: 'max-w-[84rem]' }[layout])}>
+      <SectionHeading size="page" headingRef={heading} {...{ title, meta, actions }} />
+      {children}
+    </div>
+  )
+}
+
+export function Reading({ children, contents }: { children: ReactNode; contents?: ReactNode }) {
+  return (
+    <div className={cx('grid min-w-0 justify-center gap-6', contents && 'wide:grid-cols-[minmax(0,65ch)_12.5rem] large:grid-cols-[minmax(0,65ch)_16rem]')}>
+      <article className="min-w-0 max-w-[65ch] text-body leading-[1.6875rem] medium:text-reading [&_p+p]:mt-5">{children}</article>
+      {contents && <aside className="self-start wide:sticky wide:top-4">{contents}</aside>}
+    </div>
+  )
+}
+
+export type Subject = { label: string; to: To; icon: LucideIcon; divider?: boolean }
+type IndexProps = { subjects: Subject[]; current: string }
+
+export function CompanyIndex({ subjects, current, onChoose }: IndexProps & { onChoose?: () => void }) {
+  return (
+    <nav aria-label="Company" className="grid gap-1">
+      {subjects.map(({ label, to, icon: Icon, divider }) => (
+        <div key={label} className={divider ? 'mt-2 border-t border-rule pt-3' : undefined}>
+          <Link to={to} onClick={onChoose} aria-current={label === current ? 'page' : undefined}
+            className="flex min-h-12 items-center gap-3 rounded-control px-3 py-2 font-medium text-secondary hover:bg-hover focus-visible:-outline-offset-2 aria-[current=page]:bg-tint aria-[current=page]:text-accent wide:min-h-10 wide:text-control pointer-coarse:min-h-11">
+            <Icon aria-hidden size={18} />{label}
+          </Link>
+        </div>
+      ))}
+    </nav>
+  )
+}
+
+type PickerProps = IndexProps & { onSearch?: () => void }
+
+export function SubjectPicker({ current, subjects, onSearch }: PickerProps) {
+  const [open, setOpen] = useState(false)
+  const close = () => setOpen(false)
+  return <>
+    <h2><Button variant="plain" trailing={ChevronDown} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(true)}>{current}</Button></h2>
+    <Dialog open={open} title="Company" onClose={close}>
+      <CompanyIndex {...{ subjects, current }} onChoose={close} />
+      {onSearch && <Button icon={Search} variant="plain" onClick={() => { close(); onSearch() }}>Find a figure</Button>}
+    </Dialog>
+  </>
+}
+
+type CompanyProps = PickerProps & {
+  controls?: ReactNode
+  children: ReactNode
+}
+
+export function CompanyLayout({ subjects, current, onSearch, controls, children }: CompanyProps) {
+  const host = useContext(MastheadSlot)
+  const toolbar = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const element = toolbar.current!
+    if (!window.ResizeObserver) return
+    const resize = new ResizeObserver(() => {
+      const sticky = getComputedStyle(element).position === 'sticky'
+      document.documentElement.style.scrollPaddingTop = sticky ? Math.max(84, element.offsetHeight + 8) + 'px' : ''
+    })
+    resize.observe(element)
+    return () => { resize.disconnect(); document.documentElement.style.scrollPaddingTop = '' }
+  }, [])
+  return (
+    <div className="grid min-w-0 gap-5 wide:grid-cols-[10.75rem_1fr] large:grid-cols-[12rem_1fr] large:gap-8">
+      {host && onSearch && createPortal(<IconButton icon={Search} label="Find a figure" onClick={onSearch} />, host)}
+      <div className="sticky top-4 max-h-[calc(100dvh-2rem)] self-start overflow-auto max-wide:hidden">
+        <CompanyIndex {...{ subjects, current }} />
+      </div>
+      <div className="min-w-0">
+        <div ref={toolbar} className="top-0 z-40 mb-3 flex flex-wrap items-center justify-between gap-2 bg-canvas py-1 [@media(max-width:1000px)_and_(min-height:30rem)]:sticky">
+          <div className="wide:hidden"><SubjectPicker {...{ subjects, current, onSearch }} /></div>
+          <div className="max-wide:hidden"><SectionHeading size="subject" title={current} /></div>
+          {controls}
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}

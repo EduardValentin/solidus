@@ -2,15 +2,15 @@ import { screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
-import { renderWithClient, serve } from '../../testing.tsx'
-import { RunsLink } from './RunsLink.tsx'
-import { run } from './testing.ts'
+import { renderWithClient, serve } from '../testing.tsx'
+import { Shell } from './Shell.tsx'
+import { run } from '../features/runs/testing.ts'
 
 function show(runs: ReturnType<typeof run>[]) {
   const fetched = serve(() => ({ runs, more: 0 }))
   renderWithClient(
     <MemoryRouter>
-      <RunsLink className="" />
+      <Shell />
     </MemoryRouter>,
   )
   return fetched
@@ -24,13 +24,13 @@ describe('RunsLink', () => {
 
     const link = screen.getByRole('link', { name: 'Runs' })
     expect(link).toHaveAttribute('href', '/runs')
-    expect(link.querySelector('.bg-fine')).toBeNull()
+    expect(link.querySelector('.bg-gain')).toBeNull()
   })
 
   it('says how many runs work', async () => {
     show([run(), run({ id: 8, status: 'queued', status_label: 'waiting' })])
 
     const link = await screen.findByRole('link', { name: 'Runs, 2 waiting or working' })
-    expect(link.querySelector('.bg-fine')).toHaveAttribute('aria-hidden', 'true')
+    expect(link.querySelector('.bg-gain')).toHaveAttribute('aria-hidden', 'true')
   })
 })
