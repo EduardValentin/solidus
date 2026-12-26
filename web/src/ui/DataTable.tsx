@@ -63,6 +63,7 @@ export function DataTable<Key extends string>({ caption, unit, columns, rows, no
                     key={col.key}
                     scope="col"
                     aria-label={col.fullLabel}
+                    data-latest={col.latest || undefined}
                     className={cx(numeric, 'sticky top-0 z-20 bg-raised font-medium', col.latest && latest)}
                   >
                     <span className="inline-block w-max max-w-36 whitespace-normal">{col.label}</span>
@@ -108,6 +109,7 @@ export function DataTable<Key extends string>({ caption, unit, columns, rows, no
                     {columns.map((col) => (
                       <td
                         key={col.key}
+                        data-latest={col.latest || undefined}
                         className={cx(
                           numeric,
                           'border-b border-rule group-last:border-b-0 group-hover:bg-hover',

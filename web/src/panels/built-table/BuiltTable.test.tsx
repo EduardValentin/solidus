@@ -120,7 +120,8 @@ describe('BuiltTable', () => {
     render(<BuiltTable data={{ ...data, table: dated }} level="trend" stacked={false} />)
 
     expect(headings()).toEqual([headed[0], headed[1]])
-    expect(screen.getByRole('columnheader', { name: headed[0] })).toHaveClass('text-accent')
+    expect(screen.getByRole('columnheader', { name: headed[0] })).toHaveAttribute('data-latest')
+    expect(screen.getByRole('columnheader', { name: headed[1] })).not.toHaveAttribute('data-latest')
   })
 
   it('writes a negative cell with the minus sign', () => {
