@@ -3,6 +3,7 @@ import { cx } from 'class-variance-authority'
 import { X } from 'lucide-react'
 import {
   createContext,
+  useCallback,
   useContext,
   useLayoutEffect,
   useRef,
@@ -30,6 +31,16 @@ type Props = {
   closeBesideTitle?: string
 }
 
+/**
+ * Base UI focuses a tick later, when the first letters typed are lost and a phone keeps its keyboard shut. What
+ * had focus is kept, to give it back.
+ */
+function focusAtOnce(target: RefObject<HTMLElement | null> | undefined, invoker: RefObject<Element | null>) {
+  if (!target?.current) return
+  invoker.current = document.activeElement
+  target.current.focus()
+}
+
 export function Dialog({
   trigger,
   open,
@@ -46,6 +57,14 @@ export function Dialog({
   const nested = useContext(InDialog)
   const heading = useRef<HTMLHeadingElement>(null)
   const popup = useRef<HTMLDivElement>(null)
+  const invoker = useRef<Element>(null)
+  const attach = useCallback(
+    (node: HTMLDivElement | null) => {
+      popup.current = node
+      if (node) focusAtOnce(initialFocus, invoker)
+    },
+    [initialFocus],
+  )
   useLayoutEffect(() => {
     const viewport = window.visualViewport
     if (!open || !viewport) return
@@ -75,9 +94,9 @@ export function Dialog({
           className={cx('fixed inset-0 z-50', !nested && 'bg-scrim')}
         />
         <Base.Popup
-          ref={popup}
+          ref={attach}
           initialFocus={initialFocus ?? heading}
-          finalFocus={finalFocus}
+          finalFocus={finalFocus ?? (() => (invoker.current?.isConnected ? (invoker.current as HTMLElement) : true))}
           className={cx(
             'data-nested-dialog-open:invisible fixed inset-x-0 bottom-[var(--keyboard,0px)] z-50 mx-auto flex max-h-[min(88dvh,var(--visible-height,100dvh))] flex-col rounded-t-sheet border border-rule bg-surface pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] text-ink shadow-floating medium:inset-x-4 medium:bottom-auto medium:top-[calc(50%-var(--keyboard,0px)/2)] medium:max-h-[min(80dvh,var(--visible-height,100dvh))] medium:-translate-y-1/2 medium:rounded-panel',
             wide ? 'medium:max-w-[67.5rem]' : 'medium:max-w-[30rem]',
