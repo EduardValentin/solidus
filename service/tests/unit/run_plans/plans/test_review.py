@@ -1,6 +1,6 @@
 import pytest
 
-from solidus.run_plans.plans.facade import open_findings, Review, review_state, review_steps
+from solidus.run_plans.plans.facade import open_findings, open_points, Review, review_state, review_steps
 from solidus.run_plans.ports.facade import AgentStep, StepResult
 from solidus.runs.ports.facade import AgentResult
 
@@ -71,13 +71,42 @@ def test_a_fix_follows_findings_at_most_twice():
         done = done | more
 
     assert followed == [["fix.business.1"], ["review.business.1.prose-reviewer", "review.business.1.fact-checker"],
-                        ["fix.business.2"], ["review.business.2.prose-reviewer", "review.business.2.fact-checker"]]
+                        ["fix.business.2"], ["review.business.2.fact-checker"]]
     assert keys(done) == []
 
 
-def test_findings_left_after_the_second_fix_are_reported():
-    done = (WRITTEN | FIRST_FINDINGS | FIRST_FIX | reviewed(1, facts=("Wrong.",)) | SECOND_FIX
-            | reviewed(2, prose=("Too long.",), facts=("Still wrong.",)))
+def test_findings_left_after_the_second_fix_are_reported_without_the_prose_reviewers():
+    done = (WRITTEN | FIRST_FINDINGS | FIRST_FIX | reviewed(1, prose=("Too long.",), facts=("Wrong.",)) | SECOND_FIX
+            | {"review.business.2.fact-checker": ended("Still wrong.")})
 
     assert review_state(REVIEW, done) == "reported"
-    assert open_findings(REVIEW, done) == ("prose-reviewer: Too long.", "fact-checker: Still wrong.")
+    assert open_findings(REVIEW, done) == ("fact-checker: Still wrong.",)
+    assert open_points(REVIEW, done) == ("Too long.",)
+
+
+def test_prose_points_alone_never_hold_the_text_back():
+    done = (WRITTEN | reviewed(0, prose=("Too long.",)) | FIRST_FIX | reviewed(1, prose=("Still long.",))
+            | SECOND_FIX | {"review.business.2.fact-checker": ended()})
+
+    assert (review_steps(REVIEW, done), review_state(REVIEW, done), open_findings(REVIEW, done)) == ([], "passed", ())
+    assert open_points(REVIEW, done) == ("Still long.",)
+
+
+def test_after_the_last_fix_only_the_fact_checker_reads():
+    done = WRITTEN | FIRST_FINDINGS | FIRST_FIX | reviewed(1, facts=("Wrong.",)) | SECOND_FIX
+
+    assert keys(done) == ["review.business.2.fact-checker"]
+
+
+@pytest.mark.parametrize("first, earlier", [
+    (("Too long.", "Too vague."), "Too long.\nToo vague."),
+    ((), "none"),
+])
+def test_on_the_second_look_the_prose_reviewer_is_handed_its_first_points(first, earlier):
+    looked = {"review.business.0.prose-reviewer": ended(*first, conversation="first-look"),
+              "review.business.0.fact-checker": ended("Wrong.")}
+
+    prose, facts = review_steps(REVIEW, WRITTEN | looked | FIRST_FIX)
+
+    assert (prose.input, prose.conversation) == (f"Review the report.\nEarlier points:\n{earlier}", "first-look")
+    assert (facts.input, facts.conversation) == ("Review the report.", None)

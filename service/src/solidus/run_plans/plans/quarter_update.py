@@ -4,8 +4,21 @@ from dataclasses import dataclass
 from solidus.run_plans.plans.defaults import PlanDefaults
 from solidus.run_plans.plans.judgment import judge_step
 from solidus.run_plans.plans.read_kpis import BY_RULE, ReadKpisPlan, WaitingKpi
-from solidus.run_plans.plans.research import CALL_TRENDS, call_subject, JUDGED_AFTER_THE_TRENDS, subject_steps
-from solidus.run_plans.plans.section_reviews import passed_keys, settled, Subject, withheld_keys, Withhold
+from solidus.run_plans.plans.research import (
+    CALL_TRENDS,
+    call_subject,
+    JUDGED_AFTER_THE_TRENDS,
+    review_lines,
+    subject_steps,
+)
+from solidus.run_plans.plans.section_reviews import (
+    Close,
+    passed_keys,
+    settled,
+    Subject,
+    withheld_keys,
+    Withhold,
+)
 from solidus.run_plans.ports.facade import AgentStep, ServiceStep, Step, StepResult
 
 REFRESH = "refresh"
@@ -26,6 +39,7 @@ class QuarterWork:
     read_kpis_by_rule: Callable[[str], str]
     kpis_waiting: Callable[[str], Sequence[WaitingKpi]]
     withhold: Withhold
+    close: Close
     # id and title of every panel on the page that is not hidden
     panels: Callable[[str], Sequence[tuple[int, str]]]
 
@@ -82,6 +96,7 @@ class QuarterUpdatePlan(PlanDefaults):
             self._read_kpis.result(request, done),
             f"sections passed: {', '.join(passed) or 'none'}",
             f"sections withheld: {', '.join(withheld) or 'none'}",
+            *review_lines(company, subjects, done),
             f"judgments renewed: {len(renewed)}",
             f"still needing renewal: {', '.join(left)}" if left else "nothing needs renewal",
         ])
@@ -110,7 +125,8 @@ class QuarterUpdatePlan(PlanDefaults):
         subjects = _subjects(done)
         calls = [subject for subject in subjects if subject != CALL_TRENDS]
         ready = subjects if all(settled(company, call, done) for call in calls) else calls
-        return subject_steps(company, ready, done, self._work.withhold, self._work.panels(company))
+        return subject_steps(company, ready, done, self._work.withhold, self._work.close,
+                             self._work.panels(company))
 
 
 def _selected(done: Mapping[str, StepResult], line_start: str) -> list[str]:

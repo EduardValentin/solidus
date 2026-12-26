@@ -39,12 +39,14 @@ class World:
 
     def __init__(self, linked: Sequence[str] = (), gaps: Sequence[str] = (),
                  quarters: Sequence[str] = ("FY2026Q1",), panels: Sequence[tuple[int, str]] = (),
-                 load_error: str | None = None) -> None:
+                 load_error: str | None = None, stuck: Sequence[str] = ()) -> None:
         self.linked, self.gaps, self.load_error = list(linked), list(gaps), load_error
+        self.stuck = stuck
         self.done: list[str] = []
+        self.closed: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = []
         self.withheld: list[tuple[str, tuple[str, ...], tuple[str, ...]]] = []
         work = ResearchWork(self._link, self._load, lambda company: tuple(self.linked), lambda company: quarters,
-                            lambda company: panels, self._withhold)
+                            lambda company: panels, self._withhold, self._close)
         self.plan = ResearchPlan(work, CloseGapsPlan(self._gaps_of, lambda company: tuple(self.linked)))
         self.runs, self.storage, self.jobs = InMemoryRunStore(), InMemoryStorage(), InMemoryJobQueue()
         with closing(self.storage.open()) as store:
@@ -88,13 +90,19 @@ class World:
         return ", ".join(key for key in keys if any(f": {key}: " in finding for finding in findings))
 
 
+    def _close(self, company: str, keys: Sequence[str], findings: Sequence[str], points: Sequence[str]) -> str:
+        self.closed.append((company, tuple(keys), tuple(findings), tuple(points)))
+        return ", ".join(key for key in keys if key in self.stuck)
+
+
 class Researchers(FakeAgentRunner):
-    """Every agent does its part; the fact checker always reports the findings given for its subject."""
+    """Every agent does its part; each reviewer always reports the findings given for its subject."""
 
     def __init__(self, world: World, picks: Sequence[str] = (), findings: dict[str, list[str]] | None = None,
-                 fails_at: str | None = None) -> None:
+                 fails_at: str | None = None, points: dict[str, list[str]] | None = None) -> None:
         super().__init__(run_scope=RunScope(world.runs, world.storage))
         self.world, self.picks, self.findings, self.fails_at = world, picks, findings or {}, fails_at
+        self.points = points or {}
 
     def run(self, task, on_event, cancelled) -> AgentResult:
         self.tasks.append(task)
@@ -106,7 +114,7 @@ class Researchers(FakeAgentRunner):
             return AgentResult("", "failed", "broke", (), 0.0, None)
         if task.agent in REVIEWERS:
             subject = task.step.removeprefix("review.").rsplit(".", 2)[0]
-            found = self.findings.get(subject, []) if task.agent == "fact-checker" else []
+            found = (self.findings if task.agent == "fact-checker" else self.points).get(subject, [])
             self.run_scope.report_findings(run_id=task.run_id, step=task.step, findings=found)
         if task.agent == "data-collector":
             self.world.gaps.remove(task.step.removeprefix("collect."))
@@ -128,6 +136,11 @@ def reported(subject: str, finding: str) -> dict[str, StepResult]:
         done[f"review.{subject}.{number}.prose-reviewer"] = CLEAN
         done[f"review.{subject}.{number}.fact-checker"] = StepResult("", (finding,), None)
     return done
+
+
+def ended(subject: str) -> dict[str, StepResult]:
+    """The steps that end a reported review, with nothing left withheld."""
+    return {f"withhold.{subject}": StepResult("kept", (), None), f"cut.{subject}": CLEAN, f"close.{subject}": CLEAN}
 
 
 def keys(world: World, done: dict[str, StepResult]) -> list[str]:
@@ -255,7 +268,8 @@ def test_call_trends_waits_for_every_call_subject():
 
     assert "write.call_trends" not in keys(world, first)
     assert "write.call_trends" not in keys(world, left_with_findings)
-    assert "write.call_trends" in keys(world, left_with_findings | {"withhold.calls.FY2026Q1": CLEAN})
+    assert "write.call_trends" not in keys(world, left_with_findings | {"withhold.calls.FY2026Q1": CLEAN})
+    assert "write.call_trends" in keys(world, left_with_findings | ended("calls.FY2026Q1"))
     assert "write.call_trends" in keys(world, first | passed("calls.FY2026Q1"))
 
 
@@ -300,25 +314,54 @@ def test_a_run_writes_every_section_and_every_standard_judgment_of_the_catalogue
                              "No section was withheld.\n9 judgments were asked for.")
 
 
-def test_a_section_with_findings_after_two_fixes_is_withheld_and_named_in_the_result():
+FINDING = "capital_allocation: 2: source: the filing says otherwise"
+
+
+def test_a_finding_left_after_two_fixes_is_cut_and_the_result_names_it():
     world = World(linked=("LULU",))
-    finding = "capital_allocation: 2: source: the filing says otherwise"
-    runner = Researchers(world, findings={"management": [finding]})
+    runner = Researchers(world, findings={"management": [FINDING]})
 
     run = world.work(runner)
 
-    assert [step for step in runner.steps if step.startswith("fix.")] == ["fix.management.1", "fix.management.2"]
+    assert [step for step in runner.steps if step.startswith(("fix.", "cut."))] == [
+        "fix.management.1", "fix.management.2", "cut.management"]
+    assert "review.management.2.prose-reviewer" not in runner.steps
     assert world.withheld == [
-        ("ACME", ("management", "capital_allocation"), (f"fact-checker: {finding}",))]
+        ("ACME", ("management", "capital_allocation"), (f"fact-checker: {FINDING}",))]
     assert run["status"] == "completed"
+    assert run["result"] == ("Peers: LULU.\n11 of 11 sections passed their reviews.\n"
+                             f"Cut what these findings name:\n{FINDING}\n"
+                             "No section was withheld.\n9 judgments were asked for.")
+
+
+def test_a_section_the_cut_did_not_bring_through_stays_withheld():
+    world = World(linked=("LULU",), stuck=("capital_allocation",))
+    runner = Researchers(world, findings={"management": [FINDING]})
+
+    run = world.work(runner)
+
     assert run["result"] == ("Peers: LULU.\n10 of 11 sections passed their reviews.\n"
                              "Withheld with findings: capital_allocation.\n9 judgments were asked for.")
+
+
+def test_prose_points_left_withhold_nothing_and_are_counted():
+    world = World(linked=("LULU",))
+    point = "competitors: 3: clarity: explain the term"
+    runner = Researchers(world, points={"competitors": [point, point.replace("3", "4")]})
+
+    run = world.work(runner)
+
+    assert world.withheld == []
+    assert not [step for step in runner.steps if step.startswith("cut.")]
+    assert world.closed == [("ACME", ("competitors",), (), (point, point.replace("3", "4")))]
+    assert run["result"] == ("Peers: LULU.\n11 of 11 sections passed their reviews.\n"
+                             "Open prose points: 2.\nNo section was withheld.\n9 judgments were asked for.")
 
 
 def test_a_section_that_was_never_saved_does_not_count_as_passed():
     world = World(linked=("LULU",))
     done = READY | reported("competitors", "competitors: 0: missing: it is not saved") | {
-        "withhold.competitors": CLEAN}
+        "withhold.competitors": CLEAN, "close.competitors": CLEAN}
 
     assert world.plan.result({"company": "ACME"}, done) == (
         "Peers: LULU.\n0 of 11 sections passed their reviews.\n"
