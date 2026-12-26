@@ -278,7 +278,7 @@ class TestStatus:
 
         status = world.service.open_company(ticker="MINI")
 
-        assert list(status) == [*LIST_ENTRY_FIELDS, "gaps", "waiting", "year_end_changes"]
+        assert list(status) == [*LIST_ENTRY_FIELDS, "gaps", "waiting", "year_end_changes", "proposal_refusal"]
         assert (status["depth"], status["gaps"], status["loaded_at"], status["refreshed_at"]) == (
             None, None, None, None)
         assert status["waiting"] == []
@@ -287,6 +287,13 @@ class TestStatus:
     def test_opening_an_unknown_company_is_not_found(self, world):
         with pytest.raises(NotFound, match="^MINI is not loaded$"):
             world.service.open_company(ticker="MINI")
+
+    def test_the_status_says_why_no_projection_can_be_proposed(self, world):
+        world.store_loaded(MINI)
+
+        status = world.service.open_company(ticker="MINI")
+
+        assert status["proposal_refusal"] == "MINI is not researched; run research first"
 
     def test_a_loaded_company_shows_its_moments_and_depth(self, world):
         world.store_loaded(MINI, days_old=1)
@@ -332,6 +339,7 @@ class TestStatus:
         assert loaded["depth"] == "projected"
         assert loaded["waiting"] == ["the research is running", "a verdict waits for its assumptions"]
         assert (not_loaded["depth"], not_loaded["waiting"]) == (None, [])
+        assert loaded["proposal_refusal"] is None
 
     def test_the_depth_of_a_company_is_read_without_queueing_anything(self, world):
         world.store_loaded(MINI, days_old=30)
@@ -380,6 +388,16 @@ def _store(world, values: list, metrics: tuple = ()) -> None:
 
 
 class TestAttention:
+    def test_the_list_and_the_company_page_describe_the_same_gaps(self, world):
+        world.store_loaded(MINI)
+        _store(world, [_value("revenue", 2025, "mismatch"), _value("cost_of_revenue", 2025, "mismatch")])
+
+        status = world.service.open_company(ticker="MINI")
+
+        assert status["gaps"]["sentences"] == [
+            "2 line items differ from the filed statement", "4 revenue breakdowns are missing"]
+        assert status["attention"] == status["gaps"]["sentences"]
+
     def test_line_item_gaps_stale_data_and_a_company_never_loaded_need_attention(self, world):
         world.store_loaded(MINI, days_old=8)
         world.store_known(PEER)
@@ -387,14 +405,17 @@ class TestAttention:
 
         mini, peer = world.service.list_companies()
 
-        assert mini["attention"] == ["2 line items have no source", "data is more than seven days old"]
+        assert mini["attention"] == [
+            "1 line item has no source", "1 line item differs from the filed statement",
+            "4 revenue breakdowns are missing", "data is more than seven days old"]
         assert peer["attention"] == ["not loaded; ask for the load again"]
 
     def test_one_gap_is_worded_as_one(self, world):
         world.store_loaded(MINI)
         _store(world, [_value("revenue", 2024, "unmapped"), _value("revenue", 2025, "unmapped")])
 
-        assert world.service.list_companies()[0]["attention"] == ["1 line item has no source"]
+        assert world.service.list_companies()[0]["attention"] == [
+            "1 line item has no source", "4 revenue breakdowns are missing"]
 
     def test_a_company_with_a_waiting_load_is_not_asked_for_again(self, world):
         world.service.request_load(ticker="MINI")

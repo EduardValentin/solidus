@@ -10,13 +10,13 @@ from solidus.run_plans.plans.research import (
     JUDGED_AFTER_THE_TRENDS,
     review_lines,
     subject_steps,
+    unreviewed_lines,
 )
 from solidus.run_plans.plans.section_reviews import (
     Close,
-    passed_keys,
     settled,
+    standing_of,
     Subject,
-    withheld_keys,
     Withhold,
 )
 from solidus.run_plans.ports.facade import AgentStep, ServiceStep, Step, StepResult
@@ -40,6 +40,8 @@ class QuarterWork:
     kpis_waiting: Callable[[str], Sequence[WaitingKpi]]
     withhold: Withhold
     close: Close
+    # the status stored for each saved section, by key
+    states: Callable[[str], Mapping[str, str]]
     # id and title of every panel on the page that is not hidden
     panels: Callable[[str], Sequence[tuple[int, str]]]
 
@@ -86,8 +88,8 @@ class QuarterUpdatePlan(PlanDefaults):
     def result(self, request: Mapping[str, object], done: Mapping[str, StepResult]) -> str:
         company = request["company"]
         subjects = _subjects(done)
-        passed = [key for subject in subjects for key in passed_keys(company, subject, done)]
-        withheld = [key for subject in subjects for key in withheld_keys(subject, done)]
+        standing = standing_of(company, subjects, done, self._work.states(company))
+        passed, withheld = standing.passed, standing.withheld
         found = self._work.selectable(company)
         renewed = [target for target in _selected(done, JUDGMENT_LINE)
                    if _renew_step(company, target).key in done and target not in found.judgments]
@@ -97,6 +99,7 @@ class QuarterUpdatePlan(PlanDefaults):
             f"sections passed: {', '.join(passed) or 'none'}",
             f"sections withheld: {', '.join(withheld) or 'none'}",
             *review_lines(company, subjects, done),
+            *unreviewed_lines(standing),
             f"judgments renewed: {len(renewed)}",
             f"still needing renewal: {', '.join(left)}" if left else "nothing needs renewal",
         ])

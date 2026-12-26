@@ -385,7 +385,7 @@ export interface paths {
         /**
          * Shows a company's status, and queues a refresh when its data is more than seven days old.
          * @description Shows a company's status, and queues a refresh when its data is more than seven days old.
-         *     Returns the company's list entry, with its attention sentences and revenue, then its gaps, what waits for the owner, and a sentence for each move of its fiscal year end.
+         *     Returns the company's list entry, with its attention sentences and revenue, then its gaps and the sentences that sum them up, what waits for the owner, a sentence for each move of its fiscal year end, and why no projection can be proposed yet.
          */
         get: operations["open_company_api_companies__ticker__get"];
         put?: never;
@@ -1655,6 +1655,8 @@ export interface components {
             waiting: string[];
             /** Year End Changes */
             year_end_changes: string[];
+            /** Proposal Refusal */
+            proposal_refusal?: string | null;
         };
         /** CompanyUsageTotal */
         CompanyUsageTotal: {
@@ -1927,12 +1929,21 @@ export interface components {
             /** After */
             after: string;
         };
+        /** GapNote */
+        GapNote: {
+            /** Text */
+            text: string;
+            /** Fiscal Years */
+            fiscal_years: number[];
+        };
         /** Gaps */
         Gaps: {
             /** Line Items */
             line_items: components["schemas"]["LineItemGap"][];
             /** Breakdowns */
             breakdowns: string[];
+            /** Sentences */
+            sentences?: string[];
         };
         /** Grid */
         Grid: {
@@ -2497,6 +2508,8 @@ export interface components {
             table: components["schemas"]["Table"] | null;
             /** Gap */
             gap: string | null;
+            /** Gap Notes */
+            gap_notes?: components["schemas"]["GapNote"][];
             /** Unavailable */
             unavailable: string | null;
         };

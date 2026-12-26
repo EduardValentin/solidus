@@ -102,7 +102,7 @@ COMPANY_ANSWERS = {
     "search_companies": [{"ticker": "MINI", "name": "Mini Corp", "loaded": False}],
     "request_load": JOB_ANSWER,
     "request_refresh": JOB_ANSWER,
-    "open_company": {**COMPANY_ENTRY, "gaps": None, "waiting": [], "year_end_changes": []},
+    "open_company": {**COMPANY_ENTRY, "gaps": None, "waiting": [], "year_end_changes": [], "proposal_refusal": None},
     "set_favourite": {"ticker": "MINI", "favourite": True},
     "add_peer": PEER_ANSWER,
     "remove_peer": {"ticker": "MINI", "peer": "PEER", "linked": False},

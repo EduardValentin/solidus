@@ -16,11 +16,11 @@ class ResearchSignSource:
         with reading(self._ports) as reader:
             latest = latest_stamp(reader.line_item_values(company))
         due = sum(latest is not None and needs_renewal(renewed_by_of(item), item.stamp, latest) for item in items)
-        depth = "researched" if any(item.status == "passed" for item in items) else None
+        depth = "researched" if has_passed_research(self._ports, company) else None
         return CompanySigns(depth, (f"{due} research items need renewal",) if due else ())
 
 
 def has_passed_research(ports: ResearchPorts, company: str) -> bool:
-    """Whether a verdict has research to rest on: a passed item that is not itself the verdict."""
-    sections = [section for section in ports.research.sections(company) if section.key != VERDICT_KEY]
-    return any(item.status == "passed" for item in (*sections, *ports.research.judgments(company)))
+    """A judgment is no research, and the verdict rests on the research: only a passed section of another key is."""
+    return any(section.status == "passed" and section.key != VERDICT_KEY
+               for section in ports.research.sections(company))

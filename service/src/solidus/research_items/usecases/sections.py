@@ -1,12 +1,20 @@
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 
 from solidus.kernel.facade import ticker_symbol
 from solidus.research_items.ports.facade import ItemRefused, Section
 from solidus.research_items.usecases.catalogue import CALL_KEY, section_entry, SECTIONS
-from solidus.research_items.usecases.cited_figures import reported_quarters
+from solidus.research_items.usecases.cited_figures import reported_quarters, written_figures
 from solidus.research_items.usecases.panel_references import misplaced_references, unknown_references
 from solidus.research_items.usecases.research_ports import ResearchPorts
-from solidus.research_items.usecases.saving import calling_run_id, checked, latest_stamp_of, no_period
+from solidus.research_items.usecases.saving import (
+    calling_run_id,
+    checked,
+    HELD,
+    latest_stamp_of,
+    no_period,
+    UNREAD,
+)
 
 VERDICT_KEY = "verdict"
 
@@ -37,12 +45,38 @@ def _check_and_save(ports: ResearchPorts, company: str, key: str, body: str, fie
     else:
         refusals.extend(unreported_quarter(ports, company, key))
         refusals.extend(unknown_references(ports, company, body))
+    refusals.extend(_added_figures(ports, company, key, body))
     if refusals:
         raise ItemRefused(refusals)
     status, findings = checked(ports, company, body, entry.word_limit)
     section = Section(company, key, entry.title, body, fields, status, findings, stamp, calling_run_id(), ports.now())
-    ports.research.save_section(section)
+    ports.research.save_section(_held(ports, section))
     return section
+
+
+def _held(ports: ResearchPorts, section: Section) -> Section:
+    """What is stored: the run that had a section withheld sees its check, but the section stays withheld until
+    that run closes it. Any other writer's text stands on its own."""
+    kept = _held_marker(ports, section.company, section.key, section.run_id)
+    if kept is None:
+        return section
+    saved = kept["saved"] or "figures" not in kept
+    return replace(section, status="has_findings", findings=(*section.findings, UNREAD),
+                   fields={**section.fields, HELD: {**kept, "saved": saved}})
+
+
+def _held_marker(ports: ResearchPorts, company: str, key: str, run_id: int | None) -> Mapping | None:
+    kept = next((each.fields.get(HELD) for each in ports.research.sections(company) if each.key == key), None)
+    return None if kept is None or kept["run"] != run_id else kept
+
+
+def _added_figures(ports: ResearchPorts, company: str, key: str, body: str) -> list[str]:
+    """No review reads a repair for truth, so it may not bring in a figure."""
+    kept = _held_marker(ports, company, key, calling_run_id())
+    if kept is None or "figures" not in kept:
+        return []
+    return [f"a repair adds no figure, and the section did not hold {text} before; write it without that"
+            for figure, text in written_figures(body).items() if figure not in kept["figures"]]
 
 
 def _unknown_key(key: str) -> str:

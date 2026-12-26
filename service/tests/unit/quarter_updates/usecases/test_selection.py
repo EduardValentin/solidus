@@ -19,7 +19,8 @@ def call(state: str) -> dict:
 
 
 def test_a_missing_call_section_of_the_latest_quarter_is_offered_as_new():
-    found = selectable(research(call("missing"), item("section:calls/FY2025Q4", "missing", "never")),
+    found = selectable(research(call("missing"), item("section:calls/FY2025Q4", "missing", "never"),
+                                item("section:business", renewed_by="annual_report")),
                        "researched", "FY2026Q1")
 
     assert (found.offered, found.reason, found.quarter, found.period_end) == (True, None, "FY2026Q1", PERIOD_END)

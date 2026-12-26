@@ -10,12 +10,12 @@ from solidus.run_plans.plans.section_reviews import (
     Close,
     cut_findings,
     end_step,
-    passed_keys,
     point_count,
     section_review,
     settled,
+    Standing,
+    standing_of,
     Subject,
-    withheld_keys,
     Withhold,
 )
 from solidus.run_plans.ports.facade import AgentStep, ServiceStep, Step, StepResult
@@ -48,6 +48,8 @@ class ResearchWork:
     panels: Callable[[str], Sequence[tuple[int, str]]]
     withhold: Withhold
     close: Close
+    # the status stored for each saved section, by key
+    states: Callable[[str], Mapping[str, str]]
 
 
 class ResearchPlan(PlanDefaults):
@@ -94,13 +96,14 @@ class ResearchPlan(PlanDefaults):
         subjects = [*self._call_subjects(company), CALL_TRENDS, MANAGEMENT, BUSINESS, COMPETITORS]
         peers = self._work.peers_of(company)
         keys = [key for subject in subjects for key in subject.keys]
-        passed = [key for subject in subjects for key in passed_keys(company, subject, done)]
-        withheld = [key for subject in subjects for key in withheld_keys(subject, done)]
+        standing = standing_of(company, subjects, done, self._work.states(company))
         return "\n".join([
             f"Peers: {', '.join(peers)}." if peers else "No peer is linked.",
-            f"{len(passed)} of {len(keys)} sections passed their reviews.",
+            f"{len(standing.passed)} of {len(keys)} sections passed their reviews.",
             *review_lines(company, subjects, done),
-            f"Withheld with findings: {', '.join(withheld)}." if withheld else "No section was withheld.",
+            *unreviewed_lines(standing),
+            (f"Withheld with findings: {', '.join(standing.withheld)}." if standing.withheld
+             else "No section was withheld."),
             f"{sum(key.startswith('judge.') for key in done)} judgments were asked for.",
         ])
 
@@ -149,6 +152,12 @@ def review_lines(company: str, subjects: Sequence[Subject], done: Mapping[str, S
         *(["Cut, or given a source, for these findings:", *cut] if cut else []),
         *([f"Open prose points: {points}."] if points else []),
     ]
+
+
+def unreviewed_lines(standing: Standing) -> list[str]:
+    if not standing.unreviewed:
+        return []
+    return [f"Shown as passed, but not through every review: {', '.join(standing.unreviewed)}."]
 
 
 def _judge_steps(company: str, done: Mapping[str, StepResult]) -> list[Step]:

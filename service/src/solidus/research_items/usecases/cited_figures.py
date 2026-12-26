@@ -39,6 +39,15 @@ def findings_of(text: str, word_limit: int, supporting: Sequence[Figure], compan
     return tuple(sorted(found, key=lambda finding: finding.line))
 
 
+def written_figures(text: str) -> dict[str, str]:
+    """Every figure the text cites, by what it says whatever its spelling, with the words that say it first."""
+    written: dict[str, str] = {}
+    for cited in cited_figures(_with_nothing_hidden(text)):
+        if cited.kind != UNMARKED:
+            written.setdefault(f"{cited.kind} {cited.number} {cited.scale}", cited.text)
+    return written
+
+
 def _addressed_figures(sources: Sequence[FigureSource], company: str) -> Iterator[Figure]:
     for listed in addresses(sources, company):
         series = resolve(sources, listed.address)

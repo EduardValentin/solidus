@@ -42,6 +42,7 @@ from solidus.companies.usecases.facade import (
     await_peer_loads,
     company_depth,
     company_gaps,
+    proposal_refusal,
     CompanyPorts,
     CompanyService,
     link_peers,
@@ -346,7 +347,7 @@ def build_run_plans(
         ReadKpisPlan(partial(read_kpis_text, kpis), partial(waiting_kpis, kpis)),
         ResearchPlan(research_work(research, companies, panels), close_gaps),
         JudgmentPlan(partial(judgment_target_refusals, research)),
-        ProposeProjectionPlan(partial(proposal_problems, projections), partial(is_researched, companies),
+        ProposeProjectionPlan(partial(proposal_problems, projections), partial(proposal_refusal_of, companies),
                               partial(projection_changed_at, projections)),
         VerdictPlan(partial(has_passed_research, research), research.verdict_inputs.inputs,
                     partial(verdict_saved_at, research),
@@ -356,8 +357,8 @@ def build_run_plans(
     return {plan.kind: plan for plan in plans}
 
 
-def is_researched(companies: CompanyPorts, company: str) -> bool:
-    return company_depth(companies, company) in ("researched", "projected")
+def proposal_refusal_of(companies: CompanyPorts, company: str) -> str | None:
+    return proposal_refusal(company, company_depth(companies, company))
 
 
 def projection_changed_at(projections: ProjectionStore, company: str) -> datetime | None:
@@ -379,6 +380,7 @@ def research_work(research: ResearchPorts, companies: CompanyPorts, panels: Pane
         panels=partial(shown_panels, panels),
         withhold=partial(withhold_named, research),
         close=partial(close_named, research),
+        states=partial(section_states, research),
     )
 
 
@@ -392,6 +394,7 @@ def quarter_work(
         kpis_waiting=partial(waiting_kpis, kpis),
         withhold=partial(withhold_named, research),
         close=partial(close_named, research),
+        states=partial(section_states, research),
         panels=partial(shown_panels, panels),
     )
 
@@ -405,13 +408,18 @@ def latest_quarters(research: ResearchPorts, company: str) -> Sequence[str]:
     return reported_quarters(research, company)[:LATEST_QUARTERS]
 
 
-def withhold_named(research: ResearchPorts, company: str, keys: Sequence[str], findings: Sequence[str]) -> str:
-    return ", ".join(withhold_sections(research, company, keys, findings))
+def section_states(research: ResearchPorts, company: str) -> dict[str, str]:
+    return {section.key: section.status for section in research.research.sections(company)}
+
+
+def withhold_named(research: ResearchPorts, company: str, keys: Sequence[str], findings: Sequence[str],
+                   already_cut: bool = False) -> str:
+    return ", ".join(withhold_sections(research, company, keys, findings, already_cut))
 
 
 def close_named(research: ResearchPorts, company: str, keys: Sequence[str], findings: Sequence[str],
-                points: Sequence[str]) -> str:
-    return ", ".join(close_sections(research, company, keys, findings, points))
+                points: Sequence[str], broken: Sequence[str] = ()) -> str:
+    return ", ".join(close_sections(research, company, keys, findings, points, broken))
 
 
 def judgment_target_refusals(research: ResearchPorts, company: str, target: str) -> list[str]:

@@ -1,7 +1,10 @@
 from dataclasses import replace
 from datetime import timedelta
 
-from solidus.research_items.ports.facade import Finding
+import pytest
+
+from solidus.kernel.facade import calling_run, RunCaller
+from solidus.research_items.ports.facade import Finding, ItemRefused
 from solidus.research_items.usecases.facade import (
     close_sections,
     note_open_points,
@@ -10,6 +13,7 @@ from solidus.research_items.usecases.facade import (
 )
 
 KEYS = ("business", "customers")
+FINDING = "fact-checker: business: 1: source: not there"
 
 
 def save(ports, key, body="It sells shoes."):
@@ -77,6 +81,67 @@ def test_a_finding_is_added_once_and_a_key_not_saved_is_passed_over(ports):
     assert list(saved(ports)) == ["business"]
 
 
+def save_in_run(ports, run_id, key, body="It sells shoes."):
+    token = calling_run.set(RunCaller(run_id, "cut.business"))
+    try:
+        return ResearchService(ports).save_section(company="MINI", key=key, body=body)
+    finally:
+        calling_run.reset(token)
+
+
+def cut_in_run_7(ports):
+    save_in_run(ports, 7, "business")
+    withhold_sections(ports, "MINI", KEYS, [FINDING])
+
+
+def test_a_cut_is_not_shown_as_passed_until_it_is_closed(ports):
+    cut_in_run_7(ports)
+
+    answered = save_in_run(ports, 7, "business", "It sells boots.")
+
+    assert answered["status"] == "passed"
+    assert saved(ports)["business"].status == "has_findings"
+    assert [finding.rule for finding in saved(ports)["business"].findings] == ["unread"]
+
+    assert close_sections(ports, "MINI", KEYS, [FINDING], []) == ()
+    assert (saved(ports)["business"].status, saved(ports)["business"].findings) == ("passed", ())
+    assert dict(saved(ports)["business"].fields) == {}
+
+
+def test_a_section_the_cut_never_saved_stays_withheld(ports):
+    cut_in_run_7(ports)
+
+    assert close_sections(ports, "MINI", KEYS, [FINDING], []) == ("business",)
+
+
+def test_text_still_broken_after_the_repair_stays_withheld_and_says_why(ports):
+    cut_in_run_7(ports)
+    save_in_run(ports, 7, "business")
+
+    withheld = close_sections(ports, "MINI", KEYS, [FINDING], [], ["business: 1: broken: no subject"])
+
+    assert withheld == ("business",)
+    assert saved(ports)["business"].findings == (Finding("broken", 1, "no subject"),)
+
+
+def test_a_cut_made_before_sections_were_held_is_held_when_found_broken(ports):
+    save_in_run(ports, 7, "business")
+
+    withhold_sections(ports, "MINI", KEYS, ["business: 1: broken: no subject"], already_cut=True)
+    assert saved(ports)["business"].status == "has_findings"
+    save_in_run(ports, 7, "business", "The company sells shoes.")
+
+    assert close_sections(ports, "MINI", KEYS, [FINDING], []) == ()
+
+
+def test_a_later_run_that_writes_the_section_is_not_held(ports):
+    cut_in_run_7(ports)
+
+    save_in_run(ports, 8, "business")
+
+    assert saved(ports)["business"].status == "passed"
+
+
 def test_saving_the_section_again_clears_it(ports):
     save(ports, "business")
     withhold_sections(ports, "MINI", KEYS, ["prose-reviewer: business: 1: wordy: cut it"])
@@ -129,3 +194,39 @@ def test_open_points_change_no_state_and_leave_no_trace_once_gone(ports):
 
     assert (noted.status, noted.findings, list(noted.fields)) == ("passed", (), ["open_points"])
     assert saved(ports)["business"].fields == {}
+
+
+def held_for_repair(ports):
+    withhold_sections(ports, "MINI", KEYS, ["business: 1: broken: no subject"], already_cut=True)
+
+
+def test_a_repair_does_not_stand_in_for_a_cut_that_saved_nothing(ports):
+    cut_in_run_7(ports)
+    held_for_repair(ports)
+
+    save_in_run(ports, 7, "business", "The company sells shoes.")
+
+    assert close_sections(ports, "MINI", KEYS, [FINDING], []) == ("business",)
+
+
+def test_a_repair_that_adds_a_figure_is_refused_and_the_text_kept(ports):
+    cut_in_run_7(ports)
+    save_in_run(ports, 7, "business", "Sales of $3 million fell.")
+    held_for_repair(ports)
+
+    with pytest.raises(ItemRefused) as refused:
+        save_in_run(ports, 7, "business", "Sales of $3 million fell by 4%.")
+
+    assert refused.value.reasons == (
+        "a repair adds no figure, and the section did not hold 4% before; write it without that",)
+    assert saved(ports)["business"].body == "Sales of $3 million fell."
+    save_in_run(ports, 7, "business", "The company's sales of $3 million fell.")
+    assert saved(ports)["business"].body == "The company's sales of $3 million fell."
+
+
+def test_a_repair_of_a_section_cut_before_sections_were_held_adds_no_figure_either(ports):
+    save_in_run(ports, 7, "business")
+    held_for_repair(ports)
+
+    with pytest.raises(ItemRefused):
+        save_in_run(ports, 7, "business", "It sells 4% more shoes.")
