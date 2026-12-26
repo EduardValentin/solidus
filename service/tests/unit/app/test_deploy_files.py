@@ -126,6 +126,11 @@ def test_only_the_api_joins_the_edge_network():
     assert "ports:" not in text_of(APPLICATION) + text_of(INFRASTRUCTURE)
 
 
+def test_the_api_joins_its_own_proxy_network():
+    networks = blocks_under("networks", text_of(APPLICATION))
+    assert "    external: true\n    name: investing-research-${DEPLOY_ENV}-edge\n" in networks["edge"]
+
+
 def test_each_container_has_its_memory_limit():
     blocks = service_blocks(text_of(APPLICATION)) | service_blocks(text_of(INFRASTRUCTURE))
     limits = {
@@ -315,6 +320,14 @@ def test_a_configuration_compose_cannot_read_is_refused_without_its_words(host, 
     assert f"deploy refused: Docker Compose cannot read the {file} configuration" in ran.stderr
     assert "stand-in-secret" not in ran.stdout + ran.stderr
     assert not [call for call in calls if " up " in call or call.startswith(("image ", "pull ", "login "))]
+
+
+def test_a_missing_proxy_network_is_refused_before_the_app_starts(host):
+    ran, calls = deploy(host, FAILING_CALL="network inspect investing-research-test-edge")
+    assert ran.returncode != 0
+    assert "deploy refused: the proxy network is missing; the host's edge stack creates it" in ran.stderr
+    assert not [call for call in calls if "application.yml up" in call]
+    assert not route_of(host).exists()
 
 
 def route_of(host):
