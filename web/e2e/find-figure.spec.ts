@@ -196,9 +196,16 @@ for (const { width, height } of [
 
 test('opens a statement row from Questions without saving a change of level', async ({ page, baseURL }) => {
   const { elsewhere, unmocked } = await open(page, new URL(baseURL!).origin)
+  let release!: () => void
+  const lines = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/layout/lines*', async (route) => {
+    await lines
+    await route.fallback()
+  })
   await page.goto('/companies/NKE/questions')
   await search(page, 'eps')
   await page.keyboard.press('Enter')
+  release()
   await expect(page).toHaveURL(/companies\/NKE#statements$/)
   await expectClearOfTheBar(page, /Diluted earnings per share/)
   expect(elsewhere).toEqual([])

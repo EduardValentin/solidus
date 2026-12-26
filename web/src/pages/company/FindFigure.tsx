@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 
 import { usePanelLines, type PanelLine } from '../../api/panels.ts'
 import { Button } from '../../ui/Button.tsx'
@@ -51,11 +51,19 @@ function Search({ ticker, tabs, onChoose, input }: Props & { input: React.RefObj
   const results = findLines(data?.lines ?? [], query)
   const tabLabel = (line: PanelLine) => tabs.find((tab) => tab.key === line.tab)?.label
 
+  const submitted = useRef(false)
+  const first = results[0]
+  useEffect(() => {
+    if (!submitted.current || (!data && !error)) return
+    submitted.current = false
+    if (first) onChoose(first)
+  }, [data, error, first, onChoose])
+
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === 'Enter' && results[0]) {
-      event.preventDefault()
-      onChoose(results[0])
-    }
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    if (first) onChoose(first)
+    else if (!data && !error) submitted.current = true
   }
 
   return (
@@ -67,7 +75,10 @@ function Search({ ticker, tabs, onChoose, input }: Props & { input: React.RefObj
         type="search"
         className="w-full"
         value={query}
-        onChange={(event) => setQuery(event.target.value)}
+        onChange={(event) => {
+          submitted.current = false
+          setQuery(event.target.value)
+        }}
         onKeyDown={onKeyDown}
       />
       {error && !data ? (
