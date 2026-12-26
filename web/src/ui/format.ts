@@ -161,6 +161,8 @@ export function day(moment: string): string {
   return new Date(moment).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
+export const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
 export const counted = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
 /** When a run did something, to the minute, in the reader's time zone. */

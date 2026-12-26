@@ -65,17 +65,21 @@ type Props = {
   period?: string
   /** The service's own word, or a count, in place of the status's word. */
   label?: ReactNode
+  /** Shows the icon alone, for a state too common to spell out; the word is still read. */
+  iconOnly?: boolean
   /** Makes the status a button that shows what is behind it. */
   onOpen?: () => void
 }
 
-export function Status({ status, period, label, onOpen }: Props) {
+export function Status({ status, period, label, iconOnly, onOpen }: Props) {
   const [word, Icon, tone] = statuses[status]
   const content = (
     <>
       <Icon aria-hidden size={16} className={Icon === LoaderCircle ? 'animate-spin' : undefined} />
-      {label ?? word}
-      {period && ' · ' + period}
+      <span className={iconOnly ? 'sr-only' : undefined}>
+        {label ?? word}
+        {period && ' · ' + period}
+      </span>
     </>
   )
   const style = cx('inline-flex items-center gap-1.5 align-middle text-caption font-medium whitespace-nowrap', tones[tone])

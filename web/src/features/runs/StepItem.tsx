@@ -19,9 +19,7 @@ export function StepItem({ step, entries }: Props) {
 
   const title = (
     <span className="flex min-w-0 items-center gap-3">
-      <span className="min-w-20 shrink-0">
-        <StepBadge step={step} />
-      </span>
+      <StepBadge step={step} />
       <span className="min-w-0 wrap-anywhere">
         <span className="block">{name}</span>
         {step.agent && <span className="block text-caption font-normal text-quiet">{step.agent}</span>}

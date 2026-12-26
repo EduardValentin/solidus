@@ -1,6 +1,7 @@
 import { useState, type Ref } from 'react'
 
 import { isActive, type Run, type RunEvent } from '../../api/runs.ts'
+import { RecordList } from '../../ui/ListRow.tsx'
 import { RunFindings } from './RunFindings.tsx'
 import { RunOutcome } from './RunOutcome.tsx'
 import { StepList } from './StepList.tsx'
@@ -26,9 +27,11 @@ export function RunBody({ run, events, outcomeRef, headings = 'h2' }: Props) {
         <div className="min-w-0 @4xl:col-span-2">
           <RunOutcome ref={outcomeRef} run={run} as={headings} />
         </div>
-        <div className="grid min-w-0 gap-4 empty:hidden @4xl:col-start-3 @4xl:row-span-2 @4xl:row-start-1">
-          <RunFindings steps={run.steps} as={headings} />
-          <TokenUsage usage={run.usage} as={headings} />
+        <div className="min-w-0 empty:hidden @4xl:col-start-3 @4xl:row-span-2 @4xl:row-start-1">
+          <RecordList className="empty:hidden">
+            <RunFindings steps={run.steps} />
+            <TokenUsage usage={run.usage} />
+          </RecordList>
         </div>
         <div className="min-w-0 empty:hidden @4xl:col-span-2">
           <StepList steps={run.steps} events={events} as={headings} />

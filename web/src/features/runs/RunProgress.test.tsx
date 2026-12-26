@@ -67,7 +67,7 @@ describe('RunProgress', () => {
     stored = run({ status: 'cancelled', status_label: 'cancelled' })
     streams[0].end()
 
-    const ending = await screen.findByText('Cancelled: the run was stopped.')
+    const ending = await screen.findByRole('heading', { name: 'Outcome' })
     await vi.waitFor(() => expect(ending.closest('[tabindex="-1"]')).toHaveFocus())
   })
 
@@ -107,8 +107,8 @@ describe('RunProgress', () => {
     const text = (await view()).textContent!
     const at = (words: string) => text.indexOf(words)
     expect(at('Continue run')).toBeGreaterThanOrEqual(0)
-    expect(at('Budget reached: the run stopped')).toBeGreaterThan(at('Continue run'))
-    expect(at('Started25 Dec 2026')).toBeGreaterThan(at('Budget reached: the run stopped'))
+    expect(at('Budget reached')).toBeGreaterThan(at('Continue run'))
+    expect(at('Started25 Dec 2026')).toBeGreaterThan(at('Budget reached'))
     expect(at('Ended25 Dec 2026')).toBeGreaterThan(at('Started'))
     expect(at('Collect NKE')).toBeGreaterThan(at('Ended'))
   })

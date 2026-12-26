@@ -21,5 +21,6 @@ export function RunBadge({ run }: { run: Pick<Run, 'status' | 'status_label'> })
 /** A step stopped by the budget or a cancellation is stored as failed; its outcome says which it was. */
 export function StepBadge({ step }: { step: Step }) {
   const stopped = step.status === 'failed' && (step.outcome === 'budget_reached' || step.outcome === 'cancelled')
-  return <Status status={stopped ? (step.outcome as 'budget_reached' | 'cancelled') : step.status} />
+  const status = stopped ? (step.outcome as 'budget_reached' | 'cancelled') : step.status
+  return <Status status={status} iconOnly={status === 'done'} />
 }

@@ -3,14 +3,15 @@ import { useState } from 'react'
 import type { Run } from '../../api/runs.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
-import { SectionHeading, Panel } from '../../ui/Panel.tsx'
+import { ListRow } from '../../ui/ListRow.tsx'
+import { SectionHeading } from '../../ui/Panel.tsx'
 import { stepName } from './stepName.ts'
 
 /** How many findings stand beside the work, where there is room for them. */
 const PREVIEWED = 2
 
 /** What the reviewers of a run recorded: the first of it at a glance, all of it one action away. */
-export function RunFindings({ steps, as }: { steps: Run['steps']; as?: 'h2' | 'h3' }) {
+export function RunFindings({ steps }: { steps: Run['steps'] }) {
   const [open, setOpen] = useState(false)
   const found = steps.filter((step) => step.findings.length > 0)
   const findings = found.flatMap((step) => step.findings)
@@ -44,14 +45,20 @@ export function RunFindings({ steps, as }: { steps: Run['steps']; as?: 'h2' | 'h
   )
 
   return (
-    <Panel title="Findings" as={as} meta={findings.length} actions={all}>
-      <ul className="hidden gap-4 text-control text-secondary wrap-anywhere @4xl:grid">
-        {findings.slice(0, PREVIEWED).map((finding, place) => (
-          <li key={place} className="line-clamp-6 whitespace-pre-line">
-            {finding}
-          </li>
-        ))}
-      </ul>
-    </Panel>
+    <ListRow
+      density="compact"
+      title="Findings"
+      detail={findings.length}
+      trailing={all}
+      note={
+        <ul className="hidden gap-4 pb-2 text-control text-secondary wrap-anywhere @4xl:grid">
+          {findings.slice(0, PREVIEWED).map((finding, place) => (
+            <li key={place} className="line-clamp-6 whitespace-pre-line">
+              {finding}
+            </li>
+          ))}
+        </ul>
+      }
+    />
   )
 }

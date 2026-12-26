@@ -16,9 +16,9 @@ describe('RunOutcome', () => {
   })
 
   it('shows the reason of a failed run', () => {
-    const shown = outcome({ status: 'failed', error: 'the model was overloaded' })
+    outcome({ status: 'failed', error: 'the model was overloaded' })
 
-    expect(shown).toHaveTextContent('The run failed: the model was overloaded')
+    expect(screen.getByRole('alert')).toHaveTextContent('the model was overloaded')
   })
 
   it('says interrupted by a restart', () => {
@@ -28,15 +28,18 @@ describe('RunOutcome', () => {
   })
 
   it('says budget reached and not failed', () => {
-    const shown = outcome({ status: 'budget_reached', result: 'Closed 1 gap.' })
+    const shown = outcome({ status: 'budget_reached', status_label: 'budget reached', result: 'Closed 1 gap.' })
 
-    expect(shown).toHaveTextContent('Budget reached: the run stopped at its budget of $3.00.')
+    expect(screen.getAllByText('Budget reached')).toHaveLength(1)
     expect(shown).toHaveTextContent('Closed 1 gap.')
     expect(shown).not.toHaveTextContent(/fail/i)
   })
 
-  it('says cancelled', () => {
-    expect(outcome({ status: 'cancelled' })).toHaveTextContent('Cancelled: the run was stopped.')
+  it('says a cancelled run is cancelled once', () => {
+    outcome({ status: 'cancelled', status_label: 'cancelled' })
+
+    expect(screen.getAllByText('Cancelled')).toHaveLength(1)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('shows no ending while the run works', () => {
@@ -47,6 +50,16 @@ describe('RunOutcome', () => {
     outcome({ status: 'completed', result: 'Peers: DECK.\n11 of 18 passed.\nThe rest of it.' })
 
     expect(screen.getByText('The rest of it.')).not.toBeVisible()
+  })
+
+  it('offers no full result when the rest of it is already shown as findings', () => {
+    outcome({
+      status: 'completed',
+      result: 'Peers: DECK.\n11 of 18 passed.\nCapex has two.',
+      steps: [{ ...run().steps[0], findings: ['Capex has two.'] }],
+    })
+
+    expect(screen.queryByText('Full result')).not.toBeInTheDocument()
   })
 
   it("shows what the run used of its budget and the service's note on the estimate", () => {
