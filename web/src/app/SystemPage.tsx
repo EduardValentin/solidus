@@ -468,7 +468,7 @@ function RunRecord() {
     <Panel
       title="Run record"
       actions={
-        <ButtonLink variant="plain" to="?view=company" onClick={() => remember('?view=company')}>
+        <ButtonLink variant="plain" to="?view=company&from=record" onClick={() => remember('?view=company&from=record')}>
           Open and return
         </ButtonLink>
       }
