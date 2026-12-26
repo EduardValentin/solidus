@@ -109,17 +109,6 @@ def register(server: MCPServer, operations: CollectionOperations, gate: RunGate)
             ticker=ticker, name=name, members=members,
             fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to))
 
-    @described(descriptions.COMPUTE_PROJECTIONS, scope=writes("company"))
-    def compute_projections(
-        company: Company,
-        case: Annotated[str, Field(description=descriptions.PROJECTION_CASE)],
-        stage: Annotated[str, Field(description=descriptions.PROJECTION_STAGE)],
-        assumptions: Annotated[Any, WithJsonSchema(descriptions.PROJECTION_ASSUMPTIONS_SCHEMA),
-                               Field(description=descriptions.PROJECTION_ASSUMPTIONS)],
-    ) -> Result:
-        return answer("compute_projections", lambda: operations.compute_projections(
-            company=company, case=case, stage=stage, assumptions=assumptions))
-
     @described(descriptions.READ_TABLE, scope=READS)
     def read_table(company: Company, table: Annotated[str, Field(description=descriptions.REPORT_TABLE)]) -> Result:
         return answer("read_table", lambda: operations.read_table(company=company, table=table))

@@ -30,7 +30,6 @@ from solidus.storage.postgres.company_store import PostgresStorage
 from solidus.collection.usecases import prices, read
 from solidus.collection.usecases.service import ContextOperations
 from solidus.collection.usecases.declarations import declare_not_reported
-from solidus.kernel.facade import ASSUMPTION_NAMES
 from solidus.collection.ports.operations import DEFAULT_ROWS
 from solidus.collection.ports.errors import DatabaseBusy, UnknownTable
 from solidus.collection.ports.sources import SecUnavailable, WebPage
@@ -51,7 +50,7 @@ DOCUMENT = "MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
 TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statement_as_filed",
          "propose_mapping", "declare_not_reported", "declare_no_breakdown", "record_text_figure", "read_data",
-         "propose_breakdown", "read_table", "save_web_document", "compute_projections",
+         "propose_breakdown", "read_table", "save_web_document",
          "list_companies", "search_companies", "request_load", "request_refresh", "open_company",
          "set_favourite", "add_peer", "remove_peer", "job", "list_figures", "resolve_figure",
          "explain_figure", "list_explanations",
@@ -68,7 +67,6 @@ TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statemen
          "delete_layout_template", "choose_layout_template", "save_layout_as_template"}
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
-ASSUMPTIONS = {name: 5 for name in ASSUMPTION_NAMES}
 NORTH_SOUTH = [{"name": "North", "tags": ["mini:NorthMember"]}, {"name": "South", "tags": ["mini:SouthMember"]}]
 
 
@@ -569,8 +567,6 @@ STUB_TOOLS = [
      {"company": "MINI", "table": "quarter_results FY2026Q2"}),
     ("save_web_document", {**STUB_COMPANY, "url": WEB_ADDRESS, "name": "call"},
      {**STUB_COMPANY, "url": WEB_ADDRESS, "name": "call"}),
-    ("compute_projections", {"company": "MINI", "case": "base", "stage": "proposed", "assumptions": ASSUMPTIONS},
-     {"company": "MINI", "case": "base", "stage": "proposed", "assumptions": ASSUMPTIONS}),
     ("list_companies", {}, {}),
     ("search_companies", {"query": "mini"}, {"query": "mini"}),
     ("request_load", STUB_COMPANY, STUB_COMPANY),
@@ -713,31 +709,6 @@ async def test_a_refused_projection_returns_every_reason(operations):
 
     assert await call_raw(operations, "read_projection", {"company": "MINI"}) == {
         "error": "no price; no revenue", "reasons": ["no price", "no revenue"]}
-
-
-@pytest.mark.anyio
-async def test_compute_projections_lists_its_ten_required_assumptions(context_mini):
-    async with Client(tool_server(operations_with(collection=ContextOperations(context_mini)))) as client:
-        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
-    tool = tools["compute_projections"]
-    assumptions = tool.input_schema["properties"]["assumptions"]
-    assert set(assumptions["properties"]) == set(ASSUMPTION_NAMES) and len(ASSUMPTION_NAMES) == 10
-    assert set(assumptions["required"]) == set(ASSUMPTION_NAMES) and assumptions["additionalProperties"] is False
-    assert all(entry["type"] == "number" and entry["description"] for entry in assumptions["properties"].values())
-    assert set(tool.input_schema["required"]) == {"company", "case", "stage", "assumptions"}
-    assert "stores nothing" in tool.description and "latest fiscal year" in tool.description
-
-
-@pytest.mark.anyio
-async def test_the_table_descriptions_name_the_projection_tables(context_mini):
-    async with Client(tool_server(operations_with(collection=ContextOperations(context_mini)))) as client:
-        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
-    read_data = tools["read_data"].input_schema["properties"]["table"]["description"]
-    assert "projections:" in read_data and "projection_years:" in read_data
-    table = tools["read_table"].input_schema["properties"]["table"]["description"]
-    for name in ("projection_assumptions", "projection_case", "projection_summary"):
-        assert name in table
-    assert "projection_case also takes a case" in table and "compute_projections" in table
 
 
 def mini_figure_operations() -> FigureService:

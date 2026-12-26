@@ -3,13 +3,11 @@ from solidus.collection.ports.facade import (
     MAPPABLE_LINE_ITEMS,
     MAXIMUM_ROWS,
     PROJECTION_CASES,
-    PROJECTION_STAGES,
     SCALES,
     STATEMENT_TABLES,
     UNITS,
 )
 from solidus.kernel.facade import (
-    ASSUMPTION_NAMES,
     BREAKDOWN_NAMES,
     LENSES,
     NODE_UNITS,
@@ -146,27 +144,6 @@ PROPOSE_BREAKDOWN = (
     "A refused proposal stores nothing and returns the reasons, such as a member with no figure or the two sums "
     "that differ, and empty values."
 )
-COMPUTE_PROJECTIONS = (
-    "Projects a company's next five fiscal years from the assumptions you choose and stores the result as one "
-    "case, bull, base or bear.\n"
-    "Revenue compounds at a yearly growth that moves in equal steps from the year-one to the year-five "
-    "assumption. Net income and free cash flow are revenue times a margin that moves the same way. The diluted "
-    "share count compounds at its yearly change, and earnings per share is net income over the share count. The "
-    "dividend per share starts at the year-one amount and grows at its yearly rate. The year-five share price is "
-    "year-five earnings per share times the price-to-earnings multiple, and is empty when those earnings are zero "
-    "or negative. The yearly return is the year-five share price plus the five years' dividends per share, over "
-    "the stored closing price, to the power of one fifth, less one.\n"
-    "You choose the assumptions and never a result: every figure that follows is computed from them. The base is "
-    "the company's latest fiscal year in the database, and the price is its stored closing price, so the "
-    "company must have been collected with collect_company and collect_price first. Computing a case again "
-    "replaces the stored one.\n"
-    "Returns whether it was accepted, the reasons, the case and stage, the base fiscal year, the price and its "
-    "date, and the year-five revenue in US dollars, not millions, earnings per share, share price and yearly return. The stored years are read "
-    "with read_data from projection_years, and read_table builds the three projection tables from them.\n"
-    "A refused call stores nothing and names every problem, such as an assumption that is missing, not a number "
-    "or out of range, assumptions that give figures of 1e15 or more, a case or stage that does not exist, a company that has not been collected, or a closing "
-    "price, revenue or diluted share count that is missing."
-)
 READ_TABLE = (
     "Builds one table of figures for a company and returns it as Markdown. It changes nothing.\n"
     "Amounts are in millions of US dollars, share counts in millions to one decimal, per-share figures in dollars "
@@ -288,9 +265,7 @@ REPORT_TABLE_NAMES = (
     f"one of {', '.join(TABLE_NAMES)}. quarterly_results shows the latest eight quarters side by "
     f"side, and {QUARTER_TABLE} one quarter beside the same quarter a year earlier. The revenue_by_ "
     "tables need a breakdown saved with "
-    "propose_breakdown, and the peer_ tables set the company beside the companies linked to it as peers. "
-    f"The three projection tables need the cases stored with compute_projections; {PROJECTION_CASE_TABLE} "
-    "shows one case"
+    "propose_breakdown, and the peer_ tables set the company beside the companies linked to it as peers"
 )
 REPORT_TABLE = (
     f"The table to build: {REPORT_TABLE_NAMES}. {QUARTER_TABLE} also takes a quarter after a space, "
@@ -303,41 +278,6 @@ REPORT_TABLE_ARGUMENT = (
     f"name for the year, or the case for {PROJECTION_CASE_TABLE}, one of "
     f"{', '.join(PROJECTION_CASES)}. No other table takes one."
 )
-PROJECTION_CASE = f"The case to store: one of {', '.join(PROJECTION_CASES)}."
-PROJECTION_STAGE = (
-    f"The stage of the case: one of {', '.join(PROJECTION_STAGES)}. Use proposed for assumptions "
-    "you propose or the owner is still discussing. Use settled only after the owner has agreed to this case's "
-    "assumptions; the assumptions table then states that the owner settled them."
-)
-ASSUMPTION_DESCRIPTIONS = {
-    "revenue_growth_pct_year1": "Growth of revenue against the prior year in the first projected year, as a percent: "
-                                "8.5 means 8.5%. Accepted: above -100 and at most 1000.",
-    "revenue_growth_pct_year5": "Growth of revenue against the prior year in the fifth projected year, as a percent: "
-                                "5 means 5%. The years between move in equal steps. Accepted: above -100 and at most 1000.",
-    "net_margin_pct_year1": "Net income as a percent of revenue in the first projected year: 12 means 12%. Accepted: -100 to 100.",
-    "net_margin_pct_year5": "Net income as a percent of revenue in the fifth projected year: 14 means 14%. The years "
-                            "between move in equal steps. Accepted: -100 to 100.",
-    "fcf_margin_pct_year1": "Free cash flow as a percent of revenue in the first projected year: 10 means 10%. Accepted: -100 to 100.",
-    "fcf_margin_pct_year5": "Free cash flow as a percent of revenue in the fifth projected year: 12 means 12%. The "
-                            "years between move in equal steps. Accepted: -100 to 100.",
-    "share_count_change_pct": "Yearly percent change of the diluted share count, negative when buybacks shrink it: "
-                              "-1.5 means 1.5% fewer shares each year. Accepted: above -100 and at most 1000.",
-    "dividend_per_share_year1": "The dividend per share of the first projected year in US dollars, such as 1.20; 0 "
-                                "for a company that pays none. Accepted: 0 to 1000000.",
-    "dividend_growth_pct": "Yearly percent growth of the dividend per share: 6 means 6%. Accepted: above -100 and at most 1000.",
-    "pe_year5": "The price-to-earnings multiple applied to year-five earnings per share, such as 22. Accepted: above 0 and at most 1000.",
-}
-PROJECTION_ASSUMPTIONS = (
-    f"The ten assumptions, each a number: {', '.join(ASSUMPTION_NAMES)}. A percent is written as a "
-    "number, so 8.5 means 8.5%."
-)
-PROJECTION_ASSUMPTIONS_SCHEMA = {
-    "type": "object",
-    "properties": {name: {"type": "number", "description": ASSUMPTION_DESCRIPTIONS[name]}
-                   for name in ASSUMPTION_NAMES},
-    "required": list(ASSUMPTION_NAMES),
-    "additionalProperties": False,
-}
 WEB_ADDRESS = "The page's full web address, starting with https:// or http://."
 WEB_DOCUMENT_NAME = (
     "A short name for the saved file, of letters, digits, dots and dashes, such as q4-fy2026-call. "

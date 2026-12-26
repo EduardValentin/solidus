@@ -31,7 +31,6 @@ from solidus.app.__main__ import main
 from solidus.app.config import PLACEHOLDER_USER_AGENT
 from solidus.interfaces.http.app import build_app
 from solidus.collection.usecases import prices, read
-from solidus.kernel.facade import ASSUMPTION_NAMES
 from solidus.collection.usecases.service import ContextOperations
 from solidus.companies.usecases.facade import CompanyPorts, CompanyService
 from solidus.sources.sec.parse.facade import SecParser
@@ -69,7 +68,6 @@ ROUTES = {
     ("post", "/api/companies/{ticker}/breakdowns"),
     ("get", "/api/companies/{ticker}/report-tables/{table}"),
     ("post", "/api/companies/{ticker}/web-documents"),
-    ("put", "/api/companies/{ticker}/projections/{case}"),
     ("get", "/api/companies"),
     ("get", "/api/companies/search"),
     ("post", "/api/companies/{ticker}/load"),
@@ -130,7 +128,6 @@ ROUTES = {
 }
 WEB_ADDRESS = "https://investor.mini.example.com/q4-2025-call"
 CALL = "<p>" + "Operator: welcome to the fourth quarter call of the year. " * 10 + "</p>"
-ASSUMPTIONS = {name: 5 for name in ASSUMPTION_NAMES}
 NORTH_SOUTH = [{"name": "North", "tags": ["mini:NorthMember"]}, {"name": "South", "tags": ["mini:SouthMember"]}]
 
 
@@ -447,7 +444,7 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
                 for operation in operations.values() if "requestBody" in operation]
     schemas = [request["content"]["application/json"]["schema"] for request in requests]
     bodies = [schema["$ref"].rsplit("/", 1)[1] for schema in schemas if "$ref" in schema]
-    assert len(bodies) == 26
+    assert len(bodies) == 25
     plain_objects = [schema for schema in schemas if "$ref" not in schema]
     assert len(plain_objects) == 2 and all(schema["description"].strip() for schema in plain_objects)
     for body in bodies:
@@ -709,9 +706,6 @@ STUB_ROUTES = [
      {"company": "MINI", "table": "income_statement"}),
     ("post", f"{COMPANY}/web-documents", {"json": {"url": WEB_ADDRESS, "name": "call"}}, "save_web_document",
      {**STUB_COMPANY, "url": WEB_ADDRESS, "name": "call"}),
-    ("put", "/api/companies/MINI/projections/base", {"json": {"stage": "proposed", "assumptions": ASSUMPTIONS}},
-     "compute_projections",
-     {"company": "MINI", "case": "base", "stage": "proposed", "assumptions": ASSUMPTIONS}),
     ("get", "/api/companies", {}, "list_companies", {}),
     ("get", "/api/companies/search", {"params": {"query": "mini"}}, "search_companies", {"query": "mini"}),
     ("get", "/api/companies/search", {}, "search_companies", {"query": ""}),
@@ -833,25 +827,6 @@ def test_two_calls_run_side_by_side(stub_client, operations):
     with ThreadPoolExecutor(max_workers=2) as pool:
         responses = list(pool.map(lambda _: stub_client.post(f"{COMPANY}/collect"), range(2)))
     assert [response.status_code for response in responses] == [200, 200]
-
-
-def test_the_projection_route_describes_its_case_stage_and_assumptions(client):
-    document = client.get("/openapi.json").json()
-    operation = document["paths"]["/api/companies/{ticker}/projections/{case}"]["put"]
-    case = next(entry for entry in operation["parameters"] if entry["name"] == "case")
-    assert "bull" in case["description"] and "base" in case["description"] and "bear" in case["description"]
-    body = document["components"]["schemas"]["ProjectionProposal"]
-    assert "only after the owner has agreed" in body["properties"]["stage"]["description"]
-    assert "the one to keep" not in body["properties"]["stage"]["description"]
-    assumptions = body["properties"]["assumptions"]
-    assert set(assumptions["properties"]) == set(ASSUMPTION_NAMES) and assumptions["additionalProperties"] is False
-    assert "stores nothing" in operation["description"]
-
-
-def test_a_refused_projection_is_answered_200_with_its_reasons(client):
-    response = client.put("/api/companies/MINI/projections/base", json={"stage": "proposed", "assumptions": {}})
-    assert response.status_code == 200
-    assert response.json()["accepted"] is False and "pe_year5 is missing" in response.json()["reasons"]
 
 
 @pytest.fixture

@@ -245,30 +245,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/companies/{ticker}/projections/{case}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Projects a company's next five fiscal years from the assumptions you choose and stores the result as one case, bull, base or bear.
-         * @description Projects a company's next five fiscal years from the assumptions you choose and stores the result as one case, bull, base or bear.
-         *     Revenue compounds at a yearly growth that moves in equal steps from the year-one to the year-five assumption. Net income and free cash flow are revenue times a margin that moves the same way. The diluted share count compounds at its yearly change, and earnings per share is net income over the share count. The dividend per share starts at the year-one amount and grows at its yearly rate. The year-five share price is year-five earnings per share times the price-to-earnings multiple, and is empty when those earnings are zero or negative. The yearly return is the year-five share price plus the five years' dividends per share, over the stored closing price, to the power of one fifth, less one.
-         *     You choose the assumptions and never a result: every figure that follows is computed from them. The base is the company's latest fiscal year in the database, and the price is its stored closing price, so the company must have been collected with collect_company and collect_price first. Computing a case again replaces the stored one.
-         *     Returns whether it was accepted, the reasons, the case and stage, the base fiscal year, the price and its date, and the year-five revenue in US dollars, not millions, earnings per share, share price and yearly return. The stored years are read with read_data from projection_years, and read_table builds the three projection tables from them.
-         *     A refused call stores nothing and names every problem, such as an assumption that is missing, not a number or out of range, assumptions that give figures of 1e15 or more, a case or stage that does not exist, a company that has not been collected, or a closing price, revenue or diluted share count that is missing.
-         */
-        put: operations["compute_projections_api_companies__ticker__projections__case__put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/companies/{ticker}/report-tables/{table}": {
         parameters: {
             query?: never;
@@ -2620,40 +2596,6 @@ export interface components {
             /** More */
             more: number;
         };
-        /** ProjectionProposal */
-        ProjectionProposal: {
-            /**
-             * Stage
-             * @description The stage of the case: one of proposed, settled. Use proposed for assumptions you propose or the owner is still discussing. Use settled only after the owner has agreed to this case's assumptions; the assumptions table then states that the owner settled them.
-             */
-            stage: string;
-            /**
-             * Assumptions
-             * @description The ten assumptions, each a number: revenue_growth_pct_year1, revenue_growth_pct_year5, net_margin_pct_year1, net_margin_pct_year5, fcf_margin_pct_year1, fcf_margin_pct_year5, share_count_change_pct, dividend_per_share_year1, dividend_growth_pct, pe_year5. A percent is written as a number, so 8.5 means 8.5%.
-             */
-            assumptions: {
-                /** @description Growth of revenue against the prior year in the first projected year, as a percent: 8.5 means 8.5%. Accepted: above -100 and at most 1000. */
-                revenue_growth_pct_year1: number;
-                /** @description Growth of revenue against the prior year in the fifth projected year, as a percent: 5 means 5%. The years between move in equal steps. Accepted: above -100 and at most 1000. */
-                revenue_growth_pct_year5: number;
-                /** @description Net income as a percent of revenue in the first projected year: 12 means 12%. Accepted: -100 to 100. */
-                net_margin_pct_year1: number;
-                /** @description Net income as a percent of revenue in the fifth projected year: 14 means 14%. The years between move in equal steps. Accepted: -100 to 100. */
-                net_margin_pct_year5: number;
-                /** @description Free cash flow as a percent of revenue in the first projected year: 10 means 10%. Accepted: -100 to 100. */
-                fcf_margin_pct_year1: number;
-                /** @description Free cash flow as a percent of revenue in the fifth projected year: 12 means 12%. The years between move in equal steps. Accepted: -100 to 100. */
-                fcf_margin_pct_year5: number;
-                /** @description Yearly percent change of the diluted share count, negative when buybacks shrink it: -1.5 means 1.5% fewer shares each year. Accepted: above -100 and at most 1000. */
-                share_count_change_pct: number;
-                /** @description The dividend per share of the first projected year in US dollars, such as 1.20; 0 for a company that pays none. Accepted: 0 to 1000000. */
-                dividend_per_share_year1: number;
-                /** @description Yearly percent growth of the dividend per share: 6 means 6%. Accepted: above -100 and at most 1000. */
-                dividend_growth_pct: number;
-                /** @description The price-to-earnings multiple applied to year-five earnings per share, such as 22. Accepted: above 0 and at most 1000. */
-                pe_year5: number;
-            };
-        };
         /** ProjectionTrackingAnswer */
         ProjectionTrackingAnswer: {
             /** Company */
@@ -4059,46 +4001,6 @@ export interface operations {
             };
         };
     };
-    compute_projections_api_companies__ticker__projections__case__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The company's ticker, such as NKE. */
-                ticker: string;
-                /** @description The case to store: one of bull, base, bear. */
-                case: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ProjectionProposal"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     read_table_api_companies__ticker__report_tables__table__get: {
         parameters: {
             query?: {
@@ -4109,7 +4011,7 @@ export interface operations {
             path: {
                 /** @description The company's ticker, such as NKE. */
                 ticker: string;
-                /** @description The table to build: one of income_statement, balance_sheet, cash_flow, returns, growth, compound_growth, income_statement_as_presented, balance_sheet_as_presented, cash_flow_as_presented, unresolved_line_items, revenue_by_segment, revenue_by_region, revenue_by_product, revenue_by_channel, cash_spent, insider_transactions, quarterly_results, quarter_results, peer_growth, peer_margins, peer_returns, projection_assumptions, projection_case, projection_summary. quarterly_results shows the latest eight quarters side by side, and quarter_results one quarter beside the same quarter a year earlier. The revenue_by_ tables need a breakdown saved with propose_breakdown, and the peer_ tables set the company beside the companies linked to it as peers. The three projection tables need the cases stored with compute_projections; projection_case shows one case. */
+                /** @description The table to build: one of income_statement, balance_sheet, cash_flow, returns, growth, compound_growth, income_statement_as_presented, balance_sheet_as_presented, cash_flow_as_presented, unresolved_line_items, revenue_by_segment, revenue_by_region, revenue_by_product, revenue_by_channel, cash_spent, insider_transactions, quarterly_results, quarter_results, peer_growth, peer_margins, peer_returns, projection_assumptions, projection_case, projection_summary. quarterly_results shows the latest eight quarters side by side, and quarter_results one quarter beside the same quarter a year earlier. The revenue_by_ tables need a breakdown saved with propose_breakdown, and the peer_ tables set the company beside the companies linked to it as peers. */
                 table: string;
             };
             cookie?: never;
