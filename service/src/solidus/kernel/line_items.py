@@ -51,7 +51,7 @@ _ITEMS = (
         "RevenueFromContractWithCustomerIncludingAssessedTax",
         "SalesRevenueNet",
         "Revenue",
-    ), label_patterns=(r"^(total )?(net )?(revenues?|sales)$",)),
+    ), label_patterns=(r"^(total )?(net )?(operating )?(revenues?|sales)$",)),
     LineItem("net_income", "income", "USD", _gaap(
         "NetIncomeLoss",
         "ProfitLoss",

@@ -87,6 +87,11 @@ def _from_label(year: _Year) -> _Outcome | None:
     if len(matches) != 1:
         return None
     [(concept, label)] = matches.items()
+    shown = year.statements.value(year.item.statement, concept, year.annual_values.annual.period_end(year.fiscal_year))
+    same_amount = next((expression for expression in year.item.defaults
+                        if year.missing_concept(expression) is None and year.found(expression, "").value == shown), None)
+    if same_amount is not None:
+        return year.found(same_amount, f'the filed row "{label}" shows this amount')
     if year.missing_concept(concept) is not None:
         return None
     return year.found(concept, f'matched the filed row "{label}"')
