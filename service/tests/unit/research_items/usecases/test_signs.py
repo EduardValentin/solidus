@@ -6,7 +6,7 @@ import pytest
 
 from solidus.companies.ports.facade import CompanySigns
 from solidus.kernel.facade import LineItemValue
-from solidus.research_items.usecases.facade import ResearchService, ResearchSignSource
+from solidus.research_items.usecases.facade import has_passed_research, ResearchService, ResearchSignSource
 
 
 def signs(ports):
@@ -23,17 +23,32 @@ def new_quarter(ports):
         store.replace_values("MINI", [*store.line_item_values("MINI"), value])
 
 
-def test_a_passed_item_makes_the_company_researched(ports):
+def save_passed_verdict(ports):
+    save(ports, "business")
+    [business] = ports.research.sections("MINI")
+    ports.research.save_section(replace(business, key="verdict"))
+    ports.research.save_section(replace(business, status="has_findings"))
+
+
+def test_a_passed_section_makes_the_company_researched(ports):
     save(ports, "business")
 
     assert signs(ports) == CompanySigns("researched", ())
 
 
-def test_a_passed_judgment_makes_the_company_researched(ports):
+def test_a_passed_judgment_is_no_research(ports):
     ResearchService(ports).save_judgment(company="MINI", target="panel:3", level="fine", text="Steady.",
                                          sources=[{"kind": "table", "ref": "balance_sheet"}])
 
-    assert signs(ports) == CompanySigns("researched", ())
+    assert signs(ports) == CompanySigns(None, ())
+    assert not has_passed_research(ports, "MINI")
+
+
+def test_a_passed_verdict_is_no_research(ports):
+    save_passed_verdict(ports)
+
+    assert signs(ports) == CompanySigns(None, ())
+    assert not has_passed_research(ports, "MINI")
 
 
 def test_only_items_with_findings_leave_it_loaded(ports):
@@ -51,6 +66,7 @@ def test_items_needing_renewal_are_counted_under_waiting(ports):
     new_quarter(ports)
 
     assert signs(ports) == CompanySigns("researched", ("2 research items need renewal",))
+    assert has_passed_research(ports, "MINI")
 
 
 def test_a_company_without_items_is_not_read(ports):

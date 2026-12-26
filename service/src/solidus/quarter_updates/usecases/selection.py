@@ -3,7 +3,6 @@ from dataclasses import dataclass
 
 RESEARCHED_DEPTHS = ("researched", "projected")
 CALL_TRENDS_ITEM = "section:call_trends"
-VERDICT_ITEM = "section:verdict"
 JUDGMENT_PREFIX = "judgment:"
 
 
@@ -29,10 +28,7 @@ def selectable(research: Mapping[str, object], depth: str | None, latest_quarter
     def not_offered(reason: str, annual_report_items: int) -> Selectable:
         return Selectable(False, reason, latest_quarter, period_end, None, False, (), annual_report_items)
 
-    # One judgment gives a company its depth, but leaves no research that a quarter could renew
-    written = any(each["kind"] == "section" and each["item"] != VERDICT_ITEM and each["state"] != "missing"
-                  for each in items)
-    if depth not in RESEARCHED_DEPTHS or not written:
+    if depth not in RESEARCHED_DEPTHS:
         return not_offered(f"{company} has no research yet; start a research run first", 0)
     call_key = None if latest_quarter is None else f"calls/{latest_quarter}"
     call_is_new = any(each["item"] == f"section:{call_key}" and each["state"] == "missing" for each in items)

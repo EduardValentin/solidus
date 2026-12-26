@@ -1,5 +1,3 @@
-import pytest
-
 from solidus.quarter_updates.usecases.facade import Selectable, selectable
 
 PERIOD_END = "2025-08-31"
@@ -55,18 +53,6 @@ def test_annual_report_items_are_counted_and_not_selectable():
 
     assert found.annual_report_items == 2
     assert found.judgments == ()
-
-
-@pytest.mark.parametrize("sections", [
-    (),
-    (item("section:business", "missing", "annual_report"), item("section:verdict", renewed_by="annual_report")),
-])
-def test_a_company_with_only_a_judgment_is_not_offered(sections):
-    found = selectable(research(
-        call("missing"), *sections, item("judgment:statement:insider_transactions", needs_renewal=True),
-    ), "researched", "FY2026Q1")
-
-    assert (found.offered, found.reason) == (False, "ACME has no research yet; start a research run first")
 
 
 def test_a_company_without_research_is_not_offered():

@@ -181,3 +181,20 @@ def test_a_subject_is_settled_when_passed_or_closed():
     assert [settled("ACME", SUBJECT, done) for done in (
         {}, WRITTEN, PASSED, REPORTED, WITHHELD, CUT, SETTLED)] == [
         False, False, True, False, False, False, True]
+
+
+def test_a_finding_on_a_section_that_was_not_cut_is_dropped():
+    stray = "capital_allocation: 1: broken: no subject"
+    held = CUT | checked(0, BROKEN) | {"hold.management": CLEAN, "repair.management": CLEAN}
+    asked = []
+
+    assert ending(CUT | checked(0, stray)) == "settle.management"
+    end_step("ACME", SUBJECT, held | checked(1, stray), never, lambda *given: asked.append(given) or "").action()
+    assert asked[0][-1] == ()
+
+
+def test_the_repair_leaves_a_sentence_that_already_reads_whole():
+    held = CUT | checked(0, BROKEN) | {"hold.management": CLEAN}
+
+    assert "If a sentence already reads whole, leave it as it is." in end_step(
+        "ACME", SUBJECT, held, never, never).input

@@ -6,7 +6,8 @@ from solidus.research_items.usecases.renewal import latest_stamp
 from solidus.research_items.usecases.research_ports import reading, ResearchPorts
 
 
-# On a section withheld from a run: `run`, and `saved` once that run has saved it again
+# On a section withheld from a run: `run`; `saved` once that run has saved it again; and, once what was cut has
+# been read for sense, the `figures` it then held, so that later saves are repairs
 HELD = "held"
 UNREAD = Finding("unread", 0, "cut after a review and not yet read for sense")
 
