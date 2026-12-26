@@ -393,6 +393,31 @@ for (const { width, height } of [
 }
 
 for (const width of [393, 1440]) {
+  test(`loading and resolved Stats occupy the same space at ${width}px`, async ({ page, baseURL }) => {
+    await answerFromTheMocks(page, new URL(baseURL!).origin, { more: ON_EVERY_TAB, first: 'glance' })
+    let release!: () => void
+    const loading = new Promise<void>((resolve) => (release = resolve))
+    const names = ['Revenue', 'Tile 2', 'Tile 3', 'Tile 4']
+    await page.route('**/panels/*/data*', async (route) => {
+      const id = Number(new URL(route.request().url()).pathname.split('/').at(-2))
+      const label = names[id - 1]
+      await loading
+      const headline = { ...HEADLINE, label, value: id === 3 ? null : HEADLINE.value }
+      await route.fulfill({ json: { ...data('FY'), panel_id: id, title: label, type: 'figure', headline } })
+    })
+    await page.setViewportSize({ width, height: 852 })
+    await page.goto('/companies/NKE')
+    const stats = names.map((name) => page.getByRole('region', { name, exact: true }))
+    for (const stat of stats) await expect(stat.getByRole('status')).toHaveText('Loading')
+    await page.evaluate(() => document.fonts.ready)
+    const boxes = () => Promise.all(stats.map((stat) => stat.boundingBox()))
+    const before = await boxes()
+    release()
+    for (const stat of stats) await expect(stat.getByRole('button')).toBeVisible()
+    await expect(stats[2].getByText('Data gaps')).toBeVisible()
+    expect(await boxes()).toEqual(before)
+  })
+
   test(`Arrange panel opens the chosen panel's editor at ${width}px`, async ({ page, baseURL }) => {
     await answerFromTheMocks(page, new URL(baseURL!).origin, { more: MORE_PANELS.slice(0, 1) })
     await page.setViewportSize({ width, height: 852 })
