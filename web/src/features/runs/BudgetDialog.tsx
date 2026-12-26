@@ -37,7 +37,8 @@ export function BudgetDialog(props: Props) {
     <FormDialog
       title={title}
       action={action}
-      pending={pending || limit === undefined}
+      pending={pending || (limit === undefined && !refusal)}
+      unavailable={limit === undefined}
       error={refusal}
       onSubmit={confirm}
       onClose={onClose}

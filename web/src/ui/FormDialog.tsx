@@ -9,6 +9,7 @@ type Props = {
   action: string
   open?: boolean
   pending: boolean
+  unavailable?: boolean
   error: Error | null
   onSubmit: () => void
   onClose: () => void
@@ -17,7 +18,18 @@ type Props = {
   done?: { content: ReactNode; footer: ReactNode }
 }
 
-export function FormDialog({ title, action, open = true, pending, error, onSubmit, onClose, children, done }: Props) {
+export function FormDialog({
+  title,
+  action,
+  open = true,
+  pending,
+  unavailable,
+  error,
+  onSubmit,
+  onClose,
+  children,
+  done,
+}: Props) {
   const form = useId()
   return (
     <Dialog
@@ -30,7 +42,7 @@ export function FormDialog({ title, action, open = true, pending, error, onSubmi
         ) : (
           <>
             <Button onClick={onClose}>Cancel</Button>
-            <Button variant="primary" type="submit" form={form} pending={pending}>
+            <Button variant="primary" type="submit" form={form} pending={pending} unavailable={unavailable}>
               {action}
             </Button>
           </>
@@ -45,7 +57,7 @@ export function FormDialog({ title, action, open = true, pending, error, onSubmi
           id={form}
           onSubmit={(event) => {
             event.preventDefault()
-            if (!pending) onSubmit()
+            if (!pending && !unavailable) onSubmit()
           }}
         >
           {children}
