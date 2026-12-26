@@ -38,7 +38,7 @@ ALLOWED = {
     },
     "research_items.ports": {"kernel", "research_items.ports"},
     "research_items.usecases": {
-        "kernel", "collection.ports", "collection.usecases", "figure_addresses.ports", "figure_addresses.usecases",
+        "kernel", "figures", "collection.ports", "collection.usecases", "figure_addresses.ports", "figure_addresses.usecases",
         "reports.tables", "reports.citations", "companies.ports", "research_items.ports", "research_items.usecases",
     },
     "projections.ports": {"kernel", "projections.ports"},

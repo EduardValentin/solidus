@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fakes import InMemoryResearchStore, InMemoryStorage, RecordingOperations, operations_with
+from fakes.verdict_inputs import FakeVerdictInputs
 from solidus.figure_addresses.usecases.facade import store_figure_sources
 from solidus.interfaces.http.app import build_app
 from solidus.kernel.facade import Company, LineItemValue
@@ -31,7 +32,8 @@ def client():
         store.replace_values("MINI", [
             LineItemValue("revenue", "FY", 2025, None, date(2025, 12, 28), 900_000_000.0, "resolved", None, "")])
     return client_of(ResearchService(
-        ResearchPorts(InMemoryResearchStore(), storage, store_figure_sources, lambda: NOW, lambda company: ())))
+        ResearchPorts(InMemoryResearchStore(), storage, store_figure_sources, lambda: NOW, lambda company: (),
+                      FakeVerdictInputs())))
 
 
 def test_a_refused_save_is_a_422_with_every_reason():

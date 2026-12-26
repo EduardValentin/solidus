@@ -17,15 +17,15 @@ def save_section(ports: ResearchPorts, company: str, key: str, body: str) -> Sec
 
 
 def store_section(ports: ResearchPorts, company: str, key: str, body: str,
-                  fields: Mapping[str, object]) -> Section:
-    return _check_and_save(ports, company, key, body, fields, ())
+                  fields: Mapping[str, object], refusals: Sequence[str] = ()) -> Section:
+    return _check_and_save(ports, company, key, body, fields, refusals)
 
 
 def _check_and_save(ports: ResearchPorts, company: str, key: str, body: str, fields: Mapping[str, object],
-                    reserved: Sequence[str]) -> Section:
+                    known_refusals: Sequence[str]) -> Section:
     company = ticker_symbol(company)
     entry = section_entry(key)
-    refusals = list(reserved)
+    refusals = list(known_refusals)
     if entry is None:
         refusals.append(_unknown_key(key))
     if not body.strip():

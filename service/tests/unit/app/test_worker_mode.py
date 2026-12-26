@@ -19,6 +19,7 @@ from fakes import (
     InMemoryStorage,
 )
 from fakes.panel_service import seeded_panels
+from fakes.verdict_inputs import FakeVerdictInputs
 from solidus.app import runtime
 from solidus.app.__main__ import main
 from solidus.app.config import PLACEHOLDER_USER_AGENT
@@ -225,7 +226,7 @@ def test_a_waiting_kpi_comes_with_its_last_value():
 def run_plans(storage: InMemoryStorage) -> dict:
     _, panels = seeded_panels()
     research = ResearchPorts(InMemoryResearchStore(), storage, store_figure_sources, lambda: datetime.now(UTC),
-                             lambda company: ())
+                             lambda company: (), FakeVerdictInputs())
     companies = CompanyPorts(FakeSecSource({}), SecParser(), storage, InMemoryJobQueue(), (), lambda: datetime.now(UTC))
     return runtime.build_run_plans(FakeAgentDefinitions(), storage,
                                    kpi_ports(storage), research, companies, panels,

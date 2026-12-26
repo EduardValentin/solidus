@@ -25,6 +25,7 @@ from solidus.research_items.usecases.sections import store_section
 from solidus.research_items.usecases.service import ResearchService
 from solidus.research_items.usecases.signs import ResearchSignSource
 from solidus.research_items.usecases.targets import target_refusals
+from solidus.research_items.usecases.verdict_questions import VERDICT_QUESTIONS
 from solidus.research_items.usecases.withholding import withhold_sections
 
 __all__ = [
@@ -55,5 +56,6 @@ __all__ = [
     "store_section",
     "supporting_figures",
     "target_refusals",
+    "VERDICT_QUESTIONS",
     "withhold_sections",
 ]

@@ -70,6 +70,7 @@ from solidus.projections.usecases.facade import (
     ProjectionFigureSource,
     ProjectionService,
     ProjectionSigns,
+    ProjectionVerdictInputs,
 )
 from solidus.research_items.ports.facade import DocumentOperations, ResearchOperations
 from solidus.research_items.usecases.facade import (
@@ -173,7 +174,8 @@ def build_domain_ports(context: ServiceContext) -> DomainPorts:
     sources_of = partial(figure_sources, kpis, projections)
     panels = build_panel_service(context, sources_of)
     research = ResearchPorts(PostgresResearchStore(PooledConnections(config.database_url())), context.storage,
-                             reported_sources_of, context.now, partial(page_panel_ids, panels))
+                             reported_sources_of, context.now, partial(page_panel_ids, panels),
+                             ProjectionVerdictInputs(projections))
     kpi_ports = KpiPorts(kpis, context.storage, partial(company_document, context))
     companies = CompanyPorts(
         sec=context.sec, parser=context.parser, storage=context.storage, jobs=build_job_queue(),
