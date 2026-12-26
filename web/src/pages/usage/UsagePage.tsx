@@ -2,6 +2,7 @@ import { ArrowLeft } from 'lucide-react'
 
 import { useUsage } from '../../api/usage.ts'
 import { Button, ButtonLink } from '../../ui/Button.tsx'
+import { sentence } from '../../ui/format.ts'
 import { Page } from '../../ui/Page.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
 import { CompanyFilter, useChosenCompany } from './CompanyFilter.tsx'
@@ -15,7 +16,6 @@ export function UsagePage() {
   return (
     <Page
       title="Usage"
-      meta={data?.estimate_note}
       actions={<CompanyFilter />}
       back={
         <ButtonLink to="/runs" variant="plain" icon={ArrowLeft}>
@@ -28,6 +28,7 @@ export function UsagePage() {
           <State kind="empty">{company ? `No run yet for ${company}.` : 'No run yet.'}</State>
         ) : (
           <>
+            <p className="text-caption text-quiet">{sentence(data.estimate_note)}</p>
             <TotalsTables report={data} />
             <RunsTable key={company} company={company} />
           </>

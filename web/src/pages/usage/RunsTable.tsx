@@ -3,20 +3,20 @@ import { Link } from 'react-router'
 
 import { useRereadUsage, useUsagePages, type UsageRun } from '../../api/usage.ts'
 import { RunBadge } from '../../features/runs/RunBadge.tsx'
+import { workName } from '../../features/runs/runTitle.ts'
 import { Button } from '../../ui/Button.tsx'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { runTime } from '../../ui/format.ts'
 import { Notice } from '../../ui/Notice.tsx'
 import { Panel } from '../../ui/Panel.tsx'
 import { Skeleton } from '../../ui/State.tsx'
-import { PRICE_COLUMN, tokenColumns, usageRow } from './usageRows.tsx'
+import { PRICE_COLUMN, usageRow } from './usageRows.tsx'
 
 const COLUMNS = [
   PRICE_COLUMN,
   { key: 'work', label: 'Kind of work' },
   { key: 'when', label: 'When' },
   { key: 'outcome', label: 'Outcome' },
-  ...tokenColumns,
 ]
 
 const row = (run: UsageRun) =>
@@ -27,7 +27,12 @@ const row = (run: UsageRun) =>
         {run.company}
       </Link>
     ),
-    cells: [run.work, <time dateTime={run.ran_at}>{runTime(run.ran_at)}</time>, <RunBadge run={run} />],
+    of: `run ${run.run_id}, ${run.company}`,
+    cells: [
+      <span>{workName(run.work)}</span>,
+      <time dateTime={run.ran_at}>{runTime(run.ran_at)}</time>,
+      <RunBadge run={run} />,
+    ],
     usage: run.usage,
     estimatedUsd: run.estimated_usd,
   })

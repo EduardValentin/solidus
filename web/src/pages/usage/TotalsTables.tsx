@@ -1,19 +1,56 @@
-import type { UsageReport, UsageTotal } from '../../api/usage.ts'
+import type { ModelUsage, UsageReport, UsageTotal } from '../../api/usage.ts'
+import { workName } from '../../features/runs/runTitle.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Panel } from '../../ui/Panel.tsx'
-import { PRICE_COLUMN, tokenColumns, usageRow } from './usageRows.tsx'
+import { Stat, StatStrip } from '../../ui/Stat.tsx'
+import { price, tokens } from './format.ts'
+import { PRICE_COLUMN, usageRow } from './usageRows.tsx'
 
 export function TotalsTables({ report }: { report: UsageReport }) {
   const { all, by_company, by_kind } = report.totals
 
   return (
     <>
-      <Totals title="All runs" heading="Total" totals={[['All runs', all]]} />
+      <StatStrip>
+        <Stat label="Estimated spend" value={price(all.estimated_usd)} />
+        <Stat label="Runs" value={all.runs.toLocaleString('en-US')} />
+      </StatStrip>
+      <PerModel usage={all.usage} />
       {report.company === null && (
         <Totals title="Per company" heading="Company" totals={by_company.map((total) => [total.company, total])} />
       )}
-      <Totals title="Per kind of work" heading="Kind of work" totals={by_kind.map((total) => [total.work, total])} />
+      <Totals
+        title="Per kind of work"
+        heading="Kind of work"
+        totals={by_kind.map((total) => [workName(total.work), total])}
+      />
     </>
+  )
+}
+
+const TOKEN_COLUMNS = [
+  { key: 'input', label: 'Input' },
+  { key: 'output', label: 'Output' },
+  { key: 'cache_read', label: 'Cache read' },
+  { key: 'cache_write', label: 'Cache write' },
+]
+
+function PerModel({ usage }: { usage: ModelUsage[] }) {
+  if (usage.length === 0) return null
+
+  return (
+    <Panel title="Tokens per model" inset="flush">
+      <DataTable
+        caption="Tokens per model"
+        unit="Model"
+        columns={TOKEN_COLUMNS}
+        rows={usage.map((used) => ({
+          key: used.model,
+          label: <span className="wrap-anywhere">{used.model}</span>,
+          values: [used.input_tokens, used.output_tokens, used.cache_read_tokens, used.cache_write_tokens].map(tokens),
+        }))}
+      />
+    </Panel>
   )
 }
 
@@ -25,11 +62,12 @@ function Totals({ title, heading, totals }: Props) {
       <DataTable
         caption={title}
         unit={heading}
-        columns={[PRICE_COLUMN, { key: 'runs', label: 'Runs' }, ...tokenColumns]}
+        columns={[PRICE_COLUMN, { key: 'runs', label: 'Runs' }]}
         rows={totals.map(([name, total]) =>
           usageRow({
             key: name,
-            label: <span className="wrap-anywhere">{name}</span>,
+            label: <span>{name}</span>,
+            of: name,
             cells: [total.runs],
             usage: total.usage,
             estimatedUsd: total.estimated_usd,
