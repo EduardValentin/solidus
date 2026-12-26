@@ -1,290 +1,271 @@
-# Solidus visual spec
+# Solidus
 
-`web/src/ui/tokens.css` holds these values in a single root block. Shared panel styles and controls own presentation, keyboard behaviour and states. Production pages own routing, data and business rules.
+Use a charcoal canvas, clear white type and the existing two-stroke violet mark. A company has one place for its figures and its written work. A persistent index on a wide screen becomes the current subject's button on a narrow screen. Figures lead, plots show change and tables give the evidence. Keep actions next to their object and put infrequent choices behind one clearly named control.
 
-## Colour
+## Rules for every screen
 
-Use WCAG AA contrast. Check normal text at 4.5:1, large text at 3:1 and meaningful chart marks and control edges at 3:1 against adjacent surfaces. Use the WCAG method for the DOM contrast audit. The current tab keeps its violet fill and underline, with a control edge against the header.
+- One page title, one current subject and one set of period controls. Show the real fiscal basis. Never manufacture a missing comparison, level, estimate, score, summary or finding. Present the service's order and precision. Formatting amounts and mapping observations to pixels are presentation.
+- Group related data with alignment first, a rule second and a surface only when it defines a unit of interaction. No card around a page, no separate cards for adjacent rows and no repeated footers. A section title earns its space by naming the group.
+- Use sentence case. Name the object or action directly. No instructions about how to click, aspirational empty states, eyebrows, decorative status lozenges, gradients, glow, illustrated emptiness, ticker avatars or permanently visible keyboard hints. Keep source citations, units, exceptions, budget consequences and validation. These affect interpretation or consent.
+- Always design the narrowest panel first. Make the current task possible at 393 CSS pixels with one hand, at portrait text sizes, without rotating, precise dragging, hover or a page-wide horizontal scroll. Every operation has a keyboard path.
+- Keep existing routes, query parameters, fragment targets, history, request boundaries, service permissions and mutation rules. Existing links remain valid. No new endpoint. No action starts an agent on navigation, inspection, selection or dismissal.
 
-Dark theme. Page, header, panels and controls form successive surfaces. Put the glow at the top left of the first chart. Use border for divisions, edge for controls, accent for links, current for the newest table column and focus for the keyboard outline.
+## Foundation
 
-`--color-scrim` #05040bcc · `--color-page` #0d0c12 · `--color-header` #121118
+Use Tailwind 4. In the shared UI stylesheet clear the default colour, radius, shadow and type namespaces inside `@theme`. Expose the following roles as `--color-*`, `--radius-*`, `--shadow-*`, `--text-*`, `--font-sans` and `--spacing`. For example `bg-surface text-ink border-rule rounded-panel` and `flex items-center gap-2 px-4`. Set `--spacing: .25rem`. Use a small documented subset of multiples. Component classes own state selectors, including group, container, disabled and focus styles. Pages compose slots and set grid spans. No page-specific hex values or private copies of a control.
 
-`--color-panel` #191820 · `--color-hero` #1b1926 · `--color-glow` #302347
-
-`--color-control` #1e1c28 · `--color-active` #302744 · `--color-hover` #393148
-
-`--color-border` #34313f · `--color-edge` #868096 · `--color-text` #faf9ff
-
-`--color-muted` #b8b5ca · `--color-accent` #c7afff · `--color-focus` #fff
-
-`--color-fine` #73e5ce · `--color-watch` #ffca81 · `--color-concern` #ff99ac
-
-`--color-info` #c7afff · `--color-positive` #17312e · `--color-caution` #382c21
-
-`--color-negative` #3c2330 · `--color-neutral` #302843 · `--color-series-one` #896bdb
-
-`--color-series-two` #56c2af · `--color-series-three` #ffc577 · `--color-latest-one` #c8a9ff
-
-`--color-latest-two` #80f8e5 · `--color-latest-three` #ffcf85 · `--color-margin` #79f5dd
-
-`--color-dividend` #ffcd87 · `--color-axis` #c4bfd5 · `--color-grid` #484552
-
-`--color-label` #e6deff · `--color-backing` #211c30 · `--color-outline` #171421
-
-`--color-brand` #9870fa · `--color-thumb` #c4a4ff · `--color-track` #aaa2bb
-
-`--color-handle` #2c293a · `--color-picked` #322849 · `--color-current` #282338
-
-
-`--color-tab` #dacaff · `--color-legend` #d7d4e4 · `--color-newest` #dccbff
-
-`--color-year` #e1cfff · `--color-hero-edge` #49405d · `--color-star` #d0cce2
-
-`--color-progress` #bc9aff · `--color-slider-edge` #483668 · `--color-slider-line` #9991af
-
-## Type
-
-Ship Inter under the SIL Open Font Licence. Use tabular numerals throughout. Use heading weight for figures and panel titles, label weight for controls, title weight for page titles. Use heading size for reading text. At panel widths through 440px use the small figure size.
-
-Keep headlines consistent at every detail level. Round dollar amounts in the billions to one decimal in billions ($7.6B for $7,563 million). Give per-share amounts a dollar sign and two decimals ($2.10), and statement share counts one decimal in millions (1,481.0M). Keep trade quantities in whole shares. Show financial percentages with one decimal, including 46.0%. Use whole percentages for progress and chart axes. Use smaller unit letters on panel figures. Keep the underlying precision in evidence and tables. Use the mathematical minus sign for negative numbers (−64), including in tables, axes and inspection values. Pair gains and declines with signs or words and the fine and concern colours. Use muted text for secondary labels, periods and notes.
-
-`--font-caption` 12px · `--font-note` 13px · `--font-control` 14px
-
-`--font-body` 15px · `--font-heading` 16px · `--font-brand` 23px
-
-`--font-title` 32px · `--font-figure` 30px · `--font-feature` 38px
-
-`--font-small-figure` 26px · `--font-axis` 11.5px · `--font-family` Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif
-
-`--weight-body` 400 · `--weight-label` 550 · `--weight-heading` 600
-
-`--weight-title` 700 · `--leading-body` 1.45 · `--leading-title` 1.2 · `--leading-reading` 1.65
-
-
-## Spacing
-
-Use the scale below in CSS pixels. Page padding is 32 on desktop, 20 through 1090 and 12 through 670. Centre the navigation on desktop. Between 671 and 850 centre it in the space beside the wordmark. At 670 and below, navigation wraps under the wordmark. Centre single-column pages at up to 880 wide. Research has a separate contents column on wide screens. Keep targets at least 48 square, separated by 8. Outline keyboard focus by 3 with a 2 offset. The wordmark skips to main content. Preserve zoom. No motion is required.
-
-`--size-tile` 320px · `--size-quote` 78px · `--size-swatch` 3px
-
-`--size-hairline` 1px · `--size-header` 72px · `--size-dot` 7px
-
-`--size-tag` 30px · `--size-mini-phone` 84px · `--size-company` 205px
-
-`--size-state` 220px · `--size-plot` 270px · `--size-spark` 145px
-
-`--size-scroll-inset` 140px · `--size-row-label` 130px · `--size-label-limit` 230px
-
-`--size-popover` 460px · `--size-phone-label` 107px · `--size-renewal` 100px
-
-`--size-search` 240px · `--size-number` 110px · `--size-tree-label` 135px
-
-`--radius-tag` 7px · `--radius-control` 10px · `--radius-panel` 18px
-
-`--size-target` 48px · `--size-content` 1344px · `--size-reading` 880px
-
-`--size-order` 720px · `--size-slider` 78px · `--size-mark` 60px
-
-`--size-mini` 102px · `--size-icon` 18px · `--size-focus` 3px
-
-`--size-row` 8px · `--size-phone` 670px · `--size-compact` 1090px
-
-`--space-2` 2px · `--space-4` 4px · `--space-5` 5px
-
-`--space-6` 6px · `--space-8` 8px · `--space-9` 9px
-
-`--space-10` 10px · `--space-12` 12px · `--space-14` 14px
-
-`--space-16` 16px · `--space-18` 18px · `--space-20` 20px
-
-`--space-22` 22px · `--space-24` 24px · `--space-26` 26px
-
-`--space-32` 32px · `--space-40` 40px · `--space-64` 64px
-
-
-Keep the native select. Reserve 40 on the right and centre the chevron vertically, inset 16. Draw it on the wrapper with an 8 square and two 2-wide edges. Pass pointer input through to the select. In forced colours use the system arrow and highlight outline. A closed disclosure has no vertical card padding beyond its summary row.
-
-## Company page
-
-Keep company name, ticker, the data-gap count, Arrange and the period choice in the same header on every tab. Keep Research and Questions on their own pages. Show the count in amber. Open a dialog listing affected figures and periods on request. List each line item or breakdown with its years under the sentence that says what is wrong with it, and count the entries. Show a group of up to five in full; fold a longer one behind Show all with its count. Put Close gaps there with the result and date of any previous attempt. Offer it only when gaps remain and no closing run is active. Confirm the estimated dollar budget before Start, using the existing run dialog. Show progress when a run starts. Put the specific warning next to the affected figure as well. A long list of gaps never pushes the figures down.
-
-### One subject per tab
-
-Show one tab at a time. Use this default order, with the most useful comparison first and supporting tables last. The 30 panels each have one home.
-
-| Tab and address fragment | Panels in reading order |
-| --- | --- |
-| Overview `#overview` | Revenue, operating margin, return on invested capital, free cash flow, revenue and margins, latest quarter |
-| Growth & returns `#growth-returns` | Growth, returns, per share, returns and leverage, compound annual growth |
-| Cash & debt `#cash-debt` | Debt and cash, free cash flow and margin, cash spent, where the cash went |
-| Sales mix `#sales-mix` | Revenue by segment, product, channel and region |
-| Statements `#statements` | Income statement, balance sheet, cash flow, quarterly results, then the three statements as presented |
-| Peers `#peers` | Growth, margins and returns beside peers |
-| Insiders `#insiders` | Open-market purchases and sales |
-
-Use one sticky tab bar under the company header. Reserve the filled tab for app navigation. Company tabs use text and a 3px violet underline for the selection. Place Find a figure at the end as a separate action. Through 800px, lay out the seven labels and search in two rows of four. Keep all labels visible and allow wrapping at larger text sizes. Keep the 48px targets. Start each tab with its heading and period, followed by the same grid. No accordions. Statements adds a native Jump to statement list that focuses the chosen table panel clear of the sticky bar. Show short previews with row headings and the newest column first. Use All data for every row.
-
-Use a named tablist, buttons with tab roles, selected state and controls, and corresponding named tabpanels. Only the selected tab is in the Tab sequence. Left and Right wrap focus, Home and End focus the ends, Enter or Space selects. Tab continues to search and then the visible panel. Hide inactive panels from both layout and assistive technology. Selection writes the fragment once. Back, Forward, reload and shared links restore it. An unavailable tab falls back to Overview.
-
-Find a figure searches visible panel names, series, common abbreviations and table rows across all tabs. Show the destination in each result. Selection activates that tab, reveals the figure, opens All data for a matching row, highlights it and moves focus to the result region. Escape returns focus to search. Exclude hidden panels. Preserve each panel’s detail and chart settings across tab switches.
-
-### Periods and comparisons
-
-Annual uses the prior fiscal year. Quarterly compares flows with the same quarter a year earlier and balance-sheet amounts with the previous quarter end. Always name the actual comparator, for example “Up 0.2% vs FY2025”, “Down 4.3% vs FY2026 Q1” or “Down from $7.6B vs FY2026 Q4”. A missing comparator leaves the change out.
-
-The switch updates eligible figures, charts, tables and the dated heading together. Keep the choice across tabs. Mark fixed annual panels in a mixed quarterly view. Where nothing switches, replace the control with the actual basis, such as Annual only, Periods as filed or Reported trades. Restore the choice on return. A search result available only annually may select Annual explicitly. Latest quarter always names both quarters.
-
-### Table previews
-
-Choose Trend rows by meaning, even when the company changes their order or wording. Preserve the filed labels and sign. Keep an unavailable figure visibly missing. All data retains all rows. For the as-presented statements, use the subtotals and totals actually filed. For example, NIKE’s page uses these rows in this order.
-
-| Panel | Trend rows |
-| --- | --- |
-| Income statement | Revenue, gross profit, operating income, net income, diluted earnings per share |
-| Balance sheet | Cash and cash equivalents, total current assets, total debt, total liabilities, shareholders’ equity |
-| Cash flow | Cash flow from operations, capital expenditures, free cash flow, share repurchases, dividends paid |
-| Quarterly results | Revenue, gross margin, operating margin, net income, diluted earnings per share, free cash flow |
-| Latest quarter | Revenue, gross margin, operating income, net income, diluted earnings per share, cash flow from operations, free cash flow |
-| Returns and leverage | Return on invested capital, return on equity, EBITDA, net debt to EBITDA, interest cover (EBITDA to interest expense), free cash flow conversion |
-| Where the cash went | Free cash flow, share repurchases, dividends paid, debt repaid, debt issued |
-| Income statement as presented | Revenues, gross profit, total selling and administrative expense, income before income taxes, net income, diluted earnings per share |
-| Balance sheet as presented | Cash and equivalents, total current assets, total assets, total current liabilities, long-term debt, total shareholders’ equity, total liabilities and shareholders’ equity |
-| Cash flow as presented | Net income, net cash from operations, investing and financing, exchange-rate effect, net change in cash |
-| Per share | Diluted earnings, free cash flow and book value per diluted share, then diluted shares |
-| Compound annual growth | Revenue, operating income, net income, earnings per diluted share and free cash flow |
-
-### Sales mix
-
-At Trend pair each available breakdown’s stacked annual bars with a compact table. Through 1090px stack the table below the chart. Show one bar even with only one year. Stack negative members below zero. Keep the existing legend, range and inspection controls. Use the same swatch for a member in the legend, chart and table.
-
-Give every member one row with its latest amount, share of total revenue and reported growth under a named heading such as “vs FY2025”. Keep the latest table independent of chart filtering. Where only the latest year is plotted, show its reported comparison when supplied. All data adds the complete historical amounts, shares and growth rows. For a missing breakdown show its gap in place of the chart.
-
-## Chart
-
-Use Recharts lines, grouped or stacked bars and bars with a line. Keep series colours and order stable. Use latest variants for final bars. Put time left to right with legible period labels, dashed guides, a visible zero for signed bars and outlined lines. Leave gaps for unavailable observations. Only a measured zero sits at zero. Show — for unavailable and “not reported” for an absent line. Thin mark labels before they collide, keeping the latest period visible. For assumption tracking, use round actual points and an amber diamond only where an assumption exists.
-
-Use unboxed legend buttons with a square for bars or a stroke for lines, name and unit. Expose pressed state. Strike through inactive entries and empty their swatches. Keep one series enabled. Offer Show all only while a series is off. Remove an unused axis and fit the remaining scales to visible observations in the chosen range. Put a sole axis on the left. With two units put the second on the right.
-
-Centre one unboxed date range below the plot. Its 48px target opens a labelled dialog with trailing 1, 3, 5 and 10 year choices where available and All. A preset applies immediately. Native From and To selectors allow an inclusive custom interval, including one period. Keep the endpoints ordered. Apply commits, Cancel or Escape discards. Return focus to the range. Start with up to five years. A year is four quarters in Quarterly.
-
-Hover, tap or focus the plot for the period and exact visible values. Support arrows, Home and End with spoken values. Larger view opens the same chart in a dialog with shared settings and a Close button. Return focus on close. Remember range and series per panel and frequency until reload. Zoom uses only the range control. A horizontal drag changes detail on the page. Vertical gestures scroll.
-
-## Panel chrome
-
-Use a rounded panel, compact title row, explanation and any judgment or tracking marker. Keep Glance figures and footers aligned. Trend lets the plot or table lead without repeating Overview’s headline. Divide the footer from the body. Keep the title during loading (◷), failed to load (×), not available for this company (∅) and nothing to show (○). Replace the body with that word and symbol. Leave other panels usable.
-
-## Detail levels
-
-Use a labelled native range from 0 to 2 with step 1. Show the selected name and expose it as value text. Tap the track, drag the thumb or use arrow keys. Commit on release and keep focus and the panel top in view. At All data pin the footer to the visible bottom within its panel, allowing for the phone safe area.
-
-A primary drag on the plot advances one level to the right or retreats one to the left only when horizontal displacement exceeds 40 CSS pixels and 1.5 times absolute vertical displacement. Clamp at the endpoints. Cancel on pointer cancellation. Only Arrange handles move panels.
-
-Glance gives the primary figure, comparison and miniature bars for up to five observations. Without a headline, show the lead row. Trend adds the labelled chart or key rows. All data keeps a chart where present and adds exact rows, including supporting figures. For service tables show every row. Use a labelled, focusable native table region with sticky row headings and units. Scroll the table horizontally within the panel.
-
-## Grid
-
-Use 12 columns, a 16px gutter and an 8px row unit. Round content height up to the next unit. Grow each row to its tallest panel. Respect owner order. Glance uses three columns, ordinary Trend six, tables and All data twelve. Start the four Overview measures at Glance and the rest at Trend. Give the main Overview trend eight columns beside four for the latest quarter. Cash spent uses a full row. Give a lone chart room to fill its row.
-
-At 671–1090 use six columns for Glance and twelve otherwise. Through 670 use a 12px gutter and one column except for the four compact Overview Glances in two rows of two. In the default phone layout show the latest quarter before the main chart. An explicit owner order takes precedence. Keep each panel’s own level when its tab or position changes.
-
-## Judgment markers
-
-Place a statement marker by its table title, a line marker with the row label, a panel marker in the title bar and a KPI marker beside its figure heading. Press the marker for a popover with the reason, period and evidence. Escape or an outside tap closes it.
-
-List all nine standard judgments by name on Company and Research. Show the level on the same row, wrapping at narrow widths. A company row opens the matching reason on Research. There, Enter or Space expands the reason and sources in place. Escape closes it. Use ○ Missing in the info style when no judgment exists and omit the disclosure.
-
-## Levels and statuses
-
-Pair word and symbol even in greyscale. Fine uses the positive surface, watch caution, concern negative and info neutral.
-
-| Applies to | Word and cue | Foreground |
+| Role | Value | Assignment |
 | --- | --- | --- |
-| Judgment | ✓ Fine | `--color-fine` |
-| Judgment | Triangle with ! Watch | `--color-watch` |
-| Judgment | Diamond with ! Concern | `--color-concern` |
-| Tracking | ↑ Ahead, ✓ On track | `--color-fine` |
-| Tracking | ↓ Behind | `--color-concern` |
-| Tracking | ∅ No data | `--color-info` |
-| Line | ✓ Resolved | `--color-fine` |
-| Line | = Computed, ∅ Not reported, ↗ Projected | `--color-info` |
-| Line | ? Unmapped | `--color-watch` |
-| Line | ≠ Mismatch | `--color-concern` |
-| Older period | ↻ Needs renewal | `--color-watch` |
-| Step | ◷ Waiting, ▶ Running | `--color-info` |
-| Run or reply | ◷ Waiting, ▶ Working | `--color-info` |
-| Step, run or reply | ✓ Done | `--color-fine` |
-| Step, run or reply | × Failed | `--color-concern` |
-| Run or reply | ■ Cancelled, ⊣ Budget reached | `--color-watch` |
+| canvas | #101115 | Page, header, inputs, dark ink on primary |
+| surface | #191A20 | Panels, lists, dialog, opaque sticky cells |
+| raised | #23242C | Secondary actions, field groups, table head, notices, tooltip |
+| hover | #2D2E39 | Pointer hover on a row or neutral action |
+| rule | #30313A | Decorative separators and plot guides only |
+| edge | #727480 | Required input boundary, zero baseline |
+| ink | #F5F5F8 | Text, figures and current navigation |
+| secondary | #B8BAC5 | Navigation, legends, supporting prose and icons |
+| quiet | #9A9DAA | Dates, axes, citations, missing values |
+| accent | #C1AFFF | Primary fill, focus, selected text, links, latest bar |
+| tint | #302A46 | Selected index row, search match, pressed neutral control |
+| gain / loss | #66DAC0 / #FFA0A6 | Signed change, healthy and failed states |
+| warn | #F5BF75 | Attention, renewal, third series |
+| series / teal | #9377E0 / #57C7B2 | First and second data series, brand stroke |
+| scrim | #05060AC2 | Modal backdrop |
 
-## Run progress
+Use a selected segment fill of #41414F with ink and weight 550. Add a visible checked indicator in forced colours. Lighten the primary to #D3C7FF on hover. Use those two values as internal state values only. Keep quiet on canvas, surface or raised. Required boundaries use edge on canvas or surface. On raised use secondary for a required edge. Noninteractive rules carry no meaning alone. Use a two-pixel accent focus outline, two-pixel offset, inset within clipped rows. On an accent background use canvas then accent outside. Text meets 4.5:1 and meaningful marks, control boundaries and focus meet 3:1. Back lines with a dark stroke over other marks. Use shapes, line styles, sign, text and position so meaning survives greyscale. In forced colours use system controls, outline selection and preserve the plotted series distinctions.
 
-Keep the working run expanded with its estimated spend, token count, step list and Stop run. Collapse history by default. Keep the outcome on each summary. Use equal padding above and below a closed summary. Add the gap below the summary only when open. Separate the meter and any controls from the next divider. Expand for the reason and failed step. A dot beside Runs stays visible on other pages during work.
+Self-host Geist Variable from Fontsource under OFL, Latin plus required extended subsets for company names, with system-ui fallback. Use tabular numerals, normal case, optical alignment on the decimal or right edge. Use Lucide only, 18px at 1.75 stroke, 16px for inline status and table info, 20px for standalone controls. Retain the Solidus mark at 24px with a 20px, 650, −.045em wordmark (18px on phones). Icons inside named controls are hidden from assistive technology.
 
-## Research
-
-End Overview with links to each report and its state alongside the nine financial judgments and their levels. Stack them through 1090px. Keep the prose on Research. Use one direct link to the eight earnings calls on Research. Follow with the latest questions, their states, All questions and the new question box. Keep these sections outside Arrange. At the top of Peers, show linked tickers with Remove and a ticker field with Add peer. Reflect membership in all three comparison tables. Keep Overview and Peers available for those controls even if every movable panel leaves them.
-
-Research in the main navigation opens the reading page for the current company. Keep Questions, Research again and Judge again at the top.
-
-Use a centred page up to 1120 wide with a 320 contents column, a 20 gap and a reading column. Keep contents beside the articles and pin it only when the viewport is taller than 1090. Through 1090 centre the page at up to 720 and collapse Contents into a native jump list above the text. Without scripts it starts expanded. Group calls by fiscal quarter, newest first. Link back to Contents after each report with text. Keep unwritten calls to one row where space permits.
-
-The display order also changes. Keep the catalogue key `competitive_position`, but move “Competitive position” from fifth to third and call it “What protects the business (moat)”. It follows “The business in simple words” in both lists and in the text. Preserve the relative order of the other sections.
-
-Show the title, period and state together. ✓ Passed uses fine and shows the full text with muted bracketed sources. × Withheld uses concern and shows “Written, but withheld: n findings” and the findings alone. ○ Not written uses info and has no body. Keep ↻ Needs renewal and its original period beside the state and offer Confirm unchanged on that section.
-
-Set prose at heading size, line height 1.65 and a maximum of 65 characters per line. Allow paragraphs, emphasis, lists and quotes. Keep headings and tables outside the prose. A panel reference occupies a line of its own between paragraphs. Show the company panel at Glance with its period and a link to the original panel, as in Capital allocation.
-
-## Thread
-
-Keep one question history per company. Company shows the latest questions with their states, a new question box and All questions. Each latest question opens its own group on Questions. Research also links there. Asking leaves reports unchanged.
-
-A message may belong to an earlier question. Store the original question’s identifier with each follow-up, including a follow-up to another follow-up. Give the reply writer that question and its group of earlier exchanges in order, even when other questions have intervened. The company’s latest exchanges alone are insufficient.
-
-Centre the history at reading width and use the full column on phones. “Ask a new question about NIKE” and “Send” start a group. Link back to this box below the history. Filter question and answer text across all entries. Open matching groups in place and restore the previous disclosures when the filter clears.
-
-Order groups by newest activity first. Show the original question, latest activity date, follow-up count when nonzero and the newest entry’s state. Wrap the state on narrow screens. Click, tap or press Enter or Space on the summary to expand. Show the original answer, then all follow-ups in the order asked, one level deep. Give each entry its date, state, answer with sources or run outcome, and View run when available. Escape closes the group and focuses its summary.
-
-End every answered group, however old, with “Ask a follow-up to this question” and “Send follow-up”. Name each field by that label and its question, so that no two names match. Keep the field after a partial answer. Offer “Send again” on the affected entry for Failed, Cancelled and Budget reached. A retry keeps its place in the group. Done shows the answer. Working shows progress.
-
-On send, clear only the submitted draft and clear the filter. Move the group to the top, keep it open and focus the submitted follow-up heading, or the summary for a new question. Announce Working. Allow one reply at a time per company. Until it finishes, disable all sends and retries on both pages, keep drafts editable and show “A reply is in progress. Your draft will stay here.” beside each disabled control. Announce completion and restore controls without moving focus.
-
-## Explain control
-
-On Company, place a 48px ⓘ button beside the figure or panel name. Give it the accessible name “Explain” followed by the target. Open a named dialog with the definition and a worked example when available. Close or Escape returns focus to the button.
-
-## Renewal mark
-
-Use ↻ Needs renewal with the fiscal period the item rests on. Keep it on the section summary, the judgment detail and its panel footer or row, and in the home row with the affected item. Never substitute the latest period.
-
-## Quarter update
-
-Group the gap marker and queue message at the start of the compact banner. Keep Refresh and Quarter update together on the right, wrapping the pair below the message on phones. Show the selectable work and estimated dollar limit before Start update. Show that same run with a progress bar, amount used, budget and step states after starting.
-
-## Layout templates
-
-In Arrange, keep the chooser below hidden panels. Default the scope to This company. The template affects every company using it. Offer Save this page as a template. The management page lists templates and exposes create, rename, delete and Make default.
-
-## Arranging
-
-Use the same draft and Done action for tab, order, title, visibility and level. Each panel belongs to one tab. Arrange starts on the current tab. The tab chooser includes empty destinations. Handles and arrows move within the tab. Move to tab appends the selected panel to the destination and follows it there. Hiding keeps its tab. Restore appends to that tab. Omit tabs without panels or fixed content on the company page. Apply the same rules to a template.
-
-Show panels as labelled rows. Keep Reset and Done at the top. Highlight the picked row with a violet edge and raised surface and the destination with a dashed outline. Drag the handle with a mouse. On touch hold for 260ms first. Moving vertically more than 5px before then gives scrolling priority. Drop at the row under the moving centre. Escape cancels a drag.
-
-Use the handle and arrow keys or the up and down buttons. Disable moves beyond the ends. Keep focus on the moved control or its handle. Announce “Revenue, position 2 of 11” with the actual name and counts. Use the selected row’s title field and detail slider to rename and resize. Restore hidden panels below. Done saves the draft and returns to the selected tab. Reset restores the default layout and announces the reset.
-
-## Pages
-
-| Page | Desktop | Phone |
+| Role | Size / leading | Weight and use |
 | --- | --- | --- |
-| Companies | Favourites, filters, status, revenue and open search | Wrap each row below identity |
-| Company | Seven subject tabs and cross-tab figure search | Two rows of tabs and search, compact Overview |
-| Research | Contents beside open reports and calls, then judgment reasons | Jump list above the text |
-| Questions | Ask, filter and reopen dated replies | Single column with wrapping states |
-| Arrange | One tab’s rows and selected editor | Wrap titles, keep arrows visible |
-| Templates | Editor per template | Wrap actions |
-| Quarter update | Checklist and working example | Stack budget and steps |
-| Runs | Working and previous runs | Expand in place |
-| Usage | Filtered runs and totals by company and kind | Scroll each table separately |
-| Projection | Three equal headline returns, case selector, indented five-year tree excerpt and tracking | Keep the three returns together above the scrolling table |
-| Projections | Return and status counts by company | Wrap filters above scrolling table |
+| caption | 13 / 18 | 400–500 metadata, legend, status, compact cells. Axes alone may use 12 / 16 |
+| control | 14 / 20 | 400 supporting text, 450 table, 500–550 action |
+| body | 16 / 24 | 400 fields and sheet text, 550 ticker and list emphasis |
+| heading | 18 / 24 | 600 panel titles, mobile subject, −.025em |
+| section | 24 / 30 | 600 subject, 550 compact figure, −.03em |
+| display | 32 / 38 | 600 page, 550 figure, −.035em. Phone title 26 / 32 |
+| reading | 17 / 29 | 400, 65ch limit. Phone 16 / 27. Paragraph gap 20 |
+
+Sizes are rem equivalents at a 16px root. Text zoom must reflow. Avoid fixed-height text containers. Use 4 between related text, 8 between controls, 12 between compact rows or phone panels, 16 between panels, 20 for desktop insets, 24 between groups, 32 before a section or page, 48 for empty-state space. Exceptions are hairlines, focus offsets, glyph geometry and minimum hit boxes. Radii are 6 for inner segments, 8 for controls, 12 for surfaces and 16 for the exposed top corners of a sheet. The canvas is flat. Only floating content casts a shadow, 0 12px 48px #0006. Change colour over 120ms ease-out. No chart replay, spring, shimmers or animated reordering. Disable transitions for reduced motion.
+
+## Anatomy and responsive layout
+
+| | Phone through 760 | Tablet 761–1000 | Desktop from 1001 |
+| --- | --- | --- | --- |
+| Page gutter and top | 16 and 20 | 24 and 32 | 32 and 32 |
+| Masthead | 52, wordmark, figure search where relevant, menu | 64, same actions | 64, wordmark, global links, figure search at right |
+| Company index | Current subject button opens sheet | Current subject button opens dialog | 172 + 20 gap through 1199, then 192 + 32 gap |
+| Content | One column, 12 gap | One or two by available width, 16 gap | 12 tracks, 16 gap |
+| Surface inset | 16, compact stat 12 | 20 | 20 |
+| Action hit box | At least 44 × 44 | At least 44 × 44 | At least 36 × 36, 44 on coarse pointers |
+
+Centre the shell within 1344 including gutters, giving 1280 usable at 1440. Global list pages use 1184 including gutters. Reading and editing respect the narrower measures below. The masthead scrolls off. Use safe-area padding on all exposed edges, including the home indicator under sheet actions. Never disable pinch zoom. Use dynamic viewport height and the visible keyboard viewport for constrained layers. At 200% zoom collapse by available space. Stack controls before shrinking text. At 320 retain a usable first column and at least one full value on a wide table. Set grid children to min-width zero.
+
+The wordmark links to Companies. A keyboard skip link before it reveals on focus and moves to main. Global navigation is Companies, Projections, Runs. Mark Companies current throughout a company's pages. A small dot with accessible text “Run in progress” accompanies Runs while work waits or runs, also on the collapsed navigation trigger. Usage lives beside Runs' title. Layout templates live in Arrange. Use real links for routes and one accessible name for each navigation landmark.
+
+A company header shows ticker as h1 and the full company name beside it or underneath on phones. Put the gap action and company ellipsis at the end. Let long names wrap with no clipping, keeping actions aligned to the first line. At the smallest width place the longer name on its own line. The action menu contains Favourite, Refresh and Arrange panels. Keep Research, Questions and Projection in the index and subject picker. Show Quarter update alongside Refresh only when offered. A currently running job or action requiring intervention earns one status row. No blank status strip.
+
+The left index is sticky 16 from the top and scrollable only when needed. It has seven subject links, a divider, Research, Questions, Projection. On phone and tablet the index is a single heading with a chevron. Open all available destinations in the same order with the current one selected. Keep only the subject/period row sticky as the document scrolls. Leave 84px anchor clearance, measured again if the row wraps. When there is insufficient height to read below sticky controls, release them. The search glyph remains in the masthead. The company index sheet also offers Find a figure so a deep scroll never requires returning to the top.
+
+## Composable UI
+
+These are the public component contracts. The variants share typography and state handling. Unmentioned slots are omitted completely. Use native HTML first. For every interactive element give it a readable name, visible focus, disabled and pending behaviour where appropriate, and the same result for touch, pointer and keyboard. Screen readers hear a meaningful order even when columns collapse.
+
+### Actions and navigation
+
+| Primitive | Slots and variants | Interaction and limits |
+| --- | --- | --- |
+| Button | Leading icon, verb, optional trailing indicator. Primary, secondary, plain, destructive. Minimum 36 desktop and 44 touch, 12–16 inline padding, gap 8. | Native button, Enter/Space. One primary per decision. Primary uses dark ink on accent. Secondary uses raised. Plain uses accent with no fill. Destructive uses loss with an explicit verb. Hover, pressed, focus, disabled at half opacity, pending with spinner and retained width. Disable repeated submission, keep focus on pending. Use an anchor for navigation. |
+| IconButton | One square action, same hit boxes. Quiet, pressed toggle or destructive. Lucide and an accessible name including the object. | Enter/Space, title on hover/focus, pressed state announced on toggles. No icon-only irreversible choice or unfamiliar operation. Never place another button inside its hit area. |
+| Menu | Trigger, optional title, action/link rows with icon, label, optional selection, group rule. Width 288, inset 8, anchored to end with viewport collision handling. | Use a button with expanded state controlling a popover of ordinary links and buttons. Enter/Space opens, Tab follows rows, arrows and Home/End move among enabled items, Escape/outside dismiss and restore focus. Close before opening another layer. Phone uses the same rows at 48 in a named sheet. No nested menus, forms or slide-out account drawer. |
+| SegmentedControl | Named native radio group. Two to five mutually exclusive short values. Raised track with 3 inset, 6 radius inside. Equal widths for presets, content widths for frequency. | Tab enters selected option, arrows move and select, Space selects. Checked fill, focus ring, disabled option. A 44px label surrounds a smaller face on touch. Use a select when options cannot fit without wrapping or when labels are long. Never mix instant and staged changes in one group. |
+| Tabs | Navigation links for URLs with aria-current and 2px accent underline. For an in-place view use a tablist with associated panels and a single tabbable selected tab. Minimum 44, gap 24 or 16. | Links use native Tab and Enter. In-place tabs support Left/Right wrapping, Home/End, Enter/Space to activate and Tab into the panel. Keep inactive content hidden and state intact. More than fits becomes the current-label picker. Never an invisible horizontally scrolling strip or a second row of tabs. |
+| SectionHeading | Heading, optional period/state, trailing actions. Page, subject, panel and group use the shared type scale. | Static heading, unless it is the explicit subject picker. Keep actions separate from the heading. Wrap before overlap. Never repeat the heading in an eyebrow or explanatory subtitle. |
+
+### Inputs, layers and feedback
+
+| Primitive | Slots and variants | Interaction and limits |
+| --- | --- | --- |
+| Field | Persistent label, input or textarea, optional unit, error. Search variant with leading icon, accessible name and native clear. Desktop min 40, touch 44 with 16px text. | Native editing, Enter submits single-line forms. Preserve multiline returns. Focus outlines the field. Read-only stays selectable. Associate errors, set invalid and focus first failed field on submit. Decimal keypad with signed input path where valid. No placeholder-only data-entry labels. |
+| Select | Field wrapper, native select, right chevron with 36 reserved and 12 inset. | OS picker, arrows and type-ahead. Render selected, focus, disabled, invalid, loading. Use for bounded named choices, never as an unlabeled action menu. Let the OS draw it in forced colours. |
+| Check | Native checkbox or radio, label and optional status or reason below. Group related checks with fieldset and legend. | Whole label is clickable, Space toggles, radio arrows choose. Unchecked, checked, mixed, disabled and focused remain distinguishable. Use for independent work and filters. Frequency uses the segmented variant. |
+| Dialog | Named Base UI modal with title and Close, one scrolling body, optional fixed action footer. Standard 480 wide up to 80dvh, wide 1080 for inspection. | Phone bottom sheet up to 88dvh, width 100%, safe bottom inset. Header and footer never scroll. Use grid auto/minmax(0,1fr)/auto or nonshrinking flex ends. At short heights keep Close and let nonessential footer items wrap into body. No drag-only exit. |
+| Notice | Inline status, warning or error with optional recovery action. Toast is its transient confirmation variant. | Announce progress and confirmations politely, urgent failures once as alerts. Inline persists beside affected content. Toast above safe bottom for about 3 seconds, no focus change and no required action. Never put error details only in a toast. |
+| State | Empty, loading, failure, unavailable, stale. Keep title and replace only the affected body. Optional icon, concise state, retry or first action. | Keep working siblings usable. Reserve structure when loading and set busy. For refresh retain old data with its date. No fake numbers or simulated progress. Missing text and a measured zero are distinct. A first-use empty state gets one action. No duplicate page message. |
+
+Every sheet and dialog opens with focus on its heading (programmatic tabindex −1) or its search field for a search task. Keep the rest of the app inert, contain Tab and Shift+Tab, lock background scroll and restore the page position. Close with the visible X, Escape, Cancel and a genuine outside press that starts and ends on the backdrop. Discard unapplied changes. Return focus to the invoker or its logical replacement after a rerender. A navigation choice instead focuses its destination. Replace content in one layer for a deeper task, preserving the original trigger and a Back path when needed. Never stack two modal backdrops. A menu leaves no focus ring on an arbitrary first destructive or navigation choice.
+
+### Figures, surfaces and rows
+
+| Primitive | Slots and variants | Interaction and limits |
+| --- | --- | --- |
+| Panel | Title, optional basis or judgment, optional expand, ellipsis, body, optional chart footer or source notes. 1px rule, surface, 12 radius. Header at least 60, gap 8. | Panel itself is passive. Only a Glance whose sole action is detail is one whole button. Explicitly label the action menu with its panel name. No duplicate headline on Trend, no universal toolbar below a card. |
+| Stat | Label, value, comparator with actual period, optional five-point bars, optional state. Standalone or divided strip. | Static for output, button for opening the underlying panel. Use a definition list for static groups. For a missing value show only a short “Data gaps” cue that opens that panel’s notes. No decorative trend when data is missing. Remove bars before text could collide. Use the full accessible name for ROIC and EPS. |
+| Status | Inline glyph plus word, 13 medium, gap 6. Neutral, accent, gain, warn, loss. One baseline, no filled capsule. | A static status is not in the tab order. An actionable status is a named button or link with full hit box. Pair colour with icon, text or explicit sign. Never allocate a badge to a category, ticker or repeated unit. |
+| Disclosure | Native details/summary. Label, optional metadata, trailing chevron, body behind a rule. Minimum 44 summary. | Enter/Space toggles, Escape inside collapses and focuses summary. Closed state gets no extra body space. Keep a working step open until the user intervenes. Omit the chevron entirely if there is no body. No disclosure wrapping a page or a history of unrelated records. |
+| ListRow | Leading action, identity, supporting text, aligned amount or status, trailing action. Standard 52 min, run 64, directory about 76 desktop. | Use lists or semantic tables as appropriate. Primary link can extend over passive space. Keep favourite, retry, attention and remove separate sibling controls. Full row hover and focus-within. Phone switches to two or three lines and allows long text to grow. |
+| DataTable | Named scroll region with caption or labelled heading, scoped row and column headers, optional group labels, unit, info and notes slots. | Sticky first column and header with opaque backgrounds and highest stacking order on the corner. Scroll horizontally inside the table, never the document. Keyboard focus on the region permits scrolling. Give each editor and info button its row and period name. See below. |
+| ChartFrame | Panel body with interactive Legend, responsive Recharts plot, range and inspection. Tooltip shares the exact period-value list used by accessible inspection. | Preserve marks and series identities, allow toggling, range, hover/touch/key inspection and enlargement. Do not bind a horizontal swipe to a detail change. Never rely on the tooltip for the only route to a number. |
+
+## Financial display
+
+Headlines retain existing short formatting. Put the sign before the currency symbol, as in −$150M. USD in billions has one decimal, millions use whole millions, percentages one decimal, per-share USD two decimals, shares in millions one decimal, trades whole shares. Use mathematical minus and an explicit plus on growth. A percentage with only a prior value reads “↓ from …” or “↑ from …” with the actual prior period. Never compute a point change in the browser. Hide unavailable comparisons. Display — for missing, “not reported” for the distinct service state. If prior data is shown for a missing period, label it “Last known” and date it.
+
+Table order is newest first for historical statements and chronological from the base year for a projection. Preserve service order for peer, trade and non-time columns. Right-align numerals. Keep the latest column's text in accent with slightly greater weight. Keep the rule between pinned labels and scrolling values. Use 14px type on desktop, 13px in a narrow table, about 44–48 per row. The row label is a two-column grid with flexible text and a fixed 44px info slot on touch, 36 on desktop. Reserve that slot even on a row without an explanation. No icon after the last word of a label. Allow whole words to wrap. Use short equivalents only for standard metrics with the full accessible label. Keep as-filed names intact.
+
+On a 393 phone the 361-wide panel has a 164px fixed column and two 78px minimum numeric columns plus a partial next column. Each missing-state cell may wrap to two lines. Use at most 72dvh for the scroll region on very long tables. Keep sticky labels in view when a field or linked row is focused, with scroll padding for the frozen boundaries. Large text may reduce the visible periods to one. In the quarterly comparison fit the two columns without scrolling at normal size. Put the unit in the corner, specific exceptions in the row, the full basis and exact dates in accessible headers, and filed or computed notes under Notes. Preserve signs and supplied cell text. Do not truncate digits.
+
+Fine, Passed, Done, On track and Resolved use check-circle and gain. Watch, Needs renewal, Budget reached, and Unmapped use triangle, refresh or alert with warn. Concern, Failed, Behind, Withheld and Mismatch use octagon, X or down with loss. Ahead uses up and gain. Waiting uses a clock. Running, Working and Loading use a partial circle with accent. Cancelled uses a barred circle. Missing, Not written, Not reported and No data use a dashed or empty circle. Computed and Projected use descriptive text with an equals or outward arrow. Show the original period beside renewal in every context.
+
+## Panels and navigation through figures
+
+The service's template, user order and stored level win. Fit adjacent Glances four across desktop, two across narrow screens, one at the smallest widths or large text. Group consecutive compatible stats using one border and dividers. Give charts six tracks each when each has at least 440px, a single chart all twelve, tables and All data all twelve. The default Overview feature pair uses about 60% and 40%, minimum comparison width 360. Stack the pair below 1200. In the normal phone order the main chart precedes Latest quarter. An explicit arrangement always wins. No masonry, forced empty grid cells or visual order different from keyboard order.
+
+Glance is a headline and comparison with up to five observations, or the lead row if there is no headline. Tapping the stat opens detail without editing the saved page. Trend shows a chart or the existing semantic preview rows. All data keeps a chart when available and adds its complete figures and supporting rows. On the panel ellipsis put a named three-way Glance / Trend / All data selection, Explain, Judge this or Judge again, any existing judgment and Arrange panel. In compact detail show the same choices. Choosing a level keeps the panel top and keyboard focus in view, persists through the existing layout operation and reports a failure there. Arrange also edits the level. This replaces the tiny slider and ambiguous plot swipe. A matched search row can open All data for the visit without overwriting the preference.
+
+Use the current preview row definitions by meaning. Income shows revenue, gross profit, operating income, net income and diluted EPS. Balance shows cash, current assets, debt, liabilities and equity. Cash flow shows operations, capex, free cash flow, repurchases and dividends. Quarterly results show revenue, gross margin, operating margin, net income, diluted EPS and free cash flow. Latest quarter uses operating income there and adds operating cash flow. Keep filed subtotals and totals for as-presented statements. Preserve all supporting rows in All data, including unavailable lines. A new panel supplies slots and content to the same frame and registry. No custom screen controls per chart type.
+
+### Plots
+
+- Keep grouped and stacked bars, lines and combinations. Time goes left to right with newest visible. Preserve the current identity and dash pattern of each series. Map violet to series and accent, green to teal and gain, amber to warn. Net margin is a dashed teal line. Keep the existing mark value labels and their collision checks. A bar chart can use a lighter final mark in the same family. Negative stacks start below zero. Keep a visible zero baseline, leave missing values missing and never bridge nulls. A single supported period still draws. Use round actuals and an amber diamond only for an available assumption.
+- Plot height around 286 desktop, 236 narrow, up to 460 enlarged. Reserve measured axis gutters, short labels and dashed guides. Currency ticks have $ and scale, percentages have %. Use separate scales for different units, left for a sole remaining axis, and refit the displayed range. Thin ticks and optional point labels before collision. Preserve the latest period. Avoid repeated numbers at intersecting lines.
+- The unboxed legend precedes the plot. A square denotes a bar, a stroke matches a line. Use full spoken labels and include units whenever ambiguous. Wrap to a two-column grid at narrow widths, span both columns for a long sole series. Buttons expose pressed state. Strike off muted labels and hollow the swatch. Retain at least one visible series. Offer Show all when filtered. Preserve identity, dash and colour when toggling. Missing whole series live in a dated availability disclosure or relevant gaps, never as a row of zeros.
+- A calendar and the inclusive period range open Chart range. Place 1Y, 3Y, 5Y, 10Y and All on one segmented track, offering only supported lengths. Initially show the latest five years or less, four quarters per year. Presets update the staged From and To native selects. Moving one endpoint beyond the other moves the opposite endpoint, allowing one period. Clear preset selection for custom bounds. One Apply range commits, Cancel or dismissal discards. Remember range and legend per company, panel and frequency for the session. Enlarged and embedded views share state.
+- Inspect via hover, tap or keyboard focus. A restrained vertical guide anchors an opaque tooltip in the freer side of the plot, away from the finger. Show the real period, series marker, name, exact value and unit. Left/Right moves one observation, Home/End reach extremes, Escape clears inspection. Speak the period and list together through a polite status. Tap again or outside clears it. Keep pan-y and pinch zoom. The Inspect action opens the equivalent table. If a gap action takes its place keep Inspect in the menu. Expand uses the wide dialog. Keep controls and the tooltip clear of data points.
+
+## Page specifications
+
+### Companies
+
+The first action aligned with the title is Add company. The search directly beneath filters saved companies by name or ticker. Desktop places Depth and Needs attention beside it. Tablet retains them where they fit. Phone keeps the search and a filter button opening the two choices with Reset and Apply. Give a nondefault filter a selected state and accessible value. Keep the current query, filters, focus and scroll on return.
+
+One list in service order with favourites first. Do not rank, sort or derive totals. Use aligned columns for star, ticker over name, five-year revenue bars, revenue over fiscal year, signed YoY, research depth over refresh date, status, link affordance. If supplied, show the base-case return with a link to the projection. On tablet combine date with status before dropping a column. On phone keep the star, identity, bars, right-aligned revenue over growth, then depth, fiscal year and the attention action. Under 370 or at large text remove the miniature before the amount. Put last refresh, exact comparisons and complete warning and attention sentences in row detail where space is tight. The label “Gaps” applies to source, mismatch and breakdown issues. Use the actual renewal, queue or failure instead when that drives attention. Use quiet text and icon for Gaps. Reserve amber for failures, warnings, renewals or a queue waiting on the owner.
+
+Add company opens a separate SEC search with focus in the field. Each result shows ticker, full name and Add, Open or Loading. Keep the query while work is pending and surface a new load immediately with name and actual job state. Show no invented bars, dates or dollar values for loading companies. A failed load shows the short reason and Retry on its own row. A refresh retains prior figures and date. An empty library offers Add company. Empty filters offer Clear filters. Handle searching, API errors and no SEC matches independently.
+
+### Company
+
+| Subject and fragment | Default sequence and layout |
+| --- | --- |
+| Overview · overview | Revenue, operating margin, return on invested capital, free cash flow. Revenue and margins beside Latest quarter, then Reports and Financial judgments side by side, followed by latest questions and composer. Stack each pair on phone. |
+| Growth & returns · growth-returns | Growth and Returns paired, then Per share, Returns and leverage, Compound annual growth. Long growth legends can omit a repeated comparator when the period basis is named once. |
+| Cash & debt · cash-debt | Debt and cash beside Free cash flow and margin. Cash spent spans the width with its original stacked marks. Where the cash went follows. No debt series is drawn when unavailable. |
+| Sales mix · sales-mix | Segment, product, channel, region. For each, annual stacked bars beside latest member amount, share and named growth comparison. Stack plot then table below 1200. Swatches match across both. Range and hidden series leave the latest table unchanged. All data adds history. Show a missing breakdown in place. |
+| Statements · statements | Income statement, balance sheet, cash flow, quarterly results and their three as-presented annual statements. A Jump to control opens a named list. Focus the selected table below the sticky row. Trends keep key rows, All data the full width and all lines. |
+| Peers · peers | Linked tickers with individually named Remove controls and Add peer opening ticker search. Preserve queue state per peer. Follow with full-width growth, margins, returns comparisons. Pin metric names, keep each peer's actual fiscal year end. |
+| Insiders · insiders | Full-width open-market purchases and sales. Pin person, then role, quantities and average prices on each side. Name the filing range, whole shares and USD per share. Use local scroll on narrow widths. |
+
+Show subjects with content, always Overview and Peers. Keep the default links, panel fragments and fallback to the first available subject. Preserve mounted panels, frequency, chart range and detail across Back, Forward and subject changes. The fixed research, questions and peer controls stay out of Arrange. The header's period group updates eligible panels in one action. Annual uses the preceding fiscal year. Quarterly uses the same quarter a year earlier for flows and the preceding quarter end for balances. Always label the actual comparator. Flag fixed annual panels in a mixed view. Replace the switch with actual basis when nothing follows it. Latest quarter names both quarters and the end date. Do not relabel an annual result as quarterly.
+
+**Find a figure** opens one search dialog across visible panels, series, common aliases and rows. Show the matching line, panel and subject. Exclude hidden content. Enter or selection opens that subject, switches to the compatible basis if needed, reveals the row, outlines it briefly and focuses the result. A miss offers the query and a clear action. Escape restores search focus. Keep the same destinations from the company subpages.
+
+**Gaps and explanations.** The count action opens service groups with their own sentences, one disclosure per group and a list of affected items with exact fiscal years. Leave the first open. No wall of warning copy on the page. A panel-specific warning opens only that panel's relevant notes with a route to All gaps. Keep the prior closing attempt's date and outcome. Offer Close gaps only with unresolved gaps and no active closing run. It opens the budget confirmation. Explain on a panel shows related concepts as short disclosures with one definition open. A row info button opens that figure directly. Include the definition, why it matters, caution, calculation or worked example when supplied, history and peers with units. Omit absent sections. Keep term explanations reachable from corresponding statuses. Do not fetch an explanation before it is opened.
+
+**Refresh and quarter update.** Refresh shows job state, warning or retry at the company header and keeps the prior data readable. Present a pending Quarter update in the actions menu and as a compact offer when returned and no run is active. Open a grouped checklist of sections, judgments and waiting KPIs, initially checked. Show the original period, new or renewal state, annual note and estimated budget. Continue to the shared run confirmation with the exact choices. Back retains edits. After start show progress, budget, steps and Stop run. Keep company links with a named run visible, including a finished result. Invalidate affected views as existing hooks do.
+
+### Research and Questions
+
+Keep the same company header and index. Research has Reports and Judgments URL links, Research again or Judge again and Questions. On phone secondary actions move to the subject ellipsis. Use a central reading column of at most 65ch and a 256px sticky contents column at wide widths, 200 where space permits. On tablet and phone show Contents beside the two section links and open a named index with active report. Use the full available width for prose. Select one article with a next-section link, restoring the report fragment and focus. Initial reading opens the verdict when written or the first passed report. Keep every missing item in Contents. The order remains Verdict, The business in simple words, What protects the business (moat), Business, Customers, Competitors, Strategy, Risks, Management, Capital allocation, Trends across earnings calls, then eight calls newest first. Keep a direct link to that group. Explicit links always take precedence.
+
+Show title, actual period and state above text. Passed shows the article with emphasis, lists, quotations and restrained bracketed sources. Place referenced panels between paragraphs at Glance with period and an original-panel link. Withheld shows the findings and count without the text. Not written has no body. Keep renewal on the item with its original period and Confirm unchanged wherever allowed. Announce newly read results. All nine standard judgment targets appear together with their levels, followed by additional supplied judgments. Missing entries have no disclosure. A written judgment opens reason, period, evidence, findings if applicable and allowed renewal action. Passed judgments also get a marker directly on the target panel, statement, KPI or line. The marker opens the same reason and a link to the reading position. Overview links into the same anchors.
+
+Questions uses one centred reading column, full phone width. Place the new-question field and Send first, then a filter for question and answer text, then groups by latest activity. A summary contains the original question, latest date, optional follow-up count and newest state. Filtering expands matching groups and restores prior disclosures on clear. Each group presents its answer and all follow-ups chronologically one level deep. Preserve the original question ID. Show each date, status, answer with sources or outcome, View run and applicable Send again for failed, cancelled or budget-limited entries. Working shows progress. Retry keeps position. End each answered group, including partial answers, with a uniquely labelled follow-up field and Send follow-up. Include a return to the new question below history.
+
+Allow one active reply per company. Keep drafts editable and show why sending is unavailable. Send clears only the submitted draft and filter, promotes and opens that group, focuses its summary or new follow-up heading, and announces progress and completion. Never move focus again on arrival. The latest questions and composer on Overview use the same flow.
+
+### Projection and Projections
+
+On the company page keep All projections opposite the subject. If missing, one empty panel offers Propose a projection or the actual refusal. No speculative chart. Confirm a proposal with its real budget, then follow that run. Existing projections offer Propose again. Keep the stored state and settlement date visible, with a link to Questions for settlement. Never add a standalone Settle action.
+
+Use a three-column comparison in Bull, Base, Bear order. Give annual return the strongest weight. Line up final-year share price, revenue in USD millions and EPS beneath with one row label per metric. Keep the three returns together even at 393, with the smaller values in a shared table below at narrow widths. Negative returns have a minus and loss colour. Include supplied warnings. Keep verdict conclusion, fundamentals, management, current returns and returns note distinct from the projected cases. Show missing, findings, renewal with original period and changes since verdict explicitly. Get the verdict waits for settlement. Read the verdict links to the Research verdict fragment.
+
+Follow with lens, rationale and disclosed assumption bases. One Bull / Base / Bear group defaults to Base and controls both the tree and tracking. Display reported base year then projected years in service order, derived figures and final-year-only price and return. Freeze names, indent dependencies by 8 up to four levels, retain units, formula and accessible input links that focus the referenced row. Only a supplied projected assumption cell is editable. Open its labelled numeric editor in place on desktop and tablet or a compact sheet on phone, showing case, year and stored unit. Save through the existing operation and display the recalculated response. Cancel discards. No browser arithmetic or rounding of stored inputs. Keep case-specific no-values and failure states.
+
+Tracking aligns assumption, fiscal period, assumed, reported and status. Include completed year and in-progress trailing period with exact quarter, rule and missing/not-tracked state. Tablet and phone stack reasoning, tree and tracking with independent local table scrolling. Keep the case group in view.
+
+Global Projections has company search, case, tracking and minimum return filters. Use one row on desktop, wrapping on tablet, search and case plus a filter sheet on phone. Each row links to the company projection with selected return, projection state and tracking counts from the service. Freeze company on phone. Keep rule, no results versus no projections, retry, loading, Load more and announced result total. Focus the list when the final pagination control goes away.
+
+### Runs and Usage
+
+Runs is a single chronological list, newest first. Align company, kind, outcome, creation time, estimated cost and navigation affordance. Tablet combines ticker and kind. On phone put ticker and kind opposite status, date and time opposite cost on line two. Use one divider between records. Show older runs at the end. Preserve loaded pages, position and focus when returning. A link with a run ID loads it independently even if it is outside the first page.
+
+Opening a run gives it the whole content area with a back link to Runs and Usage. Keep the company and kind as the title, Stop run or Continue as appropriate, the real outcome, dates, result, estimated amount and budget together. Use created, started, continued and ended fields as labelled, since steps can predate the latest start. Never derive a total by adding events. Keep the cost estimate explanation once. A budget meter saturates at the limit, always displaying actual spend, even if higher. Show the failure and offer a direct jump to its step. On desktop keep findings and token usage beside the work, with complete text one action away. On tablet and phone use Findings and Usage at the top and the full-width step list. No long technical text before the outcome.
+
+Keep all steps available in service order. For long runs provide direct jumps to failed/current work and a status filter including waiting and done. Failed and working steps open first. Keep the owner's disclosure choices as work streams. Each step has a fixed state slot, plain-language action, secondary agent name when present, actual time if available and a disclosure only for real detail. Use step names from the existing formatter. Within a step align timestamp, action and target on a thin vertical rule. Left-align the target in the next column immediately after the action. Allow a long target to wrap under its action. Show only safe, already supplied target fields such as the company, peer or document title, never raw arguments. Show text events, failed tool answers, step errors and recorded findings in sequence. Allow old events to be paged in. Do not autoscroll while reading earlier work. Token usage discloses model, input, output, cache read and cache write in aligned rows. For an empty step list retain the result.
+
+Start run opens a single confirmation with the specific operation, company and target, meaningful scope, annotated estimated USD budget and one Start run button. Read the default and cap from run kinds. Accept a positive amount up to the allowed maximum. Continue after a budget stop asks for a further amount limited by remaining capacity. A failed run with sufficient budget can continue directly. Preserve the refusal and the value on error. Keep Stop available while waiting or working, then Stopping without duplicate submission. Do not offer Continue after cancellation or completion. Restore focus if a state change removes an action.
+
+Usage keeps a company filter in the URL, one estimate disclaimer, overall totals, totals by company and kind, then individual runs. Desktop uses full-width numeric tables with model breakdowns and run links. Tablet stacks tables within the available width. Phone keeps overall estimated spend and run count together, then independently scrolling tables with pinned identity. Preserve all token categories, per-run outcome, dates, filters, pagination, empty, retry and pending states.
+
+### Arrange and Layout templates
+
+Enter Arrange on the current subject. Keep heading, Reset where available and Done at the top. Desktop puts the order list and picked panel editor side by side, with a sticky editor. Tablet uses the same split while the list retains a full title and three action targets, then stacks. Phone uses one list with handle, flexible name and always accessible up/down buttons. Selecting the name opens its editor as a sheet. Closing the sheet keeps the draft. The subject picker includes all seven, even empty destinations. Highlight selection with tint and accent edge and the drag destination with a dashed outline.
+
+The handle supports desktop dragging and keyboard arrows. Touch activates after 260ms hold, prioritising vertical scrolling after 5px movement before activation. Drop at the row under the moving centre, Escape cancels. Adjacent move buttons have explicit object and direction names. Disable at bounds, retain focus and announce the new position. No other gesture reorders panels.
+
+Edit title, detail level, destination subject, visibility and eligible company-panel deletion in the same draft. Move appends to the destination and follows it. Hidden panels are a named disclosure with Restore to their own subject. Reset restores defaults in the draft. Done saves the changed layout then the marked deletions and returns to the selected subject. Keep a recoverable draft on failure. Confirm discarding unsaved changes before switching scope, template or abandoning the draft. State the actual consequence of changing templates.
+
+The Layout template group contains current template, Apply to (This company by default or the shared template), Save this page as a template and Manage templates. Shared scope shows the affected company count on Save, with no hiding or Reset. Make clear when only the saved layout will be copied, and offer to use the new template after saving. Preserve the existing confirmation for overwriting local customisations.
+
+Layout templates is a centred list. Create template shares the title row. Desktop rows contain name, default state, panel and company counts, Copy and an action menu. Tablet allows counts below the name. Phone stacks metadata and moves all actions except Create into the row menu. Keep rename, copy, Make default and permitted delete, respecting the existing usage and default restrictions. Use the same named dialog for editing and explicit confirmation for deletion. Return to the updated row.
+
+### Not found
+
+Keep the global shell and a narrow, left-aligned heading with the actual error and Companies link. On tablet and phone use the regular gutter and full available width. A missing company includes the requested ticker. For a recoverable fetch error retain context and Retry. Never manufacture an empty company or projection for a network failure.
+
+## Tailwind reference
+
+```css
+@theme static {
+  --color-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --spacing-*: initial;
+  --breakpoint-*: initial;
+  --spacing: .25rem;
+  --breakpoint-medium: 761px;
+  --breakpoint-wide: 1001px;
+  --breakpoint-large: 1200px;
+  --font-sans: 'Geist Variable', system-ui, sans-serif;
+  --color-canvas: #101115;
+  --color-surface: #191A20;
+  --color-raised: #23242C;
+  --color-hover: #2D2E39;
+  --color-rule: #30313A;
+  --color-edge: #727480;
+  --color-ink: #F5F5F8;
+  --color-secondary: #B8BAC5;
+  --color-quiet: #9A9DAA;
+  --color-accent: #C1AFFF;
+  --color-tint: #302A46;
+  --color-gain: #66DAC0;
+  --color-loss: #FFA0A6;
+  --color-warn: #F5BF75;
+  --color-series: #9377E0;
+  --color-teal: #57C7B2;
+  --color-scrim: #05060AC2;
+  --color-selected: #41414F;
+  --color-accent-hover: #D3C7FF;
+  --radius-inner: .375rem;
+  --radius-control: .5rem;
+  --radius-panel: .75rem;
+  --radius-sheet: 1rem;
+  --shadow-floating: 0 12px 48px #0006;
+  --text-caption: .8125rem;
+  --text-caption--line-height: 1.125rem;
+  --text-control: .875rem;
+  --text-control--line-height: 1.25rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-heading: 1.125rem;
+  --text-heading--line-height: 1.5rem;
+  --text-section: 1.5rem;
+  --text-section--line-height: 1.875rem;
+  --text-display: 2rem;
+  --text-display--line-height: 2.375rem;
+  --text-reading: 1.0625rem;
+  --text-reading--line-height: 1.8125rem;
+}
+```
