@@ -7,11 +7,12 @@ type Props<T extends string> = {
   value: T | null
   onChange: (value: T) => void
   equal?: boolean
+  showLabel?: boolean
 }
 
-export function SegmentedControl<T extends string>({ label, options, value, onChange, equal }: Props<T>) {
+export function SegmentedControl<T extends string>({ label, options, value, onChange, equal, showLabel }: Props<T>) {
   const name = useId()
-  return (
+  const control = (
     <fieldset className={cx('flex min-w-0 items-center rounded-control bg-raised px-[3px]', !equal && 'w-fit')}>
       <legend className="sr-only">{label}</legend>
       {options.map((option) => (
@@ -34,5 +35,14 @@ export function SegmentedControl<T extends string>({ label, options, value, onCh
         </label>
       ))}
     </fieldset>
+  )
+  if (!showLabel) return control
+  return (
+    <div className="grid min-w-0 gap-1">
+      <span aria-hidden className="text-control font-medium text-secondary">
+        {label}
+      </span>
+      {control}
+    </div>
   )
 }

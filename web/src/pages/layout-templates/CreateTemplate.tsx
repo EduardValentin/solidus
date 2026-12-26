@@ -1,15 +1,25 @@
-import { useState, type FormEvent } from 'react'
+import { Plus } from 'lucide-react'
+import { useId, useState, type FormEvent } from 'react'
 
 import { useCreateTemplate } from '../../api/templates.ts'
 import { Refusal } from '../../features/runs/Refusal.tsx'
-import { boxStyle } from '../../ui/boxStyle.ts'
 import { Button } from '../../ui/Button.tsx'
-import { TextField } from '../../ui/TextField.tsx'
+import { Dialog } from '../../ui/Dialog.tsx'
+import { Field } from '../../ui/Field.tsx'
+import { Notice } from '../../ui/Notice.tsx'
 import { alreadyExists } from './sentences.ts'
 
 export function CreateTemplate({ announce }: { announce: (sentence: string) => void }) {
   const create = useCreateTemplate()
+  const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
+  const form = useId()
+
+  function close() {
+    setOpen(false)
+    setName('')
+    create.reset()
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -17,23 +27,37 @@ export function CreateTemplate({ announce }: { announce: (sentence: string) => v
     announce('')
     create.mutateAsync({ name }).then(
       (answer) => {
-        announce(answer.created ? `${answer.name} was created.` : alreadyExists(answer.name))
-        if (answer.created) setName('')
+        if (!answer.created) return
+        announce(`${answer.name} was created.`)
+        close()
       },
       () => {},
     )
   }
 
   return (
-    <section aria-labelledby="create-template" className={boxStyle}>
-      <h2 id="create-template" className="mt-0 mb-14">
-        Create a template
-      </h2>
-      <form className="flex flex-wrap items-center justify-between gap-9" onSubmit={submit}>
-        <TextField label="Name" placeholder="Template name" value={name} onChange={(e) => setName(e.target.value)} />
-        <Button type="submit">Create</Button>
-      </form>
-      <Refusal error={create.error} />
-    </section>
+    <>
+      <Button variant="primary" icon={Plus} onClick={() => setOpen(true)}>
+        Create template
+      </Button>
+      <Dialog
+        open={open}
+        title="Create a template"
+        onClose={close}
+        footer={
+          <Button type="submit" variant="primary" form={form} pending={create.isPending}>
+            Create
+          </Button>
+        }
+      >
+        <div className="grid gap-3">
+          <form id={form} onSubmit={submit}>
+            <Field label="Name" value={name} onChange={(event) => setName(event.target.value)} />
+          </form>
+          <Notice role="status">{create.data?.created === false && alreadyExists(create.data.name)}</Notice>
+          <Refusal error={create.error} />
+        </div>
+      </Dialog>
+    </>
   )
 }

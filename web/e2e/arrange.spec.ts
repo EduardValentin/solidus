@@ -110,15 +110,21 @@ async function tabTo(page: Page, target: Locator) {
   throw new Error(`Tab never reached ${target}`)
 }
 
-const titles = (page: Page) => page.getByRole('main').getByRole('heading', { level: 3 })
+const titles = (page: Page) => page.locator('main [id^="panel-"] :is(h2, h3)').filter({ visible: true })
+
+const actions = (page: Page) => page.getByRole('button', { name: 'Company actions' })
+
+async function openArrange(page: Page) {
+  await actions(page).press('Enter')
+  await page.getByRole('link', { name: 'Arrange panels' }).press('Enter')
+}
 
 test('move a panel on NKE by keyboard, save, reload, see it where it was put', async ({ page }) => {
   const { unmocked } = await answerFromTheMocks(page)
 
   await page.goto('/companies/NKE')
   await expect(titles(page)).toHaveText(['Revenue', 'Margin', 'Returns'])
-  await tabTo(page, page.getByRole('link', { name: 'Arrange' }))
-  await page.keyboard.press('Enter')
+  await openArrange(page)
   await expect(page.getByRole('heading', { level: 1, name: 'Arrange panels' })).toBeFocused()
 
   const handle = page.getByRole('button', { name: 'Move Returns', exact: true })
@@ -129,7 +135,7 @@ test('move a panel on NKE by keyboard, save, reload, see it where it was put', a
   await expect(page.getByText('Returns, position 1 of 3')).toBeAttached()
 
   await page.getByRole('button', { name: 'Done' }).press('Enter')
-  await expect(page.getByRole('link', { name: 'Arrange' })).toBeFocused()
+  await expect(actions(page)).toBeFocused()
 
   await page.reload()
   await expect(titles(page)).toHaveText(['Returns', 'Revenue', 'Margin'])
@@ -145,10 +151,10 @@ test('move a panel on NKE to another tab by keyboard, reload, reset', async ({ p
 
   await page.goto('/companies/NKE/arrange')
   await page.getByRole('button', { name: 'Move Margin', exact: true }).press('Enter')
-  const destination = page.getByRole('combobox', { name: 'Move to tab' })
+  const destination = page.getByRole('combobox', { name: 'Move to subject' })
   await destination.focus()
   await destination.selectOption('Cash & debt')
-  await expect(page.getByRole('combobox', { name: 'Arrange tab' })).toHaveValue('cash-debt')
+  await expect(page.getByRole('combobox', { name: 'Subject', exact: true })).toHaveValue('cash-debt')
   await expect(destination).toBeFocused()
   await expect(page.getByText('Margin moved to Cash & debt')).toBeAttached()
 
@@ -158,15 +164,15 @@ test('move a panel on NKE to another tab by keyboard, reload, reset', async ({ p
 
   await page.reload()
   await expect(titles(page)).toHaveText(['Margin'])
-  await page.getByRole('tab', { name: 'Overview' }).press('Enter')
+  await page.getByRole('link', { name: 'Overview', exact: true }).first().press('Enter')
   await expect(titles(page)).toHaveText(['Revenue', 'Returns'])
 
-  await page.getByRole('link', { name: 'Arrange' }).press('Enter')
-  await expect(page.getByRole('combobox', { name: 'Arrange tab' })).toHaveValue('overview')
+  await openArrange(page)
+  await expect(page.getByRole('combobox', { name: 'Subject', exact: true })).toHaveValue('overview')
   await page.getByRole('button', { name: 'Reset' }).press('Enter')
   await page.getByRole('button', { name: 'Done' }).press('Enter')
   await expect(titles(page)).toHaveText(['Revenue', 'Margin', 'Returns'])
-  await expect(page.getByRole('tab', { name: 'Cash & debt' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Cash & debt' })).toHaveCount(0)
 
   expect(unmocked, 'api calls without a mock').toEqual([])
 })

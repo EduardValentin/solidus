@@ -2,7 +2,7 @@ import { useDeleteTemplate, useLayoutTemplate, type TemplateSummary } from '../.
 import { Refusal } from '../../features/runs/Refusal.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
-import { Spinner } from '../../ui/Spinner.tsx'
+import { Skeleton } from '../../ui/State.tsx'
 import { returned } from './sentences.ts'
 
 type Props = {
@@ -30,31 +30,43 @@ export function DeleteTemplateDialog({ template, defaultName, announce, onClose 
     )
   }
 
+  const unread = detail.error && !detail.data
+
   return (
-    <Dialog open title={`Delete ${template.name}?`} onClose={() => onClose(false)}>
-      <p className="mb-14">
+    <Dialog
+      open
+      title={`Delete ${template.name}?`}
+      onClose={() => onClose(false)}
+      footer={
+        <>
+          <Button onClick={() => onClose(false)}>Cancel</Button>
+          {unread ? (
+            <Button variant="primary" onClick={() => detail.refetch()}>
+              Try again
+            </Button>
+          ) : (
+            <Button
+              variant="destructive"
+              pending={remove.isPending}
+              aria-disabled={!detail.data}
+              onClick={() => detail.data && confirm()}
+            >
+              Delete the template
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="grid gap-3">
         {detail.data ? (
-          returned(detail.data.companies, `the default template, ${defaultName}`)
+          <p>{returned(detail.data.companies, `the default template, ${defaultName}`)}</p>
         ) : detail.error ? (
-          `Its companies could not be read: ${detail.error.message}`
+          <p>Its companies could not be read: {detail.error.message}</p>
         ) : (
-          <Spinner label="Reading its companies" />
+          <Skeleton label="Reading its companies" lines={1} />
         )}
-      </p>
-      <Refusal error={remove.error} />
-      {detail.error && !detail.data ? (
-        <Button className="mr-9" onClick={() => detail.refetch()}>
-          Try again
-        </Button>
-      ) : (
-        <Button
-          className="mr-9 aria-disabled:cursor-default aria-disabled:text-muted"
-          aria-disabled={!detail.data}
-          onClick={() => detail.data && confirm()}
-        >
-          Delete the template
-        </Button>
-      )}
+        <Refusal error={remove.error} />
+      </div>
     </Dialog>
   )
 }

@@ -20,7 +20,6 @@ const legacyPages = [
   'src/features/thread/Exchange.tsx',
   'src/features/thread/FollowUpForm.tsx',
   'src/features/thread/QuestionGroup.tsx',
-  'src/pages/arrange/ArrangePage.tsx',
   'src/pages/company/FindFigure.tsx',
   'src/pages/company/TabBar.tsx',
   'src/pages/company/gridPlace.test.ts',

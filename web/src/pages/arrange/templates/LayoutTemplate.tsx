@@ -1,15 +1,13 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
 
 import type { Layout } from '../../../api/panels.ts'
 import { useChooseTemplate, useLayoutTemplate, useLayoutTemplates } from '../../../api/templates.ts'
 import { Refusal } from '../../../features/runs/Refusal.tsx'
-import { boxStyle } from '../../../ui/boxStyle.ts'
-import { Button } from '../../../ui/Button.tsx'
+import { Button, ButtonLink } from '../../../ui/Button.tsx'
 import { counted } from '../../../ui/format.ts'
-import { linkStyle } from '../../../ui/linkStyle.ts'
 import { Notice } from '../../../ui/Notice.tsx'
-import { Spinner } from '../../../ui/Spinner.tsx'
+import { Panel } from '../../../ui/Panel.tsx'
+import { Skeleton } from '../../../ui/State.tsx'
 import { SaveAsTemplateDialog } from './SaveAsTemplateDialog.tsx'
 import { ScopeSelect, type Scope } from './ScopeSelect.tsx'
 import { TemplateChooser } from './TemplateChooser.tsx'
@@ -49,45 +47,39 @@ export function LayoutTemplate({ ticker, layout, scope, unsaved, onScope, onChos
   }
 
   return (
-    <section aria-labelledby="layout-template" className={`w-full ${boxStyle}`}>
-      <h2 id="layout-template" className="mt-0 mb-14">
-        Layout template
-      </h2>
-      <div className="flex flex-wrap items-center gap-16">
-        {templates.data && (
-          <TemplateChooser
-            layout={layout}
-            templates={templates.data.templates}
-            arrangement={arrangement}
-            unsaved={unsaved}
-            choosing={choice.isPending ? choice.variables : undefined}
-            onChoose={choose}
-          />
+    <Panel
+      title="Layout template"
+      meta={arrangement && `${counted(arrangement.companies.length, 'company uses', 'companies use')} ${arrangement.name}.`}
+    >
+      <div className="grid gap-4">
+        <div className="grid items-end gap-3 large:grid-cols-2">
+          {templates.data && (
+            <TemplateChooser
+              layout={layout}
+              templates={templates.data.templates}
+              arrangement={arrangement}
+              unsaved={unsaved}
+              choosing={choice.isPending ? choice.variables : undefined}
+              onChoose={choose}
+            />
+          )}
+          <ScopeSelect scope={scope} unsaved={unsaved} onScope={onScope} />
+        </div>
+        {templates.data ? null : templates.error ? (
+          <Notice role="alert" tone="concern" action={<Button onClick={() => templates.refetch()}>Try again</Button>}>
+            The templates could not be read: {templates.error.message}
+          </Notice>
+        ) : (
+          <Skeleton label="Loading templates" lines={1} />
         )}
-        <ScopeSelect scope={scope} unsaved={unsaved} onScope={onScope} />
-      </div>
-      {templates.data ? null : templates.error ? (
-        <Notice role="alert" tone="concern">
-          <p className="mb-8">The templates could not be read: {templates.error.message}</p>
-          <Button onClick={() => templates.refetch()}>Try again</Button>
-        </Notice>
-      ) : (
-        <Notice>
-          <Spinner label="Loading templates" />
-        </Notice>
-      )}
-      {arrangement && (
-        <p className="my-14 text-size-note text-muted">
-          {counted(arrangement.companies.length, 'company uses', 'companies use')} {arrangement.name}.
-        </p>
-      )}
-      <Refusal error={choice.error} />
-      <Notice role="status">{announced}</Notice>
-      <div className="flex flex-wrap items-center justify-between gap-10 border-t border-border py-14 max-tablet:gap-9">
-        <Button onClick={() => setSaving(true)}>Save this page as a template</Button>
-        <Link to={`/layout-templates?company=${encodeURIComponent(ticker)}`} className={linkStyle}>
-          Manage templates
-        </Link>
+        <Refusal error={choice.error} />
+        <Notice role="status">{announced}</Notice>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button onClick={() => setSaving(true)}>Save this page as a template</Button>
+          <ButtonLink variant="plain" to={`/layout-templates?company=${encodeURIComponent(ticker)}`}>
+            Manage templates
+          </ButtonLink>
+        </div>
       </div>
       {saving && (
         <SaveAsTemplateDialog
@@ -97,6 +89,6 @@ export function LayoutTemplate({ ticker, layout, scope, unsaved, onScope, onChos
           onClose={closeSaving}
         />
       )}
-    </section>
+    </Panel>
   )
 }

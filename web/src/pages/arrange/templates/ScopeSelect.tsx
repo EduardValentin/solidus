@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { Select } from '../../../ui/Select.tsx'
-import { ConfirmDialog } from './ConfirmDialog.tsx'
+import { ConfirmDialog } from '../../../ui/ConfirmDialog.tsx'
+import { Select } from '../../../ui/Field.tsx'
 
 export type Scope = 'company' | 'template'
 
@@ -15,9 +15,9 @@ export function ScopeSelect({ scope, unsaved, onScope }: Props) {
     else onScope(next)
   }
 
-  function close(confirmed: boolean) {
+  function discard() {
     setAsked(undefined)
-    if (confirmed) onScope(asked!)
+    onScope(asked!)
   }
 
   return (
@@ -29,10 +29,13 @@ export function ScopeSelect({ scope, unsaved, onScope }: Props) {
       {asked && (
         <ConfirmDialog
           title="Discard the unsaved changes?"
-          sentences={['Changing what you arrange starts again from what is saved.']}
           action="Discard the changes"
-          onClose={close}
-        />
+          destructive
+          onConfirm={discard}
+          onClose={() => setAsked(undefined)}
+        >
+          <p>Changing what you arrange starts again from what is saved.</p>
+        </ConfirmDialog>
       )}
     </>
   )

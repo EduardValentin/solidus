@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router'
 
 import { ApiError } from '../../api/client.ts'
@@ -6,9 +7,13 @@ import type { Level, Tab } from '../../api/panels.ts'
 import type { Template } from '../../api/templates.ts'
 import { LEVELS, levelIndex } from '../../panels/frame/levels.ts'
 import { Button } from '../../ui/Button.tsx'
+import { Dialog } from '../../ui/Dialog.tsx'
+import { Select } from '../../ui/Field.tsx'
 import { counted } from '../../ui/format.ts'
 import { Notice } from '../../ui/Notice.tsx'
-import { Select } from '../../ui/Select.tsx'
+import { Panel } from '../../ui/Panel.tsx'
+import { State } from '../../ui/State.tsx'
+import { useMediaQuery } from '../../ui/useMediaQuery.ts'
 import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 import { tabNamed, tabsOf } from '../company/pageTabs.ts'
 import { HiddenPanels } from './HiddenPanels.tsx'
@@ -24,13 +29,15 @@ type Props = {
   /** The template being arranged, when it is not the company's page. */
   template?: Pick<Template, 'id' | 'name' | 'companies'>
   onUnsaved: (unsaved: boolean) => void
+  /** Where Reset and Done stand, beside the page's title. */
+  actions: HTMLElement | null
 }
 
 /**
- * The arranging of one company's page or of its template, from the panels it was opened with. Its first part
- * stands beside the page's heading and the rest wraps below both.
+ * The arranging of one company's page or of its template, from the panels it was opened with. It stands in the
+ * page's two columns: the list in the first, the picked panel's editor in the second.
  */
-export function Arranging({ ticker, start, template, onUnsaved }: Props) {
+export function Arranging({ ticker, start, template, onUnsaved, actions }: Props) {
   const draft = useArrangementDraft(start)
   const save = useSaveArrangement(ticker, template?.id)
   const done = template ? `Save for ${counted(template.companies.length, 'company', 'companies')}` : 'Done'
@@ -42,6 +49,9 @@ export function Arranging({ ticker, start, template, onUnsaved }: Props) {
   // The row whose handle takes the focus once the draft is drawn, or the first Restore past the last row.
   // With neither on the page, the focus goes to the tab chooser.
   const focusRow = useRef<number | null>(null)
+  const sheet = useMediaQuery('(max-width: 760px)')
+  const [editing, setEditing] = useState(false)
+  const focusAfterSheet = useRef<HTMLElement | null>(null)
   const rows = onTab(draft.shown, tab)
   const selected = rows.find((panel) => panel.id === picked) ?? rows[0]
 
@@ -52,6 +62,7 @@ export function Arranging({ ticker, start, template, onUnsaved }: Props) {
     const chooser = rest.current!.querySelector<HTMLElement>('[data-control="tab"]')
     const target = handles[focusRow.current] ?? handles[handles.length - 1] ?? restore ?? chooser
     focusRow.current = null
+    focusAfterSheet.current = target ?? null
     target?.focus()
   })
 
@@ -70,6 +81,7 @@ export function Arranging({ ticker, start, template, onUnsaved }: Props) {
     const index = rows.indexOf(panel)
     const next = rows[index + 1] ?? rows[index - 1]
     draft[how](panel.id)
+    setEditing(false)
     setPicked(next?.id ?? null)
     focusRow.current = index
     announce(`${panel.title} ${how === 'hide' ? 'hidden' : 'deleted'}`)
@@ -82,6 +94,12 @@ export function Arranging({ ticker, start, template, onUnsaved }: Props) {
     setPicked(id)
     focusRow.current = onTab(draft.shown, panel.tab).length
     announce(`${panel.title} restored`)
+  }
+
+  function open(id: number) {
+    setPicked(id)
+    focusAfterSheet.current = null
+    setEditing(true)
   }
 
   function moveToTab(panel: DraftPanel, to: Tab) {
@@ -106,46 +124,56 @@ export function Arranging({ ticker, start, template, onUnsaved }: Props) {
     announce('Default tabs, order and detail levels restored')
   }
 
+  const editor = selected && (
+    <PanelEditor
+      key={selected.id}
+      panel={selected}
+      tabs={start.tabs}
+      onTab={(to) => moveToTab(selected, to)}
+      removal={removalOf(selected)}
+      onRename={(title) => rename(selected, title)}
+      onLevel={(level) => setLevel(selected, level)}
+      onHide={() => takeOff(selected, 'hide')}
+      onDelete={() => takeOff(selected, 'remove')}
+    />
+  )
+
   return (
     <>
-      <div className="flex gap-9">
-        {!template && <Button onClick={reset}>Reset</Button>}
-        <Button disabled={save.saving} onClick={() => save.done(draft.changes(), draft.markSaved, tab)}>
-          {done}
-        </Button>
-      </div>
-      <div ref={rest} className="w-full">
+      {actions &&
+        createPortal(
+          <>
+            {!template && <Button onClick={reset}>Reset</Button>}
+            <Button
+              variant="primary"
+              pending={save.saving}
+              onClick={() => save.done(draft.changes(), draft.markSaved, tab)}
+            >
+              {done}
+            </Button>
+          </>,
+          actions,
+        )}
+      <div ref={rest} className="grid min-w-0 content-start gap-4 medium:col-span-7 medium:col-start-1">
         {save.error && <Refusal error={save.error} />}
-        <Notice>
-          Drag a handle to move a panel. On touch, hold first. Use ↑ and ↓ to move one place. Select a handle to edit.
-        </Notice>
         <Select
-          label="Arrange tab"
+          label="Subject"
           data-control="tab"
           value={tab}
           onChange={(event) => setTab(event.target.value as Tab)}
         >
           <TabOptions tabs={start.tabs} />
         </Select>
-        {rows.length === 0 && <Notice>No panel is on this tab.</Notice>}
-        <PanelList
-          panels={rows}
-          selected={selected?.id ?? null}
-          onSelect={setPicked}
-          onMove={draft.move}
-          announce={announce}
-        />
-        {selected && (
-          <PanelEditor
-            key={selected.id}
-            panel={selected}
-            tabs={start.tabs}
-            onTab={(to) => moveToTab(selected, to)}
-            removal={removalOf(selected)}
-            onRename={(title) => rename(selected, title)}
-            onLevel={(level) => setLevel(selected, level)}
-            onHide={() => takeOff(selected, 'hide')}
-            onDelete={() => takeOff(selected, 'remove')}
+        {rows.length === 0 ? (
+          <State kind="empty">No panel is on this subject.</State>
+        ) : (
+          <PanelList
+            panels={rows}
+            selected={selected?.id ?? null}
+            onSelect={setPicked}
+            onOpen={open}
+            onMove={draft.move}
+            announce={announce}
           />
         )}
         {!template && <HiddenPanels panels={draft.hidden} onRestore={restore} />}
@@ -153,6 +181,21 @@ export function Arranging({ ticker, start, template, onUnsaved }: Props) {
           <span aria-live="polite">{announced}</span>
         </VisuallyHidden>
       </div>
+      {selected &&
+        (sheet ? (
+          <Dialog
+            open={editing}
+            title={selected.title}
+            onClose={() => setEditing(false)}
+            finalFocus={() => focusAfterSheet.current ?? true}
+          >
+            {editor}
+          </Dialog>
+        ) : (
+          <aside className="sticky top-4 self-start medium:col-span-5 medium:col-start-8 medium:row-span-2 medium:row-start-1">
+            <Panel title={selected.title}>{editor}</Panel>
+          </aside>
+        ))}
     </>
   )
 }
@@ -161,9 +204,9 @@ function Refusal({ error }: { error: Error }) {
   const reasons = error instanceof ApiError ? error.reasons : []
   return (
     <Notice role="alert" tone="concern">
-      <p className="mb-8">The arrangement could not be saved{reasons.length === 0 && `: ${error.message}`}</p>
+      <p>The arrangement could not be saved{reasons.length === 0 && `: ${error.message}`}</p>
       {reasons.length > 0 && (
-        <ul>
+        <ul className="list-disc pl-5">
           {reasons.map((reason) => (
             <li key={reason}>{reason}</li>
           ))}

@@ -10,12 +10,13 @@ describe('HiddenPanels', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Restore balance' }))
 
-    const rows = screen.getAllByRole('listitem')
-    expect(rows.at(-1)).toHaveTextContent('5balance')
+    const handles = screen.getAllByRole('button', { name: /^Move .*(?<! up| down)$/ })
+    expect(handles).toHaveLength(5)
+    expect(handles.at(-1)).toHaveAccessibleName('Move balance')
     const handle = screen.getByRole('button', { name: 'Move balance' })
     expect(handle).toHaveFocus()
     expect(handle).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('balance restored')).toBeInTheDocument()
-    expect(screen.getByText('No panel is hidden.')).toBeVisible()
+    expect(screen.queryByText('Hidden panels')).toBeNull()
   })
 })

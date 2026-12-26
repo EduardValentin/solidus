@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -26,8 +26,6 @@ const field = () => screen.getByRole('textbox', { name: 'Title' })
 describe('PanelEditor', () => {
   it('renames the selected panel', async () => {
     const { onRename } = edit()
-    expect(screen.getByRole('heading', { name: 'Picked up · Revenue' })).toBeVisible()
-
     await userEvent.clear(field())
     await userEvent.type(field(), '  Sales  {Enter}')
     expect(onRename).toHaveBeenLastCalledWith('Sales')
@@ -52,16 +50,15 @@ describe('PanelEditor', () => {
   it('moves the panel to another tab', async () => {
     const { onTab } = edit()
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Move to tab' }), 'Sales mix')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Move to subject' }), 'Sales mix')
 
     expect(onTab).toHaveBeenCalledWith('sales-mix')
   })
 
-  it('changes its level', () => {
+  it('changes its level', async () => {
     const { onLevel } = edit()
-    const slider = screen.getByRole('slider', { name: 'Revenue detail' })
 
-    fireEvent.change(slider, { target: { value: '2' } })
+    await userEvent.click(screen.getByRole('radio', { name: 'All data' }))
 
     expect(onLevel).toHaveBeenCalledWith('all_data')
   })
@@ -81,7 +78,7 @@ describe('PanelEditor', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
     expect(screen.getByRole('dialog', { name: 'Delete Revenue?' })).toHaveTextContent('It leaves the page.')
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(onDelete).not.toHaveBeenCalled()
 

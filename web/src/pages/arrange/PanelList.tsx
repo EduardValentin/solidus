@@ -1,19 +1,22 @@
 import { useLayoutEffect, useRef } from 'react'
 
-import { PanelRow, type MoveControl } from './PanelRow.tsx'
+import { SortableList, SortableRow, type MoveControl } from '../../ui/SortableRow.tsx'
 import type { DraftPanel } from './useArrangementDraft.ts'
 import { useRowDrag } from './useRowDrag.ts'
 
 type Props = {
   panels: DraftPanel[]
   selected: number | null
+  /** Called for the handle and for a move; the row is only picked. */
   onSelect: (id: number) => void
+  /** Called for the row's name. */
+  onOpen: (id: number) => void
   onMove: (id: number, to: number) => void
   announce: (words: string) => void
 }
 
-/** The shown panels as folded rows, moved by dragging a handle, by its arrow keys or by the row's buttons. */
-export function PanelList({ panels, selected, onSelect, onMove, announce }: Props) {
+/** The shown panels as rows, moved by dragging a handle, by its arrow keys or by the row's buttons. */
+export function PanelList({ panels, selected, onSelect, onOpen, onMove, announce }: Props) {
   const movedWith = useRef<{ id: number; control: MoveControl } | null>(null)
   const { list, dragged, handleProps } = useRowDrag({
     onPickUp: onSelect,
@@ -42,9 +45,9 @@ export function PanelList({ panels, selected, onSelect, onMove, announce }: Prop
   }
 
   return (
-    <ol ref={list} className="relative my-8 flex flex-col gap-8">
+    <SortableList ref={list}>
       {panels.map((panel, index) => (
-        <PanelRow
+        <SortableRow
           key={panel.id}
           title={panel.title}
           index={index}
@@ -53,10 +56,11 @@ export function PanelList({ panels, selected, onSelect, onMove, announce }: Prop
           offset={dragged?.id === panel.id ? dragged.offset : null}
           destination={dragged !== null && dragged.id !== panel.id && dragged.to === index}
           handleProps={handleProps(panel.id)}
-          onSelect={() => onSelect(panel.id)}
+          onPick={() => onSelect(panel.id)}
+          onOpen={() => onOpen(panel.id)}
           onMove={(to, control) => move(panel.id, to, control)}
         />
       ))}
-    </ol>
+    </SortableList>
   )
 }
