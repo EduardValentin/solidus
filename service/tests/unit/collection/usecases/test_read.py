@@ -71,6 +71,14 @@ def test_a_ticker_filter_is_an_ordinary_column_filter(collected_mini):
                      filters={"ticker": "OTHER"}) == []
 
 
+@pytest.mark.parametrize("table", ["projections", "projection_years"])
+def test_a_removed_projection_table_is_refused_with_the_names_that_remain(context_mini, table):
+    with pytest.raises(UnknownTable) as refused:
+        read_data(context_mini, table=table)
+
+    assert str(refused.value) == f"{table} is not a table; use one of {', '.join(READABLE_TABLES)}"
+
+
 def test_an_unknown_table_is_named_with_the_tables_to_use(context_mini):
     with pytest.raises(UnknownTable, match="nope is not a table; use one of companies, "):
         read_data(context_mini, table="nope")
@@ -95,8 +103,7 @@ def test_the_readable_tables_and_their_columns_are_pinned():
         "companies", "peer_links", "income_statement", "balance_sheet", "cash_flow", "quarters", "metrics",
         "segments", "filed_statement", "mappings", "declarations", "no_breakdown_declarations",
         "breakdowns", "breakdown_figures", "checks",
-        "insider_transactions", "documents", "text_figures", "price", "filings", "facts", "splits", "projections",
-        "projection_years"]
+        "insider_transactions", "documents", "text_figures", "price", "filings", "facts", "splits"]
     assert {name: (table.columns, table.order) for name, table in READABLE_TABLES.items()} == {
         "companies": (("ticker", "cik", "name", "fiscal_year_end", "collected_at", "favourite", "loaded_at",
                        "refreshed_at", "sic"), ("ticker",)),
@@ -134,13 +141,4 @@ def test_the_readable_tables_and_their_columns_are_pinned():
         "facts": (("ticker", "concept", "unit", "period_start", "period_end", "value", "accession", "form", "filed"),
                   ("ticker", "concept", "period_end", "filed", "period_start", "unit", "accession", "value")),
         "splits": (("ticker", "date", "ratio"), ("ticker", "date")),
-        "projections": (("ticker", "scenario", "stage", "revenue_growth_pct_year1", "revenue_growth_pct_year5",
-                         "net_margin_pct_year1", "net_margin_pct_year5", "fcf_margin_pct_year1",
-                         "fcf_margin_pct_year5", "share_count_change_pct", "dividend_per_share_year1",
-                         "dividend_growth_pct", "pe_year5", "base_fiscal_year", "price", "price_as_of",
-                         "dividends_per_share_total", "share_price_year5", "yearly_return_pct", "computed_at"),
-                        ("ticker", "scenario")),
-        "projection_years": (("ticker", "scenario", "year_offset", "fiscal_year", "revenue", "diluted_shares",
-                              "revenue_growth_pct", "net_margin_pct", "net_income", "fcf_margin_pct", "fcf", "eps",
-                              "dividend_per_share"), ("ticker", "scenario", "year_offset")),
     }

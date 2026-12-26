@@ -43,7 +43,6 @@ from solidus.kernel.projection_trees import (
 )
 from solidus.kernel.report_data import CompanyData, ReportData
 from solidus.kernel.records import (
-    ASSUMPTION_NAMES,
     BREAKDOWN_NAMES,
     Breakdown,
     BreakdownFigure,
@@ -69,11 +68,6 @@ from solidus.kernel.records import (
     PriceQuote,
     PROJECTED_YEARS,
     PROJECTION_CASES,
-    PROJECTION_STAGES,
-    ProjectionAssumptions,
-    ProjectionBase,
-    ProjectionCase,
-    ProjectionYear,
     SavedDocument,
     SegmentFigure,
     Split,
@@ -83,7 +77,7 @@ from solidus.kernel.records import (
 )
 from solidus.kernel.run_caller import calling_run, RunCaller
 from solidus.kernel.stored_projections import StoredProjection
-from solidus.kernel.table_names import PROJECTION_CASE_TABLE, QUARTER_TABLE, TABLE_NAMES
+from solidus.kernel.table_names import QUARTER_TABLE, TABLE_NAMES
 from solidus.kernel.tickers import InvalidTicker, ticker_symbol
 from solidus.kernel.verdicts import projection_refusals, VerdictInputs
 from solidus.kernel.written_periods import period_name, written_period, WrittenPeriod
@@ -91,7 +85,6 @@ from solidus.kernel.year_range import YearRange
 
 __all__ = [
     "alternatives",
-    "ASSUMPTION_NAMES",
     "Better",
     "Breakdown",
     "BreakdownFigure",
@@ -160,17 +153,11 @@ __all__ = [
     "PriceQuote",
     "PROJECTED_YEARS",
     "ProjectedYear",
-    "PROJECTION_CASE_TABLE",
     "PROJECTION_CASES",
     "projection_refusals",
-    "PROJECTION_STAGES",
-    "ProjectionAssumptions",
-    "ProjectionBase",
-    "ProjectionCase",
     "ProjectionNode",
     "ProjectionRefused",
     "ProjectionTree",
-    "ProjectionYear",
     "QUARTER_TABLE",
     "REGISTRY",
     "ReportData",

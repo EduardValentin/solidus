@@ -14,6 +14,7 @@ from solidus.kernel.facade import (
     PERIOD_TYPES,
     QUARTER_TABLE,
     REGISTRY,
+    TABLE_NAMES,
 )
 from solidus.panels.ports.facade import (
     FigureName,
@@ -36,7 +37,6 @@ from solidus.panels.usecases.panel_rules import (
     LEVEL_REASON,
     LEVELS,
     PANEL_RULES,
-    PANEL_TABLES,
     ROLES,
     SHARE_OF_TOTAL,
     TAB_REASON,
@@ -268,8 +268,8 @@ class _PayloadReader:
             return None, None
         if table is None and not panel_type:
             return None, None
-        if not _is_one_of(table, PANEL_TABLES):
-            self._refuse(f"{_shown(table)} is not a table a panel can show; use one of {', '.join(PANEL_TABLES)}")
+        if not _is_one_of(table, TABLE_NAMES):
+            self._refuse(f"{_shown(table)} is not a table a panel can show; use one of {', '.join(TABLE_NAMES)}")
             return None, None
         return table, self._argument(table, argument)
 

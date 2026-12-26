@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 from mcp import Client
 
-from solidus.kernel.facade import TABLE_NAMES
 from fakes import operations_with, tool_server
 from fakes.tool_scopes import AN_AGENTS_OWN, OWNERS_OWN, WRITES
 from solidus.collection.usecases.service import ContextOperations
@@ -21,7 +20,6 @@ from solidus.research_items.usecases.facade import (
     VERDICT_QUESTIONS,
 )
 
-RETIRED_WITH_THE_GIT_FLOW = {"place_tables", "check_report", "update_index"}
 REPO = Path(__file__).parents[4]
 SKILLS = REPO / ".agents" / "skills"
 SERVICE_AGENTS = REPO / "service" / "agents"
@@ -40,14 +38,11 @@ BUILT_IN_OR_PREFIXED_TOOL = re.compile(r"[A-Z]|mcp__")
 GIT_FLOW_NAME = re.compile(
     r"tickers/|\.raw/|\bplace_tables\b|\bcheck_report\b|\bsubjects?\b|\bgit\b|\bcommit(?:s|ted|ting)?\b"
     r"|\bbranch(?:es|ed|ing)?\b|\b(?:claude|fable|opus|sonnet|haiku)\b", re.IGNORECASE)
+NAMED_FILE = re.compile(r"\b[\w<>./-]+\.(?:md|json|sqlite)\b|\bupdate_index\b")
 RESEARCH_SKILL = SKILLS / "stock-research"
 VERDICT_SKILL = SKILLS / "stock-verdict"
 SKILL_FOLDERS = (RESEARCH_SKILL, VERDICT_SKILL)
 WORD_LIMIT = 600
-RESEARCH_AGENTS = {"data-collector", "business-analyst", "management-analyst", "financial-analyst", "competitor-analyst",
-                   "call-analyst", "call-trend-analyst", "prose-reviewer", "fact-checker"}
-VERDICT_AGENTS = {"projection-analyst", "verdict-analyst", "prose-reviewer", "fact-checker"}
-NEW_AGENTS = VERDICT_AGENTS - RESEARCH_AGENTS
 VERDICT_PRINCIPLES = (
     "We focus on fundamentals, not on short-term events.",
     "We do not gamble. We invest based on company fundamentals.",
@@ -59,8 +54,6 @@ REMOVED = ("scripts/stock-research", "THESIS.md", "swor.md", "valuation.md", "ma
            "skill-python", "financials.json", "verdict.json", "projections.json", "cross-call-themes",
            "business-and-moat", "upsert_ticker", "update_index.py", "worker-return-contract")
 AGENT_LIKE_NAME = re.compile(r"\b[a-z]+(?:-[a-z]+)*-(?:analyst|collector|reviewer|checker|consolidator)\b")
-TABLE_MARKER = re.compile(r"<!--\s*table:\s*([a-z_]+)")
-TABLE_LISTING = re.compile(r"\bT:\s*`?([a-z_]+)")
 MARKDOWN_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
 REFERENCE_MENTION = re.compile(r"\breferences/[\w.-]+\.md\b")
 FULL_PATH_MENTION = re.compile(r"\.agents/skills/[\w./-]+\.md\b")
@@ -70,6 +63,8 @@ INCLUDE_TARGET = re.compile(r"^@include[ \t]+(\S+)", re.M)
 BACKTICKED_SNAKE_CASE = re.compile(r"`([a-z]+(?:_[a-z]+)+)`")
 FIELD_NAMES_A_SKILL_MAY_QUOTE = frozenset({"status_label", "estimate_note", "follow_up_to", "quarter_update",
                                            "annual_report_note", "budget_usd"})
+QUOTED_BY_THE_VERDICT_SKILL = FIELD_NAMES_A_SKILL_MAY_QUOTE | {
+    "propose_projection", "yearly_return_pct", "changed_since_settled", "question_id", "message_id", "returns_note"}
 VERDICT_DEFINITIONS = (SERVICE_AGENTS / "projection-analyst.md", SERVICE_AGENTS / "verdict-analyst.md",
                        SERVICE_AGENTS / "shared" / "lens.md", SERVICE_AGENTS / "shared" / "settling.md",
                        SERVICE_AGENTS / "shared" / "verdict-questions.md")
@@ -85,10 +80,6 @@ def markdown_files(*roots) -> list[Path]:
 
 def service_agent_files() -> list[Path]:
     return sorted(SERVICE_AGENTS.glob("*.md"))
-
-
-def reference_files() -> list[Path]:
-    return markdown_files(*(skill / "references" for skill in SKILL_FOLDERS))
 
 
 def folders_a_pointer_may_resolve_in(path: Path) -> list[Path]:
@@ -252,21 +243,6 @@ def test_every_standard_judgment_has_a_brief():
     assert briefed_keys("judgment-briefs.md") == {entry.key for entry in STANDARD_JUDGMENTS}
 
 
-def test_the_retired_tools_are_no_longer_offered(context_mini):
-    assert not RETIRED_WITH_THE_GIT_FLOW & service_tool_names(context_mini)
-
-
-def test_every_table_a_reference_file_names_can_be_built():
-    unknown = {}
-    for path in reference_files():
-        text = path.read_text()
-        names = set(TABLE_MARKER.findall(text)) | set(TABLE_LISTING.findall(text))
-        missing = sorted(names - set(TABLE_NAMES))
-        if missing:
-            unknown[relative(path)] = missing
-    assert not unknown, f"tables the service does not build: {unknown}"
-
-
 def test_every_file_the_skill_or_an_agent_points_to_exists():
     broken = {}
     for path in markdown_files(SKILLS, SERVICE_AGENTS):
@@ -279,31 +255,28 @@ def test_every_file_the_skill_or_an_agent_points_to_exists():
     assert not broken, f"files that do not exist: {broken}"
 
 
-def test_every_agent_a_reference_file_names_belongs_to_its_skill():
-    unknown = {}
-    for skill, agents in ((RESEARCH_SKILL, RESEARCH_AGENTS), (VERDICT_SKILL, VERDICT_AGENTS)):
-        for path in markdown_files(skill / "references"):
-            named = set(AGENT_LIKE_NAME.findall(path.read_text())) - agents
-            if named:
-                unknown[relative(path)] = sorted(named)
-    assert not unknown, f"agents that do not exist: {unknown}"
-
-
-def test_every_agent_the_verdict_skill_dispatches_exists():
-    named = set(AGENT_LIKE_NAME.findall((VERDICT_SKILL / "SKILL.md").read_text()))
-    assert NEW_AGENTS <= named <= VERDICT_AGENTS, f"the verdict skill names {sorted(named)}"
-
-
-def test_the_research_skill_names_no_agent():
-    text = (RESEARCH_SKILL / "SKILL.md").read_text()
+@pytest.mark.parametrize("skill", SKILL_FOLDERS, ids=lambda skill: skill.name)
+def test_a_skill_names_no_agent(skill):
+    text = (skill / "SKILL.md").read_text()
     named = set(AGENT_LIKE_NAME.findall(text)) | {name for name in SERVICE_AGENT_NAMES if name in text}
-    assert not named, f"the research skill names agents: {sorted(named)}"
+    assert not named, f"{skill.name} names agents: {sorted(named)}"
 
 
 def test_the_research_skill_names_only_tools_the_service_has(context_mini):
     quoted = set(BACKTICKED_SNAKE_CASE.findall((RESEARCH_SKILL / "SKILL.md").read_text()))
     unknown = quoted - service_tool_names(context_mini) - FIELD_NAMES_A_SKILL_MAY_QUOTE
     assert not unknown, f"neither a served tool nor a known field: {sorted(unknown)}"
+
+
+def test_the_verdict_skill_names_only_tools_that_exist(context_mini):
+    quoted = set(BACKTICKED_SNAKE_CASE.findall((VERDICT_SKILL / "SKILL.md").read_text()))
+    unknown = quoted - service_tool_names(context_mini) - QUOTED_BY_THE_VERDICT_SKILL
+    assert not unknown, f"neither a served tool nor a known field: {sorted(unknown)}"
+
+
+def test_the_verdict_skill_names_no_file_and_no_git_step():
+    text = (VERDICT_SKILL / "SKILL.md").read_text()
+    assert NAMED_FILE.findall(text) + GIT_FLOW_NAME.findall(text) == []
 
 
 def test_the_verdict_skill_opens_with_the_owners_principles():

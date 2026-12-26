@@ -5,13 +5,11 @@ from solidus.collection.usecases.breakdowns import propose_breakdown
 from solidus.collection.usecases.collect_company import collect_company
 from solidus.collection.usecases.declarations import declare_not_reported
 from solidus.collection.usecases.documents import collect_documents
-from solidus.kernel.facade import ASSUMPTION_NAMES
 from solidus.collection.usecases.no_breakdown import declare_no_breakdown
 from solidus.collection.usecases.mappings import propose_mapping
 from solidus.collection.ports.company_store import Store
 from solidus.collection.ports.sources import WebPage
 from solidus.collection.usecases.prices import collect_price
-from solidus.collection.usecases.projections import compute_projections
 from solidus.collection.usecases.text_figures import record_text_figure
 from solidus.collection.usecases.web_documents import save_web_document
 
@@ -49,8 +47,6 @@ CASES = {
         context, ticker="MINI", name="channels")),
     "record_text_figure": ("collected_mini", record_a_figure),
     "save_web_document": ("collected_mini", save_a_page),
-    "compute_projections": ("projectable_mini", lambda context: compute_projections(
-        context, company="MINI", case="base", stage="proposed", assumptions={name: 5 for name in ASSUMPTION_NAMES})),
 }
 
 

@@ -45,7 +45,6 @@ def report_data(store: StoreReader, company: str) -> ReportData:
         breakdown_figures=store.breakdown_figures(company),
         stored_breakdowns=frozenset(breakdown.name for breakdown in store.breakdowns(company)),
         insider_transactions=store.insider_transactions(company),
-        projections=store.projection_cases(company),
     )
 
 

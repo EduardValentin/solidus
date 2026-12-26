@@ -1,7 +1,7 @@
 import copy
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from typing import NamedTuple
 
@@ -22,8 +22,6 @@ from solidus.kernel.records import (
     MetricValue,
     NotReportedDeclaration,
     PriceQuote,
-    PROJECTION_CASES,
-    ProjectionCase,
     SavedDocument,
     SegmentFigure,
     Split,
@@ -107,7 +105,6 @@ class _Database:
     text_figures: dict[str, list[TextFigure]] = field(default_factory=dict)
     prices: dict[str, tuple[date, float, str]] = field(default_factory=dict)
     splits: dict[str, list[Split]] = field(default_factory=dict)
-    projection_cases: dict[str, list[ProjectionCase]] = field(default_factory=dict)
     peer_links: set[tuple[str, str]] = field(default_factory=set)
 
 
@@ -151,10 +148,6 @@ class InMemoryReader:
 
     def breakdowns(self, ticker: str) -> list[Breakdown]:
         return list(self._database.breakdowns.get(ticker, []))
-
-    def projection_cases(self, ticker: str) -> list[ProjectionCase]:
-        return sorted(self._database.projection_cases.get(ticker, []),
-                      key=lambda case: PROJECTION_CASES.index(case.case))
 
     def price(self, ticker: str) -> PriceQuote | None:
         saved = self._database.prices.get(ticker)
@@ -395,11 +388,6 @@ class InMemoryStore(InMemoryReader):
     def replace_splits(self, ticker: str, splits: Sequence[Split]) -> None:
         self._database.splits[ticker] = list(splits)
 
-    def replace_projection_case(self, ticker: str, case: ProjectionCase) -> None:
-        _moment(case.computed_at)
-        kept = [each for each in self._database.projection_cases.get(ticker, []) if each.case != case.case]
-        self._database.projection_cases[ticker] = [*kept, case]
-
 
 def _plain(value):
     return value.isoformat() if isinstance(value, date) else value
@@ -451,23 +439,6 @@ def _saved_at(moment: datetime | str | None) -> str | None:
     if moment is None:
         return None
     return (moment if isinstance(moment, datetime) else datetime.fromisoformat(moment)).isoformat()
-
-
-def _projection_rows(database: _Database) -> list[dict]:
-    return [
-        {"ticker": ticker, "scenario": case.case, "stage": case.stage, **asdict(case.assumptions),
-         "base_fiscal_year": case.base.year.fiscal_year, "price": case.base.price,
-         "price_as_of": _plain(case.base.price_as_of), "dividends_per_share_total": case.dividends_per_share_total,
-         "share_price_year5": case.share_price_year5, "yearly_return_pct": case.yearly_return_pct,
-         "computed_at": _saved_at(case.computed_at)}
-        for ticker, case in _each(database.projection_cases)]
-
-
-def _projection_year_rows(database: _Database) -> list[dict]:
-    return [
-        {"ticker": ticker, "scenario": case.case, "year_offset": offset, **asdict(year)}
-        for ticker, case in _each(database.projection_cases)
-        for offset, year in enumerate((case.base.year, *case.years))]
 
 
 _ROW_BUILDERS: Mapping[str, Callable[[_Database], list[dict]]] = {
@@ -552,8 +523,6 @@ _ROW_BUILDERS: Mapping[str, Callable[[_Database], list[dict]]] = {
         for ticker, f in _each(d.facts)],
     "splits": lambda d: [
         {"ticker": ticker, "date": _plain(s.date), "ratio": s.ratio} for ticker, s in _each(d.splits)],
-    "projections": _projection_rows,
-    "projection_years": _projection_year_rows,
 }
 
 
