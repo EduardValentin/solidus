@@ -15,10 +15,16 @@ export type MenuItem = {
   divider?: boolean
 } & ({ to: To } | { onSelect: () => void; disabled?: boolean; destructive?: boolean })
 
-type Props = { title: string; trigger: ReactElement; items: MenuItem[]; header?: (close: () => void) => ReactNode; footer?: ReactNode }
+type Props = {
+  title: string
+  trigger: ReactElement
+  items: MenuItem[]
+  header?: (close: () => void) => ReactNode
+  footer?: ReactNode
+}
 
-function move(event: KeyboardEvent<HTMLUListElement>) {
-  const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('a, button:enabled')]
+function move(event: KeyboardEvent<HTMLButtonElement | HTMLAnchorElement>) {
+  const rows = [...event.currentTarget.closest('ul')!.querySelectorAll<HTMLElement>('a, button:enabled')]
   const index = rows.indexOf(document.activeElement as HTMLElement)
   const next = new Map([
     ['ArrowDown', (index + 1) % rows.length],
@@ -38,48 +44,54 @@ export function Menu({ title, trigger, items, header, footer }: Props) {
   const close = () => setOpen(false)
   const rows = (
     <>
-    {header?.(close)}
-    // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions -- row navigation bubbles from buttons and links
-    <ul onKeyDown={move}>
-      {items.map(({ label, icon: Icon, selected, end, divider, ...item }) => {
-        const content = (
-          <>
-            {Icon && <Icon aria-hidden size={18} />}
-            <span className="flex-1">{label}</span>
-            {end}
-            {selected && <Check aria-hidden size={16} />}
-          </>
-        )
-        const row = cx(
-          'flex min-h-12 w-full items-center gap-3 rounded-control px-3 py-2 text-left hover:bg-hover medium:min-h-11 medium:text-control',
-          selected && 'bg-tint text-accent',
-          'destructive' in item && item.destructive && 'text-loss',
-        )
-        return (
-          <li key={label} className={divider ? 'mt-2 border-t border-rule pt-2' : undefined}>
-            {'to' in item ? (
-              <Link className={row} to={item.to} aria-current={selected ? 'page' : undefined} onClick={close}>
-                {content}
-              </Link>
-            ) : (
-              <button
-                className={row}
-                type="button"
-                disabled={item.disabled}
-                aria-pressed={selected}
-                onClick={() => {
-                  close()
-                  item.onSelect()
-                }}
-              >
-                {content}
-              </button>
-            )}
-          </li>
-        )
-      })}
-    </ul>
-    {footer}
+      {header?.(close)}
+      <ul>
+        {items.map(({ label, icon: Icon, selected, end, divider, ...item }) => {
+          const content = (
+            <>
+              {Icon && <Icon aria-hidden size={18} />}
+              <span className="flex-1">{label}</span>
+              {end}
+              {selected && <Check aria-hidden size={16} />}
+            </>
+          )
+          const row = cx(
+            'flex min-h-12 w-full items-center gap-3 rounded-control px-3 py-2 text-left hover:bg-hover medium:min-h-11 medium:text-control',
+            selected && 'bg-tint text-accent',
+            'destructive' in item && item.destructive && 'text-loss',
+          )
+          return (
+            <li key={label} className={divider ? 'mt-2 border-t border-rule pt-2' : undefined}>
+              {'to' in item ? (
+                <Link
+                  onKeyDown={move}
+                  className={row}
+                  to={item.to}
+                  aria-current={selected ? 'page' : undefined}
+                  onClick={close}
+                >
+                  {content}
+                </Link>
+              ) : (
+                <button
+                  onKeyDown={move}
+                  className={row}
+                  type="button"
+                  disabled={item.disabled}
+                  aria-pressed={selected}
+                  onClick={() => {
+                    close()
+                    item.onSelect()
+                  }}
+                >
+                  {content}
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      {footer}
     </>
   )
   if (sheet)
