@@ -57,13 +57,12 @@ describe('UsagePage', () => {
     expect(fetched).toHaveBeenCalledWith('/api/usage?limit=50&offset=0&company=NKE', { method: 'GET' })
   })
 
-  it('shows the note beside the prices', async () => {
+  it('says once that the prices are estimates', async () => {
     open(() => usageReport())
 
-    for (const name of [/^All runs/, /^Per company/, /^Per kind of work/, /^Runs/]) {
-      expect(await table(name)).toHaveAccessibleName(expect.stringContaining(NOTE))
-    }
-    expect(screen.getAllByText(NOTE)).toHaveLength(5)
+    await table(/^Runs/)
+
+    expect(screen.getAllByText(NOTE)).toHaveLength(1)
   })
 
   it('puts the estimated price right after the name in every table, where it is not scrolled away', async () => {
@@ -76,14 +75,14 @@ describe('UsagePage', () => {
     expect(rowsOf(await table(/^Runs/))[0]).toContain('$6.50')
   })
 
-  it('shows a run with two models in two rows', async () => {
+  it('shows a run with two models in one row, level across them', async () => {
     open(() => usageReport({ runs: [usageRun({ usage: [ALPHA, BETA] })] }))
 
-    const rows = rowsOf(await table(/^Runs/))
+    const runs = await table(/^Runs/)
 
-    expect(rows).toHaveLength(2)
-    expect(rows[1]).toEqual(['beta-model', '15,000', '900', '0', '0'])
-    expect(screen.getAllByRole('cell', { name: 'beta-model' })).toHaveLength(1)
+    expect(rowsOf(runs)).toHaveLength(1)
+    expect(within(runs).getByRole('cell', { name: /^alpha-model ?beta-model$/ })).toBeVisible()
+    expect(within(runs).getByRole('cell', { name: /^32,400 ?15,000$/ })).toBeVisible()
   })
 
   it('says a run that used nothing used no tokens', async () => {
@@ -91,16 +90,17 @@ describe('UsagePage', () => {
 
     const runs = await table(/^Runs/)
 
-    expect(within(runs).getByRole('cell', { name: 'No tokens used' })).toHaveAttribute('colspan', '5')
+    expect(within(runs).getByRole('cell', { name: 'No tokens used' })).toBeVisible()
     expect(within(runs).getByRole('cell', { name: '$0.00' })).toBeVisible()
   })
 
-  it('marks a run that reached its budget', async () => {
+  it('marks a run that reached its budget and links it to its run', async () => {
     open(() => usageReport({ runs: [usageRun({ status: 'budget_reached', status_label: 'budget reached' })] }))
 
-    const outcome = within(await table(/^Runs/)).getByRole('cell', { name: /budget reached/ })
+    const runs = within(await table(/^Runs/))
 
-    expect(outcome).toHaveTextContent('⊣budget reached')
+    expect(runs.getByRole('cell', { name: 'Budget reached' })).toBeVisible()
+    expect(runs.getByRole('link', { name: 'NKE' })).toHaveAttribute('href', '/runs?run=1')
   })
 
   it('asks for older runs', async () => {
@@ -116,7 +116,7 @@ describe('UsagePage', () => {
     expect(within(await table(/^Runs/)).getByRole('rowheader', { name: 'NKE' })).toBeVisible()
     expect(fetched).toHaveBeenCalledWith('/api/usage?limit=50&offset=50', { method: 'GET' })
     expect(screen.queryByRole('button', { name: 'Show older runs' })).not.toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Runs' })).toHaveFocus()
+    expect(screen.getByRole('region', { name: 'Runs, newest first' })).toHaveFocus()
   })
 
   it('shows no run twice when one starts before older ones are asked for', async () => {

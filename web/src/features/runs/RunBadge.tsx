@@ -14,7 +14,7 @@ const RUN_STATUSES: Record<Run['status'], StatusName> = {
 
 const capitalised = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
 
-export function RunBadge({ run }: { run: Run }) {
+export function RunBadge({ run }: { run: Pick<Run, 'status' | 'status_label'> }) {
   return <Status status={RUN_STATUSES[run.status]} label={capitalised(run.status_label)} />
 }
 
