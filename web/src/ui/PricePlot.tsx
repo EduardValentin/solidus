@@ -207,6 +207,16 @@ export function PricePlot({
                 style={{ left: x(index) + '%' }}
               />
             )}
+            {active.map((key) => history.averages[key].slice(start, end + 1).map((value, i, shown) =>
+              value !== null && shown[i - 1] == null && shown[i + 1] == null && (
+                <span
+                  key={key + '-' + i}
+                  data-average={key}
+                  className="pointer-events-none absolute size-2 -translate-1/2 rounded-full ring-2 ring-canvas"
+                  style={{ left: x(start + i) + '%', top: y(value) + '%', backgroundColor: averageColor(key) }}
+                />
+              ),
+            ))}
             {price && <span
               className="pointer-events-none absolute size-2 -translate-1/2 rounded-full bg-accent ring-2 ring-canvas"
               style={{ left: x(index) + '%', top: y(history.close[index]) + '%' }}

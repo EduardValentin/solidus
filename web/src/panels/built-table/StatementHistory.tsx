@@ -2,16 +2,17 @@ import { useState } from 'react'
 
 import type { PanelSeries, TableData } from '../../api/panels.ts'
 import { HistoryButton } from '../../ui/DataTable.tsx'
+import { Text } from '../../ui/Text.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { ChartWindow, type WindowBounds } from '../../ui/ChartWindow.tsx'
 import { legendEntries } from '../chart/drawn.ts'
 import { Inspect } from '../chart/Inspect.tsx'
-import { lineMark } from '../chart/marks.ts'
+import { barMark } from '../chart/marks.ts'
 import { PlotArea } from '../chart/Plot.tsx'
 
 type Row = TableData['rows'][number]
 
-export function StatementHistory({ row, columns }: { row: Row; columns: string[] }) {
+export function StatementHistory({ row, columns, notes = [] }: { row: Row; columns: string[]; notes?: string[] }) {
   const [open, setOpen] = useState(false)
   const title = row.cells[0].text
   if (!row.cells.some((cell) => cell.value !== null)) return title
@@ -21,6 +22,11 @@ export function StatementHistory({ row, columns }: { row: Row; columns: string[]
       {open && (
         <Dialog open wide title={title} onClose={() => setOpen(false)}>
           <HistoryPlot row={row} columns={columns} />
+          {notes.length > 0 && (
+            <Text as="ul" kind="note" className="mt-4 grid gap-2">
+              {notes.map((note) => <li key={note}>{note}</li>)}
+            </Text>
+          )}
         </Dialog>
       )}
     </>
@@ -48,7 +54,7 @@ function HistoryPlot({ row, columns }: { row: Row; columns: string[] }) {
     })),
   }]
   const slice = <T,>(items: T[]) => items.slice(start, start + size)
-  const drawn = legendEntries(series, () => ({ shape: 'line', side: 'left', mark: lineMark(0) }), [], slice)
+  const drawn = legendEntries(series, () => ({ shape: 'bar', side: 'left', mark: barMark(0) }), [], slice)
   const shown = { periods, series: series.map((item) => ({ ...item, points: slice(item.points) })) }
   return (
     <div className="h-80">

@@ -1,4 +1,4 @@
-import { ChartLine } from 'lucide-react'
+import { ChartColumn } from 'lucide-react'
 import { cx } from 'class-variance-authority'
 import type { ReactNode } from 'react'
 
@@ -151,7 +151,7 @@ export function HistoryButton({ title, onOpen }: { title: string; onOpen: () => 
       onClick={onOpen}
     >
       {title}
-      <ChartLine aria-hidden size={16} className="shrink-0 text-quiet group-hover:text-accent" />
+      <ChartColumn aria-hidden size={16} className="shrink-0 text-quiet group-hover:text-accent" />
     </button>
   )
 }

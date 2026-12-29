@@ -86,7 +86,7 @@ const data = (id: number, names: string[]): Schemas['PanelDataAnswer'] => ({
       ],
     })),
     preview_rows: [0, 1, 2].filter((place) => place < names.length),
-    notes: [],
+    notes: id === 3 ? ['The fiscal year end moved from September to December.'] : [],
   },
   gap: null,
   gap_notes: id === 4 ? [{ text: 'Total debt: not found in FY2026', fiscal_years: [2026], kind: 'line_item' }] : [],
@@ -185,6 +185,8 @@ for (const { width, height } of [
     await trigger.press('Enter')
     const plot = page.getByRole('dialog', { name: EPS }).getByRole('slider')
     await expect(plot).toHaveAttribute('aria-valuetext', /FY2026.*2 USD millions/)
+    await expect(plot.locator('[data-mark="bar"]')).toHaveCount(2)
+    await expect(page.getByRole('dialog').getByText(/fiscal year end moved/)).toBeVisible()
     await plot.press('Home')
     await expect(plot).toHaveAttribute('aria-valuetext', /FY2025.*1 USD millions/)
     await page.keyboard.press('Escape')
