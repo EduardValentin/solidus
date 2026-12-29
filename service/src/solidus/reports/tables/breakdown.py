@@ -14,8 +14,10 @@ def _growth(figure: BreakdownFigure | None, prior: BreakdownFigure | None) -> fl
 
 
 def revenue_breakdown(name: str, figures: Sequence[BreakdownFigure], stored_breakdowns: Collection[str],
-                      year_end_changes: Sequence[YearEndChange] = ()) -> BuiltTable:
+                      year_end_changes: Sequence[YearEndChange] = (), undisclosed: Collection[str] = ()) -> BuiltTable:
     stored = [figure for figure in figures if figure.breakdown == name]
+    if not stored and name in undisclosed:
+        raise ValueError(f"revenue by {name.removesuffix('s')} is not separately disclosed in the latest structured annual filing")
     if not stored and name in stored_breakdowns:
         raise ValueError(f"the {name} breakdown is stored but does not add up in any year; read the checks table")
     if not stored:

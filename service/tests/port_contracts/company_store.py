@@ -3,6 +3,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
+from solidus.kernel.reuse import BreakdownExample
 from solidus.kernel.year_end_changes import YearEndChange
 from solidus.kernel.records import (
     Breakdown,
@@ -739,14 +740,15 @@ def test_price_history_is_replaced_as_one_snapshot(store):
 
 
 def test_reusable_examples_require_an_active_mapping_and_matching_filed_amount(store):
-    row = a_filed_row_of("income", 1, FISCAL_YEAR.start)
-    value = replace(fy_value("revenue", 2026, row.value), expression=row.concept)
+    row = replace(a_filed_row_of("income", 1, FISCAL_YEAR.start), concept="us-gaap:Overhead",
+                  label="General and administrative")
+    value = replace(fy_value("general_admin", 2026, row.value), expression=row.concept)
     store.replace_filed_rows("ONE", 2026, "report", [row])
-    store.replace_mappings("ONE", "revenue", [mapping(row.concept)])
+    store.replace_mappings("ONE", "general_admin", [mapping(row.concept, line_item="general_admin")])
     store.replace_values("ONE", [value])
 
     assert store.mapping_examples("ONE") == set()
-    assert store.mapping_examples("TWO") == {MappingExample("revenue", row.concept, row.label, "USD", False, True)}
+    assert store.mapping_examples("TWO") == {MappingExample("general_admin", row.concept, row.label, "USD", False, True)}
     quarter = replace(row, period=Period(date(2026, 3, 1), FISCAL_YEAR.end))
     store.replace_filed_rows("ONE", 2026, "report", [quarter])
     assert store.mapping_examples("TWO") == set()
@@ -754,23 +756,30 @@ def test_reusable_examples_require_an_active_mapping_and_matching_filed_amount(s
     store.replace_values("ONE", [replace(value, value=99)])
     assert store.mapping_examples("TWO") == set()
     store.replace_values("ONE", [value])
-    store.replace_mappings("ONE", "revenue", [])
+    store.replace_mappings("ONE", "general_admin", [])
     assert store.mapping_examples("TWO") == set()
 
 
 def test_reusable_breakdowns_require_stored_results_for_the_year_range(store):
-    breakdown = segments_breakdown(2025, None, "A", "B")
+    breakdown = Breakdown("segments", "revenue", (
+        BreakdownMember("Issuer division A", ("us-gaap:AMember",)),
+        BreakdownMember("Issuer division B", ("us-gaap:BMember",))), 2025, None)
     store.replace_breakdowns("ONE", "segments", [breakdown])
     assert store.breakdown_examples("TWO") == set()
 
     store.replace_breakdown_figures("ONE", [BreakdownFigure("segments", "A", 0, 2025, FISCAL_YEAR.end, 9, 60, None)])
 
     assert store.breakdown_examples("ONE") == set()
-    assert store.breakdown_examples("TWO") == {breakdown}
+    assert store.breakdown_examples("TWO") == {
+        BreakdownExample("segments", frozenset({("us-gaap:AMember",), ("us-gaap:BMember",)}))}
+
+    mixed = replace(breakdown, members=(breakdown.members[0], BreakdownMember("B", ("other:BMember",))))
+    store.replace_breakdowns("ONE", "segments", [mixed])
+    assert store.breakdown_examples("TWO") == set()
 
 
 def test_a_note_example_is_distinct_from_a_statement_example(store):
-    row = replace(a_filed_row_of("note", 1, None), label="Accounts payable")
+    row = replace(a_filed_row_of("note", 1, None), concept="us-gaap:AccountsPayableCurrent", label="Accounts payable")
     item = "accounts_payable"
     store.replace_filed_rows("ONE", 2026, "report", [row])
     direct = mapping(row.concept, line_item=item)
@@ -800,3 +809,30 @@ def test_gap_evidence_belongs_to_one_company_line_and_year(store):
 
     assert store.gap_evidence("MINI") == [revised, prior]
     assert store.gap_evidence("OTHER") == [recent]
+
+
+@pytest.mark.parametrize("concept,label", [
+    ("issuer:LinesOfCreditCurrent", "Short-term debt"),
+    ("us-gaap:LinesOfCreditCurrent", "Short-term debt for Example Corp"),
+    ("us-gaap:LinesOfCreditCurrent + issuer:Extra", "Short-term debt"),
+])
+def test_issuer_specific_examples_stay_local(store, concept, label):
+    row = replace(a_filed_row_of("balance", 1, None), concept=concept, label=label)
+    direct = mapping(concept, line_item="current_debt")
+    store.replace_filed_rows("ONE", 2026, "report", [row])
+    store.replace_mappings("ONE", "current_debt", [direct])
+    store.replace_values("ONE", [replace(fy_value("current_debt", 2026, row.value), expression=concept)])
+
+    assert store.mappings("ONE") == [direct]
+    assert not store.mapping_examples("TWO")
+
+
+def test_reopening_a_breakdown_does_not_change_other_companies_or_kinds(store):
+    store.add_no_breakdown_declaration("ONE", "regions")
+    store.add_no_breakdown_declaration("ONE", "products")
+    store.add_no_breakdown_declaration("TWO", "regions")
+
+    store.remove_no_breakdown_declaration("ONE", "regions")
+
+    assert store.no_breakdown_declarations("ONE") == ["products"]
+    assert store.no_breakdown_declarations("TWO") == ["regions"]

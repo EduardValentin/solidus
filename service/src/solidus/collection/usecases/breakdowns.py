@@ -157,8 +157,8 @@ def _malformed(breakdown: Breakdown) -> list[str]:
     if breakdown.line_item not in BREAKDOWN_LINE_ITEMS:
         reasons.append(f"{breakdown.line_item} cannot be broken down; use one of {', '.join(BREAKDOWN_LINE_ITEMS)}")
     members = breakdown.members
-    if not members:
-        reasons.append("a breakdown needs at least one member")
+    if len(members) < 2:
+        reasons.append("a breakdown needs at least two members")
     for position, member in enumerate(members, start=1):
         if not member.name:
             reasons.append(f"member {position} has no name")

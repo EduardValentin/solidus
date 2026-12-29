@@ -1,24 +1,15 @@
 from collections.abc import Mapping, Sequence
 
 from solidus.figures.dimensional import MEMBER_RULES, precise_facts
-from solidus.kernel.facade import InstanceFact, SegmentFigure
+from solidus.figures.revenue_structure import axis_name, BREAKDOWN_AXES
+from solidus.kernel.facade import InstanceFact, REGISTRY, SegmentFigure
 
-SEGMENT_AXES = (
-    "us-gaap:StatementBusinessSegmentsAxis",
-    "srt:StatementGeographicalAxis",
-    "srt:ProductOrServiceAxis",
-    "srt:MajorCustomersAxis",
-    "us-gaap:ContractWithCustomerSalesChannelAxis",
-)
 MEMBER_SUFFIX = " [Member]"
 
 
-def _local(name: str) -> str:
-    return name.rpartition(":")[2]
-
-
 def _is_segment_marker(axis: str, member: str) -> bool:
-    return _local(axis) == "ConsolidationItemsAxis" and _local(member) == "OperatingSegmentsMember"
+    return axis_name(axis) == "ConsolidationItemsAxis" and member in (
+        "us-gaap:OperatingSegmentsMember", "srt:OperatingSegmentsMember")
 
 
 def _is_segment_fact(fact: InstanceFact) -> bool:
@@ -28,7 +19,10 @@ def _is_segment_fact(fact: InstanceFact) -> bool:
     return (
         not fact.period.is_instant
         and fact.unit == "USD"
-        and any(axis in SEGMENT_AXES for axis, _ in fact.dimensions)
+        and bool(fact.dimensions)
+        and (fact.concept in REGISTRY["revenue"].defaults or any(
+            axis_name(axis) in BREAKDOWN_AXES.values() or axis == "srt:MajorCustomersAxis"
+            for axis, _ in fact.dimensions))
     )
 
 

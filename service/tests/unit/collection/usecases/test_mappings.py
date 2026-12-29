@@ -284,14 +284,8 @@ def _second_issuer(collected_mini, mini_sec, target_label, cash):
     return context
 
 
-@pytest.mark.parametrize("target_label, cash, expected", [
-    ("Treasury bills", 188, 312.0),
-    ("Long-term investments", 188, None),
-    ("Treasury bills", 300, None),
-])
-def test_an_agent_mapping_is_rechecked_against_another_issuers_own_filing(
-        collected_mini, mini_sec, target_label, cash, expected):
-    context = _second_issuer(collected_mini, mini_sec, target_label, cash)
+def test_a_matching_extension_name_in_another_filing_cannot_reuse_an_agent_mapping(collected_mini, mini_sec):
+    context = _second_issuer(collected_mini, mini_sec, "Treasury bills", 188)
 
     receipt = collect_company(context, ticker="OTHER")
 
@@ -299,11 +293,8 @@ def test_an_agent_mapping_is_rechecked_against_another_issuers_own_filing(
     with closing(context.read_store()) as store:
         [row] = [v for v in store.line_item_values("OTHER", 2025)
                  if v.line_item == "short_term_investments" and v.period_type == "FY"]
-        assert row.value == expected
+        assert row.value is None
         assert store.mappings("OTHER") == []
-        if expected is not None:
-            assert row.expression == "other:TreasuryBillsCurrent"
-            assert "previously validated" in row.detail
 
 
 def test_direct_proposals_cannot_override_a_contradictory_current_asset_calculation(collected_mini, mini_sec):
@@ -318,7 +309,7 @@ def test_direct_proposals_cannot_override_a_contradictory_current_asset_calculat
         assert store.mappings("OTHER") == []
 
 
-def test_close_gaps_can_teach_a_note_source_and_withdrawing_it_stops_reuse(context_mini, mini_sec):
+def test_close_gaps_keeps_a_custom_note_source_with_its_issuer(context_mini, mini_sec):
     folder = mini_sec / MINI_ACCESSION
     summary = folder / "FilingSummary.xml"
     summary.write_text(summary.read_text().replace("</MyReports>", """
@@ -359,7 +350,7 @@ def test_close_gaps_can_teach_a_note_source_and_withdrawing_it_stops_reuse(conte
             return next(v.value for v in store.line_item_values("OTHER", 2025)
                         if v.line_item == item and v.period_type == "FY")
 
-    assert collect_other() == 94
+    assert collect_other() is None
     with closing(context.store()) as store:
         store.replace_mappings("MINI", item, [])
     assert collect_other() is None

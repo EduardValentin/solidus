@@ -114,7 +114,7 @@ export interface paths {
         /**
          * Shows stored sources for outstanding gaps without collecting again.
          * @description Shows stored sources for outstanding gaps without collecting again.
-         *     One statement returns unassigned rows and relevant notes grouped by year, with annual report paths. Breakdowns returns the latest annual revenue rows with dimensions [axis, tag, label]. Pass next_offset as offset for another page.
+         *     One statement returns unassigned rows and relevant notes grouped by year, with annual report paths. Breakdowns returns the latest annual revenue rows with dimensions [axis, tag, label]. The not_separately_disclosed list distinguishes absent splits from unresolved gaps. Pass next_offset as offset for another page.
          */
         get: operations["read_gap_sources_api_companies__ticker__gap_sources__group__get"];
         put?: never;
@@ -273,7 +273,7 @@ export interface paths {
          * Tests a proposed breakdown of a company's revenue by segment, region, product or sales channel and, if it adds up, saves it and recomputes the company's figures.
          * @description Tests a proposed breakdown of a company's revenue by segment, region, product or sales channel and, if it adds up, saves it and recomputes the company's figures.
          *     A collection saves a breakdown by itself when one axis adds up; propose one only for a name open_company still lists as a gap, or to replace one.
-         *     Use read_gap_sources for breakdowns. Each entry in dimensions is [axis, member tag, member label]. Include all member tags from each selected row.
+         *     Use read_gap_sources for breakdowns. Each entry in dimensions is [axis, member tag, member label]. Use at least two disjoint components. Include all member tags from each selected row. Issuer tags stay local.
          *     The members must add up to the company's revenue in every fiscal year the breakdown covers, so a corporate or eliminations row that the company counts in its total is a member too. Regions mixed with products do not add up and are refused.
          *     A saved breakdown is applied again on every later collection, and its figures are stored in breakdown_figures and shown by its table: segments fills revenue_by_segment, regions revenue_by_region, products revenue_by_product and channels revenue_by_channel.
          *     Proposing the same name again replaces the saved breakdown only in the fiscal years the new one covers; other years keep theirs. A company's segments change over time, so a breakdown often has to be proposed for one range of years at a time.
@@ -1551,12 +1551,12 @@ export interface components {
             name: string;
             /**
              * Members
-             * @description The members in the order the table shows them. Each is an object with name, the row's name in the table, such as NIKE Brand, and tags, a list holding the second entry of each of one segments row's dimensions, such as ["nke:NIKEBrandMember"]. A member is never given a number.
+             * @description At least two disjoint members in display order. Each has a name and a list of tags taken from the second entry of every dimension on one filed row. A member is never given a number.
              */
             members: {
-                /** @description The member's name as the table shows it, such as NIKE Brand. */
+                /** @description The member's name as the table shows it. */
                 name: string;
-                /** @description The second entry of each of one segments row's dimensions, such as nke:NIKEBrandMember. */
+                /** @description The second entry of each dimension on the selected row. */
                 tags: string[];
             }[];
             /**
@@ -4222,7 +4222,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The table to read; one of companies: every company the service knows, with its SIC code, whether it is a favourite, and when it was collected, first loaded and last refreshed; peer_links: which companies are linked as peers of which; income_statement, balance_sheet, cash_flow: annual line items of that statement; quarters: quarterly and trailing-twelve-month line items; metrics: ratios and growth figures computed from the line items; inputs_not_reported names the inputs counted as zero because the company does not report that line (only long_term_debt, current_debt and short_term_investments ever are); segments: revenue and other figures broken down by segment, geography or product; filed_statement: primary statements and candidate balance disclosures (filter statement=note for notes); mappings: saved sources for line items; declarations: line items declared not reported with declare_not_reported, with the fiscal years each covers; no_breakdown_declarations: breakdown names declared with declare_no_breakdown as not reported; breakdowns: saved breakdowns of revenue by segment, region, product or channel, with their members and the fiscal years each covers; breakdown_figures: each breakdown member's amount, share of the total and growth against the prior year, by fiscal year; checks: results of the checks against the filed statements; year_end_changes: each move of the fiscal year end, with the fiscal years on either side, the day the first ended and the days the second started and ended; the days in between are the transition period and are in no fiscal year; insider_transactions: insider buys and sells; documents: the documents saved (annual report sections and notes to the financial statements, press releases, executive-change filings, proxy statement), with the address and the time saved for a web page; text_figures: figures recorded from documents, each with a fingerprint of its passage; a figure from a web document has no passage, only the page's address and the time it was saved; price: the latest closing price; price_history: daily closes and moving averages; filings: the filings collected; facts: the raw tagged figures with the filing each came from; splits: share splits. */
+                /** @description The table to read; one of companies: every company the service knows, with its SIC code, whether it is a favourite, and when it was collected, first loaded and last refreshed; peer_links: which companies are linked as peers of which; income_statement, balance_sheet, cash_flow: annual line items of that statement; quarters: quarterly and trailing-twelve-month line items; metrics: ratios and growth figures computed from the line items; inputs_not_reported names the inputs counted as zero because the company does not report that line (only long_term_debt, current_debt and short_term_investments ever are); segments: revenue and other figures broken down by segment, geography or product; filed_statement: primary statements and candidate balance disclosures (filter statement=note for notes); mappings: saved sources for line items; declarations: line items declared not reported with declare_not_reported, with the fiscal years each covers; no_breakdown_declarations: breakdowns not separately disclosed in the latest structured annual filing; breakdowns: saved breakdowns of revenue by segment, region, product or channel, with their members and the fiscal years each covers; breakdown_figures: each breakdown member's amount, share of the total and growth against the prior year, by fiscal year; checks: results of the checks against the filed statements; year_end_changes: each move of the fiscal year end, with the fiscal years on either side, the day the first ended and the days the second started and ended; the days in between are the transition period and are in no fiscal year; insider_transactions: insider buys and sells; documents: the documents saved (annual report sections and notes to the financial statements, press releases, executive-change filings, proxy statement), with the address and the time saved for a web page; text_figures: figures recorded from documents, each with a fingerprint of its passage; a figure from a web document has no passage, only the page's address and the time it was saved; price: the latest closing price; price_history: daily closes and moving averages; filings: the filings collected; facts: the raw tagged figures with the filing each came from; splits: share splits. */
                 table: string;
             };
             cookie?: never;

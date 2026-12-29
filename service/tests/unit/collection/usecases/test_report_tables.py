@@ -112,8 +112,8 @@ def test_the_report_data_labels_each_concept_and_lists_the_company_apart_from_it
 
 def test_a_stored_breakdown_that_adds_up_in_no_year_is_refused_with_the_check_to_read(collected_mini):
     with closing(collected_mini.store()) as store:
-        save_breakdown(store, "MINI", Breakdown("segments", "revenue", (BreakdownMember("Widgets", ("mini:Nothing",)),),
-                                              None, None))
+        members = (BreakdownMember("Widgets", ("mini:Nothing",)), BreakdownMember("Tools", ("mini:Other",)))
+        save_breakdown(store, "MINI", Breakdown("segments", "revenue", members, None, None))
     collect_company(collected_mini, ticker="MINI")
 
     with pytest.raises(ValueError, match=(

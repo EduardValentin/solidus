@@ -24,7 +24,7 @@ Sections you write: explain_simply, competitive_position, business, customers, s
 ## Order of work
 
 1. See what is saved with `read_research`. When a section you were given already has text, read it with `read_research_item`, change what new filings change and keep the rest word for word.
-2. Read `revenue_by_segment`, `revenue_by_region`, `revenue_by_product` and `revenue_by_channel` with `read_table`. One that cannot be built is a breakdown the company does not give.
+2. Read `revenue_by_segment`, `revenue_by_region`, `revenue_by_product` and `revenue_by_channel` with `read_table`. Only describe a split as absent when the table says it is not separately disclosed. Missing or conflicting sources remain unresolved.
 3. Find the paths with `list_documents`. Read the business, risk factor, management discussion and notes parts of the latest annual report, and of the earlier one where you compare years.
    - `customers`: search the notes for the customers above 10% of revenue.
    - `risks`: whether a risk changed comes from the document of kind `risk_factor_changes`. A change of wording alone is unchanged. Without that document, leave out whether a risk changed.

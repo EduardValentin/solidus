@@ -24,7 +24,7 @@ def _presented(statement: str) -> Callable[[ReportData], BuiltTable]:
 
 def _breakdown(name: str) -> Callable[[ReportData], BuiltTable]:
     return lambda data: revenue_breakdown(name, data.breakdown_figures, data.stored_breakdowns,
-                                          data.company.year_end_changes)
+                                          data.company.year_end_changes, data.undisclosed_breakdowns)
 
 
 _BUILDERS: dict[str, Callable[[ReportData], BuiltTable]] = {

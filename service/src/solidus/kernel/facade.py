@@ -42,6 +42,7 @@ from solidus.kernel.projection_trees import (
     TreeProjection,
 )
 from solidus.kernel.report_data import CompanyData, ReportData
+from solidus.kernel.reuse import BreakdownExample, reusable_mapping
 from solidus.kernel.records import (
     BREAKDOWN_NAMES,
     Breakdown,
@@ -93,6 +94,8 @@ __all__ = [
     "alternatives",
     "Better",
     "Breakdown",
+    "BreakdownExample",
+    "reusable_mapping",
     "BreakdownFigure",
     "BreakdownMember",
     "BREAKDOWN_NAMES",

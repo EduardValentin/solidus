@@ -33,7 +33,7 @@ TABLE_CONTENTS = (
     "filed_statement: primary statements and candidate balance disclosures (filter statement=note for notes)",
     "mappings: saved sources for line items",
     "declarations: line items declared not reported with declare_not_reported, with the fiscal years each covers",
-    "no_breakdown_declarations: breakdown names declared with declare_no_breakdown as not reported",
+    "no_breakdown_declarations: breakdowns not separately disclosed in the latest structured annual filing",
     "breakdowns: saved breakdowns of revenue by segment, region, product or channel, with their members and the "
     "fiscal years each covers",
     "breakdown_figures: each breakdown member's amount, share of the total and growth against the prior year, "
@@ -77,6 +77,7 @@ READ_GAP_SOURCES = (
     "Shows stored sources for outstanding gaps without collecting again.\n"
     "One statement returns unassigned rows and relevant notes grouped by year, with annual report paths. "
     "Breakdowns returns the latest annual revenue rows with dimensions [axis, tag, label]. "
+    "The not_separately_disclosed list distinguishes absent splits from unresolved gaps. "
     "Pass next_offset as offset for another page."
 )
 GAP_GROUP = f"One of {', '.join(STATEMENT_TABLES)}, breakdowns."
@@ -138,7 +139,7 @@ PROPOSE_BREAKDOWN = (
     "A collection saves a breakdown by itself when one axis adds up; propose one only for a name open_company "
     "still lists as a gap, or to replace one.\n"
     "Use read_gap_sources for breakdowns. Each entry in dimensions is [axis, member tag, member label]. "
-    "Include all member tags from each selected row.\n"
+    "Use at least two disjoint components. Include all member tags from each selected row. Issuer tags stay local.\n"
     "The members must add up to the company's revenue in every fiscal year the breakdown covers, so a corporate "
     "or eliminations row that the company counts in its total is a member too. Regions mixed with products do not "
     "add up and are refused.\n"
@@ -251,12 +252,11 @@ BREAKDOWN_NAME = (
     "revenue_by_segment, regions revenue_by_region, products revenue_by_product and channels revenue_by_channel."
 )
 BREAKDOWN_MEMBERS = (
-    "The members in the order the table shows them. Each is an object with name, the row's name in the table, "
-    "such as NIKE Brand, and tags, a list holding the second entry of each of one segments row's dimensions, "
-    'such as ["nke:NIKEBrandMember"]. A member is never given a number.'
+    "At least two disjoint members in display order. Each has a name and a list of tags taken from the "
+    "second entry of every dimension on one filed row. A member is never given a number."
 )
-MEMBER_NAME = "The member's name as the table shows it, such as NIKE Brand."
-MEMBER_TAGS = "The second entry of each of one segments row's dimensions, such as nke:NIKEBrandMember."
+MEMBER_NAME = "The member's name as the table shows it."
+MEMBER_TAGS = "The second entry of each dimension on the selected row."
 BREAKDOWN_MEMBERS_SCHEMA = {
     "type": "array",
     "items": {

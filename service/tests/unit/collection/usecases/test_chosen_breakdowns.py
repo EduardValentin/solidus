@@ -1,5 +1,7 @@
 from contextlib import closing
 
+import pytest
+
 from solidus.collection.usecases.chosen_breakdowns import candidate_breakdowns
 from solidus.collection.usecases.derivation import derive_company, save_breakdown, with_breakdowns
 from solidus.kernel.records import Breakdown, BreakdownMember
@@ -9,14 +11,18 @@ MEMBERS = (BreakdownMember("North", ("mini:NorthMember",)), BreakdownMember("Sou
 SEGMENTS = Breakdown("segments", "revenue", MEMBERS, 2025, None)
 
 
-def test_a_name_with_a_saved_breakdown_gets_no_candidate(context_mini, mini_sec):
+@pytest.mark.parametrize("prior", [
+    Breakdown("segments", "revenue", MEMBERS, None, 2024),
+    Breakdown("segments", "revenue", MEMBERS[:1], None, None),
+])
+def test_an_expired_or_single_member_selection_does_not_block_a_new_split(context_mini, mini_sec, prior):
     also_filed_by_region(mini_sec)
     derived = derive_company(context_mini, ticker="MINI")
     with closing(context_mini.store()) as store:
         store.upsert_company(derived.company, context_mini.now())
-        save_breakdown(store, "MINI", Breakdown("segments", "revenue", MEMBERS[:1], None, 2020))
+        save_breakdown(store, "MINI", prior)
 
-    assert [each.name for each in candidate_breakdowns(derive_company(context_mini, ticker="MINI"))] == ["regions"]
+    assert [each.name for each in candidate_breakdowns(derive_company(context_mini, ticker="MINI"))] == ["segments", "regions"]
 
 
 def test_each_free_name_is_tried_on_its_own_axis(context_mini, mini_sec):

@@ -29,3 +29,4 @@ class ReportData:
     breakdown_figures: Sequence[BreakdownFigure]
     stored_breakdowns: Collection[str]
     insider_transactions: Sequence[InsiderTransaction]
+    undisclosed_breakdowns: Collection[str] = ()

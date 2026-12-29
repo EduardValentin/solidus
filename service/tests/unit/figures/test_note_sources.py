@@ -62,23 +62,23 @@ def test_notes_need_matching_consolidated_evidence(mini_inputs, mini_annual_fact
         assert "Leases" in value.detail
 
 
-@pytest.mark.parametrize("problem", [None, "statement", "label", "sign", "other tag", "conflicting amount"])
-def test_a_note_mapping_reuses_only_the_matching_source_in_another_filing(mini_inputs, mini_annual, problem):
-    tag = "ex:LeaseAsset"
+@pytest.mark.parametrize("tag, prior", [
+    ("ex:LeaseAsset", "prior:LeaseAsset"),
+    ("ex:LeaseAsset", "ex:LeaseAsset"),
+    ("us-gaap:LeaseAsset", "us-gaap:LeaseAsset"),
+])
+def test_examples_cannot_promote_an_extension_or_an_unapproved_note_tag(mini_inputs, mini_annual, tag, prior):
     fact = InstanceFact(tag, "USD", PERIOD, 42, ())
-    facts = [fact, replace(fact, value=54)] if problem == "conflicting amount" else [fact]
-    filed = report(mini_inputs, tag, LABEL, facts)
+    filed = report(mini_inputs, tag, LABEL, [fact])
     annual = AnnualValues(mini_annual, {2025: filed})
     direct = resolve_sources(annual_values=annual, stored=[])
-    example = MappingExample(ITEM, "prior:Wrong" if problem == "other tag" else "prior:LeaseAsset",
-                             "Operating lease right of use assets" if problem == "label" else LABEL,
-                             "USD", problem == "sign", False, problem != "statement")
+    example = MappingExample(ITEM, prior, LABEL, "USD", False, False, from_note=True)
 
     checked = apply_examples(direct.values, annual, [example])
     marked = mark_balance_sheet_absences(checked, [CheckResult("balance_sheet_coverage", 2025, "pass", "")], annual.filed)
 
     assert lease(direct.values).status == "unmapped"
-    assert (lease(marked).value, lease(marked).status) == ((None, "unmapped") if problem else (42, "resolved"))
+    assert (lease(marked).value, lease(marked).status) == (None, "unmapped")
 
 
 def test_a_stored_note_mapping_is_rechecked_and_stays_annual(mini_inputs, mini_annual):

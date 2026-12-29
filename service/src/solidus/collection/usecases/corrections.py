@@ -1,7 +1,7 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from solidus.kernel.facade import Breakdown, GapEvidence, LineItemMapping, MappingExample, NotReportedDeclaration
+from solidus.kernel.facade import Breakdown, BreakdownExample, GapEvidence, LineItemMapping, MappingExample, NotReportedDeclaration
 
 
 @dataclass(frozen=True)
@@ -10,7 +10,7 @@ class Corrections:
     declarations: Sequence[NotReportedDeclaration] = ()
     breakdowns: Sequence[Breakdown] = ()
     examples: frozenset[MappingExample] = frozenset()
-    breakdown_examples: frozenset[Breakdown] = frozenset()
+    breakdown_examples: frozenset[BreakdownExample] = frozenset()
     evidence: tuple[GapEvidence, ...] = ()
 
 

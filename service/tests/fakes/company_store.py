@@ -6,6 +6,7 @@ from datetime import date, datetime
 from typing import NamedTuple
 
 from solidus.kernel.line_items import REGISTRY
+from solidus.kernel.reuse import BreakdownExample, reusable_mapping
 from solidus.kernel.periods import is_annual
 from solidus.kernel.year_end_changes import YearEndChange
 from solidus.kernel.records import (
@@ -144,13 +145,14 @@ class InMemoryReader:
         return {entry.child: entry.parent for entry in self._database.calculation_parents.get(ticker, [])
                 if (entry.accession, entry.statement) == (accession, statement)}
 
-    def breakdown_examples(self, ticker: str) -> set[Breakdown]:
-        return {b for other, items in self._database.breakdowns.items() if other != ticker for b in items
+    def breakdown_examples(self, ticker: str) -> set[BreakdownExample]:
+        return {example for other, items in self._database.breakdowns.items() if other != ticker for b in items
+                if (example := BreakdownExample.from_breakdown(b))
                 if any(f.breakdown == b.name and b.years.covers(f.fiscal_year) and f.value is not None
                        for f in self._database.breakdown_figures.get(other, []))}
 
     def mapping_examples(self, ticker: str) -> set[MappingExample]:
-        return {
+        examples = {
             MappingExample(m.line_item, r.concept, r.label, r.unit, r.negated, r.is_total, r.statement == "note")
             for other, mappings in self._database.mappings.items() if other != ticker
             for m in mappings
@@ -164,6 +166,7 @@ class InMemoryReader:
             and (r.period.is_instant if r.statement in ("balance", "note") else is_annual(r.period))
             and r.concept == v.expression and r.value == v.value and r.unit is not None and r.value != 0
         }
+        return {e for e in examples if reusable_mapping(e)}
 
     def mappings(self, ticker: str) -> list[LineItemMapping]:
         return list(self._database.mappings.get(ticker, []))
@@ -403,6 +406,11 @@ class InMemoryStore(InMemoryReader):
         saved = self._database.no_breakdown_declarations.setdefault(ticker, [])
         if name not in saved:
             saved.append(name)
+
+    def remove_no_breakdown_declaration(self, ticker: str, name: str) -> None:
+        declared = self._database.no_breakdown_declarations.get(ticker, [])
+        if name in declared:
+            declared.remove(name)
 
     def replace_breakdowns(self, ticker: str, name: str, breakdowns: Sequence[Breakdown]) -> None:
         saved = self._database.breakdowns.get(ticker, [])
