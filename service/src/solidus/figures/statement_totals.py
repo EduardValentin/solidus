@@ -3,6 +3,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
 from solidus.figures.annual_values import AnnualValues
+from solidus.figures.claims import has_filed_candidate
 from solidus.figures.filed_statements import FiledStatements
 from solidus.kernel.facade import is_annual, LineItemValue, REGISTRY
 
@@ -121,10 +122,7 @@ def supplement_statements(values: Sequence[LineItemValue], annual: AnnualValues)
         rule = FORMULAS.get(v.line_item)
         if not rule:
             return v
-        item = REGISTRY[v.line_item]
-        if item.example_label and any(
-                row.period.end == v.period_end and re.fullmatch(item.example_label, " ".join(row.label.split()), re.I)
-                for row in filed.rows.get(item.statement, [])):
+        if has_filed_candidate(v, filed):
             return replace(v, detail="a filed total needs review before computing this line")
         a, b = year[rule.left], year[rule.right]
         if a.expression == b.expression or not _confirmed(a, filed) or not _confirmed(b, filed):

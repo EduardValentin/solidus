@@ -260,13 +260,7 @@ def test_a_proposal_using_an_own_tag_absent_from_the_statement_is_rejected(colle
     assert result.reasons == ["mini:TreasuryBillsCurrent is not on the income statement in 2024, 2025"]
 
 
-@pytest.mark.parametrize("target_label, cash, expected", [
-    ("Treasury bills", 188, 312.0),
-    ("Long-term investments", 188, None),
-    ("Treasury bills", 300, None),
-])
-def test_an_agent_mapping_is_rechecked_against_another_issuers_own_filing(
-        collected_mini, mini_sec, target_label, cash, expected):
+def _second_issuer(collected_mini, mini_sec, target_label, cash):
     context = collected_mini
     proposal = propose_mapping(context, ticker="MINI", line_item="short_term_investments",
                                expression="mini:TreasuryBillsCurrent")
@@ -285,9 +279,22 @@ def test_an_agent_mapping_is_rechecked_against_another_issuers_own_filing(
     del data["facts"]["mini"]
     facts.write_text(json.dumps(data))
 
+    assert proposal.accepted
+    return context
+
+
+@pytest.mark.parametrize("target_label, cash, expected", [
+    ("Treasury bills", 188, 312.0),
+    ("Long-term investments", 188, None),
+    ("Treasury bills", 300, None),
+])
+def test_an_agent_mapping_is_rechecked_against_another_issuers_own_filing(
+        collected_mini, mini_sec, target_label, cash, expected):
+    context = _second_issuer(collected_mini, mini_sec, target_label, cash)
+
     receipt = collect_company(context, ticker="OTHER")
 
-    assert proposal.accepted and receipt.status != "failed"
+    assert receipt.status != "failed"
     with closing(context.read_store()) as store:
         [row] = [v for v in store.line_item_values("OTHER", 2025)
                  if v.line_item == "short_term_investments" and v.period_type == "FY"]
@@ -296,3 +303,15 @@ def test_an_agent_mapping_is_rechecked_against_another_issuers_own_filing(
         if expected is not None:
             assert row.expression == "other:TreasuryBillsCurrent"
             assert "previously validated" in row.detail
+
+
+def test_direct_proposals_cannot_override_a_contradictory_current_asset_calculation(collected_mini, mini_sec):
+    context = _second_issuer(collected_mini, mini_sec, "Treasury bills", 300)
+    collect_company(context, ticker="OTHER")
+
+    refused = propose_mapping(context, ticker="OTHER", line_item="short_term_investments",
+                              expression="other:TreasuryBillsCurrent", fiscal_year_from=2025)
+
+    assert not refused.accepted and "contradicts its filed calculation" in refused.reasons[0]
+    with closing(context.read_store()) as store:
+        assert store.mappings("OTHER") == []

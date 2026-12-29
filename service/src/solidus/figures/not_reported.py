@@ -5,7 +5,7 @@ from datetime import date
 
 from solidus.figures.annual import AnnualFacts
 from solidus.figures.checks import BALANCE, COVERAGE, covering_line_items, valued_balance_leaves
-from solidus.figures.claims import ANNUAL, NOT_REPORTED
+from solidus.figures.claims import ANNUAL, has_filed_candidate, NOT_REPORTED
 from solidus.figures.filed_statements import FiledStatements
 from solidus.figures.quarterly import QUARTERLY_FORMS
 from solidus.kernel.facade import (
@@ -241,10 +241,12 @@ def _declared(
             f"declared not reported, but fiscal {fiscal_year} has no filed {statement} statement to check"))
     end = annual.period_end(fiscal_year)
     tag = next((tag for tag in _known_tags(value.line_item, mappings)
-                if statements.value(statement, tag, end) not in (None, 0)), None)
+                if statements.amounts(statement, tag, end) - {0}), None)
     if tag is not None:
         return replace(value, detail=(
             f"declared not reported, but the filed {statement} statement has a row tagged {tag}"))
+    if has_filed_candidate(value, statements):
+        return replace(value, detail="a filed row needs review before declaring this line absent")
     return replace(value, status=NOT_REPORTED, value=None, expression=None, detail=(
         f"declared not reported; no row of the fiscal {fiscal_year} {statement} statement carries one of its "
         "known tags"))

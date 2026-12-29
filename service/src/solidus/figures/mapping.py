@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from solidus.figures.annual_values import AnnualValues
-from solidus.figures.claims import concept_off_statement, FOUND_STATUSES, standalone_line
+from solidus.figures.claims import concept_off_statement, FOUND_STATUSES, matches_filed_label, standalone_line
 from solidus.figures.filed_statements import FiledStatements, latest_filed_value
 from solidus.kernel.facade import (
     concepts,
@@ -98,6 +98,11 @@ def _from_stored(year: _Year, mapping: LineItemMapping) -> _Outcome:
     missing = year.missing_concept(expression)
     if missing is not None:
         return _Outcome(None, "unmapped", expression, f"stored mapping has no value for {missing}")
+    for row in year.filed_rows or ():
+        if (row.concept in concepts(expression) and row.period.end == year.period_end
+                and (row.period.is_instant if year.item.statement == "balance" else is_annual(row.period))
+                and year.statements.contradicts_parent(row)):
+            return _Outcome(None, "mismatch", expression, f"{row.concept} contradicts its filed calculation")
     off_statement = year.concept_off_statement(expression)
     if off_statement is None:
         return year.found(expression, "stored mapping")
@@ -117,9 +122,7 @@ def _from_label(year: _Year) -> _Outcome | None:
         and (row.unit == year.item.unit or row.unit is None and not year.item.needs_filed_context)
         and (row.period.is_instant if year.item.statement == "balance" else is_annual(row.period))
         and re.fullmatch(r"[a-z][a-z0-9-]*:[A-Za-z0-9]+", row.concept)
-        and (any(re.fullmatch(pattern, row.label, re.IGNORECASE) for pattern in year.item.label_patterns)
-             or any(row.concept == tag and re.fullmatch(pattern, row.label, re.IGNORECASE)
-                    for tag, pattern in year.item.filed_alternatives))
+        and matches_filed_label(year.item, row)
         and standalone_line(year.item, year.statements, row)
         and year.statements.value(year.item.statement, row.concept, year.period_end) is not None
     }

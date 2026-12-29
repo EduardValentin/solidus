@@ -7,9 +7,10 @@ from solidus.figures.annual import AnnualFacts
 from solidus.figures.annual_values import AnnualValues
 from solidus.figures.filed_statements import build_filed_statements, FiledStatements
 from solidus.figures.mapping import resolve, resolve_sources
+from solidus.figures.not_reported import apply_declarations
 from solidus.figures.shared_mappings import apply_examples
 from solidus.figures.statement_totals import supplement_statements
-from solidus.kernel.records import Fact, FiledRow, LineItemMapping, LineItemValue, MappingExample, Period
+from solidus.kernel.records import Fact, FiledRow, LineItemMapping, LineItemValue, MappingExample, NotReportedDeclaration, Period
 
 
 def one(result: list[LineItemValue], line_item: str, fiscal_year: int) -> LineItemValue:
@@ -474,3 +475,7 @@ def test_a_rejected_filed_total_cannot_be_hidden_by_the_formula():
 
     assert result.value is None and result.status == "unmapped"
     assert "needs review" in result.detail
+
+    declaration = NotReportedDeclaration("gross_profit", None, None)
+    [declared] = apply_declarations([result], [declaration], annual.filed, annual.annual, [])
+    assert declared.status == "unmapped" and "needs review" in declared.detail

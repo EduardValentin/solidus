@@ -72,7 +72,7 @@ _ITEMS = (
         "NetIncomeLossAvailableToCommonStockholdersBasic",
     )),
     LineItem("gross_profit", "income", "USD", _gaap("GrossProfit"),
-        example_label=r"gross profit"),
+        example_label=r"(?:total )?gross profit"),
     LineItem("cost_of_revenue", "income", "USD", _gaap(
         "CostOfRevenue",
         "CostOfGoodsAndServicesSold",

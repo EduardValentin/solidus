@@ -31,6 +31,7 @@ from solidus.collection.usecases.derivation import (
     CollectionFailed,
     derive_company,
     DerivedCompany,
+    FOUND_STATUSES,
     write_derived,
     WriteRefused,
 )
@@ -268,6 +269,11 @@ def _first_disagreement(simulation: _Simulation, fiscal_year: int) -> Disagreeme
     return first_disagreement(simulation.concepts, stored, filed)
 
 
+def _unresolved(simulation: _Simulation) -> list[str]:
+    return [f"{value.line_item} in {value.fiscal_year}: {value.detail}" for value in simulation.annual_values
+            if value.line_item == simulation.mapping.line_item and value.status not in FOUND_STATUSES]
+
+
 _RULES: tuple[Callable[[_Simulation], list[str]], ...] = (
-    _unsourced, _double_claims, _broken_identities, _disagreements,
+    _unsourced, _double_claims, _broken_identities, _disagreements, _unresolved,
 )

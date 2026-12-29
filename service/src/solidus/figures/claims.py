@@ -59,6 +59,19 @@ def concept_off_statement(item: LineItem, statements: FiledStatements | None, co
     return concept not in statements.concepts(item.statement)
 
 
+def matches_filed_label(item: LineItem, row: FiledRow) -> bool:
+    return any(re.fullmatch(pattern, row.label, re.I) for pattern in item.label_patterns) or any(
+        row.concept == tag and re.fullmatch(pattern, row.label, re.I) for tag, pattern in item.filed_alternatives)
+
+
+def has_filed_candidate(value: LineItemValue, statements: FiledStatements) -> bool:
+    item = REGISTRY[value.line_item]
+    return any(row.period.end == value.period_end and (
+        matches_filed_label(item, row) or
+        item.example_label and re.fullmatch(item.example_label, " ".join(row.label.split()), re.I))
+        for row in statements.rows.get(item.statement, []))
+
+
 def standalone_line(item: LineItem, statements: FiledStatements, row: FiledRow) -> bool:
     if statements.contradicts_parent(row):
         return False
