@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from solidus.figures.annual_values import AnnualValues
-from solidus.figures.claims import concept_off_statement, FOUND_STATUSES, matches_filed_label, standalone_line
+from solidus.figures.claims import concept_off_statement, FOUND_STATUSES, matches_filed_label, standalone_context, standalone_line
 from solidus.figures.filed_statements import FiledStatements, latest_filed_value
 from solidus.figures.note_sources import verified_note
 from solidus.kernel.facade import (
@@ -101,26 +101,49 @@ class _Year:
         return _Outcome(None, "mismatch", expression, detail)
 
 
+def _confirmed_later(year: _Year, row: FiledRow) -> bool:
+    report = year.later_report()
+    item = year.item
+    if not report or not item.required_parent:
+        return False
+    parts = report.reconciled_children(item.statement, item.required_parent, year.period_end)
+    confirmed = parts.get(row.concept)
+    return bool(confirmed and confirmed.value == row.value and confirmed.label == row.label
+                and standalone_line(item, report, confirmed))
+
+
+def _source_problem(year: _Year, expression: str) -> _Outcome | None:
+    tags = set(concepts(expression))
+    item = year.item
+    for row in year.filed_rows or ():
+        if row.concept not in tags or row.period.end != year.period_end:
+            continue
+        if not (row.period.is_instant if item.statement == "balance" else is_annual(row.period)):
+            continue
+        if year.statements.contradicts_parent(row) and not _confirmed_later(year, row):
+            return _Outcome(None, "mismatch", expression, f"{row.concept} contradicts its filed calculation")
+        if item.qualified_label and re.fullmatch(item.qualified_label, row.label, re.I):
+            return _Outcome(None, "mismatch", expression, "the filing does not confirm a complete line")
+        if len(tags) != 1:
+            continue
+        if (row.concept in dict(item.additive_parts) or matches_filed_label(item, row) or item.qualified_label):
+            if not standalone_context(item, year.statements, row):
+                return _Outcome(None, "mismatch", expression, "the proposed row is not a standalone line")
+    return None
+
+
 def _from_stored(year: _Year, mapping: LineItemMapping) -> _Outcome:
     expression = mapping.expression
-    if note := year.verified_note(expression):
-        return note
+    if mapping.origin in ("proposal", "agent_note"):
+        if note := year.verified_note(expression):
+            return note
+        if mapping.origin == "agent_note":
+            return _Outcome(None, "mismatch", expression, "the approved note source is no longer verified")
     missing = year.missing_concept(expression)
     if missing is not None:
         return _Outcome(None, "unmapped", expression, f"stored mapping has no value for {missing}")
-    for row in year.filed_rows or ():
-        if row.concept not in concepts(expression) or row.period.end != year.period_end:
-            continue
-        if not (row.period.is_instant if year.item.statement == "balance" else is_annual(row.period)):
-            continue
-        if year.statements.contradicts_parent(row):
-            return _Outcome(None, "mismatch", expression, f"{row.concept} contradicts its filed calculation")
-        if expression != row.concept:
-            continue
-        if year.item.qualified_label and re.fullmatch(year.item.qualified_label, row.label, re.I):
-            return _Outcome(None, "mismatch", expression, "the filing does not confirm a complete line")
-        if matches_filed_label(year.item, row) and not standalone_line(year.item, year.statements, row):
-            return _Outcome(None, "mismatch", expression, "the proposed row is not a standalone line")
+    if problem := _source_problem(year, expression):
+        return problem
     off_statement = year.concept_off_statement(expression)
     if off_statement is None:
         match = any(row.concept == expression and row.period.end == year.period_end and
@@ -195,6 +218,9 @@ def _from_defaults(year: _Year) -> _Outcome:
             continue
         off_statement = year.concept_off_statement(expression)
         if off_statement is None:
+            if year.item.qualified_label or expression in dict(year.item.additive_parts):
+                if problem := _source_problem(year, expression):
+                    return problem
             return year.found(expression, "")
         first_mismatch = first_mismatch or year.mismatch(expression, off_statement)
         if restated is None and year.shown_later(expression):

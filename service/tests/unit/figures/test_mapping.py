@@ -540,3 +540,45 @@ def test_current_debt_combines_only_distinct_qualified_siblings(mini_annual, iss
 
     assert one(result.values, "current_debt", 2025).value == (None if issue else 46)
     assert "current_debt" not in result.quarterly
+
+    if issue is None:
+        for component in (loan, due):
+            mapping = LineItemMapping("current_debt", component.concept, 2025, None, "agent")
+            assert value(resolve(annual_values=annual, stored=[mapping]), "current_debt", 2025) == (None, "mismatch")
+
+
+@pytest.mark.parametrize("prefix", [None, "", "  ", "+ ", "- "])
+def test_a_standard_acquisition_subtotal_is_blocked_on_load_and_in_proposals(prefix):
+    tag = "us-gaap:PaymentsToAcquireBusinessesNetOfCashAcquired"
+    fact = annual_fact(tag, 2025, 40)
+    row = FiledRow("cash_flow", 1, 1, tag, "Acquisitions, net of cash acquired, all others", False,
+                   fact.period, fact.value, unit="USD")
+    other = replace(row, concept="ex:Purchase", label="Acquisition of a business", value=60)
+    parents = {r.concept: "us-gaap:NetCashProvidedByUsedInInvestingActivities" for r in (row, other)}
+    report = FiledStatements({"cash_flow": [row, other]}, {}, True, {"cash_flow": parents})
+    annual = AnnualValues(AnnualFacts([fact], years=1), {2025: report})
+    stored = [] if prefix is None else [LineItemMapping("acquisitions", prefix + tag, 2025, None, "agent")]
+
+    result = resolve(annual_values=annual, stored=stored)
+
+    assert value(result, "acquisitions", 2025) == (None, "mismatch")
+
+
+@pytest.mark.parametrize("later_total,later_caption,expected", [
+    (-40, "Acquisitions", 40), (-39, "Acquisitions", None), (-40, "Other purchases", None),
+])
+def test_a_later_filing_can_confirm_the_same_row_with_a_complete_calculation(later_total, later_caption, expected):
+    tag = "us-gaap:PaymentsToAcquireBusinessesNetOfCashAcquired"
+    parent = "us-gaap:NetCashProvidedByUsedInInvestingActivities"
+    fact = annual_fact(tag, 2024, 40)
+    row = FiledRow("cash_flow", 1, 1, tag, "Acquisitions", False, fact.period, fact.value, unit="USD")
+    total = replace(row, concept=parent, value=-50, label="Investing", is_total=True)
+    arcs = [CalculationArc("investing", parent, row.concept, -1)]
+    report = FiledStatements({"cash_flow": [row, total]}, {}, True, {"cash_flow": {tag: parent}},
+                             calculations={"cash_flow": arcs})
+    later = replace(report, rows={"cash_flow": [replace(row, label=later_caption), replace(total, value=later_total)]})
+    annual = AnnualValues(AnnualFacts([fact, annual_fact(tag, 2025, 23)], years=2), {2024: report, 2025: later})
+
+    result = resolve(annual_values=annual, stored=[])
+
+    assert one(result, "acquisitions", 2024).value == expected

@@ -277,15 +277,14 @@ class PostgresReader:
                 AND v.expression = m.expression AND v.period_type = 'FY' AND v.status = 'resolved'
                 AND (m.fiscal_year_from IS NULL OR v.fiscal_year >= m.fiscal_year_from)
                 AND (m.fiscal_year_to IS NULL OR v.fiscal_year <= m.fiscal_year_to)
-            JOIN filed_row r ON r.ticker = v.ticker AND (r.statement = v.statement
-                OR (v.statement = 'balance' AND r.statement = 'note'
-                    AND NOT EXISTS (SELECT 1 FROM filed_row b WHERE b.ticker = r.ticker AND b.accession = r.accession
-                                    AND b.statement = 'balance' AND b.concept = r.concept)))
+            JOIN filed_row r ON r.ticker = v.ticker AND (
+                (m.origin = 'agent' AND r.statement = v.statement)
+                OR (m.origin = 'agent_note' AND v.statement = 'balance' AND r.statement = 'note'))
                 AND r.fiscal_year = v.fiscal_year AND r.period_end = v.period_end
                 AND r.concept = m.expression AND r.value = v.value
-            WHERE m.ticker <> %s AND m.origin = 'agent' AND r.unit IS NOT NULL AND r.value <> 0
+            WHERE m.ticker <> %s AND r.unit IS NOT NULL AND r.value <> 0
                 AND ((r.statement IN ('balance', 'note') AND r.period_start IS NULL)
-                    OR (r.statement <> 'balance' AND r.period_end - r.period_start BETWEEN %s AND %s))
+                    OR (r.statement NOT IN ('balance', 'note') AND r.period_end - r.period_start BETWEEN %s AND %s))
             """, (ticker, ANNUAL_SPAN_MIN_DAYS, ANNUAL_SPAN_MAX_DAYS))
         return {MappingExample(*row) for row in rows}
 

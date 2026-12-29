@@ -84,7 +84,7 @@ def test_a_note_mapping_reuses_only_the_matching_source_in_another_filing(mini_i
 def test_a_stored_note_mapping_is_rechecked_and_stays_annual(mini_inputs, mini_annual):
     tag = "ex:LeaseAsset"
     fact = InstanceFact(tag, "USD", PERIOD, 42, ())
-    mapping = LineItemMapping(ITEM, tag, 2025, 2025, "agent")
+    mapping = LineItemMapping(ITEM, tag, 2025, 2025, "agent_note")
     for label, amount in [(LABEL, 42), ("Lease payments", None)]:
         annual = AnnualValues(mini_annual, {2025: report(mini_inputs, tag, label, [fact])})
 
@@ -92,3 +92,16 @@ def test_a_stored_note_mapping_is_rechecked_and_stays_annual(mini_inputs, mini_a
 
         assert lease(result.values).value == amount
         assert ITEM not in result.quarterly
+
+
+def test_a_saved_note_cannot_turn_into_a_different_statement_line(mini_inputs, mini_annual):
+    tag = "ex:LeaseAsset"
+    fact = InstanceFact(tag, "USD", PERIOD, 92, ())
+    filed = report(mini_inputs, tag, LABEL, [fact])
+    changed = replace(filed.notes[0].row, statement="balance", label="Finance lease assets")
+    updated = replace(filed, rows={"balance": [changed]}, notes=())
+    mapping = LineItemMapping(ITEM, tag, 2025, None, "agent_note")
+
+    result = resolve_sources(annual_values=AnnualValues(mini_annual, {2025: updated}), stored=[mapping])
+
+    assert (lease(result.values).value, lease(result.values).status) == (None, "mismatch")

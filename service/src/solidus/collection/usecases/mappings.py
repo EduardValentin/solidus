@@ -1,5 +1,5 @@
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property, partial
 
 from solidus.collection.usecases.corrections import Corrections
@@ -24,6 +24,7 @@ from solidus.kernel.facade import (
     LineItem,
     LineItemMapping,
     LineItemValue,
+    parse,
     REGISTRY,
     ticker_symbol,
 )
@@ -126,15 +127,24 @@ def propose_mapping(
         ticker = ticker_symbol(ticker)
     except InvalidTicker as error:
         return _rejected([str(error)])
-    mapping = LineItemMapping(line_item, expression, fiscal_year_from, fiscal_year_to, AGENT_ORIGIN)
+    mapping = LineItemMapping(line_item, expression, fiscal_year_from, fiscal_year_to, "proposal")
     malformed = _malformed(mapping)
     if malformed:
         return _rejected(malformed)
+    terms = parse(expression)
+    if len(terms) == 1 and terms[0].sign == 1:
+        mapping = replace(mapping, expression=terms[0].concept)
     try:
         derived = derive_company(context, ticker=ticker, extra=Corrections(mappings=[mapping]))
     except CollectionFailed as failure:
         return _rejected([str(failure)])
-    labels = _Simulation(derived, mapping).labels
+    simulation = _Simulation(derived, mapping)
+    labels = simulation.labels
+    note_years = [year for year in simulation.years if verified_note(
+        simulation.item, derived.annual_values, year, mapping.expression)]
+    if note_years and note_years != simulation.years:
+        return _rejected(["propose the note and statement years separately"], labels)
+    mapping = replace(mapping, origin="agent_note" if note_years else AGENT_ORIGIN)
     reasons = _reasons_to_refuse(mapping, derived)
     if reasons:
         return _rejected(reasons, labels)

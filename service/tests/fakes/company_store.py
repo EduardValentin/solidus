@@ -151,16 +151,14 @@ class InMemoryReader:
         return {
             MappingExample(m.line_item, r.concept, r.label, r.unit, r.negated, r.is_total, r.statement == "note")
             for other, mappings in self._database.mappings.items() if other != ticker
-            for m in mappings if m.origin == "agent"
+            for m in mappings
             for v in self.line_item_values(other)
             if v.line_item == m.line_item and v.expression == m.expression and m.years.covers(v.fiscal_year)
             and v.status == "resolved" and v.period_type == "FY"
-            for year, accession, r in self._database.filed_rows.get(other, [])
+            for year, _, r in self._database.filed_rows.get(other, [])
             if year == v.fiscal_year and r.period.end == v.period_end and (
-                r.statement == REGISTRY[v.line_item].statement or
-                (r.statement == "note" and REGISTRY[v.line_item].statement == "balance" and not any(
-                    a == accession and b.statement == "balance" and b.concept == r.concept
-                    for _, a, b in self._database.filed_rows[other])))
+                (m.origin == "agent" and r.statement == REGISTRY[v.line_item].statement) or
+                (m.origin == "agent_note" and r.statement == "note" and REGISTRY[v.line_item].statement == "balance"))
             and (r.period.is_instant if r.statement in ("balance", "note") else is_annual(r.period))
             and r.concept == v.expression and r.value == v.value and r.unit is not None and r.value != 0
         }

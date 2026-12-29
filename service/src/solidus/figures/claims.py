@@ -74,8 +74,10 @@ def has_filed_candidate(value: LineItemValue, statements: FiledStatements) -> bo
 
 
 def standalone_line(item: LineItem, statements: FiledStatements, row: FiledRow) -> bool:
-    if statements.contradicts_parent(row):
-        return False
+    return standalone_context(item, statements, row) and not statements.contradicts_parent(row)
+
+
+def standalone_context(item: LineItem, statements: FiledStatements, row: FiledRow) -> bool:
     ancestors = statements.ancestors(item.statement, row.concept)
     if item.required_parent and item.required_parent not in ancestors:
         return False

@@ -763,11 +763,14 @@ def test_a_note_example_is_distinct_from_a_statement_example(store):
     row = replace(a_filed_row_of("note", 1, None), label="Accounts payable")
     item = "accounts_payable"
     store.replace_filed_rows("ONE", 2026, "report", [row])
-    store.replace_mappings("ONE", item, [mapping(row.concept, line_item=item)])
+    direct = mapping(row.concept, line_item=item)
+    store.replace_mappings("ONE", item, [replace(direct, origin="agent_note")])
     store.replace_values("ONE", [replace(fy_value(item, 2026, row.value), expression=row.concept)])
 
     example = MappingExample(item, row.concept, row.label, "USD", False, True, from_note=True)
     assert store.mapping_examples("TWO") == {example}
 
     store.replace_filed_rows("ONE", 2026, "report", [row, replace(row, statement="balance")])
+    assert store.mapping_examples("TWO") == {example}
+    store.replace_mappings("ONE", item, [direct])
     assert store.mapping_examples("TWO") == {replace(example, from_note=False)}

@@ -239,7 +239,8 @@ _ITEMS = (
     LineItem("acquisitions", "cash_flow", "USD", _gaap("PaymentsToAcquireBusinessesNetOfCashAcquired"),
         label_patterns=(r"(?:business )?acquisitions?,? net of cash acquired",),
         qualified_label=r"(?:business )?acquisitions?,? net of cash acquired,? all others",
-        competing_label=r"^(?!reissuance of treasury stock ).*(?:acquisition|purchase of (a )?business)",
+        competing_label=(r"^(?!(?:reissuance of treasury stock|issuance of common stock|noncash|gain resulting from) )"
+                         r".*(?:acquisition|purchase of (a )?business)"),
         required_parent=_INVESTING),
     LineItem("debt_issued", "cash_flow", "USD", _gaap(
         "ProceedsFromIssuanceOfLongTermDebt",
