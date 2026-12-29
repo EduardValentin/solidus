@@ -226,3 +226,13 @@ def test_a_mixed_example_cannot_disambiguate_another_company_even_if_its_tags_ma
     rows = [row("country:A", 650, axis=axis), row("country:B", 350, axis=axis), row("ex:Abroad", 350, axis=axis)]
 
     assert breakdown_candidate("regions", [report(rows)], YEARS, frozenset({example})) is None
+
+
+def test_customer_concentrations_alone_neither_establish_nor_contradict_an_unrelated_declaration():
+    for axis in ("srt:MajorCustomersAxis", "us-gaap:ConcentrationRiskByBenchmarkAxis"):
+        customer = row("ex:Customer", 350, axis=axis)
+        partial = row("ex:Online", 400, axis="us-gaap:ContractWithCustomerSalesChannelAxis")
+
+        assert not report([customer]).permits_absence("channels")
+        assert report([customer]).permits_absence("channels", declared=True)
+        assert not report([customer, partial]).permits_absence("channels", declared=True)

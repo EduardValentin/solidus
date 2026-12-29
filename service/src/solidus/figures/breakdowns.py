@@ -3,7 +3,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from solidus.figures.revenue_structure import axis_name, BREAKDOWN_AXES, reconciles
+from solidus.figures.revenue_structure import axis_name, BREAKDOWN_AXES, CONCENTRATION_AXES, reconciles
 from solidus.kernel.facade import (
     Breakdown,
     BreakdownFigure,
@@ -42,13 +42,18 @@ class AnnualReportSegments:
             return False
         rows = [f for f in self.figures if f.concept in REGISTRY["revenue"].defaults
                 and f.period.end == self.period_end and is_annual(f.period)]
-        if any(f.concept not in self.concepts or not f.dimensions or
-               any(axis_name(a) not in BREAKDOWN_AXES.values() for a, _, _ in f.dimensions) for f in rows):
+        axes = {axis for row in rows for axis, _, _ in row.dimensions}
+        if any(not row.dimensions for row in rows):
+            return False
+        if any(axis_name(axis) not in BREAKDOWN_AXES.values() for axis in axes - CONCENTRATION_AXES):
             return False
         matching = [f for f in rows if any(axis_name(a) == BREAKDOWN_AXES[name] for a, _, _ in f.dimensions)]
+        if declared and not matching:
+            return True
+        if axes & CONCENTRATION_AXES or any(row.concept not in self.concepts for row in rows):
+            return False
         if not matching:
-            return declared or (len(rows) <= 1 and all(
-                len(row.dimensions) == 1 and row.value == self.total for row in rows))
+            return not rows or (len(rows) == 1 and len(rows[0].dimensions) == 1 and rows[0].value == self.total)
         members = {tag for row in matching for axis, tag, _ in row.dimensions
                    if axis_name(axis) == BREAKDOWN_AXES[name]}
         direct = [row for row in matching if len(row.dimensions) == 1]

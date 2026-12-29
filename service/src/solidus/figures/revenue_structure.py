@@ -8,6 +8,7 @@ BREAKDOWN_AXES: Mapping[str, str] = {
     "products": "ProductOrServiceAxis",
     "channels": "ContractWithCustomerSalesChannelAxis",
 }
+CONCENTRATION_AXES = {"srt:MajorCustomersAxis", "us-gaap:ConcentrationRiskByBenchmarkAxis"}
 BREAKDOWN_TOLERANCE = 0.001
 
 
