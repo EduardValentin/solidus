@@ -142,12 +142,48 @@ def _source_problem(year: _Year, expression: str) -> _Outcome | None:
     return None
 
 
+def _filed_source(year: _Year, mapping: LineItemMapping) -> tuple | None:
+    if not year.statements:
+        return None
+    if mapping.from_note:
+        note = verified_note(year.item, year.annual_values, year.fiscal_year, mapping.expression)
+        if not note:
+            return None
+        rows = [note.row]
+    else:
+        rows = year.filed_rows or []
+    source = []
+    for tag in concepts(mapping.expression):
+        matched = [r for r in rows if r.concept == tag and r.period.end == year.period_end
+                   and (r.period.is_instant if year.item.statement == "balance" else is_annual(r.period))]
+        if len(matched) != 1:
+            return None
+        row = matched[0]
+        if not row.label.strip() or row.unit != year.item.unit:
+            return None
+        if not mapping.from_note and year.annual_values.values(tag).get(year.fiscal_year) != row.value:
+            return None
+        source.append((tag, " ".join(row.label.casefold().split()), row.unit, row.negated, row.is_total))
+    return tuple(source)
+
+
+def _same_filed_source(year: _Year, mapping: LineItemMapping) -> bool:
+    prior = year.annual_values.annual.year_before(year.fiscal_year)
+    if prior is None:
+        return False
+    before = _Year(prior, year.item, year.annual_values.filed.get(prior), year.annual_values)
+    source = _filed_source(before, mapping)
+    return bool(source and source == _filed_source(year, mapping))
+
+
 def _from_stored(year: _Year, mapping: LineItemMapping) -> _Outcome:
     expression = mapping.expression
-    if mapping.origin in ("proposal", "agent_note"):
+    if mapping.from_company_rule and not _same_filed_source(year, mapping):
+        return _Outcome(None, "mismatch", expression, "the prior company source is no longer verified")
+    if mapping.origin == "proposal" or mapping.from_note:
         if note := year.verified_note(expression):
             return note
-        if mapping.origin == "agent_note":
+        if mapping.from_note:
             return _Outcome(None, "mismatch", expression, "the approved note source is no longer verified")
     missing = year.missing_concept(expression)
     if missing is not None:

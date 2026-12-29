@@ -1569,6 +1569,12 @@ export interface components {
              * @description The last fiscal year the breakdown covers, or null for every year from fiscal_year_from.
              */
             fiscal_year_to?: number | null;
+            /**
+             * Company Only
+             * @description Keep this source private to the company. Set false only to offer a generic standard-tag example. The service still excludes custom tags, formulas and unapproved captions.
+             * @default true
+             */
+            company_only: boolean;
         };
         /**
          * BrokenPanelAnswer
@@ -2455,6 +2461,12 @@ export interface components {
              * @description The last fiscal year the mapping covers, or null for every year from fiscal_year_from.
              */
             fiscal_year_to?: number | null;
+            /**
+             * Company Only
+             * @description Keep this source private to the company. Set false only to offer a generic standard-tag example. The service still excludes custom tags, formulas and unapproved captions.
+             * @default true
+             */
+            company_only: boolean;
         };
         /** Member */
         Member: {

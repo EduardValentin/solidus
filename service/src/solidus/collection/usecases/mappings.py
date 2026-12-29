@@ -26,6 +26,7 @@ from solidus.kernel.facade import (
     LineItemValue,
     parse,
     REGISTRY,
+    standard_concept,
     ticker_symbol,
 )
 from solidus.collection.ports.facade import DatabaseBusy
@@ -122,6 +123,7 @@ def propose_mapping(
     expression: str,
     fiscal_year_from: int | None = None,
     fiscal_year_to: int | None = None,
+    company_only: bool = True,
 ) -> ProposalResult:
     try:
         ticker = ticker_symbol(ticker)
@@ -133,7 +135,8 @@ def propose_mapping(
         return _rejected(malformed)
     terms = parse(expression)
     if len(terms) == 1 and terms[0].sign == 1:
-        mapping = replace(mapping, expression=terms[0].concept)
+        mapping = replace(mapping, expression=terms[0].concept,
+                          company_only=company_only or not standard_concept(terms[0].concept))
     try:
         derived = derive_company(context, ticker=ticker, extra=Corrections(mappings=[mapping]))
     except CollectionFailed as failure:
@@ -145,12 +148,12 @@ def propose_mapping(
     if note_years and note_years != simulation.years:
         return _rejected(["propose the note and statement years separately"], labels)
     mapping = replace(mapping, origin="agent_note" if note_years else AGENT_ORIGIN)
-    reasons = _reasons_to_refuse(mapping, derived)
+    reasons = mapping_refusals(mapping, derived)
     if reasons:
         return _rejected(reasons, labels)
     try:
         stored = write_derived(context, derived, save=Corrections(mappings=[mapping]),
-                               refusal=partial(_reasons_to_refuse, mapping))
+                               refusal=partial(mapping_refusals, mapping))
     except WriteRefused as refused:
         return _rejected(refused.reasons, _Simulation(refused.derived, mapping).labels)
     except DatabaseBusy as error:
@@ -161,7 +164,7 @@ def propose_mapping(
     return ProposalResult(True, [], simulation.proposed_values, simulation.labels)
 
 
-def _reasons_to_refuse(mapping: LineItemMapping, derived: DerivedCompany) -> list[str]:
+def mapping_refusals(mapping: LineItemMapping, derived: DerivedCompany) -> list[str]:
     simulation = _Simulation(derived, mapping)
     for rule in _RULES:
         reasons = rule(simulation)

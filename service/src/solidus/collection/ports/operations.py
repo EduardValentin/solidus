@@ -15,7 +15,7 @@ class CollectionOperations(Protocol):
 
     def propose_mapping(
         self, *, ticker: str, line_item: str, expression: str,
-        fiscal_year_from: int | None, fiscal_year_to: int | None,
+        fiscal_year_from: int | None, fiscal_year_to: int | None, company_only: bool = True,
     ) -> dict: ...
 
     def resolve_gap(
@@ -41,7 +41,7 @@ class CollectionOperations(Protocol):
 
     def propose_breakdown(
         self, *, ticker: str, name: str, members: object,
-        fiscal_year_from: int | None, fiscal_year_to: int | None,
+        fiscal_year_from: int | None, fiscal_year_to: int | None, company_only: bool = True,
     ) -> dict: ...
 
     def read_table(self, *, company: str, table: str) -> dict: ...

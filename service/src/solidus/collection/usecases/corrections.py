@@ -9,9 +9,19 @@ class Corrections:
     mappings: Sequence[LineItemMapping] = ()
     declarations: Sequence[NotReportedDeclaration] = ()
     breakdowns: Sequence[Breakdown] = ()
-    examples: frozenset[MappingExample] = frozenset()
-    breakdown_examples: frozenset[BreakdownExample] = frozenset()
     evidence: tuple[GapEvidence, ...] = ()
+
+
+@dataclass(frozen=True)
+class SharedExamples:
+    mappings: frozenset[MappingExample]
+    breakdowns: frozenset[BreakdownExample]
+
+
+@dataclass(frozen=True)
+class SavedRules:
+    company: Corrections
+    shared: SharedExamples
 
 
 def with_extra[T: (LineItemMapping, Breakdown)](

@@ -4,7 +4,7 @@ from contextlib import closing
 import pytest
 
 from fakes import InMemoryStore
-from support.mini_company import MINI_ACCESSION
+from support.mini_company import add_annual_report_for_2026, MINI_ACCESSION
 from solidus.collection.ports.sources import SecUnavailable
 from solidus.collection.usecases import mappings as mappings_usecase
 
@@ -309,7 +309,7 @@ def test_direct_proposals_cannot_override_a_contradictory_current_asset_calculat
         assert store.mappings("OTHER") == []
 
 
-def test_close_gaps_keeps_a_custom_note_source_with_its_issuer(context_mini, mini_sec):
+def _approve_custom_note(context_mini, mini_sec):
     folder = mini_sec / MINI_ACCESSION
     summary = folder / "FilingSummary.xml"
     summary.write_text(summary.read_text().replace("</MyReports>", """
@@ -336,9 +336,33 @@ def test_close_gaps_keeps_a_custom_note_source_with_its_issuer(context_mini, min
     assert [r["concept"] for r in rows] == ["mini:LeaseAsset"]
 
     proposal = propose_mapping(context_mini, ticker="MINI", line_item=item,
-                               expression="mini:LeaseAsset", fiscal_year_from=2025)
+                               expression="mini:LeaseAsset", fiscal_year_from=2025, fiscal_year_to=2025)
 
     assert proposal.accepted and proposal.values == {2025: 61}
+    return presentation, labels, instance
+
+
+def test_a_company_note_rule_uses_the_new_amount_and_stays_annual(context_mini, mini_sec):
+    _approve_custom_note(context_mini, mini_sec)
+    folder = add_annual_report_for_2026(mini_sec)
+    path = folder / "mini-20251231_htm.xml"
+    path.write_text(path.read_text().replace(">61<", ">94<"))
+
+    receipt = collect_company(context_mini, ticker="MINI")
+
+    assert receipt.reason is None
+    item = "operating_lease_assets"
+    assert annual_value(context_mini, item, 2026).value == 94
+    with closing(context_mini.read_store()) as store:
+        assert [m.origin for m in store.mappings("MINI")] == ["agent_note", "company_note"]
+        assert not store.mapping_examples("OTHER")
+        assert not any(v.value is not None for v in store.line_item_values("MINI")
+                       if v.line_item == item and v.period_type != "FY")
+
+
+def test_close_gaps_keeps_a_custom_note_source_with_its_issuer(context_mini, mini_sec):
+    presentation, labels, instance = _approve_custom_note(context_mini, mini_sec)
+    item = "operating_lease_assets"
     context = _second_issuer(context_mini, mini_sec, "Treasury bills", 188)
     for path in (presentation, labels, instance):
         path.write_text(path.read_text().replace("mini_Lease", "other_Lease").replace(">61<", ">94<"))

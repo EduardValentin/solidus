@@ -68,13 +68,13 @@ READABLE_TABLES: Mapping[str, ReadableTable] = MappingProxyType({
          "period_start", "period_end", "value", "negated", "unit"),
         ("ticker", "accession", "statement", "position", "period_end")),
     "mappings": ReadableTable(
-        ("ticker", "line_item", "expression", "fiscal_year_from", "fiscal_year_to", "origin"), ("ticker",)),
+        ("ticker", "line_item", "expression", "fiscal_year_from", "fiscal_year_to", "origin", "company_only"), ("ticker",)),
     "declarations": ReadableTable(
         ("ticker", "line_item", "fiscal_year_from", "fiscal_year_to"),
         ("ticker", "line_item", "fiscal_year_from", "fiscal_year_to")),
     "no_breakdown_declarations": ReadableTable(("ticker", "name"), ("ticker", "name")),
     "breakdowns": ReadableTable(
-        ("ticker", "name", "line_item", "members", "fiscal_year_from", "fiscal_year_to"), ("ticker",)),
+        ("ticker", "name", "line_item", "members", "fiscal_year_from", "fiscal_year_to", "company_only"), ("ticker",)),
     "breakdown_figures": ReadableTable(
         ("ticker", "breakdown", "member", "position", "fiscal_year", "period_end", "value", "share_pct",
          "growth_pct"),

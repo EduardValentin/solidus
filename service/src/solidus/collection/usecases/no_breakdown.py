@@ -34,7 +34,7 @@ def declare_no_breakdown(context: ServiceContext, *, ticker: str, name: str) -> 
     with closing(context.read_store()) as store:
         if store.known_company(ticker) is None:
             return _rejected(name, [f"{ticker} is not loaded; load it with request_load first"])
-    reasons = [*_saved(ticker, name, derived.saved.breakdowns), *_settled(ticker, name, derived)]
+    reasons = [*_saved(ticker, name, derived.saved.company.breakdowns), *_settled(ticker, name, derived)]
     if reasons:
         return _rejected(name, reasons)
     try:
@@ -65,7 +65,7 @@ def _settled(ticker: str, name: str, derived: DerivedCompany) -> list[str]:
         return [f"{ticker} needs a filed annual revenue source for fiscal {latest} to check {name}"]
     if report.permits_absence(name, declared=True):
         return []
-    if not breakdown_candidate(name, [report], [latest], derived.saved.breakdown_examples):
+    if not breakdown_candidate(name, [report], [latest], derived.saved.shared.breakdowns):
         return [f"the filed revenue rows do not establish that {name} is absent"]
     return [f"the filed rows of {ticker} settle {name} by adding up to revenue; "
             "refresh the company and the service saves it"]

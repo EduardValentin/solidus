@@ -155,10 +155,23 @@ class LineItemMapping:
     fiscal_year_from: int | None
     fiscal_year_to: int | None
     origin: str
+    company_only: bool = True
 
     @property
     def years(self) -> YearRange:
         return YearRange(self.fiscal_year_from, self.fiscal_year_to)
+
+    @property
+    def from_note(self) -> bool:
+        return self.origin in ("agent_note", "company_note")
+
+    @property
+    def from_company_rule(self) -> bool:
+        return self.origin in ("company_rule", "company_note")
+
+    def for_new_year(self, year: int) -> "LineItemMapping":
+        return replace(self, fiscal_year_from=year, fiscal_year_to=year,
+                       origin="company_note" if self.from_note else "company_rule", company_only=True)
 
     def overlaps(self, other: "LineItemMapping") -> bool:
         return self.years.overlaps(other.years)
@@ -290,6 +303,7 @@ class Breakdown:
     members: tuple[BreakdownMember, ...]
     fiscal_year_from: int | None
     fiscal_year_to: int | None
+    company_only: bool = True
 
     @property
     def years(self) -> YearRange:

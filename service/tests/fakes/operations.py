@@ -168,9 +168,9 @@ class RecordingOperations:
     def read_gap_sources(self, *, ticker, group, offset):
         return self._call("read_gap_sources", ticker=ticker, group=group, offset=offset)
 
-    def propose_mapping(self, *, ticker, line_item, expression, fiscal_year_from, fiscal_year_to):
+    def propose_mapping(self, *, ticker, line_item, expression, fiscal_year_from, fiscal_year_to, company_only):
         return self._call("propose_mapping", ticker=ticker, line_item=line_item,
-                          expression=expression, fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to)
+                          expression=expression, fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to, company_only=company_only)
 
     def resolve_gap(self, **kwargs):
         return self._call("resolve_gap", **kwargs)
@@ -192,9 +192,9 @@ class RecordingOperations:
         return self._call("read_data", table=table, ticker=ticker, filters=filters,
                           limit=limit, offset=offset)
 
-    def propose_breakdown(self, *, ticker, name, members, fiscal_year_from, fiscal_year_to):
+    def propose_breakdown(self, *, ticker, name, members, fiscal_year_from, fiscal_year_to, company_only):
         return self._call("propose_breakdown", ticker=ticker, name=name, members=members,
-                          fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to)
+                          fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to, company_only=company_only)
 
     def read_table(self, *, company, table):
         return self._call("read_table", company=company, table=table)

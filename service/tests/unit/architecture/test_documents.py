@@ -8,8 +8,8 @@ from fakes.tool_scopes import OWNERS_OWN
 from solidus.interfaces.wire.facade import tool_names
 
 REPO = Path(__file__).parents[4]
-MANUAL = REPO / "AGENTS.md"
-DOCUMENTS = (MANUAL, REPO / "README.md", *sorted((REPO / "docs").rglob("*.md")))
+MANUAL = REPO / "docs" / "development.md"
+DOCUMENTS = (REPO / "AGENTS.md", REPO / "README.md", *sorted((REPO / "docs").rglob("*.md")))
 WORD_LIMIT = 3500
 
 CODE = re.compile(r"```.*?```|`[^`\n]+`", re.DOTALL)
@@ -69,7 +69,8 @@ def test_a_path_that_does_not_exist_is_noticed(tmp_path):
 
 
 def test_the_manual_stays_within_its_word_limit():
-    assert len(MANUAL.read_text(encoding="utf-8").split()) <= WORD_LIMIT
+    for document in (REPO / "AGENTS.md", MANUAL):
+        assert len(document.read_text(encoding="utf-8").split()) <= WORD_LIMIT
 
 
 def test_the_manual_names_every_tool_in_one_table():

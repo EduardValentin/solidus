@@ -145,7 +145,8 @@ def _select(table: str, ticker: str | None, filters: Mapping[str, object]) -> tu
 
 def _breakdown(row: dict) -> Breakdown:
     members = tuple(BreakdownMember(member["name"], tuple(member["tags"])) for member in row["members"])
-    return Breakdown(row["name"], row["line_item"], members, row["fiscal_year_from"], row["fiscal_year_to"])
+    return Breakdown(row["name"], row["line_item"], members, row["fiscal_year_from"], row["fiscal_year_to"],
+                     row["company_only"])
 
 
 def _members_json(members: Iterable[BreakdownMember]) -> Jsonb:
@@ -262,8 +263,8 @@ class PostgresReader:
     def breakdown_examples(self, ticker: str) -> set[BreakdownExample]:
         with self._connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute("""
-                SELECT DISTINCT name, line_item, members, fiscal_year_from, fiscal_year_to
-                FROM breakdown b WHERE ticker <> %s AND EXISTS (
+                SELECT DISTINCT name, line_item, members, fiscal_year_from, fiscal_year_to, company_only
+                FROM breakdown b WHERE NOT company_only AND ticker <> %s AND EXISTS (
                     SELECT 1 FROM breakdown_figure f WHERE f.ticker = b.ticker AND f.breakdown = b.name
                         AND (b.fiscal_year_from IS NULL OR f.fiscal_year >= b.fiscal_year_from)
                         AND (b.fiscal_year_to IS NULL OR f.fiscal_year <= b.fiscal_year_to)
@@ -285,7 +286,7 @@ class PostgresReader:
                 OR (m.origin = 'agent_note' AND v.statement = 'balance' AND r.statement = 'note'))
                 AND r.fiscal_year = v.fiscal_year AND r.period_end = v.period_end
                 AND r.concept = m.expression AND r.value = v.value
-            WHERE m.ticker <> %s AND r.unit IS NOT NULL AND r.value <> 0
+            WHERE NOT m.company_only AND m.ticker <> %s AND r.unit IS NOT NULL AND r.value <> 0
                 AND ((r.statement IN ('balance', 'note') AND r.period_start IS NULL)
                     OR (r.statement NOT IN ('balance', 'note') AND r.period_end - r.period_start BETWEEN %s AND %s))
             """, (ticker, ANNUAL_SPAN_MIN_DAYS, ANNUAL_SPAN_MAX_DAYS))
@@ -293,7 +294,7 @@ class PostgresReader:
 
     def mappings(self, ticker: str) -> list[LineItemMapping]:
         cursor = self._connection.execute(
-            "SELECT line_item, expression, fiscal_year_from, fiscal_year_to, origin "
+            "SELECT line_item, expression, fiscal_year_from, fiscal_year_to, origin, company_only "
             "FROM mapping WHERE ticker = %s ORDER BY id", (ticker,))
         return [LineItemMapping(*row) for row in cursor]
 
@@ -315,7 +316,7 @@ class PostgresReader:
 
     def breakdowns(self, ticker: str) -> list[Breakdown]:
         with self._connection.cursor(row_factory=dict_row) as cursor:
-            cursor.execute("SELECT name, line_item, members, fiscal_year_from, fiscal_year_to "
+            cursor.execute("SELECT name, line_item, members, fiscal_year_from, fiscal_year_to, company_only "
                            "FROM breakdown WHERE ticker = %s ORDER BY id", (ticker,))
             return [_breakdown(row) for row in cursor]
 
@@ -535,7 +536,7 @@ class PostgresStore(PostgresReader):
     def replace_mappings(self, ticker: str, line_item: str, mappings: Sequence[LineItemMapping]) -> None:
         with self.transaction():
             cursor = self._connection.execute(
-                "SELECT id, line_item, expression, fiscal_year_from, fiscal_year_to, origin "
+                "SELECT id, line_item, expression, fiscal_year_from, fiscal_year_to, origin, company_only "
                 "FROM mapping WHERE ticker = %s AND line_item = %s ORDER BY id", (ticker, line_item))
             saved = [(row[0], LineItemMapping(*row[1:])) for row in cursor]
             stale_ids, to_insert = _rows_to_replace(saved, mappings)
@@ -543,8 +544,8 @@ class PostgresStore(PostgresReader):
             with self._connection.cursor() as inserting:
                 inserting.executemany(
                     _insert("mapping", ("ticker", "line_item", "expression", "fiscal_year_from", "fiscal_year_to",
-                                        "origin")),
-                    [(ticker, m.line_item, m.expression, m.fiscal_year_from, m.fiscal_year_to, m.origin)
+                                        "origin", "company_only")),
+                    [(ticker, m.line_item, m.expression, m.fiscal_year_from, m.fiscal_year_to, m.origin, m.company_only)
                      for m in to_insert])
 
     def save_gap_evidence(self, ticker: str, evidence: GapEvidence) -> None:
@@ -574,7 +575,7 @@ class PostgresStore(PostgresReader):
     def replace_breakdowns(self, ticker: str, name: str, breakdowns: Sequence[Breakdown]) -> None:
         with self.transaction():
             with self._connection.cursor(row_factory=dict_row) as cursor:
-                cursor.execute("SELECT id, name, line_item, members, fiscal_year_from, fiscal_year_to "
+                cursor.execute("SELECT id, name, line_item, members, fiscal_year_from, fiscal_year_to, company_only "
                                "FROM breakdown WHERE ticker = %s AND name = %s ORDER BY id", (ticker, name))
                 saved = [(row["id"], _breakdown(row)) for row in cursor]
             stale_ids, to_insert = _rows_to_replace(saved, breakdowns)
@@ -582,8 +583,9 @@ class PostgresStore(PostgresReader):
             with self._connection.cursor() as inserting:
                 inserting.executemany(
                     _insert("breakdown", ("ticker", "name", "line_item", "members", "fiscal_year_from",
-                                          "fiscal_year_to")),
-                    [(ticker, b.name, b.line_item, _members_json(b.members), b.fiscal_year_from, b.fiscal_year_to)
+                                          "fiscal_year_to", "company_only")),
+                    [(ticker, b.name, b.line_item, _members_json(b.members), b.fiscal_year_from, b.fiscal_year_to,
+                      b.company_only)
                      for b in to_insert])
 
     def replace_breakdown_figures(self, ticker: str, figures: Sequence[BreakdownFigure]) -> None:

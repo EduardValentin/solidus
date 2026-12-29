@@ -8,12 +8,14 @@ from datetime import UTC, datetime
 
 import pytest
 from fakes import InMemoryStore
+from support.mini_company import add_annual_report_for_2026
 from solidus.collection.usecases.corrections import Corrections
 from solidus.kernel.records import Breakdown, BreakdownMember, CheckResult, Company, LineItemMapping
 from solidus.collection.usecases import collect_company as collecting, derivation
 from solidus.collection.usecases.collect_company import _receipt, collect_company
 from solidus.collection.usecases.derivation import derive_company, save_breakdown, save_mapping, Sources
 from solidus.collection.usecases.report_tables import report_data
+from solidus.collection.usecases.mappings import propose_mapping
 
 MINI_ACCESSION = "0000000000-26-000001"
 COLLECTED_AT = datetime(2026, 11, 19, 12, 0, tzinfo=UTC)
@@ -331,28 +333,13 @@ def _add_quarterly_report(mini_sec, accession, filed):
     path.write_text(json.dumps(submissions))
 
 
-def _add_annual_report_for_2026(mini_sec, accession):
-    shutil.copytree(mini_sec / MINI_ACCESSION, mini_sec / accession)
-    path = mini_sec / "company_facts.json"
-    payload = json.loads(path.read_text())
-    for concepts in payload["facts"].values():
-        for body in concepts.values():
-            for entries in body["units"].values():
-                entries.extend(
-                    {**entry, **{key: entry[key].replace("2025", "2026") for key in ("start", "end") if key in entry},
-                     "accn": accession, "fy": 2026, "filed": "2027-02-15"}
-                    for entry in list(entries) if entry["end"].startswith("2025")
-                )
-    path.write_text(json.dumps(payload))
-
-
 def test_filed_rows_of_filings_no_longer_collected_are_pruned(context_mini, mini_sec):
     quarterly, annual_2026 = "0000000000-26-000002", "0000000000-27-000001"
     _add_quarterly_report(mini_sec, quarterly, "2026-05-08")
     collect_company(context_mini, ticker="MINI")
     assert context_mini.store().rows("filed_statement", "MINI", accession=quarterly)
 
-    _add_annual_report_for_2026(mini_sec, annual_2026)
+    add_annual_report_for_2026(mini_sec, annual_2026)
     receipt = collect_company(context_mini, ticker="MINI")
     store = context_mini.store()
     assert receipt.periods["annual"] == [2024, 2025, 2026]
@@ -558,6 +545,21 @@ def _add_first_quarter_of_2026(mini_sec):
         payload["facts"][taxonomy][name]["units"]["USD"].append(
             _entry(start, "2026-03-31", value, FIRST_QUARTER_ACCESSION, "10-Q", "2026-05-08"))
     path.write_text(json.dumps(payload))
+
+
+def test_quarter_refresh_reuses_the_company_mapping_with_the_new_quarters_own_facts(collected_mini, mini_sec):
+    assert propose_mapping(collected_mini, ticker="MINI", line_item="short_term_investments",
+                           expression=BILLS, fiscal_year_from=2025, fiscal_year_to=2025).accepted
+    _add_first_quarter_of_2026(mini_sec)
+
+    receipt = collect_company(collected_mini, ticker="MINI")
+
+    assert receipt.reason is None
+    with closing(collected_mini.read_store()) as store:
+        [row] = store.rows("quarters", "MINI", line_item="short_term_investments",
+                           period_type="Q", fiscal_year=2026, fiscal_quarter=1)
+        assert row["value"] == 200 and row["expression"] == BILLS
+        assert not store.mapping_examples("OTHER")
 
 
 def _collect_a_company_without_debt(context, mini_sec):

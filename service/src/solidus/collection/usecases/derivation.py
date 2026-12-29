@@ -1,10 +1,10 @@
 from collections.abc import Callable, Sequence
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from operator import attrgetter
 
-from solidus.collection.usecases.corrections import Corrections, with_extra
+from solidus.collection.usecases.corrections import Corrections, SavedRules, SharedExamples, with_extra
 from solidus.figures.facade import (
     AnnualFacts,
     AnnualReportSegments,
@@ -110,7 +110,7 @@ class DerivedCompany:
     breakdown_figures: list[BreakdownFigure]
     breakdown_failures: dict[str, dict[int, str]]
     applied_evidence: tuple[GapEvidence, ...]
-    saved: Corrections
+    saved: SavedRules
     extra: Corrections
 
     @property
@@ -181,14 +181,30 @@ def derive_company(context: ServiceContext, *, ticker: str, extra: Corrections =
     return derive_or_fail(context, ticker_symbol(ticker), Sources(context.now), extra)
 
 
+def with_mappings(derived: DerivedCompany, mappings: Sequence[LineItemMapping]) -> DerivedCompany:
+    return _derive(derived.fetched, derived.saved, replace(derived.extra, mappings=mappings))
+
+
 def with_breakdowns(derived: DerivedCompany, breakdowns: Sequence[Breakdown]) -> DerivedCompany:
-    return _derive(derived.fetched, derived.saved, Corrections(breakdowns=breakdowns))
+    return _derive(derived.fetched, derived.saved, replace(derived.extra, breakdowns=breakdowns))
 
 
-def _corrections(context: ServiceContext, store: StoreReader, ticker: str) -> Corrections:
-    return Corrections(store.mappings(ticker), store.declarations(ticker), store.breakdowns(ticker),
-                       frozenset(store.mapping_examples(ticker)), frozenset(store.breakdown_examples(ticker)),
-                       current_evidence(context, store, ticker, store.gap_evidence(ticker)))
+def _corrections(context: ServiceContext, store: StoreReader, company: Company) -> SavedRules:
+    ticker = company.ticker
+    known = store.known_company(ticker)
+    if known and known.company.cik != company.cik:
+        raise CollectionFailed(f"{ticker} now identifies a different SEC issuer. Its saved data and rules were kept.")
+    local = Corrections(
+        mappings=tuple(store.mappings(ticker)),
+        declarations=tuple(store.declarations(ticker)),
+        breakdowns=tuple(store.breakdowns(ticker)),
+        evidence=current_evidence(context, store, ticker, store.gap_evidence(ticker)),
+    )
+    shared = SharedExamples(
+        mappings=frozenset(store.mapping_examples(ticker)),
+        breakdowns=frozenset(store.breakdown_examples(ticker)),
+    )
+    return SavedRules(local, shared)
 
 
 def write_derived(
@@ -198,8 +214,8 @@ def write_derived(
     ticker = derived.company.ticker
     with closing(context.store()) as store, store.transaction():
         store.lock_company(ticker)
-        saved = _corrections(context, store, ticker)
-        stored = derived if _same_corrections(saved, derived.saved) else _derived_again(derived, saved)
+        saved = _corrections(context, store, derived.company)
+        stored = derived if saved == derived.saved else _derive(derived.fetched, saved, derived.extra)
         if stored is not derived and refusal is not None:
             reasons = refusal(stored)
             if reasons:
@@ -217,19 +233,6 @@ def write_derived(
             save_breakdown(store, ticker, breakdown)
         _write(store, stored, context.now())
     return stored
-
-
-def _same_corrections(saved: Corrections, other: Corrections) -> bool:
-    if saved.evidence != other.evidence:
-        return False
-    if saved.examples != other.examples or saved.breakdown_examples != other.breakdown_examples:
-        return False
-    return (list(saved.mappings), list(saved.declarations), list(saved.breakdowns)) == (
-        list(other.mappings), list(other.declarations), list(other.breakdowns))
-
-
-def _derived_again(derived: DerivedCompany, saved: Corrections) -> DerivedCompany:
-    return _derive(derived.fetched, saved, derived.extra)
 
 
 def save_mapping(store: Store, ticker: str, mapping: LineItemMapping) -> None:
@@ -278,12 +281,12 @@ def _collect(context: ServiceContext, ticker: str, sources: Sources, extra: Corr
         sources.add(f"submissions page {page}")
     parsed, skipped = _parse_filings(sec, parser, cik, filings_to_read(annual, facts, filings), sources)
     fetched = _FetchedCompany(company, filings, parsed, skipped, list(facts), annual, context.years)
-    return _derive(fetched, _saved_corrections(context, ticker), extra)
+    return _derive(fetched, _saved_corrections(context, company), extra)
 
 
-def _saved_corrections(context: ServiceContext, ticker: str) -> Corrections:
+def _saved_corrections(context: ServiceContext, company: Company) -> SavedRules:
     with closing(context.read_store()) as store:
-        return _corrections(context, store, ticker)
+        return _corrections(context, store, company)
 
 
 def _combined(saved: Corrections, extra: Corrections) -> Corrections:
@@ -369,14 +372,14 @@ def _segment_reports(
     return reports
 
 
-def _derive(fetched: _FetchedCompany, saved: Corrections, extra: Corrections) -> DerivedCompany:
+def _derive(fetched: _FetchedCompany, saved: SavedRules, extra: Corrections) -> DerivedCompany:
     annual, parsed, facts = fetched.annual, fetched.parsed, fetched.facts
-    corrections = _combined(saved, extra)
+    corrections = _combined(saved.company, extra)
     stored_mappings = corrections.mappings
     filed = _annual_statements(annual, parsed)
     annual_values = AnnualValues(annual, filed)
     direct = resolve_sources(annual_values=annual_values, stored=stored_mappings)
-    values = apply_examples(direct.values, annual_values, saved.examples)
+    values = apply_examples(direct.values, annual_values, saved.shared.mappings)
     checks = run_checks(values=values, annual_values=annual_values)
     values = apply_check_failures(values, checks)
     values = supplement_statements(values, annual_values)

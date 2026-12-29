@@ -20,6 +20,7 @@ class MappingProposal(BaseModel):
     expression: str = Field(description=descriptions.EXPRESSION)
     fiscal_year_from: int | None = Field(default=None, description=descriptions.FISCAL_YEAR_FROM)
     fiscal_year_to: int | None = Field(default=None, description=descriptions.FISCAL_YEAR_TO)
+    company_only: bool = Field(default=True, description=descriptions.COMPANY_ONLY)
 
 
 class GapResolution(BaseModel):
@@ -60,6 +61,7 @@ class BreakdownProposal(BaseModel):
         description=descriptions.BREAKDOWN_MEMBERS)
     fiscal_year_from: int | None = Field(default=None, description=descriptions.BREAKDOWN_YEAR_FROM)
     fiscal_year_to: int | None = Field(default=None, description=descriptions.BREAKDOWN_YEAR_TO)
+    company_only: bool = Field(default=True, description=descriptions.COMPANY_ONLY)
 
 
 class WebDocument(BaseModel):
