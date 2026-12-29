@@ -20,15 +20,16 @@ Work on these gaps of this ticker only.
 
 ## A line item
 
-1. Read the statement as filed (`read_statement_as_filed`) for one year of the gap.
+1. Check the statement as filed (`read_statement_as_filed`) for the affected years. Group only years with the same disclosure. Check `read_data` again before proposing a correction if another fix could have resolved it.
 2. Find the row that truly is that line, going by its label and its place in the statement. Propose it with `propose_mapping`, naming the row's `concept`.
+   Prefer a direct tag for a complete line. The service tests accepted mappings against other filings on future collections. Never treat a subtotal as the whole, or a note as a separate statement row. Leave conflicting amounts for review.
 3. An "other" line item is only for a row that fits no named line item.
 4. Declare (`declare_not_reported`) only a line the statement lacks.
 
 ## A breakdown
 
 1. Read the `segments` rows of the latest annual report with `read_data`: narrow them to the accession of the latest 10-K in the `filings` table.
-2. Propose with `propose_breakdown` the members that add up to revenue.
+2. Propose with `propose_breakdown` the disjoint members that add up to revenue. Keep all tags for each member. Only one dimension should vary. Do not mix totals with their components.
 3. Call `declare_no_breakdown` only when the latest annual report has no rows on that breakdown's axis, or no set of its members adds up.
 
 ## Rules

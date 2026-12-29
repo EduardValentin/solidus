@@ -101,6 +101,7 @@ class InstanceFact:
     period: Period
     value: float
     dimensions: tuple[tuple[str, str], ...]
+    decimals: int | None = None
 
 
 @dataclass(frozen=True)
@@ -133,6 +134,16 @@ class FiledRow:
     value: float
     negated: bool = False
     unit: str | None = None
+
+
+@dataclass(frozen=True)
+class MappingExample:
+    line_item: str
+    concept: str
+    label: str
+    unit: str
+    negated: bool
+    is_total: bool
 
 
 @dataclass(frozen=True)

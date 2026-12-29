@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from solidus.figures.annual_values import AnnualValues
-from solidus.figures.claims import concept_off_statement, FOUND_STATUSES
+from solidus.figures.claims import concept_off_statement, FOUND_STATUSES, standalone_line
 from solidus.figures.filed_statements import FiledStatements, latest_filed_value
 from solidus.kernel.facade import (
     concepts,
@@ -15,6 +15,7 @@ from solidus.kernel.facade import (
     LineItemMapping,
     LineItemValue,
     REGISTRY,
+    is_annual,
 )
 
 
@@ -106,12 +107,19 @@ def _from_stored(year: _Year, mapping: LineItemMapping) -> _Outcome:
 
 def _from_label(year: _Year) -> _Outcome | None:
     rows = year.filed_rows
-    if rows is None or not year.item.label_patterns:
+    if rows is None or not (year.item.label_patterns or year.item.filed_alternatives):
         return None
     matches = {
         row.concept: row.label
         for row in rows
-        if any(re.fullmatch(pattern, row.label, re.IGNORECASE) for pattern in year.item.label_patterns)
+        if row.period.end == year.period_end
+        and (row.unit == year.item.unit or row.unit is None and not year.item.needs_filed_context)
+        and (row.period.is_instant if year.item.statement == "balance" else is_annual(row.period))
+        and standalone_line(year.item, year.statements, row)
+        and re.fullmatch(r"[a-z][a-z0-9-]*:[A-Za-z0-9]+", row.concept)
+        and (any(re.fullmatch(pattern, row.label, re.IGNORECASE) for pattern in year.item.label_patterns)
+             or any(row.concept == tag and re.fullmatch(pattern, row.label, re.IGNORECASE)
+                    for tag, pattern in year.item.filed_alternatives))
     }
     if len(matches) != 1:
         return None
@@ -123,7 +131,7 @@ def _from_label(year: _Year) -> _Outcome | None:
         return None
     same_amount = next((expression for expression in year.item.defaults
                         if year.missing_concept(expression) is None and year.found(expression, "").value == shown), None)
-    if same_amount is not None:
+    if same_amount is not None and not year.item.needs_filed_context:
         return year.found(same_amount, f'the filed row "{label}" shows this amount')
     if year.missing_concept(concept) is not None:
         return None
@@ -147,6 +155,16 @@ def _from_defaults(year: _Year) -> _Outcome:
     labelled = _from_label(year)
     if labelled is not None:
         return labelled
+    if year.statements:
+        for concept in year.item.defaults:
+            subtotal = year.statements.components.get((concept, year.period_end))
+            if subtotal is None:
+                continue
+            reported = year.annual_values.values(concept).get(year.fiscal_year)
+            if reported is not None and reported != subtotal.value:
+                return _Outcome(None, "mismatch", concept, f"{concept} disagrees with the filed member sum")
+            detail = f"sum of {', '.join(subtotal.members)}, reconciled to {subtotal.parent}"
+            return _Outcome(subtotal.value, "computed", concept, detail)
     if first_mismatch is not None and year.item.notes_allowed:
         return year.from_notes(first_mismatch.expression)
     return first_mismatch or _Outcome(None, "unmapped", None, "no source found")

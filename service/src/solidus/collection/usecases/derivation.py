@@ -12,6 +12,7 @@ from solidus.figures.facade import (
     apply_breakdowns,
     apply_check_failures,
     apply_declarations,
+    apply_examples,
     BREAKDOWN_LINE_ITEMS,
     build_filed_statements,
     compute_metrics,
@@ -26,6 +27,7 @@ from solidus.figures.facade import (
     run_checks,
     segment_figures,
     split_adjusted,
+    supplement_statements,
     trailing_twelve_months,
     with_absences,
     with_unsourced_balance_sheet_lines,
@@ -54,6 +56,7 @@ from solidus.collection.ports.facade import (
     SecSource,
     SecUnavailable,
     Store,
+    StoreReader,
     UnknownTicker,
 )
 from solidus.collection.usecases.context import ServiceContext
@@ -148,6 +151,8 @@ class DerivedCompany:
             if value.status in FOUND_STATUSES and value.expression
             for concept in concepts(value.expression)
         }
+        if "us-gaap:LongTermDebtCurrent" in used:
+            used.add("us-gaap:LongTermDebt")
         return [fact for fact in self.facts if fact.concept in used]
 
 
@@ -169,6 +174,11 @@ def with_breakdowns(derived: DerivedCompany, breakdowns: Sequence[Breakdown]) ->
     return _derive(derived.fetched, derived.saved, Corrections(breakdowns=breakdowns))
 
 
+def _corrections(store: StoreReader, ticker: str) -> Corrections:
+    return Corrections(store.mappings(ticker), store.declarations(ticker), store.breakdowns(ticker),
+                       frozenset(store.mapping_examples(ticker)), frozenset(store.breakdown_examples(ticker)))
+
+
 def write_derived(
     context: ServiceContext, derived: DerivedCompany, *, save: Corrections = Corrections(),
     refusal: Refusal | None = None,
@@ -176,7 +186,7 @@ def write_derived(
     ticker = derived.company.ticker
     with closing(context.store()) as store, store.transaction():
         store.lock_company(ticker)
-        saved = Corrections(store.mappings(ticker), store.declarations(ticker), store.breakdowns(ticker))
+        saved = _corrections(store, ticker)
         stored = derived if _same_corrections(saved, derived.saved) else _derived_again(derived, saved)
         if stored is not derived and refusal is not None:
             reasons = refusal(stored)
@@ -193,6 +203,8 @@ def write_derived(
 
 
 def _same_corrections(saved: Corrections, other: Corrections) -> bool:
+    if saved.examples != other.examples or saved.breakdown_examples != other.breakdown_examples:
+        return False
     return (list(saved.mappings), list(saved.declarations), list(saved.breakdowns)) == (
         list(other.mappings), list(other.declarations), list(other.breakdowns))
 
@@ -252,7 +264,7 @@ def _collect(context: ServiceContext, ticker: str, sources: Sources, extra: Corr
 
 def _saved_corrections(context: ServiceContext, ticker: str) -> Corrections:
     with closing(context.read_store()) as store:
-        return Corrections(store.mappings(ticker), store.declarations(ticker), store.breakdowns(ticker))
+        return _corrections(store, ticker)
 
 
 def _combined(saved: Corrections, extra: Corrections) -> Corrections:
@@ -329,15 +341,39 @@ def _segment_reports(
     return reports
 
 
+def _quarter_sources(
+    direct: Sequence[LineItemValue], checked: Sequence[LineItemValue], report: FiledStatements | None,
+    year: int, mappings: Sequence[LineItemMapping],
+) -> dict[str, str]:
+    """Only direct sources can carry into other periods. Annual-only evidence stays with its filing."""
+    valid = {v.line_item for v in checked if v.fiscal_year == year and v.status in FOUND_STATUSES}
+    explicit = {m.line_item for m in mappings if m.years.covers(year)}
+    sources = {}
+    for value in direct:
+        if value.fiscal_year != year or value.line_item not in valid or value.status not in FOUND_STATUSES:
+            continue
+        item = REGISTRY[value.line_item]
+        if item.statement == COVER_STATEMENT or not value.expression:
+            continue
+        if report and (value.expression, value.period_end) in report.components:
+            continue
+        if item.needs_filed_context and value.expression not in item.defaults and value.line_item not in explicit:
+            continue
+        sources[value.line_item] = value.expression
+    return sources
+
+
 def _derive(fetched: _FetchedCompany, saved: Corrections, extra: Corrections) -> DerivedCompany:
     annual, parsed, facts = fetched.annual, fetched.parsed, fetched.facts
     corrections = _combined(saved, extra)
     stored_mappings = corrections.mappings
     filed = _annual_statements(annual, parsed)
     annual_values = AnnualValues(annual, filed)
-    values = resolve(annual_values=annual_values, stored=stored_mappings)
+    direct = resolve(annual_values=annual_values, stored=stored_mappings)
+    values = apply_examples(direct, annual_values, saved.examples)
     checks = run_checks(values=values, annual_values=annual_values)
     values = apply_check_failures(values, checks)
+    values = supplement_statements(values, annual_values)
     values = mark_balance_sheet_absences(values, checks, filed)
     values = with_unsourced_balance_sheet_lines(values, checks)
     values = apply_declarations(values, corrections.declarations, filed, annual, stored_mappings)
@@ -345,11 +381,7 @@ def _derive(fetched: _FetchedCompany, saved: Corrections, extra: Corrections) ->
     values = split_adjusted(values, facts, annual.reference)
 
     latest_year = annual.fiscal_years[-1]
-    expressions_by_item = {
-        v.line_item: v.expression for v in values
-        if v.fiscal_year == latest_year and v.status in FOUND_STATUSES
-        and REGISTRY[v.line_item].statement != COVER_STATEMENT
-    }
+    expressions_by_item = _quarter_sources(direct, values, filed.get(latest_year), latest_year, stored_mappings)
     quarters = quarterly_values(
         facts=facts, expressions_by_item=expressions_by_item, reference=annual.reference,
         quarters=max(QUARTERS_PER_YEAR * fetched.years, MINIMUM_QUARTERS_STORED))

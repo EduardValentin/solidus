@@ -48,6 +48,7 @@ def _rows(member: BreakdownMember, report: AnnualReportSegments) -> list[Segment
     return [
         figure for figure in report.figures
         if figure.concept in report.concepts
+        and len(figure.dimensions) == len(member.tags)
         and {tag for _, tag, _ in figure.dimensions} == tags
         and is_annual(figure.period)
     ]
@@ -56,7 +57,8 @@ def _rows(member: BreakdownMember, report: AnnualReportSegments) -> list[Segment
 def _value_ending(rows: Sequence[SegmentFigure], end: date | None) -> float | None:
     if end is None:
         return None
-    return next((row.value for row in rows if row.period.end == end), None)
+    values = {row.value for row in rows if row.period.end == end}
+    return values.pop() if len(values) == 1 else None
 
 
 def breakdown_figures(breakdown: Breakdown, reports: Sequence[AnnualReportSegments]) -> list[BreakdownFigure]:

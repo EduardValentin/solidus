@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, date, datetime
 
 import pytest
@@ -17,6 +18,7 @@ from solidus.kernel.records import (
     KnownCompany,
     LineItemMapping,
     LineItemValue,
+    MappingExample,
     MetricValue,
     NotReportedDeclaration,
     Period,
@@ -724,3 +726,34 @@ def test_price_history_is_replaced_as_one_snapshot(store):
     store.set_price_history("NKE", "new", {"close": [65, 70.5]})
     assert store.rows("price_history", "NKE") == [
         {"ticker": "NKE", "source": "new", "history": {"close": [65, 70.5]}}]
+
+
+def test_reusable_examples_require_an_active_mapping_and_matching_filed_amount(store):
+    row = a_filed_row_of("income", 1, FISCAL_YEAR.start)
+    value = replace(fy_value("revenue", 2026, row.value), expression=row.concept)
+    store.replace_filed_rows("ONE", 2026, "report", [row])
+    store.replace_mappings("ONE", "revenue", [mapping(row.concept)])
+    store.replace_values("ONE", [value])
+
+    assert store.mapping_examples("ONE") == set()
+    assert store.mapping_examples("TWO") == {MappingExample("revenue", row.concept, row.label, "USD", False, True)}
+    quarter = replace(row, period=Period(date(2026, 3, 1), FISCAL_YEAR.end))
+    store.replace_filed_rows("ONE", 2026, "report", [quarter])
+    assert store.mapping_examples("TWO") == set()
+    store.replace_filed_rows("ONE", 2026, "report", [row])
+    store.replace_values("ONE", [replace(value, value=99)])
+    assert store.mapping_examples("TWO") == set()
+    store.replace_values("ONE", [value])
+    store.replace_mappings("ONE", "revenue", [])
+    assert store.mapping_examples("TWO") == set()
+
+
+def test_reusable_breakdowns_require_stored_results_for_the_year_range(store):
+    breakdown = segments_breakdown(2025, None, "A", "B")
+    store.replace_breakdowns("ONE", "segments", [breakdown])
+    assert store.breakdown_examples("TWO") == set()
+
+    store.replace_breakdown_figures("ONE", [BreakdownFigure("segments", "A", 0, 2025, FISCAL_YEAR.end, 9, 60, None)])
+
+    assert store.breakdown_examples("ONE") == set()
+    assert store.breakdown_examples("TWO") == {breakdown}

@@ -106,7 +106,8 @@ def _figures(ports: CompanyPorts, known: KnownCompany) -> _Figures:
     ticker = known.company.ticker
     with reading(ports) as reader:
         values = reader.line_item_values(ticker)
-        gaps = None if known.loaded_at is None else company_gaps(reader, ticker, values)
+        metrics = reader.metrics(ticker)
+        gaps = None if known.loaded_at is None else company_gaps(reader, ticker, values, metrics)
         changes = reader.year_end_changes(ticker)
-        return _Figures(gaps, recent_revenue(values, reader.metrics(ticker), changes),
+        return _Figures(gaps, recent_revenue(values, metrics, changes),
                         [change.sentence for change in changes])

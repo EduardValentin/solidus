@@ -85,6 +85,15 @@ class AnnualFacts:
         )
         return {year: value for year, _, value in rows}
 
+    def confirms_instants(self, fiscal_year: int, amounts: Mapping[str, float]) -> bool:
+        accession = self.annual_report_accessions().get(fiscal_year)
+        if not accession:
+            return False
+        shown = {(f.concept, f.value) for year, f in self._labelled
+                 if year == fiscal_year and f.accession == accession and f.period.is_instant
+                 and f.unit == "USD" and f.concept in amounts}
+        return shown == set(amounts.items())
+
     def period_end(self, fiscal_year: int) -> date:
         if fiscal_year not in self._year_ends:
             raise UnknownFiscalYear(f"fiscal year {fiscal_year} has no annual report facts")

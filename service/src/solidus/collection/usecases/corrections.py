@@ -1,7 +1,7 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from solidus.kernel.facade import Breakdown, LineItemMapping, NotReportedDeclaration
+from solidus.kernel.facade import Breakdown, LineItemMapping, MappingExample, NotReportedDeclaration
 
 
 @dataclass(frozen=True)
@@ -9,6 +9,8 @@ class Corrections:
     mappings: Sequence[LineItemMapping] = ()
     declarations: Sequence[NotReportedDeclaration] = ()
     breakdowns: Sequence[Breakdown] = ()
+    examples: frozenset[MappingExample] = frozenset()
+    breakdown_examples: frozenset[Breakdown] = frozenset()
 
 
 def with_extra[T: (LineItemMapping, Breakdown)](

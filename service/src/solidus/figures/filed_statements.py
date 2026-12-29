@@ -3,6 +3,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 
+from solidus.figures.dimensional import member_sums, MemberSum
 from solidus.figures.annual import ANNUAL_REPORT_FORM
 from solidus.kernel.facade import CalculationArc, FiledRow, Filing, InstanceFact, Period, PresentationRow, StatementRef
 
@@ -29,6 +30,7 @@ class FiledStatements:
     leaves: dict[str, frozenset[str]]
     has_calculation: bool
     parents: dict[str, dict[str, str]] = field(default_factory=dict)
+    components: dict[tuple[str, date], MemberSum] = field(default_factory=dict)
 
     def concepts(self, statement: str) -> frozenset[str]:
         return frozenset(row.concept for row in self.rows.get(statement, []))
@@ -153,8 +155,11 @@ def build_filed_statements(
     rows: dict[str, list[FiledRow]] = {}
     leaves: dict[str, frozenset[str]] = {}
     parents: dict[str, dict[str, str]] = {}
+    components = {}
     for statement, role in roles.items():
         arcs = [arc for arc in calculation if arc.role == role]
+        if statement in ("balance", "cash_flow"):
+            components.update(member_sums(facts, arcs))
         parent_concepts = {arc.parent for arc in arcs}
         if arcs:
             parents[statement] = {arc.child: arc.parent for arc in arcs}
@@ -167,4 +172,4 @@ def build_filed_statements(
             if row.role == role
             for fact in _first_by_period(by_concept.get(row.concept, []))
         ]
-    return FiledStatements(rows, leaves, bool(calculation), parents)
+    return FiledStatements(rows, leaves, bool(calculation), parents, components)

@@ -1,5 +1,7 @@
 from collections.abc import Mapping, Sequence
+from itertools import chain
 
+from solidus.figures.dimensional import MEMBER_RULES, precise_members
 from solidus.kernel.facade import InstanceFact, SegmentFigure
 
 SEGMENT_AXES = (
@@ -21,6 +23,9 @@ def _is_segment_marker(axis: str, member: str) -> bool:
 
 
 def _is_segment_fact(fact: InstanceFact) -> bool:
+    if (fact.concept in MEMBER_RULES and len(fact.dimensions) == 1
+            and fact.dimensions[0][0] == MEMBER_RULES[fact.concept][0]):
+        return fact.unit == "USD"
     return (
         not fact.period.is_instant
         and fact.unit == "USD"
@@ -30,7 +35,7 @@ def _is_segment_fact(fact: InstanceFact) -> bool:
 
 def segment_figures(facts: Sequence[InstanceFact], labels: Mapping[str, str]) -> list[SegmentFigure]:
     figures = {}
-    for fact in facts:
+    for fact in chain(precise_members(facts), facts):
         if not _is_segment_fact(fact):
             continue
         dimensions = tuple(sorted(

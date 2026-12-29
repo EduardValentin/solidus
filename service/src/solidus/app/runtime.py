@@ -337,10 +337,10 @@ def build_run_service(ports: DomainPorts, store: RunStore) -> RunService:
 
 def build_run_plans(
     definitions: DefinitionFiles, storage: Storage, kpis: KpiPorts, research: ResearchPorts, companies: CompanyPorts,
-    panels: PanelOperations, projections: ProjectionStore,
+    panels: PanelOperations, projections: ProjectionStore, recheck: Callable[[str], str] | None = None,
 ) -> dict[str, RunPlan]:
     """Every kind of run by its name. The service starts these kinds and the worker's engine works them."""
-    close_gaps = CloseGapsPlan(partial(gaps_of, storage), partial(loaded_peers_of, storage))
+    close_gaps = CloseGapsPlan(partial(gaps_of, storage), partial(loaded_peers_of, storage), recheck)
     plans = (
         SingleAgentPlan(definitions),
         close_gaps,
@@ -471,6 +471,13 @@ def build_definitions() -> DefinitionFiles:
     return DefinitionFiles(config.agents_dir(), tool_names())
 
 
+def recheck_statements(context: ServiceContext, ticker: str) -> str:
+    receipt = ContextOperations(context).collect_company(ticker=ticker)
+    if receipt["status"] == "failed":
+        raise RuntimeError(receipt["reason"])
+    return receipt["status"]
+
+
 def build_run_engine(context: ServiceContext) -> RunEngine:
     state = config.agent_state_dir()
     settings = RunnerSettings(config.agent_models(), tool_names(), config.tools_url(), config.run_id_header(), state)
@@ -478,7 +485,7 @@ def build_run_engine(context: ServiceContext) -> RunEngine:
     definitions = build_definitions()
     domain = build_domain_ports(context)
     plans = build_run_plans(definitions, context.storage, domain.kpis, domain.research, domain.companies,
-                            domain.panels, domain.projections)
+                            domain.panels, domain.projections, partial(recheck_statements, context))
     ports = EnginePorts(build_run_store(), runner, definitions, config.parallel_steps())
     return RunEngine(ports, plans)
 

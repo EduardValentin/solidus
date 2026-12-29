@@ -15,6 +15,14 @@ class LineItem:
     notes_allowed: bool = False
     # A row matched by its label is a sub-total when a larger row's label matches this
     totalled_by: str | None = None
+    filed_alternatives: tuple[tuple[str, str], ...] = ()
+    competing_label: str | None = None
+    required_parent: str | None = None
+    example_label: str | None = None
+
+    @property
+    def needs_filed_context(self) -> bool:
+        return bool(self.filed_alternatives or self.required_parent or self.competing_label)
 
 
 @dataclass(frozen=True)
@@ -46,6 +54,9 @@ _RECEIVABLES = _gaap(
     "TradeReceivablesHeldForSaleAmount",
 )
 
+_INVESTING = "us-gaap:NetCashProvidedByUsedInInvestingActivities"
+_FINANCING = "us-gaap:NetCashProvidedByUsedInFinancingActivities"
+
 _ITEMS = (
     LineItem("revenue", "income", "USD", _gaap(
         "Revenues",
@@ -60,7 +71,8 @@ _ITEMS = (
         "ProfitLoss",
         "NetIncomeLossAvailableToCommonStockholdersBasic",
     )),
-    LineItem("gross_profit", "income", "USD", _gaap("GrossProfit")),
+    LineItem("gross_profit", "income", "USD", _gaap("GrossProfit"),
+        example_label=r"gross profit"),
     LineItem("cost_of_revenue", "income", "USD", _gaap(
         "CostOfRevenue",
         "CostOfGoodsAndServicesSold",
@@ -76,7 +88,7 @@ _ITEMS = (
             r"^(total )?operating (income|loss|income \(loss\))$",
             r"^(income|loss|income \(loss\)) from operations$",
         ),
-    ),
+        example_label=r"(?:operating profit|profit from operations)"),
     LineItem("cfo", "cash_flow", "USD", _gaap(
         "NetCashProvidedByUsedInOperatingActivities",
         "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
@@ -85,7 +97,9 @@ _ITEMS = (
         "PaymentsToAcquirePropertyPlantAndEquipment",
         "PaymentsToAcquireProductiveAssets",
         "PaymentsForPropertyPlantAndEquipment",
-    )),
+    ),
+        required_parent=_INVESTING,
+        example_label=r"(?:purchases? of|payments? for) property,? plant and equipment"),
     LineItem("cash", "balance", "USD", _gaap(
         "CashAndCashEquivalentsAtCarryingValue",
         "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
@@ -106,15 +120,20 @@ _ITEMS = (
     LineItem("sbc", "cash_flow", "USD", _gaap(
         "ShareBasedCompensation",
         "AllocatedShareBasedCompensationExpense",
-    ), notes_allowed=True),
+    ), notes_allowed=True,
+        example_label=r"(?:stock|share)[ -]based compensation(?: expense)?"),
     LineItem("buybacks", "cash_flow", "USD", _gaap(
         "PaymentsForRepurchaseOfCommonStock",
         "PaymentsForRepurchaseOfEquity",
-    )),
+    ),
+        required_parent=_FINANCING,
+        example_label=r"(?:repurchases? of common stock|common stock repurchases?)"),
     LineItem("dividends_paid", "cash_flow", "USD", _gaap(
         "PaymentsOfDividends",
         "PaymentsOfDividendsCommonStock",
-    )),
+    ),
+        required_parent=_FINANCING,
+        example_label=r"(?:cash dividends paid|payments? of dividends|dividends paid)"),
     LineItem("depreciation_amortization", "cash_flow", "USD", _gaap(
         "DepreciationDepletionAndAmortization",
         "DepreciationAndAmortization",
@@ -125,7 +144,8 @@ _ITEMS = (
         "InterestExpense",
         "InterestExpenseNonoperating",
         "InterestExpenseDebt",
-    ), notes_allowed=True),
+    ), notes_allowed=True,
+        example_label=r"interest expense"),
     LineItem("pretax_income", "income", "USD", _gaap(
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
@@ -135,12 +155,19 @@ _ITEMS = (
         "NonoperatingIncomeExpense",
         "OtherNonoperatingIncomeExpense",
     )),
-    LineItem("sales_marketing", "income", "USD", _gaap("SellingAndMarketingExpense"), notes_allowed=True),
-    LineItem("research_development", "income", "USD", _gaap("ResearchAndDevelopmentExpense"), notes_allowed=True),
-    LineItem("general_admin", "income", "USD", _gaap("GeneralAndAdministrativeExpense"), notes_allowed=True),
-    LineItem("selling_general_admin", "income", "USD", _gaap("SellingGeneralAndAdministrativeExpense")),
+    LineItem("sales_marketing", "income", "USD", _gaap("SellingAndMarketingExpense"), notes_allowed=True,
+        filed_alternatives=(("us-gaap:MarketingExpense", r"marketing( expenses?)?"),),
+        competing_label=r"selling|sales (?:and|&) marketing",
+        example_label=r"(?:selling|sales) and marketing(?: expenses?)?"),
+    LineItem("research_development", "income", "USD", _gaap("ResearchAndDevelopmentExpense"), notes_allowed=True,
+        example_label=r"research and development(?: expenses?)?"),
+    LineItem("general_admin", "income", "USD", _gaap("GeneralAndAdministrativeExpense"), notes_allowed=True,
+        example_label=r"general and administrative(?: expenses?)?"),
+    LineItem("selling_general_admin", "income", "USD", _gaap("SellingGeneralAndAdministrativeExpense"),
+        example_label=r"(?:selling|sales|marketing),? general and administrative(?: expenses?)?"),
     LineItem("total_assets", "balance", "USD", _gaap("Assets")),
-    LineItem("total_liabilities", "balance", "USD", _gaap("Liabilities")),
+    LineItem("total_liabilities", "balance", "USD", _gaap("Liabilities"),
+        example_label=r"total liabilities"),
     LineItem("book_equity", "balance", "USD", _gaap(
         "StockholdersEquity",
         "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
@@ -151,7 +178,9 @@ _ITEMS = (
         "AvailableForSaleSecuritiesDebtSecuritiesCurrent",
         "DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent",
         "AvailableForSaleSecuritiesCurrent",
-    ), balance_side="asset"),
+    ), balance_side="asset",
+        required_parent="us-gaap:AssetsCurrent",
+        example_label=r"(?:short[ -]term investments|marketable securities|treasury bills)(?:, current)?"),
     LineItem("receivables", "balance", "USD", _RECEIVABLES, balance_side="asset"),
     LineItem("accounts_payable", "balance", "USD", _gaap("AccountsPayableCurrent"), balance_side="liability"),
     LineItem("deferred_revenue", "balance", "USD", _gaap(
@@ -160,15 +189,26 @@ _ITEMS = (
     ), balance_side="liability"),
     LineItem("goodwill", "balance", "USD", _gaap("Goodwill"), balance_side="asset"),
     LineItem("intangibles", "balance", "USD", _gaap("IntangibleAssetsNetExcludingGoodwill"), balance_side="asset"),
-    LineItem("acquisitions", "cash_flow", "USD", _gaap("PaymentsToAcquireBusinessesNetOfCashAcquired")),
+    LineItem("acquisitions", "cash_flow", "USD", _gaap("PaymentsToAcquireBusinessesNetOfCashAcquired"),
+        label_patterns=(r"(?:business )?acquisitions?,? net of cash acquired",),
+        competing_label=r"acquisition|purchase of (a )?business",
+        required_parent=_INVESTING),
     LineItem("debt_issued", "cash_flow", "USD", _gaap(
         "ProceedsFromIssuanceOfLongTermDebt",
         "ProceedsFromIssuanceOfDebt",
-    )),
+    ), filed_alternatives=((
+        "us-gaap:ProceedsFromShortTermDebt",
+        r"proceeds from (?:issuance of )?debt(?: and commercial paper issuance)?(?:, net of issuance costs)?",
+    ),),
+        competing_label=r"proceeds from .*?(?:debt|borrow|loan|notes)",
+        required_parent=_FINANCING,
+        example_label=r"proceeds from (?:issuance of )?(?:long[ -]term )?debt(?:, net of issuance costs)?"),
     LineItem("debt_repaid", "cash_flow", "USD", _gaap(
         "RepaymentsOfLongTermDebt",
         "RepaymentsOfDebt",
-    )),
+    ),
+        required_parent=_FINANCING,
+        example_label=r"(?:payments? on|repayments? of) (?:long[ -]term )?debt"),
     LineItem("shares_outstanding", "cover", "shares", ("dei:EntityCommonStockSharesOutstanding",)),
     LineItem("inventory", "balance", "USD", _gaap("InventoryNet"), balance_side="asset"),
     LineItem("ppe_net", "balance", "USD", _gaap("PropertyPlantAndEquipmentNet"), balance_side="asset"),

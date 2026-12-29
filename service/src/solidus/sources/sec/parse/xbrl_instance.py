@@ -63,5 +63,7 @@ def parse_instance(xml: bytes) -> list[InstanceFact]:
             continue
         period, dimensions = context
         concept = f"{element.prefix}:{etree.QName(element).localname}"
-        facts.append(InstanceFact(concept, unit, period, value, dimensions))
+        precision = element.get("decimals", "")
+        decimals = int(precision) if precision.removeprefix("-").isdecimal() and len(precision) < 5 else None
+        facts.append(InstanceFact(concept, unit, period, value, dimensions, decimals))
     return facts

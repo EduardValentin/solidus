@@ -139,3 +139,24 @@ def test_a_continued_run_whose_failed_collector_left_no_gap_says_none_is_left():
     continued = world.carry_on(failed["id"], FakeAgentRunner())
 
     assert (failed["status"], continued["status"], continued["result"]) == ("failed", "completed", "No gap is left.")
+
+
+def test_shared_rules_are_reapplied_after_each_collector_before_spending_on_the_next_peer():
+    world = two_companies()
+    checked = []
+
+    def recheck(ticker):
+        checked.append(ticker)
+        if ticker == "BETA" and not world.gaps["ACME"]["breakdowns"]:
+            world.gaps[ticker] = NO_GAPS
+        return "complete"
+
+    world.plan = CloseGapsPlan(world.gaps.get, lambda company: ["BETA"], recheck)
+    runner = Collector(world, {"ACME": {"segments", "cost_of_revenue"}}, {"ACME": "segments: closed"})
+
+    run = world.work(runner)
+
+    assert run["status"] == "completed"
+    assert checked == ["ACME", "BETA"]
+    assert "BETA: closed regions; left none" in run["result"]
+    assert [task.step for task in runner.tasks] == ["collect.ACME"]

@@ -10,6 +10,8 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from solidus.kernel.facade import (
+    ANNUAL_SPAN_MAX_DAYS,
+    ANNUAL_SPAN_MIN_DAYS,
     Breakdown,
     BreakdownFigure,
     BreakdownMember,
@@ -22,6 +24,7 @@ from solidus.kernel.facade import (
     InsiderTransaction,
     KnownCompany,
     LineItemMapping,
+    MappingExample,
     LineItemValue,
     MetricValue,
     NotReportedDeclaration,
@@ -252,6 +255,35 @@ class PostgresReader:
             "SELECT concept, parent FROM calculation_parent WHERE ticker = %s AND accession = %s AND statement = %s "
             "ORDER BY id", (ticker, accession, statement))
         return dict(cursor.fetchall())
+
+    def breakdown_examples(self, ticker: str) -> set[Breakdown]:
+        with self._connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute("""
+                SELECT DISTINCT name, line_item, members, fiscal_year_from, fiscal_year_to
+                FROM breakdown b WHERE ticker <> %s AND EXISTS (
+                    SELECT 1 FROM breakdown_figure f WHERE f.ticker = b.ticker AND f.breakdown = b.name
+                        AND (b.fiscal_year_from IS NULL OR f.fiscal_year >= b.fiscal_year_from)
+                        AND (b.fiscal_year_to IS NULL OR f.fiscal_year <= b.fiscal_year_to)
+                        AND f.value IS NOT NULL)
+                """, (ticker,))
+            return {_breakdown(row) for row in cursor}
+
+    def mapping_examples(self, ticker: str) -> set[MappingExample]:
+        rows = self._connection.execute("""
+            SELECT DISTINCT m.line_item, r.concept, r.label, r.unit, r.negated, r.is_total
+            FROM mapping m
+            JOIN line_item_value v ON v.ticker = m.ticker AND v.line_item = m.line_item
+                AND v.expression = m.expression AND v.period_type = 'FY' AND v.status = 'resolved'
+                AND (m.fiscal_year_from IS NULL OR v.fiscal_year >= m.fiscal_year_from)
+                AND (m.fiscal_year_to IS NULL OR v.fiscal_year <= m.fiscal_year_to)
+            JOIN filed_row r ON r.ticker = v.ticker AND r.statement = v.statement
+                AND r.fiscal_year = v.fiscal_year AND r.period_end = v.period_end
+                AND r.concept = m.expression AND r.value = v.value
+            WHERE m.ticker <> %s AND m.origin = 'agent' AND r.unit IS NOT NULL AND r.value <> 0
+                AND ((r.statement = 'balance' AND r.period_start IS NULL)
+                    OR (r.statement <> 'balance' AND r.period_end - r.period_start BETWEEN %s AND %s))
+            """, (ticker, ANNUAL_SPAN_MIN_DAYS, ANNUAL_SPAN_MAX_DAYS))
+        return {MappingExample(*row) for row in rows}
 
     def mappings(self, ticker: str) -> list[LineItemMapping]:
         cursor = self._connection.execute(

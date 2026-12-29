@@ -1,8 +1,9 @@
+import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from solidus.figures.filed_statements import FiledStatements
-from solidus.kernel.facade import concepts, COVER_STATEMENT, LineItem, LineItemValue, REGISTRY
+from solidus.kernel.facade import concepts, COVER_STATEMENT, FiledRow, LineItem, LineItemValue, REGISTRY
 
 FOUND_STATUSES = ("resolved", "computed")
 NOT_REPORTED = "not_reported"
@@ -56,3 +57,13 @@ def concept_off_statement(item: LineItem, statements: FiledStatements | None, co
     if statements is None or item.statement == COVER_STATEMENT or item.statement not in statements.rows:
         return False
     return concept not in statements.concepts(item.statement)
+
+
+def standalone_line(item: LineItem, statements: FiledStatements, row: FiledRow) -> bool:
+    if item.required_parent and item.required_parent not in statements.ancestors(item.statement, row.concept):
+        return False
+    return not item.competing_label or not any(
+        other.concept != row.concept and other.period == row.period and other.value
+        and re.search(item.competing_label, other.label, re.IGNORECASE)
+        for other in statements.rows[item.statement]
+    )

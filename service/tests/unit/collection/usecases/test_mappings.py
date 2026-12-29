@@ -4,6 +4,7 @@ from contextlib import closing
 import pytest
 
 from fakes import InMemoryStore
+from support.mini_company import MINI_ACCESSION
 from solidus.collection.ports.sources import SecUnavailable
 from solidus.collection.usecases import mappings as mappings_usecase
 
@@ -257,3 +258,35 @@ def test_a_proposal_using_an_own_tag_absent_from_the_statement_is_rejected(colle
                              line_item="operating_income", expression="mini:TreasuryBillsCurrent")
     assert not result.accepted
     assert result.reasons == ["mini:TreasuryBillsCurrent is not on the income statement in 2024, 2025"]
+
+
+@pytest.mark.parametrize("target_label, expected", [("Treasury bills", 312.0), ("Long-term investments", None)])
+def test_an_agent_mapping_is_rechecked_against_another_issuers_own_filing(
+        collected_mini, mini_sec, target_label, expected):
+    context = collected_mini
+    proposal = propose_mapping(context, ticker="MINI", line_item="short_term_investments",
+                               expression="mini:TreasuryBillsCurrent")
+    (mini_sec / "company_tickers.json").write_text(json.dumps({
+        "0": {"cik_str": 3, "ticker": "OTHER", "title": "Other Corp"}}))
+    submissions = mini_sec / "submissions.json"
+    submissions.write_text(json.dumps({**json.loads(submissions.read_text()), "cik": "0000000003"}))
+    for path in (mini_sec / MINI_ACCESSION).glob("*.xml"):
+        path.write_text(path.read_text().replace("mini:", "other:").replace("xmlns:mini=", "xmlns:other=")
+                        .replace("mini_TreasuryBillsCurrent", "other_TreasuryBillsCurrent")
+                        .replace("Treasury bills", target_label).replace(">200</other:Treasury", ">312</other:Treasury"))
+    facts = mini_sec / "company_facts.json"
+    data = json.loads(facts.read_text())
+    del data["facts"]["mini"]
+    facts.write_text(json.dumps(data))
+
+    receipt = collect_company(context, ticker="OTHER")
+
+    assert proposal.accepted and receipt.status != "failed"
+    with closing(context.read_store()) as store:
+        [row] = [v for v in store.line_item_values("OTHER", 2025)
+                 if v.line_item == "short_term_investments" and v.period_type == "FY"]
+        assert row.value == expected
+        assert store.mappings("OTHER") == []
+        if expected is not None:
+            assert row.expression == "other:TreasuryBillsCurrent"
+            assert "previously validated" in row.detail

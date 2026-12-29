@@ -1,10 +1,14 @@
 from dataclasses import replace
 from datetime import date
 
+import pytest
+
 from solidus.figures.annual import AnnualFacts
 from solidus.figures.annual_values import AnnualValues
+from solidus.figures.filed_statements import FiledStatements
 from solidus.figures.mapping import resolve
-from solidus.kernel.records import Fact, FiledRow, LineItemMapping, LineItemValue, Period
+from solidus.figures.shared_mappings import apply_examples
+from solidus.kernel.records import Fact, FiledRow, LineItemMapping, LineItemValue, MappingExample, Period
 
 
 def one(result: list[LineItemValue], line_item: str, fiscal_year: int) -> LineItemValue:
@@ -388,3 +392,41 @@ def test_a_larger_cost_or_expense_row_does_not_make_a_revenue_row_a_sub_total(mi
         without_revenue_of_2024(mini_annual_facts))
 
     assert (item.value, item.status) == (800.0, "resolved")
+
+
+@pytest.mark.parametrize("label,parent,extra,expected", [
+    ("Acquisitions, net of cash acquired", "Investing", False, 120),
+    ("Acquisitions, net of cash acquired, all others", "Investing", False, None),
+    ("Acquisitions, net of cash acquired", "Financing", False, None),
+    ("Acquisitions, net of cash acquired", "Investing", True, None),
+])
+def test_acquisition_rules_require_a_complete_line_in_investing_cash_flow(label, parent, extra, expected):
+    fact = annual_fact("ex:Acquisitions", 2025, 120)
+    row = FiledRow("cash_flow", 1, 1, fact.concept, label, False, fact.period, fact.value, unit="USD")
+    rows = [row, replace(row, concept="ex:Purchase", label="Purchase of a business")] if extra else [row]
+    parents = {fact.concept: f"us-gaap:NetCashProvidedByUsedIn{parent}Activities"}
+    report = FiledStatements({"cash_flow": rows}, {}, True, {"cash_flow": parents})
+    annual = AnnualValues(AnnualFacts([fact], years=1), {2025: report})
+
+    result = resolve(annual_values=annual, stored=[])
+
+    assert one(result, "acquisitions", 2025).value == expected
+
+
+@pytest.mark.parametrize("problem", ["none", "conflict", "sign", "total", "taxonomy", "override", "duplicate"])
+def test_mapping_examples_are_suggestions_and_never_override_ambiguous_or_explicit_sources(problem):
+    fact = annual_fact("ex:Overhead", 2025, 92)
+    label = "General and administrative"
+    row = FiledRow("income", 1, 1, fact.concept, label, False, fact.period, fact.value, unit="USD")
+    rows = [row, replace(row, concept="ex:Another")] if problem == "duplicate" else [row]
+    report = FiledStatements({"income": rows}, {}, False)
+    annual = AnnualValues(AnnualFacts([fact], years=1), {2025: report})
+    tag = "us-gaap:Overhead" if problem == "taxonomy" else "other:Overhead"
+    example = MappingExample("general_admin", tag, label, "USD", problem == "sign", problem == "total")
+    examples = [example, replace(example, line_item="other_assets")] if problem == "conflict" else [example]
+    mapping = LineItemMapping("general_admin", "ex:Missing", 2025, 2025, "agent")
+    direct = resolve(annual_values=annual, stored=[mapping] if problem == "override" else [])
+
+    result = apply_examples(direct, annual, examples)
+
+    assert one(result, "general_admin", 2025).value == (92 if problem == "none" else None)
