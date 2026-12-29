@@ -1,5 +1,8 @@
 from contextlib import closing
+from dataclasses import replace
 from datetime import date
+
+import pytest
 
 from solidus.kernel.facade import MetricValue, Split
 from support.panel_figures import annual, data_of, panel, quarterly, series, store
@@ -38,3 +41,18 @@ def test_valuation_uses_only_recent_closes_on_or_before_year_end(storage):
     with closing(storage.open()) as writer:
         writer.replace_splits("MINI", [Split(date(2026, 3, 10), 2)])
     assert data_of(storage, balance)["valuations"] == []
+
+
+@pytest.mark.parametrize("factor, expected", [(2, []), (6, [3000])])
+def test_annual_shares_must_reflect_every_split_after_the_cover_date(storage, factor, expected):
+    shares, = annual("shares_outstanding", {2023: 100 * factor})
+    restated = replace(shares, detail=f"as of 2024-01-15; restated for a {factor}-for-1 split")
+    store(storage, annual("cash", {2023: 10}), [restated])
+    with closing(storage.open()) as writer:
+        writer.set_price_history("MINI", "example", {"days": ["2023-12-29"], "close": [5]})
+        writer.replace_splits("MINI", [Split(date(2024, 1, 5), 4), Split(date(2024, 6, 1), 2),
+                                       Split(date(2026, 3, 10), 3)])
+
+    answer = data_of(storage, panel("bar", series("cash"), key="cash_and_long_term_debt"))
+
+    assert [row["market_cap"] for row in answer["valuations"]] == expected

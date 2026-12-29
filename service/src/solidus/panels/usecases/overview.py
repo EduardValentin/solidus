@@ -2,7 +2,7 @@ from bisect import bisect_right
 from datetime import date
 
 from solidus.collection.ports.facade import StoreReader
-from solidus.figures.facade import split_refusal
+from solidus.figures.facade import matches_price_basis
 
 
 def _step(label: str, end: float, start: float | None = None) -> dict:
@@ -34,9 +34,8 @@ def valuations(reader: StoreReader, company: str, periods: list[dict]) -> list[d
     if not days:
         return []
     splits = reader.splits(company)
-    filings = reader.filings(company) if splits else []
     counts = {(v.fiscal_year, v.period_end.isoformat()): v.value for v in reader.annual_shares(company)
-              if v.value and v.value > 0 and not split_refusal(company, v, splits, filings)}
+              if v.value and v.value > 0 and matches_price_basis(v, splits)}
     annual = {(v.fiscal_year, v.line_item): v.value for v in reader.line_item_values(company)
               if v.period_type == "FY"}
     debts = {m.fiscal_year: m.value for m in reader.metrics(company)
