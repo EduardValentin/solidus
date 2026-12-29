@@ -120,6 +120,6 @@ export function CompanyLayout({ subjects, current, onSearch, searchRef, controls
 }
 
 export function PanelRow({ kind, children }: { kind: 'single' | 'pair'; children: ReactNode }) {
-  const grid = { pair: '@pair:grid-cols-2', single: '' }
+  const grid = { pair: '@pair:grid-cols-2 @pair:paired-charts', single: '' }
   return <div className={'grid min-w-0 items-start gap-6 medium:gap-10 ' + grid[kind]}>{children}</div>
 }

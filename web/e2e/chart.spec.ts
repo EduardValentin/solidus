@@ -513,3 +513,30 @@ test('inspect fundamentals alone and restore the same lines in the full chart', 
   await full.getByRole('button', { name: 'Price', exact: true }).click()
   await expect(full.getByRole('slider', { name: 'Daily closing price' })).toBeVisible()
 })
+
+test('paired plots stay aligned when a legend wraps or a table opens', async ({ page, baseURL }) => {
+  await openCompany(page, baseURL!, { width: 1024 })
+  const left = region(page, PANELS[0].title)
+  const right = region(page, PANELS[1].title)
+  const aligned = async () => {
+    const a = (await plotOf(left).boundingBox())!
+    const b = (await plotOf(right).boundingBox())!
+    expect(a.x).toBeLessThan(b.x)
+    expect(a.y).toBe(b.y)
+    expect(a.height).toBe(b.height)
+  }
+
+  const first = right.getByRole('button', { name: /^North America/ })
+  const last = right.getByRole('button', { name: /^Converse/ })
+  expect((await last.boundingBox())!.y).toBeGreaterThan((await first.boundingBox())!.y)
+  await aligned()
+  await first.click()
+  await left.getByRole('button', { name: 'Data table' }).click()
+  await expect(left.getByRole('table')).toBeVisible()
+  await aligned()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const a = (await plotOf(left).boundingBox())!
+  const b = (await plotOf(right).boundingBox())!
+  expect(b.x).toBe(a.x)
+  expect(b.y).toBeGreaterThan(a.y + a.height)
+})
