@@ -1,5 +1,5 @@
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 
@@ -112,22 +112,32 @@ def _confirmed_later(year: _Year, row: FiledRow) -> bool:
                 and standalone_line(item, report, confirmed))
 
 
+def _source_rows(year: _Year, tags: set[str]) -> Iterator[tuple[FiledStatements, FiledRow]]:
+    remaining = set(tags)
+    for fiscal_year, report in sorted(year.annual_values.filed.items(), reverse=True):
+        if fiscal_year < year.fiscal_year:
+            break
+        needed = tags if fiscal_year == year.fiscal_year else remaining
+        rows = [r for r in report.rows.get(year.item.statement, ())
+                if r.period.end == year.period_end and r.concept in needed
+                and (r.period.is_instant if year.item.statement == "balance" else is_annual(r.period))]
+        for row in rows:
+            yield report, row
+            remaining.discard(row.concept)
+
+
 def _source_problem(year: _Year, expression: str) -> _Outcome | None:
     tags = set(concepts(expression))
     item = year.item
-    for row in year.filed_rows or ():
-        if row.concept not in tags or row.period.end != year.period_end:
-            continue
-        if not (row.period.is_instant if item.statement == "balance" else is_annual(row.period)):
-            continue
-        if year.statements.contradicts_parent(row) and not _confirmed_later(year, row):
+    for report, row in _source_rows(year, tags):
+        if report.contradicts_parent(row) and not _confirmed_later(year, row):
             return _Outcome(None, "mismatch", expression, f"{row.concept} contradicts its filed calculation")
         if item.qualified_label and re.fullmatch(item.qualified_label, row.label, re.I):
             return _Outcome(None, "mismatch", expression, "the filing does not confirm a complete line")
         if len(tags) != 1:
             continue
         if (row.concept in dict(item.additive_parts) or matches_filed_label(item, row) or item.qualified_label):
-            if not standalone_context(item, year.statements, row):
+            if not standalone_context(item, report, row):
                 return _Outcome(None, "mismatch", expression, "the proposed row is not a standalone line")
     return None
 
@@ -142,8 +152,6 @@ def _from_stored(year: _Year, mapping: LineItemMapping) -> _Outcome:
     missing = year.missing_concept(expression)
     if missing is not None:
         return _Outcome(None, "unmapped", expression, f"stored mapping has no value for {missing}")
-    if problem := _source_problem(year, expression):
-        return problem
     off_statement = year.concept_off_statement(expression)
     if off_statement is None:
         match = any(row.concept == expression and row.period.end == year.period_end and
@@ -218,9 +226,6 @@ def _from_defaults(year: _Year) -> _Outcome:
             continue
         off_statement = year.concept_off_statement(expression)
         if off_statement is None:
-            if year.item.qualified_label or expression in dict(year.item.additive_parts):
-                if problem := _source_problem(year, expression):
-                    return problem
             return year.found(expression, "")
         first_mismatch = first_mismatch or year.mismatch(expression, off_statement)
         if restated is None and year.shown_later(expression):
@@ -284,7 +289,11 @@ def resolve_sources(*, annual_values: AnnualValues, stored: Sequence[LineItemMap
         for fiscal_year in annual.fiscal_years:
             year = _Year(fiscal_year, item, annual_values.filed.get(fiscal_year), annual_values)
             mapping = _covering(mappings, fiscal_year)
-            outcome = _noting_an_unchecked_year(year, _from_stored(year, mapping) if mapping else _from_defaults(year))
+            outcome = _from_stored(year, mapping) if mapping else _from_defaults(year)
+            if (outcome.status in FOUND_STATUSES and outcome.expression and
+                    (mapping or item.qualified_label or outcome.expression in dict(item.additive_parts))):
+                outcome = _source_problem(year, outcome.expression) or outcome
+            outcome = _noting_an_unchecked_year(year, outcome)
             if (outcome.quarterly and outcome.status in FOUND_STATUSES and outcome.expression
                     and fiscal_year == annual.fiscal_years[-1] and item.statement != COVER_STATEMENT):
                 quarterly[item.name] = outcome.expression

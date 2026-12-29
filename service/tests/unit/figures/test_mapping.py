@@ -582,3 +582,21 @@ def test_a_later_filing_can_confirm_the_same_row_with_a_complete_calculation(lat
     result = resolve(annual_values=annual, stored=[])
 
     assert one(result, "acquisitions", 2024).value == expected
+
+
+@pytest.mark.parametrize("original_tag", ["ex:PreviousTotal", "us-gaap:PaymentsToAcquireBusinessesNetOfCashAcquired"])
+def test_a_later_filing_cannot_restate_a_total_using_an_acquisition_subtotal(original_tag):
+    tag = "us-gaap:PaymentsToAcquireBusinessesNetOfCashAcquired"
+    parent = "us-gaap:NetCashProvidedByUsedInInvestingActivities"
+    fact = annual_fact(tag, 2024, 40)
+    original = FiledRow("cash_flow", 1, 1, original_tag, "Acquisitions", False, fact.period, 100, unit="USD")
+    subtotal = replace(original, concept=tag, label="Acquisitions, net of cash acquired, all others", value=40)
+    separate = replace(original, concept="ex:Separate", label="Other acquisition", value=60)
+    old = FiledStatements({"cash_flow": [original]}, {}, True, {"cash_flow": {original_tag: parent}})
+    later = FiledStatements({"cash_flow": [subtotal, separate]}, {}, True,
+                            {"cash_flow": {r.concept: parent for r in [subtotal, separate]}})
+    annual = AnnualValues(AnnualFacts([fact, annual_fact(tag, 2025, 23)], years=2), {2024: old, 2025: later})
+
+    result = resolve(annual_values=annual, stored=[])
+
+    assert value(result, "acquisitions", 2024) == (None, "mismatch")
