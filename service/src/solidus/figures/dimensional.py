@@ -1,8 +1,7 @@
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
-from itertools import chain
 from math import isfinite
 
 from solidus.kernel.facade import CalculationArc, InstanceFact, is_annual, Period
@@ -23,17 +22,19 @@ class MemberSum:
     parent: str
 
 
-def precise_members(facts: Sequence[InstanceFact]) -> list[InstanceFact]:
+def precise_facts(facts: Iterable[InstanceFact]) -> list[InstanceFact]:
     grouped = defaultdict(list)
     for fact in facts:
-        if fact.concept in MEMBER_RULES and len(fact.dimensions) == 1:
-            grouped[fact.concept, fact.period, fact.dimensions, fact.unit].append(fact)
+        grouped[fact.concept, fact.period, fact.dimensions, fact.unit].append(fact)
     chosen = []
     for group in grouped.values():
+        if len(group) == 1:
+            chosen.append(group[0])
+            continue
         best = max(group, key=lambda f: f.decimals if f.decimals is not None else float("inf"))
         if all(f.value == best.value or (
                 f.decimals is not None and best.decimals is not None and -30 <= f.decimals < best.decimals
-                and abs(f.value - best.value) < 0.5 * 10 ** -f.decimals) for f in group):
+                and abs(f.value - best.value) <= 0.5 * 10 ** -f.decimals) for f in group):
             chosen.append(best)
         else:
             chosen.extend(group)
@@ -43,7 +44,7 @@ def precise_members(facts: Sequence[InstanceFact]) -> list[InstanceFact]:
 def member_sums(facts: Sequence[InstanceFact], arcs: Sequence[CalculationArc]) -> dict[tuple[str, date], MemberSum]:
     parts = defaultdict(set)
     totals = defaultdict(set)
-    for fact in chain((f for f in facts if not f.dimensions), precise_members(facts)):
+    for fact in precise_facts(facts):
         if fact.unit != "USD":
             continue
         if not fact.dimensions:

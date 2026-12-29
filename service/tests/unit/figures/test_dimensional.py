@@ -3,7 +3,7 @@ from datetime import date
 
 import pytest
 
-from solidus.figures.dimensional import member_sums
+from solidus.figures.dimensional import member_sums, precise_facts
 from solidus.figures.segments import segment_figures
 from solidus.kernel.records import CalculationArc, InstanceFact, Period
 
@@ -55,3 +55,11 @@ def test_an_instant_breakdown_can_only_supply_the_missing_component_if_assets_re
 
     assert member_sums(facts, arcs)[concept, END].value == 100
     assert len(segment_figures(facts, {})) == 2
+
+
+def test_consistent_rounding_at_half_a_unit_retains_the_more_precise_fact_in_either_order():
+    precise = replace(FIRST, value=125)
+    rounded = replace(FIRST, value=120, decimals=-1)
+
+    assert precise_facts([precise, rounded]) == precise_facts([rounded, precise]) == [precise]
+    assert len(precise_facts([precise, replace(rounded, value=110)])) == 2

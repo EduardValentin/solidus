@@ -260,9 +260,13 @@ def test_a_proposal_using_an_own_tag_absent_from_the_statement_is_rejected(colle
     assert result.reasons == ["mini:TreasuryBillsCurrent is not on the income statement in 2024, 2025"]
 
 
-@pytest.mark.parametrize("target_label, expected", [("Treasury bills", 312.0), ("Long-term investments", None)])
+@pytest.mark.parametrize("target_label, cash, expected", [
+    ("Treasury bills", 188, 312.0),
+    ("Long-term investments", 188, None),
+    ("Treasury bills", 300, None),
+])
 def test_an_agent_mapping_is_rechecked_against_another_issuers_own_filing(
-        collected_mini, mini_sec, target_label, expected):
+        collected_mini, mini_sec, target_label, cash, expected):
     context = collected_mini
     proposal = propose_mapping(context, ticker="MINI", line_item="short_term_investments",
                                expression="mini:TreasuryBillsCurrent")
@@ -273,9 +277,11 @@ def test_an_agent_mapping_is_rechecked_against_another_issuers_own_filing(
     for path in (mini_sec / MINI_ACCESSION).glob("*.xml"):
         path.write_text(path.read_text().replace("mini:", "other:").replace("xmlns:mini=", "xmlns:other=")
                         .replace("mini_TreasuryBillsCurrent", "other_TreasuryBillsCurrent")
+                        .replace(">300</us-gaap:CashAnd", f">{cash}</us-gaap:CashAnd")
                         .replace("Treasury bills", target_label).replace(">200</other:Treasury", ">312</other:Treasury"))
     facts = mini_sec / "company_facts.json"
     data = json.loads(facts.read_text())
+    data["facts"]["us-gaap"]["CashAndCashEquivalentsAtCarryingValue"]["units"]["USD"][0]["val"] = cash
     del data["facts"]["mini"]
     facts.write_text(json.dumps(data))
 

@@ -121,6 +121,8 @@ def _current_asset_absence(value: LineItemValue, sheet: FiledStatements | None) 
            for r in rows):
         return value
     parts = {r.concept: r for r in rows if sheet.parents.get(BALANCE, {}).get(r.concept) == "us-gaap:AssetsCurrent"}
+    if any(len(sheet.amounts(BALANCE, tag, end)) > 1 for tag in parts):
+        return value
     if not parts or sum(r.value for r in parts.values()) != total:
         return value
     for tag, row in parts.items():

@@ -42,7 +42,7 @@ from solidus.figures.fiscal_years import (
 from solidus.figures.formulas import evaluate, Formula, FormulaError, names, parse
 from solidus.figures.growth import GROWTH_FIGURES, growth_metrics
 from solidus.figures.history_place import place, Place
-from solidus.figures.mapping import resolve
+from solidus.figures.mapping import resolve, resolve_sources
 from solidus.figures.metrics import compute_metrics
 from solidus.figures.not_reported import (
     apply_declarations,
@@ -145,6 +145,7 @@ __all__ = [
     "quote_refusal",
     "QuotedFigure",
     "resolve",
+    "resolve_sources",
     "risk_changes",
     "run_checks",
     "segment_figures",

@@ -5,9 +5,10 @@ import pytest
 
 from solidus.figures.annual import AnnualFacts
 from solidus.figures.annual_values import AnnualValues
-from solidus.figures.filed_statements import FiledStatements
-from solidus.figures.mapping import resolve
+from solidus.figures.filed_statements import build_filed_statements, FiledStatements
+from solidus.figures.mapping import resolve, resolve_sources
 from solidus.figures.shared_mappings import apply_examples
+from solidus.figures.statement_totals import supplement_statements
 from solidus.kernel.records import Fact, FiledRow, LineItemMapping, LineItemValue, MappingExample, Period
 
 
@@ -408,9 +409,10 @@ def test_acquisition_rules_require_a_complete_line_in_investing_cash_flow(label,
     report = FiledStatements({"cash_flow": rows}, {}, True, {"cash_flow": parents})
     annual = AnnualValues(AnnualFacts([fact], years=1), {2025: report})
 
-    result = resolve(annual_values=annual, stored=[])
+    result = resolve_sources(annual_values=annual, stored=[])
 
-    assert one(result, "acquisitions", 2025).value == expected
+    assert one(result.values, "acquisitions", 2025).value == expected
+    assert "acquisitions" not in result.quarterly
 
 
 @pytest.mark.parametrize("problem", ["none", "conflict", "sign", "total", "taxonomy", "override", "duplicate"])
@@ -430,3 +432,45 @@ def test_mapping_examples_are_suggestions_and_never_override_ambiguous_or_explic
     result = apply_examples(direct, annual, examples)
 
     assert one(result, "general_admin", 2025).value == (92 if problem == "none" else None)
+
+
+def test_a_marketing_line_cannot_replace_the_full_selling_and_marketing_amount_from_the_notes():
+    part = annual_fact("us-gaap:MarketingExpense", 2025, 12)
+    full = annual_fact("us-gaap:SellingAndMarketingExpense", 2025, 32)
+    row = FiledRow("income", 1, 1, part.concept, "Marketing", False, part.period, part.value, unit="USD")
+    report = FiledStatements({"income": [row]}, {}, False)
+    annual = AnnualValues(AnnualFacts([part, full], years=1), {2025: report})
+
+    result = resolve(annual_values=annual, stored=[])
+
+    assert one(result, "sales_marketing", 2025).value == 32
+
+
+@pytest.mark.parametrize("reverse", [True, False])
+def test_conflicting_duplicates_cannot_supply_a_reusable_amount(mini_inputs, annual_without_treasury_bills, reverse):
+    original = mini_inputs["facts"]
+    bill = next(f for f in original if f.concept == "mini:TreasuryBillsCurrent" and f.value == 200)
+    facts = [*original, replace(bill, value=201)]
+    report = build_filed_statements(**{**mini_inputs, "facts": facts[::-1] if reverse else facts})
+    annual = AnnualValues(annual_without_treasury_bills, {2025: report})
+    example = MappingExample("short_term_investments", "ex:TreasuryBillsCurrent", "Treasury bills", "USD", False, False)
+
+    result = apply_examples(resolve(annual_values=annual, stored=[]), annual, [example])
+
+    assert report.value("balance", bill.concept, bill.period.end) is None
+    assert one(result, "short_term_investments", 2025).value is None
+
+
+def test_a_rejected_filed_total_cannot_be_hidden_by_the_formula():
+    facts = [annual_fact("us-gaap:Revenues", 2025, 90), annual_fact("us-gaap:CostOfRevenue", 2025, 40),
+             annual_fact("ex:Margin", 2025, 45)]
+    rows = [FiledRow("income", pos, 1, fact.concept, label, False, fact.period, fact.value, unit="USD")
+            for pos, (fact, label) in enumerate(zip(facts, ["Revenue", "Cost of revenue", "Gross profit"]))]
+    annual = AnnualValues(AnnualFacts(facts, years=1), {2025: FiledStatements({"income": rows}, {}, False)})
+    example = MappingExample("gross_profit", "other:Margin", "Gross profit", "USD", False, False)
+
+    checked = apply_examples(resolve(annual_values=annual, stored=[]), annual, [example])
+    result = one(supplement_statements(checked, annual), "gross_profit", 2025)
+
+    assert result.value is None and result.status == "unmapped"
+    assert "needs review" in result.detail

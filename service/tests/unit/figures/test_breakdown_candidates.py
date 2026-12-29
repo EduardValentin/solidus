@@ -2,7 +2,8 @@ from datetime import date
 
 from solidus.figures.breakdown_candidates import breakdown_candidate
 from solidus.figures.breakdowns import AnnualReportSegments
-from solidus.kernel.records import Breakdown, BreakdownMember, Period, SegmentFigure
+from solidus.figures.segments import segment_figures
+from solidus.kernel.records import Breakdown, BreakdownMember, InstanceFact, Period, SegmentFigure
 
 SEGMENTS = "us-gaap:StatementBusinessSegmentsAxis"
 REVENUE = "us-gaap:Revenues"
@@ -145,3 +146,13 @@ def test_a_previous_selection_of_standard_members_must_reconcile_on_the_new_comp
     assert names(chosen) == ["A", "B"]
     assert chosen.fiscal_year_from == 2026
     assert breakdown_candidate("regions", [report(rows, total=1100)], YEARS, examples) is None
+
+
+def test_conflicting_revenue_members_are_rejected_in_either_order():
+    period = Period(date(2026, 1, 1), year_end(2026))
+    facts = [InstanceFact(REVENUE, "USD", period, value, ((SEGMENTS, tag),))
+             for tag, value in [("n:A", 700), ("n:A", 500), ("n:B", 300)]]
+
+    for ordered in (facts, facts[::-1]):
+        figures = segment_figures(ordered, {})
+        assert breakdown_candidate("segments", [report(figures)], YEARS) is None

@@ -3,9 +3,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 
-from solidus.figures.dimensional import member_sums, MemberSum
+from solidus.figures.dimensional import member_sums, MemberSum, precise_facts
 from solidus.figures.annual import ANNUAL_REPORT_FORM
-from solidus.kernel.facade import CalculationArc, FiledRow, Filing, InstanceFact, Period, PresentationRow, StatementRef
+from solidus.kernel.facade import CalculationArc, FiledRow, Filing, InstanceFact, PresentationRow, StatementRef
 
 ROOT_CONCEPTS = {
     "us-gaap:IncomeStatementAbstract": "income",
@@ -31,6 +31,27 @@ class FiledStatements:
     has_calculation: bool
     parents: dict[str, dict[str, str]] = field(default_factory=dict)
     components: dict[tuple[str, date], MemberSum] = field(default_factory=dict)
+    calculations: dict[str, list[CalculationArc]] = field(default_factory=dict)
+
+    def contradicts_parent(self, row: FiledRow) -> bool:
+        arcs = self.calculations.get(row.statement, ())
+        parents = {arc.parent for arc in arcs if arc.child == row.concept}
+        if not parents:
+            return False
+        amounts = defaultdict(set)
+        for other in self.rows[row.statement]:
+            if other.unit == row.unit and other.period == row.period:
+                amounts[other.concept].add(other.value)
+        for parent in parents:
+            children = [arc for arc in arcs if arc.parent == parent]
+            if any(len(amounts[tag]) > 1 for tag in (parent, *(arc.child for arc in children))):
+                return True
+            if not amounts[parent] or any(not amounts[arc.child] for arc in children):
+                continue
+            total = sum(arc.weight * next(iter(amounts[arc.child])) for arc in children)
+            if abs(total - next(iter(amounts[parent]))) >= 0.5:
+                return True
+        return False
 
     def concepts(self, statement: str) -> frozenset[str]:
         return frozenset(row.concept for row in self.rows.get(statement, []))
@@ -38,14 +59,19 @@ class FiledStatements:
     def ancestors(self, statement: str, concept: str) -> tuple[str, ...]:
         return calculation_ancestors(self.parents.get(statement, {}), concept)
 
-    def value(self, statement: str, concept: str, period_end: date) -> float | None:
+    def amounts(self, statement: str, concept: str, period_end: date) -> set[float]:
         matches = [
             row for row in self.rows.get(statement, [])
             if row.concept == concept and row.period.end == period_end
         ]
         if not matches:
-            return None
-        return max(matches, key=lambda row: row.period.days or 0).value
+            return set()
+        period = max(matches, key=lambda row: row.period.days or 0).period
+        return {row.value for row in matches if row.period == period}
+
+    def value(self, statement: str, concept: str, period_end: date) -> float | None:
+        amounts = self.amounts(statement, concept, period_end)
+        return amounts.pop() if len(amounts) == 1 else None
 
 
 def _period_start(row: FiledRow) -> date:
@@ -78,14 +104,21 @@ def annual_report_statement(
     return AnnualReportStatement(ordered[0][0], [row for _, row in ordered])
 
 
+def latest_filed_amounts(
+    filed: Mapping[int, FiledStatements], statement: str, concept: str, fiscal_year: int, period_end: date
+) -> set[float]:
+    for report_year in sorted((year for year in filed if year >= fiscal_year), reverse=True):
+        amounts = filed[report_year].amounts(statement, concept, period_end)
+        if amounts:
+            return amounts
+    return set()
+
+
 def latest_filed_value(
     filed: Mapping[int, FiledStatements], statement: str, concept: str, fiscal_year: int, period_end: date
 ) -> float | None:
-    for report_year in sorted((year for year in filed if year >= fiscal_year), reverse=True):
-        value = filed[report_year].value(statement, concept, period_end)
-        if value is not None:
-            return value
-    return None
+    amounts = latest_filed_amounts(filed, statement, concept, fiscal_year, period_end)
+    return amounts.pop() if len(amounts) == 1 else None
 
 
 def _statement_from_name(name: str) -> str | None:
@@ -137,13 +170,6 @@ def _consolidated(facts: Sequence[InstanceFact], instant: bool) -> dict[str, lis
     return by_concept
 
 
-def _first_by_period(facts: Sequence[InstanceFact]) -> list[InstanceFact]:
-    first: dict[Period, InstanceFact] = {}
-    for fact in facts:
-        first.setdefault(fact.period, fact)
-    return list(first.values())
-
-
 def build_filed_statements(
     *,
     statements: Sequence[StatementRef],
@@ -156,12 +182,14 @@ def build_filed_statements(
     leaves: dict[str, frozenset[str]] = {}
     parents: dict[str, dict[str, str]] = {}
     components = {}
+    calculations = {}
     for statement, role in roles.items():
         arcs = [arc for arc in calculation if arc.role == role]
         if statement in ("balance", "cash_flow"):
             components.update(member_sums(facts, arcs))
         parent_concepts = {arc.parent for arc in arcs}
         if arcs:
+            calculations[statement] = arcs
             parents[statement] = {arc.child: arc.parent for arc in arcs}
             leaves[statement] = frozenset({arc.child for arc in arcs} - parent_concepts)
         by_concept = _consolidated(facts, instant=statement == "balance")
@@ -170,6 +198,6 @@ def build_filed_statements(
                      row.concept in parent_concepts, fact.period, fact.value, row.negated, fact.unit)
             for row in presentation
             if row.role == role
-            for fact in _first_by_period(by_concept.get(row.concept, []))
+            for fact in precise_facts(by_concept.get(row.concept, []))
         ]
-    return FiledStatements(rows, leaves, bool(calculation), parents, components)
+    return FiledStatements(rows, leaves, bool(calculation), parents, components, calculations)

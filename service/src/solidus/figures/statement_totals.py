@@ -1,6 +1,6 @@
 import re
-from collections.abc import Sequence
-from dataclasses import replace
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
 
 from solidus.figures.annual_values import AnnualValues
 from solidus.figures.filed_statements import FiledStatements
@@ -14,11 +14,12 @@ LIABILITY_PARTS = {
 }
 
 
-FORMULAS = {
-    "gross_profit": ("revenue", "-", "cost_of_revenue"),
-    "selling_general_admin": ("sales_marketing", "+", "general_admin"),
-    "total_liabilities": ("total_liabilities_and_equity", "-", "book_equity"),
-}
+@dataclass(frozen=True)
+class Formula:
+    left: str
+    sign: str
+    right: str
+    eligible: Callable[[dict[str, LineItemValue], FiledStatements], bool]
 
 
 def _liabilities(year: dict[str, LineItemValue], filed: FiledStatements) -> bool:
@@ -65,14 +66,27 @@ def _confirmed(value: LineItemValue, filed: FiledStatements) -> bool:
     return value.value is not None and {row.value for row in rows} == {value.value}
 
 
-def _other_costs(cost: LineItemValue, filed: FiledStatements) -> bool:
+def _single_cost(year: dict[str, LineItemValue], filed: FiledStatements) -> bool:
+    cost = year["cost_of_revenue"]
     for row in filed.rows.get("income", []):
         if row.period.end != cost.period_end or row.concept == cost.expression or not row.value:
             continue
         if row.concept in REGISTRY["cost_of_revenue"].defaults or re.search(
                 r"costs? of (?:goods|sales|revenues?|services?|products?)", row.label, re.I):
-            return True
-    return False
+            return False
+    return True
+
+
+def _separate_expenses(year: dict[str, LineItemValue], filed: FiledStatements) -> bool:
+    return (year["sales_marketing"].expression == "us-gaap:SellingAndMarketingExpense"
+            and year["general_admin"].expression == "us-gaap:GeneralAndAdministrativeExpense")
+
+
+FORMULAS = {
+    "gross_profit": Formula("revenue", "-", "cost_of_revenue", _single_cost),
+    "selling_general_admin": Formula("sales_marketing", "+", "general_admin", _separate_expenses),
+    "total_liabilities": Formula("total_liabilities_and_equity", "-", "book_equity", _liabilities),
+}
 
 
 def _combined_expenses(value: LineItemValue, year: dict[str, LineItemValue], filed: FiledStatements) -> LineItemValue:
@@ -104,23 +118,21 @@ def supplement_statements(values: Sequence[LineItemValue], annual: AnnualValues)
             return v
         if v.line_item in ("sales_marketing", "general_admin"):
             return _combined_expenses(v, year, filed)
-        if v.line_item not in FORMULAS:
+        rule = FORMULAS.get(v.line_item)
+        if not rule:
             return v
-        left, sign, right = FORMULAS[v.line_item]
-        a, b = year[left], year[right]
-        if a.value is None or b.value is None or a.expression == b.expression:
+        item = REGISTRY[v.line_item]
+        if item.example_label and any(
+                row.period.end == v.period_end and re.fullmatch(item.example_label, " ".join(row.label.split()), re.I)
+                for row in filed.rows.get(item.statement, [])):
+            return replace(v, detail="a filed total needs review before computing this line")
+        a, b = year[rule.left], year[rule.right]
+        if a.expression == b.expression or not _confirmed(a, filed) or not _confirmed(b, filed):
             return v
-        if not _confirmed(a, filed) or not _confirmed(b, filed):
+        if not rule.eligible(year, filed):
             return v
-        if v.line_item == "gross_profit" and _other_costs(b, filed):
-            return v
-        if v.line_item == "total_liabilities" and not _liabilities(year, filed):
-            return v
-        if v.line_item == "selling_general_admin" and (
-                a.expression != "us-gaap:SellingAndMarketingExpense" or
-                b.expression != "us-gaap:GeneralAndAdministrativeExpense"):
-            return v
-        return replace(v, status="computed", value=a.value + b.value if sign == "+" else a.value - b.value,
-                       expression=f"{a.expression} {sign} {b.expression}", detail=f"{left} {sign} {right}")
+        amount = a.value + b.value if rule.sign == "+" else a.value - b.value
+        return replace(v, status="computed", value=amount, expression=f"{a.expression} {rule.sign} {b.expression}",
+                       detail=f"{rule.left} {rule.sign} {rule.right}")
 
     return [supplement(value) for value in values]

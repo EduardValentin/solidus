@@ -25,6 +25,7 @@ class _Outcome:
     status: str
     expression: str | None
     detail: str
+    quarterly: bool = True
 
 
 @dataclass(frozen=True)
@@ -115,11 +116,12 @@ def _from_label(year: _Year) -> _Outcome | None:
         if row.period.end == year.period_end
         and (row.unit == year.item.unit or row.unit is None and not year.item.needs_filed_context)
         and (row.period.is_instant if year.item.statement == "balance" else is_annual(row.period))
-        and standalone_line(year.item, year.statements, row)
         and re.fullmatch(r"[a-z][a-z0-9-]*:[A-Za-z0-9]+", row.concept)
         and (any(re.fullmatch(pattern, row.label, re.IGNORECASE) for pattern in year.item.label_patterns)
              or any(row.concept == tag and re.fullmatch(pattern, row.label, re.IGNORECASE)
                     for tag, pattern in year.item.filed_alternatives))
+        and standalone_line(year.item, year.statements, row)
+        and year.statements.value(year.item.statement, row.concept, year.period_end) is not None
     }
     if len(matches) != 1:
         return None
@@ -135,7 +137,7 @@ def _from_label(year: _Year) -> _Outcome | None:
         return year.found(same_amount, f'the filed row "{label}" shows this amount')
     if year.missing_concept(concept) is not None:
         return None
-    return year.found(concept, f'matched the filed row "{label}"')
+    return replace(year.found(concept, f'matched the filed row "{label}"'), quarterly=not year.item.needs_filed_context)
 
 
 def _from_defaults(year: _Year) -> _Outcome:
@@ -152,6 +154,8 @@ def _from_defaults(year: _Year) -> _Outcome:
             restated = expression
     if restated is not None:
         return year.found(restated, "shown under this tag by a later annual report")
+    if first_mismatch is not None and year.item.notes_allowed and year.item.filed_alternatives:
+        return year.from_notes(first_mismatch.expression)
     labelled = _from_label(year)
     if labelled is not None:
         return labelled
@@ -164,7 +168,7 @@ def _from_defaults(year: _Year) -> _Outcome:
             if reported is not None and reported != subtotal.value:
                 return _Outcome(None, "mismatch", concept, f"{concept} disagrees with the filed member sum")
             detail = f"sum of {', '.join(subtotal.members)}, reconciled to {subtotal.parent}"
-            return _Outcome(subtotal.value, "computed", concept, detail)
+            return _Outcome(subtotal.value, "computed", concept, detail, quarterly=False)
     if first_mismatch is not None and year.item.notes_allowed:
         return year.from_notes(first_mismatch.expression)
     return first_mismatch or _Outcome(None, "unmapped", None, "no source found")
@@ -186,23 +190,33 @@ def _covering(mappings: Sequence[LineItemMapping], fiscal_year: int) -> LineItem
     return covering[-1] if covering else None
 
 
-def resolve(
-    *,
-    annual_values: AnnualValues,
-    stored: Sequence[LineItemMapping],
-) -> list[LineItemValue]:
+@dataclass(frozen=True)
+class ResolvedSources:
+    values: list[LineItemValue]
+    quarterly: dict[str, str]
+
+
+def resolve(*, annual_values: AnnualValues, stored: Sequence[LineItemMapping]) -> list[LineItemValue]:
+    return resolve_sources(annual_values=annual_values, stored=stored).values
+
+
+def resolve_sources(*, annual_values: AnnualValues, stored: Sequence[LineItemMapping]) -> ResolvedSources:
     annual = annual_values.annual
     results: list[LineItemValue] = []
+    quarterly = {}
     for item in REGISTRY.values():
         mappings = [m for m in stored if m.line_item == item.name]
-        if not (item.defaults or item.label_patterns or mappings):
+        if not (item.defaults or item.label_patterns or item.filed_alternatives or item.example_label or mappings):
             continue
         for fiscal_year in annual.fiscal_years:
             year = _Year(fiscal_year, item, annual_values.filed.get(fiscal_year), annual_values)
             mapping = _covering(mappings, fiscal_year)
             outcome = _noting_an_unchecked_year(year, _from_stored(year, mapping) if mapping else _from_defaults(year))
+            if (outcome.quarterly and outcome.status in FOUND_STATUSES and outcome.expression
+                    and fiscal_year == annual.fiscal_years[-1] and item.statement != COVER_STATEMENT):
+                quarterly[item.name] = outcome.expression
             results.append(LineItemValue(
                 item.name, "FY", fiscal_year, None, annual.period_end(fiscal_year),
                 outcome.value, outcome.status, outcome.expression, outcome.detail,
             ))
-    return results
+    return ResolvedSources(results, quarterly)

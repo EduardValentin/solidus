@@ -87,7 +87,10 @@ def reconciliation_failures(
     for report in _covered(breakdown, reports):
         year = report.fiscal_year
         values = [f.value for f in figures if f.fiscal_year == year and f.value is not None]
-        if not values:
+        if any(len({row.value for row in _rows(member, report) if row.period.end == report.period_end}) > 1
+               for member in breakdown.members):
+            failures[year] = f"conflicting member amounts for {breakdown.name} in {year}"
+        elif not values:
             failures[year] = f"no member of {breakdown.name} has a value in {year}"
         elif report.total is None:
             failures[year] = f"{breakdown.line_item} has no value in {year}"

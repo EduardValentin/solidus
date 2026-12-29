@@ -4,7 +4,7 @@ from datetime import date
 
 from solidus.figures.annual_values import AnnualValues
 from solidus.figures.claims import Claim, claims_of, FOUND_STATUSES
-from solidus.figures.filed_statements import FiledStatements, latest_filed_value
+from solidus.figures.filed_statements import FiledStatements, latest_filed_amounts
 from solidus.kernel.facade import CheckResult, concepts, IDENTITIES, Identity, LineItemValue, REGISTRY
 
 BALANCE = "balance"
@@ -129,6 +129,8 @@ def _coverage(
     leaves = valued_balance_leaves(statements, period_end)
     if not leaves:
         return CheckResult(COVERAGE, fiscal_year, "not_checked", "")
+    if any(len(statements.amounts(BALANCE, leaf, period_end)) > 1 for leaf in statements.leaves[BALANCE]):
+        return CheckResult(COVERAGE, fiscal_year, "fail", "conflicting balance sheet amounts")
     unassigned: list[str] = []
     assigned_twice: list[str] = []
     for leaf in leaves:
@@ -163,9 +165,14 @@ def _value_agreement(
             if annual_values.from_filed_statement(concept):
                 continue
             stored = annual_values.values(concept).get(fiscal_year)
-            reported = latest_filed_value(annual_values.filed, statement, concept, fiscal_year, period_end)
-            if stored is None or reported is None:
+            amounts = latest_filed_amounts(annual_values.filed, statement, concept, fiscal_year, period_end)
+            if len(amounts) > 1:
+                disagreement_details.append(f"{concept}: conflicting filed amounts {sorted(amounts)}")
+                disagreeing_concepts.append(concept)
                 continue
+            if stored is None or not amounts:
+                continue
+            reported = amounts.pop()
             compared.add(statement)
             if _disagrees(stored, reported):
                 disagreement_details.append(f"{concept}: stored {stored}, filed {reported}")

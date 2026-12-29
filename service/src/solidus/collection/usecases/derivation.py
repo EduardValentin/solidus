@@ -23,7 +23,7 @@ from solidus.figures.facade import (
     mark_balance_sheet_absences,
     quarterly_absences,
     quarterly_values,
-    resolve,
+    resolve_sources,
     run_checks,
     segment_figures,
     split_adjusted,
@@ -38,14 +38,12 @@ from solidus.kernel.facade import (
     CheckResult,
     Company,
     concepts,
-    COVER_STATEMENT,
     Fact,
     Filing,
     LineItemMapping,
     LineItemValue,
     MalformedPayload,
     MetricValue,
-    REGISTRY,
     SegmentFigure,
     ticker_symbol,
 )
@@ -341,36 +339,14 @@ def _segment_reports(
     return reports
 
 
-def _quarter_sources(
-    direct: Sequence[LineItemValue], checked: Sequence[LineItemValue], report: FiledStatements | None,
-    year: int, mappings: Sequence[LineItemMapping],
-) -> dict[str, str]:
-    """Only direct sources can carry into other periods. Annual-only evidence stays with its filing."""
-    valid = {v.line_item for v in checked if v.fiscal_year == year and v.status in FOUND_STATUSES}
-    explicit = {m.line_item for m in mappings if m.years.covers(year)}
-    sources = {}
-    for value in direct:
-        if value.fiscal_year != year or value.line_item not in valid or value.status not in FOUND_STATUSES:
-            continue
-        item = REGISTRY[value.line_item]
-        if item.statement == COVER_STATEMENT or not value.expression:
-            continue
-        if report and (value.expression, value.period_end) in report.components:
-            continue
-        if item.needs_filed_context and value.expression not in item.defaults and value.line_item not in explicit:
-            continue
-        sources[value.line_item] = value.expression
-    return sources
-
-
 def _derive(fetched: _FetchedCompany, saved: Corrections, extra: Corrections) -> DerivedCompany:
     annual, parsed, facts = fetched.annual, fetched.parsed, fetched.facts
     corrections = _combined(saved, extra)
     stored_mappings = corrections.mappings
     filed = _annual_statements(annual, parsed)
     annual_values = AnnualValues(annual, filed)
-    direct = resolve(annual_values=annual_values, stored=stored_mappings)
-    values = apply_examples(direct, annual_values, saved.examples)
+    direct = resolve_sources(annual_values=annual_values, stored=stored_mappings)
+    values = apply_examples(direct.values, annual_values, saved.examples)
     checks = run_checks(values=values, annual_values=annual_values)
     values = apply_check_failures(values, checks)
     values = supplement_statements(values, annual_values)
@@ -381,7 +357,10 @@ def _derive(fetched: _FetchedCompany, saved: Corrections, extra: Corrections) ->
     values = split_adjusted(values, facts, annual.reference)
 
     latest_year = annual.fiscal_years[-1]
-    expressions_by_item = _quarter_sources(direct, values, filed.get(latest_year), latest_year, stored_mappings)
+    expressions_by_item = {
+        v.line_item: direct.quarterly[v.line_item] for v in values
+        if v.fiscal_year == latest_year and v.status in FOUND_STATUSES and v.line_item in direct.quarterly
+    }
     quarters = quarterly_values(
         facts=facts, expressions_by_item=expressions_by_item, reference=annual.reference,
         quarters=max(QUARTERS_PER_YEAR * fetched.years, MINIMUM_QUARTERS_STORED))

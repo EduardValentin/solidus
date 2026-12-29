@@ -24,6 +24,12 @@ When the consolidated tag is missing, a rule can sum dimensional members for int
 
 Every line item is `resolved`, `computed`, `unmapped`, `mismatch` or `not_reported`. The detail records the reason. A line marked `not_reported` has no value. Full balance-sheet coverage can establish absence. A reconciled set of classified current assets can settle inventory or short-term investments independently. When selling and administrative expenses appear together with no separate lines, the components remain empty. For other income or cash-flow absences use `declare_not_reported`. The service reapplies declarations from the `declarations` table only where it found no source.
 
+### Extending a rule
+
+For a new direct source, put the standard tags, permitted filed alternatives and optional example label together on the line item. Use a required calculation parent and competing labels where a smaller row could be mistaken for the whole. A complete signed calculation that contradicts a candidate blocks reuse. When facts repeat, use the most precise compatible value and leave conflicting amounts unresolved. An annual source that depends on the filing stays annual.
+
+For a new subtotal, register its two inputs, sign and eligibility check together in `figures/statement_totals.py`. A reported total needing review blocks the fallback. For a dimensional sum, add the concept, axis and independent parent to `figures/dimensional.py`. Exercise both a matching filing and a counterexample, then [compare collection results](operations.md#comparing-collection-rules) on unchanged filings.
+
 ## Loading and refreshing a company
 
 `request_load` stores the company and answers at once with a job; the worker collects its statements, its documents and insider transactions, and the full available daily closing price history and its share splits, with no agent. The latest quote stays in `price`. Each successful price collection replaces `price_history` with the daily series, price returns from prior closes, closing extremes over 52 weeks and trailing averages of 20, 50 and 200 sessions. Refresh older companies to fill this history. Read the job with `job` until its status is `done` or `failed`; a failed job says why in `error`, and asking again completes it. A company with no annual report on form 10-K is refused. A bank or an insurer loads with a warning that its statements do not fit the standard rows.

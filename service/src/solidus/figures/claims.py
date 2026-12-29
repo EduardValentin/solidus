@@ -60,6 +60,8 @@ def concept_off_statement(item: LineItem, statements: FiledStatements | None, co
 
 
 def standalone_line(item: LineItem, statements: FiledStatements, row: FiledRow) -> bool:
+    if statements.contradicts_parent(row):
+        return False
     if item.required_parent and item.required_parent not in statements.ancestors(item.statement, row.concept):
         return False
     return not item.competing_label or not any(
