@@ -46,12 +46,12 @@ export function Stat({ label, fullLabel, value, comparison, trend, status, onOpe
         )}
         {status}
       </Label>{' '}
-      <Value className="col-span-full flex min-h-7.5 flex-wrap items-center justify-between gap-2 @stat:min-h-10">
+      <Value className="col-span-full flex min-h-7.5 flex-wrap items-center justify-between gap-2">
         {value == null ? (
           <span className="text-control text-warn">{onOpen ? 'Data gaps' : '—'}</span>
         ) : (
           <>
-            <span className="text-section font-strong @stat:text-display">{value}</span>
+            <span className="text-heading font-semibold @stat:text-section">{value}</span>
             {trend && <MiniBars values={trend.slice(-5)} className="hidden w-11 @spark:block @stat:w-16" />}
           </>
         )}
@@ -61,9 +61,9 @@ export function Stat({ label, fullLabel, value, comparison, trend, status, onOpe
       )}
     </>
   )
-  const style = '@container grid w-full min-w-0 content-start gap-1 bg-surface p-3 text-left medium:p-5'
+  const style = '@container grid w-full min-w-0 content-start gap-1 py-2 text-left'
   return onOpen ? (
-    <button type="button" className={cx(style, 'hover:bg-raised focus-visible:-outline-offset-3')} onClick={onOpen}>
+    <button type="button" className={cx(style, 'hover:text-accent focus-visible:-outline-offset-3')} onClick={onOpen}>
       {body}
     </button>
   ) : (
@@ -105,8 +105,8 @@ export function StatSkeleton({ label, status }: Pick<Props, 'label' | 'status'>)
 
 export function StatStrip({ children }: { children: ReactNode }) {
   return (
-    <div className="@container overflow-hidden rounded-panel border border-rule">
-      <div className="grid gap-px bg-rule @two-stats:grid-cols-2 @four-stats:grid-cols-4 [&>:only-child]:col-span-full @max-four-stats:[&>:nth-child(3):last-child]:col-span-full @four-stats:has-[>:nth-child(2):last-child]:grid-cols-2 @four-stats:has-[>:nth-child(3):last-child]:grid-cols-3">
+    <div className="@container border-y border-rule py-3">
+      <div className="grid gap-4 medium:gap-8 @two-stats:grid-cols-2 @four-stats:grid-cols-4 [&>:only-child]:col-span-full @max-four-stats:[&>:nth-child(3):last-child]:col-span-full @four-stats:has-[>:nth-child(2):last-child]:grid-cols-2 @four-stats:has-[>:nth-child(3):last-child]:grid-cols-3">
         {children}
       </div>
     </div>

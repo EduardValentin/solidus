@@ -58,13 +58,13 @@ export function Panel({ title, as, id, meta, actions, children, footer, inset = 
       tabIndex={tabIndex}
       id={id}
       aria-labelledby={label}
-      className={cx('min-w-0 rounded-panel border border-rule bg-surface', className)}
+      className={cx('min-w-0', className)}
     >
-      <header className="inset-panel grid min-h-15 items-center py-2">
+      <header className="grid min-h-12 items-center py-1">
         <SectionHeading id={label} {...{ title, as, meta, actions, headingRef }} />
       </header>
       {children != null && (
-        <div className={inset === 'normal' ? 'inset-panel pb-4 medium:pb-5' : 'rounded-b-panel'}>{children}</div>
+        <div className={inset === 'normal' ? 'pb-4 medium:pb-5' : undefined}>{children}</div>
       )}
       {footer && (
         <footer className="inset-panel border-t border-rule py-3 text-caption text-secondary">{footer}</footer>

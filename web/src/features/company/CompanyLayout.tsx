@@ -7,7 +7,6 @@ import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { MastheadSlot, MastheadAction } from '../../ui/Masthead.tsx'
 import { NavList, NavTrigger } from '../../ui/NavList.tsx'
-import { SectionHeading } from '../../ui/Panel.tsx'
 import { Text } from '../../ui/Text.tsx'
 
 export type Subject = { label: string; to: To; icon: LucideIcon; divider?: boolean }
@@ -18,6 +17,7 @@ export function CompanyIndex({ subjects, current, onChoose }: IndexProps & { onC
     <NavList
       label="Company"
       location="page"
+      horizontal={!onChoose}
       items={subjects.map((item) => ({ ...item, key: item.label }))}
       current={current}
       onChoose={onChoose}
@@ -79,49 +79,47 @@ export function CompanyLayout({ subjects, current, onSearch, searchRef, controls
   useEffect(() => {
     const element = toolbar.current!
     if (!window.ResizeObserver) return
-    const resize = new ResizeObserver(() => {
+    const measure = () => {
       const sticky = getComputedStyle(element).position === 'sticky'
       document.documentElement.style.scrollPaddingTop = sticky ? Math.max(84, element.offsetHeight + 8) + 'px' : ''
       document.documentElement.style.setProperty('--pinned-subject', sticky ? element.offsetHeight + 'px' : '0px')
-    })
+    }
+    const resize = new ResizeObserver(measure)
     resize.observe(element)
+    window.addEventListener('resize', measure)
     return () => {
       resize.disconnect()
+      window.removeEventListener('resize', measure)
       document.documentElement.style.scrollPaddingTop = ''
       document.documentElement.style.removeProperty('--pinned-subject')
     }
   }, [])
   return (
-    <div className="grid min-w-0 gap-5 wide:grid-cols-index large:grid-cols-index-wide large:gap-8">
+    <div className="min-w-0">
       {onSearch &&
         (host ? (
           createPortal(<MastheadAction label="Find a figure" icon={Search} ref={searchRef} onClick={onSearch} />, host)
         ) : (
           <MastheadAction label="Find a figure" icon={Search} ref={searchRef} onClick={onSearch} />
         ))}
-      <div className="sticky top-4 max-h-index self-start overflow-auto max-wide:hidden">
-        <CompanyIndex {...{ subjects, current }} />
-      </div>
-      <div className="min-w-0">
-        <div
-          ref={toolbar}
-          className="top-0 z-40 mb-2 flex flex-wrap items-center justify-between gap-2 bg-canvas py-1 max-wide:tall:sticky"
-        >
+      <div ref={toolbar} className="top-0 z-40 mb-3 bg-canvas tall:sticky">
+        <div className="max-wide:hidden">
+          <CompanyIndex {...{ subjects, current }} />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 py-1 wide:justify-end wide:pt-3">
           <div className="wide:hidden">
             <SubjectPicker {...{ subjects, current, onSearch }} />
           </div>
-          <div className="max-wide:hidden">
-            <SectionHeading size="subject" title={current} />
-          </div>
+          <h2 className="max-wide:hidden wide:sr-only">{current}</h2>
           {controls}
         </div>
-        {children}
       </div>
+      {children}
     </div>
   )
 }
 
-export function PanelRow({ kind, children }: { kind: 'single' | 'pair' | 'feature'; children: ReactNode }) {
-  const grid = { pair: '@pair:grid-cols-2', feature: 'large:grid-cols-feature', single: '' }
-  return <div className={'grid min-w-0 items-start gap-3 medium:gap-4 ' + grid[kind]}>{children}</div>
+export function PanelRow({ kind, children }: { kind: 'single' | 'pair'; children: ReactNode }) {
+  const grid = { pair: '@pair:grid-cols-2', single: '' }
+  return <div className={'grid min-w-0 items-start gap-6 medium:gap-10 ' + grid[kind]}>{children}</div>
 }

@@ -47,6 +47,7 @@ TABLE_CONTENTS = (
     "text_figures: figures recorded from documents, each with a fingerprint of its passage; a figure from a web "
     "document has no passage, only the page's address and the time it was saved",
     "price: the latest closing price",
+    "price_history: daily closes and moving averages",
     "filings: the filings collected",
     "facts: the raw tagged figures with the filing each came from",
     "splits: share splits",
@@ -69,7 +70,7 @@ COLLECT_DOCUMENTS = (
     "be found."
 )
 COLLECT_PRICE = (
-    "Stores a company's latest closing share price and its share split history in the database.\n"
+    "Stores a company's daily closing share prices and share split history in the database.\n"
     "Returns the status, the date of the closing price and its source, or a status of failed with the reason."
 )
 READ_STATEMENT_AS_FILED = (

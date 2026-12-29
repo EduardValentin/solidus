@@ -18,6 +18,9 @@ export const barMark = (index: number): Mark => ({
 
 export const lineMark = (index: number) => cycled(LATEST, index)
 
+export const pairedBarMark = (index: number): Mark =>
+  index === 1 ? { color: token('blue'), latest: token('blue'), repeat: 0 } : barMark(index)
+
 export const overlaidMark = (index: number) => cycled(OVERLAID, index)
 
 export const ASSUMED_MARK = overlaidMark(1)

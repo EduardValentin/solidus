@@ -174,7 +174,7 @@ def test_hiding_then_restoring_a_template_panel():
     title = layout(service)["panels"][0]["title"]
 
     hidden = change(service, first, hidden=True)
-    assert hidden["hidden"] == [{"id": first, "key": "tile_revenue", "title": title, "level": "glance", "tab": "overview"}]
+    assert hidden["hidden"] == [{"id": first, "key": "revenue_and_margins", "title": title, "level": "trend", "tab": "overview"}]
     assert ids(service) == before[1:]
     assert ids(service, "BRAV") == theirs
 
@@ -311,7 +311,7 @@ def test_an_order_may_not_name_a_panel_hidden_in_the_same_call():
     first = ids(service)[0]
 
     assert reasons_of(service, order=[first], panels=[{"panel_id": first, "hidden": True}]) == (
-        "the order names the hidden panel tile_revenue; restore it in the same call or leave it out",)
+        "the order names the hidden panel revenue_and_margins; restore it in the same call or leave it out",)
 
 
 def test_a_refused_title_does_not_hide_that_the_panel_was_restored():
@@ -320,7 +320,7 @@ def test_a_refused_title_does_not_hide_that_the_panel_was_restored():
     change(service, first, hidden=True)
 
     assert reasons_of(service, order=[first], panels=[{"panel_id": first, "hidden": False, "title": ""}]) == (
-        "panel tile_revenue: the title must have 1 to 80 characters",)
+        "panel revenue_and_margins: the title must have 1 to 80 characters",)
 
 
 def test_an_own_panel_that_is_not_hidden_may_be_said_so():

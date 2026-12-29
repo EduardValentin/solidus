@@ -59,12 +59,13 @@ RELATIONS: Mapping[str, str] = MappingProxyType({
     "documents": "document",
     "text_figures": "text_figure",
     "price": "price",
+    "price_history": "price_history",
     "year_end_changes": "year_end_change",
     "filings": "filing",
     "facts": "fact",
     "splits": "split",
 })
-UNNUMBERED = frozenset({"company", "peer_link", "no_breakdown_declaration", "price", "year_end_change"})
+UNNUMBERED = frozenset({"company", "peer_link", "no_breakdown_declaration", "price", "price_history", "year_end_change"})
 UNREADABLE_FILTER_VALUE = (
     errors.InvalidTextRepresentation,
     errors.InvalidDatetimeFormat,
@@ -561,6 +562,13 @@ class PostgresStore(PostgresReader):
                                         "passage_sha256", "source_url", "saved_at")),
                 (ticker, figure.name, figure.period, figure.value, figure.unit, figure.document, figure.passage,
                  figure.passage_sha256, figure.source_url, saved_at))
+
+    def set_price_history(self, ticker: str, source: str, history: dict) -> None:
+        with self.transaction():
+            self._connection.execute(
+                "INSERT INTO price_history (ticker, source, history) VALUES (%s, %s, %s) "
+                "ON CONFLICT (ticker) DO UPDATE SET source = excluded.source, history = excluded.history",
+                (ticker, source, Jsonb(history)))
 
     def set_price(self, ticker: str, as_of: date, close: float, source: str) -> None:
         with self.transaction():

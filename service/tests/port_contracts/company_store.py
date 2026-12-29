@@ -596,6 +596,7 @@ def a_row_in_every_table(store):
     store.add_text_figure("NKE", TextFigure("guidance", "FY2027", 1.5e9, "USD", "NKE/web/call.md", None, "ab" * 32,
                                             "https://investor.example.com/call", "2026-11-19T09:30:00+00:00"))
     store.set_price("NKE", date(2026, 11, 18), 70.5, "yahoo")
+    store.set_price_history("NKE", "yahoo", {"close": [70.5]})
     store.replace_splits("NKE", [Split(date(2015, 12, 24), 2.0)])
 
 
@@ -715,3 +716,11 @@ def test_known_companies_come_back_by_ticker(store):
         KnownCompany(company("LULU"), False, None, None, None),
         KnownCompany(company("NKE"), False, COLLECTED_AT, None, None)]
 
+
+
+def test_price_history_is_replaced_as_one_snapshot(store):
+    store.set_price("NKE", date(2026, 11, 18), 70.5, "yahoo")
+    store.set_price_history("NKE", "old", {"close": [65]})
+    store.set_price_history("NKE", "new", {"close": [65, 70.5]})
+    assert store.rows("price_history", "NKE") == [
+        {"ticker": "NKE", "source": "new", "history": {"close": [65, 70.5]}}]

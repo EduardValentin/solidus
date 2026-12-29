@@ -144,6 +144,7 @@ async function answerFromTheMocks(
   let linked = false
 
   const mocks: Record<string, () => unknown> = {
+    'GET /api/tables/price_history': () => ({ rows: [] }),
     'GET /api/companies': () => [NIKE],
     'GET /api/projections': () => NO_PROJECTIONS,
     'GET /api/companies/NKE': () => ({ ...NIKE, gaps: { groups: [] }, waiting: [], year_end_changes: [] }),
@@ -221,7 +222,11 @@ test('focus follows a panel into the headline strip and back to its chart', asyn
   await detail.press('ArrowRight')
   await page.keyboard.press('Enter')
   await expect(actions).toBeFocused()
-  await expect(page.getByRole('button', { name: 'Inspect' })).toBeVisible()
+  const chart = page.getByRole('region', { name: 'Revenue', exact: true })
+  await chart.getByRole('button', { name: 'Data table' }).press('Enter')
+  await expect(chart.getByRole('table', { name: 'Revenue, exact values' })).toBeVisible()
+  await chart.getByRole('button', { name: 'Hide table' }).click()
+  await expect(chart.getByRole('table')).toHaveCount(0)
 })
 
 test('Space takes the detail an arrow key moved to', async ({ page, baseURL }) => {
@@ -275,6 +280,7 @@ test('the insiders table shows a figure beside each name on a phone', async ({ p
 
   const row = page.getByRole('row', { name: /Alexandra Example-Longname/ })
   await expect(row.getByRole('rowheader')).toContainText('Chief Financial Officer')
+  await row.getByRole('rowheader').scrollIntoViewIfNeeded()
   await expect(row.getByText('12,500')).toBeInViewport({ ratio: 1 })
 })
 
@@ -341,7 +347,7 @@ test('stays at the panel the address names while the page fills, until the owner
 
   const heading = page.getByRole('heading', { level: 1, name: 'NKE' })
   await expect(heading).toBeAttached()
-  await expect(page.getByRole('button', { name: 'Chart range FY2026' })).not.toHaveCount(0)
+  await expect(page.getByRole('slider', { name: /FY2026/ })).not.toHaveCount(0)
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   await expect(named).toBeInViewport()
   await expect(heading).not.toBeInViewport()
@@ -388,7 +394,7 @@ test('a tab is opened by its address, by back and by reload, and only its panels
   await page.goto('/companies/NKE#cash-debt')
   await expect(selected).toHaveText('Cash & debt')
   await expect(
-    page.getByRole('region', { name: 'cash-debt 2' }).getByRole('button', { name: 'Chart range FY2026' }),
+    page.getByRole('region', { name: 'cash-debt 2' }).getByRole('slider', { name: /FY2026/ }),
   ).toBeVisible()
   expect(new Set(askedPanels())).toEqual(new Set(['21', '22']))
 

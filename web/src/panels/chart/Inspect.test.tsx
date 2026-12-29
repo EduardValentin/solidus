@@ -135,9 +135,7 @@ describe('Inspect', () => {
     act(() => plot.focus())
     await userEvent.keyboard('{Home}')
 
-    await userEvent.click(screen.getByRole('button', { name: /^Chart range/ }))
-    await userEvent.click(screen.getByRole('radio', { name: '3Y' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Apply range' }))
+    await userEvent.keyboard('+')
 
     expect(plot).toHaveAttribute('aria-valuenow', '3')
     expect(plot).toHaveAttribute('aria-valuemax', '3')

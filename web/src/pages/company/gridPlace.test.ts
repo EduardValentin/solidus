@@ -9,11 +9,16 @@ const quarter = panel({ id: 2, type: 'built_table', table: 'quarter_results' })
 const table = panel({ id: 3, type: 'table' })
 
 describe('panelRows', () => {
-  it('groups four stats then pairs the feature chart with the quarter in template order', () => {
-    expect(panelRows([stat, stat, stat, stat, chart, quarter], new Set())).toEqual([
+  it('gives the overview chart and latest quarter full rows around the supporting figures', () => {
+    expect(panelRows([chart, stat, stat, stat, stat, quarter], new Set())).toEqual([
+      { kind: 'single', panels: [chart] },
       { kind: 'stats', panels: [stat, stat, stat, stat] },
-      { kind: 'feature', panels: [chart, quarter] },
+      { kind: 'single', panels: [quarter] },
     ])
+  })
+  it('keeps the main chart full width when arranged next to another chart', () => {
+    const main = { ...chart, key: 'revenue_and_margins' }
+    expect(panelRows([chart, main, chart], new Set()).map((row) => row.kind)).toEqual(['single', 'single', 'single'])
   })
   it('respects custom order, pairs adjacent charts and gives tables a full row', () => {
     expect(panelRows([quarter, chart, chart, table, stat], new Set()).map((row) => row.kind)).toEqual([

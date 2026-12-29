@@ -40,13 +40,12 @@ def test_the_standard_panels_stand_on_their_tabs_in_reading_order():
     _, service = seeded_panels("ALFA")
 
     assert {each["key"]: on_tab(service, each["key"]) for each in layout(service)["tabs"]} == {
-        "overview": ["tile_revenue", "tile_operating_margin", "tile_roic", "tile_fcf", "revenue_and_margins",
-                     "latest_quarter"],
+        "overview": ["revenue_and_margins", "tile_revenue", "tile_operating_margin", "tile_roic", "tile_fcf",
+                     "cash_and_long_term_debt", "latest_quarter"],
         "growth-returns": ["growth", "returns", "per_share", "returns_table", "compound_growth"],
         "cash-debt": ["debt", "free_cash_flow", "cash_spent", "cash_spent_table"],
         "sales-mix": ["revenue_by_segment", "revenue_by_product", "revenue_by_channel", "revenue_by_region"],
-        "statements": ["income_statement", "balance_sheet", "cash_flow", "quarterly_results",
-                       "income_statement_as_presented", "balance_sheet_as_presented", "cash_flow_as_presented"],
+        "statements": ["income_statement", "balance_sheet", "cash_flow", "quarterly_results"],
         "peers": ["peer_growth", "peer_margins", "peer_returns"],
         "insiders": ["insider_transactions"],
     }

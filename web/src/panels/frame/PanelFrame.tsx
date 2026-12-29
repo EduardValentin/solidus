@@ -1,4 +1,4 @@
-import { Ellipsis, Info, Maximize2, PanelsTopLeft, ScanSearch } from 'lucide-react'
+import { Ellipsis, Info, Maximize2, PanelsTopLeft } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { To } from 'react-router'
 
@@ -10,7 +10,6 @@ import { Dialog } from '../../ui/Dialog.tsx'
 import { Menu, type MenuItem } from '../../ui/Menu.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Panel } from '../../ui/Panel.tsx'
-import { useIsPhone } from '../../ui/useIsPhone.ts'
 import { Text } from '../../ui/Text.tsx'
 import { ChartDialogs } from '../chart/chartDialogs.ts'
 import { rangeWords } from '../chart/chartRange.ts'
@@ -35,16 +34,8 @@ type Props = BodyProps & {
 export function PanelFrame(props: Props) {
   const { ticker, mark, actions = [], markers, renewal, onLevel, saveError, arrange, ...body } = props
   const { panel, level, data } = body
-  const [dialog, setDialog] = useState<'larger' | 'explain' | 'detail' | 'inspect'>()
-  const narrow = useIsPhone()
+  const [dialog, setDialog] = useState<'larger' | 'explain' | 'detail'>()
   const plot = drawsPlot(panel, level, data)
-  const menuInspect =
-    narrow &&
-    plot &&
-    data &&
-    (data.gap_notes?.length ||
-      data.table?.notes.length ||
-      data.series.some((each) => each.missing || each.points.some((point) => point.value === null)))
   const close = () => setDialog(undefined)
   const id = 'panel-' + panel.id
   const title = panel.title
@@ -64,7 +55,6 @@ export function PanelFrame(props: Props) {
       : null
   const explain = () => setDialog('explain')
   const items: MenuItem[] = [{ label: 'Explain', icon: Info, onSelect: explain }]
-  if (menuInspect) items.unshift({ label: 'Inspect', icon: ScanSearch, onSelect: () => setDialog('inspect') })
   if (arrange) items.push({ label: 'Arrange panel', icon: PanelsTopLeft, to: arrange })
   items.push(...actions)
   const compact = level === 'glance' && (data || panel.broken || !body.error)
@@ -73,7 +63,7 @@ export function PanelFrame(props: Props) {
   return (
     <>
       {compact ? (
-        <section id={id} tabIndex={-1} aria-label={title} className="flex min-w-0 flex-col bg-surface">
+        <section id={id} tabIndex={-1} aria-label={title} className="flex min-w-0 flex-col">
           {!data && !panel.broken ? (
             <GlanceSkeleton title={title} status={status} />
           ) : (
@@ -129,7 +119,6 @@ export function PanelFrame(props: Props) {
           <ChartDialogs
             value={{
               larger: dialog === 'larger' ? { onClose: close } : undefined,
-              inspection: dialog === 'inspect' ? { onClose: close } : menuInspect ? 'menu' : undefined,
             }}
           >
             <PanelBody {...body} />

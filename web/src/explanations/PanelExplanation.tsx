@@ -1,3 +1,4 @@
+import { Equation } from './Equation.tsx'
 import { useState, type ReactNode } from 'react'
 
 import { useExplanations } from '../api/explanations.ts'
@@ -53,7 +54,7 @@ function Shown({
         <FigureExplanationContent ticker={ticker} figure={figure} periodType={periodType} named={label} />
       ) : described?.formula ? (
         <>
-          <p>{described.formula}</p>
+          <Equation text={described.formula} />
           {Object.entries(described.inputs).map(([name, input]) => (
             <Concept key={name} label={name}>
               <FigureExplanationContent ticker={ticker} figure={input} periodType={periodType} />

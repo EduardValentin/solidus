@@ -19,6 +19,8 @@ import { useSearchParams } from 'react-router'
 import type { PanelData } from '../api/panels.ts'
 import { BarLine } from '../panels/bar-line/BarLine.tsx'
 import { ChartDialogs } from '../panels/chart/chartDialogs.ts'
+import { PricePerformance } from '../ui/PricePerformance.tsx'
+import { PricePlot } from '../ui/PricePlot.tsx'
 import { ActivityDot } from '../ui/Masthead.tsx'
 import { FormDialog } from '../ui/FormDialog.tsx'
 import { FilterBar } from '../ui/FilterBar.tsx'
@@ -392,6 +394,21 @@ const example: PanelData = {
   members: null,
   gap: null,
   unavailable: null,
+}
+
+function PriceExample() {
+  const days = ['2025-01-02', '2025-01-03', '2025-01-06', '2025-01-07', '2025-01-08', '2025-01-09']
+  const [bounds, change] = useState({ start: 1, size: 5 })
+  const view = { ...bounds, change, count: days.length, min: 2, reset: () => change({ start: 1, size: 5 }) }
+  return (
+    <Panel title="Daily close">
+      <PricePlot history={{ days, close: [11, 12, 14, 12, 13, 15], averages: {} }} view={view} averages={[]} expanded={false} />
+      <PricePerformance
+        history={{ days, performance: { '1d': { start: 4, change_pct: 15.38 }, '5d': { start: 0, change_pct: 36.36 } } }}
+        view={view}
+      />
+    </Panel>
+  )
 }
 
 function Charts() {
@@ -774,6 +791,7 @@ function Gallery() {
           }
           onSearch={() => setSearch(true)}
         >
+          <PriceExample />
           <Charts />
         </CompanyLayout>
         <Dialog open={search} title="Find a figure" onClose={() => setSearch(false)}>

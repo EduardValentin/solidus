@@ -61,7 +61,7 @@ def chart_answers(query):
 def test_the_latest_close_comes_from_yfinance(prices, ticker, sleeps):
     ticker.history.return_value = history([101.5, 102.5, float("nan")], ["2026-11-16", "2026-11-17", "2026-11-18"])
     assert prices.latest_close("AAPL") == PriceQuote(date(2026, 11, 17), 102.5, "yfinance")
-    ticker.history.assert_called_once_with(period="1mo", auto_adjust=False)
+    ticker.history.assert_called_once_with(period="max", auto_adjust=False)
     assert sleeps == []
 
 
@@ -80,7 +80,7 @@ def test_unrelated_errors_are_not_retried(prices, ticker, sleeps):
 
 def test_a_throttled_yfinance_falls_back_to_the_chart_api(prices, ticker, sleeps):
     throttle(ticker)
-    chart_answers({"range": "1mo", "interval": "1d"})
+    chart_answers({"range": "max", "interval": "1d"})
     assert prices.latest_close("AAPL") == PriceQuote(date(2026, 1, 3), 102.5, "yahoo chart api")
     assert sleeps == [2, 4, 8]
     assert "Mozilla" in responses.calls[0].request.headers["User-Agent"]
@@ -88,7 +88,7 @@ def test_a_throttled_yfinance_falls_back_to_the_chart_api(prices, ticker, sleeps
 
 def test_an_empty_yfinance_history_falls_back_to_the_chart_api(prices, ticker, sleeps):
     ticker.history.return_value = pd.DataFrame()
-    chart_answers({"range": "1mo", "interval": "1d"})
+    chart_answers({"range": "max", "interval": "1d"})
     assert prices.latest_close("AAPL").source == "yahoo chart api"
 
 

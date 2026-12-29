@@ -103,7 +103,7 @@ def test_the_readable_tables_and_their_columns_are_pinned():
         "companies", "peer_links", "income_statement", "balance_sheet", "cash_flow", "quarters", "metrics",
         "segments", "filed_statement", "mappings", "declarations", "no_breakdown_declarations",
         "breakdowns", "breakdown_figures", "checks",
-        "insider_transactions", "documents", "text_figures", "price", "year_end_changes", "filings", "facts", "splits"]
+        "insider_transactions", "documents", "text_figures", "price_history", "price", "year_end_changes", "filings", "facts", "splits"]
     assert {name: (table.columns, table.order) for name, table in READABLE_TABLES.items()} == {
         "companies": (("ticker", "cik", "name", "fiscal_year_end", "collected_at", "favourite", "loaded_at",
                        "refreshed_at", "sic"), ("ticker",)),
@@ -135,6 +135,7 @@ def test_the_readable_tables_and_their_columns_are_pinned():
         "documents": (("ticker", "kind", "accession", "period_end", "path", "url", "saved_at"), ("ticker", "path")),
         "text_figures": (("ticker", "name", "period", "value", "unit", "document", "passage", "passage_sha256",
                           "source_url", "saved_at"), ("ticker", "name", "period")),
+        "price_history": (("ticker", "source", "history"), ("ticker",)),
         "price": (("ticker", "as_of", "close", "source"), ("ticker",)),
         "year_end_changes": (("ticker", "year_before", "ended", "year_after", "started", "ended_after"), ("ticker", "year_after")),
         "filings": (("ticker", "accession", "form", "filed", "period_end", "primary_document", "items"),

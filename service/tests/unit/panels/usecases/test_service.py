@@ -59,11 +59,11 @@ def test_a_layout_names_its_template_and_grid(store, service):
     assert answer["template"] == {"id": store.default_template().id, "name": "Standard", "is_default": True}
     assert answer["grid"] == {"columns": 12}
     assert answer["latest_periods"] == {"FY": {"label": "FY2026", "period_end": "2026-12-31"}, "Q": None}
-    assert [each["key"] for each in answer["panels"]] == ["tile_operating_margin", "tile_roic"]
-    assert (answer["more"], answer["hidden"], len(answer["defaults"])) == (27, [], 30)
+    assert [each["key"] for each in answer["panels"]] == ["tile_revenue", "tile_operating_margin"]
+    assert (answer["more"], answer["hidden"], len(answer["defaults"])) == (25, [], 28)
 
 
-@pytest.mark.parametrize("limit, offset, returned, more", [(0, -1, 1, 29), (1000, 33, 0, 0)])
+@pytest.mark.parametrize("limit, offset, returned, more", [(0, -1, 1, 27), (1000, 33, 0, 0)])
 def test_a_page_of_a_layout_is_bounded(store, service, limit, offset, returned, more):
     seed_standard_panels(store)
 

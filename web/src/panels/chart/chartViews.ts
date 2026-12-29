@@ -5,7 +5,7 @@ import { shownPeriodType } from '../../explanations/shownPeriodType.ts'
 import { DEFAULT_RANGE, type ChartRange } from './chartRange.ts'
 
 /** What the owner chose for one chart: the keys of the series turned off, and the range. */
-export type ChartView = { off: string[]; range: ChartRange }
+export type ChartView = { off: string[]; range: ChartRange; tableOpen?: boolean }
 
 const DEFAULT_VIEW: ChartView = { off: [], range: DEFAULT_RANGE }
 
@@ -35,6 +35,8 @@ export function toggleSeries(key: string, series: string, all: string[]) {
 export const showAllSeries = (key: string) => change(key, { off: [] })
 
 export const chooseRange = (key: string, range: ChartRange) => change(key, { range })
+
+export const toggleTable = (key: string) => change(key, { tableOpen: !viewOf(key).tableOpen })
 
 export function forgetChartViews() {
   views.clear()

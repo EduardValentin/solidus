@@ -39,6 +39,7 @@ function open({ status = calm, data = () => panelData(), save = () => ({}), path
   const fetched = serve((method, url) => {
     if (method === 'PUT') return save()
     if (url.endsWith('/api/companies/NKE')) return status instanceof Response ? status.clone() : status
+    if (url.includes('/price_history')) return { rows: [] }
     if (url.includes('/peer_links')) return { rows: [] }
     if (url.includes('/api/runs?')) return { runs: [], more: 0 }
     if (url.endsWith('/api/run-kinds')) return { kinds: [], budget_limit_usd: 50 }
@@ -103,7 +104,7 @@ describe('CompanyPage', () => {
     expect(await within(failed).findByRole('alert')).toHaveTextContent('the database is down')
     expect(within(failed).getByRole('button', { name: 'Try again' })).toBeInTheDocument()
     const drawn = screen.getByRole('region', { name: 'Revenue' })
-    expect(await within(drawn).findByText('FY2024 – FY2026')).toBeInTheDocument()
+    expect(await within(drawn).findByRole('slider', { name: /FY2024 – FY2026/ })).toBeInTheDocument()
     expect(within(drawn).queryByRole('alert')).toBeNull()
   })
 

@@ -1,9 +1,11 @@
+import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 
 import type { CompanyStatus } from '../../api/companies.ts'
 import type { PeriodType } from '../../api/panels.ts'
 import type { Run } from '../../api/runs.ts'
 import type { JudgmentLookup } from '../../features/research/judgmentLookup.ts'
+import { MarketOverview } from '../../features/market/MarketOverview.tsx'
 import { ResearchOverview } from '../../features/research/ResearchOverview.tsx'
 import { AskQuestion } from '../../features/thread/AskQuestion.tsx'
 import { LatestQuestions } from '../../features/thread/LatestQuestions.tsx'
@@ -15,17 +17,25 @@ import { PeersEditor } from './PeersEditor.tsx'
 type Props = {
   ticker: string
   company: CompanyStatus | undefined
+  financialControls?: ReactNode
   tab: PageTab
   periodType: PeriodType
   judgments: JudgmentLookup
   onRunStarted: (run: Run) => void
 }
 
-export function TabContent({ ticker, company, tab, periodType, judgments, onRunStarted }: Props) {
+export function TabContent({ ticker, company, tab, financialControls, periodType, judgments, onRunStarted }: Props) {
   const panels = tab.panels
 
   return (
     <div className="grid min-w-0 gap-4">
+      {tab.key === 'overview' && company?.loaded_at && <MarketOverview ticker={ticker} />}
+      {financialControls && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-section font-semibold">Financials</h2>
+          {financialControls}
+        </div>
+      )}
       {tab.key === 'statements' && <JumpToStatement panels={panels} />}
       <PanelGrid
         ticker={ticker}

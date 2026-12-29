@@ -1,3 +1,4 @@
+import { Equation } from './Equation.tsx'
 import type { FigureExplanation } from '../api/explanations.ts'
 import { periodLabel } from './periodLabel.ts'
 import { CellWords, DataTable } from '../ui/DataTable.tsx'
@@ -22,7 +23,7 @@ export function WorkedFormula({ ticker, periodType, unit, formula }: Props) {
           }
         />
       </div>
-      <p>{formula.text}</p>
+      <Equation text={formula.text} />
       <DataTable
         unit="Input"
         caption="Calculation"
@@ -33,7 +34,7 @@ export function WorkedFormula({ ticker, periodType, unit, formula }: Props) {
           values: { value: inputValue(input) },
         }))}
       />
-      <p>
+      <p className="mt-2 text-heading font-semibold tabular-nums">
         Result, {period}: {withUnit(formula.result_text, unit)}
       </p>
     </section>

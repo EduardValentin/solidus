@@ -38,13 +38,15 @@ def _on_tab(tab: Tab, *panels: dict) -> tuple[dict, ...]:
 STANDARD_PANELS: tuple[dict, ...] = (
     *_on_tab(
         "overview",
+        {"key": "revenue_and_margins", "type": "bar_line", "title": "Revenue and margins",
+         "series": [_line_item("revenue", axis="bar"), _line_item("net_income", axis="bar"),
+                    _metric("gross_margin_pct", axis="line"), _metric("net_margin_pct", axis="line")]},
         _tile("tile_revenue", "Revenue", _line_item("revenue")),
         _tile("tile_operating_margin", "Operating margin", _metric("operating_margin_pct")),
         _tile("tile_roic", "Return on invested capital", _metric("roic_pct")),
         _tile("tile_fcf", "Free cash flow", _metric("fcf")),
-        {"key": "revenue_and_margins", "type": "bar_line", "title": "Revenue and margins",
-         "series": [_line_item("revenue", axis="bar"), _metric("gross_margin_pct", axis="line"),
-                    _metric("operating_margin_pct", axis="line"), _metric("net_margin_pct", axis="line")]},
+        {"key": "cash_and_long_term_debt", "type": "bar", "title": "Cash and long-term debt",
+         "series": [_line_item("cash"), _line_item("long_term_debt")]},
         _built("quarter_results", "Latest quarter", key="latest_quarter", argument="latest"),
     ),
     *_on_tab(
@@ -80,13 +82,10 @@ STANDARD_PANELS: tuple[dict, ...] = (
     ),
     *_on_tab(
         "statements",
-        _built("income_statement", "Income statement"),
-        _built("balance_sheet", "Balance sheet"),
-        _built("cash_flow", "Cash flow"),
-        _built("quarterly_results", "Quarterly results"),
-        _built("income_statement_as_presented", "Income statement as presented"),
-        _built("balance_sheet_as_presented", "Balance sheet as presented"),
-        _built("cash_flow_as_presented", "Cash flow statement as presented"),
+        _built("income_statement", "Income statement", level="all_data"),
+        _built("balance_sheet", "Balance sheet", level="all_data"),
+        _built("cash_flow", "Cash flow", level="all_data"),
+        _built("quarterly_results", "Quarterly results", level="all_data"),
     ),
     *_on_tab(
         "peers",

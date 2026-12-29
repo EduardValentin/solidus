@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { quarters, years } from '../testing.ts'
-import { periodsIn, quickRanges, rangeWords } from './chartRange.ts'
+import { periodsIn, rangeWords } from './chartRange.ts'
 
 describe('periodsIn', () => {
   it('ends a number of years at the latest period', () => {
@@ -34,17 +34,5 @@ describe('rangeWords', () => {
     expect(rangeWords(years(5))).toBe('FY2022 – FY2026')
     expect(rangeWords(years(1))).toBe('FY2026')
     expect(rangeWords([])).toBe('')
-  })
-})
-
-describe('quickRanges', () => {
-  it.each([
-    [3, 1, [1, 3]],
-    [5, 1, [1, 3, 5]],
-    [12, 1, [1, 3, 5, 10]],
-    [8, 4, [1]],
-    [40, 4, [1, 3, 5, 10]],
-  ])('offers of %i periods, %i to a year, the years %j and all', (count, perYear, offered) => {
-    expect(quickRanges(count, perYear)).toEqual([...offered.map((last) => ({ last })), 'all'])
   })
 })

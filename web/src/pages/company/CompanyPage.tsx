@@ -70,7 +70,7 @@ function Company({ ticker }: { ticker: string }) {
     <CompanyFrame
       ticker={ticker}
       current={shown?.label ?? 'Overview'}
-      controls={controls}
+      controls={shown?.key === 'overview' ? undefined : controls}
       onFind={found.choose}
       onStarted={follow}
       update={toggle}
@@ -107,6 +107,7 @@ function Company({ ticker }: { ticker: string }) {
                           ticker={ticker}
                           company={company}
                           tab={tab}
+                          financialControls={tab.key === 'overview' && tab.key === open && tab.panels.length > 0 ? controls : undefined}
                           periodType={periodType}
                           judgments={judgments}
                           onRunStarted={follow}

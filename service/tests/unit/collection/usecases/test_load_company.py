@@ -22,7 +22,7 @@ JOB = Job(1, "load_company", "MINI", {}, "running", None, None, COLLECTED_AT, CO
 
 
 class UnavailablePrices:
-    def latest_close(self, ticker):
+    def daily_closes(self, ticker):
         raise PriceUnavailable(ticker, "no quote")
 
     def splits(self, ticker):

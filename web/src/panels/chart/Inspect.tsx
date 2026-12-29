@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   type KeyboardEvent,
@@ -8,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 
+import { chartKeys } from '../../ui/ChartWindow.tsx'
 import { ChartTooltip } from '../../ui/ChartFrame.tsx'
 import { chartSeries } from './Legend.tsx'
 import { withUnit } from '../../explanations/withUnit.ts'
@@ -26,6 +28,7 @@ type Props = {
 
 /** The plot, which shows and speaks the exact values of one period: under the mouse, tapped or by arrow keys. */
 export function Inspect({ title, chart, children }: Props) {
+  const keys = useId()
   const { periods } = chart.shown
   const range = rangeWords(periods)
   const missing = missingWords(periods)
@@ -98,6 +101,7 @@ export function Inspect({ title, chart, children }: Props) {
       role="slider"
       tabIndex={0}
       aria-label={`Chart of ${title}, ${range}${missing && `, without ${missing}`}`}
+      aria-describedby={keys}
       aria-valuemin={1}
       aria-valuemax={periods.length}
       aria-valuenow={period + 1}
@@ -112,6 +116,9 @@ export function Inspect({ title, chart, children }: Props) {
       onPointerLeave={(event) => event.pointerType !== 'touch' && hide()}
       onClick={onClick}
     >
+      <span id={keys} className="sr-only">
+        {chartKeys}
+      </span>
       <InspectedPeriod value={visible ? period : null}>{children}</InspectedPeriod>
       <span className="sr-only" role="status">
         {visible && [periods[period].label, ...values.map((v) => v.label + ' ' + v.text)].join(', ')}

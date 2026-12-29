@@ -136,7 +136,7 @@ describe('Bar', () => {
 
     expect(screen.getByRole('button', { name: 'Wholesale ($B)' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Explain Wholesale' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Chart range FY2022 – FY2026' })).toBeVisible()
+    expect(screen.getByRole('slider', { name: /FY2022 – FY2026/ })).toBeVisible()
   })
 
   it.each([false, true])('keeps the colour of a series when the first is off (stacked: %s)', async (stacked) => {

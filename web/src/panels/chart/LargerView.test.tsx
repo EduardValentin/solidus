@@ -60,7 +60,6 @@ describe('the larger view', () => {
     const dialog = within(await open())
 
     expect(dialog.getByRole('slider')).toHaveAccessibleName('Chart of Revenue, FY2022 – FY2026')
-    expect(dialog.getByRole('button', { name: 'Chart range FY2022 – FY2026' })).toBeInTheDocument()
     expect(dialog.queryByRole('table')).toBeNull()
   })
 
@@ -69,27 +68,14 @@ describe('the larger view', () => {
     const dialog = await open()
 
     await userEvent.click(within(dialog).getByRole('button', { name: /^Cost/ }))
-    await userEvent.click(within(dialog).getByRole('button', { name: /^Chart range/ }))
-    await userEvent.click(screen.getByRole('radio', { name: '3Y' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Apply range' }))
+    fireEvent.keyDown(within(dialog).getByRole('slider'), { key: '+' })
     expect(dialog).toBeVisible()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
 
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(opener()).toHaveFocus()
     expect(screen.getByRole('button', { name: /^Cost/ })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByRole('button', { name: 'Chart range FY2024 – FY2026' })).toBeInTheDocument()
-  })
-
-  it('stays open when the range dialog inside it closes', async () => {
-    draw()
-    const dialog = await open()
-    await userEvent.click(within(dialog).getByRole('button', { name: /^Chart range/ }))
-    screen.getByRole('dialog', { name: 'Chart range' })
-
-    await userEvent.keyboard('{Escape}')
-
-    expect(screen.getByRole('dialog', { name: 'Revenue' })).toBeInTheDocument()
+    expect(screen.getByRole('slider', { name: /FY2024 – FY2026/ })).toBeInTheDocument()
   })
 
   it('does not change the level when its plot is dragged', async () => {

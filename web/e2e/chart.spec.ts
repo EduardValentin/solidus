@@ -150,10 +150,44 @@ function data(id: number, periodType: string): Schemas['PanelDataAnswer'] {
   }
 }
 
-async function openCompany(page: Page, baseURL: string, { width = 1440, quarterly = false } = {}) {
+async function openCompany(page: Page, baseURL: string, { width = 1440, quarterly = false, market = false } = {}) {
   let level: Level = 'trend'
   const saved = { levels: 0 }
+  const days = Array.from({ length: 300 }, (_, i) => new Date(Date.UTC(2025, 0, i + 1)).toISOString().slice(0, 10))
+  const indicator = {
+    address: { company: 'NKE', source: 'line_item', name: 'revenue', period_type: 'Q' },
+    label: 'Revenue',
+    unit: 'USD',
+  }
   const mocks = {
+    'GET /api/tables/price_history': () => ({
+      rows: market
+        ? [
+            {
+              source: 'Example',
+              history: {
+                days,
+                close: days.map((_, i) => 50 + Math.sin(i / 10)),
+                change_pct: -1,
+                performance: {
+                  '1d': { start: 298, change_pct: -1 },
+                  '5d': { start: 294, change_pct: 2.45 },
+                  '1m': { start: 269, change_pct: 0 },
+                  all: { start: 0, change_pct: 3010 },
+                },
+                low: 49,
+                high: 51,
+                averages: { 20: days.map(() => 50), 50: days.map(() => 49.5) },
+              },
+            },
+          ]
+        : [],
+    }),
+    'GET /api/companies/NKE/figures': () => [
+      { ...indicator, label: 'Net income', address: { ...indicator.address, name: 'net_income' } },
+      indicator,
+    ],
+    'POST /api/figures/resolve': () => ({ ...indicator, points: [{ period_end: days[200], value: 123000000 }] }),
     'GET /api/companies': () => [COMPANY],
     'GET /api/companies/NKE': () => ({ ...COMPANY, gaps: { groups: [] }, waiting: [], year_end_changes: [] }),
     'GET /api/runs': () => ({ runs: [], more: 0 }),
@@ -176,19 +210,12 @@ async function openCompany(page: Page, baseURL: string, { width = 1440, quarterl
   await answerFromTheMocks(page, new URL(baseURL).origin, mocks)
   await page.setViewportSize({ width, height: 900 })
   await page.goto(`/companies/NKE${quarterly ? '?period=quarterly' : ''}`)
-  await expect(page.getByRole('button', { name: /^Chart range/ })).toHaveCount(PANELS.length)
+  await expect(page.getByRole('slider', { name: /^Chart of/ })).toHaveCount(PANELS.length)
   return saved
 }
 
 const region = (page: Page, title: string) => page.getByRole('region', { name: title, exact: true })
 const plotOf = (inside: Locator) => inside.getByRole('slider', { name: /^Chart of/ })
-const rangeOf = (inside: Locator) => inside.getByRole('button', { name: /^Chart range/ })
-
-async function choose(inside: Locator, preset: string) {
-  await rangeOf(inside).click()
-  await inside.page().getByRole('dialog', { name: 'Chart range' }).getByText(preset, { exact: true }).click()
-  await inside.page().getByRole('button', { name: 'Apply range' }).click()
-}
 
 /** The labels, period ticks and axis numbers of a plot that cover each other, by their boxes on the screen. */
 const overlaps = (plot: Locator) =>
@@ -224,17 +251,13 @@ for (const width of [390, 1440]) {
         for (const off of [null, ...series.map((each) => each.label)]) {
           const entry = off && panel.getByRole('button', { name: new RegExp(`^${off}(?: [(]|$)`) })
           if (entry) await entry.click()
-          for (const [preset, years] of [
-            ['1Y', 1],
-            ['3Y', 3],
-            ['5Y', 5],
-            ['10Y', 10],
-            ['All', 12],
-          ] as const) {
-            await choose(panel, preset)
-            const periodsShown = quarterly ? Math.min(years, 10) * 4 : years
+          for (const action of ['f', '=', '=', '=', '-']) {
+            const before = Number(await plotOf(panel).getAttribute('aria-valuemax'))
+            const total = quarterly ? 40 : 12
+            const periodsShown = action === 'f' ? total : action === '=' ? Math.round(before / 2) : before * 2
+            await plotOf(panel).press(action)
             await expect(plotOf(panel)).toHaveAttribute('aria-valuemax', String(periodsShown))
-            const where = `without ${off ?? 'none'}, ${preset}`
+            const where = `without ${off ?? 'none'}, ${action}`
             found.push(...(await overlaps(plotOf(panel))).map((pair) => `${where}: ${pair}`))
             if ((await latestLabels(plotOf(panel))) === 0) found.push(`${where}: no latest label`)
           }
@@ -269,41 +292,10 @@ test('series, range and exact values work by keyboard', async ({ page, baseURL }
   await page.keyboard.press('Escape')
   await expect(tip).toHaveCount(0)
 
-  await tabTo(page, rangeOf(panel))
-  await page.keyboard.press('Enter')
-  const dialog = page.getByRole('dialog', { name: 'Chart range' })
-  await tabTo(page, dialog.getByRole('radio', { name: '5Y' }))
-  await page.keyboard.press('ArrowLeft')
-  await expect(dialog.getByRole('radio', { name: '3Y' })).toBeChecked()
-  await page.keyboard.press('Escape')
-  await expect(dialog).toBeHidden()
-  await expect(rangeOf(panel)).toBeFocused()
-  await expect(rangeOf(panel)).toHaveText(/FY2022 – FY2026/)
-
-  await page.keyboard.press('Enter')
-  await tabTo(page, dialog.getByRole('radio', { name: '5Y' }))
-  await page.keyboard.press('ArrowLeft')
-  await expect(dialog.getByRole('radio', { name: '3Y' })).toBeChecked()
-  await tabTo(page, dialog.getByRole('button', { name: 'Apply range' }))
-  await page.keyboard.press('Enter')
-  await expect(rangeOf(panel)).toHaveText(/FY2024 – FY2026/)
-  await expect(rangeOf(panel)).toBeFocused()
-})
-
-test('the range opens again at once after Escape', async ({ page, baseURL }) => {
-  await openCompany(page, baseURL!)
-  const panel = region(page, 'Revenue and margin')
-  const dialog = page.getByRole('dialog', { name: 'Chart range' })
-  await rangeOf(panel).click()
-  await expect(dialog).toBeVisible()
-
-  await page.keyboard.press('Escape')
-  await page.keyboard.press('Enter')
-
-  await expect(dialog.getByRole('radio', { name: '3Y' })).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(dialog).toBeHidden()
-  await expect(rangeOf(panel)).toBeFocused()
+  await page.keyboard.press('PageUp')
+  await expect(plotOf(panel)).toHaveAccessibleName(/FY2021 – FY2025/)
+  await page.keyboard.press('PageDown')
+  await expect(plotOf(panel)).toHaveAccessibleName(/FY2022 – FY2026/)
 })
 
 async function drag(page: Page, plot: Locator, across: number) {
@@ -323,20 +315,23 @@ test('the larger view shares the settings, and a drag never changes the level', 
   const larger = page.getByRole('dialog', { name: 'Revenue and margin' })
 
   await opener.click()
-  expect((await plotOf(larger).boundingBox())!.height).toBeCloseTo(414)
-  await choose(larger, '10Y')
+  expect(await larger.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() })
+  await larger.getByRole('button', { name: 'Data table' }).click()
+  await expect(larger.getByRole('table')).toBeVisible()
+  await larger.getByRole('button', { name: 'Hide table' }).click()
+  await expect(larger.getByRole('table')).toHaveCount(0)
+  await plotOf(larger).press('-')
   await expect(larger).toBeVisible()
   expect(await overlaps(plotOf(larger))).toEqual([])
   await drag(page, plotOf(larger), 120)
   await expect(larger.locator('[data-exact-values]')).toHaveCount(0)
-  await rangeOf(larger).click()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog', { name: 'Chart range' })).toBeHidden()
+  const panned = await plotOf(larger).getAttribute('aria-label')
+  expect(panned).not.toContain('FY2017 – FY2026')
   await expect(larger).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(larger).toBeHidden()
   await expect(opener).toBeFocused()
-  await expect(rangeOf(panel)).toHaveText(/FY2017 – FY2026/)
+  await expect(plotOf(panel)).toHaveAccessibleName(panned!)
   expect(saved.levels).toBe(0)
 
   await drag(page, plotOf(panel), 120)
@@ -368,4 +363,126 @@ test.describe('by touch', () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(before)
     await expect(panel.locator('[data-exact-values]')).toHaveCount(0)
   })
+})
+
+for (const width of [320, 1440]) {
+  test('full chart pans, zooms and combines price with fundamentals at ' + width, async ({ page, baseURL }) => {
+    await openCompany(page, baseURL!, { width, market: true })
+    await expect(page.getByText('Net income (TTM)')).toBeVisible()
+    const performance = page.getByRole('group', { name: 'Price performance' })
+    const daily = performance.getByRole('button', { name: '1 day -1.00%' })
+    await daily.click()
+    await expect(daily).toHaveAttribute('aria-pressed', 'true')
+    const overview = page.getByRole('slider', { name: 'Daily closing price' })
+    await expect(overview).toHaveAttribute('aria-valuemax', '2')
+    await performance.getByRole('button', { name: '5 days +2.45%' }).click()
+    await expect(overview).toHaveAttribute('aria-valuemax', '6')
+    await overview.press('0')
+    await expect(performance.locator('[aria-pressed=true]')).toHaveCount(0)
+    const opener = page.getByRole('button', { name: 'Full chart' })
+    await opener.click()
+    const full = page.getByRole('dialog', { name: 'NKE · Full chart' })
+    const plot = full.getByRole('slider', { name: 'Daily closing price' })
+    await plot.press('Home')
+    await expect(plot).toHaveAttribute('aria-valuenow', '1')
+    await plot.press('ArrowRight')
+    await expect(plot).toHaveAttribute('aria-valuenow', '2')
+    await plot.hover()
+    const position = await plot.getAttribute('aria-valuenow')
+    const before = await plot.getAttribute('aria-valuetext')
+    await plot.dispatchEvent('wheel', { deltaX: -100 })
+    await expect(plot).toHaveAttribute('aria-valuenow', position!)
+    await expect(plot).not.toHaveAttribute('aria-valuetext', before!)
+    await expect(full.getByRole('slider')).toHaveCount(1)
+    await expect(full.getByRole('button', { name: /Earlier|Later|Latest|Zoom|Fit all/ })).toHaveCount(0)
+    await plot.dispatchEvent('wheel', { deltaY: -30, ctrlKey: true, clientX: 120 })
+    await expect(plot).not.toHaveAttribute('aria-valuemax', '252')
+    await plot.press('f')
+    await full.getByRole('button', { name: 'Indicators' }).click()
+    await page.getByLabel('20-day moving average').check()
+    await page.getByLabel('50-day moving average').check()
+    await page.getByRole('searchbox').fill('Revenue')
+    await page.getByLabel('Revenue · Quarterly · USD').check()
+    await page.getByRole('dialog', { name: 'Indicators' }).getByRole('button', { name: 'Close' }).click()
+    await expect(full.getByRole('slider')).toHaveCount(1)
+    await expect(plot.locator('path[data-indicator]')).toHaveCount(1)
+    await plot.press('End')
+    await expect(plot).toHaveAttribute('aria-valuetext', /Revenue .*123M/)
+    await plot.press('Home')
+    await expect(plot).not.toHaveAttribute('aria-valuetext', /123M/)
+    await plot.press('End')
+    await plot.press('+')
+    await plot.press('+')
+    await expect(plot).toHaveAttribute('aria-valuetext', /123M/)
+    await plot.press('f')
+    await expect(full.getByRole('button', { name: /Remove .*moving average/ })).toHaveCount(2)
+    expect(await full.locator('[data-dialog-body]').evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0)
+    await full.getByRole('button', { name: 'Remove 20-day moving average' }).click()
+    await full.getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(opener).toBeFocused()
+    await expect(page.getByRole('slider', { name: 'Daily closing price' })).toHaveAttribute('aria-valuemax', '300')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+  })
+}
+
+test('embedded charts pan, pinch and reset directly on the plot', async ({ page, baseURL }) => {
+  await openCompany(page, baseURL!)
+  for (const { title } of PANELS) {
+    const panel = region(page, title)
+    const plot = plotOf(panel)
+    await expect(panel.getByRole('button', { name: /Earlier|Later|Latest|Zoom|Fit all/ })).toHaveCount(0)
+    await plot.hover()
+    const original = await plot.getAttribute('aria-label')
+    const box = (await plot.boundingBox())!
+    await page.mouse.wheel(-box.width / 2, 0)
+    await expect(plot).not.toHaveAttribute('aria-label', original!)
+    await plot.dispatchEvent('wheel', { ctrlKey: true, deltaY: -40, clientX: box.x + box.width / 2 })
+    await expect(plot).toHaveAttribute('aria-valuemax', '3')
+    await plot.dblclick()
+    await expect(plot).toHaveAttribute('aria-label', original!)
+  }
+})
+
+test('save and reuse indicators from the overview without opening the full chart', async ({ page, baseURL }) => {
+  await openCompany(page, baseURL!, { market: true })
+  const choose = page.getByRole('button', { name: 'Indicators' })
+  await choose.click()
+  const picker = page.getByRole('dialog', { name: 'Indicators' })
+  await picker.getByLabel('20-day moving average').check()
+  await picker.getByText('Income statement', { exact: true }).click()
+  await picker.getByLabel('Revenue · Quarterly · USD').check()
+  await picker.getByText('Presets', { exact: true }).click()
+  await picker.getByLabel('Preset name').fill('Earnings')
+  await picker.getByRole('button', { name: 'Save' }).click()
+  await expect(picker.getByRole('button', { name: 'Earnings', exact: true })).toBeVisible()
+  await picker.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('button', { name: /Remove Revenue · Quarterly/ })).toBeVisible()
+  await page.reload()
+  await choose.click()
+  await picker.getByText('Presets', { exact: true }).click()
+  await picker.getByRole('button', { name: 'Earnings', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Remove 20-day moving average' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Remove Revenue · Quarterly/ })).toBeVisible()
+  await choose.click()
+  await picker.getByText('Presets', { exact: true }).click()
+  await picker.getByRole('button', { name: 'Delete Earnings' }).click()
+  await expect(picker.getByRole('button', { name: 'Earnings', exact: true })).toHaveCount(0)
+})
+
+test('applying a preset preserves overlay order and colors', async ({ page, baseURL }) => {
+  await openCompany(page, baseURL!, { width: 1440, market: true })
+  await page.getByRole('button', { name: 'Indicators' }).click()
+  const search = page.getByRole('searchbox')
+  for (const name of ['Revenue', 'Net income']) {
+    await search.fill(name)
+    await page.getByLabel(name + ' · Quarterly · USD').check()
+  }
+  await page.getByText('Presets', { exact: true }).click()
+  await page.getByLabel('Preset name').fill('Earnings')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Earnings', exact: true }).click()
+  const lines = page.locator('path[data-indicator]')
+  await expect(lines).toHaveCount(2)
+  await expect(lines.first()).toHaveAttribute('data-indicator', /^Revenue/)
+  await expect(lines.first()).toHaveAttribute('stroke', 'var(--color-blue)')
 })

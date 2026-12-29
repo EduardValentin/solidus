@@ -112,6 +112,7 @@ async function answerFromTheMocks(page: Page, origin: string) {
       defaults: [],
       more: 0,
     }),
+    'GET /api/tables/price_history': () => ({ rows: [] }),
     'GET /api/tables/peer_links': () => ({ rows: [] }),
     'GET /api/run-kinds': () => ({ kinds: [{ kind: 'close_gaps', default_budget_usd: 3 }], budget_limit_usd: 50 }),
     'GET /api/runs?active=true&limit=100': () => listed(started && !finished ? [run(false)] : []),

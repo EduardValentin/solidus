@@ -11,6 +11,8 @@ describe('WorkedFormula', () => {
     render(<WorkedFormula ticker="NKE" periodType="FY" unit="percent" formula={formula()} />)
 
     expect(screen.getByText('net_income / equity')).toBeInTheDocument()
+    expect(screen.getByText('net_income')).toBeVisible()
+    expect(screen.getByText('equity')).toBeVisible()
     expect(rows()).toEqual(['InputValue', 'Net income3,219 USD millions', 'Equity14,000 USD millions'])
     expect(screen.getByText('Result, FY2026: 23.1%')).toBeInTheDocument()
   })

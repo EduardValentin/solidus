@@ -16,14 +16,14 @@ Use Tailwind 4. In the shared UI stylesheet clear the default colour, radius, sh
 
 | Role | Value | Assignment |
 | --- | --- | --- |
-| canvas | #101115 | Page, header, inputs, dark ink on primary |
-| surface | #191A20 | Panels, lists, dialog, opaque sticky cells |
-| raised | #23242C | Secondary actions, field groups, table head, notices, tooltip |
-| hover | #2D2E39 | Pointer hover on a row or neutral action |
-| rule | #30313A | Decorative separators and plot guides only |
+| canvas | #0D0D12 | Page, header, inputs, dark ink on primary |
+| surface | #121218 | Panels, lists, dialog, opaque sticky cells |
+| raised | #1D1D26 | Secondary actions, field groups, table head, notices, tooltip |
+| hover | #272731 | Pointer hover on a row or neutral action |
+| rule | #282831 | Decorative separators and plot guides only |
 | edge | #727480 | Required input boundary, zero baseline |
-| ink | #F5F5F8 | Text, figures and current navigation |
-| secondary | #B8BAC5 | Navigation, legends, supporting prose and icons |
+| ink | #EEEEF3 | Text, figures and current navigation |
+| secondary | #B3B2C0 | Navigation, legends, supporting prose and icons |
 | quiet | #9A9DAA | Dates, axes, citations, missing values |
 | accent | #C1AFFF | Primary fill, focus, selected text, links, latest bar |
 | tint | #302A46 | Selected index row, search match, pressed neutral control |
@@ -32,7 +32,7 @@ Use Tailwind 4. In the shared UI stylesheet clear the default colour, radius, sh
 | series / teal | #9377E0 / #57C7B2 | First and second data series, brand stroke |
 | scrim | #05060AC2 | Modal backdrop |
 
-Use a selected segment fill of #41414F with ink and weight 550. Add a visible checked indicator in forced colours. Lighten the primary to #D3C7FF on hover. Use those two values as internal state values only. Keep quiet on canvas, surface or raised. Required boundaries use edge on canvas or surface. On raised use secondary for a required edge. Noninteractive rules carry no meaning alone. Use a two-pixel accent focus outline, two-pixel offset, inset within clipped rows. On an accent background use canvas then accent outside. Text meets 4.5:1 and meaningful marks, control boundaries and focus meet 3:1. Back lines with a dark stroke over other marks. Use shapes, line styles, sign, text and position so meaning survives greyscale. In forced colours use system controls, outline selection and preserve the plotted series distinctions.
+Use a selected segment fill of #363543 with ink and weight 550. Add a visible checked indicator in forced colours. Lighten the primary to #D3C7FF on hover. Use those two values as internal state values only. Keep quiet on canvas, surface or raised. Required boundaries use edge on canvas or surface. On raised use secondary for a required edge. Noninteractive rules carry no meaning alone. Use a two-pixel accent focus outline, two-pixel offset, inset within clipped rows. On an accent background use canvas then accent outside. Text meets 4.5:1 and meaningful marks, control boundaries and focus meet 3:1. Back lines with a dark stroke over other marks. Use shapes, line styles, sign, text and position so meaning survives greyscale. In forced colours use system controls, outline selection and preserve the plotted series distinctions.
 
 Self-host Geist Variable from Fontsource under OFL, Latin plus required extended subsets for company names, with system-ui fallback. Use tabular numerals, normal case, optical alignment on the decimal or right edge. Use Lucide only, 18px at 1.75 stroke, 16px for inline status and table info, 20px for standalone controls. Retain the Solidus mark at 24px with a 20px, 650, −.045em wordmark (18px on phones). Icons inside named controls are hidden from assistive technology.
 
@@ -54,7 +54,7 @@ Sizes are rem equivalents at a 16px root. Text zoom must reflow. Avoid fixed-hei
 | --- | --- | --- | --- |
 | Page gutter and top | 16 and 20 | 24 and 32 | 32 and 32 |
 | Masthead | 52, wordmark, figure search where relevant, menu | 64, same actions | 64, wordmark, global links, figure search at right |
-| Company index | Current subject button opens sheet | Current subject button opens dialog | 172 + 20 gap through 1199, then 192 + 32 gap |
+| Company index | Current subject button opens sheet | Current subject button opens dialog | Full-width links with a violet underline |
 | Content | One column, 12 gap | One or two by available width, 16 gap | 12 tracks, 16 gap |
 | Surface inset | 16, compact stat 12 | 20 | 20 |
 | Action hit box | At least 44 × 44 | At least 44 × 44 | At least 36 × 36, 44 on coarse pointers |
@@ -65,7 +65,7 @@ The wordmark links to Companies. A keyboard skip link before it reveals on focus
 
 A company header shows ticker as h1 and the full company name beside it or underneath on phones. Put the gap action and company ellipsis at the end. Let long names wrap with no clipping, keeping actions aligned to the first line. At the smallest width place the longer name on its own line. The action menu contains Favourite, Refresh and Arrange panels. Keep Research, Questions and Projection in the index and subject picker. When available, put Quarter update in the menu and show the offer above the panels. A currently running job or action requiring intervention earns one status row. No blank status strip.
 
-The left index is sticky 16 from the top and scrollable only when needed. It has seven subject links, a divider, Research, Questions, Projection. On phone and tablet the index is a single heading with a chevron. Open all available destinations in the same order with the current one selected. Keep only the subject/period row sticky as the document scrolls. Leave 84px anchor clearance, measured again if the row wraps. When there is insufficient height to read below sticky controls, release them. The search glyph remains in the masthead. The company index sheet also offers Find a figure so a deep scroll never requires returning to the top.
+On wide screens the company links share a horizontal row above the full-width content. Keep the current subject heading for screen readers only. Underline the active link in violet. Icons and the divider are reserved for the narrow-screen picker. On phone and tablet the index is a single heading with a chevron. Open all available destinations in the same order with the current one selected. Keep the company navigation and adjacent subject controls sticky as the document scrolls. On Overview place the reporting period switch with Financials below the quote and statistics. Leave 84px anchor clearance, measured again if the row wraps. When there is insufficient height to read below sticky controls, release them. The search glyph remains in the masthead. The company index sheet also offers Find a figure so a deep scroll never requires returning to the top.
 
 ## Composable UI
 
@@ -108,7 +108,7 @@ Every sheet and dialog opens with focus on its heading (programmatic tabindex �
 
 | Primitive | Slots and variants | Interaction and limits |
 | --- | --- | --- |
-| Panel | Title, optional basis or judgment, optional expand, ellipsis, body, optional chart footer or source notes. 1px rule, surface, 12 radius. Header at least 60, gap 8. | Panel itself is passive. Only a Glance whose sole action is detail is one whole button. Explicitly label the action menu with its panel name. No duplicate headline on Trend, no universal toolbar below a card. |
+| Panel | Title, optional basis or judgment, optional expand, ellipsis, body, optional chart footer or source notes. Open section on the canvas without a card border or fill. Header at least 48, gap 8. | Panel itself is passive. Only a Glance whose sole action is detail is one whole button. Explicitly label the action menu with its panel name. No duplicate headline on Trend, no universal toolbar below a card. |
 | Stat | Label, value, comparator with actual period, optional five-point bars, optional state. Standalone or divided strip. | Static for output, button for opening the underlying panel. Use a definition list for static groups. For a missing value show only a short “Data gaps” cue that opens that panel’s notes. No decorative trend when data is missing. Remove bars before text could collide. Use the full accessible name for ROIC and EPS. |
 | Status | Inline glyph plus word, 13 medium, gap 6. Neutral, accent, gain, warn, loss. One baseline, no filled capsule. | A static status is not in the tab order. An actionable status is a named button or link with full hit box. Pair colour with icon, text or explicit sign. Never allocate a badge to a category, ticker or repeated unit. |
 | Disclosure | Native details/summary. Label, optional metadata, trailing chevron, body behind a rule. Minimum 44 summary. | Enter/Space toggles, Escape inside collapses and focuses summary. Closed state gets no extra body space. Keep a working step open until the user intervenes. Omit the chevron entirely if there is no body. No disclosure wrapping a page or a history of unrelated records. |
@@ -133,19 +133,21 @@ Fine, Passed, Done, On track and Resolved use check-circle and gain. Watch, Need
 
 ## Panels and navigation through figures
 
-The service's template, user order and stored level win. Fit adjacent Glances four across desktop, two across narrow screens, one at the smallest widths or large text. Group consecutive compatible stats using one border and dividers. Give charts six tracks each when each has at least 440px, a single chart all twelve, tables and All data all twelve. The default Overview feature pair uses about 60% and 40%, minimum comparison width 360. Stack the pair below 1200. In the normal phone order the main chart precedes Latest quarter. An explicit arrangement always wins. No masonry, forced empty grid cells or visual order different from keyboard order.
+The service's template, user order and stored level win. Fit adjacent Glances four across desktop, two across narrow screens, one at the smallest widths or large text. Align supporting figures in an open row between horizontal rules. Give charts six tracks each when each has at least 440px, a single chart all twelve, tables and All data all twelve. Overview charts span the full width. Use violet and blue (#79ACF7) for paired bars, teal and amber for the margin lines. An explicit arrangement always wins. No masonry, forced empty grid cells or visual order different from keyboard order.
 
 Glance is a headline and comparison with up to five observations, or the lead row if there is no headline. Tapping the stat opens detail without editing the saved page. Trend shows a chart or the existing semantic preview rows. All data keeps a chart when available and adds its complete figures and supporting rows. On the panel ellipsis put a named three-way Glance / Trend / All data selection, Explain, Judge this or Judge again, any existing judgment and Arrange panel. In compact detail show the same choices. Choosing a level keeps the panel top and keyboard focus in view, persists through the existing layout operation and reports a failure there. Arrange also edits the level. This replaces the tiny slider and ambiguous plot swipe. A matched search row can open All data for the visit without overwriting the preference.
 
-Use the current preview row definitions by meaning. Income shows revenue, gross profit, operating income, net income and diluted EPS. Balance shows cash, current assets, debt, liabilities and equity. Cash flow shows operations, capex, free cash flow, repurchases and dividends. Quarterly results show revenue, gross margin, operating margin, net income, diluted EPS and free cash flow. Latest quarter uses operating income there and adds operating cash flow. Keep filed subtotals and totals for as-presented statements. Preserve all supporting rows in All data, including unavailable lines. A new panel supplies slots and content to the same frame and registry. No custom screen controls per chart type.
+Default the four Statements tables to All data. For an explicitly chosen preview use the current preview row definitions by meaning. Income shows revenue, gross profit, operating income, net income and diluted EPS. Balance shows cash, current assets, debt, liabilities and equity. Cash flow shows operations, capex, free cash flow, repurchases and dividends. Quarterly results show revenue, gross margin, operating margin, net income, diluted EPS and free cash flow. Latest quarter uses operating income there and adds operating cash flow. Preserve all supporting rows in All data, including unavailable lines. A new panel supplies slots and content to the same frame and registry. No custom screen controls per chart type.
 
 ### Plots
 
-- Keep grouped and stacked bars, lines and combinations. Time goes left to right with newest visible. Preserve the current identity and dash pattern of each series. Map violet to series and accent, green to teal and gain, amber to warn. Net margin is a dashed teal line. Keep the existing mark value labels and their collision checks. A bar chart can use a lighter final mark in the same family. Negative stacks start below zero. Keep a visible zero baseline, leave missing values missing and never bridge nulls. A single supported period still draws. Use round actuals and an amber diamond only for an available assumption.
-- Plot height around 286 desktop, 236 narrow, up to 460 enlarged. Reserve measured axis gutters, short labels and dashed guides. Currency ticks have $ and scale, percentages have %. Use separate scales for different units, left for a sole remaining axis, and refit the displayed range. Thin ticks and optional point labels before collision. Preserve the latest period. Avoid repeated numbers at intersecting lines.
+- Keep grouped and stacked bars, lines and combinations. Time goes left to right with newest visible. Preserve the current identity and dash pattern of each series. Map violet to series and accent, green to teal and gain, amber to warn. On Overview, gross margin is a solid teal line and net margin is a solid amber line. Keep the existing mark value labels and their collision checks. A bar chart can use a lighter final mark in the same family. Negative stacks start below zero. Keep a visible zero baseline, leave missing values missing and never bridge nulls. A single supported period still draws. Use round actuals and an amber diamond only for an available assumption.
+- Plot height 416 in a wide row, 320 in smaller spaces, the available viewport height when enlarged. Reserve measured axis gutters, short labels and dashed guides. Currency ticks have $ and scale, percentages have %. Use separate scales for different units, left for a sole remaining axis, and refit the displayed range. Thin ticks and optional point labels before collision. Preserve the latest period. Avoid repeated numbers at intersecting lines.
 - The unboxed legend precedes the plot. A square denotes a bar, a stroke matches a line. Use full spoken labels and include units whenever ambiguous. Wrap to a two-column grid at narrow widths, span both columns for a long sole series. Buttons expose pressed state. Strike off muted labels and hollow the swatch. Retain at least one visible series. Offer Show all when filtered. Preserve identity, dash and colour when toggling. Missing whole series live in a dated availability disclosure or relevant gaps, never as a row of zeros.
-- A calendar and the inclusive period range open Chart range. Place 1Y, 3Y, 5Y, 10Y and All on one segmented track, offering only supported lengths. Initially show the latest five years or less, four quarters per year. Presets update the staged From and To native selects. Moving one endpoint beyond the other moves the opposite endpoint, allowing one period. Clear preset selection for custom bounds. One Apply range commits, Cancel or dismissal discards. Remember range and legend per company, panel and frequency for the session. Enlarged and embedded views share state.
-- Inspect via hover, tap or keyboard focus. A restrained vertical guide anchors an opaque tooltip in the freer side of the plot, away from the finger. Show the real period, series marker, name, exact value and unit. Left/Right moves one observation, Home/End reach extremes, Escape clears inspection. Speak the period and list together through a polite status. Tap again or outside clears it. Keep pan-y and pinch zoom. The Inspect action opens the equivalent table. If a gap action takes its place keep Inspect in the menu. Expand uses the wide dialog. Keep controls and the tooltip clear of data points.
+- Show the latest five fiscal years initially. Horizontal scrolling or dragging pans the plot. Pinch around the pointer to zoom. Keep navigation on the plot with no toolbar. Double-click resets the view. Page Up and Page Down pan, plus and minus zoom, F fits all and zero resets. Remember the view per company, panel and frequency across expansion.
+- Start Overview with a dated daily price, change since the preceding session, a full-width violet area chart on the canvas without a card border, previous close, 52-week closing extremes and trailing revenue, net income and diluted earnings per share. Show one calendar year by default when available. Under each price plot pair periods with signed price returns, including only covered intervals. Highlight the selected interval with a subtle violet tint. Let this row scroll horizontally when narrow. The daily view connects the previous and latest close. Full chart fills the viewport and shares the visible window and selected indicators with Overview. Both offer searchable moving averages, income statement, balance sheet, cash flow and financial metrics. Presets save indicator choices by name in this browser across companies. Overlay financial series as steps on the price timeline from each fiscal end. Share scales for like units and keep the price axis on the right. Show values and fiscal dates together at the crosshair. Apply selections immediately.
+- Show a worked formula above its inputs with emphasized operators, a horizontal fraction bar for division and a separate result. Preserve the original expression for screen readers.
+- Inspect via hover, tap or keyboard focus. A restrained vertical guide anchors an opaque tooltip in the freer side of the plot, away from the finger. Show the real period, series marker, name, exact value and unit. Left/Right moves one observation, Home/End reach extremes, Escape clears inspection. Speak the period and list together through a polite status. Tap again or outside clears it. Keep pan-y and pinch zoom. Data table expands exact values beneath the plot and changes to Hide table. Expand fills the viewport, keeping the chart above the table. Keep controls and the tooltip clear of data points.
 
 ## Page specifications
 
@@ -167,11 +169,11 @@ The subject picker and period switch share one row. On phones place the full fis
 
 | Subject and fragment | Default sequence and layout |
 | --- | --- |
-| Overview · overview | Revenue, operating margin, return on invested capital, free cash flow. Revenue and margins beside Latest quarter, then Reports and Financial judgments side by side, followed by latest questions and composer. Stack each pair on phone. |
+| Overview · overview | Revenue and net income bars with gross and net margin lines. Follow with revenue, operating margin, return on invested capital and free cash flow, then a full-width grouped column chart of cash and long-term debt by period, then Latest quarter. Follow with Reports and Financial judgments side by side, followed by latest questions and composer. Stack each pair on phone. |
 | Growth & returns · growth-returns | Growth and Returns paired, then Per share, Returns and leverage, Compound annual growth. Long growth legends can omit a repeated comparator when the period basis is named once. |
 | Cash & debt · cash-debt | Debt and cash beside Free cash flow and margin. Cash spent spans the width with its original stacked marks. Where the cash went follows. No debt series is drawn when unavailable. |
 | Sales mix · sales-mix | Segment, product, channel, region. For each, annual stacked bars beside latest member amount, share and named growth comparison. Stack plot then table below 1200. Swatches match across both. Range and hidden series leave the latest table unchanged. All data adds history. Show a missing breakdown in place. |
-| Statements · statements | Income statement, balance sheet, cash flow, quarterly results and their three as-presented annual statements. A Jump to control opens a named list. Focus the selected table below the sticky row. Trends keep key rows, All data the full width and all lines. |
+| Statements · statements | Income statement, balance sheet, cash flow and quarterly results. A Jump to control opens a named list. Focus the selected table below the sticky row. Trends keep key rows, All data the full width and all lines. |
 | Peers · peers | Linked tickers with individually named Remove controls and Add peer opening ticker search. Preserve queue state per peer. Follow with full-width growth, margins, returns comparisons. Pin metric names, keep each peer's actual fiscal year end. |
 | Insiders · insiders | Full-width open-market purchases and sales. Pin person, then role, quantities and average prices on each side. Name the filing range, whole shares and USD per share. Use local scroll on narrow widths. |
 
@@ -264,14 +266,14 @@ Keep the global shell and a narrow, left-aligned heading with the actual error a
   --container-pair: 56rem;
   --font-weight-strong: 550;
   --font-sans: 'Geist Variable', system-ui, sans-serif;
-  --color-canvas: #101115;
-  --color-surface: #191A20;
-  --color-raised: #23242C;
-  --color-hover: #2D2E39;
-  --color-rule: #30313A;
+  --color-canvas: #0D0D12;
+  --color-surface: #121218;
+  --color-raised: #1D1D26;
+  --color-hover: #272731;
+  --color-rule: #282831;
   --color-edge: #727480;
-  --color-ink: #F5F5F8;
-  --color-secondary: #B8BAC5;
+  --color-ink: #EEEEF3;
+  --color-secondary: #B3B2C0;
   --color-quiet: #9A9DAA;
   --color-accent: #C1AFFF;
   --color-tint: #302A46;
@@ -279,9 +281,10 @@ Keep the global shell and a narrow, left-aligned heading with the actual error a
   --color-loss: #FFA0A6;
   --color-warn: #F5BF75;
   --color-series: #9377E0;
+  --color-blue: #79ACF7;
   --color-teal: #57C7B2;
   --color-scrim: #05060AC2;
-  --color-selected: #41414F;
+  --color-selected: #363543;
   --color-accent-hover: #D3C7FF;
   --radius-inner: .375rem;
   --radius-control: .5rem;

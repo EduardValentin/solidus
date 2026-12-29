@@ -113,6 +113,7 @@ async function answerFromTheMocks(page: Page) {
     }
     if (part === 'panels') return route.fulfill({ status: 500, json: { error: 'no data in this path' } })
     if (asked === 'GET /api/runs') return route.fulfill({ json: { runs: [], more: 0 } })
+    if (asked === 'GET /api/tables/price_history') return route.fulfill({ json: { rows: [] } })
     if (asked === 'GET /api/tables/peer_links') return route.fulfill({ json: { rows: [] } })
     unmocked.push(asked)
     return route.abort()
