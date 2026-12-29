@@ -153,6 +153,7 @@ async def test_the_new_tools_say_what_they_need_and_what_comes_back(context_mini
     async with Client(tool_server(operations_with(collection=ContextOperations(context_mini)))) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
     breakdown = tools["propose_breakdown"].description
+    assert "read_gap_sources" in breakdown and "read_data" not in breakdown
     assert "add up to the company's revenue" in breakdown and "dimensions" in breakdown
     assert "never holds the text" in tools["save_web_document"].description
     assert "confirms every figure" not in INSTRUCTIONS

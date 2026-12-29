@@ -273,7 +273,7 @@ export interface paths {
          * Tests a proposed breakdown of a company's revenue by segment, region, product or sales channel and, if it adds up, saves it and recomputes the company's figures.
          * @description Tests a proposed breakdown of a company's revenue by segment, region, product or sales channel and, if it adds up, saves it and recomputes the company's figures.
          *     A collection saves a breakdown by itself when one axis adds up; propose one only for a name open_company still lists as a gap, or to replace one.
-         *     Use read_gap_sources for breakdowns. Each dimension is [axis, member tag, member label]. Include all member tags from each selected row.
+         *     Use read_gap_sources for breakdowns. Each entry in dimensions is [axis, member tag, member label]. Include all member tags from each selected row.
          *     The members must add up to the company's revenue in every fiscal year the breakdown covers, so a corporate or eliminations row that the company counts in its total is a member too. Regions mixed with products do not add up and are refused.
          *     A saved breakdown is applied again on every later collection, and its figures are stored in breakdown_figures and shown by its table: segments fills revenue_by_segment, regions revenue_by_region, products revenue_by_product and channels revenue_by_channel.
          *     Proposing the same name again replaces the saved breakdown only in the fiscal years the new one covers; other years keep theirs. A company's segments change over time, so a breakdown often has to be proposed for one range of years at a time.

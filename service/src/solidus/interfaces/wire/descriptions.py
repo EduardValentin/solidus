@@ -137,7 +137,7 @@ PROPOSE_BREAKDOWN = (
     "adds up, saves it and recomputes the company's figures.\n"
     "A collection saves a breakdown by itself when one axis adds up; propose one only for a name open_company "
     "still lists as a gap, or to replace one.\n"
-    "Use read_gap_sources for breakdowns. Each dimension is [axis, member tag, member label]. "
+    "Use read_gap_sources for breakdowns. Each entry in dimensions is [axis, member tag, member label]. "
     "Include all member tags from each selected row.\n"
     "The members must add up to the company's revenue in every fiscal year the breakdown covers, so a corporate "
     "or eliminations row that the company counts in its total is a member too. Regions mixed with products do not "
