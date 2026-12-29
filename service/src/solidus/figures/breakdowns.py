@@ -9,6 +9,7 @@ from solidus.kernel.facade import (
     BreakdownMember,
     BREAKDOWN_NAMES,
     CheckResult,
+    FiledRow,
     is_annual,
     SegmentFigure,
     YearRange,
@@ -29,6 +30,11 @@ class AnnualReportSegments:
     total: float | None
     concepts: frozenset[str]
     figures: Sequence[SegmentFigure]
+
+    def has_filed_total(self, income: Sequence[FiledRow]) -> bool:
+        return self.total is not None and any(
+            row.concept in self.concepts and row.period.end == self.period_end and is_annual(row.period)
+            for row in income)
 
     def current_figures(self) -> list[SegmentFigure]:
         return [f for f in self.figures if f.concept in self.concepts and is_annual(f.period)

@@ -4,8 +4,7 @@ from datetime import date
 
 from solidus.collection.ports.facade import STATEMENT_TABLES, StoreReader
 from solidus.collection.usecases.context import ServiceContext
-from solidus.collection.usecases.documents import ANNUAL_REPORT_FORM
-from solidus.collection.usecases.gap_documents import can_cite_report, FULL_REPORT, report_path
+from solidus.collection.usecases.gap_documents import annual_reports, can_cite_report, FULL_REPORT, report_path
 from solidus.collection.usecases.read import statement_rows, StatementOfYear
 from solidus.figures.facade import AnnualReportSegments, matches_note
 from solidus.kernel.facade import (
@@ -21,7 +20,7 @@ def read_gap_sources(context: ServiceContext, *, ticker: str, group: str, offset
         raise ValueError("choose income, balance, cash_flow or breakdowns and a nonnegative offset")
     with closing(context.read_store()) as reader, reader.transaction():
         values = [v for v in reader.line_item_values(ticker) if v.period_type == "FY"]
-        reports = {f.period_end: f.accession for f in reader.filings(ticker) if f.form == ANNUAL_REPORT_FORM}
+        reports = annual_reports(reader, ticker)
         if group == "breakdowns":
             info, rows = _breakdowns(reader, ticker, values, reports)
         else:
@@ -74,6 +73,8 @@ def _breakdowns(reader: StoreReader, ticker: str, values: list[LineItemValue],
     report = AnnualReportSegments(
         revenue.fiscal_year, revenue.period_end, None, revenue.value, frozenset(concepts(revenue.expression)),
         reader.segments(ticker, reports[revenue.period_end]))
+    if not report.has_filed_total(reader.filed_rows(ticker, reports[revenue.period_end], "income")):
+        return {"unavailable": "latest annual revenue is missing from the filed income statement"}, []
     members = [{"concept": row.concept, "dimensions": row.dimensions, "value": row.value}
                for row in sorted(report.current_figures(), key=lambda row: (row.concept, row.dimensions, row.value))]
     return {"fiscal_year": report.fiscal_year, "revenue": report.total}, members

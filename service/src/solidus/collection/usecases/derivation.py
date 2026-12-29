@@ -41,6 +41,7 @@ from solidus.kernel.facade import (
     concepts,
     Fact,
     Filing,
+    GapEvidence,
     LineItemMapping,
     LineItemValue,
     MalformedPayload,
@@ -107,6 +108,7 @@ class DerivedCompany:
     checks: list[CheckResult]
     breakdown_figures: list[BreakdownFigure]
     breakdown_failures: dict[str, dict[int, str]]
+    applied_evidence: tuple[GapEvidence, ...]
     saved: Corrections
     extra: Corrections
 
@@ -168,10 +170,6 @@ class WriteRefused(Exception):
 
 def derive_company(context: ServiceContext, *, ticker: str, extra: Corrections = Corrections()) -> DerivedCompany:
     return derive_or_fail(context, ticker_symbol(ticker), Sources(context.now), extra)
-
-
-def with_evidence(derived: DerivedCompany, extra: Corrections) -> DerivedCompany:
-    return _derive(derived.fetched, derived.saved, extra)
 
 
 def with_breakdowns(derived: DerivedCompany, breakdowns: Sequence[Breakdown]) -> DerivedCompany:
@@ -377,8 +375,8 @@ def _derive(fetched: _FetchedCompany, saved: Corrections, extra: Corrections) ->
     values = with_unsourced_balance_sheet_lines(values, checks)
     values = apply_declarations(values, corrections.declarations, filed, annual, stored_mappings)
     values = [v for v in values if v.line_item != SHARES_OUTSTANDING] + cover_page_shares(facts, annual)
-    values, checks = apply_gap_evidence(values, annual_values, corrections.evidence, checks)
-    values = split_adjusted(values, facts, annual.reference)
+    evidence = apply_gap_evidence(values, annual_values, corrections.evidence, checks)
+    values = split_adjusted(evidence.values, facts, annual.reference)
 
     latest_year = annual.fiscal_years[-1]
     expressions_by_item = {
@@ -401,7 +399,8 @@ def _derive(fetched: _FetchedCompany, saved: Corrections, extra: Corrections) ->
         annual_values=annual_values,
         values=all_values,
         metrics=[*base_metrics, *growth_metrics(all_values, base_metrics)],
-        checks=[*checks, *breakdowns.checks],
+        checks=[*evidence.checks, *breakdowns.checks],
+        applied_evidence=evidence.applied,
         breakdown_figures=breakdowns.figures,
         breakdown_failures=breakdowns.failures,
         saved=saved,

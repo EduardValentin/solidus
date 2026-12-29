@@ -1,18 +1,27 @@
 from collections.abc import Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from solidus.figures.annual_values import AnnualValues
 from solidus.figures.checks import identity_check
 from solidus.figures.claims import has_filed_candidate
+from solidus.figures.filed_statements import latest_filed_amounts
 from solidus.figures.note_sources import note_candidates
 from solidus.kernel.facade import CheckResult, GapEvidence, IDENTITIES, LineItemValue, REGISTRY
 
 
+@dataclass(frozen=True)
+class AppliedEvidence:
+    values: list[LineItemValue]
+    checks: list[CheckResult]
+    applied: tuple[GapEvidence, ...]
+
+
 def apply_gap_evidence(
     values: list[LineItemValue], annual: AnnualValues, evidence: Sequence[GapEvidence], checks: list[CheckResult],
-) -> tuple[list[LineItemValue], list[CheckResult]]:
+) -> AppliedEvidence:
     if not evidence:
-        return values, checks
+        return AppliedEvidence(values, checks, ())
+    applied = []
     updated = {}
     accessions = annual.annual.annual_report_accessions()
     latest = accessions[max(accessions)] if accessions else None
@@ -30,9 +39,9 @@ def apply_gap_evidence(
             if any(check.status == "fail" for check in affected):
                 continue
             updated.update({(check.name, check.fiscal_year): check for check in affected})
-        status = "not_disclosed" if source.outcome == "not_separately_disclosed" else "resolved"
-        result[index] = replace(value, status=status, value=source.value, detail=source.detail)
-    return result, [updated.get((check.name, check.fiscal_year), check) for check in checks]
+        applied.append(source)
+        result[index] = replace(value, status=source.status, value=source.value, detail=source.detail)
+    return AppliedEvidence(result, [updated.get((c.name, c.fiscal_year), c) for c in checks], tuple(applied))
 
 
 def _eligible(value: LineItemValue, annual: AnnualValues) -> bool:
@@ -40,7 +49,9 @@ def _eligible(value: LineItemValue, annual: AnnualValues) -> bool:
     report = annual.filed.get(value.fiscal_year)
     if value.status != "unmapped" or value.expression or not report or not report.rows.get(item.statement):
         return False
-    if any(value.fiscal_year in annual.values(tag) for tag in item.defaults):
+    if any(value.fiscal_year in annual.values(tag)
+           or latest_filed_amounts(annual.filed, item.statement, tag, value.fiscal_year, value.period_end)
+           for tag in item.defaults):
         return False
     return not any(has_filed_candidate(value, filing) or note_candidates(item, filing, value.period_end)
                    for year, filing in annual.filed.items() if year >= value.fiscal_year)

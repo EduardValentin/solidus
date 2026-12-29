@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field
 
 from solidus.companies.ports.facade import Depth
+from solidus.kernel.facade import GapOutcome
 
 
 class JobAnswer(BaseModel):
@@ -53,7 +54,7 @@ class GapGroup(BaseModel):
 class GapCitation(BaseModel):
     label: str
     fiscal_year: int
-    outcome: str
+    outcome: GapOutcome
     value: float | None
     accession: str
     passage: str

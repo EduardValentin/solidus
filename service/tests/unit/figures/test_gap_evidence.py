@@ -23,10 +23,10 @@ def test_a_cited_amount_must_reconcile_with_pretax_income(
               if v.line_item == "operating_income" else v for v in mini_values_with_operating_income]
     checks = run_checks(values=values, annual_values=annual)
 
-    result, checks = apply_gap_evidence(values, annual, [_evidence(amount)], checks)
+    result = apply_gap_evidence(values, annual, [_evidence(amount)], checks)
 
-    assert next(v.value for v in result if v.line_item == "operating_income" and v.fiscal_year == 2025) == expected
-    assert next(c.status for c in checks if c.name == "income_bridge" and c.fiscal_year == 2025) == status
+    assert next(v.value for v in result.values if v.line_item == "operating_income" and v.fiscal_year == 2025) == expected
+    assert next(c.status for c in result.checks if c.name == "income_bridge" and c.fiscal_year == 2025) == status
 
 
 def test_a_structured_mapping_supersedes_the_citation(mini_values_with_operating_income, mini_annual, mini_filed):
@@ -36,4 +36,4 @@ def test_a_structured_mapping_supersedes_the_citation(mini_values_with_operating
 
     result = apply_gap_evidence(values, annual, [_evidence(400)], checks)
 
-    assert result == (values, checks)
+    assert result.values == values and result.checks == checks and not result.applied

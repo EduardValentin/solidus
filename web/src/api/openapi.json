@@ -455,7 +455,7 @@
     "/api/companies/{ticker}/no-breakdown": {
       "post": {
         "summary": "Declares that a company reports no revenue breakdown of one kind (segments, regions, products or channels), so open_company stops listing it as a gap.",
-        "description": "Declares that a company reports no revenue breakdown of one kind (segments, regions, products or channels), so open_company stops listing it as a gap.\nUse it only when the latest annual report has no rows for that kind or none of them add up to revenue.\nReturns whether it was accepted, or every reason it was refused.",
+        "description": "Declares that a company reports no revenue breakdown of one kind (segments, regions, products or channels), so open_company stops listing it as a gap.\nUse only after read_gap_sources shows complete evidence of absence. Leave unavailable or ambiguous sources open.\nReturns whether it was accepted, or every reason it was refused.",
         "operationId": "declare_no_breakdown_api_companies__ticker__no_breakdown_post",
         "parameters": [
           {
@@ -649,7 +649,7 @@
     "/api/companies/{ticker}/breakdowns": {
       "post": {
         "summary": "Tests a proposed breakdown of a company's revenue by segment, region, product or sales channel and, if it adds up, saves it and recomputes the company's figures.",
-        "description": "Tests a proposed breakdown of a company's revenue by segment, region, product or sales channel and, if it adds up, saves it and recomputes the company's figures.\nA collection saves a breakdown by itself when one axis adds up; propose one only for a name open_company still lists as a gap, or to replace one.\nA breakdown says which rows of the segments table make up one table. Read the segments rows of the latest annual report with read_data first: the segments table also holds quarterly reports' rows, so narrow it to the accession of the latest 10-K in the filings table. Each row's dimensions is a list of entries of the form [axis, member tag, member label], and a member's tags are the second entries of one row's dimensions: one tag for a row broken down by one axis, two for a row broken down by two.\nThe members must add up to the company's revenue in every fiscal year the breakdown covers, so a corporate or eliminations row that the company counts in its total is a member too. Regions mixed with products do not add up and are refused.\nA saved breakdown is applied again on every later collection, and its figures are stored in breakdown_figures and shown by its table: segments fills revenue_by_segment, regions revenue_by_region, products revenue_by_product and channels revenue_by_channel.\nProposing the same name again replaces the saved breakdown only in the fiscal years the new one covers; other years keep theirs. A company's segments change over time, so a breakdown often has to be proposed for one range of years at a time.\nReturns whether it was accepted, each member's revenue in US dollars keyed by fiscal year, and the company's label for each member's rows, so the caller can confirm it chose the rows it meant.\nA refused proposal stores nothing and returns the reasons, such as a member with no figure or the two sums that differ, and empty values.",
+        "description": "Tests a proposed breakdown of a company's revenue by segment, region, product or sales channel and, if it adds up, saves it and recomputes the company's figures.\nA collection saves a breakdown by itself when one axis adds up; propose one only for a name open_company still lists as a gap, or to replace one.\nUse read_gap_sources for breakdowns. Each dimension is [axis, member tag, member label]. Include all member tags from each selected row.\nThe members must add up to the company's revenue in every fiscal year the breakdown covers, so a corporate or eliminations row that the company counts in its total is a member too. Regions mixed with products do not add up and are refused.\nA saved breakdown is applied again on every later collection, and its figures are stored in breakdown_figures and shown by its table: segments fills revenue_by_segment, regions revenue_by_region, products revenue_by_product and channels revenue_by_channel.\nProposing the same name again replaces the saved breakdown only in the fiscal years the new one covers; other years keep theirs. A company's segments change over time, so a breakdown often has to be proposed for one range of years at a time.\nReturns whether it was accepted, each member's revenue in US dollars keyed by fiscal year, and the company's label for each member's rows, so the caller can confirm it chose the rows it meant.\nA refused proposal stores nothing and returns the reasons, such as a member with no figure or the two sums that differ, and empty values.",
         "operationId": "propose_breakdown_api_companies__ticker__breakdowns_post",
         "parameters": [
           {
@@ -5723,6 +5723,11 @@
           },
           "outcome": {
             "type": "string",
+            "enum": [
+              "reported",
+              "confirmed_zero",
+              "not_separately_disclosed"
+            ],
             "title": "Outcome"
           },
           "value": {

@@ -113,7 +113,7 @@ DECLARE_NOT_REPORTED = (
 DECLARE_NO_BREAKDOWN = (
     "Declares that a company reports no revenue breakdown of one kind (segments, regions, products or channels), "
     "so open_company stops listing it as a gap.\n"
-    "Use it only when the latest annual report has no rows for that kind or none of them add up to revenue.\n"
+    "Use only after read_gap_sources shows complete evidence of absence. Leave unavailable or ambiguous sources open.\n"
     "Returns whether it was accepted, or every reason it was refused."
 )
 RESOLVE_GAP = (
@@ -137,11 +137,8 @@ PROPOSE_BREAKDOWN = (
     "adds up, saves it and recomputes the company's figures.\n"
     "A collection saves a breakdown by itself when one axis adds up; propose one only for a name open_company "
     "still lists as a gap, or to replace one.\n"
-    "A breakdown says which rows of the segments table make up one table. Read the segments rows of the latest "
-    "annual report with read_data first: the segments table also holds quarterly reports' rows, so narrow it to "
-    "the accession of the latest 10-K in the filings table. Each row's dimensions is a list of entries of the form "
-    "[axis, member tag, member label], and a member's tags are the second entries of one row's dimensions: one tag "
-    "for a row broken down by one axis, two for a row broken down by two.\n"
+    "Use read_gap_sources for breakdowns. Each dimension is [axis, member tag, member label]. "
+    "Include all member tags from each selected row.\n"
     "The members must add up to the company's revenue in every fiscal year the breakdown covers, so a corporate "
     "or eliminations row that the company counts in its total is a member too. Regions mixed with products do not "
     "add up and are refused.\n"

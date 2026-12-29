@@ -1,15 +1,20 @@
+import json
 from dataclasses import replace
 
 import pytest
 
 from solidus.app.runtime import recheck_statements
 from solidus.collection.usecases.collect_company import collect_company
+from solidus.collection.usecases.mappings import propose_mapping
 from solidus.collection.usecases.resolve_gap import resolve_gap
 from solidus.companies.usecases.gaps import active_evidence, company_gaps
 from solidus.research_items.usecases.saved_documents import SavedDocumentService
 from support.mini_company import MINI_ACCESSION
 
 AMOUNT = "In fiscal 2025, research and development costs were $12 million."
+DIVISION = "Operating income for the division was $400."
+CONSOLIDATED = "Consolidated operating income for fiscal 2025 was $150."
+TAX = "Income tax expense for fiscal 2025 was $900."
 ZERO = "No interest expense was incurred in fiscal 2025."
 COMBINED = "At year end 2025 operating lease assets are included in other assets and not separately disclosed."
 REPORTED = dict(line_item="research_development", outcome="reported", number_as_written="12",
@@ -19,7 +24,7 @@ REPORTED = dict(line_item="research_development", outcome="reported", number_as_
 @pytest.fixture
 def report(mini_sec, context_mini):
     path = mini_sec / MINI_ACCESSION / "mini-20251231.htm"
-    paragraphs = "".join(f"<p>{text}</p>" for text in (AMOUNT, ZERO, COMBINED))
+    paragraphs = "".join(f"<p>{text}</p>" for text in (AMOUNT, ZERO, COMBINED, TAX, DIVISION, CONSOLIDATED))
     path.write_text(path.read_text().replace("</body>", paragraphs + "</body>"))
     recheck_statements(context_mini, "MINI")
     service = SavedDocumentService(context_mini.storage, context_mini.files)
@@ -95,3 +100,37 @@ def test_a_stale_citation_reopens_the_gap(context_mini, report, changed):
 
     assert _annual(store, "research_development").status == "unmapped"
     assert not active_evidence(store, "MINI", store.line_item_values("MINI"))
+
+
+def test_a_filed_tag_blocks_a_contradictory_quote_when_company_facts_skip_one_year(context_mini, mini_sec, report):
+    path = mini_sec / "company_facts.json"
+    facts = json.loads(path.read_text())
+    tax = facts["facts"]["us-gaap"]["IncomeTaxExpenseBenefit"]["units"]
+    tax["USD"] = [row for row in tax["USD"] if row["end"] != "2025-12-31"]
+    path.write_text(json.dumps(facts))
+    collect_company(context_mini, ticker="MINI")
+    reader = context_mini.read_store()
+
+    answer = _resolve(context_mini, report, line_item="income_tax_expense", outcome="reported",
+                      number_as_written="900", scale="units", passage=TAX)
+
+    assert not answer["accepted"]
+    assert _annual(reader, "income_tax_expense").status == "unmapped"
+    assert reader.gap_evidence("MINI") == []
+
+
+def test_a_mapping_that_reopens_a_gap_allows_a_corrected_citation(context_mini, report):
+    claim = dict(line_item="operating_income", outcome="reported", scale="units")
+    initial = _resolve(context_mini, report, **claim, number_as_written="400", passage=DIVISION)
+    mapping = propose_mapping(context_mini, ticker="MINI", line_item="nonoperating_income",
+                              expression="us-gaap:InterestIncomeExpenseNonoperatingNet")
+    reader = context_mini.read_store()
+    reopened = _annual(reader, "operating_income")
+
+    corrected = _resolve(context_mini, report, **claim, number_as_written="150", passage=CONSOLIDATED)
+    collect_company(context_mini, ticker="MINI")
+
+    assert initial["accepted"] and mapping.accepted and reopened.status == "unmapped"
+    assert corrected["accepted"] and _annual(reader, "operating_income").value == 150
+    citation, = active_evidence(reader, "MINI", reader.line_item_values("MINI"))
+    assert citation["passage"] == CONSOLIDATED

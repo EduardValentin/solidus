@@ -1,5 +1,6 @@
 import hashlib
 from contextlib import closing
+from datetime import date
 
 from solidus.collection.ports.facade import SecUnavailable, StoreReader
 from solidus.collection.usecases.company_documents import MAXIMUM_DOCUMENT_BYTES
@@ -9,6 +10,11 @@ from solidus.kernel.facade import GapEvidence, LineItemValue, MalformedPayload, 
 from solidus.sources.text.facade import html_to_text
 
 FULL_REPORT = "annual_report_full"
+
+
+def annual_reports(reader: StoreReader, ticker: str) -> dict[date, str]:
+    return {f.period_end: f.accession for f in reader.filings(ticker)
+            if f.form == ANNUAL_REPORT_FORM and f.period_end is not None}
 
 
 def report_path(ticker: str, accession: str) -> str:

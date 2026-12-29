@@ -2,9 +2,10 @@ from contextlib import closing
 
 from solidus.collection.usecases.breakdowns import propose_breakdown
 from solidus.collection.usecases.collect_company import collect_company
+from solidus.collection.usecases.gap_sources import read_gap_sources
 from solidus.collection.usecases.no_breakdown import declare_no_breakdown
 from solidus.companies.usecases.gaps import company_gaps
-from support.mini_company import also_filed_by_region
+from support.mini_company import also_filed_by_region, MINI_ACCESSION
 
 NORTH_SOUTH = [{"name": "North", "tags": ["mini:NorthMember"]}, {"name": "South", "tags": ["mini:SouthMember"]}]
 NOT_A_NAME = "name sizes is not a breakdown name; use one of segments, regions, products, channels"
@@ -116,3 +117,16 @@ def test_the_rule_still_saves_a_breakdown_of_a_declared_name(collected_mini, min
         assert {figure.breakdown for figure in store.breakdown_figures("MINI")} == {"segments", "regions"}
     assert declared(collected_mini) == ["regions"]
     assert missing_breakdowns(collected_mini) == ["products", "channels"]
+
+
+def test_an_unparsed_annual_report_cannot_establish_a_missing_breakdown(context_mini, mini_sec):
+    (mini_sec / MINI_ACCESSION / "index.json").write_text('{"directory": {"item": []}}')
+    receipt = collect_company(context_mini, ticker="MINI")
+
+    page = read_gap_sources(context_mini, ticker="MINI", group="breakdowns")
+    result = declare_no_breakdown(context_mini, ticker="MINI", name="segments")
+
+    assert receipt.skipped_filings == [MINI_ACCESSION]
+    assert page["unavailable"] and not page["rows"]
+    assert not result.accepted and not declared(context_mini)
+    assert "segments" in missing_breakdowns(context_mini)

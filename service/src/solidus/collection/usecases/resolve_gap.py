@@ -1,19 +1,21 @@
 import hashlib
+from contextlib import closing
 from functools import partial
 from math import isfinite
+from typing import get_args
 
 from solidus.collection.ports.facade import CompanyDocumentRefused, DatabaseBusy, SCALES
 from solidus.collection.usecases.company_documents import company_document
 from solidus.collection.usecases.context import ServiceContext
 from solidus.collection.usecases.corrections import Corrections
 from solidus.collection.usecases.derivation import (
-    CollectionFailed, derive_company, DerivedCompany, with_evidence, write_derived, WriteRefused,
+    CollectionFailed, derive_company, DerivedCompany, write_derived, WriteRefused,
 )
-from solidus.collection.usecases.gap_documents import FULL_REPORT, report_path
+from solidus.collection.usecases.gap_documents import annual_reports, FULL_REPORT, report_path
 from solidus.figures.facade import figure_value, normalise, quote_refusal, QuotedFigure
-from solidus.kernel.facade import GapEvidence, InvalidTicker, REGISTRY, ticker_symbol
+from solidus.kernel.facade import GapEvidence, GapOutcome, InvalidTicker, REGISTRY, ticker_symbol
 
-OUTCOMES = ("reported", "confirmed_zero", "not_separately_disclosed")
+OUTCOMES = get_args(GapOutcome)
 
 
 def _refused(reason: str) -> dict:
@@ -21,13 +23,13 @@ def _refused(reason: str) -> dict:
 
 
 def _refusals(source: GapEvidence, derived: DerivedCompany) -> list[str]:
-    key = source.line_item, source.fiscal_year
-    if any((e.line_item, e.fiscal_year) == key and e.latest_accession == source.latest_accession
-           and e.accession == source.accession for e in derived.saved.evidence):
+    if source in derived.saved.evidence:
         return ["this gap already has a cited resolution"]
-    if not any((v.line_item, v.fiscal_year) == key and v.period_type == "FY" and v.detail == source.detail
-               for v in derived.values):
+    if source not in derived.applied_evidence:
         return ["only an open gap with a filed statement and no conflicting source or failed identity can be closed"]
+    if not any(f.accession == source.accession and f.period_end == derived.annual.period_end(source.fiscal_year)
+               for f in derived.filings):
+        return ["cite this company's annual filing for the requested fiscal year"]
     return []
 
 
@@ -61,19 +63,17 @@ def resolve_gap(
                 return _refused("only a reported amount takes a number or scale")
             amount = 0.0 if outcome == "confirmed_zero" else None
 
-        derived = derive_company(context, ticker=ticker)
-        reports = derived.annual.annual_report_accessions()
-        accession = reports.get(fiscal_year)
-        if (not accession or source.path != report_path(ticker, accession)
-                or not any(f.accession == accession and f.period_end == derived.annual.period_end(fiscal_year)
-                           for f in derived.filings)):
-            return _refused("cite this company's annual filing for the requested fiscal year")
+        with closing(context.read_store()) as reader:
+            reports = annual_reports(reader, ticker)
+        accession = next((a for a in reports.values() if source.path == report_path(ticker, a)), None)
+        if not accession:
+            return _refused("cite this company's saved annual filing")
         evidence = GapEvidence(line_item, fiscal_year, outcome, amount, accession, reports[max(reports)],
                                source.path, hashlib.sha256(source.text.encode()).hexdigest(),
                                normalise(passage), normalise(scale_passage) if scale_passage else None,
                                number_as_written, scale)
         save = Corrections(evidence=(evidence,))
-        trial = with_evidence(derived, save)
+        trial = derive_company(context, ticker=ticker, extra=save)
         refusal = partial(_refusals, evidence)
         if reasons := refusal(trial):
             return _refused(reasons[0])

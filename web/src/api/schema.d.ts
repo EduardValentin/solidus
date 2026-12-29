@@ -205,7 +205,7 @@ export interface paths {
         /**
          * Declares that a company reports no revenue breakdown of one kind (segments, regions, products or channels), so open_company stops listing it as a gap.
          * @description Declares that a company reports no revenue breakdown of one kind (segments, regions, products or channels), so open_company stops listing it as a gap.
-         *     Use it only when the latest annual report has no rows for that kind or none of them add up to revenue.
+         *     Use only after read_gap_sources shows complete evidence of absence. Leave unavailable or ambiguous sources open.
          *     Returns whether it was accepted, or every reason it was refused.
          */
         post: operations["declare_no_breakdown_api_companies__ticker__no_breakdown_post"];
@@ -273,7 +273,7 @@ export interface paths {
          * Tests a proposed breakdown of a company's revenue by segment, region, product or sales channel and, if it adds up, saves it and recomputes the company's figures.
          * @description Tests a proposed breakdown of a company's revenue by segment, region, product or sales channel and, if it adds up, saves it and recomputes the company's figures.
          *     A collection saves a breakdown by itself when one axis adds up; propose one only for a name open_company still lists as a gap, or to replace one.
-         *     A breakdown says which rows of the segments table make up one table. Read the segments rows of the latest annual report with read_data first: the segments table also holds quarterly reports' rows, so narrow it to the accession of the latest 10-K in the filings table. Each row's dimensions is a list of entries of the form [axis, member tag, member label], and a member's tags are the second entries of one row's dimensions: one tag for a row broken down by one axis, two for a row broken down by two.
+         *     Use read_gap_sources for breakdowns. Each dimension is [axis, member tag, member label]. Include all member tags from each selected row.
          *     The members must add up to the company's revenue in every fiscal year the breakdown covers, so a corporate or eliminations row that the company counts in its total is a member too. Regions mixed with products do not add up and are refused.
          *     A saved breakdown is applied again on every later collection, and its figures are stored in breakdown_figures and shown by its table: segments fills revenue_by_segment, regions revenue_by_region, products revenue_by_product and channels revenue_by_channel.
          *     Proposing the same name again replaces the saved breakdown only in the fiscal years the new one covers; other years keep theirs. A company's segments change over time, so a breakdown often has to be proposed for one range of years at a time.
@@ -1977,8 +1977,11 @@ export interface components {
             label: string;
             /** Fiscal Year */
             fiscal_year: number;
-            /** Outcome */
-            outcome: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "reported" | "confirmed_zero" | "not_separately_disclosed";
             /** Value */
             value: number | null;
             /** Accession */
