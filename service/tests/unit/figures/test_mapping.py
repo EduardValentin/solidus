@@ -10,7 +10,7 @@ from solidus.figures.mapping import resolve, resolve_sources
 from solidus.figures.not_reported import apply_declarations
 from solidus.figures.shared_mappings import apply_examples
 from solidus.figures.statement_totals import supplement_statements
-from solidus.kernel.records import Fact, FiledRow, LineItemMapping, LineItemValue, MappingExample, NotReportedDeclaration, Period
+from solidus.kernel.records import CalculationArc, Fact, FiledRow, LineItemMapping, LineItemValue, MappingExample, NotReportedDeclaration, Period
 
 
 def one(result: list[LineItemValue], line_item: str, fiscal_year: int) -> LineItemValue:
@@ -479,3 +479,64 @@ def test_a_rejected_filed_total_cannot_be_hidden_by_the_formula():
     declaration = NotReportedDeclaration("gross_profit", None, None)
     [declared] = apply_declarations([result], [declaration], annual.filed, annual.annual, [])
     assert declared.status == "unmapped" and "needs review" in declared.detail
+
+
+@pytest.mark.parametrize("caption,amount,expected", [
+    ("Acquisitions, net of cash acquired", 40, 40),
+    ("Acquisitions, net of cash acquired", 41, None),
+    ("Acquisitions, net of cash acquired, all others", 40, None),
+])
+def test_a_qualified_line_needs_the_inline_caption_even_for_a_direct_proposal(caption, amount, expected):
+    fact = annual_fact("ex:Purchases", 2025, 40)
+    label = "Acquisitions, net of cash acquired, all others"
+    row = FiledRow("cash_flow", 1, 1, fact.concept, label, False, fact.period, fact.value, unit="USD")
+    parents = {row.concept: "us-gaap:NetCashProvidedByUsedInInvestingActivities"}
+    report = FiledStatements({"cash_flow": [row]}, {}, True, {"cash_flow": parents})
+    confirmed = report.with_inline_labels({(row.concept, row.period, amount): caption})
+    annual = AnnualValues(AnnualFacts([fact], years=1), {2025: confirmed})
+    proposal = LineItemMapping("acquisitions", row.concept, 2025, 2025, "agent")
+
+    for mappings in ([], [proposal]):
+        result = resolve(annual_values=annual, stored=mappings)
+
+        assert one(result, "acquisitions", 2025).value == expected
+
+
+@pytest.mark.parametrize("issue", [None, "bad total", "unknown", "possible dividend", "missing"])
+def test_dividends_are_absent_only_for_a_complete_classified_financing_total(issue):
+    fact = annual_fact("us-gaap:NetCashProvidedByUsedInFinancingActivities", 2025, -12)
+    total = FiledRow("cash_flow", 1, 1, fact.concept, "Financing", True, fact.period, fact.value, unit="USD")
+    part = replace(total, concept="ex:Unknown" if issue == "unknown" else "us-gaap:RepaymentsOfDebt",
+                   label="Cash dividends" if issue == "possible dividend" else "Debt repayment",
+                   is_total=False, value=13 if issue == "bad total" else 12)
+    rows = [total] if issue == "missing" else [total, part]
+    arcs = [CalculationArc("financing", total.concept, part.concept, -1)]
+    report = FiledStatements({"cash_flow": rows}, {}, True, calculations={"cash_flow": arcs})
+    annual = AnnualValues(AnnualFacts([fact], years=1), {2025: report})
+
+    result = supplement_statements(resolve(annual_values=annual, stored=[]), annual)
+
+    assert value(result, "dividends_paid", 2025) == (None, "unmapped" if issue else "not_reported")
+
+
+@pytest.mark.parametrize("issue", [None, "bad total", "another debt", "overlap"])
+def test_current_debt_combines_only_distinct_qualified_siblings(mini_annual, issue):
+    total = FiledRow("balance", 1, 1, "us-gaap:LiabilitiesCurrent", "Current liabilities", True,
+                     Period(None, date(2025, 12, 31)), 101 if issue == "bad total" else 100, unit="USD")
+    loan = replace(total, concept="us-gaap:NotesAndLoansPayable", label="Loans and notes payable", value=12)
+    due = replace(total, concept="us-gaap:LongTermDebtAndCapitalLeaseObligationsCurrent",
+                  label="Current maturities of long-term debt", value=34)
+    other = replace(total, concept="ex:Remaining", label="Other debt" if issue == "another debt" else "Taxes", value=54)
+    parts = [loan, due, other]
+    parents = {r.concept: total.concept for r in parts}
+    if issue == "overlap":
+        parents[loan.concept] = due.concept
+    arcs = [CalculationArc("liabilities", parent, tag, 1) for tag, parent in parents.items()]
+    report = FiledStatements({"balance": [total, *parts]}, {}, True, {"balance": parents},
+                             calculations={"balance": arcs})
+    annual = AnnualValues(mini_annual, {2025: report})
+
+    result = resolve_sources(annual_values=annual, stored=[])
+
+    assert one(result.values, "current_debt", 2025).value == (None if issue else 46)
+    assert "current_debt" not in result.quarterly

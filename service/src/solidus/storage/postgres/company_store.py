@@ -270,17 +270,21 @@ class PostgresReader:
 
     def mapping_examples(self, ticker: str) -> set[MappingExample]:
         rows = self._connection.execute("""
-            SELECT DISTINCT m.line_item, r.concept, r.label, r.unit, r.negated, r.is_total
+            SELECT DISTINCT m.line_item, r.concept, r.label, r.unit, r.negated, r.is_total,
+                r.statement = 'note'
             FROM mapping m
             JOIN line_item_value v ON v.ticker = m.ticker AND v.line_item = m.line_item
                 AND v.expression = m.expression AND v.period_type = 'FY' AND v.status = 'resolved'
                 AND (m.fiscal_year_from IS NULL OR v.fiscal_year >= m.fiscal_year_from)
                 AND (m.fiscal_year_to IS NULL OR v.fiscal_year <= m.fiscal_year_to)
-            JOIN filed_row r ON r.ticker = v.ticker AND r.statement = v.statement
+            JOIN filed_row r ON r.ticker = v.ticker AND (r.statement = v.statement
+                OR (v.statement = 'balance' AND r.statement = 'note'
+                    AND NOT EXISTS (SELECT 1 FROM filed_row b WHERE b.ticker = r.ticker AND b.accession = r.accession
+                                    AND b.statement = 'balance' AND b.concept = r.concept)))
                 AND r.fiscal_year = v.fiscal_year AND r.period_end = v.period_end
                 AND r.concept = m.expression AND r.value = v.value
             WHERE m.ticker <> %s AND m.origin = 'agent' AND r.unit IS NOT NULL AND r.value <> 0
-                AND ((r.statement = 'balance' AND r.period_start IS NULL)
+                AND ((r.statement IN ('balance', 'note') AND r.period_start IS NULL)
                     OR (r.statement <> 'balance' AND r.period_end - r.period_start BETWEEN %s AND %s))
             """, (ticker, ANNUAL_SPAN_MIN_DAYS, ANNUAL_SPAN_MAX_DAYS))
         return {MappingExample(*row) for row in rows}

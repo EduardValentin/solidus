@@ -144,6 +144,7 @@ class MappingExample:
     unit: str
     negated: bool
     is_total: bool
+    from_note: bool = False
 
 
 @dataclass(frozen=True)

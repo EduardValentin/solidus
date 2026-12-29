@@ -6,6 +6,7 @@ from datetime import date
 from solidus.figures.annual_values import AnnualValues
 from solidus.figures.claims import concept_off_statement, FOUND_STATUSES, matches_filed_label, standalone_line
 from solidus.figures.filed_statements import FiledStatements, latest_filed_value
+from solidus.figures.note_sources import verified_note
 from solidus.kernel.facade import (
     concepts,
     COVER_STATEMENT,
@@ -85,6 +86,13 @@ class _Year:
         full_detail = "; ".join(part for part in (detail, *outside_company_facts) if part)
         return _Outcome(evaluate(expression, figures), status, expression, full_detail)
 
+    def verified_note(self, proposed: str | None = None) -> _Outcome | None:
+        note = verified_note(self.item, self.annual_values, self.fiscal_year, proposed)
+        if not note:
+            return None
+        detail = f'filed note "{note.title}", row "{note.row.label}"'
+        return _Outcome(note.row.value, "resolved", note.row.concept, detail, quarterly=False)
+
     def from_notes(self, expression: str) -> _Outcome:
         return self.found(expression, f"from the notes, not shown on the {self.item.statement} statement")
 
@@ -95,17 +103,29 @@ class _Year:
 
 def _from_stored(year: _Year, mapping: LineItemMapping) -> _Outcome:
     expression = mapping.expression
+    if note := year.verified_note(expression):
+        return note
     missing = year.missing_concept(expression)
     if missing is not None:
         return _Outcome(None, "unmapped", expression, f"stored mapping has no value for {missing}")
     for row in year.filed_rows or ():
-        if (row.concept in concepts(expression) and row.period.end == year.period_end
-                and (row.period.is_instant if year.item.statement == "balance" else is_annual(row.period))
-                and year.statements.contradicts_parent(row)):
+        if row.concept not in concepts(expression) or row.period.end != year.period_end:
+            continue
+        if not (row.period.is_instant if year.item.statement == "balance" else is_annual(row.period)):
+            continue
+        if year.statements.contradicts_parent(row):
             return _Outcome(None, "mismatch", expression, f"{row.concept} contradicts its filed calculation")
+        if expression != row.concept:
+            continue
+        if year.item.qualified_label and re.fullmatch(year.item.qualified_label, row.label, re.I):
+            return _Outcome(None, "mismatch", expression, "the filing does not confirm a complete line")
+        if matches_filed_label(year.item, row) and not standalone_line(year.item, year.statements, row):
+            return _Outcome(None, "mismatch", expression, "the proposed row is not a standalone line")
     off_statement = year.concept_off_statement(expression)
     if off_statement is None:
-        return year.found(expression, "stored mapping")
+        match = any(row.concept == expression and row.period.end == year.period_end and
+                    matches_filed_label(year.item, row) for row in year.filed_rows or ())
+        return replace(year.found(expression, "stored mapping"), quarterly=not (match and year.item.needs_filed_context))
     if year.item.notes_allowed:
         return year.from_notes(expression)
     return year.mismatch(expression, off_statement)
@@ -143,6 +163,30 @@ def _from_label(year: _Year) -> _Outcome | None:
     return replace(year.found(concept, f'matched the filed row "{label}"'), quarterly=not year.item.needs_filed_context)
 
 
+def _from_parts(year: _Year) -> _Outcome | None:
+    item = year.item
+    if not item.additive_parts or not year.statements:
+        return None
+    rows = year.statements.reconciled_children(item.statement, item.required_parent, year.period_end)
+    parts = dict(item.additive_parts)
+    for tag, label in parts.items():
+        row = rows.get(tag)
+        if not row or row.value < 0 or not re.fullmatch(label, row.label, re.I):
+            return None
+        if year.annual_values.values(tag).get(year.fiscal_year) != row.value:
+            return None
+    arcs = year.statements.calculations.get(item.statement, ())
+    if any(a.parent == item.required_parent and a.child in parts and a.weight != 1 for a in arcs):
+        return None
+    if item.competing_label and any(
+        tag not in parts and row.value and re.search(item.competing_label, row.label, re.I)
+        for tag, row in rows.items()
+    ):
+        return None
+    expression = " + ".join(parts)
+    return replace(year.found(expression, f"separate lines reconciled to {item.required_parent}"), quarterly=False)
+
+
 def _from_defaults(year: _Year) -> _Outcome:
     first_mismatch: _Outcome | None = None
     restated: str | None = None
@@ -159,7 +203,7 @@ def _from_defaults(year: _Year) -> _Outcome:
         return year.found(restated, "shown under this tag by a later annual report")
     if first_mismatch is not None and year.item.notes_allowed and year.item.filed_alternatives:
         return year.from_notes(first_mismatch.expression)
-    labelled = _from_label(year)
+    labelled = _from_parts(year) or _from_label(year)
     if labelled is not None:
         return labelled
     if year.statements:
@@ -174,7 +218,7 @@ def _from_defaults(year: _Year) -> _Outcome:
             return _Outcome(subtotal.value, "computed", concept, detail, quarterly=False)
     if first_mismatch is not None and year.item.notes_allowed:
         return year.from_notes(first_mismatch.expression)
-    return first_mismatch or _Outcome(None, "unmapped", None, "no source found")
+    return year.verified_note() or first_mismatch or _Outcome(None, "unmapped", None, "no source found")
 
 
 def _noting_an_unchecked_year(year: _Year, outcome: _Outcome) -> _Outcome:

@@ -302,12 +302,20 @@ def _parse_filing(
     if not labels or not presentation:
         raise NoStructuredData("the filing's linkbases hold no labels or no presentation")
     instance = parser.parse_instance(read(names.instance))
+    summary = read(names.summary)
     statements = build_filed_statements(
-        statements=parser.parse_summary(read(names.summary)),
+        statements=parser.parse_summary(summary),
+        notes=parser.parse_summary(summary, "Details"),
         presentation=presentation,
         calculation=parser.parse_calculation(read(names.calculation)) if names.calculation else [],
         facts=instance,
     )
+    if names.inline and (qualified := statements.qualified_rows()):
+        try:
+            captions = parser.inline_labels(read(names.inline), {r.concept for r in qualified})
+        except (SecUnavailable, MalformedPayload):
+            captions = {}
+        statements = statements.with_inline_labels(captions)
     return _ParsedFiling(fiscal_year, statements, segment_figures(instance, labels))
 
 
@@ -394,6 +402,7 @@ def _write(store: Store, collection: DerivedCompany, collected_at: datetime) -> 
         store.prune_filed(ticker, collection.parsed.keys())
         for accession, filing in collection.parsed.items():
             rows = [row for statement_rows in filing.statements.rows.values() for row in statement_rows]
+            rows.extend(n.row for n in filing.statements.notes)
             store.replace_filed_rows(ticker, filing.fiscal_year, accession, rows)
             store.replace_segments(ticker, accession, filing.segments)
             store.replace_calculation_parents(ticker, accession, filing.statements.parents)

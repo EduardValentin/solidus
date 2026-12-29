@@ -5,6 +5,13 @@ DECLARABLE_STATEMENTS = ("income", "cash_flow")
 
 
 @dataclass(frozen=True)
+class NoteRule:
+    label: str
+    excluded: tuple[str, ...] = ()
+    specific_labels: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
 class LineItem:
     name: str
     statement: str
@@ -19,6 +26,9 @@ class LineItem:
     competing_label: str | None = None
     required_parent: str | None = None
     example_label: str | None = None
+    note: NoteRule | None = None
+    qualified_label: str | None = None
+    additive_parts: tuple[tuple[str, str], ...] = ()
 
     @property
     def needs_filed_context(self) -> bool:
@@ -49,8 +59,7 @@ _LONG_TERM_DEBT = _gaap(
 _RECEIVABLES = _gaap(
     "AccountsReceivableNetCurrent",
     "ReceivablesNetCurrent",
-    # Last: Netflix tags trade receivables here, but receivables held for sale must
-    # not be read as trade receivables when a better tag exists.
+    # Held-for-sale balances need an explicit trade receivables label in a note.
     "TradeReceivablesHeldForSaleAmount",
 )
 
@@ -105,7 +114,11 @@ _ITEMS = (
         "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
         "Cash",
     ), balance_side="asset"),
-    LineItem("long_term_debt", "balance", "USD", _LONG_TERM_DEBT, balance_side="liability"),
+    LineItem("long_term_debt", "balance", "USD", _LONG_TERM_DEBT, balance_side="liability",
+        filed_alternatives=(("us-gaap:LongTermDebtAndCapitalLeaseObligations", r"long[ -]term debt"),),
+        required_parent="us-gaap:LiabilitiesAndStockholdersEquity",
+        competing_label=r"^(?:long[ -]term debt|senior notes|convertible debt)",
+        example_label=r"long[ -]term debt,? (?:net of current portion|noncurrent)"),
     LineItem("current_debt", "balance", "USD", _gaap(
         "LongTermDebtCurrent",
         "LongTermDebtAndFinanceLeaseObligationsCurrent",
@@ -113,7 +126,16 @@ _ITEMS = (
         "DebtCurrent",
         "ShortTermBorrowings",
         "NotesPayableCurrent",
-    ), balance_side="liability"),
+    ), balance_side="liability",
+        filed_alternatives=(("us-gaap:LongTermDebtAndCapitalLeaseObligationsCurrent",
+                             r"current (?:maturities|portion) of long[ -]term debt"),),
+        additive_parts=(
+            ("us-gaap:NotesAndLoansPayable", r"loans and notes payable"),
+            ("us-gaap:LongTermDebtAndCapitalLeaseObligationsCurrent", r"current maturities of long[ -]term debt"),
+        ),
+        required_parent="us-gaap:LiabilitiesCurrent",
+        competing_label=r"debt|borrowings?|loans?|notes payable|commercial paper|credit facilit",
+        example_label=r"(?:short[ -]term debt|current portion of long[ -]term debt)"),
     LineItem("diluted_shares", "income", "shares", _gaap(
         "WeightedAverageNumberOfDilutedSharesOutstanding",
     ), notes_allowed=True),
@@ -132,6 +154,9 @@ _ITEMS = (
         "PaymentsOfDividends",
         "PaymentsOfDividendsCommonStock",
     ),
+        filed_alternatives=(("us-gaap:PaymentsOfDividendsPreferredStockAndPreferenceStock",
+                             r"cash dividends paid on preferred stock"),),
+        competing_label=r"dividend|distribution to (?:stock|share)holders",
         required_parent=_FINANCING,
         example_label=r"(?:cash dividends paid|payments? of dividends|dividends paid)"),
     LineItem("depreciation_amortization", "cash_flow", "USD", _gaap(
@@ -160,6 +185,10 @@ _ITEMS = (
         competing_label=r"selling|sales (?:and|&) marketing",
         example_label=r"(?:selling|sales) and marketing(?: expenses?)?"),
     LineItem("research_development", "income", "USD", _gaap("ResearchAndDevelopmentExpense"), notes_allowed=True,
+        filed_alternatives=(("us-gaap:ResearchAndDevelopmentExpenseSoftwareExcludingAcquiredInProcessCost",
+                             r"research and development"),),
+        competing_label=r"research|development expense",
+        required_parent="us-gaap:OperatingExpenses",
         example_label=r"research and development(?: expenses?)?"),
     LineItem("general_admin", "income", "USD", _gaap("GeneralAndAdministrativeExpense"), notes_allowed=True,
         example_label=r"general and administrative(?: expenses?)?"),
@@ -179,19 +208,38 @@ _ITEMS = (
         "DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent",
         "AvailableForSaleSecuritiesCurrent",
     ), balance_side="asset",
+        label_patterns=(r"marketable securities",),
+        competing_label=r"investments?|marketable securities|treasury bills",
         required_parent="us-gaap:AssetsCurrent",
         example_label=r"(?:short[ -]term investments|marketable securities|treasury bills)(?:, current)?"),
-    LineItem("receivables", "balance", "USD", _RECEIVABLES, balance_side="asset"),
-    LineItem("accounts_payable", "balance", "USD", _gaap("AccountsPayableCurrent"), balance_side="liability"),
+    LineItem("receivables", "balance", "USD", _RECEIVABLES, balance_side="asset",
+        note=NoteRule(r"(?:trade|accounts) receivables?(?:,? net)?",
+                      specific_labels=(("us-gaap:TradeReceivablesHeldForSaleAmount", "trade receivables"),)),
+        example_label=r"(?:trade|accounts) receivables?,? net"),
+    LineItem("accounts_payable", "balance", "USD", _gaap("AccountsPayableCurrent", "AccountsPayableTradeCurrent"),
+        balance_side="liability",
+        note=NoteRule(r"accounts payable"), example_label=r"accounts payable"),
     LineItem("deferred_revenue", "balance", "USD", _gaap(
         "ContractWithCustomerLiabilityCurrent",
         "DeferredRevenueCurrent",
-    ), balance_side="liability"),
-    LineItem("goodwill", "balance", "USD", _gaap("Goodwill"), balance_side="asset"),
-    LineItem("intangibles", "balance", "USD", _gaap("IntangibleAssetsNetExcludingGoodwill"), balance_side="asset"),
+    ), balance_side="liability",
+        note=NoteRule(r"(?:deferred revenue|contract liabilities|unearned revenue)(?:,? current)?",
+                      excluded=_gaap("ContractWithCustomerLiabilityNoncurrent", "ContractWithCustomerLiability",
+                                     "DeferredRevenueNoncurrent")),
+        example_label=r"(?:deferred revenue|contract liabilities),? current"),
+    LineItem("goodwill", "balance", "USD", _gaap("Goodwill"), balance_side="asset", note=NoteRule(r"goodwill")),
+    LineItem("intangibles", "balance", "USD", _gaap("IntangibleAssetsNetExcludingGoodwill"), balance_side="asset",
+        filed_alternatives=(
+            ("us-gaap:OtherIntangibleAssetsNet", r"other intangibles,? net"),
+            ("us-gaap:FiniteLivedIntangibleAssetsNet", r"intangible assets,? net"),
+        ),
+        competing_label=r"intangibl|trademarks?|patents?",
+        required_parent="us-gaap:Assets",
+        example_label=r"intangible assets,? net"),
     LineItem("acquisitions", "cash_flow", "USD", _gaap("PaymentsToAcquireBusinessesNetOfCashAcquired"),
         label_patterns=(r"(?:business )?acquisitions?,? net of cash acquired",),
-        competing_label=r"acquisition|purchase of (a )?business",
+        qualified_label=r"(?:business )?acquisitions?,? net of cash acquired,? all others",
+        competing_label=r"^(?!reissuance of treasury stock ).*(?:acquisition|purchase of (a )?business)",
         required_parent=_INVESTING),
     LineItem("debt_issued", "cash_flow", "USD", _gaap(
         "ProceedsFromIssuanceOfLongTermDebt",
@@ -207,12 +255,31 @@ _ITEMS = (
         "RepaymentsOfLongTermDebt",
         "RepaymentsOfDebt",
     ),
+        filed_alternatives=(
+            ("us-gaap:RepaymentsOfLinesOfCredit", r"(?:payments? on|repayments? of) (?:a )?term loan"),
+            ("us-gaap:RepaymentsOfDebtAndCapitalLeaseObligations",
+             r"payments of loans, notes payable and long[ -]term debt"),
+        ),
+        competing_label=r"(?:repayments?|payments?|redemptions?) (?:on|of) (?!.*(?:costs|fees)).*(?:debt|loan|credit|notes)",
         required_parent=_FINANCING,
         example_label=r"(?:payments? on|repayments? of) (?:long[ -]term )?debt"),
     LineItem("shares_outstanding", "cover", "shares", ("dei:EntityCommonStockSharesOutstanding",)),
-    LineItem("inventory", "balance", "USD", _gaap("InventoryNet"), balance_side="asset"),
-    LineItem("ppe_net", "balance", "USD", _gaap("PropertyPlantAndEquipmentNet"), balance_side="asset"),
-    LineItem("operating_lease_assets", "balance", "USD", _gaap("OperatingLeaseRightOfUseAsset"), balance_side="asset"),
+    LineItem("inventory", "balance", "USD", _gaap("InventoryNet"), balance_side="asset",
+        filed_alternatives=(("us-gaap:InventoryFinishedGoodsNetOfReserves", r"inventor(?:y|ies)"),),
+        competing_label=r"inventor|raw materials|work in process|finished goods",
+        required_parent="us-gaap:AssetsCurrent",
+        example_label=r"inventor(?:y|ies)(?:,? net)?"),
+    LineItem("ppe_net", "balance", "USD", _gaap("PropertyPlantAndEquipmentNet"), balance_side="asset",
+        filed_alternatives=((
+            "us-gaap:PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization",
+            r"property,? (?:plant and |and )equipment,? net",
+        ),),
+        required_parent="us-gaap:Assets",
+        competing_label=r"property,? (?:plant and |and )equipment",
+        example_label=r"property,? (?:plant and |and )equipment,? net"),
+    LineItem("operating_lease_assets", "balance", "USD", _gaap("OperatingLeaseRightOfUseAsset"), balance_side="asset",
+        note=NoteRule(r"operating leases?,? right[ -]of[ -]use assets?(?:,? net)?"),
+        example_label=r"operating lease right[ -]of[ -]use assets?(?:,? net)?"),
     LineItem("total_current_assets", "balance", "USD", _gaap("AssetsCurrent")),
     LineItem("total_current_liabilities", "balance", "USD", _gaap("LiabilitiesCurrent")),
     LineItem("total_liabilities_and_equity", "balance", "USD", _gaap("LiabilitiesAndStockholdersEquity")),

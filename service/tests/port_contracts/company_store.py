@@ -757,3 +757,17 @@ def test_reusable_breakdowns_require_stored_results_for_the_year_range(store):
 
     assert store.breakdown_examples("ONE") == set()
     assert store.breakdown_examples("TWO") == {breakdown}
+
+
+def test_a_note_example_is_distinct_from_a_statement_example(store):
+    row = replace(a_filed_row_of("note", 1, None), label="Accounts payable")
+    item = "accounts_payable"
+    store.replace_filed_rows("ONE", 2026, "report", [row])
+    store.replace_mappings("ONE", item, [mapping(row.concept, line_item=item)])
+    store.replace_values("ONE", [replace(fy_value(item, 2026, row.value), expression=row.concept)])
+
+    example = MappingExample(item, row.concept, row.label, "USD", False, True, from_note=True)
+    assert store.mapping_examples("TWO") == {example}
+
+    store.replace_filed_rows("ONE", 2026, "report", [row, replace(row, statement="balance")])
+    assert store.mapping_examples("TWO") == {replace(example, from_note=False)}

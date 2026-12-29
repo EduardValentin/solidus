@@ -7,6 +7,27 @@ from solidus.figures.claims import has_filed_candidate
 from solidus.figures.filed_statements import FiledStatements
 from solidus.kernel.facade import is_annual, LineItemValue, REGISTRY
 
+NON_DIVIDEND_FLOWS = {
+    *REGISTRY["debt_issued"].defaults, *REGISTRY["debt_repaid"].defaults, *REGISTRY["buybacks"].defaults,
+    "us-gaap:ProceedsFromShortTermDebt", "us-gaap:ProceedsFromStockOptionsExercised",
+    "us-gaap:ProceedsFromIssuanceOfSharesUnderIncentiveAndShareBasedCompensationPlansIncludingStockOptions",
+    "us-gaap:ProceedsFromSaleOfTreasuryStock", "us-gaap:PaymentsRelatedToTaxWithholdingForShareBasedCompensation",
+    "us-gaap:PaymentForContingentConsiderationLiabilityFinancingActivities",
+    "us-gaap:PaymentForFinanceLeasePrincipalPayment", "us-gaap:PaymentForExciseTaxOnRepurchaseOfCommonStock",
+}
+
+
+def _dividends(value: LineItemValue, filed: FiledStatements) -> LineItemValue:
+    parent = REGISTRY[value.line_item].required_parent
+    parts = filed.reconciled_children("cash_flow", parent, value.period_end)
+    if not parts or any(row.value and tag not in NON_DIVIDEND_FLOWS for tag, row in parts.items()):
+        return value
+    if any(r.period.end == value.period_end and re.search(r"dividend|distribution", r.label + r.concept, re.I)
+           for r in filed.rows["cash_flow"]):
+        return value
+    return replace(value, status="not_reported", detail="no dividend line among reconciled financing cash flows")
+
+
 LIABILITY_PARTS = {
     "us-gaap:LiabilitiesCurrent", "us-gaap:LiabilitiesNoncurrent", "us-gaap:OperatingLeaseLiabilityNoncurrent",
     "us-gaap:DeferredIncomeTaxLiabilitiesNet", "us-gaap:OtherLiabilitiesNoncurrent",
@@ -117,6 +138,8 @@ def supplement_statements(values: Sequence[LineItemValue], annual: AnnualValues)
             return _debt_note(v, year, annual)
         if v.status != "unmapped" or v.expression:
             return v
+        if v.line_item == "dividends_paid":
+            return _dividends(v, filed)
         if v.line_item in ("sales_marketing", "general_admin"):
             return _combined_expenses(v, year, filed)
         rule = FORMULAS.get(v.line_item)

@@ -44,6 +44,7 @@ from solidus.figures.growth import GROWTH_FIGURES, growth_metrics
 from solidus.figures.history_place import place, Place
 from solidus.figures.mapping import resolve, resolve_sources
 from solidus.figures.metrics import compute_metrics
+from solidus.figures.note_sources import verified_note
 from solidus.figures.not_reported import (
     apply_declarations,
     mark_balance_sheet_absences,
@@ -164,6 +165,7 @@ __all__ = [
     "years_between",
     "UNMAPPED",
     "VERDICT_JUDGMENTS",
+    "verified_note",
     "with_absences",
     "with_unsourced_balance_sheet_lines",
     "yoy_growth",

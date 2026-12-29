@@ -22,9 +22,10 @@ Work on these gaps of this ticker only.
 
 1. Check the statement as filed (`read_statement_as_filed`) for the affected years. Group only years with the same disclosure. Check `read_data` again before proposing a correction if another fix could have resolved it.
 2. Find the row that truly is that line, going by its label and its place in the statement. Propose it with `propose_mapping`, naming the row's `concept`.
-   Prefer a direct tag for a complete line. The service tests accepted mappings against other filings on future collections. Never treat a subtotal as the whole, or a note as a separate statement row. Leave conflicting amounts for review.
+   Prefer one tag for a complete line. The service rechecks accepted examples against other companies on collection. Never use a subtotal for the whole.
+   For a missing balance line, also check `read_data` on `filed_statement` with filters `statement=note` and the fiscal year. Match the annual accession, date, label and unit. Propose a single consolidated note tag only when it represents the full line. Keep current and noncurrent amounts separate. Leave conflicting or ambiguous evidence open.
 3. An "other" line item is only for a row that fits no named line item.
-4. Declare (`declare_not_reported`) only a line the statement lacks.
+4. Declare (`declare_not_reported`) only a line the complete statement lacks. Missing filings, conflicting sources and failed proposals do not establish absence.
 
 ## A breakdown
 

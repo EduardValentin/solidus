@@ -1,11 +1,14 @@
+import re
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 from solidus.figures.dimensional import member_sums, MemberSum, precise_facts
 from solidus.figures.annual import ANNUAL_REPORT_FORM
-from solidus.kernel.facade import CalculationArc, FiledRow, Filing, InstanceFact, PresentationRow, StatementRef
+from solidus.kernel.facade import (
+    CalculationArc, FiledRow, Filing, InstanceFact, is_annual, Period, PresentationRow, REGISTRY, StatementRef,
+)
 
 ROOT_CONCEPTS = {
     "us-gaap:IncomeStatementAbstract": "income",
@@ -25,6 +28,13 @@ def calculation_ancestors(parents: Mapping[str, str], concept: str) -> tuple[str
 
 
 @dataclass(frozen=True)
+class NoteRow:
+    title: str
+    row: FiledRow
+    contradicted: bool
+
+
+@dataclass(frozen=True)
 class FiledStatements:
     rows: dict[str, list[FiledRow]]
     leaves: dict[str, frozenset[str]]
@@ -32,6 +42,20 @@ class FiledStatements:
     parents: dict[str, dict[str, str]] = field(default_factory=dict)
     components: dict[tuple[str, date], MemberSum] = field(default_factory=dict)
     calculations: dict[str, list[CalculationArc]] = field(default_factory=dict)
+    notes: tuple[NoteRow, ...] = ()
+
+    def qualified_rows(self) -> dict[FiledRow, tuple[str, ...]]:
+        return {r: item.label_patterns for item in REGISTRY.values() if item.qualified_label
+                for r in self.rows.get(item.statement, []) if r.unit == item.unit and is_annual(r.period)
+                and re.fullmatch(item.qualified_label, r.label, re.I)}
+
+    def with_inline_labels(self, labels: Mapping[tuple[str, Period, float], str]) -> "FiledStatements":
+        replacements = {}
+        for row, patterns in self.qualified_rows().items():
+            caption = labels.get((row.concept, row.period, row.value))
+            if caption and any(re.fullmatch(pattern, caption, re.I) for pattern in patterns):
+                replacements[row] = replace(row, label=caption)
+        return replace(self, rows={name: [replacements.get(r, r) for r in rows] for name, rows in self.rows.items()})
 
     def contradicts_parent(self, row: FiledRow) -> bool:
         arcs = self.calculations.get(row.statement, ())
@@ -52,6 +76,21 @@ class FiledStatements:
             if abs(total - next(iter(amounts[parent]))) >= 0.5:
                 return True
         return False
+
+    def reconciled_children(self, statement: str, parent: str, end: date) -> dict[str, FiledRow]:
+        arcs = [a for a in self.calculations.get(statement, ()) if a.parent == parent]
+        if not arcs or len({a.child for a in arcs}) != len(arcs) or any(abs(a.weight) != 1 for a in arcs):
+            return {}
+        tags = {parent, *(a.child for a in arcs)}
+        rows = [r for r in self.rows.get(statement, []) if r.period.end == end and r.concept in tags
+                and (r.period.is_instant if statement == "balance" else is_annual(r.period))]
+        parts = {r.concept: r for r in rows}
+        if len(rows) != len(tags) or parts.keys() != tags or len({r.period for r in rows}) != 1:
+            return {}
+        if any(r.unit != "USD" for r in rows):
+            return {}
+        total = parts.pop(parent)
+        return parts if sum(a.weight * parts[a.child].value for a in arcs) == total.value else {}
 
     def concepts(self, statement: str) -> frozenset[str]:
         return frozenset(row.concept for row in self.rows.get(statement, []))
@@ -170,9 +209,42 @@ def _consolidated(facts: Sequence[InstanceFact], instant: bool) -> dict[str, lis
     return by_concept
 
 
+_NOTE_LABELS = tuple(re.compile(item.note.label, re.I) for item in REGISTRY.values() if item.note)
+_NOTE_TAGS = {tag for item in REGISTRY.values() if item.note for tag in item.defaults}
+
+
+def _note_rows(
+    notes: Sequence[StatementRef], presentation: Sequence[PresentationRow],
+    calculation: Sequence[CalculationArc], facts: Sequence[InstanceFact],
+) -> tuple[NoteRow, ...]:
+    titles = {n.role: n.name for n in notes if n.name and "parenthetical" not in n.name.lower()}
+    if not titles:
+        return ()
+    by_role = defaultdict(list)
+    for row in presentation:
+        if row.role in titles:
+            by_role[row.role].append(row)
+    by_concept = _consolidated(facts, instant=True)
+    found = []
+    for role, lines in by_role.items():
+        tags = {r.concept for r in lines if r.concept in _NOTE_TAGS or
+                any(pattern.fullmatch(" ".join(r.label.split())) for pattern in _NOTE_LABELS)}
+        if not tags:
+            continue
+        arcs = [a for a in calculation if a.role == role]
+        parents = {a.parent for a in arcs}
+        rows = [FiledRow("note", r.position, r.depth, r.concept, r.label, r.concept in parents,
+                         f.period, f.value, r.negated, f.unit)
+                for r in lines for f in precise_facts(by_concept.get(r.concept, []))]
+        table = FiledStatements({"note": rows}, {}, bool(arcs), calculations={"note": arcs})
+        found.extend(NoteRow(titles[role], r, table.contradicts_parent(r)) for r in rows if r.concept in tags)
+    return tuple(found)
+
+
 def build_filed_statements(
     *,
     statements: Sequence[StatementRef],
+    notes: Sequence[StatementRef] = (),
     presentation: Sequence[PresentationRow],
     calculation: Sequence[CalculationArc],
     facts: Sequence[InstanceFact],
@@ -200,4 +272,5 @@ def build_filed_statements(
             if row.role == role
             for fact in precise_facts(by_concept.get(row.concept, []))
         ]
-    return FiledStatements(rows, leaves, bool(calculation), parents, components, calculations)
+    return FiledStatements(rows, leaves, bool(calculation), parents, components, calculations,
+                           _note_rows(notes, presentation, calculation, facts))

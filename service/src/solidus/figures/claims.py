@@ -68,6 +68,7 @@ def has_filed_candidate(value: LineItemValue, statements: FiledStatements) -> bo
     item = REGISTRY[value.line_item]
     return any(row.period.end == value.period_end and (
         matches_filed_label(item, row) or
+        item.qualified_label and re.fullmatch(item.qualified_label, row.label, re.I) or
         item.example_label and re.fullmatch(item.example_label, " ".join(row.label.split()), re.I))
         for row in statements.rows.get(item.statement, []))
 
@@ -75,10 +76,15 @@ def has_filed_candidate(value: LineItemValue, statements: FiledStatements) -> bo
 def standalone_line(item: LineItem, statements: FiledStatements, row: FiledRow) -> bool:
     if statements.contradicts_parent(row):
         return False
-    if item.required_parent and item.required_parent not in statements.ancestors(item.statement, row.concept):
+    ancestors = statements.ancestors(item.statement, row.concept)
+    if item.required_parent and item.required_parent not in ancestors:
+        return False
+    if item.name == "long_term_debt" and "us-gaap:LiabilitiesCurrent" in ancestors:
         return False
     return not item.competing_label or not any(
         other.concept != row.concept and other.period == row.period and other.value
+        and (not item.required_parent or item.required_parent in statements.ancestors(item.statement, other.concept)
+             or not statements.ancestors(item.statement, other.concept))
         and re.search(item.competing_label, other.label, re.IGNORECASE)
         for other in statements.rows[item.statement]
     )

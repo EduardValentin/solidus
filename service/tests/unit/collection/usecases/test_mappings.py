@@ -9,6 +9,7 @@ from solidus.collection.ports.sources import SecUnavailable
 from solidus.collection.usecases import mappings as mappings_usecase
 
 from solidus.kernel.records import LineItemMapping
+from solidus.sources.sec.parse.xbrl_linkbases import STANDARD_LABEL
 from solidus.collection.usecases.collect_company import collect_company
 from solidus.collection.usecases.mappings import MAPPABLE_LINE_ITEMS, ProposalResult, propose_mapping
 from solidus.collection.usecases.read import read_data
@@ -315,3 +316,50 @@ def test_direct_proposals_cannot_override_a_contradictory_current_asset_calculat
     assert not refused.accepted and "contradicts its filed calculation" in refused.reasons[0]
     with closing(context.read_store()) as store:
         assert store.mappings("OTHER") == []
+
+
+def test_close_gaps_can_teach_a_note_source_and_withdrawing_it_stops_reuse(context_mini, mini_sec):
+    folder = mini_sec / MINI_ACCESSION
+    summary = folder / "FilingSummary.xml"
+    summary.write_text(summary.read_text().replace("</MyReports>", """
+        <Report><Role>leases</Role><ShortName>Lease detail</ShortName>
+        <MenuCategory>Details</MenuCategory></Report></MyReports>"""))
+    presentation = folder / "mini-20251231_pre.xml"
+    presentation.write_text(presentation.read_text().replace("</link:linkbase>", """
+        <link:presentationLink xlink:role="leases">
+          <link:loc xlink:label="root" xlink:href="#mini_LeaseAbstract"/>
+          <link:loc xlink:label="asset" xlink:href="#mini_LeaseAsset"/>
+          <link:presentationArc xlink:from="root" xlink:to="asset" order="1"/>
+        </link:presentationLink></link:linkbase>"""))
+    labels = folder / "mini-20251231_lab.xml"
+    labels.write_text(labels.read_text().replace("</link:labelLink>", f"""
+        <link:loc xlink:label="asset" xlink:href="#mini_LeaseAsset"/>
+        <link:label xlink:label="lease" xlink:role="{STANDARD_LABEL}" xml:lang="en-US">Operating lease right-of-use assets</link:label>
+        <link:labelArc xlink:from="asset" xlink:to="lease"/></link:labelLink>"""))
+    instance = folder / "mini-20251231_htm.xml"
+    instance.write_text(instance.read_text().replace("</xbrl>", """
+        <mini:LeaseAsset contextRef="i-2025" unitRef="usd">61</mini:LeaseAsset></xbrl>"""))
+    item = "operating_lease_assets"
+    collect_company(context_mini, ticker="MINI")
+    rows = read_data(context_mini, table="filed_statement", ticker="MINI", filters={"statement": "note"})
+    assert [r["concept"] for r in rows] == ["mini:LeaseAsset"]
+
+    proposal = propose_mapping(context_mini, ticker="MINI", line_item=item,
+                               expression="mini:LeaseAsset", fiscal_year_from=2025)
+
+    assert proposal.accepted and proposal.values == {2025: 61}
+    context = _second_issuer(context_mini, mini_sec, "Treasury bills", 188)
+    for path in (presentation, labels, instance):
+        path.write_text(path.read_text().replace("mini_Lease", "other_Lease").replace(">61<", ">94<"))
+
+    def collect_other():
+        assert collect_company(context, ticker="OTHER").status != "failed"
+        with closing(context.read_store()) as store:
+            assert store.mappings("OTHER") == []
+            return next(v.value for v in store.line_item_values("OTHER", 2025)
+                        if v.line_item == item and v.period_type == "FY")
+
+    assert collect_other() == 94
+    with closing(context.store()) as store:
+        store.replace_mappings("MINI", item, [])
+    assert collect_other() is None

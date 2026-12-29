@@ -4,6 +4,7 @@ from functools import cached_property, partial
 
 from solidus.collection.usecases.corrections import Corrections
 from solidus.figures.facade import (
+    verified_note,
     BalanceYear,
     concept_off_statement,
     conflicting_claims,
@@ -96,6 +97,8 @@ class _Simulation:
     def _label(self, concept: str) -> str:
         filed = self.derived.filed_by_year
         for fiscal_year in sorted(filed, reverse=True):
+            if note := verified_note(self.item, self.derived.annual_values, fiscal_year, concept):
+                return note.row.label
             rows = filed[fiscal_year].rows
             for statement in sorted(rows, key=lambda name: name != self.item.statement):
                 label = next((row.label for row in rows[statement] if row.concept == concept), None)
@@ -199,10 +202,12 @@ def _unsourced(simulation: _Simulation) -> list[str]:
     statement = simulation.item.statement
     for concept in simulation.concepts:
         valued = simulation.derived.annual_values.values(concept)
-        missing = [year for year in simulation.years if year not in valued]
+        years = [y for y in simulation.years if concept != simulation.mapping.expression or
+                 not verified_note(simulation.item, simulation.derived.annual_values, y, concept)]
+        missing = [year for year in years if year not in valued]
         if missing:
             reasons.append(f"{concept} has no annual value in {_years(missing)}")
-        off = [year for year in simulation.years if _off_statement(simulation, year, concept)]
+        off = [year for year in years if _off_statement(simulation, year, concept)]
         if off:
             reasons.append(f"{concept} is not on the {statement} statement in {_years(off)}")
     return reasons
