@@ -32,7 +32,7 @@ type Props = {
   history: History
   view: Navigation
   picked?: string
-  pick: (key: string) => void
+  pick?: (key: string) => void
 }
 
 export function PricePerformance({ history, view, picked, pick }: Props) {
@@ -61,7 +61,7 @@ export function PricePerformance({ history, view, picked, pick }: Props) {
             aria-pressed={key === active}
             title={dayLabel(days[start]) + ' – ' + dayLabel(days.at(-1)!)}
             className="grid min-w-max flex-1 justify-items-center whitespace-nowrap rounded-control px-2 py-2 text-secondary hover:bg-raised focus-visible:-outline-offset-2 aria-pressed:bg-tint aria-pressed:text-ink"
-            onClick={() => pick(key)}
+            onClick={() => pick ? pick(key) : view.change({ start, size: days.length - start })}
           >
             {label}
             <span className={change < 0 ? 'text-loss' : change > 0 ? 'text-gain' : 'text-secondary'}>
