@@ -44,15 +44,16 @@ describe('StatusBanner', () => {
     renderWithClient(<StatusBanner company={{ ...calm, jobs: kinds.map((kind, id) => job({ id, kind })) }} />)
     const banner = screen.getByRole('region', { name: 'Status' })
 
-    expect(banner).toHaveTextContent('Loading: waiting')
-    expect(banner).toHaveTextContent('Refreshing: waiting')
-    expect(banner).toHaveTextContent('Agent run: waiting')
+    expect(banner).toHaveTextContent('Loading')
+    expect(banner).toHaveTextContent('Refreshing')
+    expect(banner).toHaveTextContent('Agent run')
+    expect(banner).not.toHaveTextContent('Agent run: waiting')
   })
 
-  it('says that a running job without progress is working', () => {
+  it('shows the running status once without a progress message', () => {
     const jobs = [job({ kind: 'agent_run', status: 'running' })]
     renderWithClient(<StatusBanner company={{ ...calm, jobs }} />)
 
-    expect(screen.getByRole('region', { name: 'Status' })).toHaveTextContent('Agent run: working')
+    expect(screen.getByRole('region', { name: 'Status' })).toHaveTextContent(/Running\s*Agent run/)
   })
 })

@@ -13,7 +13,7 @@ type Found = { line: PanelLine; inTable: boolean }
 export function useFoundFigure(
   panels: Panel[] | undefined,
   periodType: PeriodType,
-  chooseTab: (tab: Tab, search?: string) => void,
+  chooseTab: (tab: Tab, search?: string, panelId?: number) => void,
 ) {
   const { search } = useLocation()
   const [found, setFound] = useState<Found>()
@@ -38,7 +38,7 @@ export function useFoundFigure(
 
     const params = new URLSearchParams(search)
     if (line.annual_only && periodType === 'Q') params.delete('period')
-    chooseTab(line.tab, params.size ? `?${params}` : '')
+    chooseTab(line.tab, params.size ? `?${params}` : '', line.tab === 'statements' ? line.panel_id : undefined)
   }
 
   return { choose, allData }

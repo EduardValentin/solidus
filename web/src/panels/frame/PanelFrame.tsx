@@ -35,6 +35,7 @@ export function PanelFrame(props: Props) {
   const { ticker, mark, actions = [], markers, renewal, onLevel, saveError, arrange, ...body } = props
   const { panel, level, data } = body
   const [dialog, setDialog] = useState<'larger' | 'explain' | 'detail'>()
+  const [chartActions, setChartActions] = useState<HTMLDivElement | null>(null)
   const plot = drawsPlot(panel, level, data)
   const close = () => setDialog(undefined)
   const id = 'panel-' + panel.id
@@ -98,6 +99,7 @@ export function PanelFrame(props: Props) {
           actions={
             <>
               {markers}
+              {plot && <div ref={setChartActions} className="contents" />}
               {plot && (
                 <IconButton
                   icon={Maximize2}
@@ -118,6 +120,7 @@ export function PanelFrame(props: Props) {
           {error}
           <ChartDialogs
             value={{
+              actions: chartActions,
               larger: dialog === 'larger' ? { onClose: close } : undefined,
             }}
           >

@@ -414,16 +414,17 @@ for (const { width, height } of [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },
 ]) {
-  test(`the tabs stay in view and a panel jumped to stands clear of them, ${width} wide`, async ({ page, baseURL }) => {
+  test(`the selected statement stays below the company navigation, ${width} wide`, async ({ page, baseURL }) => {
     await answerFromTheMocks(page, new URL(baseURL!).origin, { more: ON_EVERY_TAB })
     await page.setViewportSize({ width, height })
     await page.goto('/companies/NKE#statements')
     const list = page.getByRole('navigation', { name: 'Company' })
     const target = page.getByRole('region', { name: 'statements 2' })
+    await expect(target).toBeHidden()
+    const choice = page.getByRole('link', { name: 'statements 2', exact: true })
+    await choice.click()
+    await expect(choice).toHaveAttribute('aria-current', 'page')
     await expect(target).toBeVisible()
-
-    await page.getByRole('combobox', { name: 'Jump to statement' }).selectOption('statements 2')
-    await expect(target).toBeFocused()
     if (width < 1001) {
       const picker = page.getByRole('button', { name: 'Statements', exact: true })
       await expect(picker).toBeInViewport()
@@ -438,7 +439,8 @@ for (const { width, height } of [
     } else {
       await expect(list.getByRole('link')).toHaveCount(10)
       await expect(list).toBeInViewport()
-      expect((await target.boundingBox())!.x).toBeGreaterThan((await list.boundingBox())!.x)
+      const bar = (await list.boundingBox())!
+      expect((await target.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height)
     }
     expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0)
   })

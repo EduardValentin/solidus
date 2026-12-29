@@ -22,6 +22,19 @@ const headings = () =>
     .map((cell) => cell.textContent)
 
 describe('BuiltTable', () => {
+  it('charts the full history from a preview and returns focus to the row label', async () => {
+    render(<BuiltTable data={data} level="trend" stacked={false} />)
+    const trigger = screen.getByRole('button', { name: 'Net income' })
+
+    await userEvent.click(trigger)
+
+    expect(screen.getByRole('dialog', { name: 'Net income' })).toBeVisible()
+    const plot = screen.getByRole('slider', { name: /Chart of Net income, FY2020 – FY2026/ })
+    expect(plot).toHaveAttribute('aria-valuenow', '7')
+    await userEvent.keyboard('{Escape}')
+    expect(trigger).toHaveFocus()
+  })
+
   it('draws the named rows, in their order, and the five latest periods at trend', () => {
     render(<BuiltTable data={data} level="trend" stacked={false} />)
 

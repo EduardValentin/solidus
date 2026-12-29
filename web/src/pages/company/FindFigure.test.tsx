@@ -107,7 +107,7 @@ describe('Find a figure', () => {
     const row = await screen.findByRole('row', { name: /Total debt/ })
     await waitFor(() => expect(row).toHaveFocus())
     expect(row).toHaveAttribute('data-found')
-    expect(address()).toBe('#statements')
+    expect(address()).toBe('#panel-5')
     await userEvent.click(screen.getByRole('button', { name: 'Balance sheet actions' }))
     expect(screen.getByRole('radio', { name: 'All data' })).toBeChecked()
     expect(fetched.mock.calls.filter(([, init]) => init?.method === 'PUT')).toEqual([])
@@ -152,6 +152,6 @@ describe('Find a figure', () => {
 
     await userEvent.type(screen.getByRole('searchbox'), 'total{Enter}')
 
-    await waitFor(() => expect(address()).toBe('#statements'))
+    await waitFor(() => expect(address()).toBe('#panel-5'))
   })
 })

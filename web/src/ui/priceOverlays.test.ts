@@ -21,3 +21,12 @@ it('does not draw future data or carry through an explicitly missing value', () 
   expect(paths[0].path).toMatch(/H500$/)
   expect(overlayLines([{ ...annual, points }], days, 1, 2).paths[0].path).toBe('')
 })
+
+it('refits the shared axis without changing the remaining series mark', () => {
+  const high = { ...annual, label: 'Sales', points: [{ period_end: days[0], value: 1000 }] }
+  const both = overlayLines([high, annual], days, 0, 3)
+  const solo = overlayLines([high, annual], days, 0, 3, ['Sales'])
+
+  expect(solo.axis).toEqual(overlayLines([annual], days, 0, 3).axis)
+  expect(solo.paths[1].color).toBe(both.paths[1].color)
+})

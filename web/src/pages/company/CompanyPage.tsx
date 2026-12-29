@@ -32,7 +32,6 @@ function Company({ ticker }: { ticker: string }) {
   const layout = useLayout(ticker)
   const research = useTitledResearch(ticker)
   const [periodType, choosePeriodType] = usePeriodType()
-  useScrollToPanel(layout.data !== undefined)
   const tabs = useMemo(() => (layout.data ? tabsOf(layout.data) : []), [layout.data])
   const judgments = useMemo(
     () => judgmentLookup(research.items ?? [], layout.data?.panels ?? []),
@@ -40,6 +39,7 @@ function Company({ ticker }: { ticker: string }) {
   )
   const { open, opened, choose, barStart } = useOpenTab(tabs)
   const shown = tabs.find((tab) => tab.key === open)
+  useScrollToPanel(!!shown && shown.key !== 'statements')
   const found = useFoundFigure(layout.data?.panels, periodType, choose)
   const { views, follow } = useRunViews(ticker)
   const [updating, setUpdating] = useState(false)
