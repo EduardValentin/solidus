@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 
 import type { Navigation } from './ChartWindow.tsx'
 import { dayLabel } from './PricePlot.tsx'
@@ -28,10 +28,16 @@ type History = {
   performance?: Record<string, { start: number; change_pct: number }>
 }
 
-export function PricePerformance({ history, view }: { history: History; view: Navigation }) {
+type Props = {
+  history: History
+  view: Navigation
+  picked?: string
+  pick: (key: string) => void
+}
+
+export function PricePerformance({ history, view, picked, pick }: Props) {
   const { performance, days } = history
   const strip = useRef<HTMLDivElement>(null)
-  const [picked, pick] = useState<string>()
   const matches = (key: string) => view.start + view.size === days.length && performance?.[key]?.start === view.start
   const active = picked && matches(picked) ? picked : matches('1y') ? '1y' : periods.find(([key]) => matches(key))?.[0]
   useEffect(() => {
@@ -55,10 +61,7 @@ export function PricePerformance({ history, view }: { history: History; view: Na
             aria-pressed={key === active}
             title={dayLabel(days[start]) + ' – ' + dayLabel(days.at(-1)!)}
             className="grid min-w-max flex-1 justify-items-center whitespace-nowrap rounded-control px-2 py-2 text-secondary hover:bg-raised focus-visible:-outline-offset-2 aria-pressed:bg-tint aria-pressed:text-ink"
-            onClick={() => {
-              pick(key)
-              view.change({ start, size: days.length - start })
-            }}
+            onClick={() => pick(key)}
           >
             {label}
             <span className={change < 0 ? 'text-loss' : change > 0 ? 'text-gain' : 'text-secondary'}>

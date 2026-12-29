@@ -46,6 +46,7 @@ export function Indicators({ ticker, available, averages, selected, toggleAverag
   const [query, setQuery] = useState('')
   const figures = (read.data ?? []).filter(({ address }) =>
     ['line_item', 'metric'].includes(address.source) && ['FY', 'Q'].includes(address.period_type))
+  const byKey = new Map(figures.map((item) => [keyOf(item), item]))
   const matches = (label: string) => label.toLowerCase().includes(query.trim().toLowerCase())
   return (
     <Dialog open title="Indicators" onClose={close} initialFocus={search}>
@@ -61,7 +62,7 @@ export function Indicators({ ticker, available, averages, selected, toggleAverag
           averages={averages}
           figures={selected.map(keyOf)}
           available={[...available, ...figures.map(keyOf)]}
-          apply={(preset) => apply(preset.averages, figures.filter((item) => preset.figures.includes(keyOf(item))))}
+          apply={(preset) => apply(preset.averages, preset.figures.flatMap((key) => byKey.get(key) ?? []))}
         />
       </Disclosure>
       {available.some((size) => matches(size + '-day moving average')) && (

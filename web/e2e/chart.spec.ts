@@ -183,7 +183,10 @@ async function openCompany(page: Page, baseURL: string, { width = 1440, quarterl
           ]
         : [],
     }),
-    'GET /api/companies/NKE/figures': () => [indicator],
+    'GET /api/companies/NKE/figures': () => [
+      { ...indicator, label: 'Net income', address: { ...indicator.address, name: 'net_income' } },
+      indicator,
+    ],
     'POST /api/figures/resolve': () => ({ ...indicator, points: [{ period_end: days[200], value: 123000000 }] }),
     'GET /api/companies': () => [COMPANY],
     'GET /api/companies/NKE': () => ({ ...COMPANY, gaps: { groups: [] }, waiting: [], year_end_changes: [] }),
@@ -464,4 +467,22 @@ test('save and reuse indicators from the overview without opening the full chart
   await picker.getByText('Presets', { exact: true }).click()
   await picker.getByRole('button', { name: 'Delete Earnings' }).click()
   await expect(picker.getByRole('button', { name: 'Earnings', exact: true })).toHaveCount(0)
+})
+
+test('applying a preset preserves overlay order and colors', async ({ page, baseURL }) => {
+  await openCompany(page, baseURL!, { width: 1440, market: true })
+  await page.getByRole('button', { name: 'Indicators' }).click()
+  const search = page.getByRole('searchbox')
+  for (const name of ['Revenue', 'Net income']) {
+    await search.fill(name)
+    await page.getByLabel(name + ' · Quarterly · USD').check()
+  }
+  await page.getByText('Presets', { exact: true }).click()
+  await page.getByLabel('Preset name').fill('Earnings')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Earnings', exact: true }).click()
+  const lines = page.locator('path[data-indicator]')
+  await expect(lines).toHaveCount(2)
+  await expect(lines.first()).toHaveAttribute('data-indicator', /^Revenue/)
+  await expect(lines.first()).toHaveAttribute('stroke', 'var(--color-blue)')
 })

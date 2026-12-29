@@ -57,14 +57,16 @@ function TrailingStat({ ticker, name, label }: { ticker: string; name: string; l
 function Market({ ticker, history, source }: { ticker: string; history: PriceHistory; source: string }) {
   const [expanded, setExpanded] = useState(false)
   const [choosing, setChoosing] = useState(false)
-  const [bounds, change] = useState<WindowBounds>()
+  const [range, change] = useState<WindowBounds | string>('1y')
   const [averages, setAverages] = useState<string[]>([])
   const [selected, setSelected] = useState<Indicator[]>([])
   const count = history.days.length
-  const year = history.performance?.['1y']
-  const size = bounds?.size ?? (year ? count - year.start : Math.min(count, 252))
+  const picked = typeof range === 'string' ? range : undefined
+  const periodStart = picked ? history.performance?.[picked]?.start : undefined
+  const bounds = typeof range === 'string' ? undefined : range
+  const size = Math.min(count, bounds?.size ?? (periodStart === undefined ? 252 : count - periodStart))
   const start = Math.min(count - size, bounds?.start ?? count)
-  const view: Navigation = { count, size, start, change, min: 2, reset: () => change(undefined) }
+  const view: Navigation = { count, size, start, change, min: 2, reset: () => change('1y') }
   const reads = useIndicatorsData(selected)
   const overlays = selected.map((item, index) => ({
     label: nameOf(item),
@@ -127,7 +129,7 @@ function Market({ ticker, history, source }: { ticker: string; history: PriceHis
         overlays={overlays}
         removeOverlay={(index) => toggle(selected[index])}
       />
-      <PricePerformance history={history} view={view} />
+      <PricePerformance history={history} view={view} picked={picked} pick={change} />
       {choosing && full === expanded && (
         <Indicators
           ticker={ticker}

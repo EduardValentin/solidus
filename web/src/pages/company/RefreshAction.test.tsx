@@ -10,6 +10,33 @@ async function refreshAction() {
 }
 
 describe('RefreshAction', () => {
+  it('keeps All time aligned with a longer or shorter price history after refresh', async () => {
+    const { client } = openCompany((_, url) => url.endsWith('/figures/resolve') ? { points: [] } : undefined)
+    await screen.findAllByRole('slider', { name: /FY2024 – FY2026/ })
+    const refreshPrices = (count: number) => act(async () => {
+      client.setQueryData(['market', 'NKE', 'prices'], {
+        source: 'Example',
+        history: {
+          days: Array.from({ length: count }, (_, i) => '2025-01-0' + (i + 1)),
+          close: Array.from({ length: count }, (_, i) => 10 + i),
+          low: 10, high: 9 + count, averages: {}, change_pct: null,
+          performance: { all: { start: 0, change_pct: 10 * (count - 1) } },
+        },
+      })
+    })
+    await refreshPrices(4)
+    await userEvent.click(await screen.findByRole('button', { name: /All time/ }))
+
+    for (const count of [5, 2]) {
+      await refreshPrices(count)
+      await vi.waitFor(() => {
+        const plot = screen.getByRole('slider', { name: 'Daily closing price' })
+        expect(plot).toHaveAttribute('aria-valuemax', String(count))
+        expect(plot.getAttribute('aria-valuetext')).toContain(count + ' Jan 2025')
+      })
+    }
+  })
+
   it("shows the job's progress and reads the page again when it ends", async () => {
     let jobs = [job({ status: 'running', progress: 'Collecting documents' })]
     let asked_ = false
