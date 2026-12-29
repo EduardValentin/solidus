@@ -1467,6 +1467,25 @@ export interface components {
             /** Period Type */
             period_type: string;
         };
+        /** AnnualValuation */
+        AnnualValuation: {
+            /** Year */
+            year: number;
+            /** Close Date */
+            close_date: string;
+            /** Market Cap */
+            market_cap: number;
+            /** Revenue */
+            revenue: number | null;
+            /** Net Income */
+            net_income: number | null;
+            /** Pe */
+            pe: number | null;
+            /** Ps */
+            ps: number | null;
+            /** Capital */
+            capital: components["schemas"]["BridgeStep"][];
+        };
         /** Body_arrange_layout_api_companies__ticker__layout_put */
         Body_arrange_layout_api_companies__ticker__layout_put: {
             /**
@@ -1575,6 +1594,19 @@ export interface components {
              * @default true
              */
             company_only: boolean;
+        };
+        /** BridgeStep */
+        BridgeStep: {
+            /** Label */
+            label: string;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Amount */
+            amount: number;
+            /** Subtotal */
+            subtotal: boolean;
         };
         /**
          * BrokenPanelAnswer
@@ -2610,6 +2642,10 @@ export interface components {
         };
         /** PanelDataAnswer */
         PanelDataAnswer: {
+            /** Conversion */
+            conversion?: components["schemas"]["BridgeStep"][];
+            /** Valuations */
+            valuations?: components["schemas"]["AnnualValuation"][];
             /** Panel Id */
             panel_id: number;
             /** Company */

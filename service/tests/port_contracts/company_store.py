@@ -100,6 +100,7 @@ def test_filings_keep_what_was_written_including_a_missing_period_end(store):
 def test_line_item_values_come_back_statement_by_statement_then_quarters_without_cover_page_years(store):
     store.replace_values("NKE", a_value_of_every_kind())
     store.replace_values("LULU", [fy_value("revenue", 2026, 9.0)])
+    assert store.annual_shares("NKE") == [fy_value("shares_outstanding", 2026, 1.4e9)]
     assert [(v.line_item, v.period_type, v.fiscal_year, v.fiscal_quarter) for v in store.line_item_values("NKE")] == [
         ("revenue", "FY", 2025, None), ("net_income", "FY", 2026, None), ("revenue", "FY", 2026, None),
         ("total_assets", "FY", 2026, None), ("cfo", "FY", 2026, None),
@@ -735,6 +736,7 @@ def test_price_history_is_replaced_as_one_snapshot(store):
     store.set_price("NKE", date(2026, 11, 18), 70.5, "yahoo")
     store.set_price_history("NKE", "old", {"close": [65]})
     store.set_price_history("NKE", "new", {"close": [65, 70.5]})
+    assert store.price_history("NKE") == {"close": [65, 70.5]}
     assert store.rows("price_history", "NKE") == [
         {"ticker": "NKE", "source": "new", "history": {"close": [65, 70.5]}}]
 

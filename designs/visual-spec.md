@@ -169,7 +169,7 @@ The subject picker and period switch share one row. On phones place the full fis
 
 | Subject and fragment | Default sequence and layout |
 | --- | --- |
-| Overview · overview | Revenue and net income bars with gross and net margin lines. Follow with revenue, operating margin, return on invested capital and free cash flow, then a full-width grouped column chart of cash and long-term debt by period, then Latest quarter. Finish with research alongside questions and the composer, stacked on smaller screens. Omit the empty question list. |
+| Overview · overview | Pair revenue and margins with the latest revenue-to-net-income waterfall. Follow the four Glances with cash and debt history beside the estimated capital structure. Pair the dated valuation summary with annual P/E and P/S on one scale, then show Latest quarter. Keep the trend full width when its companion lacks data. Finish with research alongside questions and the composer, stacked on smaller screens. Omit the empty question list. |
 | Growth & returns · growth-returns | Growth and Returns paired, then Per share, Returns and leverage, Compound annual growth. Long growth legends can omit a repeated comparator when the period basis is named once. |
 | Cash & debt · cash-debt | Debt and cash beside Free cash flow and margin. Cash spent spans the width with its original stacked marks. Where the cash went follows. No debt series is drawn when unavailable. |
 | Sales mix · sales-mix | Segment, product, channel, region. For each, annual stacked bars beside latest member amount, share and named growth comparison. Stack plot then table below 1200. Swatches match across both. Range and hidden series leave the latest table unchanged. All data adds history. Show a missing breakdown in place. |

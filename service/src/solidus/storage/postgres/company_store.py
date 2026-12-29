@@ -389,6 +389,17 @@ class PostgresReader:
             "ORDER BY period_end DESC NULLS LAST, path", (ticker,))
         return [StoredDocument(*row) for row in cursor]
 
+    def annual_shares(self, ticker: str) -> list[LineItemValue]:
+        with self._connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute("""
+                SELECT * FROM line_item_value
+                WHERE ticker = %s AND line_item = 'shares_outstanding' AND period_type = 'FY'
+                """, (ticker,))
+            return [_line_item_value(row) for row in cursor]
+
+    def price_history(self, ticker: str) -> dict | None:
+        return next((row["history"] for row in self._fetch("price_history", ticker, {})), None)
+
     def price(self, ticker: str) -> PriceQuote | None:
         return next((PriceQuote(row["as_of"], row["close"], row["source"])
                      for row in self._fetch("price", ticker, {})), None)
