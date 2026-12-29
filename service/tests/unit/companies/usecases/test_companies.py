@@ -321,7 +321,7 @@ class TestStatus:
         def entry(label, *fiscal_years):
             return {"label": label, "fiscal_years": list(fiscal_years)}
 
-        assert gaps == {"groups": [
+        assert gaps == {"evidence": [], "groups": [
             {"sentence": "2 line items have no source",
              "entries": [entry("Revenue", 2024, 2025), entry("Operating income", 2025)]},
             {"sentence": "2 line items differ from the filed statement",

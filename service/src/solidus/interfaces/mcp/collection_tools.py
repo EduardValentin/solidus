@@ -38,6 +38,14 @@ def register(server: MCPServer, operations: CollectionOperations, gate: RunGate)
         return answer("read_statement_as_filed", lambda: {"rows": operations.read_statement_as_filed(
             ticker=ticker, statement=statement, fiscal_year=fiscal_year)})
 
+    @described(descriptions.READ_GAP_SOURCES, scope=READS)
+    def read_gap_sources(
+        ticker: Company,
+        group: Annotated[str, Field(description=descriptions.GAP_GROUP)],
+        offset: Annotated[int, Field(description=descriptions.OFFSET)] = 0,
+    ) -> Result:
+        return answer("read_gap_sources", lambda: operations.read_gap_sources(ticker=ticker, group=group, offset=offset))
+
     @described(descriptions.PROPOSE_MAPPING, scope=writes("ticker"))
     def propose_mapping(
         ticker: Company,
@@ -49,6 +57,22 @@ def register(server: MCPServer, operations: CollectionOperations, gate: RunGate)
         return answer("propose_mapping", lambda: operations.propose_mapping(
             ticker=ticker, line_item=line_item, expression=expression,
             fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to))
+
+    @described(descriptions.RESOLVE_GAP, scope=writes("ticker"))
+    def resolve_gap(
+        ticker: Company,
+        line_item: Annotated[str, Field(description=descriptions.LINE_ITEM)],
+        fiscal_year: FiscalYear,
+        outcome: Annotated[str, Field(description=descriptions.GAP_OUTCOME)],
+        document: Annotated[str, Field(description=descriptions.DOCUMENT)],
+        passage: Annotated[str, Field(description=descriptions.PASSAGE)],
+        number_as_written: Annotated[str | None, Field(description=descriptions.NUMBER_AS_WRITTEN)] = None,
+        scale: Annotated[str | None, Field(description=descriptions.SCALE)] = None,
+        scale_passage: Annotated[str | None, Field(description=descriptions.SCALE_PASSAGE)] = None,
+    ) -> Result:
+        return answer("resolve_gap", lambda: operations.resolve_gap(
+            ticker=ticker, line_item=line_item, fiscal_year=fiscal_year, outcome=outcome, document=document,
+            passage=passage, number_as_written=number_as_written, scale=scale, scale_passage=scale_passage))
 
     @described(descriptions.DECLARE_NOT_REPORTED, scope=writes("ticker"))
     def declare_not_reported(

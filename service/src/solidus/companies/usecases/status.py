@@ -4,7 +4,7 @@ from solidus.companies.ports.facade import CompanySigns
 from solidus.companies.usecases.answers import job_answer, moment
 from solidus.companies.usecases.collection_requests import is_stale
 from solidus.companies.usecases.company_ports import CompanyPorts, known_company, reading
-from solidus.companies.usecases.gaps import company_gaps
+from solidus.companies.usecases.gaps import active_evidence, company_gaps
 from solidus.companies.usecases.revenue import recent_revenue
 from solidus.kernel.facade import InvalidTicker, KnownCompany, ticker_symbol
 
@@ -30,8 +30,8 @@ def list_entry(ports: CompanyPorts, known: KnownCompany) -> dict:
 
 
 def company_status(ports: CompanyPorts, known: KnownCompany) -> dict:
-    signs, figures = _signs(ports, known), _figures(ports, known)
-    gaps = None if figures.gaps is None else {"groups": figures.gaps["groups"]}
+    signs, figures = _signs(ports, known), _figures(ports, known, include_evidence=True)
+    gaps = None if figures.gaps is None else {key: figures.gaps[key] for key in ("groups", "evidence")}
     return {**_entry(ports, known, signs, figures), "gaps": gaps, "waiting": list(signs.waiting),
             "year_end_changes": figures.year_end_changes,
             "proposal_refusal": proposal_refusal(known.company.ticker, signs.depth)}
@@ -102,12 +102,14 @@ def _signs(ports: CompanyPorts, known: KnownCompany) -> CompanySigns:
     return CompanySigns(max(depths, key=DEPTHS.index), waiting)
 
 
-def _figures(ports: CompanyPorts, known: KnownCompany) -> _Figures:
+def _figures(ports: CompanyPorts, known: KnownCompany, *, include_evidence: bool = False) -> _Figures:
     ticker = known.company.ticker
     with reading(ports) as reader:
         values = reader.line_item_values(ticker)
         metrics = reader.metrics(ticker)
         gaps = None if known.loaded_at is None else company_gaps(reader, ticker, values, metrics)
+        if gaps is not None and include_evidence:
+            gaps["evidence"] = active_evidence(reader, ticker, values)
         changes = reader.year_end_changes(ticker)
         return _Figures(gaps, recent_revenue(values, metrics, changes),
                         [change.sentence for change in changes])

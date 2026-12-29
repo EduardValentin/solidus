@@ -13,6 +13,7 @@ from solidus.kernel.records import (
     Company,
     Fact,
     FiledRow,
+    GapEvidence,
     Filing,
     InsiderTransaction,
     KnownCompany,
@@ -432,6 +433,15 @@ def test_a_document_saved_again_at_the_same_path_replaces_the_earlier_one(store)
     assert store.documents_at("a.htm") == [SavedDocument("10-Q", None, None)]
 
 
+def test_segment_rows_are_scoped_to_the_company_and_accession(store):
+    row = SegmentFigure("mini:Sales", "Sales", (("axis", "member", "Member"),), FISCAL_YEAR, 123.0)
+    store.replace_segments("MINI", "report", [row])
+    store.replace_segments("MINI", "prior", [replace(row, value=56.0)])
+    store.replace_segments("OTHER", "report", [replace(row, value=89.0)])
+
+    assert store.segments("MINI", "report") == [row]
+
+
 def test_the_writers_without_a_reader_are_accepted_and_replaced_without_disturbing_the_readers(store):
     figure = SegmentFigure("us-gaap:Revenues", "Revenues", (("axis", "member", "Member"),), FISCAL_YEAR, 1.0)
     fact = Fact("us-gaap:Assets", "USD", Period(None, date(2026, 5, 31)), 9.0, "acc-1", "10-K", date(2026, 7, 1))
@@ -774,3 +784,19 @@ def test_a_note_example_is_distinct_from_a_statement_example(store):
     assert store.mapping_examples("TWO") == {example}
     store.replace_mappings("ONE", item, [direct])
     assert store.mapping_examples("TWO") == {replace(example, from_note=False)}
+
+
+def test_gap_evidence_belongs_to_one_company_line_and_year(store):
+    prior = GapEvidence("interest_expense", 2024, "confirmed_zero", 0, "old", "new", "report",
+                        "hash", "No interest was paid.", None)
+    recent = replace(prior, fiscal_year=2025, accession="new")
+    revised = replace(recent, outcome="reported", value=1000, passage="Interest was $1,000.",
+                      number_as_written="1,000", scale="units")
+
+    store.save_gap_evidence("MINI", prior)
+    store.save_gap_evidence("MINI", recent)
+    store.save_gap_evidence("OTHER", recent)
+    store.save_gap_evidence("MINI", revised)
+
+    assert store.gap_evidence("MINI") == [revised, prior]
+    assert store.gap_evidence("OTHER") == [recent]

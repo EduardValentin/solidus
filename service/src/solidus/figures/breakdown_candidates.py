@@ -1,7 +1,7 @@
 from collections.abc import Mapping, Sequence
 
 from solidus.figures.breakdowns import AnnualReportSegments, breakdown_figures, reconciliation_failures
-from solidus.kernel.facade import Breakdown, BreakdownMember, is_annual
+from solidus.kernel.facade import Breakdown, BreakdownMember
 
 BREAKDOWN_AXES: Mapping[str, str] = {
     "segments": "StatementBusinessSegmentsAxis",
@@ -14,10 +14,7 @@ MINIMUM_MEMBERS = 2
 
 def _groups(report: AnnualReportSegments, axis: str) -> dict[tuple, dict[tuple[str, ...], str]]:
     groups = {}
-    for figure in report.figures:
-        if (figure.concept not in report.concepts or not is_annual(figure.period)
-                or figure.period.end != report.period_end):
-            continue
+    for figure in report.current_figures():
         varying = [d for d in figure.dimensions if d[0].rpartition(":")[2] == axis]
         if len(varying) != 1:
             continue

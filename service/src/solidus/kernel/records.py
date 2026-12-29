@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
+from typing import Literal
 
 from solidus.kernel.year_range import YearRange
 
@@ -312,3 +313,30 @@ class BreakdownFigure:
     value: float | None
     share_pct: float | None
     growth_pct: float | None
+
+
+GapOutcome = Literal["reported", "confirmed_zero", "not_separately_disclosed"]
+
+
+@dataclass(frozen=True)
+class GapEvidence:
+    line_item: str
+    fiscal_year: int
+    outcome: GapOutcome
+    value: float | None
+    accession: str
+    latest_accession: str
+    document: str
+    document_hash: str
+    passage: str
+    scale_passage: str | None
+    number_as_written: str | None = None
+    scale: str | None = None
+
+    @property
+    def status(self) -> str:
+        return "not_disclosed" if self.outcome == "not_separately_disclosed" else "resolved"
+
+    @property
+    def detail(self) -> str:
+        return f"{self.outcome} from annual report {self.accession}, {self.document}"

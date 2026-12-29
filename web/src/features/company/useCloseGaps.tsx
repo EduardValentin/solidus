@@ -27,7 +27,7 @@ export function useCloseGaps(ticker: string, onStarted: (run: Run) => void) {
         onClick={() =>
           ask({
             title: 'Close gaps',
-            sentence: `The collector reads the filed statements of ${ticker} and its peers and proposes a source for each gap. The service tests each proposal and keeps only what passes.`,
+            sentence: `The agent checks the statements of ${ticker} and its peers. For gaps that remain, it can cite the annual report for an amount, an explicit zero or a line that is not separately disclosed. Unclear gaps stay open.`,
             kind: KIND,
             company: ticker,
             request: {},

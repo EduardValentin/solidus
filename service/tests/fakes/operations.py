@@ -165,9 +165,15 @@ class RecordingOperations:
         return self._call("read_statement_as_filed", ticker=ticker, statement=statement,
                           fiscal_year=fiscal_year)
 
+    def read_gap_sources(self, *, ticker, group, offset):
+        return self._call("read_gap_sources", ticker=ticker, group=group, offset=offset)
+
     def propose_mapping(self, *, ticker, line_item, expression, fiscal_year_from, fiscal_year_to):
         return self._call("propose_mapping", ticker=ticker, line_item=line_item,
                           expression=expression, fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to)
+
+    def resolve_gap(self, **kwargs):
+        return self._call("resolve_gap", **kwargs)
 
     def declare_not_reported(self, *, ticker, line_item, fiscal_year_from, fiscal_year_to):
         return self._call("declare_not_reported", ticker=ticker, line_item=line_item,

@@ -13,6 +13,7 @@ from solidus.figures.facade import (
     apply_check_failures,
     apply_declarations,
     apply_examples,
+    apply_gap_evidence,
     BREAKDOWN_LINE_ITEMS,
     build_filed_statements,
     compute_metrics,
@@ -40,6 +41,7 @@ from solidus.kernel.facade import (
     concepts,
     Fact,
     Filing,
+    GapEvidence,
     LineItemMapping,
     LineItemValue,
     MalformedPayload,
@@ -58,6 +60,7 @@ from solidus.collection.ports.facade import (
     UnknownTicker,
 )
 from solidus.collection.usecases.context import ServiceContext
+from solidus.collection.usecases.gap_documents import current_evidence
 
 QUARTERS_PER_YEAR = 4
 QUARTERS_SHOWN = 8
@@ -105,6 +108,7 @@ class DerivedCompany:
     checks: list[CheckResult]
     breakdown_figures: list[BreakdownFigure]
     breakdown_failures: dict[str, dict[int, str]]
+    applied_evidence: tuple[GapEvidence, ...]
     saved: Corrections
     extra: Corrections
 
@@ -172,9 +176,10 @@ def with_breakdowns(derived: DerivedCompany, breakdowns: Sequence[Breakdown]) ->
     return _derive(derived.fetched, derived.saved, Corrections(breakdowns=breakdowns))
 
 
-def _corrections(store: StoreReader, ticker: str) -> Corrections:
+def _corrections(context: ServiceContext, store: StoreReader, ticker: str) -> Corrections:
     return Corrections(store.mappings(ticker), store.declarations(ticker), store.breakdowns(ticker),
-                       frozenset(store.mapping_examples(ticker)), frozenset(store.breakdown_examples(ticker)))
+                       frozenset(store.mapping_examples(ticker)), frozenset(store.breakdown_examples(ticker)),
+                       current_evidence(context, store, ticker, store.gap_evidence(ticker)))
 
 
 def write_derived(
@@ -184,12 +189,17 @@ def write_derived(
     ticker = derived.company.ticker
     with closing(context.store()) as store, store.transaction():
         store.lock_company(ticker)
-        saved = _corrections(store, ticker)
+        saved = _corrections(context, store, ticker)
         stored = derived if _same_corrections(saved, derived.saved) else _derived_again(derived, saved)
         if stored is not derived and refusal is not None:
             reasons = refusal(stored)
             if reasons:
                 raise WriteRefused(reasons, stored)
+        if save.evidence:
+            if current_evidence(context, store, ticker, list(save.evidence)) != save.evidence:
+                raise WriteRefused(["the cited document changed during collection"], stored)
+            for evidence in save.evidence:
+                store.save_gap_evidence(ticker, evidence)
         for mapping in save.mappings:
             save_mapping(store, ticker, mapping)
         for declaration in save.declarations:
@@ -201,6 +211,8 @@ def write_derived(
 
 
 def _same_corrections(saved: Corrections, other: Corrections) -> bool:
+    if saved.evidence != other.evidence:
+        return False
     if saved.examples != other.examples or saved.breakdown_examples != other.breakdown_examples:
         return False
     return (list(saved.mappings), list(saved.declarations), list(saved.breakdowns)) == (
@@ -262,7 +274,7 @@ def _collect(context: ServiceContext, ticker: str, sources: Sources, extra: Corr
 
 def _saved_corrections(context: ServiceContext, ticker: str) -> Corrections:
     with closing(context.read_store()) as store:
-        return _corrections(store, ticker)
+        return _corrections(context, store, ticker)
 
 
 def _combined(saved: Corrections, extra: Corrections) -> Corrections:
@@ -270,6 +282,7 @@ def _combined(saved: Corrections, extra: Corrections) -> Corrections:
         with_extra(saved.mappings, extra.mappings, attrgetter("line_item")),
         [*saved.declarations, *extra.declarations],
         with_extra(saved.breakdowns, extra.breakdowns, attrgetter("name")),
+        evidence=(*saved.evidence, *extra.evidence),
     )
 
 
@@ -362,7 +375,8 @@ def _derive(fetched: _FetchedCompany, saved: Corrections, extra: Corrections) ->
     values = with_unsourced_balance_sheet_lines(values, checks)
     values = apply_declarations(values, corrections.declarations, filed, annual, stored_mappings)
     values = [v for v in values if v.line_item != SHARES_OUTSTANDING] + cover_page_shares(facts, annual)
-    values = split_adjusted(values, facts, annual.reference)
+    evidence = apply_gap_evidence(values, annual_values, corrections.evidence, checks)
+    values = split_adjusted(evidence.values, facts, annual.reference)
 
     latest_year = annual.fiscal_years[-1]
     expressions_by_item = {
@@ -385,7 +399,8 @@ def _derive(fetched: _FetchedCompany, saved: Corrections, extra: Corrections) ->
         annual_values=annual_values,
         values=all_values,
         metrics=[*base_metrics, *growth_metrics(all_values, base_metrics)],
-        checks=[*checks, *breakdowns.checks],
+        checks=[*evidence.checks, *breakdowns.checks],
+        applied_evidence=evidence.applied,
         breakdown_figures=breakdowns.figures,
         breakdown_failures=breakdowns.failures,
         saved=saved,

@@ -154,7 +154,7 @@ Paths without a folder are in `service/src/solidus/`. Each ends with `make check
 
 ## Tools
 
-The `research-data` server is the running service. 73 tools, none taking a `subject`. A tool runs the same operation as its route and returns the same answer. `{c}` is `/api/companies/{ticker}`. Collecting tools return a receipt, never the data: read it back with `read_data`. `GET /api/health` and `GET /api/runs/{run_id}/events/stream` have no tool.
+The `research-data` server is the running service. 75 tools, none taking a `subject`. A tool runs the same operation as its route and returns the same answer. `{c}` is `/api/companies/{ticker}`. Collecting tools return a receipt, never the data: read it back with `read_data`. `GET /api/health` and `GET /api/runs/{run_id}/events/stream` have no tool.
 
 | Tool | Does | Route |
 |---|---|---|
@@ -162,7 +162,9 @@ The `research-data` server is the running service. 73 tools, none taking a `subj
 | `collect_documents` | Save filings, releases, proxy and insider trades as text | `POST {c}/documents/collect` |
 | `collect_price` | Store the latest price and split history | `POST {c}/price/collect` |
 | `read_statement_as_filed` | One statement line by line, as filed | `GET {c}/statements/{statement}/{fiscal_year}/as-filed` |
+| `read_gap_sources` | Group stored sources for unresolved lines and revenue breakdowns | `GET {c}/gap-sources/{group}` |
 | `propose_mapping` | Test and save a source for a line item | `POST {c}/mappings` |
+| `resolve_gap` | Verify an annual filing citation and resolve a gap | `POST {c}/gap-resolutions` |
 | `declare_not_reported` | Declare an income or cash-flow line unreported | `POST {c}/not-reported` |
 | `declare_no_breakdown` | Declare no revenue breakdown of a kind | `POST {c}/no-breakdown` |
 | `record_text_figure` | Record a figure quoted from a saved document | `POST {c}/text-figures` |

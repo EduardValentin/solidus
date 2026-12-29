@@ -3,18 +3,21 @@ from datetime import date
 
 from solidus.figures.annual_values import AnnualValues
 from solidus.figures.filed_statements import FiledStatements, NoteRow
-from solidus.kernel.facade import LineItem
+from solidus.kernel.facade import FiledRow, LineItem
 
 
 def _matches(item: LineItem, label: str) -> bool:
     return bool(item.note and re.fullmatch(item.note.label, " ".join(label.split()), re.I))
 
 
+def matches_note(item: LineItem, row: FiledRow) -> bool:
+    return bool(item.note and (row.concept in item.defaults or _matches(item, row.label)))
+
+
 def note_candidates(item: LineItem, filed: FiledStatements | None, end: date) -> list[NoteRow]:
-    if not item.note or not filed:
+    if not filed:
         return []
-    return [n for n in filed.notes if n.row.period.end == end and
-            (n.row.concept in item.defaults or _matches(item, n.row.label))]
+    return [n for n in filed.notes if n.row.period.end == end and matches_note(item, n.row)]
 
 
 def verified_note(item: LineItem, annual: AnnualValues, year: int, proposed: str | None = None) -> NoteRow | None:

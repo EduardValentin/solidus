@@ -31,6 +31,7 @@ from solidus.kpis.usecases.facade import KpiPorts
 from solidus.projections.usecases.facade import ProjectionSigns, ProjectionVerdictInputs
 from solidus.research_items.ports.facade import Finding, Section, Stamp
 from solidus.research_items.usecases.facade import ResearchPorts, ResearchSignSource
+from solidus.run_plans.ports.facade import StepResult
 from solidus.sources.sec.parse.facade import SecParser
 
 COMPOSE_FILE = Path(__file__).parents[4] / "compose.yaml"
@@ -233,7 +234,7 @@ def run_plans(storage: InMemoryStorage, items: InMemoryResearchStore | None = No
     companies = CompanyPorts(FakeSecSource({}), SecParser(), storage, InMemoryJobQueue(),
                              (ResearchSignSource(research), ProjectionSigns(projections)), lambda: datetime.now(UTC))
     return runtime.build_run_plans(FakeAgentDefinitions(), storage,
-                                   kpi_ports(storage), research, companies, panels, projections)
+                                   kpi_ports(storage), research, companies, panels, projections, lambda ticker: "complete")
 
 
 def test_the_research_and_judgment_kinds_are_known():
@@ -288,8 +289,11 @@ def test_closing_gaps_passes_over_a_peer_that_is_not_loaded():
 
     plan = run_plans(storage)["close_gaps"]
 
-    assert [step.key for step in plan.steps({"company": "ACME"}, {})] == [
-        "collect.ACME", "collect.BETA", "summary"]
+    done = {}
+    for expected in ("recheck.ACME", "collect.ACME", "recheck.BETA", "collect.BETA", "summary"):
+        step, = plan.steps({"company": "ACME"}, done)
+        assert step.key == expected
+        done[step.key] = StepResult("", (), None)
 
 
 def test_a_verdict_is_refused_with_every_reason_for_a_company_with_nothing():

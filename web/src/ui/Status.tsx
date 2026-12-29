@@ -50,6 +50,7 @@ export const statuses = {
   gaps: ['Gaps', CircleDashed, 'neutral'],
   missing: ['Missing', CircleDashed, 'neutral'],
   not_written: ['Not written', Circle, 'neutral'],
+  not_disclosed: ['Not separately disclosed', CircleDashed, 'neutral'],
   not_reported: ['Not reported', CircleDashed, 'neutral'],
   no_data: ['No data', CircleDashed, 'neutral'],
   computed: ['Computed', Equal, 'neutral'],

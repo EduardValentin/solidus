@@ -223,6 +223,73 @@
         }
       }
     },
+    "/api/companies/{ticker}/gap-sources/{group}": {
+      "get": {
+        "summary": "Shows stored sources for outstanding gaps without collecting again.",
+        "description": "Shows stored sources for outstanding gaps without collecting again.\nOne statement returns unassigned rows and relevant notes grouped by year, with annual report paths. Breakdowns returns the latest annual revenue rows with dimensions [axis, tag, label]. Pass next_offset as offset for another page.",
+        "operationId": "read_gap_sources_api_companies__ticker__gap_sources__group__get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The company's ticker, such as NKE.",
+              "title": "Ticker"
+            },
+            "description": "The company's ticker, such as NKE."
+          },
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "One of income, balance, cash_flow, breakdowns.",
+              "title": "Group"
+            },
+            "description": "One of income, balance, cash_flow, breakdowns."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "How many matching rows to skip before the first one returned.",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "How many matching rows to skip before the first one returned."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Read Gap Sources Api Companies  Ticker  Gap Sources  Group  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/companies/{ticker}/mappings": {
       "post": {
         "summary": "Tests a proposed source for a line item against the filed statements and, if every check passes, saves it and recomputes the company's figures.",
@@ -260,6 +327,60 @@
                   "type": "object",
                   "additionalProperties": true,
                   "title": "Response Propose Mapping Api Companies  Ticker  Mappings Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companies/{ticker}/gap-resolutions": {
+      "post": {
+        "summary": "Resolves one open annual USD line from a cited passage in the company's annual_report_full for that year.",
+        "description": "Resolves one open annual USD line from a cited passage in the company's annual_report_full for that year.\nTry a reusable mapping first. Use reported for a complete amount with its number and scale. Use confirmed_zero only for explicit evidence of none, or not_separately_disclosed for a bundled amount. Omit number and scale for those judgments. Leave uncertainty open. Returns accepted, reason and value.",
+        "operationId": "resolve_gap_api_companies__ticker__gap_resolutions_post",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The company's ticker, such as NKE.",
+              "title": "Ticker"
+            },
+            "description": "The company's ticker, such as NKE."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GapResolution"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Resolve Gap Api Companies  Ticker  Gap Resolutions Post"
                 }
               }
             }
@@ -334,7 +455,7 @@
     "/api/companies/{ticker}/no-breakdown": {
       "post": {
         "summary": "Declares that a company reports no revenue breakdown of one kind (segments, regions, products or channels), so open_company stops listing it as a gap.",
-        "description": "Declares that a company reports no revenue breakdown of one kind (segments, regions, products or channels), so open_company stops listing it as a gap.\nUse it only when the latest annual report has no rows for that kind or none of them add up to revenue.\nReturns whether it was accepted, or every reason it was refused.",
+        "description": "Declares that a company reports no revenue breakdown of one kind (segments, regions, products or channels), so open_company stops listing it as a gap.\nUse only after read_gap_sources shows complete evidence of absence. Leave unavailable or ambiguous sources open.\nReturns whether it was accepted, or every reason it was refused.",
         "operationId": "declare_no_breakdown_api_companies__ticker__no_breakdown_post",
         "parameters": [
           {
@@ -442,7 +563,7 @@
     "/api/tables/{table}": {
       "get": {
         "summary": "Reads stored rows from one table of the database, optionally narrowed to one company and to column values.",
-        "description": "Reads stored rows from one table of the database, optionally narrowed to one company and to column values.\nReturns the rows of the requested page, the total number of matching rows, and whether more rows follow the page.\nAny other query parameter keeps only rows whose column of that name equals its value; column names are the keys of the rows returned. Each parameter may be given once, and an empty column cannot be selected. The most useful: line_item (such as revenue), fiscal_year (the company's own name for the year, such as 2025), period_type (FY, Q or TTM), status (resolved, computed, unmapped, mismatch or not_reported, which means the company has no such line and the value is empty) and metric.",
+        "description": "Reads stored rows from one table of the database, optionally narrowed to one company and to column values.\nReturns the rows of the requested page, the total number of matching rows, and whether more rows follow the page.\nAny other query parameter keeps only rows whose column of that name equals its value; column names are the keys of the rows returned. Each parameter may be given once, and an empty column cannot be selected. The most useful: line_item (such as revenue), fiscal_year (the company's own name for the year, such as 2025), period_type (FY, Q or TTM), status (resolved, computed, unmapped, mismatch, not_disclosed for a bundled amount, or not_reported, which means the company has no such line and the value is empty) and metric.",
         "operationId": "read_data_api_tables__table__get",
         "parameters": [
           {
@@ -528,7 +649,7 @@
     "/api/companies/{ticker}/breakdowns": {
       "post": {
         "summary": "Tests a proposed breakdown of a company's revenue by segment, region, product or sales channel and, if it adds up, saves it and recomputes the company's figures.",
-        "description": "Tests a proposed breakdown of a company's revenue by segment, region, product or sales channel and, if it adds up, saves it and recomputes the company's figures.\nA collection saves a breakdown by itself when one axis adds up; propose one only for a name open_company still lists as a gap, or to replace one.\nA breakdown says which rows of the segments table make up one table. Read the segments rows of the latest annual report with read_data first: the segments table also holds quarterly reports' rows, so narrow it to the accession of the latest 10-K in the filings table. Each row's dimensions is a list of entries of the form [axis, member tag, member label], and a member's tags are the second entries of one row's dimensions: one tag for a row broken down by one axis, two for a row broken down by two.\nThe members must add up to the company's revenue in every fiscal year the breakdown covers, so a corporate or eliminations row that the company counts in its total is a member too. Regions mixed with products do not add up and are refused.\nA saved breakdown is applied again on every later collection, and its figures are stored in breakdown_figures and shown by its table: segments fills revenue_by_segment, regions revenue_by_region, products revenue_by_product and channels revenue_by_channel.\nProposing the same name again replaces the saved breakdown only in the fiscal years the new one covers; other years keep theirs. A company's segments change over time, so a breakdown often has to be proposed for one range of years at a time.\nReturns whether it was accepted, each member's revenue in US dollars keyed by fiscal year, and the company's label for each member's rows, so the caller can confirm it chose the rows it meant.\nA refused proposal stores nothing and returns the reasons, such as a member with no figure or the two sums that differ, and empty values.",
+        "description": "Tests a proposed breakdown of a company's revenue by segment, region, product or sales channel and, if it adds up, saves it and recomputes the company's figures.\nA collection saves a breakdown by itself when one axis adds up; propose one only for a name open_company still lists as a gap, or to replace one.\nUse read_gap_sources for breakdowns. Each entry in dimensions is [axis, member tag, member label]. Include all member tags from each selected row.\nThe members must add up to the company's revenue in every fiscal year the breakdown covers, so a corporate or eliminations row that the company counts in its total is a member too. Regions mixed with products do not add up and are refused.\nA saved breakdown is applied again on every later collection, and its figures are stored in breakdown_figures and shown by its table: segments fills revenue_by_segment, regions revenue_by_region, products revenue_by_product and channels revenue_by_channel.\nProposing the same name again replaces the saved breakdown only in the fiscal years the new one covers; other years keep theirs. A company's segments change over time, so a breakdown often has to be proposed for one range of years at a time.\nReturns whether it was accepted, each member's revenue in US dollars keyed by fiscal year, and the company's label for each member's rows, so the caller can confirm it chose the rows it meant.\nA refused proposal stores nothing and returns the reasons, such as a member with no figure or the two sums that differ, and empty values.",
         "operationId": "propose_breakdown_api_companies__ticker__breakdowns_post",
         "parameters": [
           {
@@ -5590,6 +5711,68 @@
         ],
         "title": "FoundPassage"
       },
+      "GapCitation": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "fiscal_year": {
+            "type": "integer",
+            "title": "Fiscal Year"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "reported",
+              "confirmed_zero",
+              "not_separately_disclosed"
+            ],
+            "title": "Outcome"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "accession": {
+            "type": "string",
+            "title": "Accession"
+          },
+          "passage": {
+            "type": "string",
+            "title": "Passage"
+          },
+          "scale_passage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale Passage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "fiscal_year",
+          "outcome",
+          "value",
+          "accession",
+          "passage",
+          "scale_passage"
+        ],
+        "title": "GapCitation"
+      },
       "GapEntry": {
         "properties": {
           "label": {
@@ -5662,6 +5845,80 @@
         ],
         "title": "GapNote"
       },
+      "GapResolution": {
+        "properties": {
+          "line_item": {
+            "type": "string",
+            "title": "Line Item",
+            "description": "The line item to fill: one of revenue, net_income, gross_profit, cost_of_revenue, operating_income, cfo, capex, cash, long_term_debt, current_debt, diluted_shares, sbc, buybacks, dividends_paid, depreciation_amortization, interest_expense, pretax_income, income_tax_expense, nonoperating_income, sales_marketing, research_development, general_admin, selling_general_admin, total_assets, total_liabilities, book_equity, short_term_investments, receivables, accounts_payable, deferred_revenue, goodwill, intangibles, acquisitions, debt_issued, debt_repaid, inventory, ppe_net, operating_lease_assets, total_current_assets, total_current_liabilities, total_liabilities_and_equity, other_assets, other_liabilities, other_equity."
+          },
+          "fiscal_year": {
+            "type": "integer",
+            "title": "Fiscal Year",
+            "description": "A fiscal year as a whole number, such as 2025: the company's own name for the year. Two companies can give the same twelve months different names, so compare companies on period_end."
+          },
+          "outcome": {
+            "type": "string",
+            "title": "Outcome",
+            "description": "One of reported, confirmed_zero or not_separately_disclosed."
+          },
+          "document": {
+            "type": "string",
+            "title": "Document",
+            "description": "The path of a saved document of this company, as collect_documents or save_web_document reports it, such as NKE/press-release-2026-06-30.md."
+          },
+          "passage": {
+            "type": "string",
+            "title": "Passage",
+            "description": "The sentence or table row containing the number, copied word for word from the document."
+          },
+          "number_as_written": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number As Written",
+            "description": "The number exactly as the document writes it, such as 12.5, 11,697 or (0.14), without the scale word."
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale",
+            "description": "The scale the document gives the number in: one of units, thousands, millions, billions. Use units for percentages and per-share figures."
+          },
+          "scale_passage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale Passage",
+            "description": "A table heading copied from the document that states the scale, such as (Dollars in millions), when the passage itself does not; otherwise null."
+          }
+        },
+        "type": "object",
+        "required": [
+          "line_item",
+          "fiscal_year",
+          "outcome",
+          "document",
+          "passage"
+        ],
+        "title": "GapResolution"
+      },
       "Gaps": {
         "properties": {
           "groups": {
@@ -5670,6 +5927,13 @@
             },
             "type": "array",
             "title": "Groups"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/GapCitation"
+            },
+            "type": "array",
+            "title": "Evidence"
           }
         },
         "type": "object",

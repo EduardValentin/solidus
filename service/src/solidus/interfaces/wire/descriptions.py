@@ -73,6 +73,13 @@ COLLECT_PRICE = (
     "Stores a company's daily closing share prices and share split history in the database.\n"
     "Returns the status, the date of the closing price and its source, or a status of failed with the reason."
 )
+READ_GAP_SOURCES = (
+    "Shows stored sources for outstanding gaps without collecting again.\n"
+    "One statement returns unassigned rows and relevant notes grouped by year, with annual report paths. "
+    "Breakdowns returns the latest annual revenue rows with dimensions [axis, tag, label]. "
+    "Pass next_offset as offset for another page."
+)
+GAP_GROUP = f"One of {', '.join(STATEMENT_TABLES)}, breakdowns."
 READ_STATEMENT_AS_FILED = (
     "Shows one financial statement of a collected company line by line, exactly as its annual report presents it.\n"
     "Returns the rows; each has position and depth (the line's order and indentation), label (the company's own "
@@ -106,9 +113,16 @@ DECLARE_NOT_REPORTED = (
 DECLARE_NO_BREAKDOWN = (
     "Declares that a company reports no revenue breakdown of one kind (segments, regions, products or channels), "
     "so open_company stops listing it as a gap.\n"
-    "Use it only when the latest annual report has no rows for that kind or none of them add up to revenue.\n"
+    "Use only after read_gap_sources shows complete evidence of absence. Leave unavailable or ambiguous sources open.\n"
     "Returns whether it was accepted, or every reason it was refused."
 )
+RESOLVE_GAP = (
+    "Resolves one open annual USD line from a cited passage in the company's annual_report_full for that year.\n"
+    "Try a reusable mapping first. Use reported for a complete amount with its number and scale. "
+    "Use confirmed_zero only for explicit evidence of none, or not_separately_disclosed for a bundled amount. "
+    "Omit number and scale for those judgments. Leave uncertainty open. Returns accepted, reason and value."
+)
+GAP_OUTCOME = "One of reported, confirmed_zero or not_separately_disclosed."
 RECORD_TEXT_FIGURE = (
     "Records a figure quoted from a saved document, such as guidance in a press release, after checking that the "
     "passage, the number and its scale appear in the document.\n"
@@ -123,11 +137,8 @@ PROPOSE_BREAKDOWN = (
     "adds up, saves it and recomputes the company's figures.\n"
     "A collection saves a breakdown by itself when one axis adds up; propose one only for a name open_company "
     "still lists as a gap, or to replace one.\n"
-    "A breakdown says which rows of the segments table make up one table. Read the segments rows of the latest "
-    "annual report with read_data first: the segments table also holds quarterly reports' rows, so narrow it to "
-    "the accession of the latest 10-K in the filings table. Each row's dimensions is a list of entries of the form "
-    "[axis, member tag, member label], and a member's tags are the second entries of one row's dimensions: one tag "
-    "for a row broken down by one axis, two for a row broken down by two.\n"
+    "Use read_gap_sources for breakdowns. Each entry in dimensions is [axis, member tag, member label]. "
+    "Include all member tags from each selected row.\n"
     "The members must add up to the company's revenue in every fiscal year the breakdown covers, so a corporate "
     "or eliminations row that the company counts in its total is a member too. Regions mixed with products do not "
     "add up and are refused.\n"
@@ -220,7 +231,7 @@ TICKER_FILTER = (
 )
 USEFUL_FILTER_COLUMNS = (
     "The most useful: line_item (such as revenue), fiscal_year (the company's own name for the year, such as "
-    "2025), period_type (FY, Q or TTM), status (resolved, computed, unmapped, mismatch or not_reported, which "
+    "2025), period_type (FY, Q or TTM), status (resolved, computed, unmapped, mismatch, not_disclosed for a bundled amount, or not_reported, which "
     "means the company has no such line and the value is empty) and metric."
 )
 FILTERS = (

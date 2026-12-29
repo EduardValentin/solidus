@@ -48,7 +48,8 @@ class World:
         self.withheld: list[tuple[str, tuple[str, ...], tuple[str, ...]]] = []
         work = ResearchWork(self._link, self._load, lambda company: tuple(self.linked), lambda company: quarters,
                             lambda company: panels, self._withhold, self._close, self._states)
-        self.plan = ResearchPlan(work, CloseGapsPlan(self._gaps_of, lambda company: tuple(self.linked)))
+        self.plan = ResearchPlan(work, CloseGapsPlan(self._gaps_of, lambda company: tuple(self.linked),
+                                                   lambda ticker: "complete_with_gaps"))
         self.runs, self.storage, self.jobs = InMemoryRunStore(), InMemoryStorage(), InMemoryJobQueue()
         with closing(self.storage.open()) as store:
             store.register_company(Company("ACME", "0000000002", "ACME", "1231"))
@@ -222,7 +223,8 @@ def test_peers_are_loaded_and_gaps_closed_before_the_competitor_analyst():
 
     keys = [step.key for step in run["steps"]]
     assert world.done[:3] == ["load", "collect.ACME", "collect.LULU"]
-    assert keys[:5] == ["peers.link", "peers.load", "collect.ACME", "collect.LULU", "summary"]
+    assert keys[:7] == ["peers.link", "peers.load", "recheck.ACME", "collect.ACME",
+                        "recheck.LULU", "collect.LULU", "summary"]
     assert keys.index("write.competitors") > keys.index("summary")
 
 

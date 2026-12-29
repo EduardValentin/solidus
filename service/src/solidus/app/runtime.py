@@ -32,6 +32,7 @@ from solidus.collection.usecases.facade import (
     company_document,
     ContextOperations,
     load_company,
+    prepare_gap_documents,
     ServiceContext,
     table_data_of,
     tables_data_of,
@@ -202,7 +203,7 @@ def build_operations() -> ServiceOperations:
     companies = CompanyService(ports.companies)
     research = ResearchService(ports.research)
     run_store = build_run_store()
-    runs = build_run_service(ports, run_store)
+    runs = build_run_service(ports, run_store, context)
     return ServiceOperations(
         ContextOperations(context),
         companies,
@@ -328,16 +329,16 @@ def shown_panels(panels: PanelOperations, company: str) -> list[tuple[int, str]]
     return [(panel["id"], panel["title"] or panel["key"]) for panel in shown]
 
 
-def build_run_service(ports: DomainPorts, store: RunStore) -> RunService:
+def build_run_service(ports: DomainPorts, store: RunStore, context: ServiceContext) -> RunService:
     plans = build_run_plans(build_definitions(), ports.kpis.storage, ports.kpis, ports.research, ports.companies,
-                            ports.panels, ports.projections)
+                            ports.panels, ports.projections, partial(recheck_statements, context))
     return RunService(RunPorts(store, ports.kpis.storage, build_job_queue(), tuple(plans.values()),
                                config.run_budget_usd(), config.agent_auth()))
 
 
 def build_run_plans(
     definitions: DefinitionFiles, storage: Storage, kpis: KpiPorts, research: ResearchPorts, companies: CompanyPorts,
-    panels: PanelOperations, projections: ProjectionStore, recheck: Callable[[str], str] | None = None,
+    panels: PanelOperations, projections: ProjectionStore, recheck: Callable[[str], str],
 ) -> dict[str, RunPlan]:
     """Every kind of run by its name. The service starts these kinds and the worker's engine works them."""
     close_gaps = CloseGapsPlan(partial(gaps_of, storage), partial(loaded_peers_of, storage), recheck)
@@ -475,6 +476,7 @@ def recheck_statements(context: ServiceContext, ticker: str) -> str:
     receipt = ContextOperations(context).collect_company(ticker=ticker)
     if receipt["status"] == "failed":
         raise RuntimeError(receipt["reason"])
+    prepare_gap_documents(context, ticker)
     return receipt["status"]
 
 

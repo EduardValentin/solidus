@@ -30,6 +30,18 @@ def company_gaps(reader: StoreReader, ticker: str, values: Sequence[LineItemValu
             "groups": _groups(unresolved, breakdowns, latest, blocked)}
 
 
+def active_evidence(reader: StoreReader, ticker: str, values: Sequence[LineItemValue]) -> list[dict]:
+    active = {(v.line_item, v.fiscal_year, v.status, v.value) for v in values
+              if v.period_type == "FY" and not v.expression}
+    return [
+        {"label": short_label(LINE_ITEM_NAMES[e.line_item]), "fiscal_year": e.fiscal_year,
+         "outcome": e.outcome, "value": e.value, "accession": e.accession,
+         "passage": e.passage, "scale_passage": e.scale_passage}
+        for e in reader.gap_evidence(ticker)
+        if (e.line_item, e.fiscal_year, e.status, e.value) in active
+    ]
+
+
 def _unresolved_years(values: Sequence[LineItemValue]) -> dict[str, dict[str, list[int]]]:
     """For each line item with a gap, in the registry's order, the fiscal years of each of its problems."""
     years: dict[str, dict[str, set[int]]] = {}
