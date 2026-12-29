@@ -27,6 +27,7 @@ from solidus.panels.usecases.headline import (
 )
 from solidus.panels.usecases.held_figures import HeldFigures
 from solidus.panels.usecases.latest_periods import latest_period, period_ends
+from solidus.panels.usecases.overview import conversion, valuations
 from solidus.panels.usecases.panel_rules import (
     BUILT_TABLE,
     EVERY_MEMBER,
@@ -112,6 +113,11 @@ def panel_data(stored: StoredPanel, *, company: str, reader: StoreReader, source
                    if any(change.lies_between(*each) for each in pairwise(ends))]
     line = " ".join(filter(None, [gap_line(answer["gap_notes"]), *(note["text"] for note in crossed)]))
     answer |= {"gap": line or None, "gap_notes": [*answer["gap_notes"], *crossed]}
+    if stored.template_id and answer["periods"]:
+        if stored.key == "revenue_and_margins":
+            answer["conversion"] = conversion(reader, company, period_type, answer["periods"][-1])
+        if stored.key == "cash_and_long_term_debt" and period_type == "FY":
+            answer["valuations"] = valuations(reader, company, answer["periods"])
     return answer
 
 

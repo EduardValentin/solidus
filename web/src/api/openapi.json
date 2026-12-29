@@ -4262,6 +4262,85 @@
         ],
         "title": "Address"
       },
+      "AnnualValuation": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "close_date": {
+            "type": "string",
+            "title": "Close Date"
+          },
+          "market_cap": {
+            "type": "number",
+            "title": "Market Cap"
+          },
+          "revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue"
+          },
+          "net_income": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Income"
+          },
+          "pe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pe"
+          },
+          "ps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ps"
+          },
+          "capital": {
+            "items": {
+              "$ref": "#/components/schemas/BridgeStep"
+            },
+            "type": "array",
+            "title": "Capital"
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "close_date",
+          "market_cap",
+          "revenue",
+          "net_income",
+          "pe",
+          "ps",
+          "capital"
+        ],
+        "title": "AnnualValuation"
+      },
       "Body_arrange_layout_api_companies__ticker__layout_put": {
         "properties": {
           "order": {
@@ -4489,6 +4568,39 @@
           "members"
         ],
         "title": "BreakdownProposal"
+      },
+      "BridgeStep": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "start": {
+            "type": "number",
+            "title": "Start"
+          },
+          "end": {
+            "type": "number",
+            "title": "End"
+          },
+          "amount": {
+            "type": "number",
+            "title": "Amount"
+          },
+          "subtotal": {
+            "type": "boolean",
+            "title": "Subtotal"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "start",
+          "end",
+          "amount",
+          "subtotal"
+        ],
+        "title": "BridgeStep"
       },
       "BrokenPanelAnswer": {
         "properties": {
@@ -7511,6 +7623,20 @@
       },
       "PanelDataAnswer": {
         "properties": {
+          "conversion": {
+            "items": {
+              "$ref": "#/components/schemas/BridgeStep"
+            },
+            "type": "array",
+            "title": "Conversion"
+          },
+          "valuations": {
+            "items": {
+              "$ref": "#/components/schemas/AnnualValuation"
+            },
+            "type": "array",
+            "title": "Valuations"
+          },
           "panel_id": {
             "type": "integer",
             "title": "Panel Id"

@@ -69,7 +69,7 @@ from solidus.figures.table_rows import (
 from solidus.figures.risk_changes import risk_changes
 from solidus.figures.segments import segment_figures
 from solidus.figures.shared_mappings import apply_examples
-from solidus.figures.shares import cover_page_shares, is_split_restatement, split_adjusted, split_refusal
+from solidus.figures.shares import cover_page_shares, is_split_restatement, matches_price_basis, split_adjusted, split_refusal
 from solidus.figures.statement_totals import supplement_statements
 from solidus.figures.tracking import (
     TOLERANCE_PCT,
@@ -156,6 +156,7 @@ __all__ = [
     "share_of_total",
     "split_adjusted",
     "supplement_statements",
+    "matches_price_basis",
     "split_refusal",
     "TOLERANCE_PCT",
     "tolerance_of",

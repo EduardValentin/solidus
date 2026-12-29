@@ -60,7 +60,7 @@ def build_router(operations: PanelOperations) -> APIRouter:
     ) -> Result:
         return answer("list_panel_lines", lambda: operations.list_panel_lines(ticker=ticker, limit=limit))
 
-    @router.get(f"{COMPANY_PATH}/panels/{{id}}/data", response_model=PanelDataAnswer,
+    @router.get(f"{COMPANY_PATH}/panels/{{id}}/data", response_model=PanelDataAnswer, response_model_exclude_unset=True,
                 **described(descriptions.PANEL_DATA))
     def panel_data(
         ticker: Company,

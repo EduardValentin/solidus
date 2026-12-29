@@ -86,15 +86,17 @@ type Props = {
 
 export function ChartFrame({ legend, children, enlarged, tableOpen }: Props) {
   return (
-    <div className="@container min-w-0">
+    <div className="chart-frame min-w-0">
       {legend}
-      <div
-        className={cx(
-          'relative my-2 touch-pan-y touch-pinch-zoom',
-          !enlarged ? 'h-80 @pair:h-[26rem]' : tableOpen ? 'h-[max(16rem,44dvh)]' : 'h-[max(16rem,calc(100dvh-14rem))]',
-        )}
-      >
-        {children}
+      <div className="@container">
+        <div
+          className={cx(
+            'relative my-2 touch-pan-y touch-pinch-zoom',
+            !enlarged ? 'h-80 @pair:h-[26rem]' : tableOpen ? 'h-[max(16rem,44dvh)]' : 'h-[max(16rem,calc(100dvh-14rem))]',
+          )}
+        >
+          {children}
+        </div>
       </div>
     </div>
   )

@@ -184,6 +184,13 @@ class InMemoryReader:
     def breakdowns(self, ticker: str) -> list[Breakdown]:
         return list(self._database.breakdowns.get(ticker, []))
 
+    def annual_shares(self, ticker: str) -> list[LineItemValue]:
+        return [v for v in self._database.values.get(ticker, [])
+                if v.line_item == "shares_outstanding" and v.period_type == "FY"]
+
+    def price_history(self, ticker: str) -> dict | None:
+        return self._database.histories.get(ticker, {}).get("history")
+
     def price(self, ticker: str) -> PriceQuote | None:
         saved = self._database.prices.get(ticker)
         return None if saved is None else PriceQuote(*saved)

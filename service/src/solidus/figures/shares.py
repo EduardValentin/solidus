@@ -165,6 +165,15 @@ def is_split_restatement(detail: str) -> bool:
     return re.search(r"restated for a \d+-for-\d+ split", detail) is not None
 
 
+def matches_price_basis(shares: LineItemValue, splits: Sequence[Split]) -> bool:
+    cover = re.match(r"as of (\d{4}-\d{2}-\d{2})", shares.detail)
+    as_of = date.fromisoformat(cover[1]) if cover else shares.period_end
+    factor = math.prod(split.ratio for split in splits if split.date > as_of)
+    if math.isclose(factor, 1.0):
+        return not is_split_restatement(shares.detail)
+    return split_description(factor) in shares.detail.split("; ")
+
+
 def split_refusal(company: str, shares: LineItemValue, splits: Iterable[Split],
                   filings: Iterable[Filing]) -> str | None:
     """Why this annual share count cannot be used beside today's price, or None when no split followed its report."""

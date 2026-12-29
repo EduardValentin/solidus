@@ -197,7 +197,28 @@ class GapNote(BaseModel):
     kind: Literal["line_item", "year_end"]
 
 
+class BridgeStep(BaseModel):
+    label: str
+    start: float
+    end: float
+    amount: float
+    subtotal: bool
+
+
+class AnnualValuation(BaseModel):
+    year: int
+    close_date: str
+    market_cap: float
+    revenue: float | None
+    net_income: float | None
+    pe: float | None
+    ps: float | None
+    capital: list[BridgeStep]
+
+
 class PanelDataAnswer(BaseModel):
+    conversion: list[BridgeStep] = Field(default_factory=list)
+    valuations: list[AnnualValuation] = Field(default_factory=list)
     panel_id: int
     company: str
     type: Any

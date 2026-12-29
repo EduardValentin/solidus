@@ -49,3 +49,23 @@
 }
 
 @custom-variant tall (@media (min-height: 30rem));
+
+@utility paired-charts {
+  @apply gap-y-0;
+  /* Share rows for the heading, legend, plot, optional data table and supporting table. */
+  & > section {
+    @apply row-span-5;
+  }
+
+  & > section:has(> div > .chart-frame:first-child) {
+    @apply grid grid-cols-1 grid-rows-subgrid self-stretch;
+  }
+
+  & > section > div:has(> .chart-frame:first-child) {
+    @apply row-span-4 grid grid-cols-1 grid-rows-subgrid items-start;
+
+    & > .chart-frame {
+      @apply row-span-2 grid grid-cols-1 grid-rows-subgrid self-stretch;
+    }
+  }
+}

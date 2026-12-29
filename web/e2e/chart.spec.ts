@@ -150,7 +150,7 @@ function data(id: number, periodType: string): Schemas['PanelDataAnswer'] {
   }
 }
 
-async function openCompany(page: Page, baseURL: string, { width = 1440, quarterly = false, market = false } = {}) {
+async function openCompany(page: Page, baseURL: string, { width = 1440, quarterly = false, market = false, overview = false } = {}) {
   let level: Level = 'trend'
   const saved = { levels: 0 }
   const days = Array.from({ length: 300 }, (_, i) => new Date(Date.UTC(2025, 0, i + 1)).toISOString().slice(0, 10))
@@ -195,7 +195,14 @@ async function openCompany(page: Page, baseURL: string, { width = 1440, quarterl
     'GET /api/companies/NKE/research': () => NO_RESEARCH,
     'GET /api/companies/NKE/quarter-update': () => NO_UPDATE,
     'GET /api/companies/NKE/thread': () => NO_QUESTIONS,
-    'GET /api/companies/NKE/layout': () => layout(level),
+    'GET /api/companies/NKE/layout': () => {
+      const result = layout(level)
+      if (overview) {
+        result.panels[0].key = 'revenue_and_margins'
+        result.panels[1].key = 'cash_and_long_term_debt'
+      }
+      return result
+    },
     'PUT /api/companies/NKE/layout': () => {
       saved.levels += 1
       return layout((level = 'all_data'))
@@ -203,14 +210,35 @@ async function openCompany(page: Page, baseURL: string, { width = 1440, quarterl
     ...Object.fromEntries(
       PANELS.map(({ id }) => [
         `GET /api/companies/NKE/panels/${id}/data`,
-        (url: URL) => data(id, url.searchParams.get('period_type')!),
+        (url: URL) => {
+          const result = data(id, url.searchParams.get('period_type')!)
+          if (overview && id === 1) result.conversion = [
+            { label: 'Revenue', start: 0, end: 100e6, amount: 100e6, subtotal: true },
+            { label: 'Cost of sales', start: 100e6, end: 40e6, amount: -60e6, subtotal: false },
+            { label: 'Gross profit', start: 0, end: 40e6, amount: 40e6, subtotal: true },
+            { label: 'Operating expenses', start: 40e6, end: 20e6, amount: -20e6, subtotal: false },
+            { label: 'Operating income', start: 0, end: 20e6, amount: 20e6, subtotal: true },
+            { label: 'Tax & other', start: 20e6, end: 10e6, amount: -10e6, subtotal: false },
+            { label: 'Net income', start: 0, end: 10e6, amount: 10e6, subtotal: true },
+          ]
+          if (overview && id === 2) result.valuations = result.periods.map(({ fiscal_year: year }, index) => ({
+            year, close_date: year + '-12-30', market_cap: 10e9, revenue: 4e9, net_income: 500e6,
+            pe: 31 - index, ps: 8 - index / 2, capital: [
+              { label: 'Market cap', start: 0, end: 10e9, amount: 10e9, subtotal: true },
+              { label: 'Debt', start: 10e9, end: 13e9, amount: 3e9, subtotal: false },
+              { label: 'Cash & equivalents', start: 13e9, end: 11e9, amount: -2e9, subtotal: false },
+              { label: 'Enterprise value', start: 0, end: 11e9, amount: 11e9, subtotal: true },
+            ],
+          }))
+          return result
+        },
       ]),
     ),
   }
   await answerFromTheMocks(page, new URL(baseURL).origin, mocks)
   await page.setViewportSize({ width, height: 900 })
   await page.goto(`/companies/NKE${quarterly ? '?period=quarterly' : ''}`)
-  await expect(page.getByRole('slider', { name: /^Chart of/ })).toHaveCount(PANELS.length)
+  await expect(page.getByRole('slider', { name: /^Chart of/ })).toHaveCount(PANELS.length + Number(overview))
   return saved
 }
 
@@ -512,4 +540,45 @@ test('inspect fundamentals alone and restore the same lines in the full chart', 
   await expect(full.locator('path[data-indicator]')).toHaveCount(2)
   await full.getByRole('button', { name: 'Price', exact: true }).click()
   await expect(full.getByRole('slider', { name: 'Daily closing price' })).toBeVisible()
+})
+
+test('paired plots stay aligned when a legend wraps or a table opens', async ({ page, baseURL }) => {
+  await openCompany(page, baseURL!, { width: 1024 })
+  const left = region(page, PANELS[0].title)
+  const right = region(page, PANELS[1].title)
+  const aligned = async () => {
+    const a = (await plotOf(left).boundingBox())!
+    const b = (await plotOf(right).boundingBox())!
+    expect(a.x).toBeLessThan(b.x)
+    expect(a.y).toBe(b.y)
+    expect(a.height).toBe(b.height)
+  }
+
+  const first = right.getByRole('button', { name: /^North America/ })
+  const last = right.getByRole('button', { name: /^Converse/ })
+  expect((await last.boundingBox())!.y).toBeGreaterThan((await first.boundingBox())!.y)
+  await aligned()
+  await first.click()
+  await left.getByRole('button', { name: 'Data table' }).click()
+  await expect(left.getByRole('table')).toBeVisible()
+  await aligned()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const a = (await plotOf(left).boundingBox())!
+  const b = (await plotOf(right).boundingBox())!
+  expect(b.x).toBe(a.x)
+  expect(b.y).toBeGreaterThan(a.y + a.height)
+})
+
+test('overview pairs profit and capital bridges with trends and shows annual estimates', async ({ page, baseURL }) => {
+  await openCompany(page, baseURL!, { overview: true })
+  const profit = page.getByRole('region', { name: 'Revenue to net income' })
+  await expect(profit).toContainText('−$60M')
+  expect(await profit.locator('ol').evaluate((list) => list.scrollHeight <= list.clientHeight)).toBe(true)
+  await expect(page.getByRole('region', { name: 'Capital structure' })).toContainText('$11.0B')
+  await expect(page.getByRole('region', { name: 'Valuation summary' })).toContainText('20.00×')
+  const ratios = page.getByRole('region', { name: 'Valuation ratios' })
+  await ratios.getByRole('button', { name: 'Data table' }).click()
+  await expect(ratios.getByRole('table')).toContainText('2.50×')
+  await page.setViewportSize({ width: 320, height: 800 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
