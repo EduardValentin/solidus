@@ -80,13 +80,11 @@ export function ChartTooltip({ period, values }: { period: string; values: (Char
 type Props = {
   legend: ReactNode
   children: ReactNode
-  tableControl: ReactNode
-  notes?: ReactNode
   tableOpen?: boolean
   enlarged?: boolean
 }
 
-export function ChartFrame({ legend, children, tableControl, notes, enlarged, tableOpen }: Props) {
+export function ChartFrame({ legend, children, enlarged, tableOpen }: Props) {
   return (
     <div className="@container min-w-0">
       {legend}
@@ -98,12 +96,6 @@ export function ChartFrame({ legend, children, tableControl, notes, enlarged, ta
       >
         {children}
       </div>
-      {(notes || tableControl) && (
-        <div className="flex items-center justify-end px-2 pb-1">
-          {notes}
-          {tableControl}
-        </div>
-      )}
     </div>
   )
 }
@@ -135,7 +127,6 @@ export function PanelSkeleton({
               </div>
             </div>
           }
-          tableControl={null}
         >
           <div className="h-full rounded-control bg-raised" />
         </ChartFrame>

@@ -1,7 +1,8 @@
 import { Table2 } from 'lucide-react'
 import { useContext, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
-import { Button } from '../../ui/Button.tsx'
+import { IconButton } from '../../ui/Button.tsx'
 import { ChartFrame } from '../../ui/ChartFrame.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { SeriesTable } from '../frame/SeriesTable.tsx'
@@ -74,20 +75,30 @@ function ChartView({ chart, data, stacked, enlarged, rowActions, rowMarkers, lev
   }
   const notes = notesFor(data, enlarged ? 'trend' : level, chart)
   const caption = data.title + ', exact values'
+  const { actions } = useContext(ChartDialogs)
+  const controls = (
+    <>
+      {notes && <PanelNotes compact title={data.title} notes={notes} />}
+      {canToggle && (
+        <IconButton
+          icon={Table2}
+          label={showTable ? 'Hide table' : 'Data table'}
+          aria-expanded={showTable}
+          pressed={showTable}
+          onClick={chart.toggleTable}
+        />
+      )}
+    </>
+  )
   return (
     <>
+      {!enlarged && actions !== undefined ? actions && createPortal(controls, actions) : (
+        <div className="flex justify-end gap-2">{controls}</div>
+      )}
       <ChartFrame
         enlarged={enlarged}
         tableOpen={showTable}
         legend={<Legend entries={chart.legend} onToggle={chart.toggle} onShowAll={chart.showAll} />}
-        notes={notes && <PanelNotes title={data.title} notes={notes} />}
-        tableControl={
-          canToggle && (
-            <Button size="compact" icon={Table2} variant="plain" aria-expanded={showTable} onClick={chart.toggleTable}>
-              {showTable ? 'Hide table' : 'Data table'}
-            </Button>
-          )
-        }
       >
         <ChartWindow view={view}>
           <Inspect title={data.title} chart={chart}>

@@ -24,9 +24,9 @@ export function ResearchOverview({ company, onStarted }: Props) {
   const researched = depth !== 'loaded'
 
   return (
-    <section aria-label="Research" className="mt-4 min-w-0">
+    <section aria-label="Research" className="min-w-0">
       {data && researched && written ? (
-        <div className="grid items-start gap-4 large:grid-cols-2">
+        <div className="grid items-start gap-4">
           <ReportLinks ticker={ticker} items={data.items} />
           <JudgmentLinks ticker={ticker} items={data.items} />
         </div>
@@ -42,7 +42,12 @@ export function ResearchOverview({ company, onStarted }: Props) {
           }
         >
           {data ? (
-            <ResearchAction ticker={ticker} researched={false} onStarted={onStarted} />
+            <div className="grid justify-items-start gap-4">
+              <p className="max-w-prose text-control text-secondary">
+                Review the business, its financial performance and the risks behind the numbers.
+              </p>
+              <ResearchAction ticker={ticker} researched={false} onStarted={onStarted} />
+            </div>
           ) : error ? (
             <ReadFailure what="The research" error={error} onRetry={refetch} />
           ) : (

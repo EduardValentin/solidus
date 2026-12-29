@@ -2,8 +2,8 @@ import type { Ref } from 'react'
 
 import { isActive, type Run } from '../../api/runs.ts'
 import { Disclosure } from '../../ui/Disclosure.tsx'
-import { Facts } from '../../ui/Facts.tsx'
 import { dollars, runTime, sentence } from '../../ui/format.ts'
+import { Facts } from '../../ui/Facts.tsx'
 import { Meter } from '../../ui/Meter.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Panel } from '../../ui/Panel.tsx'
@@ -53,18 +53,18 @@ export function RunOutcome({ run, as, ref }: { run: Run; as?: 'h2' | 'h3'; ref?:
       title={isActive(run) ? 'Progress' : 'Outcome'}
       actions={<RunBadge run={run} />}
     >
-      <div className="grid gap-4 text-body wrap-anywhere">
+      <div className="grid gap-3 text-body wrap-anywhere">
         {run.error && <Notice tone={run.status === 'failed' ? 'loss' : 'warn'}>{run.error}</Notice>}
         {run.result !== null && run.result !== run.error && !isActive(run) && (
           <Result text={run.result} shown={[run.error, ...said]} />
         )}
         <Meter
-          label="Estimate"
+          label="Estimated budget used"
           words={`${least}${dollars(run.estimated_usd)} of ${dollars(run.budget_usd)}`}
           value={run.estimated_usd}
           max={run.budget_usd}
         />
-        <Facts facts={dates(run)} />
+        <Facts inline facts={dates(run)} />
         <Text kind="quiet" as="p">
           {sentence(run.estimate_note)}
         </Text>

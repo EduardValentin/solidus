@@ -2,7 +2,7 @@ import { NotebookText, TriangleAlert } from 'lucide-react'
 import { createContext, useContext, useState } from 'react'
 
 import type { Level, PanelData } from '../../api/panels.ts'
-import { Button } from '../../ui/Button.tsx'
+import { Button, IconButton } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { DEFAULT_RANGE } from '../chart/chartRange.ts'
@@ -57,14 +57,21 @@ export function AllGaps({ close }: { close: () => void }) {
   )
 }
 
-export function PanelNotes({ title, notes }: { title: string; notes: Notes }) {
+export function PanelNotes({ title, notes, compact }: { title: string; notes: Notes; compact?: boolean }) {
   const [open, setOpen] = useState(false)
   const allGaps = useContext(OpenGaps)
   const close = () => setOpen(false)
   const label = notes.hasGaps ? 'Data gaps' : 'Notes'
   return (
     <>
-      <Button
+      {compact ? (
+        <IconButton
+          label={label}
+          icon={notes.hasGaps ? TriangleAlert : NotebookText}
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+        />
+      ) : <Button
         size="compact"
         icon={notes.hasGaps ? TriangleAlert : NotebookText}
         variant="plain"
@@ -72,7 +79,7 @@ export function PanelNotes({ title, notes }: { title: string; notes: Notes }) {
         onClick={() => setOpen(true)}
       >
         {label}
-      </Button>
+      </Button>}
       {open && (
         <Dialog
           open

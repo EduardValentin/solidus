@@ -24,7 +24,7 @@ export function StatusBanner({ company }: { company: CompanyStatus }) {
       {jobs.map((job) => (
         <p key={job.id} className="flex flex-wrap items-center gap-2 text-secondary">
           <JobStatus jobs={[job]} />
-          {JOB_WORDS[job.kind] ?? job.kind}: {job.progress ?? (job.status === 'running' ? 'working' : 'waiting')}
+          {JOB_WORDS[job.kind] ?? job.kind}{job.progress && job.progress !== job.status && job.progress !== 'waiting' && ': ' + job.progress}
         </p>
       ))}
     </section>

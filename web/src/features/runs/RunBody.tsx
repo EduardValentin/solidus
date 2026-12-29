@@ -25,10 +25,10 @@ export function RunBody({ run, events, outcomeRef, headings = 'h2' }: Props) {
   return (
     <div className="@container min-w-0">
       <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-3">
-        <div className="min-w-0 @4xl:col-span-2">
+        <div className="min-w-0 col-span-full">
           <RunOutcome ref={outcomeRef} run={run} as={headings} />
         </div>
-        <div className="min-w-0 empty:hidden @4xl:col-start-3 @4xl:row-span-2 @4xl:row-start-1">
+        <div className="min-w-0 empty:hidden @4xl:col-start-3 @4xl:row-start-2">
           <RecordList className="empty:hidden">
             <RunFindings steps={run.steps} />
             <TokenUsage usage={run.usage} />

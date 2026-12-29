@@ -5,13 +5,16 @@ import { TableNotes } from '../frame/PanelNotes.tsx'
 import type { PanelProps } from '../registry.ts'
 import { isOverPeriods, newestFirst } from '../frame/periodOrder.ts'
 
+import { StatementHistory } from './StatementHistory.tsx'
+
+const statements = ['income_statement', 'balance_sheet', 'cash_flow', 'quarterly_results']
 const TREND_PERIODS = 5
 
 /** A table the service built: every cell is its own text. */
 export function BuiltTable({ data, level, rowMarkers, rowActions }: PanelProps) {
   const table = data.table
   if (!table) return <TableNotes data={data} level={level} />
-  const { shown, newest } = columnsAt(level, table)
+  const { shown, newest, ordered } = columnsAt(level, table)
   const quarter = table.name === 'quarter_results' ? asQuarterPreview(level, shown) : null
 
   return (
@@ -26,6 +29,12 @@ export function BuiltTable({ data, level, rowMarkers, rowActions }: PanelProps) 
         table={quarter?.table ?? shown}
         corner={table.columns[0] || unitOf(table.title)}
         newest={newest}
+        rowHeading={statements.includes(table.name) && newest === 1 ? (index) => (
+          <StatementHistory
+            columns={ordered.columns}
+            row={ordered.rows[level === 'trend' ? table.preview_rows[index] : index]}
+          />
+        ) : undefined}
         compact={quarter !== null}
         rowMarkers={rowMarkers}
         rowActions={rowActions}
@@ -44,6 +53,7 @@ function columnsAt(level: PanelProps['level'], table: TableData) {
   const rows = trend ? ordered.preview_rows.map((place) => ordered.rows[place]) : ordered.rows
 
   return {
+    ordered,
     newest: periods ? 1 : -1,
     shown: {
       ...ordered,

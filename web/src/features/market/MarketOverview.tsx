@@ -1,4 +1,4 @@
-import { ChartNoAxesCombined, Expand, X } from 'lucide-react'
+import { ChartNoAxesCombined, Expand } from 'lucide-react'
 import { useState } from 'react'
 
 import { useIndicatorsData, usePrices, useSeries, type Indicator, type PriceHistory } from '../../api/market.ts'
@@ -60,6 +60,7 @@ function Market({ ticker, history, source }: { ticker: string; history: PriceHis
   const [range, change] = useState<WindowBounds | string>('1y')
   const [averages, setAverages] = useState<string[]>([])
   const [selected, setSelected] = useState<Indicator[]>([])
+  const [hidden, setHidden] = useState<string[]>([])
   const count = history.days.length
   const picked = typeof range === 'string' ? range : undefined
   const periodStart = picked ? history.performance?.[picked]?.start : undefined
@@ -69,15 +70,24 @@ function Market({ ticker, history, source }: { ticker: string; history: PriceHis
   const view: Navigation = { count, size, start, change, min: 2, reset: () => change('1y') }
   const reads = useIndicatorsData(selected)
   const overlays = selected.map((item, index) => ({
+    key: keyOf(item),
     label: nameOf(item),
     unit: item.unit,
     points: reads[index].data?.points ?? [],
     status: reads[index].isPending ? 'Loading' : reads[index].isError ? 'Unavailable' : undefined,
   }))
   const daily = history.change_pct
-  const toggleAverage = (key: string) =>
+  function resetVisibility(key: string) {
+    const keys = [...averages, ...selected.map(keyOf)]
+    const lastVisible = keys.includes(key) && keys.every((each) => each === key || hidden.includes(each))
+    setHidden(hidden.filter((each) => each !== key && !(lastVisible && each === 'price')))
+  }
+  const toggleAverage = (key: string) => {
+    resetVisibility(key)
     setAverages(averages.includes(key) ? averages.filter((each) => each !== key) : [...averages, key])
+  }
   const toggle = (item: Indicator) => {
+    resetVisibility(keyOf(item))
     const rest = selected.filter((each) => keyOf(each) !== keyOf(item))
     setSelected(rest.length === selected.length ? [...selected, item] : rest)
   }
@@ -108,25 +118,15 @@ function Market({ ticker, history, source }: { ticker: string; history: PriceHis
           </Button>
         )}
       </div>
-      <div className="flex flex-wrap gap-x-4">
-        {averages.map((key, index) => (
-          <Button
-            key={key}
-            trailing={X}
-            variant="plain"
-            aria-label={'Remove ' + key + '-day moving average'}
-            onClick={() => toggleAverage(key)}
-          >
-            <span className={['text-gain', 'text-warn', 'text-loss'][index]}>{key}-day moving average</span>
-          </Button>
-        ))}
-      </div>
       <PricePlot
         history={history}
         view={view}
         averages={averages}
         expanded={full}
         overlays={overlays}
+        hidden={hidden}
+        onHidden={setHidden}
+        removeAverage={toggleAverage}
         removeOverlay={(index) => toggle(selected[index])}
       />
       <PricePerformance history={history} view={view} picked={picked} pick={change} />
@@ -136,6 +136,7 @@ function Market({ ticker, history, source }: { ticker: string; history: PriceHis
           available={Object.keys(history.averages).filter((key) => Number(key) <= count)}
           {...{ averages, selected, toggleAverage, toggle }}
           apply={(sizes, items) => {
+            setHidden([])
             setAverages(sizes)
             setSelected(items)
             setChoosing(false)

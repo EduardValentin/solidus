@@ -1,3 +1,4 @@
+import { ChartLine } from 'lucide-react'
 import { cx } from 'class-variance-authority'
 import type { ReactNode } from 'react'
 
@@ -137,5 +138,20 @@ export function DataTable<Key extends string>({ caption, unit, columns, rows, no
       </div>
       {notes && <div className="inset-panel text-caption text-secondary">{notes}</div>}
     </>
+  )
+}
+
+export function HistoryButton({ title, onOpen }: { title: string; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      title={'Chart of ' + title}
+      className="hit inline-flex max-w-full items-center gap-2 text-left hover:text-accent focus-visible:text-accent"
+      onClick={onOpen}
+    >
+      {title}
+      <ChartLine aria-hidden size={16} className="shrink-0 text-quiet group-hover:text-accent" />
+    </button>
   )
 }
