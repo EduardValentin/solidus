@@ -38,7 +38,7 @@ Use `Text` for a supporting note, quiet label, strong value or problem. Use `Sta
 
 ## Adding a panel
 
-Follow recipe 2 in `AGENTS.md`. Register the component, plot flag and skeleton in `KINDS` in `web/src/panels/registry.ts`. Its keys come from the generated working panel types. Override `isEmpty` when the usual check for periods, table rows, members and headline misses the new data. Teach Glance how to summarise it. Keep chart actions in the panel header through `ChartDialogs`. Pass `rowMarkers` and `rowActions` through to each table of rows.
+Follow [recipe 2 in the developer guide](development.md#2-a-panel-type). Register the component, plot flag and skeleton in `KINDS` in `web/src/panels/registry.ts`. Its keys come from the generated working panel types. Override `isEmpty` when the usual check for periods, table rows, members and headline misses the new data. Teach Glance how to summarise it. Keep chart actions in the panel header through `ChartDialogs`. Pass `rowMarkers` and `rowActions` through to each table of rows.
 
 Use `useChart` and `ChartPanel` for a plot. For a new mark extend `Shape` and `SHAPES` in `web/src/panels/chart/`. Only a mark anchored to a column receives the stacking flag. Point labels stay at the height of the observation. Share the observations, range and visibility with inspection and the expanded view. The development gallery renders this same chart path. Add each new UI component to the gallery and exercise it in `web/src/app/SystemPage.test.tsx`.
 

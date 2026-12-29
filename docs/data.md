@@ -8,11 +8,19 @@ The data service collects the SEC filings, share prices and documents of US-list
 
 ## Collecting
 
-The tools are listed in [`AGENTS.md`](../AGENTS.md#tools).
+The tools are listed in [the developer guide](development.md#tools).
 
 The collecting tools return a receipt: what was collected, what is missing, and which checks failed. They never return the data itself. Read the data back with `read_data`.
 
 A first collection normally ends `complete_with_gaps`: some line items have no source yet, and some balance-sheet lines are not yet assigned to a line item. Close those gaps by reading the statement as filed with `read_statement_as_filed` and proposing mappings with `propose_mapping`.
+
+### Company rules and shared examples
+
+The ticker-scoped `mappings` and `breakdowns` tables are the company rule registry. Each row keeps its fiscal range and source. A ticker that changes SEC issuer cannot inherit the prior issuer's data. Collection reads company corrections and shared examples into separate types. Only company corrections can be saved through the proposal tools.
+
+`propose_mapping` and `propose_breakdown` default to `company_only=true`. Existing rows migrate as company-only. A caller can offer a standard example with `company_only=false`. The service still checks eligibility. A private rule using a standard tag stays private. Shared examples never contain company rules, dates, amounts, citations or formulas.
+
+On the first collection of a new annual filing, the service tries the preceding year's successful bounded rules for remaining gaps. Every input needs the same filed tag, caption, unit, sign and total status. Note sources stay annual. The same proposal checks apply to the new figures. Revenue members must keep their dimensions and reconcile to current revenue. A successful match saves a separate company-only row for the new year. A mapping records its origin as `company_rule` or `company_note`. The original date range stays intact. A historical correction cannot overwrite an existing current selection. Refresh, quarterly updates and Close gaps all use this collection path.
 
 ### Reusable annual rules
 
@@ -112,6 +120,6 @@ make down
 
 The port here and below is the default; `make status` prints this checkout's address.
 
-The routes are in the tool table of [`AGENTS.md`](../AGENTS.md#tools); the health check is `GET /api/health`, and `GET /api/runs/{run_id}/events/stream` has no tool.
+The routes are in the tool table of [the developer guide](development.md#tools); the health check is `GET /api/health`, and `GET /api/runs/{run_id}/events/stream` has no tool.
 
 While it runs, `http://localhost:8321/docs` lists every operation. The local stack answers only on this machine, and it has no authentication: anything running on this machine can use it.

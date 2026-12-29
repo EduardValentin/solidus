@@ -128,4 +128,4 @@ Then restore `db.dump` with the `pg_restore` line above into a new, empty databa
 | `docs/` | The manual by topic |
 | `deploy/`, `.github/` | CI and the deploy to the author's server |
 
-`make` lists every command. [`AGENTS.md`](AGENTS.md) is the manual for changing the code.
+`make` lists every command. Read [the project principles](AGENTS.md) and [the developer guide](docs/development.md) before changing the code.

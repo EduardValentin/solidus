@@ -202,6 +202,10 @@ DECLARED_LINE_ITEM = (
 DECLARATION_YEAR_FROM = "The first fiscal year the declaration covers, or null for every year up to fiscal_year_to."
 DECLARATION_YEAR_TO = "The last fiscal year the declaration covers, or null for every year from fiscal_year_from."
 FISCAL_YEAR_FROM = "The first fiscal year the mapping covers, or null for every year up to fiscal_year_to."
+COMPANY_ONLY = (
+    "Keep this source private to the company. Set false only to offer a generic standard-tag example. "
+    "The service still excludes custom tags, formulas and unapproved captions."
+)
 FISCAL_YEAR_TO = "The last fiscal year the mapping covers, or null for every year from fiscal_year_from."
 FIGURE_NAME = "A short name for the figure, such as revenue_guidance."
 PERIOD = (

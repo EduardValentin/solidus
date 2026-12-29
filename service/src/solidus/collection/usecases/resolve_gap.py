@@ -23,7 +23,7 @@ def _refused(reason: str) -> dict:
 
 
 def _refusals(source: GapEvidence, derived: DerivedCompany) -> list[str]:
-    if source in derived.saved.evidence:
+    if source in derived.saved.company.evidence:
         return ["this gap already has a cited resolution"]
     if source not in derived.applied_evidence:
         return ["only an open gap with a filed statement and no conflicting source or failed identity can be closed"]

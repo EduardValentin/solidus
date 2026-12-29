@@ -155,7 +155,7 @@ class InMemoryReader:
         examples = {
             MappingExample(m.line_item, r.concept, r.label, r.unit, r.negated, r.is_total, r.statement == "note")
             for other, mappings in self._database.mappings.items() if other != ticker
-            for m in mappings
+            for m in mappings if not m.company_only
             for v in self.line_item_values(other)
             if v.line_item == m.line_item and v.expression == m.expression and m.years.covers(v.fiscal_year)
             and v.status == "resolved" and v.period_type == "FY"
@@ -529,7 +529,7 @@ _ROW_BUILDERS: Mapping[str, Callable[[_Database], list[dict]]] = {
         for ticker, entry in _each(d.filed_rows)],
     "mappings": lambda d: [
         {"ticker": ticker, "line_item": m.line_item, "expression": m.expression,
-         "fiscal_year_from": m.fiscal_year_from, "fiscal_year_to": m.fiscal_year_to, "origin": m.origin}
+         "fiscal_year_from": m.fiscal_year_from, "fiscal_year_to": m.fiscal_year_to, "origin": m.origin, "company_only": m.company_only}
         for ticker, m in _each(d.mappings)],
     "declarations": lambda d: [
         {"ticker": ticker, "line_item": each.line_item, "fiscal_year_from": each.fiscal_year_from,
@@ -540,7 +540,7 @@ _ROW_BUILDERS: Mapping[str, Callable[[_Database], list[dict]]] = {
     "breakdowns": lambda d: [
         {"ticker": ticker, "name": b.name, "line_item": b.line_item,
          "members": [{"name": member.name, "tags": list(member.tags)} for member in b.members],
-         "fiscal_year_from": b.fiscal_year_from, "fiscal_year_to": b.fiscal_year_to}
+         "fiscal_year_from": b.fiscal_year_from, "fiscal_year_to": b.fiscal_year_to, "company_only": b.company_only}
         for ticker, b in _each(d.breakdowns)],
     "breakdown_figures": lambda d: [
         {"ticker": ticker, "breakdown": f.breakdown, "member": f.member, "position": f.position,

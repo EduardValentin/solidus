@@ -42,7 +42,7 @@ from solidus.kernel.projection_trees import (
     TreeProjection,
 )
 from solidus.kernel.report_data import CompanyData, ReportData
-from solidus.kernel.reuse import BreakdownExample, reusable_mapping
+from solidus.kernel.reuse import BreakdownExample, reusable_mapping, scope_breakdown, standard_concept
 from solidus.kernel.records import (
     BREAKDOWN_NAMES,
     Breakdown,

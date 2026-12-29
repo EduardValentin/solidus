@@ -16,6 +16,7 @@ from solidus.kernel.facade import (
     BreakdownMember,
     BREAKDOWN_NAMES,
     InvalidTicker,
+    scope_breakdown,
     ticker_symbol,
 )
 from solidus.collection.ports.facade import DatabaseBusy
@@ -53,6 +54,7 @@ def propose_breakdown(
     members: object,
     fiscal_year_from: int | None = None,
     fiscal_year_to: int | None = None,
+    company_only: bool = True,
 ) -> BreakdownResult:
     try:
         ticker = ticker_symbol(ticker)
@@ -61,7 +63,8 @@ def propose_breakdown(
     shaped, misshapen = _members(members)
     if misshapen:
         return _rejected(misshapen)
-    breakdown = Breakdown(name, REVENUE, shaped, fiscal_year_from, fiscal_year_to)
+    breakdown = scope_breakdown(Breakdown(name, REVENUE, shaped, fiscal_year_from, fiscal_year_to),
+                                company_only=company_only)
     malformed = _malformed(breakdown)
     if malformed:
         return _rejected(malformed)

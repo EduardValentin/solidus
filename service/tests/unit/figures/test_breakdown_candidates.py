@@ -139,7 +139,8 @@ def test_multiple_reconciling_slices_are_ambiguous():
 def test_a_previous_selection_of_standard_members_must_reconcile_on_the_new_company():
     axis = "srt:StatementGeographicalAxis"
     members = (BreakdownMember("Old A", ("country:A",)), BreakdownMember("Old B", ("country:B",)))
-    examples = frozenset({BreakdownExample.from_breakdown(Breakdown("regions", "revenue", members, 2020, 2021))})
+    prior = Breakdown("regions", "revenue", members, 2020, 2021, company_only=False)
+    examples = frozenset({BreakdownExample.from_breakdown(prior)})
     rows = [row("country:A", 650, axis=axis), row("country:B", 350, axis=axis), row("ex:Abroad", 350, axis=axis)]
 
     chosen = breakdown_candidate("regions", [report(rows)], YEARS, examples)

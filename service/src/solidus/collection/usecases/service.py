@@ -37,11 +37,11 @@ class ContextOperations:
 
     def propose_mapping(
         self, *, ticker: str, line_item: str, expression: str,
-        fiscal_year_from: int | None, fiscal_year_to: int | None,
+        fiscal_year_from: int | None, fiscal_year_to: int | None, company_only: bool = True,
     ) -> dict:
         return mappings.propose_mapping(
             self._context, ticker=ticker, line_item=line_item, expression=expression,
-            fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to).to_dict()
+            fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to, company_only=company_only).to_dict()
 
     def resolve_gap(
         self, *, ticker: str, line_item: str, fiscal_year: int, outcome: str, document: str,
@@ -80,11 +80,11 @@ class ContextOperations:
 
     def propose_breakdown(
         self, *, ticker: str, name: str, members: object,
-        fiscal_year_from: int | None, fiscal_year_to: int | None,
+        fiscal_year_from: int | None, fiscal_year_to: int | None, company_only: bool = True,
     ) -> dict:
         return breakdowns.propose_breakdown(
             self._context, ticker=ticker, name=name, members=members,
-            fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to).to_dict()
+            fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to, company_only=company_only).to_dict()
 
     def read_table(self, *, company: str, table: str) -> dict:
         return report_tables.read_table(self._context, company=company, table=table)

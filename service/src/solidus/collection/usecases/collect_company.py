@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass, field
 from functools import partial
 
 from solidus.collection.usecases.chosen_breakdowns import candidate_breakdowns
+from solidus.collection.usecases.company_rules import CompanyRules
 from solidus.collection.usecases.corrections import Corrections
 from solidus.figures.facade import NOT_REPORTED
 from solidus.kernel.facade import Breakdown, CheckResult, InvalidTicker, LineItemValue, REGISTRY, ticker_symbol
@@ -70,19 +71,28 @@ def collect_company(context: ServiceContext, *, ticker: str) -> Receipt:
 
 
 def _write_with_candidates(context: ServiceContext, derived: DerivedCompany) -> tuple[DerivedCompany, list[str]]:
-    candidates = candidate_breakdowns(derived)
-    if not candidates:
+    rules = CompanyRules.for_new_year(context, derived)
+    trial = rules.apply_mappings(derived)
+    local = rules.verified_breakdowns(trial)
+    selected = {b.name for b in local}
+    candidates = [*local, *(b for b in candidate_breakdowns(trial) if b.name not in selected)]
+    if candidates:
+        trial = with_breakdowns(trial, candidates)
+    if not candidates and not trial.extra.mappings:
         return write_derived(context, derived), []
     try:
-        stored = write_derived(context, with_breakdowns(derived, candidates), save=Corrections(breakdowns=candidates),
-                               refusal=partial(_reasons_to_refuse, candidates))
+        stored = write_derived(context, trial, save=trial.extra,
+                               refusal=partial(_reasons_to_refuse, candidates, bool(local or trial.extra.mappings)))
     except WriteRefused:
         return write_derived(context, derived), []
     return stored, [candidate.name for candidate in candidates]
 
 
-def _reasons_to_refuse(candidates: Sequence[Breakdown], derived: DerivedCompany) -> list[str]:
-    saved = {b.name for b in derived.saved.breakdowns if len(b.members) > 1 and b.years.covers(derived.annual.fiscal_years[-1])}
+def _reasons_to_refuse(candidates: Sequence[Breakdown], reused: bool, derived: DerivedCompany) -> list[str]:
+    if reused:
+        return ["the saved rules changed during collection"]
+    saved = {b.name for b in derived.saved.company.breakdowns
+             if len(b.members) > 1 and b.years.covers(derived.annual.fiscal_years[-1])}
     clashes = [f"a breakdown named {candidate.name} was saved while this collection ran"
                for candidate in candidates if candidate.name in saved]
     failures = [sentence for candidate in candidates

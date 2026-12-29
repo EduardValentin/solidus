@@ -53,10 +53,11 @@ def register(server: MCPServer, operations: CollectionOperations, gate: RunGate)
         expression: Annotated[str, Field(description=descriptions.EXPRESSION)],
         fiscal_year_from: Annotated[int | None, Field(description=descriptions.FISCAL_YEAR_FROM)] = None,
         fiscal_year_to: Annotated[int | None, Field(description=descriptions.FISCAL_YEAR_TO)] = None,
+        company_only: Annotated[bool, Field(description=descriptions.COMPANY_ONLY)] = True,
     ) -> Result:
         return answer("propose_mapping", lambda: operations.propose_mapping(
             ticker=ticker, line_item=line_item, expression=expression,
-            fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to))
+            fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to, company_only=company_only))
 
     @described(descriptions.RESOLVE_GAP, scope=writes("ticker"))
     def resolve_gap(
@@ -128,10 +129,11 @@ def register(server: MCPServer, operations: CollectionOperations, gate: RunGate)
                            Field(description=descriptions.BREAKDOWN_MEMBERS)],
         fiscal_year_from: Annotated[int | None, Field(description=descriptions.BREAKDOWN_YEAR_FROM)] = None,
         fiscal_year_to: Annotated[int | None, Field(description=descriptions.BREAKDOWN_YEAR_TO)] = None,
+        company_only: Annotated[bool, Field(description=descriptions.COMPANY_ONLY)] = True,
     ) -> Result:
         return answer("propose_breakdown", lambda: operations.propose_breakdown(
             ticker=ticker, name=name, members=members,
-            fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to))
+            fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to, company_only=company_only))
 
     @described(descriptions.READ_TABLE, scope=READS)
     def read_table(company: Company, table: Annotated[str, Field(description=descriptions.REPORT_TABLE)]) -> Result:

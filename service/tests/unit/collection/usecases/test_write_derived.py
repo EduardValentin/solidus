@@ -28,7 +28,7 @@ def test_a_mapping_saved_between_the_derivation_and_the_write_is_in_the_values_s
     made_before = a_mapping_saved_after_the_derivation(collected_mini)
     stored = write_derived(collected_mini, made_before)
     assert stored_investments(collected_mini) == {2024: 100.0, 2025: 200.0}
-    assert stored is not made_before and list(stored.saved.mappings) == [BILLS]
+    assert stored is not made_before and list(stored.saved.company.mappings) == [BILLS]
 
 
 def test_a_derivation_made_with_the_saved_corrections_is_stored_as_it_is(collected_mini):
@@ -41,7 +41,7 @@ def test_a_check_that_fails_on_the_new_derivation_stores_nothing(collected_mini)
     with pytest.raises(WriteRefused) as refused:
         write_derived(collected_mini, made_before, refusal=lambda fresh: ["it no longer holds"])
     assert refused.value.reasons == ["it no longer holds"]
-    assert list(refused.value.derived.saved.mappings) == [BILLS]
+    assert list(refused.value.derived.saved.company.mappings) == [BILLS]
     assert stored_investments(collected_mini) == {2024: None, 2025: None}
 
 

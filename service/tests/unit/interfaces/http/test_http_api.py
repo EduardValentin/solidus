@@ -296,6 +296,21 @@ def test_propose_mapping_matches_the_mcp_tool(collected_mini, collected_client):
     assert over_http == over_mcp and over_http["accepted"] is False
 
 
+def test_offering_company_tags_over_http_and_mcp_still_saves_private_rules(collected_mini, collected_client):
+    proposal = {"line_item": "short_term_investments", "expression": "mini:TreasuryBillsCurrent",
+                "company_only": False}
+    split = {"ticker": "MINI", "name": "segments", "members": NORTH_SOUTH,
+             "fiscal_year_from": 2025, "company_only": False}
+
+    mapping = collected_client.post(f"{COMPANY}/mappings", json=proposal).json()
+    breakdown = mcp_call(collected_mini, "propose_breakdown", split)
+
+    assert mapping["accepted"] and breakdown["accepted"]
+    for table in ("mappings", "breakdowns"):
+        rows = collected_mini.raw_tables.rows(table, "MINI", {})
+        assert rows and all(row["company_only"] for row in rows)
+
+
 def test_a_collector_citation_is_read_back_from_the_company_page(context_mini, mini_sec):
     passage = "No interest expense was incurred in fiscal 2025."
     path = mini_sec / MINI_ACCESSION / "mini-20251231.htm"
@@ -732,7 +747,7 @@ STUB_ROUTES = [
     ("post", f"{COMPANY}/mappings",
      {"json": {"line_item": "revenue", "expression": "us-gaap:Revenues", "fiscal_year_from": 2020}},
      "propose_mapping", {**STUB_COMPANY, "line_item": "revenue", "expression": "us-gaap:Revenues",
-                         "fiscal_year_from": 2020, "fiscal_year_to": None}),
+                         "fiscal_year_from": 2020, "fiscal_year_to": None, "company_only": True}),
     ("post", f"{COMPANY}/not-reported", {"json": {"line_item": "revenue", "fiscal_year_to": 2022}},
      "declare_not_reported", {**STUB_COMPANY, "line_item": "revenue", "fiscal_year_from": None,
                               "fiscal_year_to": 2022}),
@@ -749,7 +764,7 @@ STUB_ROUTES = [
       "offset": 0}),
     ("post", f"{COMPANY}/breakdowns",
      {"json": {"name": "region", "members": NORTH_SOUTH, "fiscal_year_from": 2021}}, "propose_breakdown",
-     {**STUB_COMPANY, "name": "region", "members": NORTH_SOUTH, "fiscal_year_from": 2021, "fiscal_year_to": None}),
+     {**STUB_COMPANY, "name": "region", "members": NORTH_SOUTH, "fiscal_year_from": 2021, "fiscal_year_to": None, "company_only": True}),
     ("get", "/api/companies/MINI/report-tables/quarter_results", {"params": {"argument": "FY2026Q2"}}, "read_table",
      {"company": "MINI", "table": "quarter_results FY2026Q2"}),
     ("get", "/api/companies/MINI/report-tables/income_statement", {}, "read_table",

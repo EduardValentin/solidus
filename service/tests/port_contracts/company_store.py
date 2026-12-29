@@ -744,7 +744,7 @@ def test_reusable_examples_require_an_active_mapping_and_matching_filed_amount(s
                   label="General and administrative")
     value = replace(fy_value("general_admin", 2026, row.value), expression=row.concept)
     store.replace_filed_rows("ONE", 2026, "report", [row])
-    store.replace_mappings("ONE", "general_admin", [mapping(row.concept, line_item="general_admin")])
+    store.replace_mappings("ONE", "general_admin", [replace(mapping(row.concept, line_item="general_admin"), company_only=False)])
     store.replace_values("ONE", [value])
 
     assert store.mapping_examples("ONE") == set()
@@ -756,6 +756,10 @@ def test_reusable_examples_require_an_active_mapping_and_matching_filed_amount(s
     store.replace_values("ONE", [replace(value, value=99)])
     assert store.mapping_examples("TWO") == set()
     store.replace_values("ONE", [value])
+    private = mapping(row.concept, line_item="general_admin")
+    store.replace_mappings("ONE", "general_admin", [private])
+    assert store.mappings("ONE") == [private]
+    assert store.mapping_examples("TWO") == set()
     store.replace_mappings("ONE", "general_admin", [])
     assert store.mapping_examples("TWO") == set()
 
@@ -763,7 +767,7 @@ def test_reusable_examples_require_an_active_mapping_and_matching_filed_amount(s
 def test_reusable_breakdowns_require_stored_results_for_the_year_range(store):
     breakdown = Breakdown("segments", "revenue", (
         BreakdownMember("Issuer division A", ("us-gaap:AMember",)),
-        BreakdownMember("Issuer division B", ("us-gaap:BMember",))), 2025, None)
+        BreakdownMember("Issuer division B", ("us-gaap:BMember",))), 2025, None, company_only=False)
     store.replace_breakdowns("ONE", "segments", [breakdown])
     assert store.breakdown_examples("TWO") == set()
 
@@ -772,6 +776,11 @@ def test_reusable_breakdowns_require_stored_results_for_the_year_range(store):
     assert store.breakdown_examples("ONE") == set()
     assert store.breakdown_examples("TWO") == {
         BreakdownExample("segments", frozenset({("us-gaap:AMember",), ("us-gaap:BMember",)}))}
+
+    private = replace(breakdown, company_only=True)
+    store.replace_breakdowns("ONE", "segments", [private])
+    assert store.breakdowns("ONE") == [private]
+    assert store.breakdown_examples("TWO") == set()
 
     mixed = replace(breakdown, members=(breakdown.members[0], BreakdownMember("B", ("other:BMember",))))
     store.replace_breakdowns("ONE", "segments", [mixed])
@@ -782,7 +791,7 @@ def test_a_note_example_is_distinct_from_a_statement_example(store):
     row = replace(a_filed_row_of("note", 1, None), concept="us-gaap:AccountsPayableCurrent", label="Accounts payable")
     item = "accounts_payable"
     store.replace_filed_rows("ONE", 2026, "report", [row])
-    direct = mapping(row.concept, line_item=item)
+    direct = replace(mapping(row.concept, line_item=item), company_only=False)
     store.replace_mappings("ONE", item, [replace(direct, origin="agent_note")])
     store.replace_values("ONE", [replace(fy_value(item, 2026, row.value), expression=row.concept)])
 
@@ -818,7 +827,7 @@ def test_gap_evidence_belongs_to_one_company_line_and_year(store):
 ])
 def test_issuer_specific_examples_stay_local(store, concept, label):
     row = replace(a_filed_row_of("balance", 1, None), concept=concept, label=label)
-    direct = mapping(concept, line_item="current_debt")
+    direct = replace(mapping(concept, line_item="current_debt"), company_only=False)
     store.replace_filed_rows("ONE", 2026, "report", [row])
     store.replace_mappings("ONE", "current_debt", [direct])
     store.replace_values("ONE", [replace(fy_value("current_debt", 2026, row.value), expression=concept)])
