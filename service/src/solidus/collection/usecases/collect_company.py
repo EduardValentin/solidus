@@ -21,7 +21,7 @@ from solidus.collection.usecases.derivation import (
 )
 
 GAP_STATUSES = ("mismatch", "unmapped")
-STATUS_SEVERITY = ("mismatch", "unmapped", NOT_REPORTED, "computed", "resolved")
+STATUS_SEVERITY = ("mismatch", "unmapped", NOT_REPORTED, "not_disclosed", "computed", "resolved")
 
 
 @dataclass(frozen=True)
@@ -113,6 +113,8 @@ def _status_detail(status: str, years: Sequence[int]) -> str:
     listed = ", ".join(map(str, years))
     if status in GAP_STATUSES:
         return f"{status} in {listed}"
+    if status == "not_disclosed":
+        return f"not separately disclosed in {listed}"
     if status == NOT_REPORTED:
         return f"not reported in {listed}"
     return ""

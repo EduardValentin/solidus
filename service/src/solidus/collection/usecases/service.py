@@ -3,11 +3,13 @@ from solidus.collection.usecases import (
     collect_company as company,
     declarations,
     documents,
+    gap_sources,
     mappings,
     no_breakdown,
     prices,
     read,
     report_tables,
+    resolve_gap,
     text_figures,
     web_documents,
 )
@@ -30,6 +32,9 @@ class ContextOperations:
         return read.read_statement_as_filed(
             self._context, ticker=ticker, statement=statement, fiscal_year=fiscal_year)
 
+    def read_gap_sources(self, *, ticker: str, group: str, offset: int) -> dict:
+        return gap_sources.read_gap_sources(self._context, ticker=ticker, group=group, offset=offset)
+
     def propose_mapping(
         self, *, ticker: str, line_item: str, expression: str,
         fiscal_year_from: int | None, fiscal_year_to: int | None,
@@ -37,6 +42,15 @@ class ContextOperations:
         return mappings.propose_mapping(
             self._context, ticker=ticker, line_item=line_item, expression=expression,
             fiscal_year_from=fiscal_year_from, fiscal_year_to=fiscal_year_to).to_dict()
+
+    def resolve_gap(
+        self, *, ticker: str, line_item: str, fiscal_year: int, outcome: str, document: str,
+        passage: str, number_as_written: str | None, scale: str | None, scale_passage: str | None,
+    ) -> dict:
+        return resolve_gap.resolve_gap(
+            self._context, ticker=ticker, line_item=line_item, fiscal_year=fiscal_year, outcome=outcome,
+            document=document, passage=passage, number_as_written=number_as_written, scale=scale,
+            scale_passage=scale_passage)
 
     def declare_not_reported(
         self, *, ticker: str, line_item: str,

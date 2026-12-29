@@ -27,6 +27,8 @@ from fakes import (
     tool_server,
 )
 from solidus.app import config
+from solidus.app.runtime import recheck_statements
+from support.mini_company import MINI_ACCESSION
 from solidus.app.__main__ import main
 from solidus.app.config import PLACEHOLDER_USER_AGENT
 from solidus.interfaces.http.app import build_app
@@ -60,7 +62,9 @@ ROUTES = {
     ("post", "/api/companies/{ticker}/documents/collect"),
     ("post", "/api/companies/{ticker}/price/collect"),
     ("get", "/api/companies/{ticker}/statements/{statement}/{fiscal_year}/as-filed"),
+    ("get", "/api/companies/{ticker}/gap-sources/{group}"),
     ("post", "/api/companies/{ticker}/mappings"),
+    ("post", "/api/companies/{ticker}/gap-resolutions"),
     ("post", "/api/companies/{ticker}/not-reported"),
     ("post", "/api/companies/{ticker}/no-breakdown"),
     ("post", "/api/companies/{ticker}/text-figures"),
@@ -278,11 +282,54 @@ def test_statement_as_filed_matches_the_mcp_tool(collected_mini, collected_clien
     assert over_http == over_mcp and over_http["rows"]
 
 
+def test_gap_source_lookup_matches_the_mcp_tool(collected_mini, collected_client):
+    over_http = collected_client.get(f"{COMPANY}/gap-sources/balance").json()
+    over_mcp = mcp_call(collected_mini, "read_gap_sources", {"ticker": "MINI", "group": "balance"})
+
+    assert over_http == over_mcp and over_http["rows"]
+
+
 def test_propose_mapping_matches_the_mcp_tool(collected_mini, collected_client):
     proposal = {"line_item": "short_term_investments", "expression": "us-gaap:Revenues"}
     over_http = collected_client.post(f"{COMPANY}/mappings", json=proposal).json()
     over_mcp = mcp_call(collected_mini, "propose_mapping", {"ticker": "MINI", **proposal})
     assert over_http == over_mcp and over_http["accepted"] is False
+
+
+def test_a_collector_citation_is_read_back_from_the_company_page(context_mini, mini_sec):
+    passage = "No interest expense was incurred in fiscal 2025."
+    path = mini_sec / MINI_ACCESSION / "mini-20251231.htm"
+    path.write_text(path.read_text().replace("</body>", f"<p>{passage}</p></body>"))
+    recheck_statements(context_mini, "MINI")
+    with closing(context_mini.store()) as store:
+        store.mark_loaded("MINI", context_mini.now())
+        report, = store.documents("MINI")
+    service = CompanyService(CompanyPorts(context_mini.sec, context_mini.parser, context_mini.storage,
+                                          InMemoryJobQueue(), (), context_mini.now))
+    client = TestClient(build_app(operations_with(companies=service), allowed_hosts=TEST_HOSTS))
+
+    accepted = mcp_call(context_mini, "resolve_gap", {
+        "ticker": "MINI", "line_item": "interest_expense", "fiscal_year": 2025,
+        "outcome": "confirmed_zero", "document": report.path, "passage": passage})
+    gaps = client.get(COMPANY).json()["gaps"]
+
+    assert accepted["accepted"]
+    citation, = gaps["evidence"]
+    assert citation["passage"] == passage and citation["value"] == 0
+    assert not any(entry["label"] == citation["label"] and 2025 in entry["fiscal_years"]
+                   for group in gaps["groups"] for entry in group["entries"])
+
+
+def test_gap_resolution_requires_a_saved_report_over_http_and_mcp(collected_mini, collected_client):
+    claim = {"line_item": "research_development", "fiscal_year": 2025, "outcome": "confirmed_zero",
+             "document": DOCUMENT, "passage": PASSAGE}
+    write_document(collected_mini)
+
+    refused = collected_client.post(f"{COMPANY}/gap-resolutions", json=claim)
+    over_mcp = mcp_call(collected_mini, "resolve_gap", {"ticker": "MINI", **claim})
+
+    assert refused.status_code == 200 and refused.json() == over_mcp
+    assert not over_mcp["accepted"] and "annual_report_full" in over_mcp["reason"]
 
 
 def test_declare_not_reported_is_listed_described_and_answers_like_the_use_case(collected_mini, collected_client):
@@ -445,7 +492,7 @@ def test_the_openapi_document_lists_every_route_and_describes_every_body_field(c
                 for operation in operations.values() if "requestBody" in operation]
     schemas = [request["content"]["application/json"]["schema"] for request in requests]
     bodies = [schema["$ref"].rsplit("/", 1)[1] for schema in schemas if "$ref" in schema]
-    assert len(bodies) == 25
+    assert len(bodies) == 26
     plain_objects = [schema for schema in schemas if "$ref" not in schema]
     assert len(plain_objects) == 2 and all(schema["description"].strip() for schema in plain_objects)
     for body in bodies:
@@ -680,6 +727,8 @@ STUB_ROUTES = [
     ("post", f"{COMPANY}/price/collect", {}, "collect_price", STUB_COMPANY),
     ("get", f"{COMPANY}/statements/income/2025/as-filed", {}, "read_statement_as_filed",
      {**STUB_COMPANY, "statement": "income", "fiscal_year": 2025}),
+    ("get", f"{COMPANY}/gap-sources/balance?offset=5", {}, "read_gap_sources",
+     {**STUB_COMPANY, "group": "balance", "offset": 5}),
     ("post", f"{COMPANY}/mappings",
      {"json": {"line_item": "revenue", "expression": "us-gaap:Revenues", "fiscal_year_from": 2020}},
      "propose_mapping", {**STUB_COMPANY, "line_item": "revenue", "expression": "us-gaap:Revenues",

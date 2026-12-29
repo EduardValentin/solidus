@@ -114,6 +114,7 @@ def test_each_research_description_is_at_most_sixty_words():
     assert [name for name in RESEARCH_DESCRIPTIONS if len(getattr(descriptions, name).split()) > 60] == []
 
 AT_MOST_60_WORDS = (
+    "read_gap_sources",
     "explain_figure", "list_explanations", "company_layout", "list_panel_lines", "panel_data", "save_panel", "replace_panel",
     "remove_panel", "list_documents", "search_documents", "read_document", "save_projection_tree",
     "set_projection_values", "set_projection_reasoning", "settle_projection", "read_projection",

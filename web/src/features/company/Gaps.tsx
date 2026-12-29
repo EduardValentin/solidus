@@ -1,7 +1,8 @@
 import type { CompanyStatus } from '../../api/companies.ts'
 import type { Run } from '../../api/runs.ts'
-import { TriangleAlert } from 'lucide-react'
+import { BookOpen, TriangleAlert } from 'lucide-react'
 import { Disclosure } from '../../ui/Disclosure.tsx'
+import { Text } from '../../ui/Text.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { useCloseGaps } from './useCloseGaps.tsx'
@@ -12,14 +13,14 @@ type Props = { open: boolean; setOpen: (open: boolean) => void; company: Company
 export function Gaps({ open, setOpen, company, onStarted }: Props) {
   const groups = company.gaps?.groups ?? []
   const entries = groups.reduce((total, group) => total + group.entries.length, 0)
-  if (entries === 0) return null
-  const count = `${entries} data gap${entries === 1 ? '' : 's'}`
+  if (!entries && !company.gaps?.evidence?.length) return null
+  const count = !entries ? 'Filing evidence' : `${entries} data gap${entries === 1 ? '' : 's'}`
 
   return (
     <>
       <Button
         variant="plain"
-        icon={TriangleAlert}
+        icon={entries ? TriangleAlert : BookOpen}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
@@ -31,13 +32,13 @@ export function Gaps({ open, setOpen, company, onStarted }: Props) {
 }
 
 function GapsDialog({ count, company, setOpen, onStarted }: Omit<Props, 'open'> & { count: string }) {
-  const groups = company.gaps!.groups
+  const { groups, evidence = [] } = company.gaps!
   const { action, history, confirmation } = useCloseGaps(company.ticker, (run) => {
     setOpen(false)
     onStarted(run)
   })
   return (
-    <Dialog open title={count} onClose={() => setOpen(false)} footer={action}>
+    <Dialog open title={count} onClose={() => setOpen(false)} footer={groups.length > 0 && action}>
       <div className="divide-y divide-rule">
         {groups.map(({ sentence, entries }, index) => (
           <Disclosure key={sentence} title={sentence} open={index === 0}>
@@ -51,6 +52,27 @@ function GapsDialog({ count, company, setOpen, onStarted }: Omit<Props, 'open'> 
             </ul>
           </Disclosure>
         ))}
+        {evidence.length > 0 && (
+          <Disclosure title={`Annual report citations (${evidence.length})`} open={!groups.length}>
+            <ul className="grid gap-4">
+              {evidence.map(({ label, fiscal_year, outcome, value, accession, passage, scale_passage }) => (
+                <li key={`${label}-${fiscal_year}`} className="grid min-w-0 gap-1">
+                  <Text kind="strong">{label} · FY{fiscal_year}</Text>
+                  <Text kind="support">
+                    {outcome === 'confirmed_zero' ? 'Confirmed zero' : value === null
+                      ? 'Not separately disclosed'
+                      : `Reported $${value.toLocaleString('en-US')}`}
+                  </Text>
+                  <blockquote className="wrap-anywhere">
+                    {scale_passage && <p>{scale_passage}</p>}
+                    <p>{passage}</p>
+                  </blockquote>
+                  <Text kind="note">Form 10-K · {accession}</Text>
+                </li>
+              ))}
+            </ul>
+          </Disclosure>
+        )}
       </div>
       {history}
       {confirmation}

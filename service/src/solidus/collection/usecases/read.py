@@ -43,11 +43,17 @@ def read_statement_as_filed(
     ticker = ticker_symbol(ticker)
     with closing(context.read_store()) as store, store.transaction():
         values = [value for value in store.line_item_values(ticker, fiscal_year) if value.period_type == ANNUAL]
-        annual_report = annual_report_of(store, StatementOfYear(ticker, statement, values))
-        if annual_report is None:
-            return []
-        rows = annual_report.rows
-        parents = store.calculation_parents(ticker, annual_report.accession, statement)
+        return statement_rows(store, StatementOfYear(ticker, statement, values))
+
+
+def statement_rows(store: StoreReader, wanted: "StatementOfYear") -> list[dict]:
+    annual_report = annual_report_of(store, wanted)
+    if annual_report is None:
+        return []
+    statement, values = wanted.statement, wanted.annual_values
+    fiscal_year = values[0].fiscal_year
+    rows = annual_report.rows
+    parents = store.calculation_parents(wanted.ticker, annual_report.accession, statement)
     return [
         {
             "position": row.position,

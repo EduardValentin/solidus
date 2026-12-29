@@ -16,6 +16,7 @@ from solidus.kernel.records import (
     Company,
     Fact,
     FiledRow,
+    GapEvidence,
     Filing,
     InsiderTransaction,
     KnownCompany,
@@ -100,6 +101,7 @@ class _Database:
     checks: dict[str, list[CheckResult]] = field(default_factory=dict)
     year_end_changes: dict[str, list[YearEndChange]] = field(default_factory=dict)
     mappings: dict[str, list[LineItemMapping]] = field(default_factory=dict)
+    evidence: dict[tuple[str, str, int], GapEvidence] = field(default_factory=dict)
     declarations: dict[str, list[NotReportedDeclaration]] = field(default_factory=dict)
     no_breakdown_declarations: dict[str, list[str]] = field(default_factory=dict)
     breakdowns: dict[str, list[Breakdown]] = field(default_factory=dict)
@@ -166,6 +168,10 @@ class InMemoryReader:
     def mappings(self, ticker: str) -> list[LineItemMapping]:
         return list(self._database.mappings.get(ticker, []))
 
+    def gap_evidence(self, ticker: str) -> list[GapEvidence]:
+        return sorted((e for (company, _, _), e in self._database.evidence.items() if company == ticker),
+                      key=lambda e: (-e.fiscal_year, e.line_item))
+
     def declarations(self, ticker: str) -> list[NotReportedDeclaration]:
         return list(self._database.declarations.get(ticker, []))
 
@@ -226,6 +232,9 @@ class InMemoryReader:
     def filed_rows(self, ticker: str, accession: str, statement: str) -> list[FiledRow]:
         return [entry.row for entry in self._ordered_filed_rows(ticker)
                 if (entry.accession, entry.row.statement) == (accession, statement)]
+
+    def segments(self, ticker: str, accession: str) -> list[SegmentFigure]:
+        return [entry.figure for entry in self._database.segments.get(ticker, []) if entry.accession == accession]
 
     def labels(self, ticker: str) -> dict[str, str]:
         ordered = sorted(self._ordered_filed_rows(ticker), key=lambda entry: entry.fiscal_year)
@@ -378,6 +387,9 @@ class InMemoryStore(InMemoryReader):
     def replace_mappings(self, ticker: str, line_item: str, mappings: Sequence[LineItemMapping]) -> None:
         saved = self._database.mappings.get(ticker, [])
         self._database.mappings[ticker] = _replaced(saved, mappings, lambda each: each.line_item == line_item)
+
+    def save_gap_evidence(self, ticker: str, evidence: GapEvidence) -> None:
+        self._database.evidence[ticker, evidence.line_item, evidence.fiscal_year] = evidence
 
     def add_declaration(self, ticker: str, declaration: NotReportedDeclaration) -> None:
         def key(each: NotReportedDeclaration) -> tuple:

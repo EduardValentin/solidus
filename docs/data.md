@@ -26,7 +26,19 @@ An accepted `propose_mapping` also provides an example for later collections of 
 
 When the consolidated tag is missing, a rule can sum dimensional members for intangible assets or acquisitions. The sum must reconcile with the filing's signed calculation, including every sibling and the consolidated parent. The service can also compute gross profit, combined selling and administrative expenses or total liabilities from checked statement lines. Liabilities need an independent sum of classified components. A current portion of long-term debt in the notes must reconcile with noncurrent debt and the total in one filing. Annual evidence alone does not establish a quarterly source.
 
-Every line item is `resolved`, `computed`, `unmapped`, `mismatch` or `not_reported`. The detail records the reason. A line marked `not_reported` has no value. Full balance-sheet coverage can establish absence. A reconciled set of classified current assets can settle inventory or short-term investments independently. When selling and administrative expenses appear together with no separate lines, the components remain empty. Dividend payments can be marked absent when the signed financing total reconciles entirely to known non-dividend flows. For other income or cash-flow absences use `declare_not_reported`. The service reapplies declarations from the `declarations` table only where it found no source.
+Every line item is `resolved`, `computed`, `unmapped`, `mismatch`, `not_disclosed` or `not_reported`. The detail records the reason. A line marked `not_reported` has no value. Full balance-sheet coverage can establish absence. A reconciled set of classified current assets can settle inventory or short-term investments independently. When selling and administrative expenses appear together with no separate lines, the components remain empty. Dividend payments can be marked absent when the signed financing total reconciles entirely to known non-dividend flows. The separate `declare_not_reported` operation remains available for income and cash-flow declarations. The service reapplies declarations from the `declarations` table only where it found no source.
+
+### Finding sources for open gaps
+
+`read_gap_sources` reads stored data for one company. Each statement group (`income`, `balance`, `cash_flow`) returns unassigned rows across unresolved years, grouped by tag, label, unit and total status. Balance results include relevant note candidates. The first page lists missing statements and report paths. The `breakdowns` group returns annual revenue members for the latest year using the same period and tag selection as automatic collection. An unavailable source cannot establish absence.
+
+Follow `next_offset` until it is null before proposing changes. Use `read_statement_as_filed` for context on a particular year. The index offers candidates only. The existing proposal and citation operations validate every write.
+
+### Annual report evidence
+
+Close gaps prepares searchable `annual_report_full` documents for years with unmapped lines. The collector tries structured sources first. For a remaining annual USD line it can call `resolve_gap` with an exact passage from that fiscal year's 10-K. The agent judges meaning, scope and period. The service checks the filing, passage, quoted number and scale, conflicting sources and accounting identities. Missing or ambiguous evidence leaves the gap open.
+
+A reported amount or an explicit zero becomes a resolved annual value. A line explicitly combined with another amount becomes `not_disclosed` and stays empty in calculations. The company dialog shows the source passage, scale heading and accession. Each refresh checks the document fingerprint and the original and latest filing accessions. A change requires fresh evidence. Structured sources take priority. A citation never creates a mapping, a quarterly source or a rule for another company.
 
 ### Extending a rule
 

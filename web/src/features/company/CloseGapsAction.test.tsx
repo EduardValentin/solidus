@@ -48,7 +48,7 @@ describe('CloseGapsAction', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Close gaps' }))
     expect(screen.getByRole('dialog', { name: 'Close gaps' })).toHaveTextContent(
-      'The collector reads the filed statements of NKE and its peers and proposes a source for each gap. The service tests each proposal and keeps only what passes.',
+      'The agent checks the statements of NKE and its peers. For gaps that remain, it can cite the annual report for an amount, an explicit zero or a line that is not separately disclosed. Unclear gaps stay open.',
     )
     await vi.waitFor(() => expect(screen.getByRole('spinbutton')).toHaveValue(3))
     await userEvent.click(screen.getByRole('button', { name: 'Start' }))

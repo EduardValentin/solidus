@@ -29,7 +29,8 @@ def line_item(name: str, *years: int) -> dict:
 class World:
     def __init__(self, gaps: dict[str, dict], peers: tuple[str, ...] = ()) -> None:
         self.gaps = gaps
-        self.plan = CloseGapsPlan(lambda ticker: self.gaps.get(ticker, NO_GAPS), lambda company: list(peers))
+        self.plan = CloseGapsPlan(lambda ticker: self.gaps.get(ticker, NO_GAPS), lambda company: list(peers),
+                                  lambda ticker: "complete_with_gaps")
         self.runs, self.storage, self.jobs = InMemoryRunStore(), InMemoryStorage(), InMemoryJobQueue()
         with closing(self.storage.open()) as store:
             store.register_company(Company("ACME", "0000000002", "ACME", "1231"))
@@ -85,10 +86,11 @@ def test_the_collector_runs_for_each_company_that_has_a_gap():
 
     assert [(task.step, task.agent, task.input) for task in runner.tasks] == [
         ("collect.ACME", "data-collector",
-         "ACME\ncost_of_revenue: no source found, 2019, 2020\nsegments: no breakdown"),
-        ("collect.BETA", "data-collector", "BETA\nregions: no breakdown"),
+         "ACME\nincome: cost_of_revenue (no source found) 2020,2019\nbreakdowns: segments"),
+        ("collect.BETA", "data-collector", "BETA\nbreakdowns: regions"),
     ]
-    assert [step.key for step in run["steps"]] == ["collect.ACME", "collect.BETA", "summary"]
+    assert [step.key for step in run["steps"]] == [
+        "recheck.ACME", "collect.ACME", "recheck.BETA", "collect.BETA", "summary"]
     assert (run["status"], run["budget_usd"]) == ("completed", 3)
 
 
@@ -113,7 +115,7 @@ def test_the_summary_names_what_was_closed_and_what_is_left(claim):
 
     run = world.work(runner)
 
-    assert run["result"] == "ACME: closed cost_of_revenue; left segments\nBETA: closed none; left none"
+    assert run["result"] == "ACME: closed cost_of_revenue; left segments\nBETA: closed regions; left none"
 
 
 def test_no_gap_anywhere_starts_no_agent():
@@ -138,7 +140,8 @@ def test_a_continued_run_whose_failed_collector_left_no_gap_says_none_is_left():
     failed = world.work(ClosesThenFails())
     continued = world.carry_on(failed["id"], FakeAgentRunner())
 
-    assert (failed["status"], continued["status"], continued["result"]) == ("failed", "completed", "No gap is left.")
+    assert (failed["status"], continued["status"], continued["result"]) == (
+        "failed", "completed", "ACME: closed segments; left none")
 
 
 def test_shared_rules_are_reapplied_after_each_collector_before_spending_on_the_next_peer():
@@ -160,3 +163,29 @@ def test_shared_rules_are_reapplied_after_each_collector_before_spending_on_the_
     assert checked == ["ACME", "BETA"]
     assert "BETA: closed regions; left none" in run["result"]
     assert [task.step for task in runner.tasks] == ["collect.ACME"]
+
+
+def test_only_open_years_reach_the_agent_and_the_service_verifies_closure_without_an_agent_recount():
+    world = two_companies()
+
+    def recheck(ticker):
+        world.gaps[ticker] = {"line_items": [line_item("cost_of_revenue", 2019)], "breakdowns": []}
+
+    world.plan = CloseGapsPlan(world.gaps.get, lambda company: [], recheck)
+    runner = Collector(world, {"ACME": {"cost_of_revenue"}}, {"ACME": "Done"})
+
+    run = world.work(runner)
+
+    assert [task.input for task in runner.tasks] == ["ACME\nincome: cost_of_revenue (no source found) 2019"]
+    assert run["result"] == "ACME: closed cost_of_revenue, segments; left none"
+
+
+def test_a_gap_without_a_collector_tool_stays_visible_without_spending_an_agent_call():
+    world = World({"ACME": {"line_items": [line_item("shares_outstanding", 2025)], "breakdowns": []}})
+    world.plan = CloseGapsPlan(world.gaps.get, lambda company: [], lambda ticker: "complete_with_gaps")
+    runner = FakeAgentRunner()
+
+    run = world.work(runner)
+
+    assert runner.tasks == []
+    assert run["result"] == "ACME: closed none; left shares_outstanding"

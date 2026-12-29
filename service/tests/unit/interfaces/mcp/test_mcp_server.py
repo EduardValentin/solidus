@@ -48,8 +48,8 @@ from solidus.app.runtime import build_context, build_operations
 
 DOCUMENT = "MINI/press-release-2025-12-31.md"
 PASSAGE = "Revenue for the year was $1,000 million, up from the year before."
-TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statement_as_filed",
-         "propose_mapping", "declare_not_reported", "declare_no_breakdown", "record_text_figure", "read_data",
+TOOLS = {"collect_company", "collect_documents", "collect_price", "read_statement_as_filed", "read_gap_sources",
+         "propose_mapping", "resolve_gap", "declare_not_reported", "declare_no_breakdown", "record_text_figure", "read_data",
          "propose_breakdown", "read_table", "save_web_document",
          "list_companies", "search_companies", "request_load", "request_refresh", "open_company",
          "set_favourite", "add_peer", "remove_peer", "job", "list_figures", "resolve_figure",
@@ -546,6 +546,7 @@ STUB_TOOLS = [
     ("collect_price", STUB_COMPANY, STUB_COMPANY),
     ("read_statement_as_filed", {**STUB_COMPANY, "statement": "income", "fiscal_year": 2025},
      {**STUB_COMPANY, "statement": "income", "fiscal_year": 2025}),
+    ("read_gap_sources", {**STUB_COMPANY, "group": "balance"}, {**STUB_COMPANY, "group": "balance", "offset": 0}),
     ("propose_mapping", {**STUB_COMPANY, "line_item": "revenue", "expression": "us-gaap:Revenues",
                          "fiscal_year_from": 2020},
      {**STUB_COMPANY, "line_item": "revenue", "expression": "us-gaap:Revenues", "fiscal_year_from": 2020,

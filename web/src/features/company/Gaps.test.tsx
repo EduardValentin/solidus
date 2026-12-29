@@ -82,6 +82,25 @@ describe('Gaps', () => {
     expect(screen.getByRole('dialog', { name: '1 data gap' })).toBeVisible()
   })
 
+  it.each([
+    ['reported', 12000000, 'Reported $12,000,000'],
+    ['confirmed_zero', 0, 'Confirmed zero'],
+    ['not_separately_disclosed', null, 'Not separately disclosed'],
+  ] as const)('keeps %s evidence available after the last gap closes', async (outcome, value, description) => {
+    const passage = 'The full passage from the annual report.'
+    show({ groups: [], evidence: [
+      { label: 'Interest expense', fiscal_year: 2025, outcome, value, passage, scale_passage: null, accession: 'acc' },
+    ] })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Filing evidence' }))
+
+    expect(screen.getByText('Interest expense · FY2025')).toBeVisible()
+    expect(screen.getByText(description)).toBeVisible()
+    expect(screen.getByText(passage)).toBeVisible()
+    expect(screen.getByText('Form 10-K · acc')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Close gaps' })).toBeNull()
+  })
+
   it.each([null, { groups: [] }])('is absent without gaps, %j', (gaps) => {
     expect(show(gaps).container).toBeEmptyDOMElement()
   })

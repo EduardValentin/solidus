@@ -109,7 +109,7 @@ def _newest_first(filings: Sequence[Filing]) -> list[Filing]:
     return sorted(filings, key=lambda filing: filing.filed, reverse=True)
 
 
-def _is_file_name(name: str) -> bool:
+def is_file_name(name: str) -> bool:
     return FILE_NAME.fullmatch(name) is not None and name.strip(".") != ""
 
 
@@ -206,7 +206,7 @@ class _Collector:
         for filing in _newest_first(results):
             documents = self._parser.parse_document_list(self._fetch(filing, f"{filing.accession}-index.html"))
             exhibit = next((d for d in documents if d.type == PRESS_RELEASE_TYPE), None)
-            if exhibit is None or not _is_file_name(exhibit.name):
+            if exhibit is None or not is_file_name(exhibit.name):
                 self._collected.missing.append(f"press release for {_release_date(filing)}")
                 continue
             text = html_to_text(self._fetch(filing, exhibit.name))
@@ -226,7 +226,7 @@ class _Collector:
             self._write("executive_change", filing, filing.period_end, names[filing.accession], text + "\n")
 
     def _executive_change_text(self, filing: Filing) -> str | None:
-        if not _is_file_name(filing.primary_document):
+        if not is_file_name(filing.primary_document):
             return None
         try:
             return html_to_text(self._fetch(filing, filing.primary_document))
@@ -249,7 +249,7 @@ class _Collector:
             if filing.form not in OWNERSHIP_FORMS or filing.filed <= since:
                 continue
             name = XSL_RENDERING.sub("", filing.primary_document)
-            if not _is_file_name(name):
+            if not is_file_name(name):
                 unreadable += 1
                 continue
             source = self._fetch(filing, name)

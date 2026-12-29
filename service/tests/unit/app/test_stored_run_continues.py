@@ -133,7 +133,7 @@ def continued(runs, storage, jobs, research: ResearchPorts, runner: Writers, run
         withhold=partial(withhold_named, research), close=partial(close_named, research),
         states=partial(section_states, research))
     plan = ResearchPlan(work, CloseGapsPlan(lambda ticker: {"line_items": [], "breakdowns": []},
-                                            lambda company: ()))
+                                            lambda company: (), lambda ticker: "complete"))
     service = RunService(RunPorts(runs, storage, jobs, (plan,), 50, "subscription"))
     engine = RunEngine(EnginePorts(runs, runner, FakeAgentDefinitions(*AGENTS), 1), {plan.kind: plan})
     service.continue_run(run_id=run_id, budget_usd=None)

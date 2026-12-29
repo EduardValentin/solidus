@@ -312,3 +312,23 @@ class BreakdownFigure:
     value: float | None
     share_pct: float | None
     growth_pct: float | None
+
+
+@dataclass(frozen=True)
+class GapEvidence:
+    line_item: str
+    fiscal_year: int
+    outcome: str
+    value: float | None
+    accession: str
+    latest_accession: str
+    document: str
+    document_hash: str
+    passage: str
+    scale_passage: str | None
+    number_as_written: str | None = None
+    scale: str | None = None
+
+    @property
+    def detail(self) -> str:
+        return f"{self.outcome} from annual report {self.accession}, {self.document}"

@@ -19,6 +19,11 @@ const COMPANY = {
 }
 
 const gaps = (closed: boolean) => ({
+  evidence: closed ? [{
+    label: 'Operating income', fiscal_year: 2026, outcome: 'reported', value: 12000000,
+    accession: 'sample-annual-report', passage: 'Operating income was $12 million for the year.',
+    scale_passage: null,
+  }] : [],
   groups: [
     ...(closed
       ? []
@@ -77,7 +82,7 @@ const FIRST_EVENTS = ['retry: 50\n\n', event(1, 'run_started'), event(2, 'step_s
 // Sends event 3 again, which the page must not list twice.
 const LAST_EVENTS = [
   READING,
-  event(4, 'tool_call', { tool: 'propose_mapping' }),
+  event(4, 'tool_call', { tool: 'resolve_gap' }),
   event(5, 'step_finished'),
   event(6, 'run_finished'),
 ].join('')
@@ -206,6 +211,13 @@ test('start closing gaps, see a step work and end, see the count of gaps fall', 
   await page.getByRole('button', { name: '1 data gap' }).click()
   await expect(gapList.getByText('1 revenue breakdown is missing')).toBeVisible()
   await expect(gapList.getByText('Operating income (FY2026)')).toHaveCount(0)
+  const citations = gapList.getByText('Annual report citations (1)')
+  await citations.click()
+  await expect(gapList.getByText('Reported $12,000,000')).toBeVisible()
+  await expect(gapList.getByText('Operating income was $12 million for the year.')).toBeVisible()
+  await expect(gapList.getByText('Form 10-K · sample-annual-report')).toBeVisible()
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+  await citations.click()
   await expect(gapList).toContainText('Closing was last tried on 25 Dec 2026: Closed operating income.')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: '1 data gap' })).toBeFocused()
@@ -214,7 +226,7 @@ test('start closing gaps, see a step work and end, see the count of gaps fall', 
   await view.locator('summary', { hasText: 'Collect NKE' }).click()
   const events = view.getByRole('log', { name: 'Events of Collect NKE' }).getByRole('listitem')
   await expect(events).toHaveCount(2)
-  await expect(events).toContainText(['Reading the income statement.', 'Propose mapping'])
+  await expect(events).toContainText(['Reading the income statement.', 'Resolve gap'])
 
   await tabTo(page, page.getByRole('button', { name: 'Menu' }), 'Shift+Tab')
   await page.keyboard.press('Enter')

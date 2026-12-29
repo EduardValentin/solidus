@@ -1,6 +1,6 @@
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date, datetime
 from types import MappingProxyType
 
@@ -20,6 +20,7 @@ from solidus.kernel.facade import (
     Company,
     Fact,
     FiledRow,
+    GapEvidence,
     Filing,
     InsiderTransaction,
     KnownCompany,
@@ -294,6 +295,11 @@ class PostgresReader:
             "FROM mapping WHERE ticker = %s ORDER BY id", (ticker,))
         return [LineItemMapping(*row) for row in cursor]
 
+    def gap_evidence(self, ticker: str) -> list[GapEvidence]:
+        rows = self._connection.execute(
+            "SELECT evidence FROM gap_evidence WHERE ticker = %s ORDER BY fiscal_year DESC, line_item", (ticker,))
+        return [GapEvidence(**row[0]) for row in rows]
+
     def declarations(self, ticker: str) -> list[NotReportedDeclaration]:
         cursor = self._connection.execute(
             "SELECT line_item, fiscal_year_from, fiscal_year_to "
@@ -352,6 +358,11 @@ class PostgresReader:
     def filed_rows(self, ticker: str, accession: str, statement: str) -> list[FiledRow]:
         return [_filed_row(row)
                 for row in self._fetch("filed_statement", ticker, {"accession": accession, "statement": statement})]
+
+    def segments(self, ticker: str, accession: str) -> list[SegmentFigure]:
+        return [SegmentFigure(row["concept"], row["concept_label"], tuple(tuple(d) for d in row["dimensions"]),
+                              Period(row["period_start"], row["period_end"]), row["value"])
+                for row in self._fetch("segments", ticker, {"accession": accession})]
 
     def labels(self, ticker: str) -> dict[str, str]:
         rows = sorted(self._fetch("filed_statement", ticker, {}), key=lambda row: row["fiscal_year"])
@@ -533,6 +544,13 @@ class PostgresStore(PostgresReader):
                                         "origin")),
                     [(ticker, m.line_item, m.expression, m.fiscal_year_from, m.fiscal_year_to, m.origin)
                      for m in to_insert])
+
+    def save_gap_evidence(self, ticker: str, evidence: GapEvidence) -> None:
+        with self.transaction():
+            self._connection.execute("""
+                INSERT INTO gap_evidence (ticker, line_item, fiscal_year, evidence) VALUES (%s, %s, %s, %s)
+                ON CONFLICT (ticker, line_item, fiscal_year) DO UPDATE SET evidence = EXCLUDED.evidence
+                """, (ticker, evidence.line_item, evidence.fiscal_year, Jsonb(asdict(evidence))))
 
     def add_declaration(self, ticker: str, declaration: NotReportedDeclaration) -> None:
         with self.transaction():

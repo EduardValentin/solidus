@@ -104,6 +104,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{ticker}/gap-sources/{group}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shows stored sources for outstanding gaps without collecting again.
+         * @description Shows stored sources for outstanding gaps without collecting again.
+         *     One statement returns unassigned rows and relevant notes grouped by year, with annual report paths. Breakdowns returns the latest annual revenue rows with dimensions [axis, tag, label]. Pass next_offset as offset for another page.
+         */
+        get: operations["read_gap_sources_api_companies__ticker__gap_sources__group__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/companies/{ticker}/mappings": {
         parameters: {
             query?: never;
@@ -123,6 +144,27 @@ export interface paths {
          *     A refused proposal stores nothing and returns the reasons, with the arithmetic of any failed check, and empty values.
          */
         post: operations["propose_mapping_api_companies__ticker__mappings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies/{ticker}/gap-resolutions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolves one open annual USD line from a cited passage in the company's annual_report_full for that year.
+         * @description Resolves one open annual USD line from a cited passage in the company's annual_report_full for that year.
+         *     Try a reusable mapping first. Use reported for a complete amount with its number and scale. Use confirmed_zero only for explicit evidence of none, or not_separately_disclosed for a bundled amount. Omit number and scale for those judgments. Leave uncertainty open. Returns accepted, reason and value.
+         */
+        post: operations["resolve_gap_api_companies__ticker__gap_resolutions_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -207,7 +249,7 @@ export interface paths {
          * Reads stored rows from one table of the database, optionally narrowed to one company and to column values.
          * @description Reads stored rows from one table of the database, optionally narrowed to one company and to column values.
          *     Returns the rows of the requested page, the total number of matching rows, and whether more rows follow the page.
-         *     Any other query parameter keeps only rows whose column of that name equals its value; column names are the keys of the rows returned. Each parameter may be given once, and an empty column cannot be selected. The most useful: line_item (such as revenue), fiscal_year (the company's own name for the year, such as 2025), period_type (FY, Q or TTM), status (resolved, computed, unmapped, mismatch or not_reported, which means the company has no such line and the value is empty) and metric.
+         *     Any other query parameter keeps only rows whose column of that name equals its value; column names are the keys of the rows returned. Each parameter may be given once, and an empty column cannot be selected. The most useful: line_item (such as revenue), fiscal_year (the company's own name for the year, such as 2025), period_type (FY, Q or TTM), status (resolved, computed, unmapped, mismatch, not_disclosed for a bundled amount, or not_reported, which means the company has no such line and the value is empty) and metric.
          */
         get: operations["read_data_api_tables__table__get"];
         put?: never;
@@ -1929,6 +1971,23 @@ export interface components {
             /** After */
             after: string;
         };
+        /** GapCitation */
+        GapCitation: {
+            /** Label */
+            label: string;
+            /** Fiscal Year */
+            fiscal_year: number;
+            /** Outcome */
+            outcome: string;
+            /** Value */
+            value: number | null;
+            /** Accession */
+            accession: string;
+            /** Passage */
+            passage: string;
+            /** Scale Passage */
+            scale_passage: string | null;
+        };
         /** GapEntry */
         GapEntry: {
             /** Label */
@@ -1955,10 +2014,55 @@ export interface components {
              */
             kind: "line_item" | "year_end";
         };
+        /** GapResolution */
+        GapResolution: {
+            /**
+             * Line Item
+             * @description The line item to fill: one of revenue, net_income, gross_profit, cost_of_revenue, operating_income, cfo, capex, cash, long_term_debt, current_debt, diluted_shares, sbc, buybacks, dividends_paid, depreciation_amortization, interest_expense, pretax_income, income_tax_expense, nonoperating_income, sales_marketing, research_development, general_admin, selling_general_admin, total_assets, total_liabilities, book_equity, short_term_investments, receivables, accounts_payable, deferred_revenue, goodwill, intangibles, acquisitions, debt_issued, debt_repaid, inventory, ppe_net, operating_lease_assets, total_current_assets, total_current_liabilities, total_liabilities_and_equity, other_assets, other_liabilities, other_equity.
+             */
+            line_item: string;
+            /**
+             * Fiscal Year
+             * @description A fiscal year as a whole number, such as 2025: the company's own name for the year. Two companies can give the same twelve months different names, so compare companies on period_end.
+             */
+            fiscal_year: number;
+            /**
+             * Outcome
+             * @description One of reported, confirmed_zero or not_separately_disclosed.
+             */
+            outcome: string;
+            /**
+             * Document
+             * @description The path of a saved document of this company, as collect_documents or save_web_document reports it, such as NKE/press-release-2026-06-30.md.
+             */
+            document: string;
+            /**
+             * Passage
+             * @description The sentence or table row containing the number, copied word for word from the document.
+             */
+            passage: string;
+            /**
+             * Number As Written
+             * @description The number exactly as the document writes it, such as 12.5, 11,697 or (0.14), without the scale word.
+             */
+            number_as_written?: string | null;
+            /**
+             * Scale
+             * @description The scale the document gives the number in: one of units, thousands, millions, billions. Use units for percentages and per-share figures.
+             */
+            scale?: string | null;
+            /**
+             * Scale Passage
+             * @description A table heading copied from the document that states the scale, such as (Dollars in millions), when the passage itself does not; otherwise null.
+             */
+            scale_passage?: string | null;
+        };
         /** Gaps */
         Gaps: {
             /** Groups */
             groups: components["schemas"]["GapGroup"][];
+            /** Evidence */
+            evidence?: components["schemas"]["GapCitation"][];
         };
         /** Grid */
         Grid: {
@@ -3874,6 +3978,45 @@ export interface operations {
             };
         };
     };
+    read_gap_sources_api_companies__ticker__gap_sources__group__get: {
+        parameters: {
+            query?: {
+                /** @description How many matching rows to skip before the first one returned. */
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The company's ticker, such as NKE. */
+                ticker: string;
+                /** @description One of income, balance, cash_flow, breakdowns. */
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     propose_mapping_api_companies__ticker__mappings_post: {
         parameters: {
             query?: never;
@@ -3887,6 +4030,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MappingProposal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_gap_api_companies__ticker__gap_resolutions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company's ticker, such as NKE. */
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GapResolution"];
             };
         };
         responses: {

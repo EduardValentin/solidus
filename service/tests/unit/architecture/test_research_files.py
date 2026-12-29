@@ -184,9 +184,9 @@ def test_no_definition_lists_more_than_twelve_tools():
     assert not over, f"definitions with more than {TOOL_LIMIT} tools: {over}"
 
 
-def test_only_the_collector_lists_read_data():
+def test_agents_use_focused_reads_instead_of_raw_tables():
     others = [definition.name for definition in service_definitions()
-              if "read_data" in definition.tools and definition.name != "data-collector"]
+              if "read_data" in definition.tools]
     assert not others, f"definitions that may not list read_data: {others}"
 
 
@@ -328,8 +328,9 @@ def test_the_collector_names_no_subject_file_or_git_step():
     words = r"\b(subject|files?|git|commit\w*|branch\w*)\b|\.agents|\.md\b"
     assert [match.group(0) for match in re.finditer(words, text)] == []
     definition = DefinitionFiles(SERVICE_AGENTS, tool_names()).get("data-collector")
-    assert set(definition.tools) == {"read_statement_as_filed", "propose_mapping", "declare_not_reported",
-                                     "propose_breakdown", "declare_no_breakdown", "read_data", "list_figures"}
+    assert set(definition.tools) == {"read_gap_sources", "read_statement_as_filed", "propose_mapping",
+                                     "search_documents", "read_document", "resolve_gap",
+                                     "propose_breakdown", "declare_no_breakdown"}
     assert (definition.tier, definition.effort, definition.web_search) == ("small", "low", False)
 
 

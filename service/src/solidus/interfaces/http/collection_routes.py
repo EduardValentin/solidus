@@ -22,6 +22,17 @@ class MappingProposal(BaseModel):
     fiscal_year_to: int | None = Field(default=None, description=descriptions.FISCAL_YEAR_TO)
 
 
+class GapResolution(BaseModel):
+    line_item: str = Field(description=descriptions.LINE_ITEM)
+    fiscal_year: int = Field(description=descriptions.FISCAL_YEAR)
+    outcome: str = Field(description=descriptions.GAP_OUTCOME)
+    document: str = Field(description=descriptions.DOCUMENT)
+    passage: str = Field(description=descriptions.PASSAGE)
+    number_as_written: str | None = Field(default=None, description=descriptions.NUMBER_AS_WRITTEN)
+    scale: str | None = Field(default=None, description=descriptions.SCALE)
+    scale_passage: str | None = Field(default=None, description=descriptions.SCALE_PASSAGE)
+
+
 class NotReportedClaim(BaseModel):
     line_item: str = Field(description=descriptions.DECLARED_LINE_ITEM)
     fiscal_year_from: int | None = Field(default=None, description=descriptions.DECLARATION_YEAR_FROM)
@@ -81,10 +92,22 @@ def build_router(operations: CollectionOperations) -> APIRouter:
         return answer("read_statement_as_filed", lambda: {"rows": operations.read_statement_as_filed(
             ticker=ticker, statement=statement, fiscal_year=fiscal_year)})
 
+    @router.get(f"{COMPANY_PATH}/gap-sources/{{group}}", **described(descriptions.READ_GAP_SOURCES))
+    def read_gap_sources(
+        ticker: Company,
+        group: Annotated[str, Path(description=descriptions.GAP_GROUP)],
+        offset: Annotated[int, Query(description=descriptions.OFFSET)] = 0,
+    ) -> Result:
+        return answer("read_gap_sources", lambda: operations.read_gap_sources(ticker=ticker, group=group, offset=offset))
+
     @router.post(f"{COMPANY_PATH}/mappings", **described(descriptions.PROPOSE_MAPPING))
     def propose_mapping(ticker: Company, proposal: MappingProposal) -> Result:
         return answer("propose_mapping", lambda: operations.propose_mapping(
             ticker=ticker, **proposal.model_dump()))
+
+    @router.post(f"{COMPANY_PATH}/gap-resolutions", **described(descriptions.RESOLVE_GAP))
+    def resolve_gap(ticker: Company, resolution: GapResolution) -> Result:
+        return answer("resolve_gap", lambda: operations.resolve_gap(ticker=ticker, **resolution.model_dump()))
 
     @router.post(f"{COMPANY_PATH}/not-reported", **described(descriptions.DECLARE_NOT_REPORTED))
     def declare_not_reported(ticker: Company, claim: NotReportedClaim) -> Result:

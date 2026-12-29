@@ -193,7 +193,7 @@ def _value_agreement(
         VALUE_AGREEMENT, fiscal_year, "pass" if compared else "not_checked", not_compared, not_compared)]
 
 
-def _identity(identity: Identity, figures: Mapping[str, float], fiscal_year: int) -> CheckResult:
+def identity_check(identity: Identity, figures: Mapping[str, float], fiscal_year: int) -> CheckResult:
     arithmetic = identity_arithmetic(identity, figures)
     if arithmetic is None:
         return CheckResult(identity.name, fiscal_year, "not_checked", "")
@@ -217,7 +217,7 @@ def run_checks(
         period_end = annual.period_end(fiscal_year)
         results.append(_coverage(found, filed.get(fiscal_year), fiscal_year, period_end))
         results.extend(_value_agreement(found, annual_values, fiscal_year, period_end))
-        results.extend(_identity(identity, figures, fiscal_year) for identity in IDENTITIES)
+        results.extend(identity_check(identity, figures, fiscal_year) for identity in IDENTITIES)
     return sorted(results, key=lambda result: (result.fiscal_year, result.name))
 
 

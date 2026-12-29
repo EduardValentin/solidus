@@ -30,6 +30,10 @@ class AnnualReportSegments:
     concepts: frozenset[str]
     figures: Sequence[SegmentFigure]
 
+    def current_figures(self) -> list[SegmentFigure]:
+        return [f for f in self.figures if f.concept in self.concepts and is_annual(f.period)
+                and f.period.end == self.period_end]
+
 
 @dataclass(frozen=True)
 class AppliedBreakdowns:

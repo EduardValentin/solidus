@@ -73,6 +73,8 @@ def _plain(value: float) -> str:
 
 def figure_text(value: float | None, unit: str, status: str = "resolved") -> str:
     if value is None:
+        if status == "not_disclosed":
+            return "not separately disclosed"
         return NOT_REPORTED_TEXT if status == "not_reported" else UNRESOLVED_TEXT
     return _signed(_FORMATS.get(unit, _plain)(value))
 
