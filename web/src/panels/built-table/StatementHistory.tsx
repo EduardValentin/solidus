@@ -23,8 +23,8 @@ export function StatementHistory({ row, columns, notes = [] }: { row: Row; colum
         <Dialog open wide title={title} onClose={() => setOpen(false)}>
           <HistoryPlot row={row} columns={columns} />
           {notes.length > 0 && (
-            <Text as="ul" kind="note" className="mt-4 grid gap-2">
-              {notes.map((note) => <li key={note}>{note}</li>)}
+            <Text as="ul" kind="note" className="mt-4">
+              {notes.map((note) => <li key={note} className="mt-2">{note}</li>)}
             </Text>
           )}
         </Dialog>
