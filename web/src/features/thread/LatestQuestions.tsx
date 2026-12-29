@@ -6,7 +6,7 @@ import { day } from '../../ui/format.ts'
 import { ListRow, RecordList } from '../../ui/ListRow.tsx'
 import { ReadFailure } from '../../ui/ReadState.tsx'
 import { Panel } from '../../ui/Panel.tsx'
-import { Skeleton, State } from '../../ui/State.tsx'
+import { Skeleton } from '../../ui/State.tsx'
 import { Status } from '../../ui/Status.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { followUps } from './QuestionGroup.tsx'
@@ -22,7 +22,7 @@ export function LatestQuestions({ ticker }: { ticker: string }) {
 
   return (
     <Panel
-      title="Latest questions"
+      title={groups?.length ? "Latest questions" : "Questions"}
       inset="flush"
       actions={
         <ButtonLink to={page} variant="plain" trailing={ArrowRight}>
@@ -41,7 +41,6 @@ export function LatestQuestions({ ticker }: { ticker: string }) {
         </div>
       )}
       {history.isPending && <Skeleton label="Loading questions" />}
-      {groups?.length === 0 && <State kind="empty">No question yet.</State>}
       {!!groups?.length && (
         <RecordList frame="bare">
           {groups.map((group) => (

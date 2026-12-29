@@ -74,15 +74,19 @@ const data = (id: number, names: string[]): Schemas['PanelDataAnswer'] => ({
   headline: null,
   members: null,
   table: {
-    name: 'statement',
+    name: id === 3 ? 'income_statement' : 'statement',
     title: PANELS[id - 1].title,
     columns: ['', 'FY2025', 'FY2026'],
     rows: names.map((name) => ({
       figure: null,
-      cells: [name, '1', '2'].map((text) => ({ text, value: null, unit: null })),
+      cells: [
+        { text: name, value: null, unit: null },
+        { text: '1', value: 1000000, unit: 'USD' },
+        { text: '2', value: 2000000, unit: 'USD' },
+      ],
     })),
     preview_rows: [0, 1, 2].filter((place) => place < names.length),
-    notes: [],
+    notes: id === 3 ? ['The fiscal year end moved from September to December.'] : [],
   },
   gap: null,
   gap_notes: id === 4 ? [{ text: 'Total debt: not found in FY2026', fiscal_years: [2026], kind: 'line_item' }] : [],
@@ -176,7 +180,18 @@ for (const { width, height } of [
     await search(page, 'eps')
     await page.keyboard.press('Enter')
     await expectClearOfTheBar(page, /Diluted earnings per share/)
-    await expect(page).toHaveURL(/#statements$/)
+    await expect(page).toHaveURL(/#panel-3$/)
+    const trigger = page.getByRole('button', { name: EPS, exact: true })
+    await trigger.press('Enter')
+    const plot = page.getByRole('dialog', { name: EPS }).getByRole('slider')
+    await expect(plot).toHaveAttribute('aria-valuetext', /FY2026.*2 USD millions/)
+    await expect(plot.locator('[data-mark="bar"]')).toHaveCount(2)
+    await expect(page.getByRole('dialog').getByText(/fiscal year end moved/)).toBeVisible()
+    await plot.press('Home')
+    await expect(plot).toHaveAttribute('aria-valuetext', /FY2025.*1 USD millions/)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await expect(trigger).toBeFocused()
     await page.getByRole('button', { name: 'Income statement actions' }).click()
     await expect(page.getByRole('radio', { name: 'All data' })).toBeChecked()
     await page.keyboard.press('Escape')
@@ -206,7 +221,7 @@ test('opens a statement row from Questions without saving a change of level', as
   await search(page, 'eps')
   await page.keyboard.press('Enter')
   release()
-  await expect(page).toHaveURL(/companies\/NKE#statements$/)
+  await expect(page).toHaveURL(/companies\/NKE#panel-3$/)
   await expectClearOfTheBar(page, /Diluted earnings per share/)
   expect(elsewhere).toEqual([])
   expect(unmocked).toEqual([])

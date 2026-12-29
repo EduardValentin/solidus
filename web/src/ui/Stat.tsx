@@ -105,8 +105,8 @@ export function StatSkeleton({ label, status }: Pick<Props, 'label' | 'status'>)
 
 export function StatStrip({ children }: { children: ReactNode }) {
   return (
-    <div className="@container border-y border-rule py-3">
-      <div className="grid gap-4 medium:gap-8 @two-stats:grid-cols-2 @four-stats:grid-cols-4 [&>:only-child]:col-span-full @max-four-stats:[&>:nth-child(3):last-child]:col-span-full @four-stats:has-[>:nth-child(2):last-child]:grid-cols-2 @four-stats:has-[>:nth-child(3):last-child]:grid-cols-3">
+    <div className="@container border-y border-rule py-3 has-[>div>:only-child]:py-1">
+      <div className="grid gap-4 medium:gap-8 @two-stats:grid-cols-2 @four-stats:grid-cols-4 [&>:only-child]:col-span-full @plot:[&>:only-child>button]:flex @plot:[&>:only-child>button]:items-center @plot:[&>:only-child>button]:gap-4 @plot:[&>:only-child>button>span]:pb-0 @max-four-stats:[&>:nth-child(3):last-child]:col-span-full @four-stats:has-[>:nth-child(2):last-child]:grid-cols-2 @four-stats:has-[>:nth-child(3):last-child]:grid-cols-3">
         {children}
       </div>
     </div>

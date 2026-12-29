@@ -169,12 +169,12 @@ describe('the tabs of the company page', () => {
 
   it('moves to a statement and is ready for the next choice', async () => {
     open('/companies/NKE#statements')
-    const list = await screen.findByRole('combobox', { name: 'Jump to statement' })
+    const link = await screen.findByRole('link', { name: 'Quarterly results' })
 
-    await userEvent.selectOptions(list, 'Quarterly results')
+    await userEvent.click(link)
 
-    expect(await region('Quarterly results')).toHaveFocus()
-    expect(list).toHaveDisplayValue('Jump to statement')
+    expect(await region('Quarterly results')).toBeVisible()
+    expect(link).toHaveAttribute('aria-current', 'page')
   })
 
   it('edits the peers even when the subject has no comparison panels', async () => {

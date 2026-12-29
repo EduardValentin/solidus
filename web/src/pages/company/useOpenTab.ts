@@ -27,9 +27,9 @@ export function useOpenTab(tabs: PageTab[]) {
     if (above < inset) window.scrollBy(0, above - inset)
   }, [open])
 
-  function choose(tab: Tab, nextSearch = search) {
-    if (tab === open && nextSearch === search) return
-    navigate({ search: nextSearch, hash: tab }, { replace: tab === open })
+  function choose(tab: Tab, nextSearch = search, panelId?: number) {
+    if (!panelId && tab === open && nextSearch === search) return
+    navigate({ search: nextSearch, hash: panelId ? `panel-${panelId}` : tab }, { replace: tab === open })
   }
 
   return { open, opened, choose, barStart }

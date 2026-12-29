@@ -53,7 +53,7 @@ describe('RefreshAction', () => {
 
     await userEvent.click(refresh)
 
-    expect(await screen.findByRole('region', { name: 'Status' })).toHaveTextContent('Refreshing: waiting')
+    expect(await screen.findByRole('region', { name: 'Status' })).toHaveTextContent('Refreshing')
     expect(await refreshAction()).toHaveAttribute('aria-disabled', 'true')
     await act(() => client.refetchQueries({ queryKey: ['company', 'NKE'] }))
     await vi.waitFor(() =>

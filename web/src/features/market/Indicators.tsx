@@ -33,6 +33,12 @@ const cashFlow = new Set([
   'dividends_paid', 'sbc',
 ])
 
+const essentials = new Set([
+  'revenue', 'operating_income', 'net_income', 'diluted_shares', 'eps', 'revenue_growth_pct', 'eps_growth_pct',
+  'gross_margin_pct', 'operating_margin_pct', 'net_margin_pct', 'roic_pct', 'roe_pct', 'fcf', 'fcf_margin_pct',
+  'fcf_per_share', 'cfo', 'capex', 'dividends_paid', 'buybacks', 'cash', 'long_term_debt', 'net_debt_to_ebitda',
+])
+
 function category({ address }: Indicator) {
   if (address.source === 'metric') return 'Financial metrics'
   if (income.has(address.name)) return 'Income statement'
@@ -77,10 +83,12 @@ export function Indicators({ ticker, available, averages, selected, toggleAverag
       )}
       <ReadState read={read} what="Fundamentals">
         {() => {
-          const found = figures.filter((item) => matches(nameOf(item)) || matches(category(item)))
+          const found = figures.filter((item) => query.trim()
+            ? matches(nameOf(item)) || matches(category(item))
+            : essentials.has(item.address.name) || selected.some((each) => keyOf(each) === keyOf(item)))
           return found.length ? (
             <>
-              <p className="my-2 text-caption text-quiet">Financial figures are plotted at fiscal period end.</p>
+              <p className="my-2 text-caption text-quiet">Long-term indicators · Search all figures. Values step at fiscal period end.</p>
               {['Income statement', 'Balance sheet', 'Cash flow', 'Financial metrics'].map((group) => {
                 const items = found.filter((item) => category(item) === group)
                 return items.length > 0 && (

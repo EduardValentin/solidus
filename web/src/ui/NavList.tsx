@@ -11,13 +11,13 @@ type Props = {
   items: Item[]
   current: string | undefined
   onChoose?: () => void
-  horizontal?: boolean
+  horizontal?: boolean | 'compact'
   location?: 'location' | 'page'
 }
 
 export function NavList({ label, items, current, onChoose, horizontal = false, location = 'location' }: Props) {
   const page = location === 'page'
-  const layout = horizontal ? 'flex flex-wrap gap-x-5 border-b border-rule large:gap-x-7' : page ? 'grid gap-1' : 'border-l border-rule'
+  const layout = horizontal === 'compact' ? 'flex flex-wrap gap-1' : horizontal ? 'flex flex-wrap gap-x-5 border-b border-rule large:gap-x-7' : page ? 'grid gap-1' : 'border-l border-rule'
   return (
     <nav aria-label={label}>
       <ul className={layout}>
@@ -29,7 +29,9 @@ export function NavList({ label, items, current, onChoose, horizontal = false, l
               onKeyDown={moveFocus}
               aria-current={key === current ? location : undefined}
               className={
-                horizontal
+                horizontal === 'compact'
+                  ? 'hit inline-flex items-center rounded-control px-3 text-control font-strong text-secondary hover:bg-hover aria-[current=page]:bg-tint aria-[current=page]:text-accent'
+                  : horizontal
                   ? 'inline-flex min-h-11 items-center whitespace-nowrap border-b-2 border-transparent text-control font-strong text-secondary hover:text-ink focus-visible:-outline-offset-2 aria-[current=page]:border-accent aria-[current=page]:text-ink'
                   : page
                   ? 'flex min-h-12 items-center gap-3 rounded-control px-3 py-2 font-medium text-secondary hover:bg-hover focus-visible:-outline-offset-2 aria-[current=page]:bg-tint aria-[current=page]:text-accent wide:field-height wide:text-control'

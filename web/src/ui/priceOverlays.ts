@@ -1,11 +1,12 @@
 type Point = { period_end: string | null; value: number | null }
-export type Overlay = { label: string; unit: string; points: Point[]; status?: string }
+export type Overlay = { key?: string; label: string; unit: string; points: Point[]; status?: string }
 
 const palette = ['blue', 'warn', 'gain', 'loss', 'ink', 'teal']
 
-export function overlayLines(overlays: Overlay[], days: string[], start: number, end: number) {
+export function overlayLines(overlays: Overlay[], days: string[], start: number, end: number, hidden: string[] = []) {
   const values = new Map<string, number[]>()
   const lines = overlays.map((series, index) => {
+    const off = hidden.includes(series.key ?? series.label)
     const points = series.points.filter((p) => p.period_end && p.period_end <= days[end])
     const first = points.findLastIndex((p) => p.period_end! <= days[start])
     const visible = points.slice(Math.max(first, 0)).map((point) => ({
@@ -13,9 +14,11 @@ export function overlayLines(overlays: Overlay[], days: string[], start: number,
       at: days.findIndex((day, i) => i >= start && day >= point.period_end!),
     }))
     const amounts = visible.flatMap((p) => p.value === null ? [] : [p.value])
-    if (amounts.length) values.set(series.unit, [...(values.get(series.unit) ?? []), ...amounts])
+    if (!off && amounts.length) values.set(series.unit, [...(values.get(series.unit) ?? []), ...amounts])
     return {
       ...series,
+      off,
+      index,
       visible,
       color: 'var(--color-' + palette[index % palette.length] + ')',
       dash: ['', '6 3', '2 3'][Math.floor(index / palette.length) % 3],
@@ -44,5 +47,5 @@ export function overlayLines(overlays: Overlay[], days: string[], start: number,
     if (drawing) path += 'H' + x(end)
     return { ...line, path }
   })
-  return { paths, axis: scales.size === 1 ? [...scales.values()][0] : undefined }
+  return { paths, units: scales.size, axis: scales.size === 1 ? [...scales.values()][0] : undefined }
 }

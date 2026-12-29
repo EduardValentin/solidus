@@ -17,6 +17,7 @@ import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import type { PanelData } from '../api/panels.ts'
+import { StatementHistory } from '../panels/built-table/StatementHistory.tsx'
 import { BarLine } from '../panels/bar-line/BarLine.tsx'
 import { ChartDialogs } from '../panels/chart/chartDialogs.ts'
 import { PricePerformance } from '../ui/PricePerformance.tsx'
@@ -334,7 +335,18 @@ function Figures() {
         rows={[
           {
             key: 'revenue',
-            label: 'Revenue',
+            label: (
+              <StatementHistory
+                columns={['', ...periods.map((p) => 'FY' + p.year)]}
+                row={{
+                  figure: null,
+                  cells: [
+                    { text: 'Revenue', value: null, unit: null },
+                    ...example.series[0].points.toReversed().map(({ value, text }) => ({ value, text, unit: 'USD' })),
+                  ],
+                }}
+              />
+            ),
             values: Object.fromEntries(periods.map((p) => [p.year, p.amount])),
             info: <IconButton label="Explain revenue" icon={Info} onClick={() => setInfo(true)} />,
           },

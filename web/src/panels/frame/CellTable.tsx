@@ -13,10 +13,11 @@ type Props = Pick<PanelProps, 'rowMarkers' | 'rowActions'> & {
   corner: string
   newest?: number
   markOf?: (name: string) => ReactNode
+  rowHeading?: (index: number) => ReactNode
   compact?: boolean
 }
 
-export function CellTable({ ticker, table, corner, newest = 1, markOf, compact, ...actions }: Props) {
+export function CellTable({ ticker, table, corner, newest = 1, markOf, compact, rowHeading, ...actions }: Props) {
   const periodType = ['quarterly_results', 'quarter_results'].includes(table.name) ? 'Q' : 'FY'
   // A person's role is words: under the name, it leaves the first figures in sight on a phone.
   const described = table.name === 'insider_transactions'
@@ -55,7 +56,7 @@ export function CellTable({ ticker, table, corner, newest = 1, markOf, compact, 
                 </span>
               </>
             ) : (
-              name.text
+              rowHeading?.(index) ?? name.text
             ),
           ),
           values: Object.fromEntries(
