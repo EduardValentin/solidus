@@ -30,7 +30,7 @@ TABLE_CONTENTS = (
     "metrics: ratios and growth figures computed from the line items; inputs_not_reported names the inputs counted as zero because "
     "the company does not report that line (only long_term_debt, current_debt and short_term_investments ever are)",
     "segments: revenue and other figures broken down by segment, geography or product",
-    "filed_statement: statements as the company presented them",
+    "filed_statement: primary statements and candidate balance disclosures (filter statement=note for notes)",
     "mappings: saved sources for line items",
     "declarations: line items declared not reported with declare_not_reported, with the fiscal years each covers",
     "no_breakdown_declarations: breakdown names declared with declare_no_breakdown as not reported",
@@ -86,7 +86,7 @@ PROPOSE_MAPPING = (
     "recomputes the company's figures.\n"
     "The expression may use the company's own tags as well as standard ones: the SEC's company facts carry no "
     "amount for a company's own tag, so its amount comes from the filed statement, from the latest annual report "
-    "that shows that year.\n"
+    "that shows that year. A single consolidated balance tag can also come from a verified note.\n"
     'A debt or short-term-investment line must be assigned to its own line item, never to an "other" bucket, '
     "because the service treats a debt line item with no line as no debt.\n"
     "Returns whether it was accepted and the resulting values keyed by fiscal year.\n"

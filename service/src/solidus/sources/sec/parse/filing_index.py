@@ -52,14 +52,15 @@ def locate_files(index: dict) -> FilingFiles:
         calculation=found["_cal.xml"],
         labels=found["_lab.xml"],
         summary="FilingSummary.xml",
+        inline=f"{stem}.htm" if f"{stem}.htm" in names and instances[0].endswith("_htm.xml") else None,
     )
 
 
-def parse_summary(xml: bytes) -> list[StatementRef]:
+def parse_summary(xml: bytes, category: str = "Statements") -> list[StatementRef]:
     return [
         StatementRef(report.findtext("Role"), report.findtext("ShortName"))
         for report in parse_xml(xml).iter("Report")
-        if report.findtext("MenuCategory") == "Statements"
+        if report.findtext("MenuCategory") == category
     ]
 
 

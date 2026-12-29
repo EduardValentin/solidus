@@ -4,6 +4,7 @@ from contextlib import closing
 
 import pytest
 
+from support.mini_company import MINI_ACCESSION
 from solidus.kernel.records import LineItemMapping, NotReportedDeclaration
 from solidus.collection.usecases.collect_company import collect_company
 from solidus.collection.usecases.declarations import DeclarationResult, declare_not_reported
@@ -76,6 +77,19 @@ def test_a_later_collection_that_finds_a_source_ignores_the_declaration(collecte
         2024: ("resolved", 30.0), 2025: ("resolved", 30.0)}
     assert collected_mini.store().declarations("MINI") == [
         NotReportedDeclaration("research_development", None, None)]
+
+
+def test_a_matching_filed_label_blocks_both_saved_and_new_declarations(collected_mini, mini_sec):
+    assert declare(collected_mini, "research_development").accepted
+    for path in (mini_sec / MINI_ACCESSION).glob("*_lab.xml"):
+        path.write_text(path.read_text().replace("Gross profit", "Research and development")
+                        .replace("Total Research and development", "Research and development"))
+
+    collect_company(collected_mini, ticker="MINI")
+    refused = declare(collected_mini, "research_development", fiscal_year_from=2025)
+
+    assert annual_rows(collected_mini, "research_development")[2025][0] == "unmapped"
+    assert not refused.accepted and "needs review" in refused.reasons[0]
 
 
 def test_a_balance_sheet_line_item_cannot_be_declared(collected_mini):

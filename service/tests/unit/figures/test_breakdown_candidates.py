@@ -2,7 +2,8 @@ from datetime import date
 
 from solidus.figures.breakdown_candidates import breakdown_candidate
 from solidus.figures.breakdowns import AnnualReportSegments
-from solidus.kernel.records import Breakdown, BreakdownMember, Period, SegmentFigure
+from solidus.figures.segments import segment_figures
+from solidus.kernel.records import Breakdown, BreakdownMember, InstanceFact, Period, SegmentFigure
 
 SEGMENTS = "us-gaap:StatementBusinessSegmentsAxis"
 REVENUE = "us-gaap:Revenues"
@@ -115,3 +116,43 @@ def test_the_years_step_over_a_name_the_company_never_used():
 
     assert breakdown_candidate("segments", reports, [2021, 2023, 2024, 2025, 2026]).fiscal_year_from == 2021
     assert breakdown_candidate("segments", reports, range(2021, 2027)).fiscal_year_from == 2023
+
+
+def test_one_fixed_dimension_can_qualify_the_whole_breakdown():
+    fixed = (("srt:ProductOrServiceAxis", "ex:Service", "Service"),)
+    latest = report([row("n:A", 600, extra=fixed), row("n:B", 400, extra=fixed), row("n:Subset", 350)])
+
+    chosen = breakdown_candidate("segments", [latest], YEARS)
+
+    assert chosen.members == (BreakdownMember("A", ("ex:Service", "n:A")),
+                              BreakdownMember("B", ("ex:Service", "n:B")))
+
+
+def test_multiple_reconciling_slices_are_ambiguous():
+    rows = [row(tag, amount, extra=(("srt:ProductOrServiceAxis", product, "Product"),))
+            for product in ("ex:First", "ex:Second") for tag, amount in (("n:A", 600), ("n:B", 400))]
+
+    assert breakdown_candidate("segments", [report(rows)], YEARS) is None
+
+
+def test_a_previous_selection_of_standard_members_must_reconcile_on_the_new_company():
+    axis = "srt:StatementGeographicalAxis"
+    members = (BreakdownMember("Old A", ("country:A",)), BreakdownMember("Old B", ("country:B",)))
+    examples = frozenset({Breakdown("regions", "revenue", members, 2020, 2021)})
+    rows = [row("country:A", 650, axis=axis), row("country:B", 350, axis=axis), row("ex:Abroad", 350, axis=axis)]
+
+    chosen = breakdown_candidate("regions", [report(rows)], YEARS, examples)
+
+    assert names(chosen) == ["A", "B"]
+    assert chosen.fiscal_year_from == 2026
+    assert breakdown_candidate("regions", [report(rows, total=1100)], YEARS, examples) is None
+
+
+def test_conflicting_revenue_members_are_rejected_in_either_order():
+    period = Period(date(2026, 1, 1), year_end(2026))
+    facts = [InstanceFact(REVENUE, "USD", period, value, ((SEGMENTS, tag),))
+             for tag, value in [("n:A", 700), ("n:A", 500), ("n:B", 300)]]
+
+    for ordered in (facts, facts[::-1]):
+        figures = segment_figures(ordered, {})
+        assert breakdown_candidate("segments", [report(figures)], YEARS) is None

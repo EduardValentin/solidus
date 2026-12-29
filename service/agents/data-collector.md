@@ -20,15 +20,17 @@ Work on these gaps of this ticker only.
 
 ## A line item
 
-1. Read the statement as filed (`read_statement_as_filed`) for one year of the gap.
+1. Check the statement as filed (`read_statement_as_filed`) for the affected years. Group only years with the same disclosure. Check `read_data` again before proposing a correction if another fix could have resolved it.
 2. Find the row that truly is that line, going by its label and its place in the statement. Propose it with `propose_mapping`, naming the row's `concept`.
+   Prefer one tag for a complete line. The service rechecks accepted examples against other companies on collection. Never use a subtotal for the whole.
+   For a missing balance line, also check `read_data` on `filed_statement` with filters `statement=note` and the fiscal year. Match the annual accession, date, label and unit. Propose a single consolidated note tag only when it represents the full line. Keep current and noncurrent amounts separate. Leave conflicting or ambiguous evidence open.
 3. An "other" line item is only for a row that fits no named line item.
-4. Declare (`declare_not_reported`) only a line the statement lacks.
+4. Declare (`declare_not_reported`) only a line the complete statement lacks. Missing filings, conflicting sources and failed proposals do not establish absence.
 
 ## A breakdown
 
 1. Read the `segments` rows of the latest annual report with `read_data`: narrow them to the accession of the latest 10-K in the `filings` table.
-2. Propose with `propose_breakdown` the members that add up to revenue.
+2. Propose with `propose_breakdown` the disjoint members that add up to revenue. Keep all tags for each member. Only one dimension should vary. Do not mix totals with their components.
 3. Call `declare_no_breakdown` only when the latest annual report has no rows on that breakdown's axis, or no set of its members adds up.
 
 ## Rules

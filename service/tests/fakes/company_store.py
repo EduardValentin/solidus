@@ -6,6 +6,7 @@ from datetime import date, datetime
 from typing import NamedTuple
 
 from solidus.kernel.line_items import REGISTRY
+from solidus.kernel.periods import is_annual
 from solidus.kernel.year_end_changes import YearEndChange
 from solidus.kernel.records import (
     Breakdown,
@@ -19,6 +20,7 @@ from solidus.kernel.records import (
     InsiderTransaction,
     KnownCompany,
     LineItemMapping,
+    MappingExample,
     LineItemValue,
     MetricValue,
     NotReportedDeclaration,
@@ -139,6 +141,27 @@ class InMemoryReader:
     def calculation_parents(self, ticker: str, accession: str, statement: str) -> dict[str, str]:
         return {entry.child: entry.parent for entry in self._database.calculation_parents.get(ticker, [])
                 if (entry.accession, entry.statement) == (accession, statement)}
+
+    def breakdown_examples(self, ticker: str) -> set[Breakdown]:
+        return {b for other, items in self._database.breakdowns.items() if other != ticker for b in items
+                if any(f.breakdown == b.name and b.years.covers(f.fiscal_year) and f.value is not None
+                       for f in self._database.breakdown_figures.get(other, []))}
+
+    def mapping_examples(self, ticker: str) -> set[MappingExample]:
+        return {
+            MappingExample(m.line_item, r.concept, r.label, r.unit, r.negated, r.is_total, r.statement == "note")
+            for other, mappings in self._database.mappings.items() if other != ticker
+            for m in mappings
+            for v in self.line_item_values(other)
+            if v.line_item == m.line_item and v.expression == m.expression and m.years.covers(v.fiscal_year)
+            and v.status == "resolved" and v.period_type == "FY"
+            for year, _, r in self._database.filed_rows.get(other, [])
+            if year == v.fiscal_year and r.period.end == v.period_end and (
+                (m.origin == "agent" and r.statement == REGISTRY[v.line_item].statement) or
+                (m.origin == "agent_note" and r.statement == "note" and REGISTRY[v.line_item].statement == "balance"))
+            and (r.period.is_instant if r.statement in ("balance", "note") else is_annual(r.period))
+            and r.concept == v.expression and r.value == v.value and r.unit is not None and r.value != 0
+        }
 
     def mappings(self, ticker: str) -> list[LineItemMapping]:
         return list(self._database.mappings.get(ticker, []))

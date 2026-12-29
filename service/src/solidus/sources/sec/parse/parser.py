@@ -10,7 +10,7 @@ from solidus.sources.sec.parse.sec_json import (
     parse_filings,
     parse_reported_fiscal_years,
 )
-from solidus.sources.sec.parse.xbrl_instance import parse_instance
+from solidus.sources.sec.parse.xbrl_instance import inline_labels, parse_instance
 from solidus.sources.sec.parse.xbrl_linkbases import (
     parse_calculation,
     parse_label_roles,
@@ -35,6 +35,7 @@ class SecParser:
     parse_presentation = staticmethod(parse_presentation)
     parse_calculation = staticmethod(parse_calculation)
     parse_instance = staticmethod(parse_instance)
+    inline_labels = staticmethod(inline_labels)
     parse_form4 = staticmethod(parse_form4)
     parse_form4_issuer = staticmethod(parse_form4_issuer)
     split_annual_report = staticmethod(split_annual_report)

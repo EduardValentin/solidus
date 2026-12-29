@@ -4,10 +4,12 @@ from contextlib import closing
 import pytest
 
 from fakes import InMemoryStore
+from support.mini_company import MINI_ACCESSION
 from solidus.collection.ports.sources import SecUnavailable
 from solidus.collection.usecases import mappings as mappings_usecase
 
 from solidus.kernel.records import LineItemMapping
+from solidus.sources.sec.parse.xbrl_linkbases import STANDARD_LABEL
 from solidus.collection.usecases.collect_company import collect_company
 from solidus.collection.usecases.mappings import MAPPABLE_LINE_ITEMS, ProposalResult, propose_mapping
 from solidus.collection.usecases.read import read_data
@@ -257,3 +259,107 @@ def test_a_proposal_using_an_own_tag_absent_from_the_statement_is_rejected(colle
                              line_item="operating_income", expression="mini:TreasuryBillsCurrent")
     assert not result.accepted
     assert result.reasons == ["mini:TreasuryBillsCurrent is not on the income statement in 2024, 2025"]
+
+
+def _second_issuer(collected_mini, mini_sec, target_label, cash):
+    context = collected_mini
+    proposal = propose_mapping(context, ticker="MINI", line_item="short_term_investments",
+                               expression="mini:TreasuryBillsCurrent")
+    (mini_sec / "company_tickers.json").write_text(json.dumps({
+        "0": {"cik_str": 3, "ticker": "OTHER", "title": "Other Corp"}}))
+    submissions = mini_sec / "submissions.json"
+    submissions.write_text(json.dumps({**json.loads(submissions.read_text()), "cik": "0000000003"}))
+    for path in (mini_sec / MINI_ACCESSION).glob("*.xml"):
+        path.write_text(path.read_text().replace("mini:", "other:").replace("xmlns:mini=", "xmlns:other=")
+                        .replace("mini_TreasuryBillsCurrent", "other_TreasuryBillsCurrent")
+                        .replace(">300</us-gaap:CashAnd", f">{cash}</us-gaap:CashAnd")
+                        .replace("Treasury bills", target_label).replace(">200</other:Treasury", ">312</other:Treasury"))
+    facts = mini_sec / "company_facts.json"
+    data = json.loads(facts.read_text())
+    data["facts"]["us-gaap"]["CashAndCashEquivalentsAtCarryingValue"]["units"]["USD"][0]["val"] = cash
+    del data["facts"]["mini"]
+    facts.write_text(json.dumps(data))
+
+    assert proposal.accepted
+    return context
+
+
+@pytest.mark.parametrize("target_label, cash, expected", [
+    ("Treasury bills", 188, 312.0),
+    ("Long-term investments", 188, None),
+    ("Treasury bills", 300, None),
+])
+def test_an_agent_mapping_is_rechecked_against_another_issuers_own_filing(
+        collected_mini, mini_sec, target_label, cash, expected):
+    context = _second_issuer(collected_mini, mini_sec, target_label, cash)
+
+    receipt = collect_company(context, ticker="OTHER")
+
+    assert receipt.status != "failed"
+    with closing(context.read_store()) as store:
+        [row] = [v for v in store.line_item_values("OTHER", 2025)
+                 if v.line_item == "short_term_investments" and v.period_type == "FY"]
+        assert row.value == expected
+        assert store.mappings("OTHER") == []
+        if expected is not None:
+            assert row.expression == "other:TreasuryBillsCurrent"
+            assert "previously validated" in row.detail
+
+
+def test_direct_proposals_cannot_override_a_contradictory_current_asset_calculation(collected_mini, mini_sec):
+    context = _second_issuer(collected_mini, mini_sec, "Treasury bills", 300)
+    collect_company(context, ticker="OTHER")
+
+    refused = propose_mapping(context, ticker="OTHER", line_item="short_term_investments",
+                              expression="other:TreasuryBillsCurrent", fiscal_year_from=2025)
+
+    assert not refused.accepted and "contradicts its filed calculation" in refused.reasons[0]
+    with closing(context.read_store()) as store:
+        assert store.mappings("OTHER") == []
+
+
+def test_close_gaps_can_teach_a_note_source_and_withdrawing_it_stops_reuse(context_mini, mini_sec):
+    folder = mini_sec / MINI_ACCESSION
+    summary = folder / "FilingSummary.xml"
+    summary.write_text(summary.read_text().replace("</MyReports>", """
+        <Report><Role>leases</Role><ShortName>Lease detail</ShortName>
+        <MenuCategory>Details</MenuCategory></Report></MyReports>"""))
+    presentation = folder / "mini-20251231_pre.xml"
+    presentation.write_text(presentation.read_text().replace("</link:linkbase>", """
+        <link:presentationLink xlink:role="leases">
+          <link:loc xlink:label="root" xlink:href="#mini_LeaseAbstract"/>
+          <link:loc xlink:label="asset" xlink:href="#mini_LeaseAsset"/>
+          <link:presentationArc xlink:from="root" xlink:to="asset" order="1"/>
+        </link:presentationLink></link:linkbase>"""))
+    labels = folder / "mini-20251231_lab.xml"
+    labels.write_text(labels.read_text().replace("</link:labelLink>", f"""
+        <link:loc xlink:label="asset" xlink:href="#mini_LeaseAsset"/>
+        <link:label xlink:label="lease" xlink:role="{STANDARD_LABEL}" xml:lang="en-US">Operating lease right-of-use assets</link:label>
+        <link:labelArc xlink:from="asset" xlink:to="lease"/></link:labelLink>"""))
+    instance = folder / "mini-20251231_htm.xml"
+    instance.write_text(instance.read_text().replace("</xbrl>", """
+        <mini:LeaseAsset contextRef="i-2025" unitRef="usd">61</mini:LeaseAsset></xbrl>"""))
+    item = "operating_lease_assets"
+    collect_company(context_mini, ticker="MINI")
+    rows = read_data(context_mini, table="filed_statement", ticker="MINI", filters={"statement": "note"})
+    assert [r["concept"] for r in rows] == ["mini:LeaseAsset"]
+
+    proposal = propose_mapping(context_mini, ticker="MINI", line_item=item,
+                               expression="mini:LeaseAsset", fiscal_year_from=2025)
+
+    assert proposal.accepted and proposal.values == {2025: 61}
+    context = _second_issuer(context_mini, mini_sec, "Treasury bills", 188)
+    for path in (presentation, labels, instance):
+        path.write_text(path.read_text().replace("mini_Lease", "other_Lease").replace(">61<", ">94<"))
+
+    def collect_other():
+        assert collect_company(context, ticker="OTHER").status != "failed"
+        with closing(context.read_store()) as store:
+            assert store.mappings("OTHER") == []
+            return next(v.value for v in store.line_item_values("OTHER", 2025)
+                        if v.line_item == item and v.period_type == "FY")
+
+    assert collect_other() == 94
+    with closing(context.store()) as store:
+        store.replace_mappings("MINI", item, [])
+    assert collect_other() is None

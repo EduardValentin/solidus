@@ -102,7 +102,7 @@ OWN_TAG = "custom:LineThatSaysNothing"
 
 def filed_line(label: str, tag: str = OWN_TAG, *, value: float = 500.0, end: date = YEAR_END,
                parent: str = "us-gaap:Liabilities") -> dict[int, FiledStatements]:
-    row = FiledRow("balance", 1, 1, tag, label, False, Period(None, end), value)
+    row = FiledRow("balance", 1, 1, tag, label, False, Period(None, end), value, unit="USD")
     return {FISCAL_YEAR: FiledStatements({"balance": [row]}, {"balance": frozenset({tag})}, True,
                                          {"balance": {tag: parent}})}
 
@@ -500,3 +500,16 @@ def test_a_declaration_never_changes_a_line_item_that_has_a_source(mini, mini_an
     declarations = [NotReportedDeclaration("research_development", 2025, None),
                     NotReportedDeclaration("current_debt", None, None)]
     assert apply_declarations(values, declarations, {FISCAL_YEAR: mini}, mini_annual, []) == values
+
+
+@pytest.mark.parametrize("tag,expected", [
+    ("us-gaap:RestrictedCash", "not_reported"), ("ex:Unassigned", "unmapped"),
+])
+def test_only_a_complete_current_asset_subtotal_can_establish_absence_despite_other_gaps(tag, expected):
+    sheet = filed_line("Asset", tag, parent="us-gaap:AssetsCurrent")
+    sheet[FISCAL_YEAR].rows["balance"].append(
+        FiledRow("balance", 2, 1, "us-gaap:AssetsCurrent", "Current assets", True, Period(None, YEAR_END), 500, unit="USD"))
+
+    [result] = mark_balance_sheet_absences([annual("short_term_investments")], [coverage("fail")], sheet)
+
+    assert result.status == expected

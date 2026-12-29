@@ -17,6 +17,7 @@ from solidus.kernel.facade import (
     InsiderTransaction,
     KnownCompany,
     LineItemMapping,
+    MappingExample,
     LineItemValue,
     MetricValue,
     NotReportedDeclaration,
@@ -120,6 +121,10 @@ class StoreReader(Protocol):
     def close(self) -> None: ...
 
     def calculation_parents(self, ticker: str, accession: str, statement: str) -> dict[str, str]: ...
+
+    def breakdown_examples(self, ticker: str) -> set[Breakdown]: ...
+
+    def mapping_examples(self, ticker: str) -> set[MappingExample]: ...
 
     def mappings(self, ticker: str) -> list[LineItemMapping]: ...
 

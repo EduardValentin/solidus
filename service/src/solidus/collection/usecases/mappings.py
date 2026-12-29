@@ -1,9 +1,10 @@
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property, partial
 
 from solidus.collection.usecases.corrections import Corrections
 from solidus.figures.facade import (
+    verified_note,
     BalanceYear,
     concept_off_statement,
     conflicting_claims,
@@ -23,6 +24,7 @@ from solidus.kernel.facade import (
     LineItem,
     LineItemMapping,
     LineItemValue,
+    parse,
     REGISTRY,
     ticker_symbol,
 )
@@ -31,6 +33,7 @@ from solidus.collection.usecases.derivation import (
     CollectionFailed,
     derive_company,
     DerivedCompany,
+    FOUND_STATUSES,
     write_derived,
     WriteRefused,
 )
@@ -95,6 +98,8 @@ class _Simulation:
     def _label(self, concept: str) -> str:
         filed = self.derived.filed_by_year
         for fiscal_year in sorted(filed, reverse=True):
+            if note := verified_note(self.item, self.derived.annual_values, fiscal_year, concept):
+                return note.row.label
             rows = filed[fiscal_year].rows
             for statement in sorted(rows, key=lambda name: name != self.item.statement):
                 label = next((row.label for row in rows[statement] if row.concept == concept), None)
@@ -122,15 +127,24 @@ def propose_mapping(
         ticker = ticker_symbol(ticker)
     except InvalidTicker as error:
         return _rejected([str(error)])
-    mapping = LineItemMapping(line_item, expression, fiscal_year_from, fiscal_year_to, AGENT_ORIGIN)
+    mapping = LineItemMapping(line_item, expression, fiscal_year_from, fiscal_year_to, "proposal")
     malformed = _malformed(mapping)
     if malformed:
         return _rejected(malformed)
+    terms = parse(expression)
+    if len(terms) == 1 and terms[0].sign == 1:
+        mapping = replace(mapping, expression=terms[0].concept)
     try:
         derived = derive_company(context, ticker=ticker, extra=Corrections(mappings=[mapping]))
     except CollectionFailed as failure:
         return _rejected([str(failure)])
-    labels = _Simulation(derived, mapping).labels
+    simulation = _Simulation(derived, mapping)
+    labels = simulation.labels
+    note_years = [year for year in simulation.years if verified_note(
+        simulation.item, derived.annual_values, year, mapping.expression)]
+    if note_years and note_years != simulation.years:
+        return _rejected(["propose the note and statement years separately"], labels)
+    mapping = replace(mapping, origin="agent_note" if note_years else AGENT_ORIGIN)
     reasons = _reasons_to_refuse(mapping, derived)
     if reasons:
         return _rejected(reasons, labels)
@@ -198,10 +212,12 @@ def _unsourced(simulation: _Simulation) -> list[str]:
     statement = simulation.item.statement
     for concept in simulation.concepts:
         valued = simulation.derived.annual_values.values(concept)
-        missing = [year for year in simulation.years if year not in valued]
+        years = [y for y in simulation.years if concept != simulation.mapping.expression or
+                 not verified_note(simulation.item, simulation.derived.annual_values, y, concept)]
+        missing = [year for year in years if year not in valued]
         if missing:
             reasons.append(f"{concept} has no annual value in {_years(missing)}")
-        off = [year for year in simulation.years if _off_statement(simulation, year, concept)]
+        off = [year for year in years if _off_statement(simulation, year, concept)]
         if off:
             reasons.append(f"{concept} is not on the {statement} statement in {_years(off)}")
     return reasons
@@ -268,6 +284,11 @@ def _first_disagreement(simulation: _Simulation, fiscal_year: int) -> Disagreeme
     return first_disagreement(simulation.concepts, stored, filed)
 
 
+def _unresolved(simulation: _Simulation) -> list[str]:
+    return [f"{value.line_item} in {value.fiscal_year}: {value.detail}" for value in simulation.annual_values
+            if value.line_item == simulation.mapping.line_item and value.status not in FOUND_STATUSES]
+
+
 _RULES: tuple[Callable[[_Simulation], list[str]], ...] = (
-    _unsourced, _double_claims, _broken_identities, _disagreements,
+    _unsourced, _double_claims, _broken_identities, _disagreements, _unresolved,
 )

@@ -331,6 +331,17 @@ class TestStatus:
                          entry("No revenue breakdown by sales channel")]},
         ]}
 
+    def test_current_gaps_show_the_missing_metrics_they_affect_before_historical_gaps(self, world):
+        world.store_loaded(MINI)
+        with closing(world.storage.open()) as store:
+            store.replace_values("MINI", [_value("revenue", 2024, "unmapped"), _value("capex", 2025, "unmapped")])
+            store.replace_metrics("MINI", [MetricValue("fcf", "FY", 2025, None, None, ("capex", "cfo"), ())])
+
+        entries = world.service.open_company(ticker="MINI")["gaps"]["groups"][0]["entries"]
+
+        assert entries[0]["label"].endswith("needed for 1 FY2025 metric")
+        assert entries[1]["label"] == "Revenue"
+
     def test_a_sign_source_deepens_the_status_and_says_what_waits(self, world):
         world.store_loaded(MINI)
         world.store_known(PEER)
@@ -788,3 +799,18 @@ class TestRefreshAndWait:
         assert str(given_up.value) == (
             "the refresh of MINI is still working after 30 minutes; continue the run when it has ended")
         assert waits == [5] * 360
+
+
+def test_a_source_outside_the_statement_is_distinct_from_a_conflicting_amount(world):
+    world.store_loaded(MINI)
+    with closing(world.storage.open()) as store:
+        store.replace_values("MINI", [
+            LineItemValue("current_debt", "FY", 2025, None, date(2025, 12, 31), None, "mismatch",
+                          "us-gaap:DebtCurrent", "us-gaap:DebtCurrent is tagged outside the balance statement"),
+            _value("revenue", 2025, "mismatch"),
+        ])
+
+    groups = world.service.open_company(ticker="MINI")["gaps"]["groups"]
+
+    assert [g["sentence"] for g in groups[:2]] == [
+        "1 line item has a source outside its statement", "1 line item differs from the filed statement"]

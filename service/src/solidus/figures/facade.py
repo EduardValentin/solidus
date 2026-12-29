@@ -42,8 +42,9 @@ from solidus.figures.fiscal_years import (
 from solidus.figures.formulas import evaluate, Formula, FormulaError, names, parse
 from solidus.figures.growth import GROWTH_FIGURES, growth_metrics
 from solidus.figures.history_place import place, Place
-from solidus.figures.mapping import resolve
+from solidus.figures.mapping import resolve, resolve_sources
 from solidus.figures.metrics import compute_metrics
+from solidus.figures.note_sources import verified_note
 from solidus.figures.not_reported import (
     apply_declarations,
     mark_balance_sheet_absences,
@@ -65,7 +66,9 @@ from solidus.figures.table_rows import (
 )
 from solidus.figures.risk_changes import risk_changes
 from solidus.figures.segments import segment_figures
+from solidus.figures.shared_mappings import apply_examples
 from solidus.figures.shares import cover_page_shares, is_split_restatement, split_adjusted, split_refusal
+from solidus.figures.statement_totals import supplement_statements
 from solidus.figures.tracking import (
     TOLERANCE_PCT,
     TOLERANCE_POINTS,
@@ -88,6 +91,7 @@ __all__ = [
     "apply_breakdowns",
     "apply_check_failures",
     "apply_declarations",
+    "apply_examples",
     "assigned_line_item",
     "BalanceYear",
     "BREAKDOWN_AXES",
@@ -142,11 +146,13 @@ __all__ = [
     "quote_refusal",
     "QuotedFigure",
     "resolve",
+    "resolve_sources",
     "risk_changes",
     "run_checks",
     "segment_figures",
     "share_of_total",
     "split_adjusted",
+    "supplement_statements",
     "split_refusal",
     "TOLERANCE_PCT",
     "tolerance_of",
@@ -159,6 +165,7 @@ __all__ = [
     "years_between",
     "UNMAPPED",
     "VERDICT_JUDGMENTS",
+    "verified_note",
     "with_absences",
     "with_unsourced_balance_sheet_lines",
     "yoy_growth",

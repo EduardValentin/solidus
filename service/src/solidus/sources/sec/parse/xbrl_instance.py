@@ -1,8 +1,10 @@
+import re
+from collections import defaultdict
 from datetime import date
 
 from lxml import etree
 
-from solidus.kernel.facade import InstanceFact, Period
+from solidus.kernel.facade import InstanceFact, MalformedPayload, Period
 from solidus.sources.sec.parse.xml import parse_xml
 
 XBRLI = "http://www.xbrl.org/2003/instance"
@@ -63,5 +65,35 @@ def parse_instance(xml: bytes) -> list[InstanceFact]:
             continue
         period, dimensions = context
         concept = f"{element.prefix}:{etree.QName(element).localname}"
-        facts.append(InstanceFact(concept, unit, period, value, dimensions))
+        precision = element.get("decimals", "")
+        decimals = int(precision) if precision.removeprefix("-").isdecimal() and len(precision) < 5 else None
+        facts.append(InstanceFact(concept, unit, period, value, dimensions, decimals))
     return facts
+
+
+def inline_labels(xml: bytes, concepts: set[str]) -> dict[tuple[str, Period, float], str]:
+    root = parse_xml(xml)
+    try:
+        units = _read_units(root)
+        contexts = _read_contexts(root)
+    except (ValueError, AttributeError) as error:
+        raise MalformedPayload("invalid inline filing context or unit") from error
+    labels = defaultdict(set)
+    for fact in root.iter("{http://www.xbrl.org/2013/inlineXBRL}nonFraction"):
+        tag = fact.get("name")
+        context = contexts.get(fact.get("contextRef"))
+        if tag not in concepts or not context or context[1] or units.get(fact.get("unitRef")) != "USD":
+            continue
+        row = next(fact.iterancestors("{*}tr"), None)
+        cell = row.find("{*}td") if row is not None else None
+        if cell is None or fact.get("format", "").split(":")[-1] not in ("", "num-dot-decimal"):
+            continue
+        text = "".join(fact.itertext()).strip()
+        scale = fact.get("scale", "0")
+        if not re.fullmatch(r"(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?", text) or not re.fullmatch(r"-?\d{1,2}", scale):
+            continue
+        amount = float(text.replace(",", "") + "e" + scale)
+        if fact.get("sign") == "-":
+            amount = -amount
+        labels[tag, context[0], amount].add(" ".join("".join(cell.itertext()).split()))
+    return {key: next(iter(names)) for key, names in labels.items() if len(names) == 1}

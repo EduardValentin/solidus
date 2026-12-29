@@ -5,8 +5,9 @@ from datetime import date
 
 from solidus.figures.annual import AnnualFacts
 from solidus.figures.checks import BALANCE, COVERAGE, covering_line_items, valued_balance_leaves
-from solidus.figures.claims import ANNUAL, NOT_REPORTED
+from solidus.figures.claims import ANNUAL, has_filed_candidate, NOT_REPORTED
 from solidus.figures.filed_statements import FiledStatements
+from solidus.figures.note_sources import note_candidates
 from solidus.figures.quarterly import QUARTERLY_FORMS
 from solidus.kernel.facade import (
     CheckResult,
@@ -100,6 +101,47 @@ def _covered_years(checks: Sequence[CheckResult]) -> set[int]:
     return {check.fiscal_year for check in checks if check.name == COVERAGE and check.status == PASS}
 
 
+CURRENT_ASSET_LINES = {
+    "us-gaap:CashAndCashEquivalentsAtCarryingValue", "us-gaap:RestrictedCash",
+    "us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "us-gaap:PrepaidTaxes",
+    "us-gaap:PrepaidExpenseAndOtherAssetsCurrent", "us-gaap:PrepaidExpenseCurrent",
+    *REGISTRY["inventory"].defaults, *REGISTRY["short_term_investments"].defaults,
+    "us-gaap:ReceivablesNetCurrent", "us-gaap:AccountsReceivableNetCurrent",
+}
+
+
+def _current_asset_absence(value: LineItemValue, sheet: FiledStatements | None) -> LineItemValue:
+    if (value.line_item not in ("inventory", SHORT_TERM_INVESTMENTS) or value.status != UNMAPPED
+            or value.expression or value.period_type != ANNUAL or not sheet):
+        return value
+    end = value.period_end
+    total = sheet.value(BALANCE, "us-gaap:AssetsCurrent", end)
+    if not total or total <= 0:
+        return value
+    rows = [r for r in sheet.rows.get(BALANCE, ()) if r.period.end == end and r.value]
+    if any(r.unit != "USD" or not r.period.is_instant or r.concept in REGISTRY[value.line_item].defaults
+           for r in rows):
+        return value
+    parts = {r.concept: r for r in rows if sheet.parents.get(BALANCE, {}).get(r.concept) == "us-gaap:AssetsCurrent"}
+    if any(len(sheet.amounts(BALANCE, tag, end)) > 1 for tag in parts):
+        return value
+    if not parts or sum(r.value for r in parts.values()) != total:
+        return value
+    for tag, row in parts.items():
+        if tag in CURRENT_ASSET_LINES:
+            continue
+        if tag == "us-gaap:OtherAssetsCurrent" and value.line_item == "inventory":
+            continue
+        if not re.fullmatch(r"deferred (?:other )?costs[ -]+current", row.label, re.IGNORECASE):
+            return value
+    warnings = ("inventory", "inventories") if value.line_item == "inventory" else (
+        *SHORT_TERM_INVESTMENT_WORDS, "treasury bills", "current investments", "securities available for sale")
+    if any(_says(_words(row), warnings) for row in rows):
+        return value
+    return replace(value, status=NOT_REPORTED,
+                   detail="no separate line among the reconciled components of current assets")
+
+
 def mark_balance_sheet_absences(
     values: Sequence[LineItemValue], checks: Sequence[CheckResult], filed: Mapping[int, FiledStatements]
 ) -> list[LineItemValue]:
@@ -112,7 +154,9 @@ def mark_balance_sheet_absences(
     return [
         _marked(value, swept.get(value.fiscal_year, {}))
         if value.period_type == ANNUAL and value.status == UNMAPPED and _on_balance_side(value.line_item)
-        and value.fiscal_year in covered_years else value
+        and value.fiscal_year in covered_years
+        and not note_candidates(REGISTRY[value.line_item], filed.get(value.fiscal_year), value.period_end)
+        else _current_asset_absence(value, filed.get(value.fiscal_year))
         for value in values
     ]
 
@@ -201,10 +245,12 @@ def _declared(
             f"declared not reported, but fiscal {fiscal_year} has no filed {statement} statement to check"))
     end = annual.period_end(fiscal_year)
     tag = next((tag for tag in _known_tags(value.line_item, mappings)
-                if statements.value(statement, tag, end) not in (None, 0)), None)
+                if statements.amounts(statement, tag, end) - {0}), None)
     if tag is not None:
         return replace(value, detail=(
             f"declared not reported, but the filed {statement} statement has a row tagged {tag}"))
+    if has_filed_candidate(value, statements):
+        return replace(value, detail="a filed row needs review before declaring this line absent")
     return replace(value, status=NOT_REPORTED, value=None, expression=None, detail=(
         f"declared not reported; no row of the fiscal {fiscal_year} {statement} statement carries one of its "
         "known tags"))

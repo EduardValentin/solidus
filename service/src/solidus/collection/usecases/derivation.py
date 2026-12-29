@@ -12,6 +12,7 @@ from solidus.figures.facade import (
     apply_breakdowns,
     apply_check_failures,
     apply_declarations,
+    apply_examples,
     BREAKDOWN_LINE_ITEMS,
     build_filed_statements,
     compute_metrics,
@@ -22,10 +23,11 @@ from solidus.figures.facade import (
     mark_balance_sheet_absences,
     quarterly_absences,
     quarterly_values,
-    resolve,
+    resolve_sources,
     run_checks,
     segment_figures,
     split_adjusted,
+    supplement_statements,
     trailing_twelve_months,
     with_absences,
     with_unsourced_balance_sheet_lines,
@@ -36,14 +38,12 @@ from solidus.kernel.facade import (
     CheckResult,
     Company,
     concepts,
-    COVER_STATEMENT,
     Fact,
     Filing,
     LineItemMapping,
     LineItemValue,
     MalformedPayload,
     MetricValue,
-    REGISTRY,
     SegmentFigure,
     ticker_symbol,
 )
@@ -54,6 +54,7 @@ from solidus.collection.ports.facade import (
     SecSource,
     SecUnavailable,
     Store,
+    StoreReader,
     UnknownTicker,
 )
 from solidus.collection.usecases.context import ServiceContext
@@ -148,6 +149,8 @@ class DerivedCompany:
             if value.status in FOUND_STATUSES and value.expression
             for concept in concepts(value.expression)
         }
+        if "us-gaap:LongTermDebtCurrent" in used:
+            used.add("us-gaap:LongTermDebt")
         return [fact for fact in self.facts if fact.concept in used]
 
 
@@ -169,6 +172,11 @@ def with_breakdowns(derived: DerivedCompany, breakdowns: Sequence[Breakdown]) ->
     return _derive(derived.fetched, derived.saved, Corrections(breakdowns=breakdowns))
 
 
+def _corrections(store: StoreReader, ticker: str) -> Corrections:
+    return Corrections(store.mappings(ticker), store.declarations(ticker), store.breakdowns(ticker),
+                       frozenset(store.mapping_examples(ticker)), frozenset(store.breakdown_examples(ticker)))
+
+
 def write_derived(
     context: ServiceContext, derived: DerivedCompany, *, save: Corrections = Corrections(),
     refusal: Refusal | None = None,
@@ -176,7 +184,7 @@ def write_derived(
     ticker = derived.company.ticker
     with closing(context.store()) as store, store.transaction():
         store.lock_company(ticker)
-        saved = Corrections(store.mappings(ticker), store.declarations(ticker), store.breakdowns(ticker))
+        saved = _corrections(store, ticker)
         stored = derived if _same_corrections(saved, derived.saved) else _derived_again(derived, saved)
         if stored is not derived and refusal is not None:
             reasons = refusal(stored)
@@ -193,6 +201,8 @@ def write_derived(
 
 
 def _same_corrections(saved: Corrections, other: Corrections) -> bool:
+    if saved.examples != other.examples or saved.breakdown_examples != other.breakdown_examples:
+        return False
     return (list(saved.mappings), list(saved.declarations), list(saved.breakdowns)) == (
         list(other.mappings), list(other.declarations), list(other.breakdowns))
 
@@ -252,7 +262,7 @@ def _collect(context: ServiceContext, ticker: str, sources: Sources, extra: Corr
 
 def _saved_corrections(context: ServiceContext, ticker: str) -> Corrections:
     with closing(context.read_store()) as store:
-        return Corrections(store.mappings(ticker), store.declarations(ticker), store.breakdowns(ticker))
+        return _corrections(store, ticker)
 
 
 def _combined(saved: Corrections, extra: Corrections) -> Corrections:
@@ -292,12 +302,20 @@ def _parse_filing(
     if not labels or not presentation:
         raise NoStructuredData("the filing's linkbases hold no labels or no presentation")
     instance = parser.parse_instance(read(names.instance))
+    summary = read(names.summary)
     statements = build_filed_statements(
-        statements=parser.parse_summary(read(names.summary)),
+        statements=parser.parse_summary(summary),
+        notes=parser.parse_summary(summary, "Details"),
         presentation=presentation,
         calculation=parser.parse_calculation(read(names.calculation)) if names.calculation else [],
         facts=instance,
     )
+    if names.inline and (qualified := statements.qualified_rows()):
+        try:
+            captions = parser.inline_labels(read(names.inline), {r.concept for r in qualified})
+        except (SecUnavailable, MalformedPayload):
+            captions = {}
+        statements = statements.with_inline_labels(captions)
     return _ParsedFiling(fiscal_year, statements, segment_figures(instance, labels))
 
 
@@ -335,9 +353,11 @@ def _derive(fetched: _FetchedCompany, saved: Corrections, extra: Corrections) ->
     stored_mappings = corrections.mappings
     filed = _annual_statements(annual, parsed)
     annual_values = AnnualValues(annual, filed)
-    values = resolve(annual_values=annual_values, stored=stored_mappings)
+    direct = resolve_sources(annual_values=annual_values, stored=stored_mappings)
+    values = apply_examples(direct.values, annual_values, saved.examples)
     checks = run_checks(values=values, annual_values=annual_values)
     values = apply_check_failures(values, checks)
+    values = supplement_statements(values, annual_values)
     values = mark_balance_sheet_absences(values, checks, filed)
     values = with_unsourced_balance_sheet_lines(values, checks)
     values = apply_declarations(values, corrections.declarations, filed, annual, stored_mappings)
@@ -346,9 +366,8 @@ def _derive(fetched: _FetchedCompany, saved: Corrections, extra: Corrections) ->
 
     latest_year = annual.fiscal_years[-1]
     expressions_by_item = {
-        v.line_item: v.expression for v in values
-        if v.fiscal_year == latest_year and v.status in FOUND_STATUSES
-        and REGISTRY[v.line_item].statement != COVER_STATEMENT
+        v.line_item: direct.quarterly[v.line_item] for v in values
+        if v.fiscal_year == latest_year and v.status in FOUND_STATUSES and v.line_item in direct.quarterly
     }
     quarters = quarterly_values(
         facts=facts, expressions_by_item=expressions_by_item, reference=annual.reference,
@@ -383,6 +402,7 @@ def _write(store: Store, collection: DerivedCompany, collected_at: datetime) -> 
         store.prune_filed(ticker, collection.parsed.keys())
         for accession, filing in collection.parsed.items():
             rows = [row for statement_rows in filing.statements.rows.values() for row in statement_rows]
+            rows.extend(n.row for n in filing.statements.notes)
             store.replace_filed_rows(ticker, filing.fiscal_year, accession, rows)
             store.replace_segments(ticker, accession, filing.segments)
             store.replace_calculation_parents(ticker, accession, filing.statements.parents)

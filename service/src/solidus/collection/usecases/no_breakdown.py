@@ -59,7 +59,8 @@ def _saved(ticker: str, name: str, breakdowns: Iterable[Breakdown]) -> list[str]
 
 
 def _settled(ticker: str, name: str, derived: DerivedCompany) -> list[str]:
-    if breakdown_candidate(name, derived.segment_reports("revenue"), derived.annual.fiscal_years) is None:
+    reports = derived.segment_reports("revenue")
+    if breakdown_candidate(name, reports, derived.annual.fiscal_years, derived.saved.breakdown_examples) is None:
         return []
     return [f"the filed rows of {ticker} settle {name} by adding up to revenue; "
             "refresh the company and the service saves it"]

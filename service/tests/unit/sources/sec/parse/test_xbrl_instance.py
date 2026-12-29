@@ -3,7 +3,8 @@ from datetime import date
 import pytest
 
 from solidus.kernel.errors import MalformedPayload
-from solidus.sources.sec.parse.xbrl_instance import parse_instance
+from solidus.kernel.records import Period
+from solidus.sources.sec.parse.xbrl_instance import inline_labels, parse_instance
 
 HEAD = ('<xbrl xmlns="http://www.xbrl.org/2003/instance" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" '
         'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:us-gaap="http://fasb.org/us-gaap/2025" '
@@ -75,3 +76,21 @@ def test_a_nil_fact_is_skipped_even_when_it_carries_a_number():
         '<us-gaap:Revenues contextRef="d" unitRef="usd" xsi:nil="true">6</us-gaap:Revenues>',
         '<us-gaap:Revenues contextRef="d" unitRef="usd">9</us-gaap:Revenues>'))
     assert [f.value for f in facts] == [9.0]
+
+
+@pytest.mark.parametrize("context,unit,scale,expected", [
+    ("d", "usd", "6", 1234000000), ("typed", "usd", "6", None), ("d", "eps", "6", None),
+    ("d", "usd", "unknown", None),
+])
+def test_inline_table_captions_require_a_consolidated_scaled_currency_fact(context, unit, scale, expected):
+    document = _doc(f"""
+        <tr xmlns:ix="http://www.xbrl.org/2013/inlineXBRL">
+          <td>Acquisitions, <span>net of cash acquired</span></td>
+          <td><ix:nonFraction name="ex:Purchases" contextRef="{context}" unitRef="{unit}" scale="{scale}">
+              1,234</ix:nonFraction></td>
+        </tr>""")
+
+    result = inline_labels(document, {"ex:Purchases"})
+
+    period = Period(date(2025, 1, 1), date(2025, 12, 31))
+    assert result == ({} if expected is None else {("ex:Purchases", period, expected): "Acquisitions, net of cash acquired"})

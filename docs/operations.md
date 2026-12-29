@@ -16,6 +16,17 @@ This repository is public, so every job runs on GitHub's machines and it must ne
 
 The live suite calls the real SEC to confirm it still sends what the service reads, and collects the latest annual report of ten companies, builds their tables and saves the notes of their annual reports. It also collects NIKE's ten-year window and documents, and saves a call transcript PDF from NIKE's investor site. `make test-live` runs it with the settings from `.env`, starting Postgres first; it takes about nine minutes. `service/tests/live/test_agent_runtime.py` runs the real agent runtime instead of the SEC; it needs `CLAUDE_CODE_OAUTH_TOKEN`, draws on the owner's subscription and is skipped without the token.
 
+## Comparing collection rules
+
+Use a local database with unchanged corrections and the same SEC cache for both runs. Set `SR_SEC_USER_AGENT` and `RESEARCH_DATABASE_URL` for that stack. From the repository root, capture a baseline before changing the rules, then repeat with the same space-separated tickers.
+
+```sh
+PYTHONPATH=service/src uv run --project service python tools/collection_coverage.py $TICKERS > .raw/before.json
+PYTHONPATH=service/src uv run --project service python tools/collection_coverage.py $TICKERS --baseline .raw/before.json > .raw/after.json
+```
+
+This reads the database without saving results or running an agent. The comparison exits with a failure if filings change, a populated annual value or metric changes or disappears, a breakdown is lost or a new check fails. Inspect the status changes separately to distinguish additional figures from newly established absences. Keep snapshots in the ignored cache.
+
 ## Checking that research stays consistent
 
 `tools/check_set/` researches NKE, COST and ADBE, each with the fixed peers of `tools/check_set/companies.json`, and compares the outcome with a stored baseline, to show what a changed agent file, model or runtime does to the research. It talks to a stack over HTTP and is not part of the service or its image. From the repository root, on the commit that is deployed:

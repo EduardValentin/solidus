@@ -48,6 +48,7 @@ def _rows(member: BreakdownMember, report: AnnualReportSegments) -> list[Segment
     return [
         figure for figure in report.figures
         if figure.concept in report.concepts
+        and len(figure.dimensions) == len(member.tags)
         and {tag for _, tag, _ in figure.dimensions} == tags
         and is_annual(figure.period)
     ]
@@ -56,7 +57,8 @@ def _rows(member: BreakdownMember, report: AnnualReportSegments) -> list[Segment
 def _value_ending(rows: Sequence[SegmentFigure], end: date | None) -> float | None:
     if end is None:
         return None
-    return next((row.value for row in rows if row.period.end == end), None)
+    values = {row.value for row in rows if row.period.end == end}
+    return values.pop() if len(values) == 1 else None
 
 
 def breakdown_figures(breakdown: Breakdown, reports: Sequence[AnnualReportSegments]) -> list[BreakdownFigure]:
@@ -85,7 +87,10 @@ def reconciliation_failures(
     for report in _covered(breakdown, reports):
         year = report.fiscal_year
         values = [f.value for f in figures if f.fiscal_year == year and f.value is not None]
-        if not values:
+        if any(len({row.value for row in _rows(member, report) if row.period.end == report.period_end}) > 1
+               for member in breakdown.members):
+            failures[year] = f"conflicting member amounts for {breakdown.name} in {year}"
+        elif not values:
             failures[year] = f"no member of {breakdown.name} has a value in {year}"
         elif report.total is None:
             failures[year] = f"{breakdown.line_item} has no value in {year}"

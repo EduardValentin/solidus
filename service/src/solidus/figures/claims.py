@@ -1,8 +1,9 @@
+import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from solidus.figures.filed_statements import FiledStatements
-from solidus.kernel.facade import concepts, COVER_STATEMENT, LineItem, LineItemValue, REGISTRY
+from solidus.kernel.facade import concepts, COVER_STATEMENT, FiledRow, LineItem, LineItemValue, REGISTRY
 
 FOUND_STATUSES = ("resolved", "computed")
 NOT_REPORTED = "not_reported"
@@ -56,3 +57,36 @@ def concept_off_statement(item: LineItem, statements: FiledStatements | None, co
     if statements is None or item.statement == COVER_STATEMENT or item.statement not in statements.rows:
         return False
     return concept not in statements.concepts(item.statement)
+
+
+def matches_filed_label(item: LineItem, row: FiledRow) -> bool:
+    return any(re.fullmatch(pattern, row.label, re.I) for pattern in item.label_patterns) or any(
+        row.concept == tag and re.fullmatch(pattern, row.label, re.I) for tag, pattern in item.filed_alternatives)
+
+
+def has_filed_candidate(value: LineItemValue, statements: FiledStatements) -> bool:
+    item = REGISTRY[value.line_item]
+    return any(row.period.end == value.period_end and (
+        matches_filed_label(item, row) or
+        item.qualified_label and re.fullmatch(item.qualified_label, row.label, re.I) or
+        item.example_label and re.fullmatch(item.example_label, " ".join(row.label.split()), re.I))
+        for row in statements.rows.get(item.statement, []))
+
+
+def standalone_line(item: LineItem, statements: FiledStatements, row: FiledRow) -> bool:
+    return standalone_context(item, statements, row) and not statements.contradicts_parent(row)
+
+
+def standalone_context(item: LineItem, statements: FiledStatements, row: FiledRow) -> bool:
+    ancestors = statements.ancestors(item.statement, row.concept)
+    if item.required_parent and item.required_parent not in ancestors:
+        return False
+    if item.name == "long_term_debt" and "us-gaap:LiabilitiesCurrent" in ancestors:
+        return False
+    return not item.competing_label or not any(
+        other.concept != row.concept and other.period == row.period and other.value
+        and (not item.required_parent or item.required_parent in statements.ancestors(item.statement, other.concept)
+             or not statements.ancestors(item.statement, other.concept))
+        and re.search(item.competing_label, other.label, re.IGNORECASE)
+        for other in statements.rows[item.statement]
+    )
