@@ -69,7 +69,7 @@ describe('PeersEditor', () => {
       }
     }, PEERS)
     const remove = await screen.findByRole('button', { name: 'Remove DECK' })
-    await screen.findAllByText('FY2024 – FY2026')
+    await screen.findAllByRole('slider', { name: /FY2024 – FY2026/ })
     const before = asked('/panels/2/data').length
 
     await userEvent.click(remove)
@@ -92,7 +92,7 @@ describe('PeersEditor', () => {
       }
       if (url.includes('/jobs/7')) return state
     }, PEERS)
-    await screen.findAllByText('FY2024 – FY2026')
+    await screen.findAllByRole('slider', { name: /FY2024 – FY2026/ })
 
     await addDeckers()
     expect(await within(await editor()).findByText('Collecting statements')).toBeInTheDocument()

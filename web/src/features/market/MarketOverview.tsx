@@ -1,0 +1,168 @@
+import { ChartNoAxesCombined, Expand, X } from 'lucide-react'
+import { useState } from 'react'
+
+import { useIndicatorsData, usePrices, useSeries, type Indicator, type PriceHistory } from '../../api/market.ts'
+import { Button } from '../../ui/Button.tsx'
+import type { Navigation, WindowBounds } from '../../ui/ChartWindow.tsx'
+import { Dialog } from '../../ui/Dialog.tsx'
+import { ReadState } from '../../ui/ReadState.tsx'
+import { Indicators, keyOf, nameOf } from './Indicators.tsx'
+import { dayLabel, money, PricePlot } from '../../ui/PricePlot.tsx'
+import { shortFigure } from '../../ui/format.ts'
+import { PricePerformance } from '../../ui/PricePerformance.tsx'
+import { Facts } from '../../ui/Facts.tsx'
+
+export function MarketOverview({ ticker }: { ticker: string }) {
+  const prices = usePrices(ticker)
+  return (
+    <ReadState read={prices} what="Price history">
+      {(snapshot) =>
+        snapshot?.history.days.length ? (
+          <Market key={ticker} ticker={ticker} history={snapshot.history} source={snapshot.source} />
+        ) : (
+          <p className="text-control text-secondary">
+            No price history yet. Refresh the company to collect daily prices.
+          </p>
+        )
+      }
+    </ReadState>
+  )
+}
+
+function TrailingStat({ ticker, name, label }: { ticker: string; name: string; label: string }) {
+  const { data, isPending, isError } = useSeries({
+    company: ticker,
+    source: name === 'eps' ? 'metric' : 'line_item',
+    name,
+    period_type: 'TTM',
+  })
+  const latest = data?.points.at(-1)
+  const value = data && latest?.value != null ? shortFigure(latest.value, data.unit) : null
+  return (
+    <Facts
+      stacked
+      facts={[
+        [
+          label + ' (TTM)',
+          <>
+            <strong className="font-semibold">{isPending ? '…' : isError ? 'Unavailable' : (value ?? '—')}</strong>
+            {latest?.period_end && <div className="text-caption text-quiet">to {dayLabel(latest.period_end)}</div>}
+          </>,
+        ],
+      ]}
+    />
+  )
+}
+
+function Market({ ticker, history, source }: { ticker: string; history: PriceHistory; source: string }) {
+  const [expanded, setExpanded] = useState(false)
+  const [choosing, setChoosing] = useState(false)
+  const [bounds, change] = useState<WindowBounds>()
+  const [averages, setAverages] = useState<string[]>([])
+  const [selected, setSelected] = useState<Indicator[]>([])
+  const count = history.days.length
+  const year = history.performance?.['1y']
+  const size = bounds?.size ?? (year ? count - year.start : Math.min(count, 252))
+  const start = Math.min(count - size, bounds?.start ?? count)
+  const view: Navigation = { count, size, start, change, min: 2, reset: () => change(undefined) }
+  const reads = useIndicatorsData(selected)
+  const overlays = selected.map((item, index) => ({
+    label: nameOf(item),
+    unit: item.unit,
+    points: reads[index].data?.points ?? [],
+    status: reads[index].isPending ? 'Loading' : reads[index].isError ? 'Unavailable' : undefined,
+  }))
+  const daily = history.change_pct
+  const toggleAverage = (key: string) =>
+    setAverages(averages.includes(key) ? averages.filter((each) => each !== key) : [...averages, key])
+  const toggle = (item: Indicator) => {
+    const rest = selected.filter((each) => keyOf(each) !== keyOf(item))
+    setSelected(rest.length === selected.length ? [...selected, item] : rest)
+  }
+  const quote = (
+    <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
+      <strong className="text-title font-semibold medium:text-display">{money(history.close.at(-1)!)}</strong>
+      {daily !== null && (
+        <span className={daily < 0 ? 'text-loss' : 'text-gain'}>
+          {daily > 0 && '+'}
+          {daily.toFixed(2)}%<span className="max-medium:sr-only"> vs previous close</span>
+        </span>
+      )}
+      <span className="basis-full text-caption text-quiet">
+        Daily close · {dayLabel(history.days.at(-1)!)} · {source}
+      </span>
+    </div>
+  )
+  const chart = (full: boolean) => (
+    <>
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-1">
+        {quote}
+        <Button variant="plain" icon={ChartNoAxesCombined} aria-haspopup="dialog" onClick={() => setChoosing(true)}>
+          Indicators
+        </Button>
+        {!full && (
+          <Button variant="plain" icon={Expand} aria-haspopup="dialog" onClick={() => setExpanded(true)}>
+            <span className="max-medium:sr-only">Full chart</span>
+          </Button>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-x-4">
+        {averages.map((key, index) => (
+          <Button
+            key={key}
+            trailing={X}
+            variant="plain"
+            aria-label={'Remove ' + key + '-day moving average'}
+            onClick={() => toggleAverage(key)}
+          >
+            <span className={['text-gain', 'text-warn', 'text-loss'][index]}>{key}-day moving average</span>
+          </Button>
+        ))}
+      </div>
+      <PricePlot
+        history={history}
+        view={view}
+        averages={averages}
+        expanded={full}
+        overlays={overlays}
+        removeOverlay={(index) => toggle(selected[index])}
+      />
+      <PricePerformance history={history} view={view} />
+      {choosing && full === expanded && (
+        <Indicators
+          ticker={ticker}
+          available={Object.keys(history.averages).filter((key) => Number(key) <= count)}
+          {...{ averages, selected, toggleAverage, toggle }}
+          apply={(sizes, items) => {
+            setAverages(sizes)
+            setSelected(items)
+            setChoosing(false)
+          }}
+          close={() => setChoosing(false)}
+        />
+      )}
+    </>
+  )
+  return (
+    <section aria-label="Price overview" className="min-w-0 pb-4 tabular-nums">
+      {chart(false)}
+      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-rule pt-6 text-heading medium:grid-cols-3 large:grid-cols-6">
+        {[
+          ['Previous close', count > 1 ? money(history.close[count - 2]) : '—'],
+          ['52-week low (close)', money(history.low)],
+          ['52-week high (close)', money(history.high)],
+        ].map(([label, value]) => (
+          <Facts key={label} stacked facts={[[label, <strong className="font-semibold">{value}</strong>]]} />
+        ))}
+        <TrailingStat ticker={ticker} name="revenue" label="Revenue" />
+        <TrailingStat ticker={ticker} name="net_income" label="Net income" />
+        <TrailingStat ticker={ticker} name="eps" label="Diluted EPS" />
+      </div>
+      {expanded && (
+        <Dialog open wide="screen" title={ticker + ' · Full chart'} onClose={() => setExpanded(false)}>
+          {chart(true)}
+        </Dialog>
+      )}
+    </section>
+  )
+}

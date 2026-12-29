@@ -51,7 +51,7 @@ def test_the_tools_refuse_an_unknown_tab():
 
     reason = "tab must be one of overview, growth-returns, cash-debt, sales-mix, statements, peers, insiders"
     assert saved["reasons"] == [reason]
-    assert moved["reasons"] == [f"panel tile_revenue: {reason}"]
+    assert moved["reasons"] == [f"panel revenue_and_margins: {reason}"]
 
 
 def test_arrange_layout_returns_every_reason():
@@ -60,8 +60,8 @@ def test_arrange_layout_returns_every_reason():
     answer = call(service, "arrange_layout", {
         "ticker": "ALFA", "order": [999], "panels": [{"panel_id": 1, "title": "", "hidden": "yes"}], "reset": True})
 
-    assert answer["reasons"] == ["panel tile_revenue: the title must have 1 to 80 characters",
-                                 "panel tile_revenue: hidden must be true or false",
+    assert answer["reasons"] == ["panel revenue_and_margins: the title must have 1 to 80 characters",
+                                 "panel revenue_and_margins: hidden must be true or false",
                                  "panel 999 is not on ALFA's page"]
     assert answer["error"] == "; ".join(answer["reasons"])
 

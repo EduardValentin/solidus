@@ -1,3 +1,4 @@
+import json
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import UTC, datetime
 
@@ -15,16 +16,16 @@ TABLES = {"company", "peer_link", "year_end_change", "filing", "fact", "filed_ro
           "segment_figure", "mapping",
           "not_reported_declaration",
           "no_breakdown_declaration", "breakdown", "breakdown_figure", "line_item_value", "metric_value",
-          "check_result", "insider_transaction", "document", "text_figure", "price", "split", "job", "layout_template", "panel", "company_layout", "panel_override", "seeded_panel",
+          "check_result", "insider_transaction", "document", "text_figure", "price", "price_history", "split", "job", "layout_template", "panel", "company_layout", "panel_override", "seeded_panel",
           "section", "judgment", "projection_tree", "projection_node", "projection_value", "projected_year",
           "run", "run_event", "kpi", "kpi_value", "run_step", "thread_message", "schema_migrations"}
 VIEWS = {"income_statement", "balance_sheet", "cash_flow", "quarters"}
 STANDARD_KEYS = {
+    "cash_and_long_term_debt",
     "tile_revenue", "tile_operating_margin", "tile_roic", "tile_fcf", "revenue_and_margins", "returns", "growth",
     "free_cash_flow", "cash_spent", "debt", "revenue_by_segment", "revenue_by_region", "revenue_by_product",
     "revenue_by_channel", "per_share", "income_statement", "balance_sheet", "cash_flow", "returns_table",
-    "compound_growth", "cash_spent_table", "quarterly_results", "latest_quarter", "income_statement_as_presented",
-    "balance_sheet_as_presented", "cash_flow_as_presented", "peer_growth", "peer_margins", "peer_returns",
+    "compound_growth", "cash_spent_table", "quarterly_results", "latest_quarter", "peer_growth", "peer_margins", "peer_returns",
     "insider_transactions",
 }
 
@@ -54,7 +55,7 @@ def test_an_empty_database_gets_every_table(empty_database):
         "0010_run_steps.sql", "0011_thread_message.sql",
         "0012_panel_tabs.sql", "0013_projection_reasoning.sql",
         "0014_drop_ten_assumption_projections.sql",
-        "0015_year_end_changes.sql"]
+        "0015_year_end_changes.sql", "0016_price_history.sql", "0017_overview_chart.sql", "0018_overview_balances_and_statements.sql"]
     assert relations(empty_database, "BASE TABLE") == TABLES
     assert relations(empty_database, "VIEW") == VIEWS
     assert applied(empty_database) == migration_names()
@@ -63,7 +64,7 @@ def test_an_empty_database_gets_every_table(empty_database):
 def test_applying_twice_changes_nothing(empty_database):
     migrate(empty_database)
     assert migrate(empty_database) == [] and pending(empty_database) == []
-    assert empty_database.execute("SELECT count(*) FROM schema_migrations").fetchall() == [(15,)]
+    assert empty_database.execute("SELECT count(*) FROM schema_migrations").fetchall() == [(18,)]
 
 
 def test_two_migrations_started_together_apply_each_file_once(empty_database, database_url):
@@ -115,7 +116,7 @@ def test_the_migrate_mode_applies_what_is_pending_and_says_so(empty_database, da
         "applied 0010_run_steps.sql", "applied 0011_thread_message.sql", "applied 0012_panel_tabs.sql",
         "applied 0013_projection_reasoning.sql",
         "applied 0014_drop_ten_assumption_projections.sql",
-        "applied 0015_year_end_changes.sql"]
+        "applied 0015_year_end_changes.sql", "applied 0016_price_history.sql", "applied 0017_overview_chart.sql", "applied 0018_overview_balances_and_statements.sql"]
     seeded = standard_panels(empty_database)
     assert {key for _, key in seeded} == STANDARD_KEYS
     assert main(["migrate"]) == 0
@@ -141,7 +142,7 @@ def test_the_second_migration_applies_to_a_database_at_the_first(empty_database)
         "0008_kpis.sql", "0009_panel_order_and_level.sql", "0010_run_steps.sql", "0011_thread_message.sql",
         "0012_panel_tabs.sql", "0013_projection_reasoning.sql",
         "0014_drop_ten_assumption_projections.sql",
-        "0015_year_end_changes.sql"]
+        "0015_year_end_changes.sql", "0016_price_history.sql", "0017_overview_chart.sql", "0018_overview_balances_and_statements.sql"]
     assert empty_database.execute("SELECT ticker, sic FROM company").fetchall() == [("NKE", None)]
     assert migrate(empty_database) == []
 
@@ -150,7 +151,7 @@ def test_the_ten_assumption_tables_are_dropped(empty_database):
     apply_those_before(empty_database, "0014_drop_ten_assumption_projections.sql")
     assert {"projection_case", "projection_year"} <= relations(empty_database, "BASE TABLE")
 
-    assert migrate(empty_database) == ["0014_drop_ten_assumption_projections.sql", "0015_year_end_changes.sql"]
+    assert migrate(empty_database) == ["0014_drop_ten_assumption_projections.sql", "0015_year_end_changes.sql", "0016_price_history.sql", "0017_overview_chart.sql", "0018_overview_balances_and_statements.sql"]
 
     assert relations(empty_database, "BASE TABLE").isdisjoint({"projection_case", "projection_year"})
 
@@ -181,7 +182,7 @@ def test_stored_panels_get_a_place_and_a_level(empty_database):
     assert migrate(empty_database) == ["0009_panel_order_and_level.sql", "0010_run_steps.sql",
                                        "0011_thread_message.sql", "0012_panel_tabs.sql",
                                        "0013_projection_reasoning.sql", "0014_drop_ten_assumption_projections.sql",
-                                       "0015_year_end_changes.sql"]
+                                       "0015_year_end_changes.sql", "0016_price_history.sql", "0017_overview_chart.sql", "0018_overview_balances_and_statements.sql"]
 
     found = empty_database.execute("SELECT key, place, level FROM panel ORDER BY company NULLS FIRST, place").fetchall()
     assert found == [
@@ -213,7 +214,8 @@ def test_an_arranged_company_keeps_its_page_and_its_panels_start_on_their_tabs(e
     apply_those_before(empty_database, "0012_panel_tabs.sql")
     empty_database.execute("INSERT INTO company (ticker, cik, name, fiscal_year_end) VALUES ('NKE', '1', 'Nike', '--05-31')")
     template = empty_database.execute("SELECT id FROM layout_template").fetchone()[0]
-    for place, standard in enumerate(reversed(STANDARD_PANELS), 1):
+    previous = [p for p in STANDARD_PANELS if p["key"] != "cash_and_long_term_debt"]
+    for place, standard in enumerate(reversed(previous), 1):
         empty_database.execute(
             "INSERT INTO panel (template_id, key, type, title, place, level, description) "
             "VALUES (%s, %s, 'line', 'Title', %s, 'trend', '{}')", (template, standard["key"], place))
@@ -232,17 +234,79 @@ def test_an_arranged_company_keeps_its_page_and_its_panels_start_on_their_tabs(e
 
     assert migrate(empty_database) == ["0012_panel_tabs.sql", "0013_projection_reasoning.sql",
                                        "0014_drop_ten_assumption_projections.sql",
-                                       "0015_year_end_changes.sql"]
+                                       "0015_year_end_changes.sql", "0016_price_history.sql", "0017_overview_chart.sql", "0018_overview_balances_and_statements.sql"]
 
     found = empty_database.execute("SELECT key, place, tab FROM panel WHERE template_id = %s ORDER BY place",
                                    (template,)).fetchall()
-    assert found == [(each["key"], place, each["tab"]) for place, each in enumerate(STANDARD_PANELS, 1)]
+    assert found == [(each["key"], place if place < 25 else place + 3, each["tab"])
+                     for place, each in enumerate(STANDARD_PANELS, 1) if each["key"] != "cash_and_long_term_debt"]
     assert empty_database.execute("SELECT key, place, tab FROM panel WHERE template_id = %s ORDER BY place",
                                   (copied,)).fetchall() == [
-        *((each["key"], place, each["tab"]) for place, each in enumerate(reversed(STANDARD_PANELS), 1)),
+        *((each["key"], place, each["tab"]) for place, each in enumerate(reversed(previous), 1)),
         ("added", 50, "overview")]
     assert empty_database.execute("SELECT place, level, tab FROM panel WHERE key = 'own'").fetchall() == [
         (40, "glance", "overview")]
     assert empty_database.execute(
         "SELECT company, panel_id, place, level, title, hidden FROM panel_override").fetchall() == [
         (company, panel_id, 3, "all_data", "Payback", True) for company, panel_id, *_ in arranged]
+
+
+def test_price_history_migration_retires_only_duplicate_statement_panels(empty_database):
+    apply_those_before(empty_database, "0016_price_history.sql")
+    empty_database.execute("INSERT INTO layout_template (name) VALUES ('Custom')")
+    for key in ("income_statement", "income_statement_as_presented", "custom"):
+        empty_database.execute(
+            "INSERT INTO panel (template_id, key, type, title, place, level, tab, description) "
+            "SELECT id, %s, 'built_table', 'Income', 1, 'trend', 'statements', jsonb_build_object('table', %s::text) "
+            "FROM layout_template WHERE name = 'Standard' OR %s = 'income_statement_as_presented'", (key, key, key))
+
+    migrate(empty_database)
+
+    assert [key for _, key in standard_panels(empty_database)] == ["income_statement", "custom"]
+    assert empty_database.execute(
+        "SELECT key FROM panel JOIN layout_template ON template_id = layout_template.id "
+        "WHERE layout_template.name = 'Custom'").fetchall() == [("income_statement_as_presented",)]
+
+
+def test_overview_chart_keeps_its_id_and_matches_a_new_install(empty_database):
+    apply_those_before(empty_database, "0017_overview_chart.sql")
+    old = ["tile_revenue", "tile_operating_margin", "tile_roic", "tile_fcf", "revenue_and_margins"]
+    series = [
+        {"key": name, "axis": "bar" if name == "revenue" else "line",
+         "figure": {"name": name, "source": "line_item" if name == "revenue" else "metric"}}
+        for name in ("revenue", "gross_margin_pct", "operating_margin_pct", "net_margin_pct")
+    ]
+    for place, key in enumerate(old, 1):
+        panel_id, = empty_database.execute(
+            "INSERT INTO panel (template_id, key, type, title, place, level, tab, description) "
+            "SELECT id, %s, %s, 'Example', %s, 'trend', 'overview', %s::jsonb "
+            "FROM layout_template WHERE name = 'Standard' RETURNING id",
+            (key, "bar_line" if place == 5 else "figure", place, json.dumps({"series": series}))).fetchone()
+
+    migrate(empty_database)
+
+    rows = empty_database.execute("SELECT id, key, description FROM panel ORDER BY place").fetchall()
+    assert [row[1] for row in rows] == [panel["key"] for panel in STANDARD_PANELS[:5]]
+    assert rows[0][0] == panel_id
+    assert rows[0][2]["series"] == STANDARD_PANELS[0]["series"]
+
+
+def test_statements_expand_in_standard_without_changing_copies_or_the_quarter_summary(empty_database):
+    apply_those_before(empty_database, "0018_overview_balances_and_statements.sql")
+    empty_database.execute("INSERT INTO layout_template (name) VALUES ('Custom')")
+    for key in ("income_statement", "balance_sheet", "cash_flow", "quarterly_results"):
+        empty_database.execute(
+            "INSERT INTO panel (template_id, key, type, title, place, level, tab, description) "
+            "SELECT id, %s, 'built_table', 'Statement', 20, 'trend', 'statements', "
+            "jsonb_build_object('table', %s::text) FROM layout_template", (key, key))
+    empty_database.execute(
+        "INSERT INTO panel (template_id, key, type, title, place, level, tab, description) "
+        "SELECT id, 'latest_quarter', 'built_table', 'Quarter', 6, 'trend', 'overview', '{}' FROM layout_template")
+
+    migrate(empty_database)
+
+    assert empty_database.execute(
+        "SELECT name, tab, level, place, count(*) FROM panel JOIN layout_template ON template_id = layout_template.id "
+        "GROUP BY name, tab, level, place ORDER BY name, tab").fetchall() == [
+        ("Custom", "overview", "trend", 6, 1), ("Custom", "statements", "trend", 20, 4),
+        ("Standard", "overview", "trend", 7, 1), ("Standard", "statements", "all_data", 21, 4)]

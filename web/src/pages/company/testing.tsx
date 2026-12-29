@@ -45,6 +45,7 @@ export function openCompany(answer: Answer = () => undefined, path = '/companies
     if (url.includes('/research?')) return { latest: {}, items: [], more: 0 }
     if (url.includes('/thread?')) return thread([])
     if (url.endsWith('/api/companies')) return [company()]
+    if (url.includes('/tables/price_history')) return { rows: [] }
     if (url.includes('/tables/peer_links')) return { table: 'peer_links', rows: [], row_count: 0, truncated: false }
     return panelData({ follows_period_switch: !url.includes('/panels/2/') })
   })

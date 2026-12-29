@@ -26,7 +26,7 @@ const described = (changes: Partial<Described>): Described => ({
 
 const ROE = { source: 'metric', name: 'roe_pct' }
 const roe = series([1, 2, 3], { key: 'roe', label: 'Return on equity', unit: 'percent', figure: ROE })
-const concept = (name: string) => screen.getByText(name).closest('summary')!
+const concept = (name: string) => screen.getByText(name, { selector: 'summary span' }).closest('summary')!
 
 const MEANINGS = [
   term({ key: 'roe_pct', what: 'What the owners earn.' }),
@@ -60,7 +60,7 @@ describe('PanelExplanation', () => {
     )
     expect(concept('Reinvested')).toBeInTheDocument()
     const item = screen.getByText('capex / cfo').closest('details')!
-    expect(within(item).getByText('cfo')).toBeInTheDocument()
+    expect(within(item).getByText('cfo', { selector: 'summary span' })).toBeInTheDocument()
     expect(asked()).toEqual([])
 
     await userEvent.click(concept('capex'))

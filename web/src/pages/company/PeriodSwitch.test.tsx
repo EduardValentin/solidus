@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { openCompany } from './testing.tsx'
 
 const radio = (name: string) => screen.getByRole('radio', { name })
-const drawn = () => vi.waitFor(() => expect(screen.getAllByText('FY2024 – FY2026')).toHaveLength(2))
+const drawn = () => vi.waitFor(() => expect(screen.getAllByRole('slider', { name: /FY2024 – FY2026/ })).toHaveLength(2))
 
 describe('PeriodSwitch', () => {
   it('asks every following panel again with the other period type', async () => {

@@ -31,7 +31,7 @@ export function PanelGrid({ panels, ...props }: Props) {
   }
   const amongQuarters = props.periodType === 'Q' && followsSwitch(panels)
   return (
-    <div className="@container grid min-w-0 gap-3 medium:gap-4">
+    <div className="@container grid min-w-0 gap-6 medium:gap-8">
       {panelRows(shown, visit.panels).map(({ kind, panels }) => {
         const content = panels.map((panel) => (
           <PanelSlot

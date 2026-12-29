@@ -1,3 +1,4 @@
+import { Equation } from '../../explanations/Equation.tsx'
 import { Info } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useLocation } from 'react-router'
@@ -105,7 +106,7 @@ function RowExplanation({ row }: { row: ProjectionRow }) {
           {row.computed && <p>Computed from other figures</p>}
           {row.formula !== null && (
             <>
-              <p>{row.formula}</p>
+              <Equation text={row.formula} />
               <ul className="flex flex-wrap gap-x-4">
                 {row.inputs.map((input) => (
                   <li key={input.name}>

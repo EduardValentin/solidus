@@ -19,7 +19,7 @@ BROWSER_USER_AGENT = (
     "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 )
 CHART_TIMEOUT_SECONDS = 30
-RECENT_RANGE = "1mo"
+HISTORY_RANGE = "max"
 RETRY_DELAYS_SECONDS = (2, 4, 8)
 THROTTLE_MARKERS = ("429", "too many requests", "expecting value")
 YFINANCE = "yfinance"
@@ -56,17 +56,20 @@ class YahooPriceSource:
         self._sleep = sleep
 
     def latest_close(self, ticker: str) -> PriceQuote:
+        return self.daily_closes(ticker)[-1]
+
+    def daily_closes(self, ticker: str) -> list[PriceQuote]:
         try:
             history = self._with_retries(
-                lambda: yf.Ticker(ticker).history(period=RECENT_RANGE, auto_adjust=False),
+                lambda: yf.Ticker(ticker).history(period=HISTORY_RANGE, auto_adjust=False),
                 f"history for {ticker}", accept=_has_close)
         except _NoData as yf_error:
             try:
-                return _latest_chart_close(_chart(ticker, {"range": RECENT_RANGE, "interval": "1d"}))
+                return _chart_closes(_chart(ticker, {"range": HISTORY_RANGE, "interval": "1d"}))
             except _CHART_FAILURES as error:
                 raise PriceUnavailable(ticker, f"{yf_error}; chart API fallback failed: {error}") from error
         closes = history["Close"].dropna()
-        return PriceQuote(closes.index[-1].date(), float(closes.iloc[-1]), YFINANCE)
+        return [PriceQuote(day.date(), float(close), YFINANCE) for day, close in closes.items()]
 
     def splits(self, ticker: str) -> list[Split]:
         try:
@@ -113,7 +116,7 @@ def _trading_day(result: dict, timestamp: int) -> date:
     return datetime.fromtimestamp(timestamp + offset, UTC).date()
 
 
-def _latest_chart_close(result: dict) -> PriceQuote:
+def _chart_closes(result: dict) -> list[PriceQuote]:
     closes = [
         (timestamp, close)
         for timestamp, close in zip(result.get("timestamp") or [], result["indicators"]["quote"][0]["close"])
@@ -121,8 +124,7 @@ def _latest_chart_close(result: dict) -> PriceQuote:
     ]
     if not closes:
         raise _ChartApiError("chart API returned no close")
-    timestamp, close = closes[-1]
-    return PriceQuote(_trading_day(result, timestamp), float(close), CHART_API)
+    return [PriceQuote(_trading_day(result, stamp), float(close), CHART_API) for stamp, close in closes]
 
 
 def _chart_splits(result: dict) -> list[Split]:

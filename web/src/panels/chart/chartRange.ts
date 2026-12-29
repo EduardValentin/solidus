@@ -7,7 +7,6 @@ export type ChartRange = { last: number } | 'all' | { from: string; to: string }
 type Periods = PanelData['periods']
 
 export const DEFAULT_RANGE = { last: 5 }
-const QUICK_YEARS = [1, 3, 5, 10]
 const QUARTERS_IN_A_YEAR = 4
 
 /** How many of the periods a panel shows make a year. */
@@ -29,9 +28,4 @@ export function periodsIn(range: ChartRange, periods: Periods, perYear: number):
 export function rangeWords(periods: Periods): string {
   const ends = new Set([periods.at(0)?.label, periods.at(-1)?.label])
   return [...ends].filter(Boolean).join(' – ')
-}
-
-/** The ranges offered by one press: the years the periods cover, then all of them. */
-export function quickRanges(count: number, perYear: number): ChartRange[] {
-  return [...QUICK_YEARS.filter((years) => years * perYear <= count).map((last) => ({ last })), 'all']
 }

@@ -145,6 +145,7 @@ async function openNike(page: Page) {
     '/api/companies/NKE/panels/1/data': data(PANELS[0]),
     '/api/companies/NKE/panels/2/data': data(PANELS[1]),
     '/api/companies/NKE/figures/explain': EXPLANATION,
+    '/api/tables/price_history': { rows: [] },
     '/api/tables/peer_links': { rows: [] },
     '/api/runs': { runs: [], more: 0 },
   }
@@ -182,7 +183,8 @@ test('open the explanation of return on invested capital on NKE by keyboard, rea
 
   await dialog.getByRole('button', { name: 'Explain' }).press('Enter')
   await expect(dialog.getByRole('heading', { name: 'How it was worked out for NKE, FY2026' })).toBeVisible()
-  await expect(dialog.getByText('nopat / average invested capital')).toBeVisible()
+  await expect(dialog.getByText('nopat', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('average invested capital', { exact: true })).toBeVisible()
   await expect(dialog.getByRole('row', { name: 'Operating profit after tax 3,100 USD millions' })).toBeVisible()
   await expect(dialog.getByText('Result, FY2026: 15.3%')).toBeVisible()
   expect(explained()).toEqual([ROIC_URL])

@@ -21,7 +21,7 @@ describe('RefreshAction', () => {
       if (url.includes('/jobs/7')) return jobs[0] ?? job({ status: 'done' })
       if (url.endsWith('/api/companies/NKE') && asked_) return { ...calm, jobs }
     })
-    await screen.findAllByText('FY2024 – FY2026')
+    await screen.findAllByRole('slider', { name: /FY2024 – FY2026/ })
     const refresh = await refreshAction()
 
     await userEvent.click(refresh)
@@ -54,7 +54,7 @@ describe('RefreshAction', () => {
       if (url.includes('/jobs/7')) return jobs[1] ?? job({ status: 'done' })
       if (url.endsWith('/api/companies/NKE')) return { ...calm, jobs }
     })
-    await screen.findAllByText('FY2024 – FY2026')
+    await screen.findAllByRole('slider', { name: /FY2024 – FY2026/ })
     const refresh = await refreshAction()
     expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled()
 
@@ -79,7 +79,7 @@ describe('RefreshAction', () => {
       if (url.includes('/jobs/7')) return job({ status: 'failed', error: 'the SEC did not answer' })
     })
 
-    await screen.findAllByText('FY2024 – FY2026')
+    await screen.findAllByRole('slider', { name: /FY2024 – FY2026/ })
     await userEvent.click(await refreshAction())
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The refresh failed: the SEC did not answer')

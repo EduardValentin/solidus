@@ -109,7 +109,7 @@ describe('the tabs of the company page', () => {
 
   it('asks for the data of the open tab only, and shows a tab it returns to at once', async () => {
     const { asked } = open()
-    await vi.waitFor(() => expect(screen.getAllByText('FY2024 – FY2026')).toHaveLength(2))
+    await vi.waitFor(() => expect(screen.getAllByRole('slider', { name: /FY2024 – FY2026/ })).toHaveLength(2))
     expect(asked()).toEqual(['1', '2'])
 
     await userEvent.click(tab('Cash & debt'))

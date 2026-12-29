@@ -31,7 +31,7 @@ describe('PanelFrame', () => {
     expect(screen.getByRole('region', { name: 'Revenue' })).toBe(container.querySelector('#panel-7'))
     await userEvent.click(screen.getByRole('button', { name: /Revenue/ }))
     expect(screen.getByRole('button', { name: 'Extra' })).toBeInTheDocument()
-    expect(screen.getByText('FY2024 – FY2026')).toBeVisible()
+    expect(screen.getByRole('slider', { name: /FY2024 – FY2026/ })).toBeVisible()
     expect(props.onLevel).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Extra' }))
     expect(onSelect).toHaveBeenCalledOnce()
@@ -40,7 +40,7 @@ describe('PanelFrame', () => {
 
   it('puts dates on the range and the actual basis on mixed panels', () => {
     draw({ level: 'trend', mark: 'Annual' })
-    expect(screen.getByRole('button', { name: 'Chart range FY2024 – FY2026' })).toBeVisible()
+    expect(screen.getByRole('slider', { name: /FY2024 – FY2026/ })).toBeVisible()
     expect(screen.getByText('Annual')).toBeVisible()
   })
 

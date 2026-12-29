@@ -188,7 +188,7 @@ def test_the_list_counts_panels_and_followers(store):
         store.follow_template(company, template)
 
     assert listed(service) == {"templates": [
-        {"id": standard, "name": "Standard", "is_default": True, "panels": 30, "companies": 3},
+        {"id": standard, "name": "Standard", "is_default": True, "panels": 28, "companies": 3},
         {"id": retail, "name": "Retail", "is_default": False, "panels": 0, "companies": 1},
     ], "more": 0}
 

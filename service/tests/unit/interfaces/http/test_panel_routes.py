@@ -76,7 +76,7 @@ def test_a_refused_arrangement_is_a_422_with_every_reason():
 
     response = client_of(service).put("/api/companies/ALFA/layout", json={"panels": entries})
 
-    reasons = ["panel tile_revenue: level must be one of glance, trend, all_data", "panel 999 is not on ALFA's page"]
+    reasons = ["panel revenue_and_margins: level must be one of glance, trend, all_data", "panel 999 is not on ALFA's page"]
     assert response.status_code == 422
     assert response.json() == {"error": "; ".join(reasons), "reasons": reasons}
 
@@ -90,7 +90,7 @@ def test_an_unknown_tab_is_refused_with_the_tabs_there_are():
 
     reason = "tab must be one of overview, growth-returns, cash-debt, sales-mix, statements, peers, insiders"
     assert (saved.status_code, saved.json()["reasons"]) == (422, [reason])
-    assert (moved.status_code, moved.json()["reasons"]) == (422, [f"panel tile_revenue: {reason}"])
+    assert (moved.status_code, moved.json()["reasons"]) == (422, [f"panel revenue_and_margins: {reason}"])
 
 
 def test_an_order_answers_with_the_layout_in_that_order():
@@ -115,8 +115,8 @@ def test_a_refused_order_is_a_422_with_every_reason():
     response = client_of(service).put("/api/companies/ALFA/layout", json={
         "order": [2, 2, 999], "panels": [{"panel_id": 1, "level": "huge", "title": ""}]})
 
-    reasons = ["panel tile_revenue: level must be one of glance, trend, all_data",
-               "panel tile_revenue: the title must have 1 to 80 characters",
+    reasons = ["panel revenue_and_margins: level must be one of glance, trend, all_data",
+               "panel revenue_and_margins: the title must have 1 to 80 characters",
                "the order names the same panel twice: 2", "panel 999 is not on ALFA's page"]
     assert response.status_code == 422
     assert response.json() == {"error": "; ".join(reasons), "reasons": reasons}

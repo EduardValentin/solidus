@@ -72,6 +72,7 @@ export async function answerFromTheMocks(page: Page, origin: string, mocks: Mock
     }
     if (!url.pathname.startsWith('/api/')) return route.continue()
     const asked = `${request.method()} ${url.pathname}`
+    if (asked === 'GET /api/tables/price_history' && !mocks[asked]) return route.fulfill({ json: { rows: [] } })
     if (!mocks[asked]) {
       unmocked.push(asked)
       return route.abort()

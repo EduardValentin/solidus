@@ -1,6 +1,5 @@
 import { cx } from 'class-variance-authority'
-import { CalendarDays, ChevronDown } from 'lucide-react'
-import { useRef, type ReactNode, type Ref } from 'react'
+import { useRef, type ReactNode } from 'react'
 
 import { Button } from './Button.tsx'
 
@@ -78,64 +77,33 @@ export function ChartTooltip({ period, values }: { period: string; values: (Char
   )
 }
 
-export function RangeTrigger({
-  range,
-  onOpen,
-  ref,
-}: {
-  range: string
-  onOpen: () => void
-  ref?: Ref<HTMLButtonElement>
-}) {
-  return (
-    <Button
-      ref={ref}
-      size="compact"
-      icon={CalendarDays}
-      trailing={ChevronDown}
-      variant="plain"
-      aria-haspopup="dialog"
-      aria-label={'Chart range ' + range}
-      onClick={onOpen}
-    >
-      {range}
-    </Button>
-  )
-}
-
 type Props = {
   legend: ReactNode
   children: ReactNode
-  range: ReactNode
-  inspection: ReactNode
+  tableControl: ReactNode
   notes?: ReactNode
+  tableOpen?: boolean
   enlarged?: boolean
 }
 
-export function ChartFrame({ legend, children, range, inspection, notes, enlarged }: Props) {
+export function ChartFrame({ legend, children, tableControl, notes, enlarged, tableOpen }: Props) {
   return (
     <div className="@container min-w-0">
-      <div className="inset-panel">{legend}</div>
+      {legend}
       <div
         className={cx(
-          'relative mx-3 my-2 touch-pan-y touch-pinch-zoom',
-          enlarged ? 'h-[min(46dvh,28.75rem)]' : 'h-59 @plot:h-[17.875rem]',
+          'relative my-2 touch-pan-y touch-pinch-zoom',
+          !enlarged ? 'h-80 @pair:h-[26rem]' : tableOpen ? 'h-[max(16rem,44dvh)]' : 'h-[max(16rem,calc(100dvh-14rem))]',
         )}
       >
         {children}
       </div>
-      <div
-        className={cx(
-          'flex flex-wrap items-center justify-between border-t border-rule px-2 py-2 @max-actions:px-1 group',
-          notes && inspection && 'packed',
-        )}
-      >
-        {range}
-        <div className="flex items-center">
+      {(notes || tableControl) && (
+        <div className="flex items-center justify-end px-2 pb-1">
           {notes}
-          {inspection}
+          {tableControl}
         </div>
-      </div>
+      )}
     </div>
   )
 }
@@ -167,12 +135,7 @@ export function PanelSkeleton({
               </div>
             </div>
           }
-          range={
-            <div className="hit flex items-center px-3">
-              <span className="h-3 w-36 rounded-inner bg-raised" />
-            </div>
-          }
-          inspection={<span className="mx-3 h-3 w-16 rounded-inner bg-raised" />}
+          tableControl={null}
         >
           <div className="h-full rounded-control bg-raised" />
         </ChartFrame>

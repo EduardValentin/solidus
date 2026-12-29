@@ -89,6 +89,7 @@ async function answerFromTheMocks(page: Page) {
     }
     if (part === 'panels') return route.fulfill({ status: 500, json: { error: 'no data in this path' } })
     if (pathname === '/api/runs') return route.fulfill({ json: { runs: [], more: 0 } })
+    if (pathname === '/api/tables/price_history') return route.fulfill({ json: { rows: [] } })
     if (pathname === '/api/tables/peer_links') return route.fulfill({ json: { rows: [] } })
     if (part === 'research') return route.fulfill({ json: NO_RESEARCH })
     if (part === 'quarter-update') return route.fulfill({ json: { ...NO_UPDATE, company } })

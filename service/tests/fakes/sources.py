@@ -56,6 +56,9 @@ class FakePriceSource:
         self._quote = PriceQuote(as_of, close, "fake")
         self._splits = list(splits)
 
+    def daily_closes(self, ticker: str) -> list[PriceQuote]:
+        return [self.latest_close(ticker)]
+
     def latest_close(self, ticker: str) -> PriceQuote:
         return self._quote
 

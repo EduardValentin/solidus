@@ -87,6 +87,7 @@ READABLE_TABLES: Mapping[str, ReadableTable] = MappingProxyType({
         ("ticker", "name", "period", "value", "unit", "document", "passage", "passage_sha256", "source_url",
          "saved_at"),
         ("ticker", "name", "period")),
+    "price_history": ReadableTable(("ticker", "source", "history"), ("ticker",)),
     "price": ReadableTable(("ticker", "as_of", "close", "source"), ("ticker",)),
     "year_end_changes": ReadableTable(
         ("ticker", "year_before", "ended", "year_after", "started", "ended_after"), ("ticker", "year_after")),
@@ -220,6 +221,8 @@ class Store(StoreReader, Protocol):
                      url: str | None = None, saved_at: datetime | None = None) -> None: ...
 
     def add_text_figure(self, ticker: str, figure: TextFigure) -> None: ...
+
+    def set_price_history(self, ticker: str, source: str, history: dict) -> None: ...
 
     def set_price(self, ticker: str, as_of: date, close: float, source: str) -> None: ...
 

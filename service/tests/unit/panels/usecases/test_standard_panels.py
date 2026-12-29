@@ -11,11 +11,10 @@ from solidus.panels.usecases.validation import described_template_panel
 
 TILES = ["tile_revenue", "tile_operating_margin", "tile_roic", "tile_fcf"]
 KEYS = [
-    *TILES, "revenue_and_margins", "latest_quarter", "growth", "returns", "per_share", "returns_table",
+    "revenue_and_margins", *TILES, "cash_and_long_term_debt", "latest_quarter", "growth", "returns", "per_share", "returns_table",
     "compound_growth", "debt", "free_cash_flow", "cash_spent", "cash_spent_table", "revenue_by_segment",
     "revenue_by_product", "revenue_by_channel", "revenue_by_region", "income_statement", "balance_sheet",
-    "cash_flow", "quarterly_results", "income_statement_as_presented", "balance_sheet_as_presented",
-    "cash_flow_as_presented", "peer_growth", "peer_margins", "peer_returns", "insider_transactions",
+    "cash_flow", "quarterly_results", "peer_growth", "peer_margins", "peer_returns", "insider_transactions",
 ]
 FIRST_SIX = ["tile_revenue", "revenue_and_margins", "returns", "cash_spent", "per_share", "income_statement"]
 
@@ -72,7 +71,9 @@ def test_the_places_are_the_order_of_the_list():
     stored = standard(store)
 
     assert [(each.key, each.place) for each in stored] == [(key, place) for place, key in enumerate(KEYS, 1)]
-    assert {each.key: each.level for each in stored} == dict.fromkeys(KEYS, "trend") | dict.fromkeys(TILES, "glance")
+    assert {each.key: each.level for each in stored} == (
+        dict.fromkeys(KEYS, "trend") | dict.fromkeys(TILES, "glance")
+        | dict.fromkeys(["income_statement", "balance_sheet", "cash_flow", "quarterly_results"], "all_data"))
 
 
 def test_every_standard_panel_resolves_for_nike(context_nike):
@@ -89,6 +90,9 @@ def test_every_standard_panel_resolves_for_nike(context_nike):
     assert [key for key, answer in answers.items()
             if answer["unavailable"] or any(series["missing"] for series in answer["series"])
             ] == ["revenue_by_region"]
+    assert [(s["key"], s["axis"]) for s in answers["revenue_and_margins"]["series"]] == [
+        ("revenue", "bar"), ("net_income", "bar"), ("gross_margin_pct", "line"), ("net_margin_pct", "line")]
+    assert [s["key"] for s in answers["cash_and_long_term_debt"]["series"]] == ["cash", "long_term_debt"]
     assert all(answer["table"] or answer["series"] for answer in answers.values())
     assert [key for key, answer in answers.items() if answer["type"] == "built_table" and answer["headline"] is None
             ] == ["compound_growth", "peer_growth", "peer_margins", "peer_returns", "insider_transactions"]

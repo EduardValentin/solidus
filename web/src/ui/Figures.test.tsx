@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { MemoryRouter } from 'react-router'
 import { expect, it, vi } from 'vitest'
 
-import { ChartTooltip, Legend, RangeTrigger, type ChartSeries } from './ChartFrame.tsx'
+import { ChartTooltip, Legend, type ChartSeries } from './ChartFrame.tsx'
 import { DataTable } from './DataTable.tsx'
 import { ListRow } from './ListRow.tsx'
 import { RowTable } from './RowTable.tsx'
@@ -15,15 +15,13 @@ const series: ChartSeries[] = [
   { key: 'm', label: 'Margin', swatch: null },
 ]
 
-it('keeps a series visible and shares inspection values and the range action', async () => {
-  const open = vi.fn()
+it('keeps a series visible and shares inspection values', async () => {
   function Chart() {
     const [hidden, setHidden] = useState<string[]>([])
     return (
       <>
         <Legend series={series} hidden={hidden} onChange={setHidden} />
         <ChartTooltip period="FY2025" values={[{ ...series[1], value: '10%' }]} />
-        <RangeTrigger range="FY2025" onOpen={open} />
       </>
     )
   }
@@ -35,8 +33,6 @@ it('keeps a series visible and shares inspection values and the range action', a
   await userEvent.click(screen.getByRole('button', { name: 'Show all' }))
   expect(screen.getByRole('button', { name: 'Revenue', pressed: true })).toBeVisible()
   expect(screen.getByText('10%')).toBeVisible()
-  await userEvent.click(screen.getByRole('button', { name: 'Chart range FY2025' }))
-  expect(open).toHaveBeenCalledOnce()
 })
 
 it('distinguishes zero from missing data and keeps row actions independent of links', async () => {

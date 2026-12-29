@@ -105,6 +105,7 @@ class _Database:
     insider_transactions: dict[str, list[InsiderTransaction]] = field(default_factory=dict)
     documents: dict[str, list[_DocumentEntry]] = field(default_factory=dict)
     text_figures: dict[str, list[TextFigure]] = field(default_factory=dict)
+    histories: dict[str, dict] = field(default_factory=dict)
     prices: dict[str, tuple[date, float, str]] = field(default_factory=dict)
     splits: dict[str, list[Split]] = field(default_factory=dict)
     peer_links: set[tuple[str, str]] = field(default_factory=set)
@@ -390,6 +391,9 @@ class InMemoryStore(InMemoryReader):
                 if (each.name, each.period) != (figure.name, figure.period)]
         self._database.text_figures[ticker] = [*kept, figure]
 
+    def set_price_history(self, ticker: str, source: str, history: dict) -> None:
+        self._database.histories[ticker] = {"ticker": ticker, "source": source, "history": history}
+
     def set_price(self, ticker: str, as_of: date, close: float, source: str) -> None:
         self._database.prices[ticker] = (as_of, close, source)
 
@@ -521,6 +525,7 @@ _ROW_BUILDERS: Mapping[str, Callable[[_Database], list[dict]]] = {
          "document": f.document, "passage": f.passage, "passage_sha256": f.passage_sha256,
          "source_url": f.source_url, "saved_at": _saved_at(f.saved_at)}
         for ticker, f in _each(d.text_figures)],
+    "price_history": lambda d: list(d.histories.values()),
     "price": lambda d: [
         {"ticker": ticker, "as_of": _plain(as_of), "close": close, "source": source}
         for ticker, (as_of, close, source) in d.prices.items()],

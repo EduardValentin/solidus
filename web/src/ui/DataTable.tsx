@@ -28,7 +28,7 @@ type Props<Key extends string> = {
 }
 
 const regular = 'min-w-[4.875rem] px-2 py-3 whitespace-nowrap last:pr-4 @pinned:min-w-16'
-const pinned = 'sticky left-0 z-10 w-(--pinned) min-w-(--pinned) max-w-(--pinned) border-r border-rule pl-4 text-left'
+const pinned = 'sticky left-0 z-10 w-(--pinned) min-w-(--pinned) max-w-(--pinned) border-rule pl-1 text-left'
 const latest = 'font-strong text-accent'
 
 /** A missing-value sentence in a column of figures. */
@@ -52,7 +52,7 @@ export function DataTable<Key extends string>({ caption, unit, columns, rows, no
           // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- keyboard scrolling
           tabIndex={0}
           className={cx(
-            'max-h-[72dvh] scroll-pt-12 scroll-pl-(--pinned) overflow-auto rounded-b-panel focus-visible:-outline-offset-2 @pinned:[--pinned:clamp(12rem,34cqi,23rem)]',
+            'max-h-[72dvh] scroll-pt-12 scroll-pl-(--pinned) overflow-auto focus-visible:-outline-offset-2 @pinned:[--pinned:clamp(12rem,34cqi,23rem)]',
             fit ? '[--pinned:min(8.5rem,37cqi)]' : '[--pinned:min(10.25rem,44vw)]',
           )}
         >
@@ -60,7 +60,7 @@ export function DataTable<Key extends string>({ caption, unit, columns, rows, no
             <caption className="sr-only">{caption}</caption>
             <thead className="text-secondary">
               <tr>
-                <th scope="col" className={cx(pinned, 'top-0 z-30 bg-raised py-3 font-medium')}>
+                <th scope="col" className={cx(pinned, 'top-0 z-30 bg-surface py-3 font-medium')}>
                   {unit}
                 </th>
                 {columns.map((col) => (
@@ -69,7 +69,7 @@ export function DataTable<Key extends string>({ caption, unit, columns, rows, no
                     scope="col"
                     aria-label={col.fullLabel}
                     data-latest={col.latest || undefined}
-                    className={cx(cell(col), 'sticky top-0 z-20 bg-raised', !col.latest && 'font-medium')}
+                    className={cx(cell(col), 'sticky top-0 z-20 bg-surface', !col.latest && 'font-medium')}
                   >
                     <span className="inline-block w-max max-w-36 whitespace-normal">{col.label}</span>
                     {col.detail && <span className="block text-caption font-normal text-quiet">{col.detail}</span>}
@@ -81,7 +81,7 @@ export function DataTable<Key extends string>({ caption, unit, columns, rows, no
               {rows.map((row) =>
                 'group' in row ? (
                   <tr key={row.key}>
-                    <th colSpan={columns.length + 1} className="bg-raised py-2 text-left font-semibold">
+                    <th colSpan={columns.length + 1} className="bg-surface py-2 text-left font-semibold">
                       <span className="sticky left-4">{row.group}</span>
                     </th>
                   </tr>
@@ -97,7 +97,7 @@ export function DataTable<Key extends string>({ caption, unit, columns, rows, no
                       aria-label={row.fullLabel}
                       className={cx(
                         pinned,
-                        'border-b bg-surface font-medium group-last:border-b-0 group-hover:bg-hover',
+                        'border-b bg-canvas font-medium group-last:border-b-0 group-hover:bg-hover',
                       )}
                     >
                       <div

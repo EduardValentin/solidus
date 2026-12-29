@@ -23,7 +23,7 @@ type Props = {
   title: string
   onOpen?: () => void
   onClose: () => void
-  wide?: boolean
+  wide?: boolean | 'screen'
   pending?: boolean
   initialFocus?: RefObject<HTMLElement | null>
   finalFocus?: ComponentProps<typeof Base.Popup>['finalFocus']
@@ -124,8 +124,12 @@ export function Dialog({
             return false
           }}
           className={cx(
-            'data-nested-dialog-open:invisible fixed inset-x-0 bottom-[var(--keyboard,0px)] z-50 mx-auto flex max-h-[min(88dvh,var(--visible-height,100dvh))] flex-col rounded-t-sheet border border-rule bg-surface pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] text-ink shadow-floating medium:inset-x-4 medium:bottom-auto medium:top-[calc(50%-var(--keyboard,0px)/2)] medium:max-h-[min(80dvh,var(--visible-height,100dvh))] medium:-translate-y-1/2 medium:rounded-panel',
-            wide ? 'medium:max-w-[67.5rem]' : 'medium:max-w-[30rem]',
+            'data-nested-dialog-open:invisible fixed inset-x-0 bottom-[var(--keyboard,0px)] z-50 mx-auto flex flex-col pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] text-ink',
+            wide === 'screen'
+              ? 'h-[var(--visible-height,100dvh)] bg-canvas'
+              : 'max-h-[min(88dvh,var(--visible-height,100dvh))] rounded-t-sheet border border-rule bg-surface shadow-floating medium:inset-x-4 medium:bottom-auto medium:top-[calc(50%-var(--keyboard,0px)/2)] medium:max-h-[min(80dvh,var(--visible-height,100dvh))] medium:-translate-y-1/2 medium:rounded-panel',
+            wide === true && 'medium:max-w-[67.5rem]',
+            !wide && 'medium:max-w-[30rem]',
           )}
         >
           <header className="inset-panel flex min-h-15 shrink-0 items-center justify-between gap-2 border-b border-rule py-2">

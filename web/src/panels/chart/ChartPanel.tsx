@@ -1,5 +1,5 @@
-import { ScanSearch } from 'lucide-react'
-import { useContext, useState, type ReactNode } from 'react'
+import { Table2 } from 'lucide-react'
+import { useContext, type ReactNode } from 'react'
 
 import { Button } from '../../ui/Button.tsx'
 import { ChartFrame } from '../../ui/ChartFrame.tsx'
@@ -11,7 +11,8 @@ import { ChartDialogs } from './chartDialogs.ts'
 import { Inspect } from './Inspect.tsx'
 import { Legend } from './Legend.tsx'
 import { PlotArea } from './Plot.tsx'
-import { RangeControl } from './RangeControl.tsx'
+import { ChartWindow, type Navigation } from '../../ui/ChartWindow.tsx'
+import { DEFAULT_RANGE, periodsIn } from './chartRange.ts'
 import type { Chart } from './useChart.ts'
 
 type Props = PanelProps & {
@@ -30,7 +31,7 @@ export function ChartPanel(props: Props) {
         <>
           <ChartView {...props} />
           {larger && (
-            <Dialog open wide title={data.title} onClose={larger.onClose}>
+            <Dialog open wide="screen" title={data.title} onClose={larger.onClose}>
               <ChartView {...props} enlarged />
             </Dialog>
           )}
@@ -52,45 +53,55 @@ export function ChartPanel(props: Props) {
 }
 
 function ChartView({ chart, data, stacked, enlarged, rowActions, rowMarkers, level }: Props & { enlarged?: boolean }) {
-  const [inspecting, setInspecting] = useState(false)
-  const { inspection } = useContext(ChartDialogs)
+  const canToggle = enlarged || level !== 'all_data'
+  const showTable = canToggle && chart.tableOpen
+  const [start] = periodsIn(chart.range, data.periods, chart.perYear)
+  const view: Navigation = {
+    start,
+    size: chart.shown.periods.length,
+    count: data.periods.length,
+    min: 1,
+    reset: () => chart.chooseRange(DEFAULT_RANGE),
+    change: ({ start, size }) =>
+      chart.chooseRange(
+        size === data.periods.length
+          ? 'all'
+          : {
+              from: data.periods[start].label,
+              to: data.periods[start + size - 1].label,
+            },
+      ),
+  }
   const notes = notesFor(data, enlarged ? 'trend' : level, chart)
-  const fromMenu = !enlarged && typeof inspection === 'object' ? inspection : undefined
   const caption = data.title + ', exact values'
   return (
     <>
       <ChartFrame
         enlarged={enlarged}
+        tableOpen={showTable}
         legend={<Legend entries={chart.legend} onToggle={chart.toggle} onShowAll={chart.showAll} />}
-        range={data.periods.length > 0 && <RangeControl periods={data.periods} chart={chart} />}
         notes={notes && <PanelNotes title={data.title} notes={notes} />}
-        inspection={
-          (!inspection || enlarged || !notes) && (
-            <Button
-              size="compact"
-              icon={ScanSearch}
-              variant="plain"
-              onClick={() => setInspecting(true)}
-              aria-haspopup="dialog"
-            >
-              Inspect
+        tableControl={
+          canToggle && (
+            <Button size="compact" icon={Table2} variant="plain" aria-expanded={showTable} onClick={chart.toggleTable}>
+              {showTable ? 'Hide table' : 'Data table'}
             </Button>
           )
         }
       >
-        <Inspect title={data.title} chart={chart}>
-          <PlotArea periods={chart.shown.periods} drawn={chart.drawn} stacked={stacked} />
-        </Inspect>
+        <ChartWindow view={view}>
+          <Inspect title={data.title} chart={chart}>
+            <PlotArea periods={chart.shown.periods} drawn={chart.drawn} stacked={stacked} />
+          </Inspect>
+        </ChartWindow>
       </ChartFrame>
-      {(inspecting || fromMenu) && (
-        <Dialog open wide title={caption} onClose={fromMenu?.onClose ?? (() => setInspecting(false))}>
-          <SeriesTable
-            title={caption}
-            data={{ ...data, ...chart.shown }}
-            rowActions={rowActions}
-            rowMarkers={rowMarkers}
-          />
-        </Dialog>
+      {showTable && (
+        <SeriesTable
+          title={caption}
+          data={{ ...data, ...chart.shown }}
+          rowActions={rowActions}
+          rowMarkers={rowMarkers}
+        />
       )}
     </>
   )

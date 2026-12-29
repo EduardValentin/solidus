@@ -52,6 +52,7 @@ export function useCompany(ticker: string) {
 
   useEffect(() => {
     if (wasCollecting.current && !collecting) {
+      client.invalidateQueries({ queryKey: ['market', ticker] })
       client.invalidateQueries({ queryKey: ['layout', ticker] })
       client.invalidateQueries({ queryKey: ['panel-data', ticker] })
       client.invalidateQueries({ queryKey: ['explain', ticker] })
