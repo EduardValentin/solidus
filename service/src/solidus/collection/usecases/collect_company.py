@@ -82,7 +82,7 @@ def _write_with_candidates(context: ServiceContext, derived: DerivedCompany) -> 
 
 
 def _reasons_to_refuse(candidates: Sequence[Breakdown], derived: DerivedCompany) -> list[str]:
-    saved = {breakdown.name for breakdown in derived.saved.breakdowns}
+    saved = {b.name for b in derived.saved.breakdowns if len(b.members) > 1 and b.years.covers(derived.annual.fiscal_years[-1])}
     clashes = [f"a breakdown named {candidate.name} was saved while this collection ran"
                for candidate in candidates if candidate.name in saved]
     failures = [sentence for candidate in candidates

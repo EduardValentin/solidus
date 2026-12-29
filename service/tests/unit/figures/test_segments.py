@@ -60,8 +60,10 @@ def test_instant_and_non_usd_facts_are_excluded():
     assert segment_figures([instant, shares], {}) == []
 
 
-def test_a_fact_with_only_an_unlisted_axis_is_excluded():
-    assert segment_figures([fact((("us-gaap:StatementClassOfStockAxis", "x"),)), fact(())], {}) == []
+def test_unknown_revenue_dimensions_are_preserved_to_avoid_false_absences():
+    dimensions = (("issuer:OtherAxis", "x"),)
+    rows = segment_figures([fact(dimensions), fact(dimensions, concept="us-gaap:Assets"), fact(())], {})
+    assert [row.dimensions for row in rows] == [(("issuer:OtherAxis", "x", "x"),)]
 
 
 def test_a_fact_on_the_sales_channel_axis_alone_is_kept():

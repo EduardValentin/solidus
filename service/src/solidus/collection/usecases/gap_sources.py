@@ -77,4 +77,5 @@ def _breakdowns(reader: StoreReader, ticker: str, values: list[LineItemValue],
         return {"unavailable": "latest annual revenue is missing from the filed income statement"}, []
     members = [{"concept": row.concept, "dimensions": row.dimensions, "value": row.value}
                for row in sorted(report.current_figures(), key=lambda row: (row.concept, row.dimensions, row.value))]
-    return {"fiscal_year": report.fiscal_year, "revenue": report.total}, members
+    return {"fiscal_year": report.fiscal_year, "revenue": report.total,
+            "not_separately_disclosed": reader.no_breakdown_declarations(ticker)}, members

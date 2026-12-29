@@ -36,6 +36,7 @@ from solidus.figures.facade import (
 from solidus.kernel.facade import (
     Breakdown,
     BreakdownFigure,
+    BREAKDOWN_NAMES,
     CheckResult,
     Company,
     concepts,
@@ -145,6 +146,14 @@ class DerivedCompany:
 
     def segment_reports(self, line_item: str) -> list[AnnualReportSegments]:
         return _segment_reports(self.annual, self.parsed, self.values, line_item)
+
+    def latest_revenue_report(self) -> AnnualReportSegments | None:
+        year = self.annual.fiscal_years[-1]
+        statement = self.filed_by_year.get(year)
+        report = next((r for r in self.segment_reports("revenue") if r.fiscal_year == year), None)
+        if statement and report and report.has_filed_total(statement.rows.get("income", [])):
+            return report
+        return None
 
     @property
     def stored_facts(self) -> list[Fact]:
@@ -392,7 +401,8 @@ def _derive(fetched: _FetchedCompany, saved: Corrections, extra: Corrections) ->
         quarterly_reports=[filing.statements for filing in parsed.values() if filing.fiscal_year > latest_year])
     all_values = [*values, *with_absences([*quarters, *trailing], absences)]
     base_metrics = compute_metrics(all_values)
-    breakdowns = apply_breakdowns(corrections.breakdowns, {
+    splits = [b for b in corrections.breakdowns if len(b.members) >= 2]
+    breakdowns = apply_breakdowns(splits, {
         line_item: _segment_reports(annual, parsed, values, line_item) for line_item in BREAKDOWN_LINE_ITEMS})
     return DerivedCompany(
         fetched=fetched,
@@ -426,3 +436,17 @@ def _write(store: Store, collection: DerivedCompany, collected_at: datetime) -> 
         store.replace_checks(ticker, collection.checks)
         store.replace_year_end_changes(ticker, collection.annual.year_end_changes())
         store.replace_breakdown_figures(ticker, collection.breakdown_figures)
+        _refresh_disclosures(store, collection)
+
+
+def _refresh_disclosures(store: Store, collection: DerivedCompany) -> None:
+    ticker = collection.company.ticker
+    report = collection.latest_revenue_report()
+    declared = set(store.no_breakdown_declarations(ticker))
+    reported = {f.breakdown for f in collection.breakdown_figures if report and f.fiscal_year == report.fiscal_year}
+    for name in BREAKDOWN_NAMES:
+        if report and name not in reported and report.permits_absence(name, declared=name in declared):
+            if name not in declared:
+                store.add_no_breakdown_declaration(ticker, name)
+        elif name in declared:
+            store.remove_no_breakdown_declaration(ticker, name)

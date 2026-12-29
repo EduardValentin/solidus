@@ -3,6 +3,7 @@ from datetime import date
 from solidus.figures.breakdown_candidates import breakdown_candidate
 from solidus.figures.breakdowns import AnnualReportSegments
 from solidus.figures.segments import segment_figures
+from solidus.kernel.reuse import BreakdownExample
 from solidus.kernel.records import Breakdown, BreakdownMember, InstanceFact, Period, SegmentFigure
 
 SEGMENTS = "us-gaap:StatementBusinessSegmentsAxis"
@@ -138,7 +139,7 @@ def test_multiple_reconciling_slices_are_ambiguous():
 def test_a_previous_selection_of_standard_members_must_reconcile_on_the_new_company():
     axis = "srt:StatementGeographicalAxis"
     members = (BreakdownMember("Old A", ("country:A",)), BreakdownMember("Old B", ("country:B",)))
-    examples = frozenset({Breakdown("regions", "revenue", members, 2020, 2021)})
+    examples = frozenset({BreakdownExample.from_breakdown(Breakdown("regions", "revenue", members, 2020, 2021))})
     rows = [row("country:A", 650, axis=axis), row("country:B", 350, axis=axis), row("ex:Abroad", 350, axis=axis)]
 
     chosen = breakdown_candidate("regions", [report(rows)], YEARS, examples)
@@ -156,3 +157,82 @@ def test_conflicting_revenue_members_are_rejected_in_either_order():
     for ordered in (facts, facts[::-1]):
         figures = segment_figures(ordered, {})
         assert breakdown_candidate("segments", [report(figures)], YEARS) is None
+
+
+def _nested(prefix, year=2026, first=200, last=500):
+    parent = f"{prefix}:Department"
+    extra = ((SEGMENTS, parent, "Department"),)
+    product = "srt:ProductOrServiceAxis"
+    return [row(parent, 700, year), row(f"{prefix}:Services", 300, year),
+            row(f"{prefix}:Software", first, year, product, extra=extra),
+            row(f"{prefix}:Hardware", last, year, product, extra=extra)]
+
+
+def test_a_segment_is_replaced_by_its_own_products_with_only_this_issuers_tags():
+    for prefix in ("first", "second"):
+        latest = report(_nested(prefix))
+
+        chosen = breakdown_candidate("products", [latest], YEARS)
+
+        assert names(chosen) == ["Hardware", "Services", "Software"]
+        assert all(tag.startswith(prefix + ":") for m in chosen.members for tag in m.tags)
+        assert names(breakdown_candidate("segments", [latest], YEARS)) == ["Department", "Services"]
+
+
+def test_an_unlinked_or_conflicting_product_group_is_not_combined_by_arithmetic_alone():
+    rows = _nested("example")
+    orphan = row("example:Other", 500, axis="srt:ProductOrServiceAxis",
+                 extra=((SEGMENTS, "example:Unknown", "Unknown"),))
+    for parts in (rows[:-1] + [orphan], rows + [rows[-1]], _nested("example", first=150)):
+        assert breakdown_candidate("products", [report(parts)], YEARS) is None
+
+
+def test_nested_members_must_reconcile_to_each_parent_even_when_the_grand_total_matches():
+    rows = _nested("example", first=150)
+    extra = ((SEGMENTS, "example:Services", "Services"),)
+    rows += [row("example:Online", 250, axis="srt:ProductOrServiceAxis", extra=extra),
+             row("example:Support", 100, axis="srt:ProductOrServiceAxis", extra=extra)]
+
+    assert breakdown_candidate("products", [report(rows)], YEARS) is None
+
+
+def test_a_nonstandard_axis_is_not_treated_as_a_standard_one_by_its_local_name():
+    rows = [row("ex:A", 400, axis="ex:ProductOrServiceAxis"), row("ex:B", 600, axis="ex:ProductOrServiceAxis")]
+    assert breakdown_candidate("products", [report(rows)], YEARS) is None
+
+
+def test_one_product_repeated_across_regions_is_still_one_product():
+    product = "srt:ProductOrServiceAxis"
+    fixed = ((product, "ex:Service", "Service"),)
+    latest = report([row("ex:Service", 1000, axis=product),
+                     row("country:A", 600, axis="srt:StatementGeographicalAxis", extra=fixed),
+                     row("country:B", 400, axis="srt:StatementGeographicalAxis", extra=fixed)])
+
+    assert latest.permits_absence("products")
+    assert not latest.permits_absence("regions")
+    assert names(breakdown_candidate("regions", [latest], YEARS)) == ["A", "B"]
+
+
+def test_a_nested_selection_stops_before_a_year_with_no_matching_parent():
+    older = report(_nested("ex", 2025)[1:], 2025)
+    latest = report(_nested("ex"))
+
+    assert breakdown_candidate("products", [older, latest], YEARS).fiscal_year_from == 2026
+
+
+def test_a_mixed_example_cannot_disambiguate_another_company_even_if_its_tags_match():
+    axis = "srt:StatementGeographicalAxis"
+    example = BreakdownExample("regions", frozenset({("country:A",), ("ex:Abroad",)}))
+    rows = [row("country:A", 650, axis=axis), row("country:B", 350, axis=axis), row("ex:Abroad", 350, axis=axis)]
+
+    assert breakdown_candidate("regions", [report(rows)], YEARS, frozenset({example})) is None
+
+
+def test_customer_concentrations_alone_neither_establish_nor_contradict_an_unrelated_declaration():
+    for axis in ("srt:MajorCustomersAxis", "us-gaap:ConcentrationRiskByBenchmarkAxis"):
+        customer = row("ex:Customer", 350, axis=axis)
+        partial = row("ex:Online", 400, axis="us-gaap:ContractWithCustomerSalesChannelAxis")
+
+        assert not report([customer]).permits_absence("channels")
+        assert report([customer]).permits_absence("channels", declared=True)
+        assert not report([customer, partial]).permits_absence("channels", declared=True)

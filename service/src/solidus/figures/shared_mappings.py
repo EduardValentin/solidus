@@ -8,15 +8,13 @@ from solidus.figures.claims import standalone_line
 from solidus.figures.note_sources import note_candidates, verified_note
 from solidus.figures.checks import BalanceYear, conflicting_claims, ProposedSource, run_checks
 from solidus.kernel.facade import (
-    concepts, FiledRow, IDENTITIES, is_annual, LineItemValue, MappingExample, REGISTRY,
+    concepts, FiledRow, IDENTITIES, is_annual, LineItemValue, MappingExample, REGISTRY, reusable_mapping,
 )
 
 
 def _key(row: FiledRow | MappingExample) -> tuple:
-    prefix, _, local = row.concept.partition(":")
-    taxonomy = prefix if prefix in ("us-gaap", "dei", "srt") else "extension"
     note = row.from_note if isinstance(row, MappingExample) else row.statement == "note"
-    return taxonomy, local, " ".join(row.label.lower().split()), row.unit, row.negated, row.is_total, note
+    return row.concept, " ".join(row.label.lower().split()), row.unit, row.negated, row.is_total, note
 
 
 def _candidates(value: LineItemValue, annual: AnnualValues, examples: dict) -> set[str]:
@@ -36,8 +34,6 @@ def _candidates(value: LineItemValue, annual: AnnualValues, examples: dict) -> s
             continue
         possible.add((row.concept, row.value, row.period))
         if examples.get(_key(row)) != {value.line_item}:
-            continue
-        if not re.fullmatch(r"[a-z][a-z0-9-]*:[A-Za-z0-9]+", row.concept):
             continue
         if not standalone_line(item, statement, row):
             continue
@@ -70,7 +66,8 @@ def apply_examples(values: list[LineItemValue], annual: AnnualValues,
         return values
     by_row = defaultdict(set)
     for e in examples:
-        by_row[_key(e)].add(e.line_item)
+        if reusable_mapping(e):
+            by_row[_key(e)].add(e.line_item)
     result = list(values)
     for index, value in enumerate(values):
         if value.status != "unmapped" or value.expression is not None:

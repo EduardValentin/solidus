@@ -1,3 +1,4 @@
+from collections import Counter
 from collections.abc import Mapping, Sequence
 
 from solidus.collection.ports.facade import StoreReader
@@ -19,8 +20,9 @@ BREAKDOWN_WORDS = {"segments": "segment", "regions": "region", "products": "prod
 def company_gaps(reader: StoreReader, ticker: str, values: Sequence[LineItemValue],
                  metrics: Sequence[MetricValue] = ()) -> dict:
     """The line items and breakdowns with a gap, and `groups`: what a company is shown of them."""
-    unresolved, breakdowns = _unresolved_years(values), _missing_breakdowns(reader, ticker)
+    unresolved = _unresolved_years(values)
     latest = max((v.fiscal_year for v in values if v.period_type == "FY"), default=None)
+    breakdowns = _missing_breakdowns(reader, ticker, latest)
     blocked = {}
     for metric in metrics:
         if metric.period_type == "FY" and metric.fiscal_year == latest and metric.value is None:
@@ -87,7 +89,8 @@ def _groups(unresolved: Mapping[str, Mapping[str, Sequence[int]]], breakdowns: S
             for one, many, entries in groups if entries]
 
 
-def _missing_breakdowns(reader: StoreReader, ticker: str) -> list[str]:
-    stored = {breakdown.name for breakdown in reader.breakdowns(ticker)}
+def _missing_breakdowns(reader: StoreReader, ticker: str, latest: int | None) -> list[str]:
+    counts = Counter(f.breakdown for f in reader.breakdown_figures(ticker) if f.fiscal_year == latest and f.value)
+    stored = {name for name, count in counts.items() if count >= 2}
     declared = set(reader.no_breakdown_declarations(ticker))
     return [name for name in BREAKDOWN_NAMES if name not in stored | declared]

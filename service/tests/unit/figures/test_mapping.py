@@ -416,21 +416,20 @@ def test_acquisition_rules_require_a_complete_line_in_investing_cash_flow(label,
     assert "acquisitions" not in result.quarterly
 
 
-@pytest.mark.parametrize("problem", ["none", "conflict", "sign", "total", "taxonomy", "override", "duplicate"])
+@pytest.mark.parametrize("problem", ["none", "extension", "sign", "total", "taxonomy", "override", "duplicate"])
 def test_mapping_examples_are_suggestions_and_never_override_ambiguous_or_explicit_sources(problem):
-    fact = annual_fact("ex:Overhead", 2025, 92)
+    fact = annual_fact("ex:Overhead" if problem == "extension" else "us-gaap:Overhead", 2025, 92)
     label = "General and administrative"
     row = FiledRow("income", 1, 1, fact.concept, label, False, fact.period, fact.value, unit="USD")
     rows = [row, replace(row, concept="ex:Another")] if problem == "duplicate" else [row]
     report = FiledStatements({"income": rows}, {}, False)
     annual = AnnualValues(AnnualFacts([fact], years=1), {2025: report})
-    tag = "us-gaap:Overhead" if problem == "taxonomy" else "other:Overhead"
+    tag = "other:Overhead" if problem == "taxonomy" else fact.concept
     example = MappingExample("general_admin", tag, label, "USD", problem == "sign", problem == "total")
-    examples = [example, replace(example, line_item="other_assets")] if problem == "conflict" else [example]
     mapping = LineItemMapping("general_admin", "ex:Missing", 2025, 2025, "agent")
     direct = resolve(annual_values=annual, stored=[mapping] if problem == "override" else [])
 
-    result = apply_examples(direct, annual, examples)
+    result = apply_examples(direct, annual, [example])
 
     assert one(result, "general_admin", 2025).value == (92 if problem == "none" else None)
 

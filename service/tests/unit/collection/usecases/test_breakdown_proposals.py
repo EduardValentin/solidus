@@ -95,10 +95,10 @@ def test_a_year_whose_annual_report_has_no_segment_figures_is_refused(collected_
     assert propose(collected_mini, fiscal_year_from=2025).accepted
 
 
-def test_a_breakdown_that_does_not_add_up_is_refused_and_stores_nothing(collected_mini):
+def test_one_member_is_refused_and_stores_nothing(collected_mini):
     result = propose(collected_mini, members=[NORTH], fiscal_year_from=2025)
     assert result == BreakdownResult(
-        False, ["members add up to 0 against revenue of 0 in 2025 (millions)"], {}, {"North": "North"})
+        False, ["a breakdown needs at least two members"], {}, {})
     assert stored_breakdowns(collected_mini) == [CHOSEN_BY_THE_COLLECTION]
     assert figures(collected_mini) == [(2025, "North", 700.0, 70.0, None), (2025, "South", 300.0, 30.0, None)]
     assert breakdown_checks(collected_mini) == [(2025, "pass", "")]
@@ -144,7 +144,7 @@ def test_a_member_of_the_wrong_shape_is_refused_with_a_sentence(collected_mini, 
 
 def test_a_breakdown_with_no_members_is_refused(collected_mini):
     assert propose(collected_mini, members=[]) == BreakdownResult(
-        False, ["a breakdown needs at least one member"], {}, {})
+        False, ["a breakdown needs at least two members"], {}, {})
 
 
 def test_a_year_range_outside_the_collected_years_is_refused(collected_mini):

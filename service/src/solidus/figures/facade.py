@@ -1,6 +1,7 @@
 from solidus.figures.annual import AnnualFacts, filings_to_read
 from solidus.figures.annual_values import AnnualValues
-from solidus.figures.breakdown_candidates import breakdown_candidate, BREAKDOWN_AXES
+from solidus.figures.breakdown_candidates import breakdown_candidate
+from solidus.figures.revenue_structure import BREAKDOWN_AXES
 from solidus.figures.breakdowns import (
     AnnualReportSegments,
     apply_breakdowns,

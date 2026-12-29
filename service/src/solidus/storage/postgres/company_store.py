@@ -13,6 +13,7 @@ from solidus.kernel.facade import (
     ANNUAL_SPAN_MAX_DAYS,
     ANNUAL_SPAN_MIN_DAYS,
     Breakdown,
+    BreakdownExample,
     BreakdownFigure,
     BreakdownMember,
     CheckResult,
@@ -32,6 +33,7 @@ from solidus.kernel.facade import (
     Period,
     PriceQuote,
     REGISTRY,
+    reusable_mapping,
     SavedDocument,
     SegmentFigure,
     Split,
@@ -257,7 +259,7 @@ class PostgresReader:
             "ORDER BY id", (ticker, accession, statement))
         return dict(cursor.fetchall())
 
-    def breakdown_examples(self, ticker: str) -> set[Breakdown]:
+    def breakdown_examples(self, ticker: str) -> set[BreakdownExample]:
         with self._connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute("""
                 SELECT DISTINCT name, line_item, members, fiscal_year_from, fiscal_year_to
@@ -267,7 +269,7 @@ class PostgresReader:
                         AND (b.fiscal_year_to IS NULL OR f.fiscal_year <= b.fiscal_year_to)
                         AND f.value IS NOT NULL)
                 """, (ticker,))
-            return {_breakdown(row) for row in cursor}
+            return {example for row in cursor if (example := BreakdownExample.from_breakdown(_breakdown(row)))}
 
     def mapping_examples(self, ticker: str) -> set[MappingExample]:
         rows = self._connection.execute("""
@@ -287,7 +289,7 @@ class PostgresReader:
                 AND ((r.statement IN ('balance', 'note') AND r.period_start IS NULL)
                     OR (r.statement NOT IN ('balance', 'note') AND r.period_end - r.period_start BETWEEN %s AND %s))
             """, (ticker, ANNUAL_SPAN_MIN_DAYS, ANNUAL_SPAN_MAX_DAYS))
-        return {MappingExample(*row) for row in rows}
+        return {example for row in rows if reusable_mapping(example := MappingExample(*row))}
 
     def mappings(self, ticker: str) -> list[LineItemMapping]:
         cursor = self._connection.execute(
@@ -563,6 +565,11 @@ class PostgresStore(PostgresReader):
         with self.transaction():
             self._connection.execute(
                 f"{_insert('no_breakdown_declaration', ('ticker', 'name'))} ON CONFLICT DO NOTHING", (ticker, name))
+
+    def remove_no_breakdown_declaration(self, ticker: str, name: str) -> None:
+        with self.transaction():
+            self._connection.execute("DELETE FROM no_breakdown_declaration WHERE ticker = %s AND name = %s",
+                                     (ticker, name))
 
     def replace_breakdowns(self, ticker: str, name: str, breakdowns: Sequence[Breakdown]) -> None:
         with self.transaction():

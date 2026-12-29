@@ -646,7 +646,7 @@ def test_growth_figures_reach_the_metrics_table(collected_mini):
 
 def test_a_stored_breakdown_that_does_not_add_up_fails_a_check_the_receipt_states_without_figures(collected_mini):
     save_breakdown(collected_mini.store(), "MINI", Breakdown(
-        "segments", "revenue", (BreakdownMember("North", ("mini:NorthMember",)),), 2025, None))
+        "segments", "revenue", (NORTH, BreakdownMember("East", ("mini:EastMember",))), 2025, None))
     receipt = collect_company(collected_mini, ticker="MINI")
     assert check(receipt, "breakdown:segments", 2025).detail == "the members no longer add up to revenue"
     assert receipt.status == "complete_with_gaps"

@@ -3,6 +3,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
+from solidus.figures.revenue_structure import axis_name, BREAKDOWN_AXES, CONCENTRATION_AXES, reconciles
 from solidus.kernel.facade import (
     Breakdown,
     BreakdownFigure,
@@ -11,12 +12,12 @@ from solidus.kernel.facade import (
     CheckResult,
     FiledRow,
     is_annual,
+    REGISTRY,
     SegmentFigure,
     YearRange,
 )
 
 BREAKDOWN_LINE_ITEMS = ("revenue",)
-BREAKDOWN_TOLERANCE = 0.001
 MEMBER_LABEL_SEPARATOR = " | "
 BREAKDOWN_CHECK_PREFIX = "breakdown:"
 MEMBERS_NO_LONGER_ADD_UP = "the members no longer add up to revenue"
@@ -32,9 +33,31 @@ class AnnualReportSegments:
     figures: Sequence[SegmentFigure]
 
     def has_filed_total(self, income: Sequence[FiledRow]) -> bool:
-        return self.total is not None and any(
-            row.concept in self.concepts and row.period.end == self.period_end and is_annual(row.period)
-            for row in income)
+        amounts = {row.value for row in income if row.concept in self.concepts and row.unit == "USD"
+                   and row.period.end == self.period_end and is_annual(row.period)}
+        return self.total is not None and len(self.concepts) == 1 and amounts == {self.total}
+
+    def permits_absence(self, name: str, *, declared: bool = False) -> bool:
+        if not self.total or not self.concepts.issubset(REGISTRY["revenue"].defaults):
+            return False
+        rows = [f for f in self.figures if f.concept in REGISTRY["revenue"].defaults
+                and f.period.end == self.period_end and is_annual(f.period)]
+        axes = {axis for row in rows for axis, _, _ in row.dimensions}
+        if any(not row.dimensions for row in rows):
+            return False
+        if any(axis_name(axis) not in BREAKDOWN_AXES.values() for axis in axes - CONCENTRATION_AXES):
+            return False
+        matching = [f for f in rows if any(axis_name(a) == BREAKDOWN_AXES[name] for a, _, _ in f.dimensions)]
+        if declared and not matching:
+            return True
+        if axes & CONCENTRATION_AXES or any(row.concept not in self.concepts for row in rows):
+            return False
+        if not matching:
+            return not rows or (len(rows) == 1 and len(rows[0].dimensions) == 1 and rows[0].value == self.total)
+        members = {tag for row in matching for axis, tag, _ in row.dimensions
+                   if axis_name(axis) == BREAKDOWN_AXES[name]}
+        direct = [row for row in matching if len(row.dimensions) == 1]
+        return len(members) == 1 and len(direct) == 1 and direct[0].value == self.total
 
     def current_figures(self) -> list[SegmentFigure]:
         return [f for f in self.figures if f.concept in self.concepts and is_annual(f.period)
@@ -104,9 +127,11 @@ def reconciliation_failures(
             failures[year] = f"no member of {breakdown.name} has a value in {year}"
         elif report.total is None:
             failures[year] = f"{breakdown.line_item} has no value in {year}"
-        elif abs(sum(values) - report.total) > BREAKDOWN_TOLERANCE * abs(report.total):
+        elif not reconciles(sum(values), report.total):
             failures[year] = (f"members add up to {_millions(sum(values))} against "
                               f"{breakdown.line_item} of {_millions(report.total)} in {year} (millions)")
+        elif sum(value != 0 for value in values) < 2:
+            failures[year] = f"{breakdown.name} has no separate revenue components in {year}"
     return failures
 
 

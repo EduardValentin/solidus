@@ -52,21 +52,21 @@ def declare_no_breakdown(context: ServiceContext, *, ticker: str, name: str) -> 
 
 
 def _saved(ticker: str, name: str, breakdowns: Iterable[Breakdown]) -> list[str]:
-    if all(breakdown.name != name for breakdown in breakdowns):
+    if all(breakdown.name != name or len(breakdown.members) < 2 for breakdown in breakdowns):
         return []
     return [f"{ticker} has a saved breakdown named {name}; "
             "a company that reports one cannot be declared to report none"]
 
 
 def _settled(ticker: str, name: str, derived: DerivedCompany) -> list[str]:
-    reports = derived.segment_reports("revenue")
     latest = derived.annual.fiscal_years[-1]
-    report = next((r for r in reports if r.fiscal_year == latest), None)
-    statement = derived.filed_by_year.get(latest)
-    if not report or not statement or not report.has_filed_total(statement.rows.get("income", [])):
+    report = derived.latest_revenue_report()
+    if not report:
         return [f"{ticker} needs a filed annual revenue source for fiscal {latest} to check {name}"]
-    if breakdown_candidate(name, reports, derived.annual.fiscal_years, derived.saved.breakdown_examples) is None:
+    if report.permits_absence(name, declared=True):
         return []
+    if not breakdown_candidate(name, [report], [latest], derived.saved.breakdown_examples):
+        return [f"the filed revenue rows do not establish that {name} is absent"]
     return [f"the filed rows of {ticker} settle {name} by adding up to revenue; "
             "refresh the company and the service saves it"]
 

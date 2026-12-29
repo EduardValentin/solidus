@@ -326,9 +326,9 @@ class TestStatus:
              "entries": [entry("Revenue", 2024, 2025), entry("Operating income", 2025)]},
             {"sentence": "2 line items differ from the filed statement",
              "entries": [entry("Cost of revenue", 2025), entry("Operating income", 2024)]},
-            {"sentence": "3 revenue breakdowns are missing",
+            {"sentence": "4 revenue breakdowns are missing",
              "entries": [entry("No revenue breakdown by segment"), entry("No revenue breakdown by region"),
-                         entry("No revenue breakdown by sales channel")]},
+                         entry("No revenue breakdown by product"), entry("No revenue breakdown by sales channel")]},
         ]}
 
     def test_current_gaps_show_the_missing_metrics_they_affect_before_historical_gaps(self, world):
