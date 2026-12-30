@@ -38,11 +38,11 @@ Call `open_company` with the ticker.
 
 ## Conversation
 
-The owner talks to the company's history; the reply is what changes and settles the projection.
+The owner talks in the projection history; the reply is what changes and settles the projection.
 
-1. Send the owner's first message with `send_message`: the ticker as `company`, the owner's words unchanged as `text`. Keep the `question_id` it returns.
+1. Send the owner's first message with `send_message`: the ticker as `company`, `projection` as `scope`, the owner's words unchanged as `text`. Keep the `question_id` it returns.
 2. Send each later message the same way, with that `question_id` as `follow_up_to`.
-3. Every 5 seconds call `thread` for the company until the reply is no longer waiting or working. Print the reply's text, or its error.
+3. Every 5 seconds call `thread` with `projection` as `scope` for the company until the reply is no longer waiting or working. Print the reply's text, or its error.
 4. A reply that failed is sent again once: call `retry_message` with `company` and `message_id`, the message's `id`.
 5. After each reply call `read_projection` again. Print the returns and warnings that changed. When `state` is `settled`, go to **Verdict**.
 

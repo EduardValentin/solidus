@@ -3,15 +3,15 @@ import { useEffect, useState } from 'react'
 
 import { invalidateProjection } from '../../api/projections.ts'
 import { runKey } from '../../api/runs.ts'
-import { threadKey, useThread } from '../../api/thread.ts'
+import { threadKey, useThread, type QuestionScope } from '../../api/thread.ts'
 import { useRunEnded } from '../runs/useRunEnded.ts'
 
 const REPLY_POLL_MS = 2000
 
 /** The reply being written for a company, or null. The history is read again until it has ended, and then what its run may have changed. */
-export function useWorkingReply(ticker: string) {
+export function useWorkingReply(ticker: string, scope: QuestionScope = 'company') {
   const client = useQueryClient()
-  const working = useThread(ticker).data?.pages[0].working ?? null
+  const working = useThread(ticker, '', scope).data?.pages[0].working ?? null
   const isWorking = working !== null
   const [followed, setFollowed] = useState<number>()
   if (working && working.run_id !== followed) setFollowed(working.run_id)

@@ -2,6 +2,7 @@ import { Activity, ArrowRight, Maximize2, Minimize2, Orbit, X } from 'lucide-rea
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Outlet, useMatch, useParams, useSearchParams } from 'react-router'
 
+import type { QuestionScope } from '../../api/thread.ts'
 import { useCompany } from '../../api/companies.ts'
 import type { JudgmentItem } from '../../api/research.ts'
 import { isActive, useRun, type Run } from '../../api/runs.ts'
@@ -13,7 +14,7 @@ import { namedRunId } from '../runs/namedRunId.ts'
 import { kindName } from '../runs/runTitle.ts'
 import { stepName } from '../runs/stepName.ts'
 import { CompanyDrafts } from '../thread/Drafts.tsx'
-import { QuestionHistory } from '../thread/QuestionHistory.tsx'
+import { Questions } from '../thread/Questions.tsx'
 import { AssistantActions } from './AssistantActions.tsx'
 import { useRunViews } from './useRunViews.tsx'
 import { Workspace, type AssistantView } from './workspace.ts'
@@ -30,6 +31,7 @@ function Desk({ ticker }: { ticker: string }) {
   const [view, setView] = useState<AssistantView | null>(namedRunId(params) ? 'activity' : null)
   const [selected, select] = useState<JudgmentItem>()
   const [expanded, setExpanded] = useState(false)
+  const [scope, setScope] = useState<QuestionScope>('company')
   const [asked, setAsked] = useState(false)
   const panel = useRef<HTMLElement>(null)
   const opener = useRef<HTMLElement>(null)
@@ -93,7 +95,10 @@ function Desk({ ticker }: { ticker: string }) {
   return (
     <Workspace value={{
       view: current,
-      ask: () => show('ask'),
+      ask: (target) => {
+        setScope(target)
+        show('ask')
+      },
       activity: () => show('activity'),
       inspect: (item) => {
         select(item)
@@ -136,7 +141,7 @@ function Desk({ ticker }: { ticker: string }) {
             <SegmentedControl equal label="Assistant view" options={options} value={current} onChange={show} />
           </div>
           <div hidden={current !== 'ask'} className="min-h-0 min-w-0">
-            {asked && !questions && <Conversation ticker={ticker} />}
+            {asked && !questions && <Conversation ticker={ticker} scope={scope} onChange={setScope} />}
           </div>
           {current === 'actions' && (
             <div className="min-h-0 overflow-y-auto overscroll-contain p-4 medium:p-5">
@@ -159,9 +164,9 @@ function Desk({ ticker }: { ticker: string }) {
   )
 }
 
-function Conversation({ ticker }: { ticker: string }) {
+function Conversation({ ticker, scope, onChange }: { ticker: string; scope: QuestionScope; onChange: (scope: QuestionScope) => void }) {
   const { data } = useCompany(ticker)
-  return data?.loaded_at ? <QuestionHistory ticker={ticker} docked /> : <p className="p-5">Questions are available once {ticker} is loaded.</p>
+  return data?.loaded_at ? <Questions ticker={ticker} scope={scope} onChange={onChange} docked /> : <p className="p-5">Questions are available once {ticker} is loaded.</p>
 }
 
 function SelectedJudgment({ ticker, selected, onStarted }: { ticker: string; selected: JudgmentItem; onStarted: (run: Run) => void }) {
@@ -192,7 +197,7 @@ export function AssistantControls() {
         </Button>
       )}
       {!questions && (
-        <Button data-agent aria-expanded={desk.view === 'ask'} variant="accent" icon={Orbit} onClick={desk.ask}>Ask</Button>
+        <Button data-agent aria-expanded={desk.view === 'ask'} variant="accent" icon={Orbit} onClick={() => desk.ask('company')}>Ask</Button>
       )}
     </div>
   )

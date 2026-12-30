@@ -69,6 +69,7 @@ from solidus.panels.ports.facade import PanelOperations
 from solidus.panels.usecases.facade import PanelService, seed_standard_panels
 from solidus.projections.ports.facade import ProjectionOperations, ProjectionStore
 from solidus.projections.usecases.facade import (
+    projection_brief,
     proposal_problems,
     ProjectionFigureSource,
     ProjectionService,
@@ -110,11 +111,10 @@ from solidus.run_plans.plans.facade import (
 from solidus.run_plans.ports.facade import RunPlan
 from solidus.runs.ports.facade import RunOperations, RunScopeOperations, RunStore
 from solidus.runs.usecases.facade import RunPorts, RunScope, RunService
-from solidus.threads.ports.facade import ThreadOperations, ThreadStore
-from solidus.threads.usecases.facade import company_header, ThreadPorts, ThreadService
+from solidus.threads.ports.facade import QuestionScope, ThreadOperations, ThreadRefused, ThreadStore
+from solidus.threads.usecases.facade import company_header, Resume, ThreadPorts, ThreadService
 
 
-ASSISTANT = "company-assistant"
 REPLY_BUDGET_USD = 1
 RESEARCH_PAGE = 100
 PANEL_PAGE = 100
@@ -216,7 +216,7 @@ def build_operations() -> ServiceOperations:
         runs,
         KpiService(ports.kpis),
         build_thread_service(PostgresThreadStore(PooledConnections(config.database_url())), context.storage, companies,
-                             research, run_store, runs),
+                             research, run_store, runs, ports.projections),
         QuarterUpdateService(quarter_ports(ports.research, ports.companies, ports.kpis)),
     )
 
@@ -268,11 +268,23 @@ def waiting_kpi_labels(kpis: KpiPorts, company: str) -> list[tuple[str, str]]:
 
 def build_thread_service(
     store: ThreadStore, storage: Storage, companies: CompanyOperations, research: ResearchOperations,
-    run_store: RunStore, runs: RunOperations,
+    run_store: RunStore, runs: RunOperations, projections: ProjectionStore,
 ) -> ThreadService:
-    def start_reply(company: str, text: str) -> dict:
-        return runs.start_run(kind=SingleAgentPlan.kind, company=company,
-                              request={"agent": ASSISTANT, "input": text}, budget_usd=REPLY_BUDGET_USD)
+    def start_reply(company: str, text: str, scope: QuestionScope, resume: Resume | None) -> dict:
+        prefix = ""
+        agent = "company-assistant"
+        if scope == "projection":
+            projection = projections.stored(company)
+            if projection is None:
+                raise ThreadRefused([f"{company} has no stored projection. Propose one first."])
+            agent = "projection-assistant"
+            with closing(storage.open_read_only()) as reader, reader.transaction():
+                rows = reader.line_item_values(company, projection.tree.base_fiscal_year)
+            prefix = f"{projection_brief(projection, rows)}\n"
+        request = {"agent": agent, "input": prefix + text}
+        if resume:
+            request.update(conversation=resume.conversation, resume_input=prefix + resume.input)
+        return runs.start_run(kind=SingleAgentPlan.kind, company=company, request=request, budget_usd=REPLY_BUDGET_USD)
 
     return ThreadService(ThreadPorts(
         store=store,

@@ -14,6 +14,7 @@ class TaskRequest:
     conversation: str | None
     budget_usd: float
     label: str
+    resume_input: str | None = None
 
 
 def run_agent_task(ports: EnginePorts, request: TaskRequest, cancelled: Callable[[], bool],
@@ -35,7 +36,7 @@ def run_agent_task(ports: EnginePorts, request: TaskRequest, cancelled: Callable
     result = ports.runner.run(
         AgentTask(run_id, step, request.agent, definition.instructions, request.input, definition.tools,
                   definition.web_search, definition.tier, definition.effort, request.budget_usd,
-                  request.conversation),
+                  request.conversation, request.resume_input),
         record, cancelled)
     on_usage(result.usage, result.estimated_usd)
     ports.runs.add_event(run_id, step, "step_finished", {

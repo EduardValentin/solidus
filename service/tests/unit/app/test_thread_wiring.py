@@ -1,14 +1,19 @@
 from contextlib import closing
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
 
-from fakes import InMemoryJobQueue, InMemoryRunStore, InMemoryStorage, InMemoryThreadStore
+from port_contracts.projection_store import ALL_CASES, LATER, projection, save
+from fakes import InMemoryJobQueue, InMemoryProjectionStore, InMemoryRunStore, InMemoryStorage, InMemoryThreadStore, Say
+from fakes.agent_runtime import ScriptedRuntime
+from solidus.agent_runtimes.claude_sdk.facade import ClaudeAgentRunner, RunnerSettings
 from solidus.agent_runtimes.definition_files.facade import DefinitionFiles
 from solidus.app.runtime import build_thread_service, reply_header, started_runs
 from solidus.interfaces.wire.facade import tool_names
-from solidus.kernel.facade import Company
+from solidus.jobs.usecases.facade import JobRunner
+from solidus.kernel.facade import Company, LineItemValue
+from solidus.run_plans.engine.facade import EnginePorts, RunEngine
 from solidus.run_plans.plans.facade import SingleAgentPlan
 from solidus.runs.usecases.facade import RunPorts, RunService
 from solidus.threads.ports.facade import ThreadRefused
@@ -83,15 +88,28 @@ def run_store() -> InMemoryRunStore:
 
 
 @pytest.fixture
-def threads(run_store) -> ThreadService:
+def projections():
+    return InMemoryProjectionStore()
+
+
+@pytest.fixture
+def jobs():
+    return InMemoryJobQueue()
+
+
+@pytest.fixture
+def threads(run_store, projections, jobs) -> ThreadService:
     storage = InMemoryStorage()
     with closing(storage.open()) as store:
         for ticker in ("NKE", "LULU"):
             store.register_company(Company(ticker, "0000000002", ticker, "0531"))
         store.mark_loaded("NKE", datetime(2026, 12, 25, tzinfo=UTC))
+        store.replace_values("NKE", [
+            LineItemValue("net_income", "FY", 2026, None, date(2026, 5, 31), 120.0, "resolved", None, ""),
+            LineItemValue("revenue", "Q", 2026, 1, date(2025, 8, 31), 222.0, "resolved", None, "")])
     plan = SingleAgentPlan(DefinitionFiles(SERVICE_AGENTS, tool_names()))
-    runs = RunService(RunPorts(run_store, storage, InMemoryJobQueue(), (plan,), 50, "subscription"))
-    return build_thread_service(InMemoryThreadStore(), storage, Companies(ENTRY), Research(), run_store, runs)
+    runs = RunService(RunPorts(run_store, storage, jobs, (plan,), 50, "subscription"))
+    return build_thread_service(InMemoryThreadStore(), storage, Companies(ENTRY), Research(), run_store, runs, projections)
 
 
 def test_a_sent_message_starts_a_run_of_the_assistant_within_one_dollar(threads, run_store):
@@ -121,3 +139,103 @@ def test_a_second_message_is_refused_until_the_reply_has_ended(threads, run_stor
 def test_the_history_of_a_company_that_is_not_loaded_is_refused(threads, ticker):
     with pytest.raises(ThreadRefused, match=f"{ticker} is not loaded; load it with request_load first"):
         threads.thread(company=ticker)
+
+
+def test_projection_question_requires_a_saved_projection(threads):
+    with pytest.raises(ThreadRefused, match="no stored projection"):
+        threads.send_message(company="NKE", text="Settle it", scope="projection")
+
+    assert threads.thread(company="NKE", scope="projection")["groups"] == []
+
+
+def test_projection_follow_up_and_retry_use_current_projection_and_only_their_own_history(
+    threads, projections, run_store,
+):
+    save(projections, projection("NKE", cases=ALL_CASES))
+    general = threads.send_message(company="NKE", text="Unrelated question")
+    run_store.finish(general["run_id"], "completed", None, "Unrelated answer", None)
+    first = threads.send_message(company="NKE", text="Why this margin?", scope="projection")
+    run_store.finish(first["run_id"], "completed", None, "A new plant.", "projection-session")
+    save(projections, projection("NKE", changed_at=LATER))
+
+    follow = threads.send_message(company="NKE", text="Which year?", follow_up_to=first["question_id"])
+    run_store.finish(follow["run_id"], "failed", "error", None, None)
+    retry = threads.retry_message(company="NKE", message_id=follow["message"]["id"])
+
+    original = run_store.get(first["run_id"]).request
+    assert original["agent"] == "projection-assistant"
+    assert "Stored base inputs FY2026: revenue 900.0 USD" in original["input"]
+    assert "Financial statements FY2026 (USD): Net income 120.0" in original["input"]
+    assert "222.0" not in original["input"]
+    assert "bull" in original["input"] and "bear" in original["input"]
+    continuation = run_store.get(follow["run_id"]).request
+    assert continuation["conversation"] == "projection-session"
+    assert LATER.isoformat() in continuation["resume_input"]
+    assert "A new plant." not in continuation["resume_input"]
+    assert "conversation" not in run_store.get(retry["run_id"]).request
+    for sent in (follow, retry):
+        request = run_store.get(sent["run_id"]).request
+        assert request["agent"] == "projection-assistant"
+        assert LATER.isoformat() in request["input"]
+        assert "A new plant." in request["input"] and "Unrelated" not in request["input"]
+        assert request["input"].endswith("Which year?")
+
+
+@pytest.mark.parametrize("available", [True, False])
+def test_follow_up_resumes_only_its_question_or_recovers_history_at_execution(
+    threads, jobs, run_store, projections, tmp_path, available,
+):
+    definitions = DefinitionFiles(SERVICE_AGENTS, tool_names())
+    runtime = ScriptedRuntime(Say("First answer."))
+    settings = RunnerSettings({"medium": "test"}, frozenset(tool_names()), "http://tools.example", "Run", tmp_path)
+    engine = RunEngine(EnginePorts(run_store, ClaudeAgentRunner(runtime, settings), definitions, 1),
+                       {"single_agent": SingleAgentPlan(definitions)})
+    worker = JobRunner(jobs, ("agent_run",), {"agent_run": engine.execute})
+    first = threads.send_message(company="NKE", text="Original question?")
+    worker.work_next()
+    session = run_store.get(first["run_id"]).conversation
+    runtime.script = (Say("Other answer."),)
+    threads.send_message(company="NKE", text="Other question?")
+    worker.work_next()
+    save(projections, projection("NKE"))
+    threads.send_message(company="NKE", text="Projection question?", scope="projection")
+    worker.work_next()
+
+    follow = threads.send_message(company="NKE", text="And last year?", follow_up_to=first["question_id"])
+    if not available:
+        del runtime.totals[session]
+    worker.work_next()
+
+    threads.send_message(company="NKE", text="What changed?", follow_up_to=first["question_id"])
+    worker.work_next()
+
+    original, other, projection_turn, continued, next_turn = runtime.requests
+    assert session and original.conversation is other.conversation is projection_turn.conversation is None
+    assert continued.conversation == (session if available else None)
+    assert ("Original question?" in continued.prompt) is not available
+    assert ("First answer." in continued.prompt) is not available
+    assert "Other answer." not in continued.prompt and "Projection question?" not in continued.prompt
+    assert continued.prompt.endswith("The owner now writes:\nAnd last year?")
+    assert continued.server.headers == (("Run", f"{follow['run_id']}:agent"),)
+    completed = run_store.get(follow["run_id"])
+    assert completed.status == "completed"
+    assert (completed.conversation == session) is available
+    assert completed.conversation and next_turn.conversation == completed.conversation
+    assert "And last year?" not in next_turn.prompt
+
+
+def test_replacing_an_older_answer_invalidates_a_later_session(threads, run_store):
+    first = threads.send_message(company="NKE", text="First?")
+    run_store.finish(first["run_id"], "completed", None, "First.", "one")
+    older = threads.send_message(company="NKE", text="Second?", follow_up_to=first["question_id"])
+    run_store.finish(older["run_id"], "failed", "error", None, None)
+    later = threads.send_message(company="NKE", text="Third?", follow_up_to=first["question_id"])
+    run_store.finish(later["run_id"], "completed", None, "Third.", "two")
+    retry = threads.retry_message(company="NKE", message_id=older["message"]["id"])
+    run_store.finish(retry["run_id"], "completed", None, "Recovered answer.", "three")
+
+    follow = threads.send_message(company="NKE", text="Fourth?", follow_up_to=first["question_id"])
+
+    request = run_store.get(follow["run_id"]).request
+    assert "conversation" not in request
+    assert "Recovered answer." in request["input"] and "Third." in request["input"]

@@ -56,7 +56,7 @@ def test_the_request_reaches_the_options(tmp_path):
     options = options_of(REQUEST, tmp_path)
 
     assert (options.model, options.effort, options.max_budget_usd, options.resume, options.system_prompt) == (
-        "model-s", "low", 2.0, SESSION, "You read figures.")
+        "model-s", "low", 2.0, SESSION, {"type": "custom", "prompt": "You read figures.", "snapshot": False})
     assert options.cwd.is_relative_to(tmp_path) and options.env["CLAUDE_CONFIG_DIR"].startswith(str(tmp_path))
     assert options_of(replace(REQUEST, server=None, built_in_tools=("WebSearch",)), tmp_path).tools == ["WebSearch"]
     assert options_of(replace(REQUEST, server=None), tmp_path).mcp_servers == {}
@@ -66,7 +66,10 @@ def test_a_conversation_is_known_while_its_transcript_exists(tmp_path):
     runtime = ClaudeCodeRuntime(tmp_path)
     transcripts = tmp_path / "claude" / "projects" / "work"
     transcripts.mkdir(parents=True)
-    (transcripts / f"{SESSION}.jsonl").touch()
+    transcript = transcripts / f"{SESSION}.jsonl"
+    transcript.touch()
+    assert not runtime.knows(SESSION)
+    transcript.write_text('{"type":"assistant"}\n')
 
     assert runtime.knows(SESSION)
     assert not runtime.knows("0b3f2c1a-8d4e-4f6b-9a7c-2e1d0f9b8a6c")

@@ -24,14 +24,13 @@ from solidus.research_items.usecases.facade import (
 REPO = Path(__file__).parents[4]
 SKILLS = REPO / ".agents" / "skills"
 SERVICE_AGENTS = REPO / "service" / "agents"
-SERVICE_AGENT_NAMES = {"data-collector", "kpi-reader", "company-assistant",
+SERVICE_AGENT_NAMES = {"data-collector", "kpi-reader", "company-assistant", "projection-assistant",
                        "business-analyst", "competitor-analyst", "management-analyst", "call-analyst",
                        "call-trend-analyst", "judgment-analyst", "projection-analyst",
                        "verdict-analyst", "prose-reviewer", "fact-checker", "coherence-reviewer"}
 REVIEWERS = ("prose-reviewer", "fact-checker")
 ASSISTANT_WRITING_TOOLS = frozenset({"start_run", "save_panel", "replace_panel", "remove_panel", "define_kpi",
-                                     "record_kpi_value", "set_projection_values", "set_projection_reasoning",
-                                     "settle_projection"})
+                                     "record_kpi_value"})
 TOOL_LIMIT = 12
 MAY_LIST_MORE_THAN_TWELVE_TOOLS = frozenset({"company-assistant"})
 SERVICE_WEB_SEARCHERS = frozenset({"business-analyst", "management-analyst", "call-analyst"})
@@ -152,12 +151,14 @@ def test_the_assistant_has_the_panel_and_kpi_tools_and_no_research_write():
 
 
 def test_the_assistant_settles_a_projection_and_builds_none():
-    definition = DefinitionFiles(SERVICE_AGENTS, tool_names()).get("company-assistant")
+    definition = DefinitionFiles(SERVICE_AGENTS, tool_names()).get("projection-assistant")
+    assert set(definition.tools) & (set(WRITES) | OWNERS_OWN) == {
+        "set_projection_values", "set_projection_reasoning", "settle_projection"}
     assert {"read_projection", "read_projection_tracking", "set_projection_values", "set_projection_reasoning",
             "settle_projection"} <= set(definition.tools)
     assert "save_projection_tree" not in definition.tools
     assert {"shared/settling.md", "shared/lens.md"} <= set(
-        INCLUDE_TARGET.findall((SERVICE_AGENTS / "company-assistant.md").read_text()))
+        INCLUDE_TARGET.findall((SERVICE_AGENTS / "projection-assistant.md").read_text()))
 
 
 def test_the_assistant_names_every_kind_of_run_it_may_start():

@@ -1,5 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 
+import type { QuestionScope } from '../../api/thread.ts'
+
 function useDraftState() {
   const question = useState('')
   const followUps = useState<Record<number, string>>({})
@@ -7,13 +9,13 @@ function useDraftState() {
   return { question, followUps, reply }
 }
 
-const Drafts = createContext<ReturnType<typeof useDraftState> | null>(null)
+const Drafts = createContext<Record<QuestionScope, ReturnType<typeof useDraftState>> | null>(null)
 
 export function CompanyDrafts({ children }: { children: ReactNode }) {
-  return <Drafts value={useDraftState()}>{children}</Drafts>
+  return <Drafts value={{ company: useDraftState(), projection: useDraftState() }}>{children}</Drafts>
 }
 
-export function useDrafts() {
+export function useDrafts(scope: QuestionScope) {
   const local = useDraftState()
-  return useContext(Drafts) ?? local
+  return useContext(Drafts)?.[scope] ?? local
 }

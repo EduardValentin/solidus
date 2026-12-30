@@ -383,14 +383,14 @@ class RecordingOperations:
     def continue_run(self, *, run_id, budget_usd):
         return self._call("continue_run", run_id=run_id, budget_usd=budget_usd)
 
-    def send_message(self, *, company, text, follow_up_to):
-        return self._call("send_message", company=company, text=text, follow_up_to=follow_up_to)
+    def send_message(self, *, company, text, follow_up_to, scope):
+        return self._call("send_message", company=company, text=text, follow_up_to=follow_up_to, scope=scope)
 
     def retry_message(self, *, company, message_id):
         return self._call("retry_message", company=company, message_id=message_id)
 
-    def thread(self, *, company, search, limit, offset):
-        return self._call("thread", company=company, search=search, limit=limit, offset=offset)
+    def thread(self, *, company, search, limit, offset, scope):
+        return self._call("thread", company=company, scope=scope, search=search, limit=limit, offset=offset)
 
 
 @dataclass(frozen=True)

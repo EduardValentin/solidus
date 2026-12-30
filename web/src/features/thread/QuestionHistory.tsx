@@ -2,7 +2,7 @@ import { ArrowUp, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 
-import { useThread } from '../../api/thread.ts'
+import { useThread, type QuestionScope } from '../../api/thread.ts'
 import { ButtonLink, IconButton } from '../../ui/Button.tsx'
 import { RecordList } from '../../ui/ListRow.tsx'
 import { ReadFailure } from '../../ui/ReadState.tsx'
@@ -21,8 +21,8 @@ import { useWorkingReply } from './useWorkingReply.ts'
 
 const TYPING_PAUSE_MS = 300
 
-export function QuestionHistory({ ticker, docked }: { ticker: string; docked?: boolean }) {
-  const { reply: [reply, setReply], followUps: [drafts, setDrafts] } = useDrafts()
+export function QuestionHistory({ ticker, docked, scope = 'company' }: { ticker: string; docked?: boolean; scope?: QuestionScope }) {
+  const { reply: [reply, setReply], followUps: [drafts, setDrafts] } = useDrafts(scope)
   const composer = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (reply) composer.current?.querySelector('textarea')?.focus()
@@ -32,7 +32,7 @@ export function QuestionHistory({ ticker, docked }: { ticker: string; docked?: b
   const typed = filter.trim()
   const paused = useDebounced(typed, TYPING_PAUSE_MS)
   // An emptied filter counts at once; only typing waits for a pause.
-  const history = useThread(ticker, typed && paused)
+  const history = useThread(ticker, typed && paused, scope)
   const pages = history.data?.pages ?? []
   const groups = [...new Map(pages.flatMap((page) => page.groups).map((group) => [group.question_id, group])).values()]
   const searched = pages[0]?.search ?? ''
@@ -46,7 +46,7 @@ export function QuestionHistory({ ticker, docked }: { ticker: string; docked?: b
     disclosures.open,
   )
 
-  const busy = useWorkingReply(ticker) !== null
+  const busy = useWorkingReply(ticker, scope) !== null
   const arriveAt = useArrival(groups.flatMap((group) => group.messages.map((message) => message.id)))
   const { search } = useLocation()
 
@@ -64,7 +64,7 @@ export function QuestionHistory({ ticker, docked }: { ticker: string; docked?: b
   const clearSent = (id: number, sent: string) =>
     setDrafts((all) => (all[id] === sent ? { ...all, [id]: '' } : all))
 
-  const ask = <AskQuestion ticker={ticker} onSent={(id) => showSent(id, id)} />
+  const ask = <AskQuestion ticker={ticker} scope={scope} onSent={(id) => showSent(id, id)} />
   const historyView = (
     <div className={docked ? 'min-h-0 overflow-y-auto overscroll-contain px-4 py-2 medium:px-5' : 'grid min-w-0 gap-6'}>
       {!docked && <div id="ask">{ask}</div>}
@@ -133,7 +133,7 @@ export function QuestionHistory({ ticker, docked }: { ticker: string; docked?: b
 
   if (!docked) return historyView
   return (
-    <div className="flex h-full min-w-0 flex-col justify-between">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col justify-between">
       {historyView}
       <div id="ask" ref={composer} className="max-h-1/2 shrink-0 overflow-y-auto border-t border-rule p-3 medium:p-4">
         {reply ? (

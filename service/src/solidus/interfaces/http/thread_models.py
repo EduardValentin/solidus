@@ -1,11 +1,12 @@
 from pydantic import BaseModel, Field
 
 from solidus.interfaces.wire.facade import descriptions
-from solidus.threads.ports.facade import ReplyState
+from solidus.threads.ports.facade import QuestionScope, ReplyState
 
 
 class MessageSend(BaseModel):
     text: str = Field(description=descriptions.MESSAGE_TEXT)
+    scope: QuestionScope | None = Field(None, description=descriptions.QUESTION_SCOPE)
     follow_up_to: int | None = Field(None, description=descriptions.FOLLOW_UP_TO)
 
 

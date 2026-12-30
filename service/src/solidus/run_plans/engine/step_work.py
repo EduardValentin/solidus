@@ -58,8 +58,10 @@ class StepWork:
         self._runs.set_step_usage(self._run.id, earlier.key, *_with(earlier, usage, estimated_usd))
 
     def _ask_agent(self, step: AgentStep, earlier: RunStep) -> Ended:
-        request = TaskRequest(self._run, step.key, step.agent, step.input, step.conversation, self._spend.left_usd,
-                              step.label or step.key)
+        # A previous attempt may already have appended this turn to the transcript.
+        resume = earlier.attempts == 1 or step.resume_input is None
+        request = TaskRequest(self._run, step.key, step.agent, step.input, step.conversation if resume else None,
+                              self._spend.left_usd, step.label or step.key, step.resume_input if resume else None)
         try:
             result = run_agent_task(self._ports, request, self._must_stop, partial(self._report, earlier))
         except Exception as error:

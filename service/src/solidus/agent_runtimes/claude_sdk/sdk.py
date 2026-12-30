@@ -38,7 +38,13 @@ class ClaudeCodeRuntime:
             UUID(conversation)
         except ValueError:
             return False
-        return any(_config_dir(self._state_dir).glob(f"projects/*/{conversation}.jsonl"))
+        for path in _config_dir(self._state_dir).glob(f"projects/*/{conversation}.jsonl"):
+            try:
+                if path.is_file() and path.stat().st_size:
+                    return True
+            except OSError:
+                continue
+        return False
 
     def open(self, request: SessionRequest) -> "ClaudeSession":
         return ClaudeSession(request, self._state_dir)
@@ -81,7 +87,7 @@ def options_of(request: SessionRequest, state_dir: Path) -> ClaudeAgentOptions:
         setting_sources=[],
         # Without it the runtime expands an @path or a /command inside the prompt
         verbatim_prompts=True,
-        system_prompt=request.instructions,
+        system_prompt={"type": "custom", "prompt": request.instructions, "snapshot": False},
         model=request.model,
         effort=request.effort,
         max_budget_usd=request.budget_usd,

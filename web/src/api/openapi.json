@@ -3999,6 +3999,22 @@
             "description": "The company's ticker, such as NKE."
           },
           {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "company",
+                "projection"
+              ],
+              "type": "string",
+              "description": "Use projection to discuss, change or settle the stored projection. Defaults to company for general research. Follow-ups inherit their question\u2019s scope.",
+              "default": "company",
+              "title": "Scope"
+            },
+            "description": "Use projection to discuss, change or settle the stored projection. Defaults to company for general research. Follow-ups inherit their question\u2019s scope."
+          },
+          {
             "name": "search",
             "in": "query",
             "required": false,
@@ -7258,6 +7274,22 @@
             "type": "string",
             "title": "Text",
             "description": "The question or request in the owner's words, at most 4000 characters."
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "company",
+                  "projection"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope",
+            "description": "Use projection to discuss, change or settle the stored projection. Defaults to company for general research. Follow-ups inherit their question\u2019s scope."
           },
           "follow_up_to": {
             "anyOf": [

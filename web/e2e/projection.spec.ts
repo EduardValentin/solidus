@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+import { group, message, thread } from '../src/features/thread/testing.ts'
 import { noVerdict, projection, tracked, tracking, valuedCase, verdict } from '../src/features/projection/testing.ts'
 import { answerFromTheMocks, run, sidewaysScroll, tabTo } from './support.ts'
 
@@ -132,7 +133,7 @@ test('have a projection proposed at phone width', async ({ page, baseURL }) => {
   await expect(page.getByRole('button', { name: 'Propose again' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Settle it by asking' })).toHaveAttribute(
     'href',
-    '/companies/NKE/questions',
+    '/companies/NKE/questions?scope=projection',
   )
   expect(await sidewaysScroll(page), 'sideways scroll with the reasoning').toBeLessThanOrEqual(0)
 
@@ -191,4 +192,40 @@ test('get the verdict by keyboard at phone width', async ({ page, baseURL }) => 
   expect(await sidewaysScroll(page), 'sideways scroll with the verdict').toBeLessThanOrEqual(0)
   expect(elsewhere, 'requests to another origin').toEqual([])
   expect(unmocked, 'api calls without a mock').toEqual([])
+})
+
+test('settling opens projection questions and keeps company drafts separate', async ({ page, baseURL }) => {
+  const { unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, {
+    ...COMPANY,
+    'GET /api/companies': () => [],
+    'GET /api/runs': () => ({ runs: [], more: 0 }),
+    'GET /api/companies/NKE/projection': () => projection(),
+    'GET /api/companies/NKE/projection/tracking': () => tracking([tracked('growth')]),
+    'GET /api/companies/NKE/verdict': noVerdict,
+    'GET /api/companies/NKE/thread': (url) => url.searchParams.get('scope') === 'projection'
+      ? thread([group(message(2, 'Why this exit multiple?'))])
+      : thread([group(message(1, 'Who runs the company?'))]),
+    'POST /api/companies/NKE/thread': () => ({ question_id: 3, message: message(3, 'Why this growth?'), run_id: 103 }),
+  })
+  await page.goto('/companies/NKE/projection')
+  await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  const company = page.getByPlaceholder('Ask about NKE…')
+  await company.fill('Keep this draft')
+  await expect(page.getByText('Who runs the company?')).toBeVisible()
+  await page.getByRole('button', { name: 'Close assistant' }).click()
+
+  await page.getByRole('link', { name: 'Settle it by asking' }).click()
+
+  await expect(page.getByRole('radio', { name: 'Projection', exact: true })).toBeChecked()
+  await expect(page.getByText('Why this exit multiple?')).toBeVisible()
+  await expect(page.getByText('Who runs the company?')).toHaveCount(0)
+  const field = page.getByPlaceholder('Ask about the NKE projection…')
+  await expect(field).toBeEmpty()
+  await field.fill('Why this growth?')
+  const sent = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/thread'))
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  expect((await sent).postDataJSON()).toEqual({ text: 'Why this growth?', scope: 'projection' })
+  await page.getByText('Company', { exact: true }).click()
+  await expect(company).toHaveValue('Keep this draft')
+  expect(unmocked).toEqual([])
 })

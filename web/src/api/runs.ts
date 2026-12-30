@@ -48,7 +48,8 @@ const RUNS = ['runs']
 export const runKey = (runId: number | undefined) => ['run', runId]
 const eventsKey = (runId: number) => ['run-events', runId]
 
-export const isCompanyReply = (run: Run) => run.kind === 'single_agent' && run.request.agent === 'company-assistant'
+export const isCompanyReply = (run: Run) =>
+  run.kind === 'single_agent' && (run.request.agent === 'company-assistant' || run.request.agent === 'projection-assistant')
 
 export const isActive = (run: Run) => run.status === 'queued' || run.status === 'running'
 

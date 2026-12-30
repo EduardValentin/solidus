@@ -12,7 +12,7 @@ THREAD = "/api/companies/NKE/thread"
 def client() -> TestClient:
     runs: dict[int, dict] = {}
 
-    def start_reply(company: str, text: str) -> dict:
+    def start_reply(company: str, text: str, scope: str, resume) -> dict:
         run = {"id": len(runs) + 1, "status": "completed", "status_label": "done", "result": "An answer.",
                "error": None}
         runs[run["id"]] = run
@@ -66,3 +66,18 @@ def test_each_route_declares_its_answer(client):
     for (method, path), model in declared.items():
         answer = paths[path][method]["responses"]["200"]["content"]["application/json"]["schema"]
         assert answer == {"$ref": f"#/components/schemas/{model}"}, path
+
+
+def test_projection_history_is_separate_before_search_and_paging(client):
+    first = client.post(THREAD, json={"scope": "projection", "text": "Margin assumption?"}).json()
+    client.post(THREAD, json={"follow_up_to": first["question_id"], "text": "Which margin?"})
+    client.post(THREAD, json={"text": "Reported margin?"})
+
+    scoped = client.get(THREAD, params={"scope": "projection", "search": "margin", "limit": 1}).json()
+    general = client.get(THREAD).json()
+    conflict = client.post(THREAD, json={"follow_up_to": first["question_id"], "scope": "company", "text": "Why?"})
+
+    assert [group["question"] for group in general["groups"]] == ["Reported margin?"]
+    assert [(group["question"], group["follow_ups"]) for group in scoped["groups"]] == [("Margin assumption?", 1)]
+    assert scoped["more"] == 0
+    assert conflict.status_code == 422

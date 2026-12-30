@@ -32,7 +32,7 @@ class ScriptedRuntime:
 
     def open(self, request: SessionRequest) -> "ScriptedSession":
         self.requests.append(request)
-        conversation = request.conversation or f"session-{len(self.totals) + 1}"
+        conversation = request.conversation or f"session-{len(self.requests)}"
         return ScriptedSession(self, request, conversation)
 
     def offered(self, request: SessionRequest) -> set[str]:
