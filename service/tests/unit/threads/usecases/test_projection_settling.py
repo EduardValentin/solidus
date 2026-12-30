@@ -61,7 +61,7 @@ def test_the_assistant_settles_through_the_tools(world):
         tool("set_projection_values", company=COMPANY, case="base",
              values=[{"node": "gross_margin", "fiscal_year": 2027, "value": 45}]),
         tool("set_projection_reasoning", company=COMPANY, basis={"gross_margin": OWNERS_BASIS}),
-        Say(FIRST_REPLY))
+        Say(FIRST_REPLY), scope="projection")
 
     changed = world.stored()
     margins = {case["case"]: case["values"]["gross_margin"][0] for case in changed["cases"]}
@@ -92,7 +92,7 @@ def test_the_assistant_is_given_what_is_missing_when_it_settles_too_early(world)
         base_fiscal_year=None, values=dict.fromkeys(ALL_CASES, values))
 
     [(_, answer)] = world.assistant.reply(
-        "The assumptions are settled.", tool("settle_projection", company=COMPANY)).answers
+        "The assumptions are settled.", tool("settle_projection", company=COMPANY), scope="projection").answers
 
     assert answer["reasons"] == [
         "warehouses has no basis, so the projection cannot be settled; write one with set_projection_reasoning"]

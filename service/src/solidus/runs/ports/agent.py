@@ -29,6 +29,7 @@ class AgentTask:
     effort: Effort
     budget_usd: float
     conversation: str | None
+    resume_input: str | None = None
 
 
 @dataclass(frozen=True)

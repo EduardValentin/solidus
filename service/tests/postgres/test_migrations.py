@@ -56,7 +56,7 @@ def test_an_empty_database_gets_every_table(empty_database):
         "0012_panel_tabs.sql", "0013_projection_reasoning.sql",
         "0014_drop_ten_assumption_projections.sql",
         "0015_year_end_changes.sql", "0016_price_history.sql", "0017_overview_chart.sql", "0018_overview_balances_and_statements.sql",
-        "0019_gap_evidence.sql", "0020_company_rules.sql"]
+        "0019_gap_evidence.sql", "0020_company_rules.sql", "0021_question_scope.sql"]
     assert relations(empty_database, "BASE TABLE") == TABLES
     assert relations(empty_database, "VIEW") == VIEWS
     assert applied(empty_database) == migration_names()

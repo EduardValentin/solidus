@@ -23,12 +23,17 @@ class SingleAgentPlan(PlanDefaults):
             reasons.append("request.input must be text that says what the agent is to do")
         if not isinstance(request.get("conversation"), str | None):
             reasons.append("request.conversation must be the conversation of an earlier run, or left out")
+        resume_input = request.get("resume_input")
+        if resume_input is not None and (not isinstance(resume_input, str) or not resume_input.strip()
+                                         or not request.get("conversation")):
+            reasons.append("request.resume_input needs nonempty text and a conversation")
         return reasons
 
     def steps(self, request: Mapping[str, object], done: Mapping[str, StepResult]) -> list[Step]:
         if STEP in done:
             return []
-        return [AgentStep(STEP, request["agent"], request["input"], conversation=request.get("conversation"))]
+        return [AgentStep(STEP, request["agent"], request["input"], conversation=request.get("conversation"),
+                          resume_input=request.get("resume_input"))]
 
     def _agent_refusals(self, agent: object) -> list[str]:
         names = self._definitions.names()

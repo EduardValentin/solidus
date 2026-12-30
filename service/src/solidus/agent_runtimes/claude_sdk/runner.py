@@ -67,7 +67,7 @@ class ClaudeAgentRunner:
         # Allowing a tool only approves it: the runtime hides a served tool only when it is denied by name
         others = sorted(settings.service_tools - set(task.tools)) if task.tools else ()
         return SessionRequest(
-            prompt=task.input,
+            prompt=task.resume_input if known and task.resume_input else task.input,
             instructions=task.instructions,
             model=settings.models[task.tier],
             effort=task.effort,

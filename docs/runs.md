@@ -11,7 +11,7 @@ Read it before changing a kind of run, a review, an agent, a quarter update or t
 | Research a company, or update its research | `/stock-research NKE`, or `/stock-research NKE against LULU and DECK` to name the peers. A company with no research, or an explicit request for a full new run, calls `start_run` with kind `research`; a researched one gets `preview_quarter_update` and, when an update is offered, a `quarter_update` run with everything selected. It follows the run with `run` |
 | Judge a researched company | `/stock-verdict NKE` (see [the verdict run](#the-verdict-run)) |
 | Ask a question | Ask about a company. It calls `send_message` and reads the reply with `thread` |
-| Settle a projection | Ask in the same way: the reply changes or settles it on the owner's word (see [stored projections](research.md#stored-projections)) |
+| Settle a projection | Use `scope="projection"` for both tools. The reply changes or settles it on the owner's word (see [stored projections](research.md#stored-projections)) |
 | Stop or continue a run | It calls `cancel_run` or `continue_run` |
 
 A run of kind `research` saves the company's sections and its nine standard judgments as research items; a run of kind `judgment` saves one (see [agent runs](#agent-runs)). A research agent can also be run alone, as a `single_agent` run.
@@ -21,7 +21,7 @@ A run of kind `research` saves the company's sections and its nine standard judg
 `/stock-verdict NKE` needs a researched company; for one that is not loaded or not researched it prints one line that says how to fix it, and starts nothing.
 
 1. With no projection, or when the owner asks for a new one, it runs `propose_projection` and prints each step, then the lens, the rationale, each case's yearly return and the warnings.
-2. The owner settles the projection in the company's history: the skill sends their words unchanged with `send_message`, the later messages as follow-ups of the first, and prints each reply. It changes and settles nothing itself.
+2. The owner settles the projection in the projection history: the skill sends their words unchanged with `send_message`, the later messages as follow-ups of the first, and prints each reply. It changes and settles nothing itself.
 3. Once the projection is `settled` it runs `verdict` and prints the conclusion, the two judgments, the three returns and the findings left.
 
 The verdict concludes `investable` or `uninvestable`, from a judgment on the business fundamentals and a judgment on management; either failing makes the company uninvestable. The projected returns inform the reader and never change the conclusion. The owner's principles are in `.agents/skills/stock-verdict/SKILL.md`, and the ten questions in `service/agents/shared/verdict-questions.md`.
@@ -54,10 +54,13 @@ A quarter update renews what a new quarter made old in a researched company, wit
 
 ## Questions
 
-Each loaded company has one history of the owner's questions, with their follow-ups. It is apart from the research: a reply changes no section and no judgment. `send_message` stores a message and starts a `single_agent` run of `company-assistant` with a budget of 1 estimated dollar. The table `thread_message` holds the owner's messages only; a reply's state, text and usage are those of its run. A company has one reply at a time. `retry_message` gives a message whose reply failed, was cancelled or reached its budget a new run in the same place. Neither can be called from inside a run.
+Each company has separate Company and Projection histories in the assistant and on the Questions page. `send_message` and `thread` default to `scope="company"`. Use `scope="projection"` to discuss an existing projection. Follow-ups inherit their question's scope and retries keep it. Search and paging apply within that history. Older messages without a recorded topic stay under Company.
 
-Every reply is a new conversation, so all it knows of earlier ones is the question's group, which `service/src/solidus/threads/usecases/reply_input.py` writes into its input. A text holds at most 4000 characters. `thread` groups, filters (`search`) and pages (`limit`, at most 50) in the use case, latest activity first.
+Each message starts a `single_agent` run with a budget of 1 estimated dollar. A company has one reply at a time across both histories. The table `thread_message` holds the owner's messages. The run holds the reply, state and usage. Only the owner can call `send_message` or `retry_message`.
 
-The assistant's nine writing tools are `start_run`, used when the owner asks for work; `save_panel`, `replace_panel` and `remove_panel`, used when the owner asks for a panel to be made, changed or removed; `define_kpi` and `record_kpi_value`, used when such a panel needs a number the company reports and the service does not hold; and `set_projection_values`, `set_projection_reasoning` and `settle_projection`, used on the owner's word about the projection. `service/tests/unit/architecture/test_research_files.py` holds that set as `ASSISTANT_WRITING_TOOLS`; a stage that gives the assistant another writing tool adds it there.
+- `company-assistant` answers general questions and can start requested work, manage panels and record KPIs.
+- `projection-assistant` receives the projection state, lens, case returns, linked base inputs, selected base-year financial statement figures and the research index. It reads the current projection and retrieves supporting evidence as needed. Its only writes are `set_projection_values`, `set_projection_reasoning` and `settle_projection`.
 
-The page is `/companies/<TICKER>/questions`, built from `web/src/features/thread/`, and is reached from the company's page: its Overview tab shows the latest questions and the box to ask one.
+Each new question starts a conversation. A follow-up resumes the latest completed reply in that question when its transcript is available to the worker. It sends the current header, a fresh projection snapshot when applicable and the new message. The transcript retains prior exchanges and tool results.
+
+The service also prepares a standalone prompt with the question’s earlier messages and answers. The worker uses it when the transcript is missing, the preceding reply did not complete, an older message was retried, or this reply is being retried. A successful fresh reply supplies the session for the next turn. No tool results are copied into the standalone prompt. The runtime records cache reads and writes reported by the provider. Run totals do not identify which messages supplied a cache hit.

@@ -609,9 +609,9 @@ STUB_TOOLS = [
     ("list_projections", {},
      {"query": None, "case": None, "status": None, "min_return_pct": None, "limit": 50, "offset": 0}),
     ("send_message", {"company": "MINI", "text": "Why?"},
-     {"company": "MINI", "text": "Why?", "follow_up_to": None}),
+     {"company": "MINI", "text": "Why?", "follow_up_to": None, "scope": None}),
     ("retry_message", {"company": "MINI", "message_id": 3}, {"company": "MINI", "message_id": 3}),
-    ("thread", {"company": "MINI"}, {"company": "MINI", "search": None, "limit": 20, "offset": 0}),
+    ("thread", {"company": "MINI"}, {"company": "MINI", "scope": "company", "search": None, "limit": 20, "offset": 0}),
 ]
 
 

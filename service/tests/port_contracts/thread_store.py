@@ -36,3 +36,11 @@ def test_a_message_sent_again_keeps_its_id_and_gets_the_new_run(thread_store, ru
     assert (again.id, again.text, again.run_id) == (question.id, question.text, new_run)
     assert again.sent_at >= later.sent_at
     assert thread_store.messages(ALFA) == [again, later]
+
+
+def test_retry_preserves_projection_scope(thread_store, run_id):
+    question = thread_store.add(ALFA, "Why this assumption?", None, run_id(ALFA), "projection")
+
+    again = thread_store.sent_again(question.id, run_id(ALFA))
+
+    assert again.scope == thread_store.messages(ALFA)[0].scope == "projection"

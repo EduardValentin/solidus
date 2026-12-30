@@ -2521,6 +2521,11 @@ export interface components {
              */
             text: string;
             /**
+             * Scope
+             * @description Use projection to discuss, change or settle the stored projection. Defaults to company for general research. Follow-ups inherit their question’s scope.
+             */
+            scope?: ("company" | "projection") | null;
+            /**
              * Follow Up To
              * @description The id of any message of the company that this one follows up on; null asks a new question.
              */
@@ -6372,6 +6377,8 @@ export interface operations {
     thread_api_companies__ticker__thread_get: {
         parameters: {
             query?: {
+                /** @description Use projection to discuss, change or settle the stored projection. Defaults to company for general research. Follow-ups inherit their question’s scope. */
+                scope?: "company" | "projection";
                 /** @description Keeps the questions in which any message or reply holds this text, whatever its case and spacing. */
                 search?: string | null;
                 /** @description How many questions to return, from 1 to 50. */

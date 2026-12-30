@@ -66,7 +66,10 @@ def test_a_conversation_is_known_while_its_transcript_exists(tmp_path):
     runtime = ClaudeCodeRuntime(tmp_path)
     transcripts = tmp_path / "claude" / "projects" / "work"
     transcripts.mkdir(parents=True)
-    (transcripts / f"{SESSION}.jsonl").touch()
+    transcript = transcripts / f"{SESSION}.jsonl"
+    transcript.touch()
+    assert not runtime.knows(SESSION)
+    transcript.write_text('{"type":"assistant"}\n')
 
     assert runtime.knows(SESSION)
     assert not runtime.knows("0b3f2c1a-8d4e-4f6b-9a7c-2e1d0f9b8a6c")

@@ -128,9 +128,9 @@ def test_a_message_is_refused_while_an_older_one_sent_again_is_answered(world):
 
 
 def test_of_two_messages_sent_at_once_one_is_refused(world):
-    def slow_start(company: str, text: str) -> dict:
+    def slow_start(company: str, text: str, scope: str, resume) -> dict:
         time.sleep(0.05)
-        return world.start_reply(company, text)
+        return world.start_reply(company, text, scope, resume)
 
     service = ThreadService(replace(world.ports, start_reply=slow_start))
 

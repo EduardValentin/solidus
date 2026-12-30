@@ -52,12 +52,12 @@ function CompanyProjection({ ticker }: { ticker: string }) {
                 <ProjectionState state={data.state} settledAt={data.settled_at} />
                 {data.state !== 'settled' && (
                   <ButtonLink
-                    to={`/companies/${ticker}/questions`}
+                    to={`/companies/${ticker}/questions?scope=projection`}
                     variant="plain"
                     onClick={(event) => {
                       if (!workspace || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
                       event.preventDefault()
-                      workspace.ask()
+                      workspace.ask('projection')
                     }}
                   >
                     Settle it by asking

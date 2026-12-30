@@ -1,9 +1,12 @@
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from solidus.figures.facade import case_order_warnings, names, parse
 from solidus.kernel.facade import (
     DERIVED_FIGURES,
     FigureAddress,
+    LINE_ITEM_NAMES,
+    LineItemValue,
     PROJECTION_CASES,
     ProjectionNode,
     StoredProjection,
@@ -77,3 +80,23 @@ def _case_answer(projection: StoredProjection, case: str) -> dict:
         "yearly_return_pct": result.yearly_return_pct,
         "dividends_per_share_total": result.dividends_per_share_total,
     }
+
+
+def projection_brief(projection: StoredProjection, rows: Sequence[LineItemValue]) -> str:
+    tree = projection.tree
+    cases = [f"{case} {result.yearly_return_pct}%" for case, result in projection.results.items()
+             if result.yearly_return_pct is not None]
+    reported = {row.line_item: row.value for row in rows
+                if row.period_type == "FY" and row.fiscal_year == tree.base_fiscal_year
+                and row.status == "resolved" and row.value is not None}
+    statements = [f"{LINE_ITEM_NAMES[key]} {reported[key]}" for key in
+                  ("revenue", "gross_profit", "operating_income", "net_income", "cfo", "capex", "cash", "long_term_debt")
+                  if key in reported]
+    anchors = [f"{node.label} {projection.base_year[node.name]} {node.unit}" for node in tree.nodes
+               if node.reported is not None and node.name in projection.base_year]
+    return "\n".join([
+        f"Projection: {state(projection)}, updated {moment(projection.changed_at)}, lens: {projection.lens or 'unset'}.",
+        f"Stored base inputs FY{tree.base_fiscal_year}: " + (", ".join(anchors) or "none linked"),
+        f"Financial statements FY{tree.base_fiscal_year} (USD): " + (", ".join(statements) or "unavailable"),
+        "Annual returns: " + (", ".join(cases) or "unavailable"),
+    ])

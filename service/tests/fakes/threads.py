@@ -4,7 +4,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from itertools import count
 
-from solidus.threads.ports.facade import Message
+from solidus.threads.ports.facade import Message, QuestionScope
 
 
 class InMemoryThreadStore:
@@ -12,8 +12,9 @@ class InMemoryThreadStore:
         self._ids = count(1)
         self._messages: dict[int, Message] = {}
 
-    def add(self, company: str, text: str, question_id: int | None, run_id: int) -> Message:
-        message = Message(next(self._ids), company, text, question_id, run_id, datetime.now(UTC))
+    def add(self, company: str, text: str, question_id: int | None, run_id: int,
+            scope: QuestionScope = "company") -> Message:
+        message = Message(next(self._ids), company, text, question_id, run_id, datetime.now(UTC), scope)
         self._messages[message.id] = message
         return message
 

@@ -693,6 +693,8 @@ RETRY_MESSAGE = (
 THREAD = (
     "Shows a company's questions, latest activity first, each with its replies, its follow-ups and their state.\n"
     "working names the reply being written; more counts the further questions.")
+QUESTION_SCOPE = ("Use projection to discuss, change or settle the stored projection. Defaults to company for "
+                  "general research. Follow-ups inherit their question’s scope.")
 MESSAGE_TEXT = "The question or request in the owner's words, at most 4000 characters."
 FOLLOW_UP_TO = "The id of any message of the company that this one follows up on; null asks a new question."
 MESSAGE_ID = "The id of the message, as thread gives it."

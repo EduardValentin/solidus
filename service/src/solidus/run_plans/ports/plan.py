@@ -16,6 +16,7 @@ class AgentStep:
     label: str = ""
     must_report: bool = False
     conversation: str | None = None
+    resume_input: str | None = None
 
 
 @dataclass(frozen=True)

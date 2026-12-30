@@ -75,7 +75,7 @@ describe('ProjectionPage', () => {
 
     expect(await screen.findByRole('link', { name: 'Settle it by asking' })).toHaveAttribute(
       'href',
-      '/companies/NKE/questions',
+      '/companies/NKE/questions?scope=projection',
     )
     expect(screen.getByText('Lens: value')).toBeVisible()
     expect(await screen.findByRole('button', { name: 'Propose again' })).toBeVisible()

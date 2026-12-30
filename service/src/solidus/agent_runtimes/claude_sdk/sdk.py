@@ -38,7 +38,13 @@ class ClaudeCodeRuntime:
             UUID(conversation)
         except ValueError:
             return False
-        return any(_config_dir(self._state_dir).glob(f"projects/*/{conversation}.jsonl"))
+        for path in _config_dir(self._state_dir).glob(f"projects/*/{conversation}.jsonl"):
+            try:
+                if path.is_file() and path.stat().st_size:
+                    return True
+            except OSError:
+                continue
+        return False
 
     def open(self, request: SessionRequest) -> "ClaudeSession":
         return ClaudeSession(request, self._state_dir)

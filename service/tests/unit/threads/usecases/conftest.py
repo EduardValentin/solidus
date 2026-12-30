@@ -36,7 +36,7 @@ class World:
             lambda company: company in self.loaded)
         self.service = ThreadService(self.ports)
 
-    def start_reply(self, company: str, text: str) -> dict:
+    def start_reply(self, company: str, text: str, scope: str, resume) -> dict:
         return self.run_service.start_run(kind="single_agent", company=company, budget_usd=1,
                                           request={"agent": "company-assistant", "input": text})
 
