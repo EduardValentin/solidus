@@ -242,7 +242,7 @@ export function AssistantControls() {
         </Button>
       )}
       {!questions && (
-        <Button data-agent aria-expanded={desk.view === 'ask'} variant="accent" icon={Orbit} onClick={() => desk.ask('company')}>Ask</Button>
+        <Button data-agent aria-expanded={desk.view === 'ask'} variant="plain" icon={Orbit} onClick={() => desk.ask('company')}>Ask</Button>
       )}
     </div>
   )

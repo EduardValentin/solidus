@@ -131,17 +131,18 @@ const open = (page: Page, origin: string) =>
     }),
     'GET /api/companies/NKE/layout/lines': () => ({ company: 'NKE', lines: LINES, more: 0 }),
     'GET /api/companies/NKE/panels/1/data': () => data(1, ['Revenue']),
+    'GET /api/companies/search': () => [],
     'GET /api/companies/NKE/panels/2/data': () => data(2, ['Total debt']),
     'GET /api/companies/NKE/panels/3/data': () => data(3, INCOME),
     'GET /api/companies/NKE/panels/4/data': () => data(4, BALANCE),
   })
 
 async function search(page: Page, query: string) {
-  await page.getByRole('button', { name: 'Find a figure' }).press('Enter')
-  const field = page.getByRole('searchbox', { name: 'Figure name' })
+  await page.getByRole('button', { name: 'Search companies and figures' }).press('Enter')
+  const field = page.getByRole('searchbox', { name: 'Company, ticker or figure' })
   await expect(field).toBeFocused()
   await page.keyboard.type(query)
-  return page.getByRole('dialog', { name: 'Find a figure' })
+  return page.getByRole('dialog', { name: 'Search companies and figures' })
 }
 
 /** The element stands under the bar of tabs and inside the window. */
@@ -166,7 +167,7 @@ for (const { width, height } of [
     await search(page, 'total debt')
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Find a figure' })).toBeFocused()
+    await expect(page.getByRole('button', { name: 'Search companies and figures' })).toBeFocused()
 
     const dialog = await search(page, 'total debt')
     await expect(dialog.getByRole('button', { name: /Total debt/ })).toHaveText([
@@ -175,7 +176,7 @@ for (const { width, height } of [
     ])
     await page.keyboard.press('Enter')
     await expect(page.locator('#panel-2')).toBeFocused()
-    await expect(page).toHaveURL(/\/companies\/NKE#cash-debt$/)
+    await expect(page).toHaveURL(/\/companies\/NKE\?period=quarterly#cash-debt$/)
 
     await search(page, 'eps')
     await page.keyboard.press('Enter')
@@ -186,7 +187,7 @@ for (const { width, height } of [
     const plot = page.getByRole('dialog', { name: EPS }).getByRole('slider')
     await expect(plot).toHaveAttribute('aria-valuetext', /FY2026.*2 USD millions/)
     await expect(plot.locator('[data-mark="bar"]')).toHaveCount(2)
-    await expect(page.getByRole('dialog').getByText(/fiscal year end moved/)).toBeVisible()
+    await expect(page.getByRole('dialog').getByText(/fiscal year end moved/)).toHaveCount(0)
     await plot.press('Home')
     await expect(plot).toHaveAttribute('aria-valuetext', /FY2025.*1 USD millions/)
     await page.keyboard.press('Escape')
@@ -225,4 +226,30 @@ test('opens a statement row from Questions without saving a change of level', as
   await expectClearOfTheBar(page, /Diluted earnings per share/)
   expect(elsewhere).toEqual([])
   expect(unmocked).toEqual([])
+})
+
+test('search offers both figures and companies and loads only the selected new ticker', async ({ page, baseURL }) => {
+  await open(page, new URL(baseURL!).origin)
+  const loads: string[] = []
+  await page.route('**/companies/search*', (route) => route.fulfill({ json: [
+    { ticker: 'DEBT', name: 'Debt Services', loaded: false },
+    { ticker: 'DTS', name: 'Debt Systems', loaded: true },
+  ] }))
+  await page.route('**/companies/DEBT/load', (route) => {
+    loads.push(route.request().method())
+    return route.fulfill({ json: { id: 21, status: 'queued' } })
+  })
+  await page.route('**/jobs/21', (route) => route.fulfill({ json: { id: 21, status: 'done' } }))
+  await page.route('**/companies/DEBT**', (route) => {
+    if (route.request().method() === 'POST') return route.fallback()
+    return route.fallback({ url: route.request().url().replace('/DEBT', '/NKE') })
+  })
+  await page.goto('/companies/NKE')
+  const dialog = await search(page, 'debt')
+  await expect(dialog.getByText('Figures in NKE')).toBeVisible()
+  await expect(dialog.getByText('Debt Systems')).toBeVisible()
+  expect(loads).toEqual([])
+  await dialog.getByRole('button', { name: /Debt Services/ }).click()
+  await expect(page).toHaveURL(/companies\/DEBT$/)
+  expect(loads).toEqual(['POST'])
 })

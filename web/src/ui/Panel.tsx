@@ -32,7 +32,7 @@ export function SectionHeading({ title, size = 'panel', as, id, headingRef, meta
           {title}
         </Heading>
         {meta && (
-          <div className={cx('text-control text-secondary', size === 'page' && 'max-medium:basis-full')}>{meta}</div>
+          <div className={cx('text-control text-secondary', size === 'page' && 'min-w-0 max-medium:flex-auto')}>{meta}</div>
         )}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -43,6 +43,7 @@ export function SectionHeading({ title, size = 'panel', as, id, headingRef, meta
 type PanelProps = Omit<HeadingProps, 'size'> & {
   /** Without any, the panel is its heading alone. */
   children?: ReactNode
+  controls?: ReactNode
   footer?: ReactNode
   ref?: Ref<HTMLElement>
   tabIndex?: number
@@ -50,7 +51,7 @@ type PanelProps = Omit<HeadingProps, 'size'> & {
   className?: string
 }
 
-export function Panel({ title, as, id, meta, actions, children, footer, inset = 'normal', className, ref, tabIndex, headingRef }: PanelProps) {
+export function Panel({ title, as, id, meta, actions, controls, children, footer, inset = 'normal', className, ref, tabIndex, headingRef }: PanelProps) {
   const label = useId()
   return (
     <section
@@ -62,6 +63,7 @@ export function Panel({ title, as, id, meta, actions, children, footer, inset = 
     >
       <header className="grid min-h-12 items-center py-1">
         <SectionHeading id={label} {...{ title, as, meta, actions, headingRef }} />
+        {controls}
       </header>
       {children != null && (
         <div className={inset === 'normal' ? 'pb-4 medium:pb-5' : undefined}>{children}</div>

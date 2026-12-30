@@ -303,7 +303,7 @@ test("open NKE from the home list, change a panel's level, switch to quarterly, 
   await tabTo(page, page.getByRole('radio', { name: 'Annual' }))
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('radio', { name: 'Quarterly' })).toBeChecked()
-  await expect(page).toHaveURL(/\/companies\/NKE\?period=quarterly$/)
+  await expect(page).toHaveURL(/\/companies\/NKE\?period-1=quarterly$/)
   await expect.poll(() => asked).toContain('GET /api/companies/NKE/panels/1/data?period_type=Q&limit=200')
 
   await tabTo(page, actions)
@@ -318,7 +318,7 @@ test("open NKE from the home list, change a panel's level, switch to quarterly, 
   await tabTo(page, page.getByRole('link', { name: 'Overview' }), 'Shift+Tab')
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/companies\/NKE\?period=quarterly#peers$/)
+  await expect(page).toHaveURL(/\/companies\/NKE\?period-1=quarterly#peers$/)
   await tabTo(page, page.getByRole('searchbox', { name: 'Find a peer' }))
   await page.keyboard.type('deck')
   await tabTo(page, page.getByRole('button', { name: 'Add peer Deckers' }))
@@ -422,8 +422,9 @@ for (const { width, height } of [
     const target = page.getByRole('region', { name: 'statements 2' })
     await expect(target).toBeHidden()
     const choice = page.getByRole('link', { name: 'statements 2', exact: true })
+    if (width < 761) await page.getByRole('button', { name: 'statements 1', exact: true }).click()
     await choice.click()
-    await expect(choice).toHaveAttribute('aria-current', 'page')
+    if (width >= 761) await expect(choice).toHaveAttribute('aria-current', 'page')
     await expect(target).toBeVisible()
     if (width < 1001) {
       const picker = page.getByRole('button', { name: 'Statements', exact: true })
@@ -493,3 +494,33 @@ for (const width of [393, 1440]) {
     await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Panel 2')
   })
 }
+
+test('both mobile triggers open the same company and Solidus destinations', async ({ page, baseURL }) => {
+  await answerFromTheMocks(page, new URL(baseURL!).origin, { more: ON_EVERY_TAB })
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.goto('/companies/NKE#growth-returns')
+  await expect(page.getByRole('button', { name: 'Growth & returns' })).toBeVisible()
+
+  for (const name of ['Menu', 'Growth & returns']) {
+    await page.getByRole('button', { name, exact: true }).click()
+    const menu = page.getByRole('dialog', { name: 'Menu' })
+    await expect(menu.getByRole('link', { name: 'Growth & returns' })).toHaveAttribute('aria-current', 'page')
+    await expect(menu.getByRole('link', { name: 'Runs' })).toBeVisible()
+    await expect(menu.getByRole('link', { name: 'Companies' })).toBeVisible()
+    await expect(menu.getByRole('link', { name: 'Statements' })).toBeVisible()
+    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0)
+    await page.keyboard.press('Escape')
+  }
+})
+
+test('changing one chart leaves its neighbour annual, including after reload', async ({ page, baseURL }) => {
+  await answerFromTheMocks(page, new URL(baseURL!).origin, { more: [panel('trend', 2, 'Returns')] })
+  await page.goto('/companies/NKE')
+  const revenue = page.getByRole('group', { name: 'Revenue period' })
+  const returns = page.getByRole('group', { name: 'Returns period' })
+  await revenue.getByText('Quarterly').click()
+  await expect(returns.getByLabel('Annual')).toBeChecked()
+  await page.reload()
+  await expect(revenue.getByLabel('Quarterly')).toBeChecked()
+  await expect(returns.getByLabel('Annual')).toBeChecked()
+})

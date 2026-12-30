@@ -39,7 +39,7 @@ import { ReadFailure } from '../../ui/ReadState.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Page } from '../../ui/Page.tsx'
 import { CompanyLayout,type Subject } from './CompanyLayout.tsx'
-import { FigureDialog } from './FindFigure.tsx'
+import { SearchDialog } from './SearchDialog.tsx'
 import { Gaps } from './Gaps.tsx'
 import { tabsOf } from './pageTabs.ts'
 import { Workspace } from './workspace.ts'
@@ -182,7 +182,7 @@ export function CompanyFrame({ ticker, current, controls, children, onFind, onSt
         </OpenGaps>
       </CompanyLayout>
       {finding && (
-        <FigureDialog
+        <SearchDialog
           trigger={findButton}
           ticker={ticker}
           tabs={tabs}

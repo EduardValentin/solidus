@@ -1,5 +1,5 @@
 import { Menu, type LucideIcon } from 'lucide-react'
-import { createContext, type Ref, useState, type ReactNode } from 'react'
+import { createContext, useContext, type Ref, useState, type ReactNode } from 'react'
 import { Link, useHref, useLocation } from 'react-router'
 
 import { IconButton } from './Button.tsx'
@@ -12,16 +12,17 @@ export function ActivityDot() {
 }
 
 function Navigation({ destinations, close }: { destinations: Destination[]; close?: () => void }) {
+  const { pathname } = useLocation()
   return (
-    <nav aria-label="Main" className="flex flex-col wide:flex-row wide:gap-6">
+    <nav aria-label="Main" className={close ? 'flex flex-wrap gap-1' : 'flex flex-col wide:flex-row wide:gap-6'}>
       {destinations.map(({ label, to, current, activity }) => (
         <Link
           key={to}
           to={to}
           onClick={close}
-          aria-current={current ? 'page' : undefined}
+          aria-current={current && !(close && to === '/' && pathname !== '/') ? 'page' : undefined}
           aria-label={activity ? label + ', ' + activity + ' waiting or working' : undefined}
-          className="flex min-h-12 items-center gap-2 font-medium text-secondary hover:text-ink aria-[current=page]:text-ink wide:min-h-16 wide:border-b-2 wide:border-transparent wide:text-control wide:aria-[current=page]:border-accent"
+          className={close ? 'hit flex flex-1 items-center justify-center gap-1 rounded-control bg-raised px-2 text-control font-medium text-secondary hover:bg-hover aria-[current=page]:bg-tint aria-[current=page]:text-accent' : "flex min-h-12 items-center gap-2 font-medium text-secondary hover:text-ink aria-[current=page]:text-ink wide:min-h-16 wide:border-b-2 wide:border-transparent wide:text-control wide:aria-[current=page]:border-accent"}
         >
           {label}
           {!!activity && <ActivityDot />}
@@ -30,6 +31,14 @@ function Navigation({ destinations, close }: { destinations: Destination[]; clos
     </nav>
   )
 }
+
+export function useMobileMenu() {
+  const [open, setOpen] = useState(false)
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null)
+  return { open, setOpen, slot, setSlot }
+}
+
+export const MobileMenu = createContext<ReturnType<typeof useMobileMenu> | null>(null)
 
 export function Masthead({
   destinations,
@@ -42,7 +51,8 @@ export function Masthead({
 }) {
   const { pathname, search } = useLocation()
   const here = useHref({ pathname, search })
-  const [open, setOpen] = useState(false)
+  const standalone = useMobileMenu()
+  const { open, setOpen, setSlot } = useContext(MobileMenu) ?? standalone
   const active = destinations.some((item) => item.activity)
   return (
     <header className="border-b border-rule bg-canvas">
@@ -87,6 +97,8 @@ export function Masthead({
         </div>
       </div>
       <Dialog title="Menu" open={open} onClose={() => setOpen(false)}>
+        <div ref={setSlot} className="not-empty:mb-4 not-empty:border-b not-empty:border-rule not-empty:pb-4" />
+        <h3 className="mb-1 text-caption font-semibold text-accent">Solidus</h3>
         <Navigation destinations={destinations} close={() => setOpen(false)} />
       </Dialog>
     </header>

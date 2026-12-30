@@ -44,8 +44,6 @@ function draw(shown: Panel, items: ResearchItem[] = [], data: Partial<PanelData>
         panel={shown}
         level={shown.level}
         onLevel={vi.fn()}
-        periodType="FY"
-        amongQuarters={false}
         judgments={judgmentLookup(items, [shown])}
         onRunStarted={onRunStarted}
       />

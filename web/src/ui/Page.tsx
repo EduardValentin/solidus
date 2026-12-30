@@ -27,7 +27,7 @@ export function Page({ title, meta, actions, children, layout = 'global', back }
     <div
       className={cx(
         'inset-page mx-auto grid min-w-0 gap-3 pt-5 pb-[calc(3rem+env(safe-area-inset-bottom))] medium:gap-6 medium:pt-8',
-        { global: 'max-w-[74rem]', reading: 'max-w-[55rem]', wide: 'max-w-[84rem]' }[layout],
+        { global: 'max-w-[74rem]', reading: 'max-w-[55rem]', wide: 'max-w-[84rem] max-medium:gap-1 max-medium:pt-2' }[layout],
       )}
     >
       {back && <div className="-mx-3 -mb-3 flex justify-between gap-2">{back}</div>}
@@ -36,7 +36,7 @@ export function Page({ title, meta, actions, children, layout = 'global', back }
         headingRef={heading}
         title={title}
         actions={actions}
-        meta={layout === 'wide' && meta ? <span className="text-body medium:text-heading">{meta}</span> : meta}
+        meta={layout === 'wide' && meta ? <span className="block max-medium:line-clamp-2 text-caption medium:text-heading">{meta}</span> : meta}
       />
       {children}
     </div>

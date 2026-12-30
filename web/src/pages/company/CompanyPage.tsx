@@ -1,4 +1,3 @@
-import { Text } from '../../ui/Text.tsx'
 import { Activity, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useNavigate, useLocation, useParams } from 'react-router'
 
@@ -9,19 +8,15 @@ import { judgmentLookup } from '../../features/research/judgmentLookup.ts'
 import { useTitledResearch } from '../../features/research/useTitledResearch.ts'
 import { ResearchAnnouncer } from '../../features/research/ResearchAnnouncer.tsx'
 import { ReadFailure } from '../../ui/ReadState.tsx'
-import { PeriodControls } from '../../features/company/CompanyLayout.tsx'
 import { Skeleton } from '../../ui/State.tsx'
 import { AllDataVisit } from './allDataVisit.ts'
 import { CompanyFrame } from '../../features/company/CompanyFrame.tsx'
 import { keepInView } from '../../features/company/keepInView.ts'
 import { tabsOf } from '../../features/company/pageTabs.ts'
-import { PeriodSwitch } from './PeriodSwitch.tsx'
 import { TabContent } from './TabContent.tsx'
-import { basisWords, followsSwitch, periodWords } from './tabPeriods.ts'
 import { useFoundFigure } from './useFoundFigure.ts'
 import { useOpenTab } from './useOpenTab.ts'
 import { useFollowRun } from '../../features/company/workspace.ts'
-import { usePeriodType } from './usePeriodType.ts'
 
 export function CompanyPage() {
   const ticker = useParams().ticker!.toUpperCase()
@@ -31,7 +26,6 @@ export function CompanyPage() {
 function Company({ ticker }: { ticker: string }) {
   const layout = useLayout(ticker)
   const research = useTitledResearch(ticker)
-  const [periodType, choosePeriodType] = usePeriodType()
   const tabs = useMemo(() => (layout.data ? tabsOf(layout.data) : []), [layout.data])
   const judgments = useMemo(
     () => judgmentLookup(research.items ?? [], layout.data?.panels ?? []),
@@ -40,7 +34,7 @@ function Company({ ticker }: { ticker: string }) {
   const { open, opened, choose, barStart } = useOpenTab(tabs)
   const shown = tabs.find((tab) => tab.key === open)
   useScrollToPanel(!!shown && shown.key !== 'statements')
-  const found = useFoundFigure(layout.data?.panels, periodType, choose)
+  const found = useFoundFigure(layout.data?.panels, choose)
   const follow = useFollowRun()
   const [updating, setUpdating] = useState(false)
   const updateButton = useRef<HTMLButtonElement>(null)
@@ -55,22 +49,10 @@ function Company({ ticker }: { ticker: string }) {
   useEffect(() => {
     if (location.state?.figure && layout.data) fromSearch(location.state.figure)
   }, [location.state, layout.data])
-  const date = shown && layout.data && periodWords(shown.key, shown.panels, periodType, layout.data.latest_periods)
-  const controls =
-    shown &&
-    (followsSwitch(shown.panels) ? (
-      <PeriodControls date={date}>
-        <PeriodSwitch periodType={periodType} onChange={choosePeriodType} />
-      </PeriodControls>
-    ) : (
-      <Text kind="note">{basisWords(shown.panels)}</Text>
-    ))
-
   return (
     <CompanyFrame
       ticker={ticker}
       current={shown?.label ?? 'Overview'}
-      controls={shown?.key === 'overview' ? undefined : controls}
       onFind={found.choose}
       onStarted={follow}
       update={toggle}
@@ -106,8 +88,6 @@ function Company({ ticker }: { ticker: string }) {
                           ticker={ticker}
                           company={company}
                           tab={tab}
-                          financialControls={tab.key === 'overview' && tab.key === open && tab.panels.length > 0 ? controls : undefined}
-                          periodType={periodType}
                           judgments={judgments}
                           onRunStarted={follow}
                         />

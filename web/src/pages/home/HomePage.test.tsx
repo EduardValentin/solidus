@@ -43,8 +43,8 @@ describe('HomePage', () => {
     serveCompanies(() => [])
     renderPage()
 
-    expect(await screen.findByText('No company yet')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Add company' })).toBeVisible()
+    expect(await screen.findByText(/No company yet/)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Search companies' })).toBeVisible()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.queryByRole('searchbox', { name: 'Name or ticker' })).not.toBeInTheDocument()
   })

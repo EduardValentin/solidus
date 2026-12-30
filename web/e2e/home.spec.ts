@@ -50,13 +50,13 @@ test('search, load a company, see it in the list', async ({ page, baseURL }) => 
 
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1, name: 'Companies' })).toBeFocused()
-  await expect(page.getByText('No company yet')).toBeVisible()
+  await expect(page.getByText(/No company yet/)).toBeVisible()
 
-  await tabTo(page, page.getByRole('button', { name: 'Add company' }))
+  await tabTo(page, page.getByRole('button', { name: 'Search companies' }))
   await page.keyboard.press('Enter')
-  await tabTo(page, page.getByRole('searchbox', { name: 'Search SEC companies' }))
+  await tabTo(page, page.getByRole('searchbox', { name: 'Company or ticker' }))
   await page.keyboard.type('nik')
-  await tabTo(page, page.getByRole('button', { name: 'Add NIKE, Inc.' }))
+  await tabTo(page, page.getByRole('button', { name: /NKE.*NIKE, Inc/ }))
   await page.keyboard.press('Enter')
 
   await expect(page.getByRole('dialog').getByText('Collecting statements')).toBeVisible()

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 
 import { ApiError } from '../../api/client.ts'
 import { useCompanies, useJob, type SearchMatch } from '../../api/companies.ts'
-import { JobStatus } from '../../features/jobs/JobStatus.tsx'
+import { JobStatus } from '../jobs/JobStatus.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { ReadFailure } from '../../ui/ReadState.tsx'
@@ -13,7 +13,7 @@ import { VisuallyHidden } from '../../ui/VisuallyHidden.tsx'
 
 export type Load = { match: SearchMatch; jobId?: number; error?: Error }
 
-export function LoadProgress({ load, onRetry }: { load: Load; onRetry: () => void }) {
+export function LoadProgress({ load, onRetry, onDone }: { load: Load; onRetry: () => void; onDone?: () => void }) {
   const { match, jobId, error } = load
 
   if (error) {
@@ -25,10 +25,10 @@ export function LoadProgress({ load, onRetry }: { load: Load; onRetry: () => voi
     )
   }
   if (jobId === undefined) return <Status status="loading" label="Asking for the load" />
-  return <JobProgress key={jobId} jobId={jobId} match={match} onRetry={onRetry} />
+  return <JobProgress key={jobId} jobId={jobId} match={match} onRetry={onRetry} onDone={onDone} />
 }
 
-function JobProgress({ jobId, match, onRetry }: { jobId: number; match: SearchMatch; onRetry: () => void }) {
+function JobProgress({ jobId, match, onRetry, onDone }: { jobId: number; match: SearchMatch; onRetry: () => void; onDone?: () => void }) {
   const { data: job, error, refetch } = useJob(jobId)
   const client = useQueryClient()
   const [steps, setSteps] = useState<string[]>([])
@@ -39,6 +39,10 @@ function JobProgress({ jobId, match, onRetry }: { jobId: number; match: SearchMa
   useEffect(() => {
     if (ended) client.invalidateQueries({ queryKey: ['companies'] })
   }, [ended, client])
+
+  useEffect(() => {
+    if (job?.status === 'done') onDone?.()
+  }, [job?.status, onDone])
 
   if (!job) {
     if (!error) return <Status status="loading" label="Asking for the load" />

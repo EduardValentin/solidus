@@ -1,14 +1,13 @@
 import { Search, type LucideIcon } from 'lucide-react'
 import { useContext, useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
-import type { To } from 'react-router'
+import { useParams, type To } from 'react-router'
 
 import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
-import { MastheadSlot, MastheadAction } from '../../ui/Masthead.tsx'
+import { MastheadSlot, MastheadAction, MobileMenu } from '../../ui/Masthead.tsx'
 import { NavList, NavTrigger } from '../../ui/NavList.tsx'
 import { AssistantControls } from './CompanyWorkspace.tsx'
-import { Text } from '../../ui/Text.tsx'
 
 export type Subject = { label: string; to: To; icon: LucideIcon; divider?: boolean }
 type IndexProps = { subjects: Subject[]; current: string }
@@ -18,6 +17,7 @@ export function CompanyIndex({ subjects, current, onChoose }: IndexProps & { onC
     <NavList
       label="Company"
       location="page"
+      tiles={!!onChoose}
       horizontal={!onChoose}
       items={subjects.map((item) => ({ ...item, key: item.label }))}
       current={current}
@@ -29,28 +29,33 @@ export function CompanyIndex({ subjects, current, onChoose }: IndexProps & { onC
 type PickerProps = IndexProps & { onSearch?: () => void }
 
 export function SubjectPicker({ current, subjects, onSearch }: PickerProps) {
-  const [open, setOpen] = useState(false)
+  const { ticker } = useParams()
+  const menu = useContext(MobileMenu)
+  const [local, setLocal] = useState(false)
+  const { open, setOpen } = menu ?? { open: local, setOpen: setLocal }
   const close = () => setOpen(false)
-  return (
+  const contents = (
     <>
-      <h2>
-        <NavTrigger current={current} open={open} onOpen={() => setOpen(true)} />
-      </h2>
-      <Dialog open={open} title="Company" onClose={close}>
-        <CompanyIndex {...{ subjects, current }} onChoose={close} />
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h3 className="text-heading font-semibold">{ticker?.toUpperCase() ?? 'Company'}</h3>
         {onSearch && (
-          <Button
-            icon={Search}
-            variant="plain"
-            onClick={() => {
-              close()
-              onSearch()
-            }}
-          >
-            Find a figure
+          <Button icon={Search} variant="plain" aria-label="Search companies and figures" onClick={() => {
+            close()
+            onSearch()
+          }}>
+            Search
           </Button>
         )}
-      </Dialog>
+      </div>
+      <CompanyIndex {...{ subjects, current }} onChoose={close} />
+    </>
+  )
+  return (
+    <>
+      <h2><NavTrigger current={current} open={open} onOpen={() => setOpen(true)} /></h2>
+      {menu ? menu.slot && createPortal(contents, menu.slot) : (
+        <Dialog open={open} title="Menu" onClose={close}>{contents}</Dialog>
+      )}
     </>
   )
 }
@@ -61,19 +66,6 @@ type CompanyProps = PickerProps & {
   children: ReactNode
 }
 
-export function PeriodControls({ date, children }: { date?: string | null; children: ReactNode }) {
-  return (
-    <>
-      {date && (
-        <Text kind="note" className="max-medium:order-last max-medium:-mt-2 max-medium:basis-full medium:ml-auto">
-          {date}
-        </Text>
-      )}
-      {children}
-    </>
-  )
-}
-
 export function CompanyLayout({ subjects, current, onSearch, searchRef, controls, children }: CompanyProps) {
   const host = useContext(MastheadSlot)
   const toolbar = useRef<HTMLDivElement>(null)
@@ -82,7 +74,7 @@ export function CompanyLayout({ subjects, current, onSearch, searchRef, controls
     if (!window.ResizeObserver) return
     const measure = () => {
       const sticky = getComputedStyle(element).position === 'sticky'
-      document.documentElement.style.scrollPaddingTop = sticky ? Math.max(84, element.offsetHeight + 8) + 'px' : ''
+      document.documentElement.style.scrollPaddingTop = sticky ? element.offsetHeight + 8 + 'px' : ''
       document.documentElement.style.setProperty('--pinned-subject', sticky ? element.offsetHeight + 'px' : '0px')
     }
     const resize = new ResizeObserver(measure)
@@ -99,15 +91,15 @@ export function CompanyLayout({ subjects, current, onSearch, searchRef, controls
     <div className="min-w-0">
       {onSearch &&
         (host ? (
-          createPortal(<MastheadAction label="Find a figure" icon={Search} ref={searchRef} onClick={onSearch} />, host)
+          createPortal(<MastheadAction label="Search companies and figures" icon={Search} ref={searchRef} onClick={onSearch} />, host)
         ) : (
-          <MastheadAction label="Find a figure" icon={Search} ref={searchRef} onClick={onSearch} />
+          <MastheadAction label="Search companies and figures" icon={Search} ref={searchRef} onClick={onSearch} />
         ))}
-      <div ref={toolbar} className={`top-0 z-40 mb-3 bg-canvas tall:sticky ${controls ? '' : 'company-toolbar'}`}>
+      <div ref={toolbar} className={`top-0 z-40 mb-1 border-b border-rule bg-canvas medium:mb-3 wide:border-b-0 tall:sticky ${controls ? '' : 'company-toolbar'}`}>
         <div className="max-wide:hidden">
           <CompanyIndex {...{ subjects, current }} />
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 py-1 wide:ml-auto wide:justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2 medium:py-1 wide:ml-auto wide:justify-end">
           <div className="wide:hidden">
             <SubjectPicker {...{ subjects, current, onSearch }} />
           </div>

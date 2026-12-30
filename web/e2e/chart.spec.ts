@@ -580,5 +580,5 @@ test('overview pairs profit and capital bridges with trends and shows annual est
   await ratios.getByRole('button', { name: 'Data table' }).click()
   await expect(ratios.getByRole('table')).toContainText('2.50×')
   await page.setViewportSize({ width: 320, height: 800 })
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })

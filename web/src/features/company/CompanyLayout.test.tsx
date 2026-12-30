@@ -27,7 +27,7 @@ it('names the page, exposes the current subject and offers search from the picke
   expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
   await userEvent.click(screen.getByRole('button', { name: 'Overview' }))
   expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
-  await userEvent.click(screen.getByRole('button', { name: 'Find a figure' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Search companies and figures' }))
   expect(search).toHaveBeenCalledOnce()
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })

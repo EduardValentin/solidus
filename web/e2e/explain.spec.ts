@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
-import { NO_QUESTIONS, NO_RESEARCH, NO_UPDATE } from './support.ts'
+import { NO_QUESTIONS, NO_RESEARCH, NO_UPDATE, tabTo } from './support.ts'
 
 type Schemas = components['schemas']
 type Panel = Schemas['PanelAnswer']
@@ -172,12 +172,8 @@ test('open the explanation of return on invested capital on NKE by keyboard, rea
   await expect(dialog).toBeHidden()
   expect(explained()).toEqual([])
 
-  await page.getByRole('radio', { name: 'Annual' }).focus()
-  await page.keyboard.press('Tab')
-  for (let presses = 0; presses < 10; presses++) {
-    if (await control.evaluate((element) => element === document.activeElement)) break
-    await page.keyboard.press('Tab')
-  }
+  await page.getByRole('button', { name: 'Ask', exact: true }).focus()
+  await tabTo(page, control)
   await expect(control).toBeFocused()
   await page.keyboard.press('Enter')
 

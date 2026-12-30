@@ -140,31 +140,16 @@ describe('the tabs of the company page', () => {
     expect(tab('Cash & debt')).toHaveAttribute('aria-current', 'page')
   })
 
-  it('keeps the period across a tab where nothing switches, which says what it shows', async () => {
-    open('/companies/NKE?period=quarterly')
-    await region('Revenue')
-    expect(screen.getByText('FY2027 Q1 · Ended 31 Aug 2026')).toBeInTheDocument()
-
-    await userEvent.click(tab('Sales mix'))
-    expect(screen.getByText('Annual only')).toBeInTheDocument()
-    expect(screen.queryByRole('radio')).toBeNull()
-    await userEvent.click(tab('Statements'))
-    expect(screen.getByText('Periods as filed')).toBeInTheDocument()
-
-    await userEvent.click(tab('Cash & debt'))
-    expect(screen.getByRole('radio', { name: 'Quarterly' })).toBeChecked()
-  })
-
-  it('marks a panel that stays annual among quarters', async () => {
+  it('keeps the period local to each chart across tab changes', async () => {
     open()
-    await region('Return on invested capital')
-    const titleRow = (name: string) => within(screen.getByRole('heading', { level: 3, name }).parentElement!)
-    expect(titleRow('Return on invested capital').queryByText('Annual')).toBeNull()
-
+    await region('Revenue')
     await userEvent.click(screen.getByRole('radio', { name: 'Quarterly' }))
-
-    expect(titleRow('Return on invested capital').getByText('Annual')).toBeInTheDocument()
-    expect(titleRow('Revenue').queryByText('Annual')).toBeNull()
+    await userEvent.click(tab('Cash & debt'))
+    expect(screen.getByRole('radio', { name: 'Annual' })).toBeChecked()
+    await userEvent.click(tab('Statements'))
+    expect(screen.queryByRole('radio')).toBeNull()
+    await userEvent.click(tab('Overview'))
+    expect(screen.getByRole('radio', { name: 'Quarterly' })).toBeChecked()
   })
 
   it('moves to a statement and is ready for the next choice', async () => {
