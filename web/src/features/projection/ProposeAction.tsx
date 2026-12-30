@@ -5,7 +5,7 @@ import { useCompany } from '../../api/companies.ts'
 import { invalidateProjection } from '../../api/projections.ts'
 import { CompanyRunAction } from '../runs/CompanyRunAction.tsx'
 
-const LABELS = { first: 'Propose a projection', again: 'Propose again' }
+const LABELS = { first: 'Propose projection', again: 'Propose again' }
 
 type Props = {
   ticker: string
@@ -26,8 +26,8 @@ export function ProposeAction({ ticker, offer, children }: Props) {
       label={offer && !company.isPending ? LABELS[offer] : undefined}
       primary={offer === 'first'}
       blocked={company.data?.proposal_refusal ?? undefined}
-      title="Propose a projection"
-      sentence={`An agent proposes a bull, a base and a bear case for ${ticker} from its research.`}
+      title="Propose projection"
+      sentence={`Build bull, base and bear cases from ${ticker} research.`}
       onEnded={() => invalidateProjection(client, ticker)}
     >
       {children}

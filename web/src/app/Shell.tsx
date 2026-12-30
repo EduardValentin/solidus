@@ -1,4 +1,4 @@
-import { Search } from 'lucide-react'
+import { Activity, Building2, ChartLine, Search } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Outlet, useLocation, useMatch } from 'react-router'
 
@@ -20,14 +20,14 @@ export function Shell() {
       <Masthead
         onSkip={() => main.current?.focus()}
         destinations={[
-          { label: 'Companies', to: '/', current: pathname === '/' || !!company },
-          { label: 'Projections', to: '/projections', current: pathname === '/projections' },
-          { label: 'Runs', to: '/runs', current: pathname === '/runs' || pathname === '/usage', activity: active },
+          { label: 'Companies', icon: Building2, to: '/', current: pathname === '/' || !!company },
+          { label: 'Projections', icon: ChartLine, to: '/projections', current: pathname === '/projections' },
+          { label: 'Runs', icon: Activity, to: '/runs', current: pathname === '/runs' || pathname === '/usage', activity: active },
         ]}
       >
         <div ref={setHost}>
           {!company && pathname !== '/' && (
-            <MastheadAction label="Search companies" icon={Search} ref={trigger} onClick={() => setFinding(true)} />
+            <MastheadAction label="Search" icon={Search} ref={trigger} onClick={() => setFinding(true)} />
           )}
         </div>
       </Masthead>

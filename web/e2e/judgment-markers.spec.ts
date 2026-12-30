@@ -279,7 +279,7 @@ test('a run started from a reason closes it and takes the focus to the run', asy
   await expect(page.locator('h2:focus')).toBeVisible()
   await page.locator('#panel-2').getByRole('button').first().click()
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Judge this' })).toHaveAccessibleDescription(
-    'A run is working for this company',
+    'Run in progress',
   )
 })
 

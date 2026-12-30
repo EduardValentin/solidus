@@ -114,7 +114,7 @@ export function CompanyTable({ companies, projections = [], loads, onFollow }: P
       </VisuallyHidden>
       {shown.length === 0 ? (
         <State kind="unmatched" action={<Button onClick={() => setFilter(NO_FILTER)}>Clear filters</Button>}>
-          No company matches these filters.
+          No matching companies.
         </State>
       ) : (
         <RowTable

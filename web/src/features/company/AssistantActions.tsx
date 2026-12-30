@@ -16,7 +16,7 @@ import { useFollowRun } from './workspace.ts'
 
 export function AssistantActions({ ticker }: { ticker: string }) {
   const { data: company } = useCompany(ticker)
-  if (!company?.loaded_at) return <p>Load the company to start research.</p>
+  if (!company?.loaded_at) return <p>Company data required.</p>
   return <Actions ticker={ticker} researched={company.depth !== 'loaded'} />
 }
 

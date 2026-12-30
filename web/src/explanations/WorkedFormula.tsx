@@ -18,7 +18,7 @@ export function WorkedFormula({ ticker, periodType, unit, formula }: Props) {
           size="group"
           title={
             <>
-              How it was worked out for {ticker}, {period}
+              Calculation · {ticker}, {period}
             </>
           }
         />

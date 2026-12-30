@@ -151,7 +151,7 @@ function Actions() {
         </div>
         <div className={actions}>
           <IconButton icon={Star} label="Favourite" pressed={pressed} onClick={() => setPressed(!pressed)} />
-          <IconButton icon={Search} label="Search companies and figures" onClick={() => setOpen(true)} />
+          <IconButton icon={Search} label="Search" onClick={() => setOpen(true)} />
           <IconButton icon={Trash2} label="Remove example" variant="destructive" onClick={() => toast('Removed')} />
           <IconButton icon={Star} label="Unavailable" disabled />
           <Menu
@@ -640,7 +640,7 @@ function LongForms() {
           />
         </PinnedControls>
       </Panel>
-      <State framed kind="empty" action={<Button variant="primary">Propose a projection</Button>}>
+      <State framed kind="empty" action={<Button variant="primary">Propose projection</Button>}>
         No projection yet.
       </State>
     </div>
@@ -812,7 +812,7 @@ function Gallery() {
           <PriceExample />
           <Charts />
         </CompanyLayout>
-        <Dialog open={search} title="Search companies and figures" onClose={() => setSearch(false)}>
+        <Dialog open={search} title="Search" onClose={() => setSearch(false)}>
           <Field label="Figure" type="search" />
         </Dialog>
       </Page>

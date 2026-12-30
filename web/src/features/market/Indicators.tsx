@@ -88,7 +88,7 @@ export function Indicators({ ticker, available, averages, selected, toggleAverag
             : essentials.has(item.address.name) || selected.some((each) => keyOf(each) === keyOf(item)))
           return found.length ? (
             <>
-              <p className="my-2 text-caption text-quiet">Long-term indicators · Search all figures. Values step at fiscal period end.</p>
+              <p className="my-2 text-caption text-quiet">Values update at fiscal period end.</p>
               {['Income statement', 'Balance sheet', 'Cash flow', 'Financial metrics'].map((group) => {
                 const items = found.filter((item) => category(item) === group)
                 return items.length > 0 && (

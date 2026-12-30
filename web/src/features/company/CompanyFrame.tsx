@@ -171,6 +171,7 @@ export function CompanyFrame({ ticker, current, controls, children, onFind, onSt
         </Notice>
       )}
       <CompanyLayout
+        name={data?.name ?? undefined}
         searchRef={findButton}
         current={current}
         subjects={subjects}

@@ -45,7 +45,7 @@ export function QuarterUpdateChecklist({ ticker, onStarted, onClose }: Props) {
           submit.preventDefault()
           ask({
             title,
-            sentence: `The service refreshes ${ticker}, reads the KPIs it can by rule, and starts agents only for what is checked.`,
+            sentence: `Refresh ${ticker} and its KPIs. Run agents only for selected items.`,
             kind: 'quarter_update',
             company: ticker,
             request: updateRequest(update, unchecked),

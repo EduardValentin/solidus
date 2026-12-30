@@ -52,7 +52,7 @@ export function BudgetDialog(props: Props) {
         inputMode="decimal"
         step="any"
         value={value}
-        placeholder={initial === undefined && !refusal ? 'Reading the usual budget' : undefined}
+        placeholder={initial === undefined && !refusal ? 'Loading budget…' : undefined}
         error={refused && limit !== undefined ? `Give an amount above $0.00 and at most ${dollars(limit)}.` : undefined}
         onChange={(change) => setTyped(change.target.value)}
       />

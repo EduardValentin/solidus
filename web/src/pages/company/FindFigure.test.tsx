@@ -45,17 +45,17 @@ function open(path = '/companies/NKE') {
   }, path)
 }
 
-const button = () => screen.findByRole('button', { name: 'Search companies and figures' })
+const button = () => screen.findByRole('button', { name: 'Search' })
 const address = () => screen.getByTestId('address').textContent
 
 async function find(query: string, result: RegExp) {
   await userEvent.click(await button())
-  const dialog = screen.getByRole('dialog', { name: 'Search companies and figures' })
+  const dialog = screen.getByRole('dialog', { name: 'Search' })
   await userEvent.type(within(dialog).getByRole('searchbox', { name: 'Company, ticker or figure' }), query)
   await userEvent.click(await within(dialog).findByRole('button', { name: result }))
 }
 
-describe('Search companies and figures', () => {
+describe('Search', () => {
   beforeEach(() => {
     vi.stubGlobal(
       'ResizeObserver',

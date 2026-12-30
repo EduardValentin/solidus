@@ -23,6 +23,6 @@ describe('WorkedFormula', () => {
     render(<WorkedFormula ticker="NKE" periodType="Q" unit="USD" formula={formula({ fiscal_quarter: 2, inputs: [debt] })} />)
 
     expect(rows()[1]).toBe('Current debtnot reported, counted as zero')
-    expect(screen.getByRole('heading')).toHaveTextContent('How it was worked out for NKE, FY2026 Q2')
+    expect(screen.getByRole('heading')).toHaveTextContent('Calculation · NKE, FY2026 Q2')
   })
 })

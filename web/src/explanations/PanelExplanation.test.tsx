@@ -116,7 +116,7 @@ describe('PanelExplanation', () => {
     expect(screen.queryByRole('button')).toBeNull()
 
     open(panel({ type: 'pie', broken: 'the type is unknown' } as Partial<Panel>), panelData())
-    expect(await screen.findByText('There is no explanation of this yet.')).toBeInTheDocument()
+    expect(await screen.findByText('No explanation yet.')).toBeInTheDocument()
     expect(screen.queryByRole('button')).toBeNull()
   })
 })

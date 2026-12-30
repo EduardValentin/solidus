@@ -138,11 +138,11 @@ const open = (page: Page, origin: string) =>
   })
 
 async function search(page: Page, query: string) {
-  await page.getByRole('button', { name: 'Search companies and figures' }).press('Enter')
+  await page.getByRole('button', { name: 'Search', exact: true }).press('Enter')
   const field = page.getByRole('searchbox', { name: 'Company, ticker or figure' })
   await expect(field).toBeFocused()
   await page.keyboard.type(query)
-  return page.getByRole('dialog', { name: 'Search companies and figures' })
+  return page.getByRole('dialog', { name: 'Search', exact: true })
 }
 
 /** The element stands under the bar of tabs and inside the window. */
@@ -167,7 +167,7 @@ for (const { width, height } of [
     await search(page, 'total debt')
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Search companies and figures' })).toBeFocused()
+    await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeFocused()
 
     const dialog = await search(page, 'total debt')
     await expect(dialog.getByRole('button', { name: /Total debt/ })).toHaveText([

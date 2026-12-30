@@ -43,9 +43,6 @@ export function ResearchOverview({ company, onStarted }: Props) {
         >
           {data ? (
             <div className="grid justify-items-start gap-4">
-              <p className="max-w-prose text-control text-secondary">
-                Review the business, its financial performance and the risks behind the numbers.
-              </p>
               <ResearchAction ticker={ticker} researched={false} onStarted={onStarted} />
             </div>
           ) : error ? (

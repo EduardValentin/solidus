@@ -261,7 +261,7 @@ describe('ArrangePage', () => {
     await userEvent.click(button('Move Balance'))
     await userEvent.click(button('Delete'))
     const dialog = screen.getByRole('dialog', { name: 'Delete Balance?' })
-    expect(dialog).toHaveTextContent('Standard and the pages of 3 companies lose this panel.')
+    expect(dialog).toHaveTextContent('removes this panel from Standard and 3 companies.')
     await userEvent.click(button('Cancel'))
     expect(button('Move Balance')).toBeVisible()
 
@@ -374,7 +374,7 @@ describe('ArrangePage with tabs', () => {
     open()
     await ready()
     await userEvent.selectOptions(arrangeTab(), 'insiders')
-    expect(screen.getByText('No panel is on this subject.')).toBeVisible()
+    expect(screen.getByText('No panels here.')).toBeVisible()
 
     await userEvent.selectOptions(arrangeTab(), 'overview')
     await userEvent.click(button('Move Stores'))

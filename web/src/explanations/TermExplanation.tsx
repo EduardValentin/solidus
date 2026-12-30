@@ -8,7 +8,7 @@ export function TermExplanation({ entryKind, entryKey }: { entryKind: string; en
     <ReadState read={read}>
       {({ entries }) => {
         const entry = entries.find((each) => each.key === entryKey)
-        if (!entry) return <p className="text-secondary">There is no explanation of this yet.</p>
+        if (!entry) return <p className="text-secondary">No explanation yet.</p>
         return (
           <>
             {entry.label && <h3 className="font-semibold">{entry.label}</h3>}

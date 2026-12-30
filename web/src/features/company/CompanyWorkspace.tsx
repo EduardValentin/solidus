@@ -193,7 +193,7 @@ function Desk({ ticker }: { ticker: string }) {
             )}
             <div hidden={current !== 'activity'} className="min-h-0 overflow-y-auto overscroll-contain p-4 medium:p-5">
               {views}
-              {!views.length && <p className="mb-4 text-secondary">No active runs for {ticker}.</p>}
+              {!views.length && <p className="mb-4 text-secondary">No active runs.</p>}
               <ButtonLink variant="plain" to="/runs" trailing={ArrowRight}>All runs</ButtonLink>
             </div>
             {current === 'judgment' && selected && (
@@ -210,14 +210,14 @@ function Desk({ ticker }: { ticker: string }) {
 
 function Conversation({ ticker, scope, onChange }: { ticker: string; scope: QuestionScope; onChange: (scope: QuestionScope) => void }) {
   const { data } = useCompany(ticker)
-  return data?.loaded_at ? <Questions ticker={ticker} scope={scope} onChange={onChange} docked /> : <p className="p-5">Questions are available once {ticker} is loaded.</p>
+  return data?.loaded_at ? <Questions ticker={ticker} scope={scope} onChange={onChange} docked /> : <p className="p-5">{ticker} data required.</p>
 }
 
 function SelectedJudgment({ ticker, selected, onStarted }: { ticker: string; selected: JudgmentItem; onStarted: (run: Run) => void }) {
   const { items } = useTitledResearch(ticker)
   const item = items?.find((each): each is JudgmentItem => each.kind === 'judgment' && each.item === selected.item)
   if (items && (!item || item.state !== 'passed')) {
-    return <p>There is no current judgment for {selected.title}.</p>
+    return <p>No judgment for {selected.title}.</p>
   }
   return (
     <>

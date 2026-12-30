@@ -50,9 +50,9 @@ test('search, load a company, see it in the list', async ({ page, baseURL }) => 
 
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1, name: 'Companies' })).toBeFocused()
-  await expect(page.getByText(/No company yet/)).toBeVisible()
+  await expect(page.getByText(/No companies yet/)).toBeVisible()
 
-  await tabTo(page, page.getByRole('button', { name: 'Search companies' }))
+  await tabTo(page, page.getByRole('button', { name: 'Search', exact: true }))
   await page.keyboard.press('Enter')
   await tabTo(page, page.getByRole('searchbox', { name: 'Company or ticker' }))
   await page.keyboard.type('nik')

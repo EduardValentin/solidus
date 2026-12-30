@@ -79,7 +79,7 @@ export function LayoutTemplate({ ticker, layout, scope, unsaved, onScope, onChos
         <Refusal error={choice.error} />
         <Notice role="status">{announced}</Notice>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Button onClick={() => setSaving(true)}>Save this page as a template</Button>
+          <Button onClick={() => setSaving(true)}>Save as template</Button>
           <ButtonLink variant="plain" to={`/layout-templates?company=${encodeURIComponent(ticker)}`}>
             Manage templates
           </ButtonLink>

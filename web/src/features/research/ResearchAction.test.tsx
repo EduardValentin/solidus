@@ -8,7 +8,7 @@ import { ResearchAction } from './ResearchAction.tsx'
 import { serveRuns, startedWith } from './testing.ts'
 
 const SENTENCE =
-  'Writes every section and the nine standard judgments. It uses the linked peers, or picks three or four from the annual report when none is linked.'
+  'Full research and nine judgments. Uses linked peers or selects 3–4 from the annual report.'
 
 describe('ResearchAction', () => {
   it('offers research for a loaded company', async () => {
@@ -16,8 +16,8 @@ describe('ResearchAction', () => {
     const onStarted = vi.fn()
     renderWithClient(<ResearchAction ticker="NKE" researched={false} onStarted={onStarted} />)
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Research this company' }))
-    expect(screen.getByRole('dialog', { name: 'Research this company' })).toHaveTextContent(SENTENCE)
+    await userEvent.click(await screen.findByRole('button', { name: 'Start research' }))
+    expect(screen.getByRole('dialog', { name: 'Start research' })).toHaveTextContent(SENTENCE)
     expect(startedWith(fetched)).toEqual([])
     await vi.waitFor(() => expect(screen.getByRole('spinbutton')).toHaveValue(15))
     await userEvent.click(screen.getByRole('button', { name: 'Start' }))
@@ -43,7 +43,7 @@ describe('ResearchAction', () => {
     renderWithClient(<ResearchAction ticker="NKE" researched />)
     const button = screen.getByRole('button', { name: 'Research again' })
 
-    await vi.waitFor(() => expect(button).toHaveAccessibleDescription('A run is working for this company'))
+    await vi.waitFor(() => expect(button).toHaveAccessibleDescription('Run in progress'))
     expect(button).toHaveAttribute('aria-disabled', 'true')
     await userEvent.click(button)
 
@@ -57,6 +57,6 @@ describe('ResearchAction', () => {
 
     await vi.waitFor(() => expect(button).not.toHaveAttribute('aria-disabled', 'true'))
     expect(fetched).toHaveBeenCalled()
-    expect(screen.queryByText('A run is working for this company')).toBeNull()
+    expect(screen.queryByText('Run in progress')).toBeNull()
   })
 })

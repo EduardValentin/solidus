@@ -49,7 +49,7 @@ describe('ProjectionPage', () => {
     expect(await screen.findByText('No projection yet.')).toBeVisible()
     expect(screen.getByRole('heading', { level: 1, name: 'NKE' })).toHaveFocus()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: 'Propose a projection' })).toBeVisible()
+    expect(await screen.findByRole('button', { name: 'Propose projection' })).toBeVisible()
     expect(screen.queryByRole('link', { name: 'Settle it by asking' })).toBeNull()
     expect(fetched).not.toHaveBeenCalledWith(expect.stringContaining('/tracking'), expect.anything())
   })
@@ -127,7 +127,7 @@ describe('ProjectionPage', () => {
     openPage()
 
     expect(await screen.findByText('Investable')).toBeVisible()
-    expect(await screen.findByRole('button', { name: 'Get the verdict' })).not.toHaveAttribute('aria-disabled')
+    expect(await screen.findByRole('button', { name: 'Get verdict' })).not.toHaveAttribute('aria-disabled')
     const order = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
     expect(order.slice(-5)).toEqual(['Annual return', 'Projection', 'Tracking', 'Verdict', 'Reasoning'])
   })

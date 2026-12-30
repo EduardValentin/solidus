@@ -44,7 +44,7 @@ describe('TemplateChooser', () => {
 
     await userEvent.selectOptions(await chooser(), 'Retail')
     const dialog = within(screen.getByRole('dialog', { name: 'Use Retail for NKE?' }))
-    expect(dialog.getByText(/^What NKE changed in Standard/)).toBeVisible()
+    expect(dialog.getByText(/^NKE customizations to Standard/)).toBeVisible()
     expect(dialog.queryByText(/unsaved/)).toBeNull()
     await userEvent.click(dialog.getByRole('button', { name: 'Close' }))
     expect(await chooser()).toHaveDisplayValue('Standard')
@@ -65,8 +65,8 @@ describe('TemplateChooser', () => {
     await userEvent.selectOptions(await chooser(), 'Retail')
 
     const dialog = within(screen.getByRole('dialog', { name: 'Use Retail for NKE?' }))
-    expect(dialog.getByText('The unsaved changes on this page are discarded.')).toBeVisible()
-    expect(dialog.queryByText(/^What NKE changed/)).toBeNull()
+    expect(dialog.getByText('Unsaved changes will be lost.')).toBeVisible()
+    expect(dialog.queryByText(/^NKE customizations/)).toBeNull()
     expect(writes()).toEqual([])
   })
 

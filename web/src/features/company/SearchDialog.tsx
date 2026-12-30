@@ -127,7 +127,7 @@ export function SearchDialog({ ticker, tabs, onChoose, onClose, trigger, loads }
       {!companyFirst && lines.length > limit && (
         <Button variant="plain" onClick={() => showAll(true)}>Show all figures</Button>
       )}
-      {!!figures.data?.more && <Text kind="note" as="p">{figures.data.more} more lines are not searched.</Text>}
+      {!!figures.data?.more && <Text kind="note" as="p">{figures.data.more} lines excluded.</Text>}
     </section>
   )
 
@@ -137,7 +137,7 @@ export function SearchDialog({ ticker, tabs, onChoose, onClose, trigger, loads }
       open
       initialFocus={input}
       finalFocus={() => chosen.current ? false : trigger.current}
-      title={ticker ? 'Search companies and figures' : 'Search companies'}
+      title="Search"
       onClose={onClose}
     >
       <div className="grid min-h-60 content-start gap-4">
@@ -169,7 +169,6 @@ export function SearchDialog({ ticker, tabs, onChoose, onClose, trigger, loads }
           </div>
         ) : (
           <>
-            {!ticker && !query && <Text kind="support">Search US-listed companies by name or ticker. Select a company to open its financials.</Text>}
             {companyFirst ? companyResults : figureResults}
             {companyFirst ? figureResults : companyResults}
             {figures.error && !figures.data && <ReadFailure what="The figures" error={figures.error} onRetry={figures.refetch} />}

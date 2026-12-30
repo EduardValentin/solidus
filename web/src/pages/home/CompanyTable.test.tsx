@@ -52,7 +52,7 @@ describe('CompanyTable', () => {
 
     await user.selectOptions(depth, 'Projected')
     expect(tickers()).toEqual([])
-    expect(screen.getByText('No company matches these filters.')).toBeVisible()
+    expect(screen.getByText('No matching companies.')).toBeVisible()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 

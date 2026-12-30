@@ -82,11 +82,11 @@ function Outcome({ reply }: { reply: Message['reply'] }) {
   if (state === 'budget_reached')
     return (
       <>
-        <Answer text="The run reached its spending limit." />
+        <Answer text="Spending limit reached." />
         <Answer text={text} selectable />
       </>
     )
-  if (state === 'failed') return <Answer text={error ?? 'The run ended before it returned an answer.'} />
+  if (state === 'failed') return <Answer text={error ?? 'Run ended without a reply.'} />
   if (state === 'cancelled') return <Answer text="You stopped the run." />
   return <div><Status status={state} onOpen={desk ? () => desk.viewRun(reply.run_id) : undefined} /></div>
 }

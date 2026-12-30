@@ -27,7 +27,7 @@ function show({
   return fetched
 }
 
-async function startIt(label = 'Propose a projection') {
+async function startIt(label = 'Propose projection') {
   await userEvent.click(await screen.findByRole('button', { name: label }))
   await vi.waitFor(() => expect(screen.getByRole('spinbutton')).toHaveValue(5))
   await userEvent.click(screen.getByRole('button', { name: 'Start' }))
@@ -39,9 +39,9 @@ describe('ProposeAction', () => {
   it('starts the run and shows its progress', async () => {
     const fetched = show()
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Propose a projection' }))
-    expect(screen.getByRole('dialog', { name: 'Propose a projection' })).toHaveTextContent(
-      'An agent proposes a bull, a base and a bear case for NKE from its research.',
+    await userEvent.click(await screen.findByRole('button', { name: 'Propose projection' }))
+    expect(screen.getByRole('dialog', { name: 'Propose projection' })).toHaveTextContent(
+      'Build bull, base and bear cases from NKE research.',
     )
     await vi.waitFor(() => expect(screen.getByRole('spinbutton')).toHaveValue(5))
     await userEvent.click(screen.getByRole('button', { name: 'Start' }))
@@ -72,7 +72,7 @@ describe('ProposeAction', () => {
     const reason = 'NKE is not researched; run research first'
     show({ proposal_refusal: reason })
 
-    const button = await screen.findByRole('button', { name: 'Propose a projection' })
+    const button = await screen.findByRole('button', { name: 'Propose projection' })
     await vi.waitFor(() => expect(button).toHaveAccessibleDescription(reason))
     await userEvent.click(button)
 

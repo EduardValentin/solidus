@@ -87,7 +87,7 @@ function FurtherBudgetDialog({ run, pending, refusal, onConfirm, onClose }: Furt
   return (
     <BudgetDialog
       title="Continue run"
-      sentence={`The run has used ${dollars(run.estimated_usd)} of its ${dollars(run.budget_usd)}. Give the further amount it may use.`}
+      sentence={`${dollars(run.estimated_usd)} of ${dollars(run.budget_usd)} spent.`}
       label="Further budget, in estimated dollars"
       action="Continue run"
       initial={limit === undefined ? undefined : Math.min(usual, limit)}

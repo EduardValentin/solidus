@@ -21,7 +21,7 @@ export function MarketOverview({ ticker }: { ticker: string }) {
           <Market key={ticker} ticker={ticker} history={snapshot.history} source={snapshot.source} />
         ) : (
           <p className="text-control text-secondary">
-            No price history yet. Refresh the company to collect daily prices.
+            No price history. Refresh to load prices.
           </p>
         )
       }

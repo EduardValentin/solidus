@@ -36,13 +36,13 @@ describe('ScopeSelect', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Move Returns up' }))
 
     await userEvent.selectOptions(await scope(), 'The template')
-    const dialog = within(screen.getByRole('dialog', { name: 'Discard the unsaved changes?' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Discard changes?' }))
     await userEvent.click(dialog.getByRole('button', { name: 'Close' }))
     expect(await scope()).toHaveDisplayValue('This company')
     expect(rows()).toEqual([COMPANY[0], COMPANY[2], COMPANY[1], COMPANY[3]])
 
     await userEvent.selectOptions(await scope(), 'The template')
-    await userEvent.click(screen.getByRole('button', { name: 'Discard the changes' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Discard changes' }))
     await vi.waitFor(() => expect(rows()).toEqual(TEMPLATE))
     expect(await scope()).toHaveFocus()
 

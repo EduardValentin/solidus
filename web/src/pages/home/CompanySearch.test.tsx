@@ -31,7 +31,7 @@ function renderPage() {
 
 async function openSearch() {
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Search companies' }))
+  await user.click(screen.getByRole('button', { name: 'Search' }))
   return { user, search: screen.getByRole('searchbox', { name: 'Company or ticker' }) }
 }
 
@@ -165,7 +165,7 @@ describe('Company search', () => {
       return url.includes('/search') ? [{ ...MATCH, loaded }] : listed(url)
     })
     renderPage()
-    await screen.findByText(/No company yet/)
+    await screen.findByText(/No companies yet/)
 
     const user = await searchAndLoad()
     await user.keyboard('{Escape}')
@@ -214,6 +214,6 @@ describe('Company search', () => {
     await user.keyboard('{Escape}')
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Search companies' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Search' })).toHaveFocus()
   })
 })

@@ -31,7 +31,7 @@ describe('VerdictAction', () => {
     async (state) => {
       show({ state })
 
-      const button = await screen.findByRole('button', { name: 'Get the verdict' })
+      const button = await screen.findByRole('button', { name: 'Get verdict' })
       expect(button).toHaveAttribute('aria-disabled', 'true')
       expect(button).toHaveAccessibleDescription(REASON)
       expect(screen.getByText(REASON)).toBeVisible()
@@ -41,17 +41,17 @@ describe('VerdictAction', () => {
   it('starts the run', async () => {
     const { fetched } = show()
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Get the verdict' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Get verdict' }))
     expect(screen.queryByText(REASON)).toBeNull()
-    expect(screen.getByRole('dialog', { name: 'Get the verdict' })).toHaveTextContent(
-      'An agent answers the ten questions for NKE from its research and its settled projection.',
+    expect(screen.getByRole('dialog', { name: 'Get verdict' })).toHaveTextContent(
+      'Assess NKE using its research and settled projection.',
     )
     await vi.waitFor(() => expect(screen.getByRole('spinbutton')).toHaveValue(5))
     await userEvent.click(screen.getByRole('button', { name: 'Start' }))
 
     const heading = await screen.findByRole('heading', { level: 2, name: 'NKE · Verdict' })
     await vi.waitFor(() => expect(heading).toHaveFocus())
-    expect(screen.queryByRole('button', { name: 'Get the verdict' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Get verdict' })).toBeNull()
     expect(fetched).toHaveBeenCalledWith(
       '/api/runs',
       expect.objectContaining({
@@ -81,7 +81,7 @@ describe('VerdictAction', () => {
 
     await vi.waitFor(() => expect(invalidated).toHaveBeenCalledWith({ queryKey: ['verdict', 'NKE'] }))
     expect(invalidated).toHaveBeenCalledWith({ queryKey: ['research', 'NKE'] })
-    expect(await screen.findByRole('button', { name: 'Get the verdict' })).not.toHaveAttribute('aria-disabled')
+    expect(await screen.findByRole('button', { name: 'Get verdict' })).not.toHaveAttribute('aria-disabled')
     expect(screen.getByRole('heading', { level: 2, name: 'NKE · Verdict' })).toBeVisible()
   })
 })

@@ -24,7 +24,7 @@ export function SaveAsTemplateDialog({ ticker, unsaved, hiddenCount, onClose }: 
 
   return (
     <FormDialog
-      title="Save this page as a template"
+      title="Save as template"
       action="Save as template"
       onClose={() => onClose()}
       onSubmit={() => save.mutate(name)}
@@ -61,20 +61,20 @@ export function SaveAsTemplateDialog({ ticker, unsaved, hiddenCount, onClose }: 
                     : `${counted(hiddenCount, 'hidden panel was', 'hidden panels were')} left out.`}
                 </p>
               )}
-              {unsaved && <p>Using it discards the unsaved changes on this page.</p>}
+              {unsaved && <p>Applying this template discards unsaved changes.</p>}
             </>
           ),
         }
       }
     >
-      {unsaved && <p>The unsaved changes are not in the template. Save them first to include them.</p>}
+      {unsaved && <p>Only saved changes are included.</p>}
       {hiddenCount > 0 && (
         <p>
           {unsaved
             ? `The saved page hides ${hidden} left out of the template.`
             : hiddenCount === 1
-              ? '1 hidden panel is left out of the template. To include it, restore it and press Done first.'
-              : `${hiddenCount} hidden panels are left out of the template. To include them, restore them and press Done first.`}
+              ? '1 hidden panel excluded.'
+              : `${hiddenCount} hidden panels excluded.`}
         </p>
       )}
       <Field label="Name" value={name} onChange={(event) => setName(event.target.value)} />

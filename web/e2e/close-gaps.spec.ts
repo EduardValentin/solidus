@@ -224,7 +224,7 @@ test('start closing gaps, see a step work and end, see the count of gaps fall', 
   await expect(gapList.getByText('Form 10-K · sample-annual-report')).toBeVisible()
   expect(await overflow(page)).toBeLessThanOrEqual(0)
   await citations.click()
-  await expect(gapList).toContainText('Closing was last tried on 25 Dec 2026: Closed operating income.')
+  await expect(gapList).toContainText('Last attempt · 25 Dec 2026: Closed operating income.')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: '1 data gap' })).toBeFocused()
   // The browser connects again by itself to the same address. Interception hides its Last-Event-ID header.

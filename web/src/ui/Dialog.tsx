@@ -21,6 +21,7 @@ type Props = {
   trigger?: ReactElement
   open: boolean
   title: string
+  headerContent?: ReactNode
   onOpen?: () => void
   onClose: () => void
   wide?: boolean | 'screen'
@@ -100,6 +101,7 @@ export function Dialog({
   trigger,
   open,
   title,
+  headerContent,
   onOpen,
   onClose,
   wide,
@@ -162,9 +164,10 @@ export function Dialog({
           )}
         >
           <header className="inset-panel flex min-h-15 shrink-0 items-center justify-between gap-2 border-b border-rule py-2">
-            <Base.Title ref={heading} tabIndex={-1} className="text-heading font-semibold">
+            <Base.Title ref={heading} tabIndex={-1} className={headerContent ? 'sr-only' : 'text-heading font-semibold'}>
               {title}
             </Base.Title>
+            {headerContent}
             <IconButton icon={X} label={closeBesideTitle ?? 'Close'} unavailable={pending} onClick={dismiss} />
           </header>
           <div data-dialog-body="" className="inset-panel min-h-0 overflow-auto overscroll-contain py-4 medium:py-5">

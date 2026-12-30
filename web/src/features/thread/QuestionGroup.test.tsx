@@ -53,11 +53,11 @@ describe('QuestionGroup', () => {
 
   it("shows a failed reply's reason and sends it again", async () => {
     const failed = message(4, 'How many stores?', 'failed', null)
-    failed.reply.error = 'The run ended before it returned an answer.'
+    failed.reply.error = 'Run ended without a reply.'
     const fetched = serve(() => ({ message: failed, question_id: 4, run_id: 9 }))
     renderGroup(group(failed))
 
-    expect(screen.getByText('The run ended before it returned an answer.')).toBeVisible()
+    expect(screen.getByText('Run ended without a reply.')).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Send again' }))
 
     expect(fetched).toHaveBeenCalledWith('/api/companies/NKE/thread/4/retry', { method: 'POST' })
@@ -66,7 +66,7 @@ describe('QuestionGroup', () => {
   it('shows a reply at its budget with what was written', () => {
     renderGroup(group(message(5, 'Why did it rise?', 'budget_reached', 'A refund was due.\nIt is $684 million.')))
 
-    expect(screen.getByText('The run reached its spending limit.')).toBeVisible()
+    expect(screen.getByText('Spending limit reached.')).toBeVisible()
     expect(screen.getByText(/A refund was due/).textContent).toBe('A refund was due.\nIt is $684 million.')
     expect(screen.getByRole('button', { name: 'Send again' })).toBeEnabled()
   })

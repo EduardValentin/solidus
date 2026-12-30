@@ -16,7 +16,7 @@ export function useCloseGaps(ticker: string, onStarted: (run: Run) => void) {
     history: last && !isActive(last) && (
       <div className="my-4 whitespace-pre-line">
         <Text kind="support" as="p">
-        Closing was last tried on {day(last.finished_at ?? last.created_at)}:{' '}
+        Last attempt · {day(last.finished_at ?? last.created_at)}:{' '}
         {last.result ?? last.error ?? last.status_label}
         </Text>
       </div>
@@ -27,7 +27,7 @@ export function useCloseGaps(ticker: string, onStarted: (run: Run) => void) {
         onClick={() =>
           ask({
             title: 'Close gaps',
-            sentence: `The agent checks the statements of ${ticker} and its peers. For gaps that remain, it can cite the annual report for an amount, an explicit zero or a line that is not separately disclosed. Unclear gaps stay open.`,
+            sentence: `Check ${ticker} and peer filings. Unverified gaps stay open.`,
             kind: KIND,
             company: ticker,
             request: {},

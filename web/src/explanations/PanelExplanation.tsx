@@ -62,7 +62,7 @@ function Shown({
           ))}
         </>
       ) : (
-        <p>There is no explanation of this yet.</p>
+        <p>No explanation yet.</p>
       )}
     </Concept>
   )

@@ -23,6 +23,6 @@ describe('registry', () => {
       }),
     )
 
-    expect(screen.getByText(/this app cannot draw a “pie” panel/i)).toBeInTheDocument()
+    expect(screen.getByText(/Unsupported panel “pie”/i)).toBeInTheDocument()
   })
 })

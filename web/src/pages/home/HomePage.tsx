@@ -32,7 +32,7 @@ export function HomePage() {
 
   const host = useContext(MastheadSlot)
   const trigger = useRef<HTMLButtonElement>(null)
-  const search = <MastheadAction label="Search companies" icon={Search} ref={trigger} onClick={() => setFinding(true)} />
+  const search = <MastheadAction label="Search" icon={Search} ref={trigger} onClick={() => setFinding(true)} />
   return (
     <Page title="Companies" actions={host ? createPortal(search, host) : search}>
       {error && <ReadFailure what="The companies" error={error} onRetry={refetch} retained={data !== undefined} />}
@@ -49,7 +49,7 @@ export function HomePage() {
         </RecordList>
       )}
       {data?.length === 0 ? (
-        unlisted.length === 0 && <State kind="empty">No company yet. Search by name or ticker to get started.</State>
+        unlisted.length === 0 && <State kind="empty">No companies yet.</State>
       ) : data ? (
         <CompanyTable companies={data} projections={projections} loads={loads} onFollow={leaving} />
       ) : (

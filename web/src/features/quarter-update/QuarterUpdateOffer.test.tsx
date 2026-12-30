@@ -32,7 +32,7 @@ describe('QuarterUpdateOffer', () => {
 
     const button = await screen.findByRole('button', { name: 'Update for FY2027Q1' })
     expect(button).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByText('The research can be brought up to FY2027Q1.')).toBeVisible()
+    expect(screen.getByText('New quarter · FY2027Q1.')).toBeVisible()
     await userEvent.click(button)
     expect(onToggle).toHaveBeenCalledOnce()
   })
