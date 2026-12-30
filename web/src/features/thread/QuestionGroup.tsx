@@ -31,6 +31,7 @@ export const followUps = (count: number) => (count === 1 ? '1 follow-up' : `${co
 
 export function QuestionGroup({ ticker, group, open, onOpenChange, quote, onRemoveQuote, draft, onDraft, busy, onSent, onReply }: Props) {
   const phone = useContext(SearchSlot)
+  const pending = group.messages.some(({ reply }) => reply.state === 'working' || reply.state === 'waiting')
   const status = !open && group.state !== 'done' && <Status status={group.state} />
   const date = (
     <Text kind="note" className="block">
@@ -80,7 +81,7 @@ export function QuestionGroup({ ticker, group, open, onOpenChange, quote, onRemo
           position={position}
           busy={busy}
           onSent={onSent}
-          action={onReply && group.can_follow_up && group.state !== 'working' && position === group.messages.length - 1 && (
+          action={onReply && group.can_follow_up && !pending && position === group.messages.length - 1 && (
             <Button variant="plain" icon={Reply} onClick={onReply}>Follow up</Button>
           )}
         />

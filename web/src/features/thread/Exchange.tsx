@@ -88,7 +88,7 @@ function Outcome({ reply }: { reply: Message['reply'] }) {
     )
   if (state === 'failed') return <Answer text={error ?? 'The run ended before it returned an answer.'} />
   if (state === 'cancelled') return <Answer text="You stopped the run." />
-  return <div><Status status="working" onOpen={desk ? () => desk.viewRun(reply.run_id) : undefined} /></div>
+  return <div><Status status={state} onOpen={desk ? () => desk.viewRun(reply.run_id) : undefined} /></div>
 }
 
 function Answer({ text, selectable }: { text: string | null; selectable?: boolean }) {
