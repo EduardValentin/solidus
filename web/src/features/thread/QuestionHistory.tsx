@@ -22,7 +22,7 @@ import { useWorkingReply } from './useWorkingReply.ts'
 const TYPING_PAUSE_MS = 300
 
 export function QuestionHistory({ ticker, docked }: { ticker: string; docked?: boolean }) {
-  const [reply, setReply] = useState<{ id: number; question: string }>()
+  const { reply: [reply, setReply], followUps: [drafts, setDrafts] } = useDrafts()
   const composer = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (reply) composer.current?.querySelector('textarea')?.focus()
@@ -39,8 +39,6 @@ export function QuestionHistory({ ticker, docked }: { ticker: string; docked?: b
   const disclosures = useDisclosures(searched, docked && !searched ? groups[0]?.question_id : undefined)
   // Before the first question there is no history to head or filter.
   const hasHistory = groups.length > 0 || typed !== '' || searched !== ''
-  // Kept here, so that a draft outlasts a filter that hides its group.
-  const [drafts, setDrafts] = useDrafts().followUps
 
   useAddressedGroup(
     groups.map((group) => group.question_id),
@@ -54,7 +52,7 @@ export function QuestionHistory({ ticker, docked }: { ticker: string; docked?: b
 
   /** A sent message brings its group to the top, open and in view of an unfiltered history. */
   function showSent(questionId: number, messageId: number) {
-    setReply(undefined)
+    setReply((target) => target?.id === questionId ? undefined : target)
     setFilter('')
     disclosures.open(questionId)
     arriveAt(questionId, messageId)

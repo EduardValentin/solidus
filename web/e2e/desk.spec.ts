@@ -61,6 +61,12 @@ for (const width of [320, 1024, 1440]) {
     const followUp = assistant.getByRole('textbox', { name: /Ask a follow-up/ })
     await expect(followUp).toBeFocused()
     await followUp.fill('And next year?')
+    if (width > 1000) {
+      await page.getByRole('link', { name: 'Questions', exact: true }).click()
+      await expect(assistant).toBeHidden()
+      await page.getByRole('link', { name: 'Projection', exact: true }).last().click()
+      await expect(followUp).toHaveValue('And next year?')
+    }
     await assistant.getByRole('button', { name: 'Cancel follow-up' }).click()
     await expect(draft).toHaveValue('How does this compare with last year?')
     await assistant.getByText('Actions', { exact: true }).click()

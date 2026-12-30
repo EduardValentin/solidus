@@ -295,14 +295,15 @@ describe('CompanyPage', () => {
     streams[0].end()
     await vi.waitFor(() => expect(layoutReads()).toBeGreaterThan(before))
     if (status === 'queued') {
-      expect(await runView()).toHaveTextContent('First run done.')
+      expect(await screen.findByRole('button', { name: /Close gaps · waiting/i })).toBeVisible()
+      expect(screen.getByText('First run done.')).toBeVisible()
       second = { ...waiting, status: 'running' }
       listed = [second]
       await act(() => client.invalidateQueries({ queryKey: ['runs', 'active'] }))
     }
 
     await vi.waitFor(() => expect(streams.at(-1)!.url).toContain('/runs/8/'))
-    expect(screen.queryByText('First run done.')).toBeNull()
+    await vi.waitFor(() => expect(screen.queryByText('First run done.')).toBeNull())
   })
 
   it('leaves a waiting run for the one that works', async () => {

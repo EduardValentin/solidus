@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react'
 import { apiUrl } from './basePath.ts'
 import { ApiError, request } from './client.ts'
 import type { components } from './schema'
+import { threadKey } from './thread.ts'
 
 type Schemas = components['schemas']
 type RunList = Schemas['RunList']
@@ -46,6 +47,8 @@ const NO_EVENTS: RunEvent[] = []
 const RUNS = ['runs']
 export const runKey = (runId: number | undefined) => ['run', runId]
 const eventsKey = (runId: number) => ['run-events', runId]
+
+export const isCompanyReply = (run: Run) => run.kind === 'single_agent' && run.request.agent === 'company-assistant'
 
 export const isActive = (run: Run) => run.status === 'queued' || run.status === 'running'
 
@@ -192,6 +195,7 @@ async function keepAnswer(client: QueryClient, run: Run) {
   client.setQueryData(runKey(run.id), run)
   client.invalidateQueries({ queryKey: RUNS })
   client.invalidateQueries({ queryKey: ['company', run.company] })
+  if (isCompanyReply(run)) client.invalidateQueries({ queryKey: threadKey(run.company) })
 }
 
 export function useStartRun() {

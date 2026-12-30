@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useRef } from 'react'
 
-import { isActive, useRun, type Run } from '../../api/runs.ts'
+import { isActive, isCompanyReply, useRun, type Run } from '../../api/runs.ts'
+import { threadKey } from '../../api/thread.ts'
 
 /** Calls back each time the run is seen to end, and reads again what a run of the company may have changed. */
 export function useRunEnded(runId: number | undefined, ticker: string, onEnded?: (run: Run) => void) {
@@ -20,6 +21,7 @@ export function useRunEnded(runId: number | undefined, ticker: string, onEnded?:
       ['quarter-update', ticker],
       ['runs'],
     ]
+    if (isCompanyReply(endedRun)) changed.push(threadKey(endedRun.company))
     for (const queryKey of changed) {
       client.invalidateQueries({ queryKey })
     }

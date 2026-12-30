@@ -3,7 +3,8 @@ import { createContext, useContext, useState, type ReactNode } from 'react'
 function useDraftState() {
   const question = useState('')
   const followUps = useState<Record<number, string>>({})
-  return { question, followUps }
+  const reply = useState<{ id: number; question: string }>()
+  return { question, followUps, reply }
 }
 
 const Drafts = createContext<ReturnType<typeof useDraftState> | null>(null)

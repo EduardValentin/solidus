@@ -45,6 +45,14 @@ describe('useRunEnded', () => {
     ])
   })
 
+  it('refreshes the thread when the assistant finishes', async () => {
+    const reply = run({ kind: 'single_agent', request: { agent: 'company-assistant' } })
+    const { invalidated, becomes } = await watching(reply)
+    await becomes({ ...reply, status: 'completed' })
+
+    expect(invalidated).toHaveBeenCalledWith({ queryKey: ['thread', 'NKE'] })
+  })
+
   it('reads the research again when a run ends', async () => {
     const { invalidated, becomes } = await watching(run())
     await becomes(failed)

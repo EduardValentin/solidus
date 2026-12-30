@@ -23,12 +23,12 @@ function show(shown: Run, answer: (url: string) => unknown = () => shown) {
     if (!(answered instanceof Response)) held = answered as Run
     return answered
   })
-  const { container } = renderWithClient(<Actions />)
+  const { container, client } = renderWithClient(<Actions />)
   const posted = () =>
     fetched.mock.calls
       .filter(([, init]) => init?.method === 'POST')
       .map(([url, init]) => [url, init?.body && JSON.parse(init.body as string)])
-  return { container, posted }
+  return { container, posted, client }
 }
 
 const button = (name: string) => screen.findByRole('button', { name })
@@ -44,6 +44,17 @@ describe('RunActions', () => {
     expect(stopping).toHaveFocus()
     await userEvent.click(stopping)
     expect(posted()).toEqual([['/api/runs/7/cancel', undefined]])
+  })
+
+  it('refreshes the saved thread when a failed reply continues', async () => {
+    const reply = run({ kind: 'single_agent', request: { agent: 'company-assistant' }, status: 'failed' })
+    const { client } = show(reply, () => ({ ...reply, status: 'queued' }))
+    const key = ['thread', 'NKE', '']
+    client.setQueryData(key, {})
+
+    await userEvent.click(await button('Continue run'))
+
+    await vi.waitFor(() => expect(client.getQueryState(key)?.isInvalidated).toBe(true))
   })
 
   it('offers continue on a failed run', async () => {
