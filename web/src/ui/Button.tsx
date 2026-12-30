@@ -9,7 +9,8 @@ const action = cva(
     variants: {
       variant: {
         primary: 'bg-accent text-canvas over:bg-accent-hover focus-visible:ring-2 focus-visible:ring-canvas',
-        secondary: 'bg-raised over:bg-hover',
+        secondary: 'bg-raised ring-1 ring-inset ring-ink/10 over:bg-hover over:ring-ink/20',
+        accent: 'bg-tint text-accent ring-1 ring-inset ring-accent/20 over:bg-selected aria-expanded:bg-accent aria-expanded:text-canvas',
         plain: 'text-accent over:bg-hover',
         destructive: 'bg-raised text-loss over:bg-hover',
       },

@@ -25,9 +25,14 @@ export function useShownRuns(ticker: string) {
   if (next && next.id !== followed) setFollowed(next.id)
 
   const named = namedRunId(params)
-  const runIds = [...new Set([named, followed])].filter((id) => id !== undefined)
+  const { data: namedRun } = useRun(named)
+  const waiting = endSeen === followed ? active?.find((run) => run.status === 'queued') : undefined
+  const candidates = [followedRun, namedRun, waiting]
+  const current = candidates.find((run) => run?.status === 'running') ?? candidates.find((run) => run?.status === 'queued')
+  const runId = current?.id ?? followed ?? named
+  const runIds = [...new Set([named, waiting?.id, followed])].filter((id) => id !== undefined)
 
   const nameRun = (runId: number) => changeSearch((now) => now.set('run', String(runId)))
 
-  return { runIds, nameRun }
+  return { runIds, nameRun, runId }
 }

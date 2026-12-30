@@ -1,8 +1,7 @@
 import { useId, type FormEvent } from 'react'
 
 import { useSendMessage } from '../../api/thread.ts'
-import { Button } from '../../ui/Button.tsx'
-import { Field } from '../../ui/Field.tsx'
+import { Composer } from '../../ui/Composer.tsx'
 import { Refusal } from '../../ui/Refusal.tsx'
 import { BusyNote } from './BusyNote.tsx'
 
@@ -19,12 +18,11 @@ type Props = {
 
 export function FollowUpForm({ ticker, questionId, questionTextId, draft, onDraft, busy, onSent }: Props) {
   const send = useSendMessage(ticker)
-  const fieldId = useId()
   const busyId = useId()
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (busy || send.isPending) return
+    if (busy || send.isPending || !draft.trim()) return
     send.mutateAsync({ text: draft, followUpTo: questionId }).then(
       (sent) => onSent(sent.message.id, draft),
       () => {},
@@ -33,28 +31,18 @@ export function FollowUpForm({ ticker, questionId, questionTextId, draft, onDraf
 
   return (
     <form onSubmit={submit} className="grid min-w-0 gap-2 border-t border-rule pt-3">
-      <Field
-        id={fieldId}
-        type="textarea"
+      <Composer
         label="Ask a follow-up to this question"
-        aria-labelledby={`${fieldId}-label ${questionTextId}`}
-        rows={2}
-        required
+        contextId={questionTextId}
+        placeholder="Ask a follow-up…"
         value={draft}
-        onChange={(event) => onDraft(event.target.value)}
+        onChange={onDraft}
+        action="Send follow-up"
+        pending={send.isPending}
+        busyId={busy ? busyId : undefined}
       />
+      {busy && <BusyNote unseen id={busyId} />}
       <Refusal error={send.error} />
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        {busy && <BusyNote unseen id={busyId} />}
-        <Button
-          type="submit"
-          pending={send.isPending}
-          unavailable={busy}
-          aria-describedby={busy ? busyId : undefined}
-        >
-          Send follow-up
-        </Button>
-      </div>
     </form>
   )
 }

@@ -77,8 +77,9 @@ describe('JudgmentDetail', () => {
     })
     renderWithClient(<Read />)
 
-    expect(await screen.findByText('Figure: Free cash flow, FY2024 and FY2026')).toBeVisible()
-    expect(screen.getByText('Document: Press release, 17 Dec 2026')).toBeVisible()
+    expect(await screen.findByText('Free cash flow')).toBeVisible()
+    expect(screen.getByText('FY2024 and FY2026')).toBeVisible()
+    expect(screen.getByText('Press release, 17 Dec 2026')).toBeVisible()
   })
 
   it('offers the explain control for the level', async () => {

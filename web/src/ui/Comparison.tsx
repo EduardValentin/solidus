@@ -1,7 +1,7 @@
 import { cx } from 'class-variance-authority'
 import type { ReactNode } from 'react'
 
-type Column = { key: string; label: string; tone?: 'gain' | 'loss' }
+type Column = { key: string; label: ReactNode; selected?: boolean; tone?: 'gain' | 'loss' }
 type Props = {
   caption: string
   columns: Column[]
@@ -11,14 +11,15 @@ type Props = {
 
 /** A few things side by side, one named row for each measure; it fits a phone without scrolling. */
 export function Comparison({ caption, columns, rows }: Props) {
+  const interactive = columns.some((column) => column.selected !== undefined)
   return (
-    <table className="w-full table-fixed text-control">
+    <table className={cx('w-full table-fixed text-control', interactive && 'scenario-comparison')}>
       <caption className="sr-only">{caption}</caption>
       <thead>
         <tr>
           <td className="w-[28%]" />
           {columns.map((column) => (
-            <th key={column.key} scope="col" className="pb-1 text-right font-medium text-secondary">
+            <th key={column.key} scope="col" data-selected={column.selected || undefined} className="pb-1 text-right font-medium text-secondary">
               {column.label}
             </th>
           ))}
@@ -33,6 +34,7 @@ export function Comparison({ caption, columns, rows }: Props) {
             {columns.map((column, place) => (
               <td
                 key={column.key}
+                data-selected={column.selected || undefined}
                 className={cx(
                   'py-2 text-right wrap-anywhere',
                   index === 0 && 'text-heading font-semibold wide:text-section',

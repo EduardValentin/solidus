@@ -19,7 +19,9 @@ describe('Reasoning', () => {
 
     expect(screen.getByRole('heading', { name: 'Reasoning' })).toBeVisible()
     expect(screen.getByText('Lens: quality-growth')).toBeVisible()
-    expect(screen.getByText(/Returns on capital stay high/).textContent).toBe(reasoned().rationale)
+    expect(screen.getByText('Returns on capital stay high.')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Evidence against the lens' })).toBeVisible()
+    expect(screen.getByText('revenue fell.')).toBeVisible()
     expect(screen.getByRole('term')).toHaveTextContent('Growth')
     expect(screen.getByRole('definition')).toHaveTextContent('Stores open each year.')
   })

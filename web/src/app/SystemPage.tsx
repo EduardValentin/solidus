@@ -30,6 +30,7 @@ import { Refusal } from '../ui/Refusal.tsx'
 import { ShowMore } from '../ui/ShowMore.tsx'
 import { Text, TextLink } from '../ui/Text.tsx'
 import { VisuallyHidden } from '../ui/VisuallyHidden.tsx'
+import { Composer } from '../ui/Composer.tsx'
 import { Button, ButtonLink, IconButton } from '../ui/Button.tsx'
 import { ChartTooltip, PanelSkeleton, type ChartSeries } from '../ui/ChartFrame.tsx'
 import { Check, Choices } from '../ui/Check.tsx'
@@ -204,6 +205,7 @@ function Actions() {
 }
 
 function Fields() {
+  const [draft, setDraft] = useState('')
   const [detail, setDetail] = useState('Trend')
   return (
     <Panel title="Fields">
@@ -232,7 +234,9 @@ function Fields() {
         />
         <Disclosure title="More fields">
           <div className={stack}>
-            <Field label="Question" type="textarea" rows={3} />
+            <form onSubmit={(event) => { event.preventDefault(); setDraft('') }}>
+              <Composer label="Question" placeholder="Ask about QZRX…" value={draft} onChange={setDraft} action="Send" />
+            </form>
             <Field label="Period" readOnly value="FY2025" />
             <Select label="Template" loading />
             <Select label="Case" disabled>

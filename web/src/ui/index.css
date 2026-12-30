@@ -69,3 +69,98 @@
     }
   }
 }
+
+@layer components {
+  .company-toolbar {
+    @apply wide:flex wide:flex-wrap wide:items-center wide:justify-between wide:gap-x-4 wide:border-b wide:border-rule;
+  }
+
+  .company-toolbar nav ul {
+    @apply wide:gap-x-4 wide:border-b-0;
+  }
+
+  .agent-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(24rem, 33vw, 34rem);
+    align-items: start;
+  }
+
+  .agent-pane:not([hidden]) {
+    position: sticky;
+    top: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-width: 0;
+    height: calc(100dvh - var(--assistant-offset, 0px));
+    background: var(--color-surface);
+    border-left: 1px solid var(--color-rule);
+  }
+
+  @media (width < 1001px) {
+    .agent-split {
+      display: block;
+      padding-bottom: 50dvh;
+    }
+
+    html:has(.agent-split) {
+      scroll-padding-bottom: 50dvh;
+    }
+
+    .agent-split:has(.agent-pane[data-expanded]) {
+      padding-bottom: 85dvh;
+    }
+
+    .agent-pane[data-expanded]:not([hidden]) {
+      height: 85dvh;
+    }
+
+    .agent-pane:not([hidden]) {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 45;
+      height: 50dvh;
+      border-top: 1px solid var(--color-edge);
+      padding-bottom: env(safe-area-inset-bottom);
+      box-shadow: var(--shadow-floating);
+    }
+  }
+}
+
+@layer components {
+  .scenario-comparison {
+    @apply border-separate border-spacing-0 rounded-panel border border-rule bg-surface;
+  }
+
+  .scenario-comparison :is(th, td) {
+    @apply px-1 medium:px-5;
+  }
+
+  .scenario-comparison [data-selected] {
+    @apply bg-tint/55;
+  }
+
+  .scenario-comparison thead th {
+    @apply pt-1 pb-0;
+  }
+
+  .scenario-comparison thead [data-selected] {
+    @apply shadow-[inset_0_2px_var(--color-accent)];
+  }
+
+  .scenario-comparison button {
+    @apply -mr-1 px-1! text-secondary! aria-pressed:text-accent!;
+  }
+
+  .scenario-comparison button[aria-pressed=true]::before {
+    content: '';
+    @apply size-1.5 rounded-full bg-accent max-small:hidden;
+  }
+
+  .scenario-comparison tbody tr:first-child td {
+    @apply pt-0! pb-3! font-semibold tracking-tight medium:text-display!;
+  }
+
+  .scenario-comparison tbody tr + tr > * {
+    @apply border-t border-rule;
+  }
+}

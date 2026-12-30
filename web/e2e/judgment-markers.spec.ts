@@ -243,7 +243,9 @@ test('a marker opens its reason by keyboard, and Escape closes only what is on t
 
   await button.click()
   await expect(reason).toBeVisible()
-  await page.mouse.click(5, 400)
+  await page.getByRole('heading', { name: 'NKE', exact: true }).click()
+  await expect(reason).toBeVisible()
+  await page.getByRole('button', { name: 'Close assistant' }).click()
   await expect(reason).toBeHidden()
   expect(unmocked, 'api calls without a mock').toEqual([])
 })
