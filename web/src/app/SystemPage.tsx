@@ -36,7 +36,7 @@ import { ChartTooltip, PanelSkeleton, type ChartSeries } from '../ui/ChartFrame.
 import { Check, Choices } from '../ui/Check.tsx'
 import { CellWords, DataTable } from '../ui/DataTable.tsx'
 import { Facts } from '../ui/Facts.tsx'
-import { Dialog } from '../ui/Dialog.tsx'
+import { Dialog, FullScreenDialog } from '../ui/Dialog.tsx'
 import { Disclosure } from '../ui/Disclosure.tsx'
 import { Field, Select } from '../ui/Field.tsx'
 import { ListRow, RecordList } from '../ui/ListRow.tsx'
@@ -205,6 +205,7 @@ function Actions() {
 }
 
 function Fields() {
+  const [full, setFull] = useState(false)
   const [draft, setDraft] = useState('')
   const [detail, setDetail] = useState('Trend')
   return (
@@ -237,6 +238,13 @@ function Fields() {
             <form onSubmit={(event) => { event.preventDefault(); setDraft('') }}>
               <Composer label="Question" placeholder="Ask about QZRX…" value={draft} onChange={setDraft} action="Send" />
             </form>
+            <Button onClick={() => setFull(true)}>Full screen question</Button>
+            <FullScreenDialog enabled open={full} label="Question" onClose={() => setFull(false)}>
+              <form className="grid gap-4 p-4" onSubmit={(event) => { event.preventDefault(); setDraft(''); setFull(false) }}>
+                <Button className="justify-self-end" onClick={() => setFull(false)}>Close</Button>
+                <Composer label="Question" placeholder="Ask about QZRX…" value={draft} onChange={setDraft} action="Send" />
+              </form>
+            </FullScreenDialog>
             <Field label="Period" readOnly value="FY2025" />
             <Select label="Template" loading />
             <Select label="Case" disabled>

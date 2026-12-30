@@ -159,6 +159,7 @@ test('updates a company for a new quarter', async ({ page, baseURL }) => {
   finish()
 
   await expect(view.getByText(`still needing renewal: ${SHEET}`)).toBeVisible()
+  await page.getByRole('button', { name: 'Close assistant' }).click()
   await expect(marks).toHaveCount(1)
   await offer.click()
   await expect(form.getByRole('checkbox')).toHaveCount(1)

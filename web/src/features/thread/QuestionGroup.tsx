@@ -1,3 +1,4 @@
+import { useContext } from 'react'
 import { Reply } from 'lucide-react'
 
 import { Button } from '../../ui/Button.tsx'
@@ -5,6 +6,7 @@ import type { QuestionGroup as Group } from '../../api/thread.ts'
 import { Disclosure } from '../../ui/Disclosure.tsx'
 import { day } from '../../ui/format.ts'
 import { Status } from '../../ui/Status.tsx'
+import { SearchSlot } from './HistoryFilter.tsx'
 import { TitleWithState } from '../../ui/TitleWithState.tsx'
 import { Exchange } from './Exchange.tsx'
 import { FollowUpForm } from './FollowUpForm.tsx'
@@ -26,6 +28,13 @@ type Props = {
 export const followUps = (count: number) => (count === 1 ? '1 follow-up' : `${count} follow-ups`)
 
 export function QuestionGroup({ ticker, group, open, onOpenChange, draft, onDraft, busy, onSent, onReply }: Props) {
+  const phone = useContext(SearchSlot)
+  const date = (
+    <Text kind="note" className="block">
+      {day(group.last_activity)}
+      {group.follow_ups > 0 && ` · ${followUps(group.follow_ups)}`}
+    </Text>
+  )
   const id = `question-${group.question_id}`
 
   return (
@@ -36,22 +45,29 @@ export function QuestionGroup({ ticker, group, open, onOpenChange, draft, onDraf
         if (event.currentTarget.open !== open) onOpenChange(event.currentTarget.open)
       }}
       className="scroll-mt-16"
-      title={
+      title={phone && onReply ? (
+        <span className="grid gap-2">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {date}
+            <Status status={group.state} />
+          </span>
+          <span id={`${id}-text`} className="rounded-panel bg-tint px-3 py-2 text-body text-ink">
+            {group.question}
+          </span>
+        </span>
+      ) : (
         <TitleWithState
           state={<Status status={group.state} />}
           title={
             <span className="block">
-              <Text kind="note" className="block">
-                {day(group.last_activity)}
-                {group.follow_ups > 0 && ` · ${followUps(group.follow_ups)}`}
-              </Text>
+              {date}
               <b id={`${id}-text`} className="text-body font-semibold">
                 {group.question}
               </b>
             </span>
           }
         />
-      }
+      )}
     >
       {group.messages.map((message, position) => (
         <Exchange

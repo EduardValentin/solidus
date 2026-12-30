@@ -37,7 +37,7 @@ export function Exchange({ ticker, message, position, busy, onSent, action }: Pr
         <Status status={state} />
       </div>
       {position > 0 && (
-        <h3 id={`message-${message.id}`} tabIndex={-1} className="text-body font-semibold text-ink">
+        <h3 id={`message-${message.id}`} tabIndex={-1} className="follow-up-question text-body text-ink">
           {message.text}
         </h3>
       )}

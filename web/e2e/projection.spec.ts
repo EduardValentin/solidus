@@ -130,6 +130,7 @@ test('have a projection proposed at phone width', async ({ page, baseURL }) => {
   await expect(page.getByText('Lens: quality-growth')).toBeVisible()
   await expect(page.getByText('Stores open at the pace the annual report gives.')).toBeVisible()
   await expect(progress).toBeVisible()
+  await page.getByRole('button', { name: 'Close assistant' }).click()
   await expect(page.getByRole('button', { name: 'Propose again' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Settle it by asking' })).toHaveAttribute(
     'href',
@@ -188,6 +189,7 @@ test('get the verdict by keyboard at phone width', async ({ page, baseURL }) => 
   await expect(page.getByText('Investable')).toBeVisible()
   await expect(page.getByText('Management: passes')).toBeVisible()
   await expect(progress).toBeVisible()
+  await page.getByRole('button', { name: 'Close assistant' }).click()
   await expect(page.getByRole('button', { name: 'Get the verdict' })).toBeVisible()
   expect(await sidewaysScroll(page), 'sideways scroll with the verdict').toBeLessThanOrEqual(0)
   expect(elsewhere, 'requests to another origin').toEqual([])
