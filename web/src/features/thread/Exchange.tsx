@@ -29,7 +29,7 @@ export function Exchange({ ticker, message, position, busy, onSent, action }: Pr
   const retryable = SENT_AGAIN.includes(state)
 
   return (
-    <div className="grid min-w-0 gap-3 not-first:pt-5 has-[+form]:pb-4">
+    <div className="grid min-w-0 gap-3 not-first:pt-5">
       {position > 0 && quote && (
         <blockquote className="border-l-2 border-accent pl-3 text-control whitespace-pre-wrap text-secondary wrap-anywhere">
           {quote}

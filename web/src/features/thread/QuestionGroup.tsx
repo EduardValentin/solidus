@@ -86,17 +86,19 @@ export function QuestionGroup({ ticker, group, open, onOpenChange, quote, onRemo
         />
       ))}
       {group.can_follow_up && !onReply && (
-        <FollowUpForm
-          ticker={ticker}
-          questionId={group.question_id}
-          questionTextId={`${id}-text`}
-          quote={quote}
-          onRemoveQuote={onRemoveQuote}
-          draft={draft}
-          onDraft={onDraft}
-          busy={busy}
-          onSent={onSent}
-        />
+        <div className="pt-4">
+          <FollowUpForm
+            ticker={ticker}
+            questionId={group.question_id}
+            questionTextId={`${id}-text`}
+            quote={quote}
+            onRemoveQuote={onRemoveQuote}
+            draft={draft}
+            onDraft={onDraft}
+            busy={busy}
+            onSent={onSent}
+          />
+        </div>
       )}
     </Disclosure>
   )
