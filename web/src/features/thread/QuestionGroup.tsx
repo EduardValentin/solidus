@@ -17,6 +17,8 @@ type Props = {
   group: Group
   open: boolean
   onOpenChange: (open: boolean) => void
+  quote?: string
+  onRemoveQuote?: () => void
   draft: string
   onDraft: (draft: string) => void
   busy: boolean
@@ -27,7 +29,7 @@ type Props = {
 
 export const followUps = (count: number) => (count === 1 ? '1 follow-up' : `${count} follow-ups`)
 
-export function QuestionGroup({ ticker, group, open, onOpenChange, draft, onDraft, busy, onSent, onReply }: Props) {
+export function QuestionGroup({ ticker, group, open, onOpenChange, quote, onRemoveQuote, draft, onDraft, busy, onSent, onReply }: Props) {
   const phone = useContext(SearchSlot)
   const date = (
     <Text kind="note" className="block">
@@ -87,6 +89,8 @@ export function QuestionGroup({ ticker, group, open, onOpenChange, draft, onDraf
           ticker={ticker}
           questionId={group.question_id}
           questionTextId={`${id}-text`}
+          quote={quote}
+          onRemoveQuote={onRemoveQuote}
           draft={draft}
           onDraft={onDraft}
           busy={busy}
