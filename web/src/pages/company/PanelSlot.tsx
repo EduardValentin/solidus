@@ -8,6 +8,7 @@ import { PanelRow } from '../../features/company/CompanyLayout.tsx'
 import { ValuationRatios, ValuationSummary, Waterfall } from './OverviewCharts.tsx'
 import { PanelFrame } from '../../panels/frame/PanelFrame.tsx'
 import { calendarDay } from '../../ui/format.ts'
+import { hasBridge } from './gridPlace.ts'
 import { PeriodSwitch } from './PeriodSwitch.tsx'
 import { usePeriodType } from './usePeriodType.ts'
 import { usePanelJudgments } from './panelJudgments.tsx'
@@ -60,17 +61,17 @@ export function PanelSlot(props: Props) {
   const estimate = overview?.valuations?.at(-1)
   const conversion = overview?.conversion
   const capital = estimate?.capital
+  const bridge = conversion?.length ? (
+    <Waterfall title="Revenue to net income" caption={overview!.periods.at(-1)!.label} steps={conversion} />
+  ) : estimate && capital?.length ? (
+    <Waterfall title="Capital structure" caption={`FY${estimate.year} · Estimated using the ${estimate.close_date} close`} steps={capital} />
+  ) : null
   return (
     <>
-      {conversion?.length ? (
-        <PanelRow kind="pair">
+      {level === 'trend' && panel.tab === 'overview' && hasBridge(panel) ? (
+        <PanelRow kind={bridge ? 'pair' : 'single'}>
           {frame}
-          <Waterfall title="Revenue to net income" caption={overview!.periods.at(-1)!.label} steps={conversion} />
-        </PanelRow>
-      ) : estimate && capital?.length ? (
-        <PanelRow kind="pair">
-          {frame}
-          <Waterfall title="Capital structure" caption={`FY${estimate.year} · Estimated using the ${estimate.close_date} close`} steps={capital} />
+          {bridge}
         </PanelRow>
       ) : frame}
       {estimate && overview && (

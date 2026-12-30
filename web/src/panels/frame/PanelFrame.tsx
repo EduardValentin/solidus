@@ -191,7 +191,8 @@ export function PanelFrame(props: Props) {
 function DetailBody(props: BodyProps) {
   const { panel, data, level } = props
   const trend = <PanelBody {...props} level="trend" />
-  if (!data || data.unavailable || panel.broken)
+  if (!data) return trend
+  if (data.unavailable || panel.broken)
     return <NotAvailable reason={panel.broken ?? data?.unavailable ?? 'Not available for this company'} />
   const period = rangeWords(periodsAt(level, data.periods))
   const missing = data.headline?.value === null

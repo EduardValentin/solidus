@@ -1,4 +1,5 @@
-import { act, fireEvent, screen } from '@testing-library/react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -36,6 +37,24 @@ describe('PanelFrame', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Extra' }))
     expect(onSelect).toHaveBeenCalledOnce()
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('keeps loading and retry inside an open headline detail', async () => {
+    const { props, rerender, client } = draw()
+    const update = (error: Error | null) => rerender(
+      <QueryClientProvider client={client}>
+        <PanelFrame {...props} data={undefined} error={error} />
+      </QueryClientProvider>,
+    )
+    await userEvent.click(screen.getByRole('button', { name: /Revenue/ }))
+    const detail = within(screen.getByRole('dialog'))
+
+    update(null)
+    expect(detail.getByRole('status')).toHaveTextContent('Loading')
+
+    update(new Error('Offline'))
+    await userEvent.click(detail.getByRole('button', { name: 'Try again' }))
+    expect(props.onRetry).toHaveBeenCalledOnce()
   })
 
   it('puts dates on the range and the actual basis on mixed panels', () => {
