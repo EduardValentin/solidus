@@ -46,10 +46,10 @@ describe('RunActions', () => {
     expect(posted()).toEqual([['/api/runs/7/cancel', undefined]])
   })
 
-  it('refreshes the saved thread when a failed reply continues', async () => {
-    const reply = run({ kind: 'single_agent', request: { agent: 'company-assistant' }, status: 'failed' })
+  it.each(['company', 'projection'])('refreshes the saved thread when a failed %s reply continues', async (scope) => {
+    const reply = run({ kind: 'single_agent', request: { agent: `${scope}-assistant` }, status: 'failed' })
     const { client } = show(reply, () => ({ ...reply, status: 'queued' }))
-    const key = ['thread', 'NKE', '']
+    const key = ['thread', 'NKE', scope, '']
     client.setQueryData(key, {})
 
     await userEvent.click(await button('Continue run'))

@@ -56,7 +56,7 @@ def test_the_request_reaches_the_options(tmp_path):
     options = options_of(REQUEST, tmp_path)
 
     assert (options.model, options.effort, options.max_budget_usd, options.resume, options.system_prompt) == (
-        "model-s", "low", 2.0, SESSION, "You read figures.")
+        "model-s", "low", 2.0, SESSION, {"type": "custom", "prompt": "You read figures.", "snapshot": False})
     assert options.cwd.is_relative_to(tmp_path) and options.env["CLAUDE_CONFIG_DIR"].startswith(str(tmp_path))
     assert options_of(replace(REQUEST, server=None, built_in_tools=("WebSearch",)), tmp_path).tools == ["WebSearch"]
     assert options_of(replace(REQUEST, server=None), tmp_path).mcp_servers == {}

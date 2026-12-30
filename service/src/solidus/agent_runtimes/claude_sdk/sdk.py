@@ -87,7 +87,7 @@ def options_of(request: SessionRequest, state_dir: Path) -> ClaudeAgentOptions:
         setting_sources=[],
         # Without it the runtime expands an @path or a /command inside the prompt
         verbatim_prompts=True,
-        system_prompt=request.instructions,
+        system_prompt={"type": "custom", "prompt": request.instructions, "snapshot": False},
         model=request.model,
         effort=request.effort,
         max_budget_usd=request.budget_usd,

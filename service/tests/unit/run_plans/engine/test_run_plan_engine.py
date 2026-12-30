@@ -22,7 +22,7 @@ from fakes import (
 from solidus.jobs.usecases.facade import JobRunner
 from solidus.kernel.facade import Company, Job
 from solidus.run_plans.engine.facade import EnginePorts, RunEngine
-from solidus.run_plans.plans.facade import PlanDefaults
+from solidus.run_plans.plans.facade import PlanDefaults, SingleAgentPlan
 from solidus.run_plans.ports.facade import AgentStep, ServiceStep, Step, StepResult
 from solidus.runs.ports.facade import AgentDefinition, AgentEvent, AgentResult, ModelUsage, Run, RunStep
 from solidus.runs.usecases.facade import RunPorts, RunScope, RunService
@@ -65,7 +65,7 @@ def wait_until(condition: Callable[[], bool]) -> None:
 
 @dataclass
 class World:
-    plan: Plan = field(default_factory=fixed)
+    plan: Plan | SingleAgentPlan = field(default_factory=fixed)
     runs: InMemoryRunStore = field(default_factory=InMemoryRunStore)
     storage: InMemoryStorage = field(default_factory=InMemoryStorage)
     jobs: InMemoryJobQueue = field(default_factory=InMemoryJobQueue)
@@ -83,7 +83,7 @@ class World:
         return JobRunner(self.jobs, ("agent_run",), {"agent_run": engine.execute}, engine.fail_interrupted)
 
     def start(self, budget_usd: float | None = None, **request) -> int:
-        return self.service.start_run(kind="planned", company="ACME", request=request, budget_usd=budget_usd)["id"]
+        return self.service.start_run(kind=self.plan.kind, company="ACME", request=request, budget_usd=budget_usd)["id"]
 
     def work(self) -> tuple[Run, Job]:
         """Works the newest run, which waits, and answers with it and its job."""
@@ -552,3 +552,19 @@ class TestContinuing:
 
         assert (run.status, run.budget_usd, run.estimated_usd) == ("completed", 1.5, 1.0)
         assert [(task.step, task.budget_usd) for task in world.runner.tasks] == [("write", 1.0)]
+
+
+def test_continuing_a_failed_follow_up_replays_history_in_a_fresh_session(world):
+    world.plan = SingleAgentPlan(FakeAgentDefinitions(*AGENTS))
+    world.runner = FakeAgentRunner(Fail("interrupted"))
+    run_id = world.start(agent="reader", input="History and question", conversation="prior", resume_input="Question")
+    world.work()
+    world.runner.script = (Say("Answered."),)
+
+    world.service.continue_run(run_id=run_id, budget_usd=None)
+    run, _ = world.work()
+
+    first, retried = world.runner.tasks
+    assert (first.conversation, first.resume_input) == ("prior", "Question")
+    assert (retried.conversation, retried.resume_input, retried.input) == (None, None, "History and question")
+    assert run.status == "completed"
