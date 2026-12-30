@@ -31,10 +31,12 @@ export const followUps = (count: number) => (count === 1 ? '1 follow-up' : `${co
 
 export function QuestionGroup({ ticker, group, open, onOpenChange, quote, onRemoveQuote, draft, onDraft, busy, onSent, onReply }: Props) {
   const phone = useContext(SearchSlot)
+  const pending = group.messages.some(({ reply }) => reply.state === 'working' || reply.state === 'waiting')
+  const status = !open && group.state !== 'done' && <Status status={group.state} />
   const date = (
     <Text kind="note" className="block">
       {day(group.last_activity)}
-      {group.follow_ups > 0 && ` · ${followUps(group.follow_ups)}`}
+      {!open && group.follow_ups > 0 && ` · ${followUps(group.follow_ups)}`}
     </Text>
   )
   const id = `question-${group.question_id}`
@@ -51,7 +53,7 @@ export function QuestionGroup({ ticker, group, open, onOpenChange, quote, onRemo
         <span className="grid gap-2">
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {date}
-            <Status status={group.state} />
+            {status}
           </span>
           <span id={`${id}-text`} className="rounded-panel bg-tint px-3 py-2 text-body text-ink">
             {group.question}
@@ -59,7 +61,7 @@ export function QuestionGroup({ ticker, group, open, onOpenChange, quote, onRemo
         </span>
       ) : (
         <TitleWithState
-          state={<Status status={group.state} />}
+          state={status}
           title={
             <span className="block">
               {date}
@@ -79,23 +81,25 @@ export function QuestionGroup({ ticker, group, open, onOpenChange, quote, onRemo
           position={position}
           busy={busy}
           onSent={onSent}
-          action={onReply && group.can_follow_up && position === group.messages.length - 1 && (
-            <Button icon={Reply} onClick={onReply}>Follow up</Button>
+          action={onReply && group.can_follow_up && !pending && position === group.messages.length - 1 && (
+            <Button variant="plain" icon={Reply} onClick={onReply}>Follow up</Button>
           )}
         />
       ))}
       {group.can_follow_up && !onReply && (
-        <FollowUpForm
-          ticker={ticker}
-          questionId={group.question_id}
-          questionTextId={`${id}-text`}
-          quote={quote}
-          onRemoveQuote={onRemoveQuote}
-          draft={draft}
-          onDraft={onDraft}
-          busy={busy}
-          onSent={onSent}
-        />
+        <div className="pt-4">
+          <FollowUpForm
+            ticker={ticker}
+            questionId={group.question_id}
+            questionTextId={`${id}-text`}
+            quote={quote}
+            onRemoveQuote={onRemoveQuote}
+            draft={draft}
+            onDraft={onDraft}
+            busy={busy}
+            onSent={onSent}
+          />
+        </div>
       )}
     </Disclosure>
   )

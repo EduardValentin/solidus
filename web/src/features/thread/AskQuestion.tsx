@@ -40,7 +40,7 @@ export function AskQuestion({ ticker, scope = 'company', onSent }: { ticker: str
         pending={send.isPending}
         busyId={working ? busyId : undefined}
       />
-      {working && <BusyNote id={busyId} />}
+      {working && <BusyNote unseen={!draft.trim()} id={busyId} />}
       <Refusal error={send.error} />
       <ReplyAnnouncer runId={working?.run_id ?? null} />
     </form>
