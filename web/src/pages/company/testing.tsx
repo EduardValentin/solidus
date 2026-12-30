@@ -6,6 +6,7 @@ import { thread } from '../../features/thread/testing.ts'
 import { calm, TABS } from '../../features/company/testing.ts'
 import { panel, panelData } from '../../panels/testing.ts'
 import { company, renderWithClient, serve } from '../../testing.tsx'
+import { CompanyWorkspace } from '../../features/company/CompanyWorkspace.tsx'
 import { CompanyPage } from './CompanyPage.tsx'
 
 export { calm, job, line, TABS } from '../../features/company/testing.ts'
@@ -53,15 +54,17 @@ export function openCompany(answer: Answer = () => undefined, path = '/companies
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/companies/:ticker/questions" element={<History />} />
-        <Route
-          path="/companies/:ticker"
-          element={
-            <>
-              <CompanyPage />
-              <Address />
-            </>
-          }
-        />
+        <Route path="/companies/:ticker" element={<CompanyWorkspace />}>
+          <Route
+            index
+            element={
+              <>
+                <CompanyPage />
+                <Address />
+              </>
+            }
+          />
+        </Route>
       </Routes>
     </MemoryRouter>,
   )

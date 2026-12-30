@@ -1,9 +1,10 @@
+import { ChartColumn, FileText, Table2 } from 'lucide-react'
 import { useRef } from 'react'
 
 import { useConfirmJudgment, useFigureLabels, type JudgmentItem } from '../../api/research.ts'
 import type { Run } from '../../api/runs.ts'
 import { Button } from '../../ui/Button.tsx'
-import { Prose } from '../../ui/Prose.tsx'
+import { AnalysisText } from './AnalysisText.tsx'
 import { Status } from '../../ui/Status.tsx'
 import { ExplainControl } from '../../explanations/ExplainControl.tsx'
 import { Refusal } from '../../ui/Refusal.tsx'
@@ -14,6 +15,7 @@ import { RenewalMark } from './RenewalMark.tsx'
 import { sourceName } from './sourceName.ts'
 import { Text } from '../../ui/Text.tsx'
 
+const icons = { figure: ChartColumn, document: FileText, table: Table2 }
 const SOURCE_KINDS = { figure: 'Figure', document: 'Document', table: 'Table' }
 
 const NO_LABELS: ReadonlyMap<string, string> = new Map()
@@ -36,32 +38,41 @@ export function JudgmentDetail({ ticker, judgment, onStarted }: Props) {
   return (
     <div className="grid min-w-0 gap-3">
       {level && (
-        <div className="flex flex-wrap items-center gap-x-2">
+        <div className="flex flex-wrap items-center gap-x-2 rounded-control bg-raised px-3 py-1">
           <Status status={level} />
           <ExplainControl label={LEVEL_WORDS[level]} target={{ kind: 'term', entryKind: 'judgment_level', key: level }} />
+          {needs_renewal ? (
+            <RenewalMark restsOn={rests_on} />
+          ) : (
+            rests_on && (
+              <Text kind="quiet" as="p">
+                Rests on {rests_on}
+              </Text>
+            )
+          )}
         </div>
       )}
-      <div ref={reason} tabIndex={-1} className="grid gap-3">
-        <Prose>
-          <p className="whitespace-pre-line text-ink">{text}</p>
-        </Prose>
+      <div ref={reason} tabIndex={-1} className="grid min-w-0 gap-3">
+        {text && <AnalysisText text={text} />}
         {sources.length > 0 && (
-          <Text as="ul" aria-label="Sources" kind="quiet">
-            {sources.map((source, place) => (
-              <li className="mt-1 first:mt-0" key={place}>
-                {`${SOURCE_KINDS[source.kind]}: ${sourceName(source, labels)}${source.note && `, ${source.note}`}`}
-              </li>
-            ))}
-          </Text>
-        )}
-        {needs_renewal ? (
-          <RenewalMark restsOn={rests_on} />
-        ) : (
-          rests_on && (
-            <Text kind="quiet" as="p">
-              Rests on {rests_on}
-            </Text>
-          )
+          <div className="mt-2 border-t border-rule pt-4">
+            <h4 className="mb-2 text-control font-semibold">Sources · {sources.length}</h4>
+            <ul aria-label="Sources" className="divide-y divide-rule text-control text-secondary">
+              {sources.map((source, place) => {
+                const Icon = icons[source.kind]
+                return (
+                  <li className="flex gap-3 py-2 wrap-anywhere" key={place}>
+                    <Icon aria-hidden size={16} className="mt-0.5 shrink-0 text-quiet" />
+                    <div className="min-w-0">
+                      <span className="sr-only">{SOURCE_KINDS[source.kind]}: </span>
+                      <span className="font-medium text-ink">{sourceName(source, labels)}</span>
+                      {source.note && <p className="mt-0.5 text-caption text-secondary"><span className="sr-only">, </span>{source.note}</p>}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
         )}
       </div>
       <div className="flex flex-wrap items-start gap-2">

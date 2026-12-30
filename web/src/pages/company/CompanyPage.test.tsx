@@ -226,11 +226,17 @@ describe('CompanyPage', () => {
     }, path)
   }
 
-  it("shows the progress of the company's working run", async () => {
+  const openActivity = async () => {
+    expect(screen.queryByRole('region', { name: 'NKE · Close gaps' })).toBeNull()
+    await userEvent.click(await screen.findByRole('button', { name: /Close gaps · running/i }))
+  }
+
+  it("shows the company's working run on demand", async () => {
     fakeStreams()
     const working = run()
     openRuns({ runs: () => [working], active: () => [run({ id: 8, status: 'queued' }), working] })
 
+    await openActivity()
     expect(await runView()).toHaveTextContent('Running')
     expect(screen.getAllByRole('region', { name: 'NKE · Close gaps' })).toHaveLength(1)
   })
@@ -247,6 +253,7 @@ describe('CompanyPage', () => {
     const streams = fakeStreams()
     let shown = run()
     const { asked } = openRuns({ runs: () => [shown], active: () => [shown] })
+    await openActivity()
     await runView()
     await screen.findByRole('region', { name: 'Revenue' })
     await vi.waitFor(() => expect(streams).toHaveLength(1))
@@ -271,6 +278,7 @@ describe('CompanyPage', () => {
     let [first, second] = [run(), waiting]
     let listed = [second, first]
     const { client, asked } = openRuns({ runs: () => [first, second], active: () => listed })
+    await openActivity()
     await runView()
     await screen.findByRole('region', { name: 'Revenue' })
     await vi.waitFor(() => expect(streams).toHaveLength(1))

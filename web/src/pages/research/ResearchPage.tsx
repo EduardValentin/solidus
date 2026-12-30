@@ -20,7 +20,7 @@ import { Skeleton, State } from '../../ui/State.tsx'
 import { NavTabs } from '../../ui/Tabs.tsx'
 import { useIsWide } from '../../ui/useIsPhone.ts'
 import { CompanyFrame } from '../../features/company/CompanyFrame.tsx'
-import { useRunViews } from '../../features/company/useRunViews.tsx'
+import { useFollowRun } from '../../features/company/workspace.ts'
 import { Contents, ContentsButton } from './Contents.tsx'
 import { useAddressedPart } from './useAddressedPart.ts'
 
@@ -32,7 +32,7 @@ export function ResearchPage() {
 function Research({ ticker }: { ticker: string }) {
   const { data: company, error: companyError } = useCompany(ticker)
   const { items, error, refetch } = useTitledResearch(ticker)
-  const { views, follow } = useRunViews(ticker)
+  const follow = useFollowRun()
   const { hash } = useLocation()
   const judging = /^#judgment/.test(hash)
   const loaded = !!company?.loaded_at
@@ -52,7 +52,6 @@ function Research({ ticker }: { ticker: string }) {
       }
     >
       <div className="grid min-w-0 gap-4">
-        {views}
         <ResearchAnnouncer items={items} />
         {company && !loaded ? (
           <Notice action={<ButtonLink to="/">Companies</ButtonLink>}>{ticker} is not loaded.</Notice>

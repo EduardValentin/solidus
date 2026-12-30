@@ -15,7 +15,7 @@ import {
 
 import { IconButton } from './Button.tsx'
 
-const InDialog = createContext(false)
+export const InDialog = createContext(false)
 
 type Props = {
   trigger?: ReactElement

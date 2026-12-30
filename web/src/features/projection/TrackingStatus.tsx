@@ -27,7 +27,7 @@ export function TrackingStatus({ projection, tracking, case: shown }: Props) {
   const judged = new Map(found.assumptions.map((each) => [each.node, each]))
 
   return (
-    <Panel title="Tracking" inset="flush">
+    <Panel id="tracking" tabIndex={-1} className="scroll-mt-32 medium:scroll-mt-16" title="Tracking" inset="flush">
       <DataTable
         fit
         caption="Tracked assumptions"

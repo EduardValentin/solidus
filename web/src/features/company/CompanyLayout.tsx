@@ -7,6 +7,7 @@ import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { MastheadSlot, MastheadAction } from '../../ui/Masthead.tsx'
 import { NavList, NavTrigger } from '../../ui/NavList.tsx'
+import { AssistantControls } from './CompanyWorkspace.tsx'
 import { Text } from '../../ui/Text.tsx'
 
 export type Subject = { label: string; to: To; icon: LucideIcon; divider?: boolean }
@@ -102,16 +103,17 @@ export function CompanyLayout({ subjects, current, onSearch, searchRef, controls
         ) : (
           <MastheadAction label="Find a figure" icon={Search} ref={searchRef} onClick={onSearch} />
         ))}
-      <div ref={toolbar} className="top-0 z-40 mb-3 bg-canvas tall:sticky">
+      <div ref={toolbar} className={`top-0 z-40 mb-3 bg-canvas tall:sticky ${controls ? '' : 'company-toolbar'}`}>
         <div className="max-wide:hidden">
           <CompanyIndex {...{ subjects, current }} />
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 py-1 wide:justify-end wide:pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 py-1 wide:ml-auto wide:justify-end">
           <div className="wide:hidden">
             <SubjectPicker {...{ subjects, current, onSearch }} />
           </div>
           <h2 className="max-wide:hidden wide:sr-only">{current}</h2>
           {controls}
+          <AssistantControls />
         </div>
       </div>
       {children}

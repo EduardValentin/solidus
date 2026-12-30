@@ -1,3 +1,6 @@
+import { Reply } from 'lucide-react'
+
+import { Button } from '../../ui/Button.tsx'
 import type { QuestionGroup as Group } from '../../api/thread.ts'
 import { Disclosure } from '../../ui/Disclosure.tsx'
 import { day } from '../../ui/format.ts'
@@ -15,13 +18,14 @@ type Props = {
   draft: string
   onDraft: (draft: string) => void
   busy: boolean
+  onReply?: () => void
   /** `sent` is the follow-up's text, and is left out for a message sent again. */
   onSent: (messageId: number, sent?: string) => void
 }
 
 export const followUps = (count: number) => (count === 1 ? '1 follow-up' : `${count} follow-ups`)
 
-export function QuestionGroup({ ticker, group, open, onOpenChange, draft, onDraft, busy, onSent }: Props) {
+export function QuestionGroup({ ticker, group, open, onOpenChange, draft, onDraft, busy, onSent, onReply }: Props) {
   const id = `question-${group.question_id}`
 
   return (
@@ -41,7 +45,7 @@ export function QuestionGroup({ ticker, group, open, onOpenChange, draft, onDraf
                 {day(group.last_activity)}
                 {group.follow_ups > 0 && ` · ${followUps(group.follow_ups)}`}
               </Text>
-              <b id={`${id}-text`} className="font-semibold">
+              <b id={`${id}-text`} className="text-body font-semibold">
                 {group.question}
               </b>
             </span>
@@ -50,9 +54,19 @@ export function QuestionGroup({ ticker, group, open, onOpenChange, draft, onDraf
       }
     >
       {group.messages.map((message, position) => (
-        <Exchange key={message.id} ticker={ticker} message={message} position={position} busy={busy} onSent={onSent} />
+        <Exchange
+          key={message.id}
+          ticker={ticker}
+          message={message}
+          position={position}
+          busy={busy}
+          onSent={onSent}
+          action={onReply && group.can_follow_up && position === group.messages.length - 1 && (
+            <Button icon={Reply} onClick={onReply}>Follow up</Button>
+          )}
+        />
       ))}
-      {group.can_follow_up && (
+      {group.can_follow_up && !onReply && (
         <FollowUpForm
           ticker={ticker}
           questionId={group.question_id}

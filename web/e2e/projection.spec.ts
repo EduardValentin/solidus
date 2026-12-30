@@ -169,6 +169,8 @@ test('get the verdict by keyboard at phone width', async ({ page, baseURL }) => 
 
   await page.goto('/companies/NKE/projection')
   await expect(page.getByText('No verdict yet.')).toBeVisible()
+  await tabTo(page, page.getByRole('link', { name: 'Verdict', exact: true }))
+  await page.keyboard.press('Enter')
   await tabTo(page, page.getByRole('button', { name: 'Get the verdict' }))
   await page.keyboard.press('Enter')
   const dialog = page.getByRole('dialog', { name: 'Get the verdict' })

@@ -1,5 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef } from 'react'
 
+import { invalidateProjection, verdictKey } from '../../api/projections.ts'
 import { useRun, useRunEvents } from '../../api/runs.ts'
 import { useRunEnded } from './useRunEnded.ts'
 
@@ -10,7 +12,11 @@ import { useRunEnded } from './useRunEnded.ts'
 export function useRunView(runId: number) {
   const { data: run, error, refetch } = useRun(runId)
   const { events } = useRunEvents(runId)
-  useRunEnded(runId, run?.company ?? '')
+  const client = useQueryClient()
+  useRunEnded(runId, run?.company ?? '', (ended) => {
+    if (ended.kind === 'propose_projection') invalidateProjection(client, ended.company)
+    if (ended.kind === 'verdict') client.invalidateQueries({ queryKey: verdictKey(ended.company) })
+  })
   const outcomeRef = useRef<HTMLElement>(null)
   const stopGone = useRef(false)
   const onStopGone = useCallback(() => {

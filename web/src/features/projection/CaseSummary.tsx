@@ -1,4 +1,5 @@
 import type { CaseName, Projection, ProjectionCase } from '../../api/projections.ts'
+import { Button } from '../../ui/Button.tsx'
 import { Comparison } from '../../ui/Comparison.tsx'
 import { formatFigure, signedPercent } from '../../ui/format.ts'
 import { Notice } from '../../ui/Notice.tsx'
@@ -6,7 +7,11 @@ import { Panel } from '../../ui/Panel.tsx'
 import { CASES } from './cases.ts'
 
 /** The three cases side by side: the yearly return of each and where it stands in the last year. */
-export function CaseSummary({ projection }: { projection: Projection }) {
+export function CaseSummary({ projection, shown, onChange }: {
+  projection: Projection
+  shown?: CaseName
+  onChange?: (name: CaseName) => void
+}) {
   const last = projection.fiscal_years.at(-1)!
   const cases = CASES.map(({ value, label }) => ({
     value,
@@ -23,7 +28,12 @@ export function CaseSummary({ projection }: { projection: Projection }) {
           caption="The three cases"
           columns={cases.map(({ value, label, found }) => ({
             key: value,
-            label,
+            selected: shown === undefined ? undefined : shown === value,
+            label: onChange ? (
+              <Button variant="plain" aria-pressed={shown === value} onClick={() => onChange(value)}>
+                {label}
+              </Button>
+            ) : label,
             tone: tone(value, found?.yearly_return_pct ?? null),
           }))}
           rows={[

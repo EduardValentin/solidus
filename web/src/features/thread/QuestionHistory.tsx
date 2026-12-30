@@ -1,15 +1,17 @@
-import { ArrowUp } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { ArrowUp, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 
 import { useThread } from '../../api/thread.ts'
-import { ButtonLink } from '../../ui/Button.tsx'
+import { ButtonLink, IconButton } from '../../ui/Button.tsx'
 import { RecordList } from '../../ui/ListRow.tsx'
 import { ReadFailure } from '../../ui/ReadState.tsx'
 import { ShowMore } from '../../ui/ShowMore.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
 import { useDebounced } from '../../ui/useDebounced.ts'
 import { AskQuestion } from './AskQuestion.tsx'
+import { useDrafts } from './Drafts.tsx'
+import { FollowUpForm } from './FollowUpForm.tsx'
 import { HistoryFilter } from './HistoryFilter.tsx'
 import { QuestionGroup } from './QuestionGroup.tsx'
 import { useAddressedGroup } from './useAddressedGroup.ts'
@@ -19,7 +21,12 @@ import { useWorkingReply } from './useWorkingReply.ts'
 
 const TYPING_PAUSE_MS = 300
 
-export function QuestionHistory({ ticker }: { ticker: string }) {
+export function QuestionHistory({ ticker, docked }: { ticker: string; docked?: boolean }) {
+  const [reply, setReply] = useState<{ id: number; question: string }>()
+  const composer = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (reply) composer.current?.querySelector('textarea')?.focus()
+  }, [reply])
   const [filter, setFilter] = useState('')
   const list = useRef<HTMLUListElement>(null)
   const typed = filter.trim()
@@ -29,11 +36,11 @@ export function QuestionHistory({ ticker }: { ticker: string }) {
   const pages = history.data?.pages ?? []
   const groups = [...new Map(pages.flatMap((page) => page.groups).map((group) => [group.question_id, group])).values()]
   const searched = pages[0]?.search ?? ''
-  const disclosures = useDisclosures(searched)
+  const disclosures = useDisclosures(searched, docked && !searched ? groups[0]?.question_id : undefined)
   // Before the first question there is no history to head or filter.
   const hasHistory = groups.length > 0 || typed !== '' || searched !== ''
   // Kept here, so that a draft outlasts a filter that hides its group.
-  const [drafts, setDrafts] = useState<Record<number, string>>({})
+  const [drafts, setDrafts] = useDrafts().followUps
 
   useAddressedGroup(
     groups.map((group) => group.question_id),
@@ -47,6 +54,7 @@ export function QuestionHistory({ ticker }: { ticker: string }) {
 
   /** A sent message brings its group to the top, open and in view of an unfiltered history. */
   function showSent(questionId: number, messageId: number) {
+    setReply(undefined)
     setFilter('')
     disclosures.open(questionId)
     arriveAt(questionId, messageId)
@@ -58,11 +66,12 @@ export function QuestionHistory({ ticker }: { ticker: string }) {
   const clearSent = (id: number, sent: string) =>
     setDrafts((all) => (all[id] === sent ? { ...all, [id]: '' } : all))
 
-  return (
-    <div className="grid min-w-0 gap-6">
-      <AskQuestion ticker={ticker} onSent={(questionId) => showSent(questionId, questionId)} />
-      <div className="grid min-w-0 gap-3">
-        {hasHistory && <HistoryFilter value={filter} onChange={setFilter} />}
+  const ask = <AskQuestion ticker={ticker} onSent={(id) => showSent(id, id)} />
+  const historyView = (
+    <div className={docked ? 'min-h-0 overflow-y-auto overscroll-contain px-4 py-2 medium:px-5' : 'grid min-w-0 gap-6'}>
+      {!docked && <div id="ask">{ask}</div>}
+      <div className={docked ? 'grid min-w-0 gap-1' : 'grid min-w-0 gap-3'}>
+        {hasHistory && <HistoryFilter compact={docked} value={filter} onChange={setFilter} />}
         {history.error && (
           <ReadFailure
             what="The questions"
@@ -76,7 +85,7 @@ export function QuestionHistory({ ticker }: { ticker: string }) {
           <State kind={searched ? 'unmatched' : 'empty'}>{searched ? 'No matching questions' : 'No question yet.'}</State>
         )}
         {groups.length > 0 && (
-          <RecordList ref={list} aria-label="Questions" tabIndex={-1}>
+          <RecordList frame={docked ? 'plain' : 'panel'} ref={list} aria-label="Questions" tabIndex={-1}>
             {groups.map((group) => (
               <li key={group.question_id}>
                 <QuestionGroup
@@ -87,6 +96,7 @@ export function QuestionHistory({ ticker }: { ticker: string }) {
                   draft={draftOf(group.question_id)}
                   onDraft={(draft) => setDraft(group.question_id, draft)}
                   busy={busy}
+                  onReply={docked ? () => setReply({ id: group.question_id, question: group.question }) : undefined}
                   onSent={(messageId, sent) => {
                     if (sent !== undefined) clearSent(group.question_id, sent)
                     showSent(group.question_id, messageId)
@@ -99,7 +109,7 @@ export function QuestionHistory({ ticker }: { ticker: string }) {
       </div>
       {groups.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <ButtonLink
+          {!docked && <ButtonLink
             variant="plain"
             icon={ArrowUp}
             to={{ search, hash: '#ask' }}
@@ -109,7 +119,7 @@ export function QuestionHistory({ ticker }: { ticker: string }) {
             }}
           >
             Ask a new question
-          </ButtonLink>
+          </ButtonLink>}
           <ShowMore
             more={!!history.hasNextPage}
             pending={history.isFetchingNextPage}
@@ -120,6 +130,39 @@ export function QuestionHistory({ ticker }: { ticker: string }) {
           </ShowMore>
         </div>
       )}
+    </div>
+  )
+
+  if (!docked) return historyView
+  return (
+    <div className="flex h-full min-w-0 flex-col justify-between">
+      {historyView}
+      <div id="ask" ref={composer} className="max-h-1/2 shrink-0 overflow-y-auto border-t border-rule p-3 medium:p-4">
+        {reply ? (
+          <>
+            <div className="flex items-center justify-between gap-2 text-control text-secondary">
+              <span id="reply-context" className="truncate">{reply.question}</span>
+              <IconButton label="Cancel follow-up" icon={X} onClick={() => {
+                setReply(undefined)
+                requestAnimationFrame(() => composer.current?.querySelector('textarea')?.focus())
+              }} />
+            </div>
+            <FollowUpForm
+              key={reply.id}
+              ticker={ticker}
+              questionId={reply.id}
+              questionTextId="reply-context"
+              draft={draftOf(reply.id)}
+              onDraft={(draft) => setDraft(reply.id, draft)}
+              busy={busy}
+              onSent={(messageId, sent) => {
+                clearSent(reply.id, sent)
+                showSent(reply.id, messageId)
+              }}
+            />
+          </>
+        ) : ask}
+      </div>
     </div>
   )
 }

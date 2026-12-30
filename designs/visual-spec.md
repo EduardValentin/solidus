@@ -16,23 +16,23 @@ Use Tailwind 4. In the shared UI stylesheet clear the default colour, radius, sh
 
 | Role | Value | Assignment |
 | --- | --- | --- |
-| canvas | #0D0D12 | Page, header, inputs, dark ink on primary |
-| surface | #121218 | Panels, lists, dialog, opaque sticky cells |
-| raised | #1D1D26 | Secondary actions, field groups, table head, notices, tooltip |
-| hover | #272731 | Pointer hover on a row or neutral action |
-| rule | #282831 | Decorative separators and plot guides only |
-| edge | #727480 | Required input boundary, zero baseline |
-| ink | #EEEEF3 | Text, figures and current navigation |
-| secondary | #B3B2C0 | Navigation, legends, supporting prose and icons |
-| quiet | #9A9DAA | Dates, axes, citations, missing values |
-| accent | #C1AFFF | Primary fill, focus, selected text, links, latest bar |
-| tint | #302A46 | Selected index row, search match, pressed neutral control |
-| gain / loss | #66DAC0 / #FFA0A6 | Signed change, healthy and failed states |
+| canvas | #0B0E15 | Page, header, inputs, dark ink on primary |
+| surface | #111620 | Panels, lists, dialog, opaque sticky cells |
+| raised | #1C2331 | Secondary actions, field groups, table head, notices, tooltip |
+| hover | #262F41 | Pointer hover on a row or neutral action |
+| rule | #252D3B | Decorative separators and plot guides only |
+| edge | #69768B | Required input boundary, zero baseline |
+| ink | #F1F4FA | Text, figures and current navigation |
+| secondary | #B6C0D1 | Navigation, legends, supporting prose and icons |
+| quiet | #98A6BD | Dates, axes, citations, missing values |
+| accent | #B3B9FF | Primary fill, focus, selected text, links, latest bar |
+| tint | #262C50 | Selected index row, search match, pressed neutral control |
+| gain / loss | #59DFC0 / #FF979F | Signed change, healthy and failed states |
 | warn | #F5BF75 | Attention, renewal, third series |
 | series / teal | #9377E0 / #57C7B2 | First and second data series, brand stroke |
 | scrim | #05060AC2 | Modal backdrop |
 
-Use a selected segment fill of #363543 with ink and weight 550. Add a visible checked indicator in forced colours. Lighten the primary to #D3C7FF on hover. Use those two values as internal state values only. Keep quiet on canvas, surface or raised. Required boundaries use edge on canvas or surface. On raised use secondary for a required edge. Noninteractive rules carry no meaning alone. Use a two-pixel accent focus outline, two-pixel offset, inset within clipped rows. On an accent background use canvas then accent outside. Text meets 4.5:1 and meaningful marks, control boundaries and focus meet 3:1. Back lines with a dark stroke over other marks. Use shapes, line styles, sign, text and position so meaning survives greyscale. In forced colours use system controls, outline selection and preserve the plotted series distinctions.
+Use tint with accent text and weight 550 for the selected segment. Use #333C59 for the assistant control on hover. Add a visible checked indicator in forced colours. Lighten the primary to #CFCCFF on hover. Use those two values as internal state values only. Keep quiet on canvas, surface or raised. Required boundaries use edge on canvas or surface. On raised use secondary for a required edge. Noninteractive rules carry no meaning alone. Use a two-pixel accent focus outline, two-pixel offset, inset within clipped rows. On an accent background use canvas then accent outside. Text meets 4.5:1 and meaningful marks, control boundaries and focus meet 3:1. Back lines with a dark stroke over other marks. Use shapes, line styles, sign, text and position so meaning survives greyscale. In forced colours use system controls, outline selection and preserve the plotted series distinctions.
 
 Self-host Geist Variable from Fontsource under OFL, Latin plus required extended subsets for company names, with system-ui fallback. Use tabular numerals, normal case, optical alignment on the decimal or right edge. Use Lucide only, 18px at 1.75 stroke, 16px for inline status and table info, 20px for standalone controls. Retain the Solidus mark at 24px with a 20px, 650, −.045em wordmark (18px on phones). Icons inside named controls are hidden from assistive technology.
 
@@ -185,6 +185,12 @@ Show subjects with content, always Overview and Peers. Keep the default links, p
 
 **Refresh and quarter update.** Refresh shows job state, warning or retry at the company header and keeps the prior data readable. Present a pending Quarter update in the actions menu and as a compact offer when returned and no run is active. Open a grouped checklist of sections, judgments and waiting KPIs, initially checked. Show the original period, new or renewal state, annual note and estimated budget. Continue to the shared run confirmation with the exact choices. Back retains edits. After start show progress, budget, steps and Stop run. Keep company links with a named run visible, including a finished result. Invalidate affected views as existing hooks do.
 
+### Company assistant
+
+Ask opens a company-scoped workspace. At wide widths the assistant occupies a separate, independently scrolling column. On smaller screens it docks below the data and can expand. Centre the icon, title, ticker and close control on one axis. Keep the question and its send arrow inside a single border. Grow the field with the draft and preserve drafts across views of the same company. In the assistant, open the latest answer, reveal search on request and pin the composer below the independently scrolling history. Follow up names the question in the composer until cancelled or sent.
+
+Actions reuses the existing research, judgment, projection and verdict confirmations. Activity holds the full run including stop, budget and steps. Keep the current step or outcome in the company toolbar when the assistant is closed. Opening a judgment from a wide panel keeps the chart interactive beside the reason and sources. In a dialog or on a phone keep the judgment in a dialog.
+
 ### Research and Questions
 
 Keep the same company header and index. Research has Reports and Judgments URL links, Research again or Judge again and Questions. On phone secondary actions move to the subject ellipsis. Use a central reading column of at most 65ch and a 256px sticky contents column at wide widths, 200 where space permits. On tablet and phone show Contents beside the two section links and open a named index with active report. Use the full available width for prose. Select one article with a next-section link, restoring the report fragment and focus. Initial reading opens the verdict when written or the first passed report. Keep every missing item in Contents. In the sticky index and the phone sheet, keep the full title on the first line and put a 13px status with its glyph beneath it, aligned with the title. Show “Withheld”, “Not written” or “Needs renewal” when applicable. A passed, current report has just its title. Use the shared status colours and keep the active link treatment on the entire entry. Include the state in the link's accessible name. The order remains Verdict, The business in simple words, What protects the business (moat), Business, Customers, Competitors, Strategy, Risks, Management, Capital allocation, Trends across earnings calls, then eight calls newest first. Keep a direct link to that group. Explicit links always take precedence.
@@ -201,9 +207,9 @@ On the company page keep All projections opposite the subject. If missing, one e
 
 Use a three-column comparison in Bull, Base, Bear order. Give annual return the strongest weight. Line up final-year share price, revenue in USD millions and EPS beneath with one row label per metric. Keep the three returns together even at 393, with the smaller values in a shared table below at narrow widths. Negative returns have a minus and loss colour. Include supplied warnings. Keep verdict conclusion, fundamentals, management, current returns and returns note distinct from the projected cases. Show missing, findings, renewal with original period and changes since verdict explicitly. Get the verdict waits for settlement. Read the verdict links to the Research verdict fragment.
 
-Follow with lens, rationale and disclosed assumption bases. One Bull / Base / Bear group defaults to Base and controls both the tree and tracking. Display reported base year then projected years in service order, derived figures and final-year-only price and return. Freeze names, indent dependencies by 8 up to four levels, retain units, formula and accessible input links that focus the referenced row. Only a supplied projected assumption cell is editable. Open its labelled numeric editor in place on desktop and tablet or a compact sheet on phone, showing case, year and stored unit. Save through the existing operation and display the recalculated response. Cancel discards. No browser arithmetic or rounding of stored inputs. Keep case-specific no-values and failure states.
+Place the projection and tracking immediately below the comparison, before the verdict and reasoning. Highlight the selected case column and let its heading select the case. Keep direct links to each available section. Bring the compact case switch into view when the comparison headings scroll away. Separate counterevidence from the rationale and give assumption bases a second column where space permits. One Bull / Base / Bear group defaults to Base and controls both the tree and tracking. Display reported base year then projected years in service order, derived figures and final-year-only price and return. Freeze names, indent dependencies by 8 up to four levels, retain units, formula and accessible input links that focus the referenced row. Only a supplied projected assumption cell is editable. Open its labelled numeric editor in place on desktop and tablet or a compact sheet on phone, showing case, year and stored unit. Save through the existing operation and display the recalculated response. Cancel discards. No browser arithmetic or rounding of stored inputs. Keep case-specific no-values and failure states.
 
-Tracking aligns assumption, fiscal period, assumed, reported and status. Include completed year and in-progress trailing period with exact quarter, rule and missing/not-tracked state. Tablet and phone stack reasoning, tree and tracking with independent local table scrolling. Keep the case group in view.
+Tracking aligns assumption, fiscal period, assumed, reported and status. Include completed year and in-progress trailing period with exact quarter, rule and missing/not-tracked state. Tablet and phone stack the tree, tracking, verdict and reasoning with independent local table scrolling. Keep the case group in view.
 
 Global Projections has company search, case, tracking and minimum return filters. Use one row on desktop, wrapping on tablet, search and case plus a filter sheet on phone. Each row links to the company projection with selected return, projection state and tracking counts from the service. Freeze company on phone. Keep rule, no results versus no projections, retry, loading, Load more and announced result total. Focus the list when the final pagination control goes away.
 
@@ -266,26 +272,26 @@ Keep the global shell and a narrow, left-aligned heading with the actual error a
   --container-pair: 56rem;
   --font-weight-strong: 550;
   --font-sans: 'Geist Variable', system-ui, sans-serif;
-  --color-canvas: #0D0D12;
-  --color-surface: #121218;
-  --color-raised: #1D1D26;
-  --color-hover: #272731;
-  --color-rule: #282831;
-  --color-edge: #727480;
-  --color-ink: #EEEEF3;
-  --color-secondary: #B3B2C0;
-  --color-quiet: #9A9DAA;
-  --color-accent: #C1AFFF;
-  --color-tint: #302A46;
-  --color-gain: #66DAC0;
-  --color-loss: #FFA0A6;
+  --color-canvas: #0B0E15;
+  --color-surface: #111620;
+  --color-raised: #1C2331;
+  --color-hover: #262F41;
+  --color-rule: #252D3B;
+  --color-edge: #69768B;
+  --color-ink: #F1F4FA;
+  --color-secondary: #B6C0D1;
+  --color-quiet: #98A6BD;
+  --color-accent: #B3B9FF;
+  --color-tint: #262C50;
+  --color-gain: #59DFC0;
+  --color-loss: #FF979F;
   --color-warn: #F5BF75;
   --color-series: #9377E0;
   --color-blue: #79ACF7;
   --color-teal: #57C7B2;
   --color-scrim: #05060AC2;
-  --color-selected: #363543;
-  --color-accent-hover: #D3C7FF;
+  --color-selected: #333C59;
+  --color-accent-hover: #CFCCFF;
   --radius-inner: .375rem;
   --radius-control: .5rem;
   --radius-panel: .75rem;

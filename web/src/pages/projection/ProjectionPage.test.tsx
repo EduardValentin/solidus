@@ -122,14 +122,14 @@ describe('ProjectionPage', () => {
     expect(screen.getByRole('link', { name: 'All projections' })).toHaveAttribute('href', '/projections')
   })
 
-  it('shows the verdict between the returns and the reasoning', async () => {
+  it('puts the projection and tracking before the verdict and reasoning', async () => {
     answerWith({ state: 'settled', settled_at: '2026-12-20T12:00:00+00:00', rationale: 'Cash is returned.' }, verdict())
     openPage()
 
     expect(await screen.findByText('Investable')).toBeVisible()
     expect(await screen.findByRole('button', { name: 'Get the verdict' })).not.toHaveAttribute('aria-disabled')
     const order = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
-    expect(order.filter((title) => title !== 'Projection').slice(0, 3)).toEqual(['Annual return', 'Verdict', 'Reasoning'])
+    expect(order.slice(-5)).toEqual(['Annual return', 'Projection', 'Tracking', 'Verdict', 'Reasoning'])
   })
 
   it('says why the verdict could not be read, and shows the rest', async () => {

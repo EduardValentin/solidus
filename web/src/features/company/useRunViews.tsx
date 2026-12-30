@@ -9,12 +9,12 @@ export function useRunViews(ticker: string) {
   const { runIds, nameRun } = useShownRuns(ticker)
   const startedRunRef = useRef<number>(undefined)
 
-  const follow = (run: Run) => {
-    startedRunRef.current = run.id
-    nameRun(run.id)
+  const viewRun = (id: number) => {
+    startedRunRef.current = id
+    nameRun(id)
   }
   // The button of the run just started is gone, so the focus goes to the run's heading.
   const views = runIds.map((runId) => <RunProgress key={runId} runId={runId} focusRequestRef={startedRunRef} />)
 
-  return { views, follow }
+  return { views, viewRun, follow: (run: Run) => viewRun(run.id), runId: runIds.at(-1) }
 }

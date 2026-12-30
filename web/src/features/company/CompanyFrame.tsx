@@ -16,7 +16,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 import { ApiError } from '../../api/client.ts'
@@ -42,6 +42,7 @@ import { CompanyLayout,type Subject } from './CompanyLayout.tsx'
 import { FigureDialog } from './FindFigure.tsx'
 import { Gaps } from './Gaps.tsx'
 import { tabsOf } from './pageTabs.ts'
+import { Workspace } from './workspace.ts'
 import { StatusBanner } from './StatusBanner.tsx'
 
 const icons = {
@@ -65,6 +66,7 @@ type Props = {
 }
 
 export function CompanyFrame({ ticker, current, controls, children, onFind, onStarted, update }: Props) {
+  const workspace = useContext(Workspace)
   const company = useCompany(ticker)
   const layout = useLayout(ticker)
   const favourite = useSetFavourite()
@@ -134,7 +136,7 @@ export function CompanyFrame({ ticker, current, controls, children, onFind, onSt
               open={gaps}
               setOpen={setGaps}
               company={data}
-              onStarted={onStarted ?? ((run) => navigate(pathname + '?run=' + run.id))}
+              onStarted={onStarted ?? workspace?.follow ?? ((run) => navigate(pathname + '?run=' + run.id))}
             />
           )}
           <Menu

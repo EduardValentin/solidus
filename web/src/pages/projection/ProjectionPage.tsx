@@ -1,6 +1,6 @@
 import { ArrowRight, ChartNoAxesCombined } from 'lucide-react'
-import { useState } from 'react'
-import { useParams } from 'react-router'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { useHref, useLocation, useParams } from 'react-router'
 
 import { ApiError } from '../../api/client.ts'
 import {
@@ -24,6 +24,7 @@ import { Panel } from '../../ui/Panel.tsx'
 import { PinnedControls } from '../../ui/PinnedControls.tsx'
 import { ReadFailure } from '../../ui/ReadState.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
+import { Workspace } from '../../features/company/workspace.ts'
 import { CompanyFrame } from '../../features/company/CompanyFrame.tsx'
 
 export function ProjectionPage() {
@@ -33,18 +34,11 @@ export function ProjectionPage() {
 
 function CompanyProjection({ ticker }: { ticker: string }) {
   const { data, error, refetch } = useProjection(ticker)
+  const workspace = useContext(Workspace)
   const missing = error instanceof ApiError && error.status === 404
 
   return (
-    <CompanyFrame
-      ticker={ticker}
-      current="Projection"
-      controls={
-        <ButtonLink to="/projections" variant="plain" trailing={ArrowRight}>
-          All projections
-        </ButtonLink>
-      }
-    >
+    <CompanyFrame ticker={ticker} current="Projection">
       <ProposeAction ticker={ticker} offer={data ? 'again' : missing ? 'first' : undefined}>
         {(propose, progress) => (
           <div className="grid min-w-0 gap-4">
@@ -53,17 +47,28 @@ function CompanyProjection({ ticker }: { ticker: string }) {
                 No projection yet.
               </State>
             )}
-            {data && (
-              <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+              {data && <>
                 <ProjectionState state={data.state} settledAt={data.settled_at} />
                 {data.state !== 'settled' && (
-                  <ButtonLink to={`/companies/${ticker}/questions`} variant="plain">
+                  <ButtonLink
+                    to={`/companies/${ticker}/questions`}
+                    variant="plain"
+                    onClick={(event) => {
+                      if (!workspace || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                      event.preventDefault()
+                      workspace.ask()
+                    }}
+                  >
                     Settle it by asking
                   </ButtonLink>
                 )}
                 {propose}
-              </div>
-            )}
+              </>}
+              <ButtonLink className="ml-auto" to="/projections" variant="plain" trailing={ArrowRight}>
+                All projections
+              </ButtonLink>
+            </div>
             {progress}
             {data ? (
               <Stored ticker={ticker} projection={data} />
@@ -83,13 +88,41 @@ function Stored({ ticker, projection }: { ticker: string; projection: Projection
   const tracking = useProjectionTracking(ticker)
   const [shown, setShown] = useState<CaseName>('base')
 
+  const summary = useRef<HTMLDivElement>(null)
+  const [compact, setCompact] = useState(() => !window.IntersectionObserver)
+  useEffect(() => {
+    const headers = summary.current?.querySelector('thead')
+    if (!headers || !window.IntersectionObserver) return
+    const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0
+    const observer = new IntersectionObserver(([entry]) => {
+      setCompact(entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0))
+    }, { threshold: 1, rootMargin: `-${offset}px 0px 0px` })
+    observer.observe(headers)
+    return () => observer.disconnect()
+  }, [])
+
+  const { pathname, search } = useLocation()
+  const here = useHref({ pathname, search })
+  const hasReasoning = projection.lens || projection.rationale || projection.nodes.some((node) => node.basis)
+  const tracked = tracking.data?.cases.some((item) => item.case === shown)
+
   return (
     <>
-      <CaseSummary projection={projection} />
-      <CompanyVerdict ticker={ticker} state={projection.state} />
-      <Reasoning projection={projection} />
-      <PinnedControls controls={<CaseSwitch value={shown} onChange={setShown} />}>
-        <Panel title="Projection" inset="flush">
+      <div ref={summary}>
+        <CaseSummary projection={projection} shown={shown} onChange={setShown} />
+      </div>
+      <PinnedControls controls={
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 border-y border-rule py-1">
+          <nav aria-label="Projection sections" className="flex flex-wrap gap-x-3 text-control font-medium text-secondary medium:gap-x-5">
+            <a className="hit inline-flex items-center hover:text-accent hover:underline" href={here + '#model'}>Projection</a>
+            {tracked && <a className="hit inline-flex items-center hover:text-accent hover:underline" href={here + '#tracking'}>Tracking</a>}
+            <a className="hit inline-flex items-center hover:text-accent hover:underline" href={here + '#verdict'}>Verdict</a>
+            {hasReasoning && <a className="hit inline-flex items-center hover:text-accent hover:underline" href={here + '#reasoning'}>Reasoning</a>}
+          </nav>
+          {compact && <CaseSwitch value={shown} onChange={setShown} />}
+        </div>
+      }>
+        <Panel id="model" tabIndex={-1} className="scroll-mt-32 medium:scroll-mt-16" title="Projection" inset="flush">
           <ProjectionTable projection={projection} case={shown} />
         </Panel>
         {tracking.data ? (
@@ -98,6 +131,8 @@ function Stored({ ticker, projection }: { ticker: string; projection: Projection
           tracking.error && <ReadFailure what="The tracking" error={tracking.error} onRetry={tracking.refetch} />
         )}
       </PinnedControls>
+      <CompanyVerdict ticker={ticker} state={projection.state} />
+      <Reasoning projection={projection} />
     </>
   )
 }
@@ -106,7 +141,7 @@ function CompanyVerdict({ ticker, state }: { ticker: string; state: Projection['
   const { data, error, refetch } = useVerdict(ticker)
 
   return (
-    <Panel title="Verdict">
+    <Panel id="verdict" tabIndex={-1} title="Verdict">
       <div className="grid min-w-0 gap-4">
         {data ? (
           <VerdictSummary verdict={data} />

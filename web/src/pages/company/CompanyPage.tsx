@@ -20,7 +20,7 @@ import { TabContent } from './TabContent.tsx'
 import { basisWords, followsSwitch, periodWords } from './tabPeriods.ts'
 import { useFoundFigure } from './useFoundFigure.ts'
 import { useOpenTab } from './useOpenTab.ts'
-import { useRunViews } from '../../features/company/useRunViews.tsx'
+import { useFollowRun } from '../../features/company/workspace.ts'
 import { usePeriodType } from './usePeriodType.ts'
 
 export function CompanyPage() {
@@ -41,7 +41,7 @@ function Company({ ticker }: { ticker: string }) {
   const shown = tabs.find((tab) => tab.key === open)
   useScrollToPanel(!!shown && shown.key !== 'statements')
   const found = useFoundFigure(layout.data?.panels, periodType, choose)
-  const { views, follow } = useRunViews(ticker)
+  const follow = useFollowRun()
   const [updating, setUpdating] = useState(false)
   const updateButton = useRef<HTMLButtonElement>(null)
 
@@ -93,7 +93,6 @@ function Company({ ticker }: { ticker: string }) {
               }}
             />
           )}
-          {views}
           <ResearchAnnouncer items={research.items} />
           {layout.data ? (
             <>

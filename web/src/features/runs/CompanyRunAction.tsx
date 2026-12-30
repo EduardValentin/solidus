@@ -1,8 +1,9 @@
 import { Plus } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
+import { useContext, useRef, useState, type ReactNode } from 'react'
 
 import { isActive, useActiveRuns, useRun } from '../../api/runs.ts'
 import { Button } from '../../ui/Button.tsx'
+import { Workspace } from '../company/workspace.ts'
 import { RunProgress } from './RunProgress.tsx'
 import { useRunAsk } from './useRunAsk.tsx'
 import { useRunEnded } from './useRunEnded.ts'
@@ -28,6 +29,7 @@ type Props = {
  * its end, for as long as this stays mounted.
  */
 export function CompanyRunAction({ ticker, kind, label, blocked, title, sentence, onEnded, primary, children }: Props) {
+  const desk = useContext(Workspace)
   const { data: active } = useActiveRuns(ticker)
   const [followed, setFollowed] = useState<number>()
   const { data: run } = useRun(followed)
@@ -37,12 +39,13 @@ export function CompanyRunAction({ ticker, kind, label, blocked, title, sentence
   if (working && working.id !== followed) setFollowed(working.id)
   const offered = active !== undefined && !working && !(run && isActive(run))
 
-  useRunEnded(followed, ticker, onEnded)
+  useRunEnded(desk ? undefined : followed, ticker, onEnded)
 
   // The button of the run just started is gone, so the focus goes to the run's heading.
   const { ask, dialog } = useRunAsk((started) => {
     startedRunRef.current = started.id
     setFollowed(started.id)
+    desk?.follow(started)
   })
 
   const button = label && offered && (
@@ -60,7 +63,7 @@ export function CompanyRunAction({ ticker, kind, label, blocked, title, sentence
   const progressed = (
     <>
       {dialog}
-      {followed !== undefined && (
+      {!desk && followed !== undefined && (
         <div className="w-full min-w-0">
           <RunProgress runId={followed} focusRequestRef={startedRunRef} />
         </div>
