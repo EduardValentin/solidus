@@ -1,13 +1,11 @@
 import { useContext, useId, type ReactNode } from 'react'
 
 import { useRetryMessage, type Message } from '../../api/thread.ts'
-import { Button, ButtonLink } from '../../ui/Button.tsx'
-import { day } from '../../ui/format.ts'
+import { Button } from '../../ui/Button.tsx'
 import { Workspace } from '../company/workspace.ts'
 import { AnalysisText } from '../research/AnalysisText.tsx'
 import { Refusal } from '../../ui/Refusal.tsx'
 import { Status } from '../../ui/Status.tsx'
-import { Text } from '../../ui/Text.tsx'
 import { splitFollowUp } from './passage.ts'
 import { BusyNote } from './BusyNote.tsx'
 
@@ -25,19 +23,13 @@ const SENT_AGAIN = ['failed', 'cancelled', 'budget_reached']
 
 export function Exchange({ ticker, message, position, busy, onSent, action }: Props) {
   const { question, quote } = splitFollowUp(message.text)
-  const desk = useContext(Workspace)
   const retry = useRetryMessage(ticker)
   const busyId = useId()
-  const { state, started_runs, run_id } = message.reply
+  const { state, started_runs } = message.reply
+  const retryable = SENT_AGAIN.includes(state)
 
   return (
-    <div className="grid min-w-0 gap-2 border-rule pb-4 not-first:border-t not-first:pt-3">
-      <div className={position === 0 && state === 'done' ? 'sr-only' : 'flex flex-wrap items-center justify-between gap-2'}>
-        <Text kind="quiet">
-          {position === 0 ? 'Original question' : `Follow-up ${position}`} · {day(message.sent_at)}
-        </Text>
-        <Status status={state} />
-      </div>
+    <div className="grid min-w-0 gap-3 not-first:pt-5 has-[+form]:pb-4">
       {position > 0 && quote && (
         <blockquote className="border-l-2 border-accent pl-3 text-control whitespace-pre-wrap text-secondary wrap-anywhere">
           {quote}
@@ -54,45 +46,36 @@ export function Exchange({ ticker, message, position, busy, onSent, action }: Pr
           Started run {run.run_id}: {run.kind}, {run.status_label}
         </p>
       ))}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <ButtonLink
-          to={`/runs?run=${run_id}`}
-          variant="plain"
-          className="-ml-3"
-          onClick={(event) => {
-            if (!desk || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-            event.preventDefault()
-            desk.viewRun(run_id)
-          }}
-        >
-          View run
-        </ButtonLink>
-        {action}
-        {SENT_AGAIN.includes(state) && (
-          <>
-            {busy && <BusyNote unseen id={busyId} />}
-            <Button
-              aria-describedby={busy ? busyId : undefined}
-              pending={retry.isPending}
-              unavailable={busy}
-              onClick={() =>
-                retry.mutateAsync(message.id).then(
-                  (sent) => onSent(sent.message.id),
-                  () => {},
-                )
-              }
-            >
-              Send again
-            </Button>
-          </>
-        )}
-      </div>
+      {(action || retryable) && (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {action}
+          {retryable && (
+            <>
+              {busy && <BusyNote unseen id={busyId} />}
+              <Button
+                aria-describedby={busy ? busyId : undefined}
+                pending={retry.isPending}
+                unavailable={busy}
+                onClick={() =>
+                  retry.mutateAsync(message.id).then(
+                    (sent) => onSent(sent.message.id),
+                    () => {},
+                  )
+                }
+              >
+                Send again
+              </Button>
+            </>
+          )}
+        </div>
+      )}
       <Refusal error={retry.error} />
     </div>
   )
 }
 
 function Outcome({ reply }: { reply: Message['reply'] }) {
+  const desk = useContext(Workspace)
   const { state, text, error } = reply
 
   if (state === 'done') return <Answer text={text} selectable />
@@ -105,7 +88,7 @@ function Outcome({ reply }: { reply: Message['reply'] }) {
     )
   if (state === 'failed') return <Answer text={error ?? 'The run ended before it returned an answer.'} />
   if (state === 'cancelled') return <Answer text="You stopped the run." />
-  return <Answer text="The reply is being written." />
+  return <div><Status status="working" onOpen={desk ? () => desk.viewRun(reply.run_id) : undefined} /></div>
 }
 
 function Answer({ text, selectable }: { text: string | null; selectable?: boolean }) {

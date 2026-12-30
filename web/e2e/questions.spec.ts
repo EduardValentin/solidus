@@ -40,7 +40,7 @@ const group = (...messages: Message[]): Schemas['QuestionGroup'] => {
   }
 }
 
-async function answerFromTheMocks(page: Page, origin: string) {
+async function answerFromTheMocks(page: Page, origin: string, keepWorking = false) {
   const elsewhere: string[] = []
   const unmocked: string[] = []
   const sent: Schemas['MessageSend'][] = []
@@ -62,7 +62,7 @@ async function answerFromTheMocks(page: Page, origin: string) {
       more: 0,
     }
     // The reply ends after the page has been told once that it is being written.
-    if (answered) {
+    if (answered && !keepWorking) {
       answered.reply.state = 'done'
       answered.reply.text = answered.id === 3 ? 'Revenue was $46.4 billion (metrics, FY2026).' : 'It was $46.3 billion (metrics, FY2025).'
       writing = null
@@ -165,7 +165,7 @@ for (const width of [320, 1440]) {
     test.use({ hasTouch: width === 320, viewport: { width, height: 780 } })
 
     test('attaches a passage to its own conversation and preserves the draft', async ({ page, baseURL }) => {
-      const { sent } = await answerFromTheMocks(page, new URL(baseURL!).origin)
+      const { sent } = await answerFromTheMocks(page, new URL(baseURL!).origin, true)
       await page.goto('/companies/NKE')
       await page.getByRole('button', { name: 'Ask', exact: true }).click()
       const assistant = page.getByRole('complementary', { name: 'Research assistant' })
@@ -205,6 +205,9 @@ for (const width of [320, 1440]) {
 
       await expect(assistant.getByRole('heading', { name: 'How often?' })).toBeFocused()
       await expect(assistant.locator('blockquote')).toHaveText('$1.57 per share')
+      await expect(assistant.getByText('Working', { exact: true })).toHaveCount(1)
+      await expect(assistant.getByRole('link', { name: 'View run' })).toHaveCount(0)
+      await expect(assistant.getByRole('button', { name: 'Follow up', exact: true })).toHaveCount(0)
       expect(sent).toEqual([{ text: 'Quoted from the answer\n> $1.57 per share\n\nHow often?', follow_up_to: 2 }])
     })
   })

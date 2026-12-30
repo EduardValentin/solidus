@@ -40,16 +40,15 @@ describe('QuestionGroup', () => {
     )
 
     const summary = container.querySelector('summary')!
-    expect(summary).toHaveTextContent('3 Nov 2026 · 2 follow-ups')
+    expect(summary).toHaveTextContent('3 Nov 2026')
     expect(summary).toHaveTextContent('Did cash cover it?')
-    expect(summary).toHaveTextContent('Done')
+    expect(summary).not.toHaveTextContent('Done')
     expect(screen.getAllByRole('heading', { level: 3 }).map((each) => each.textContent)).toEqual([
       'And before?',
       'And buybacks?',
     ])
-    expect(container).toHaveTextContent(
-      /Original question · 1 Nov 2026.*Answer 1.*Follow-up 1 · 2 Nov 2026.*Answer 2.*Follow-up 2 · 3 Nov 2026.*Answer 3/,
-    )
+    expect(container).toHaveTextContent(/Answer 1.*And before\?.*Answer 2.*And buybacks\?.*Answer 3/)
+    expect(container).not.toHaveTextContent(/Follow-up [0-9]|View run|Done/)
   })
 
   it("shows a failed reply's reason and sends it again", async () => {
