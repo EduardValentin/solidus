@@ -73,9 +73,9 @@ export function Arranging({ ticker, start, template, onUnsaved, actions }: Props
   function removalOf(panel: DraftPanel) {
     if (template) {
       const pages = counted(template.companies.length, 'company', 'companies')
-      return `${template.name} and the pages of ${pages} lose this panel. It is deleted when you press ${done}.`
+      return `${done} removes this panel from ${template.name} and ${pages}.`
     }
-    return panel.own ? 'This panel belongs to this company alone. It is deleted when you press Done.' : undefined
+    return panel.own ? 'Done deletes this company-only panel.' : undefined
   }
 
   function takeOff(panel: DraftPanel, how: 'hide' | 'remove') {
@@ -156,7 +156,7 @@ export function Arranging({ ticker, start, template, onUnsaved, actions }: Props
           actions,
         )}
       <div ref={rest} className="grid min-w-0 content-start gap-4 medium:col-span-7 medium:col-start-1">
-        {save.error && <Refusal lead="The arrangement could not be saved" error={save.error} />}
+        {save.error && <Refusal lead="Couldn’t save layout" error={save.error} />}
         <Select
           label="Subject"
           data-control="tab"
@@ -166,7 +166,7 @@ export function Arranging({ ticker, start, template, onUnsaved, actions }: Props
           <TabOptions tabs={start.tabs} />
         </Select>
         {rows.length === 0 ? (
-          <State kind="empty">No panel is on this subject.</State>
+          <State kind="empty">No panels here.</State>
         ) : (
           <PanelList
             panels={rows}

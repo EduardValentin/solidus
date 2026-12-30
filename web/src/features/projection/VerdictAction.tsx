@@ -13,10 +13,10 @@ export function VerdictAction({ ticker, state }: Props) {
     <CompanyRunAction
       ticker={ticker}
       kind="verdict"
-      label="Get the verdict"
+      label="Get verdict"
       blocked={state === 'settled' ? undefined : 'Settle the projection first'}
-      title="Get the verdict"
-      sentence={`An agent answers the ten questions for ${ticker} from its research and its settled projection.`}
+      title="Get verdict"
+      sentence={`Assess ${ticker} using its research and settled projection.`}
       onEnded={() => client.invalidateQueries({ queryKey: verdictKey(ticker) })}
     />
   )

@@ -60,6 +60,7 @@ export function useLayout(ticker: string) {
 /** What the page names, for finding a figure: read only when asked for. */
 export function usePanelLines(ticker: string) {
   return useQuery({
+    enabled: !!ticker,
     queryKey: linesKey(ticker),
     queryFn: () => request<Schemas['PanelLinesAnswer']>('GET', `${layoutPath(ticker)}/lines?limit=${MOST_LINES}`),
   })

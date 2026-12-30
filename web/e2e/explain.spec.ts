@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 
 import type { components } from '../src/api/schema'
-import { NO_QUESTIONS, NO_RESEARCH, NO_UPDATE } from './support.ts'
+import { NO_QUESTIONS, NO_RESEARCH, NO_UPDATE, tabTo } from './support.ts'
 
 type Schemas = components['schemas']
 type Panel = Schemas['PanelAnswer']
@@ -172,17 +172,13 @@ test('open the explanation of return on invested capital on NKE by keyboard, rea
   await expect(dialog).toBeHidden()
   expect(explained()).toEqual([])
 
-  await page.getByRole('radio', { name: 'Annual' }).focus()
-  await page.keyboard.press('Tab')
-  for (let presses = 0; presses < 10; presses++) {
-    if (await control.evaluate((element) => element === document.activeElement)) break
-    await page.keyboard.press('Tab')
-  }
+  await page.getByRole('button', { name: 'Ask', exact: true }).focus()
+  await tabTo(page, control)
   await expect(control).toBeFocused()
   await page.keyboard.press('Enter')
 
   await dialog.getByRole('button', { name: 'Explain' }).press('Enter')
-  await expect(dialog.getByRole('heading', { name: 'How it was worked out for NKE, FY2026' })).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: 'Calculation · NKE, FY2026' })).toBeVisible()
   await expect(dialog.getByText('nopat', { exact: true })).toBeVisible()
   await expect(dialog.getByText('average invested capital', { exact: true })).toBeVisible()
   await expect(dialog.getByRole('row', { name: 'Operating profit after tax 3,100 USD millions' })).toBeVisible()
@@ -207,7 +203,7 @@ test("a row's explanation opens by keyboard and stays inside a phone's screen", 
   await control.focus()
   await page.keyboard.press('Space')
 
-  const heading = page.getByRole('dialog').getByRole('heading', { name: 'How it was worked out for NKE, FY2026' })
+  const heading = page.getByRole('dialog').getByRole('heading', { name: 'Calculation · NKE, FY2026' })
   await expect(heading).toBeVisible()
 
   const table = page.locator('div[aria-label="Returns, exact values"]')

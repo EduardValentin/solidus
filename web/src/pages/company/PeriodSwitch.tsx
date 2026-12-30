@@ -7,11 +7,13 @@ const choices = [
 ] as const
 
 export function PeriodSwitch({
+  title,
   periodType,
   onChange,
 }: {
+  title: string
   periodType: PeriodType
   onChange: (next: PeriodType) => void
 }) {
-  return <SegmentedControl label="Period" value={periodType} options={choices} onChange={onChange} />
+  return <SegmentedControl label={title + ' period'} value={periodType} options={choices} onChange={onChange} />
 }

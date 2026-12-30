@@ -353,7 +353,7 @@ describe('CompanyPage', () => {
       '/companies/NKE/questions#question-1',
     )
     expect(screen.getByRole('textbox', { name: 'Ask a new question about NIKE, Inc.' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Research this company' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Start research' })).toBeVisible()
   })
 
   it('shows no questions for a company that is not loaded', async () => {
@@ -386,7 +386,7 @@ describe('CompanyPage', () => {
       if (url === '/api/companies') return [company()]
     })
     const arrange = companyMenu()
-    await screen.findByRole('button', { name: 'Research this company' })
+    await screen.findByRole('button', { name: 'Start research' })
     arrange.focus()
 
     written = true

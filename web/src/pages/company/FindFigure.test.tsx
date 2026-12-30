@@ -35,6 +35,7 @@ const STATEMENT = table(
 
 function open(path = '/companies/NKE') {
   return openCompany((method, url) => {
+    if (url.includes('/companies/search')) return []
     if (url.includes('/layout/lines')) return { company: 'NKE', lines: LINES, more: 0 }
     if (url.includes('/layout') && method === 'GET') return LAYOUT
     if (url.includes('/panels/5/data')) {
@@ -44,17 +45,17 @@ function open(path = '/companies/NKE') {
   }, path)
 }
 
-const button = () => screen.findByRole('button', { name: 'Find a figure' })
+const button = () => screen.findByRole('button', { name: 'Search' })
 const address = () => screen.getByTestId('address').textContent
 
 async function find(query: string, result: RegExp) {
   await userEvent.click(await button())
-  const dialog = screen.getByRole('dialog', { name: 'Find a figure' })
-  await userEvent.type(within(dialog).getByRole('searchbox', { name: 'Figure name' }), query)
+  const dialog = screen.getByRole('dialog', { name: 'Search' })
+  await userEvent.type(within(dialog).getByRole('searchbox', { name: 'Company, ticker or figure' }), query)
   await userEvent.click(await within(dialog).findByRole('button', { name: result }))
 }
 
-describe('Find a figure', () => {
+describe('Search', () => {
   beforeEach(() => {
     vi.stubGlobal(
       'ResizeObserver',
@@ -94,7 +95,7 @@ describe('Find a figure', () => {
 
     await userEvent.type(screen.getByRole('searchbox'), 'zzz')
 
-    expect(await screen.findByText(/No matching figure for “zzz”/)).toHaveAttribute('role', 'status')
+    expect(await screen.findByText(/No matches for “zzz”/)).toHaveAttribute('role', 'status')
     await userEvent.click(screen.getByRole('button', { name: 'Clear search' }))
     expect(screen.getByRole('searchbox')).toHaveFocus()
   })
@@ -142,7 +143,7 @@ describe('Find a figure', () => {
     await find('roic', /Return on invested capital/)
 
     await waitFor(() => expect(screen.getByRole('region', { name: 'Return on invested capital' })).toHaveFocus())
-    expect(address()).toBe('#growth-returns')
+    expect(address()).toBe('?period=quarterly#growth-returns')
   })
 
   it('takes the first result on Enter', async () => {

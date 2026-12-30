@@ -17,7 +17,6 @@ describe('AppRoutes', () => {
     const main = screen.getByRole('main')
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeVisible()
     expect(within(main).getByRole('heading', { level: 1, name: 'Page not found' })).toHaveFocus()
-    expect(main).toHaveTextContent('There is no page at this address.')
     expect(within(main).getByRole('link', { name: 'Companies' })).toHaveAttribute('href', '/investing-research')
   })
 })

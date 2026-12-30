@@ -50,7 +50,7 @@ describe('ProjectionTable', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Explain Gross profit' }))
     const dialog = screen.getByRole('dialog', { name: 'Gross profit' })
     expect(dialog).toHaveTextContent('US dollars, millions')
-    expect(dialog).toHaveTextContent('Computed from other figures')
+    expect(dialog).toHaveTextContent('Calculated')
     expect(dialog).toHaveTextContent('revenue * gross_margin / 100')
     const link = within(dialog).getByRole('link', { name: 'Gross margin' })
     expect(link).toHaveAttribute('href', '/companies/NKE/projection#row-gross_margin')
@@ -69,7 +69,7 @@ describe('ProjectionTable', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'Earnings per share' })
     expect(dialog).toHaveTextContent('US dollars per share')
-    expect(within(dialog).getAllByText('Computed from other figures')).toHaveLength(1)
+    expect(within(dialog).getAllByText('Calculated')).toHaveLength(1)
     expect(within(dialog).queryByRole('link')).not.toBeInTheDocument()
   })
 

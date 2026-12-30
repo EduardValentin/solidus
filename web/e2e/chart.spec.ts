@@ -580,5 +580,23 @@ test('overview pairs profit and capital bridges with trends and shows annual est
   await ratios.getByRole('button', { name: 'Data table' }).click()
   await expect(ratios.getByRole('table')).toContainText('2.50×')
   await page.setViewportSize({ width: 320, height: 800 })
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
+
+test('switching a paired overview chart keeps keyboard focus through loading', async ({ page, baseURL }) => {
+  await openCompany(page, baseURL!, { overview: true })
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/panels/1/data*', async (route) => {
+    await pending
+    await route.fallback()
+  })
+  const panel = region(page, 'Revenue and margin')
+  const quarterly = panel.getByRole('radio', { name: 'Quarterly' })
+  await panel.getByRole('radio', { name: 'Annual' }).press('ArrowRight')
+  await expect(panel.getByText('Loading')).toBeAttached()
+  await expect(quarterly).toBeFocused()
+  release()
+  await expect(page.getByRole('region', { name: 'Revenue to net income' })).toBeVisible()
+  await expect(quarterly).toBeFocused()
 })

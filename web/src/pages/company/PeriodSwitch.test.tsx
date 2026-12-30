@@ -8,7 +8,7 @@ const radio = (name: string) => screen.getByRole('radio', { name })
 const drawn = () => vi.waitFor(() => expect(screen.getAllByRole('slider', { name: /FY2024 – FY2026/ })).toHaveLength(2))
 
 describe('PeriodSwitch', () => {
-  it('asks every following panel again with the other period type', async () => {
+  it('asks the selected panel again with the other period type', async () => {
     const { asked } = openCompany()
     await drawn()
 
@@ -16,7 +16,7 @@ describe('PeriodSwitch', () => {
 
     await vi.waitFor(() => expect(asked('/panels/1/data?period_type=Q')).toHaveLength(1))
     expect(radio('Quarterly')).toBeChecked()
-    expect(screen.getByTestId('address')).toHaveTextContent('?period=quarterly')
+    expect(screen.getByTestId('address')).toHaveTextContent('?period-1=quarterly')
   })
 
   it('does not ask a panel that stays annual', async () => {

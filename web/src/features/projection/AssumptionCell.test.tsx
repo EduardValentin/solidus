@@ -134,12 +134,12 @@ describe('AssumptionCell', () => {
     await type('400')
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'This value is not allowed: growth is too high; revenue would be negative',
+      'Invalid value · growth is too high; revenue would be negative',
     )
     expect(field()).toHaveValue('400')
     expect(field()).toHaveFocus()
     expect(field()).toBeInvalid()
-    expect(field()).toHaveAccessibleDescription(/This value is not allowed/)
+    expect(field()).toHaveAccessibleDescription(/Invalid value/)
     expect(screen.getByText('Stored: 3')).toBeInTheDocument()
 
     await userEvent.keyboard('{Escape}')
@@ -153,7 +153,7 @@ describe('AssumptionCell', () => {
 
     await type('4')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('This could not be saved. Try again.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save. Try again.')
     expect(field()).toHaveValue('4')
     expect(screen.getByText('Stored: 3')).toBeInTheDocument()
   })
@@ -168,7 +168,7 @@ describe('AssumptionCell', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Explain Gross profit' }))
 
-    expect(screen.getByRole('dialog')).toHaveTextContent('Computed from other figures')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Calculated')
   })
 
   it.each(['', 'ten', '1,000', 'Infinity'])('an entry that is not a number is not sent: "%s"', async (entry) => {

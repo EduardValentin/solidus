@@ -48,7 +48,7 @@ describe('CloseGapsAction', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Close gaps' }))
     expect(screen.getByRole('dialog', { name: 'Close gaps' })).toHaveTextContent(
-      'The agent checks the statements of NKE and its peers. For gaps that remain, it can cite the annual report for an amount, an explicit zero or a line that is not separately disclosed. Unclear gaps stay open.',
+      'Check NKE and peer filings. Unverified gaps stay open.',
     )
     await vi.waitFor(() => expect(screen.getByRole('spinbutton')).toHaveValue(3))
     await userEvent.click(screen.getByRole('button', { name: 'Start' }))
@@ -83,7 +83,7 @@ describe('CloseGapsAction', () => {
     show({ last: [completed] })
 
     expect(
-      await screen.findByText('Closing was last tried on 24 Dec 2026: Regions are not reported.'),
+      await screen.findByText('Last attempt · 24 Dec 2026: Regions are not reported.'),
     ).toBeInTheDocument()
   })
 
@@ -93,6 +93,6 @@ describe('CloseGapsAction', () => {
   ])('says how a run without a result ended', async (ending, words) => {
     show({ last: [run({ ...ending, finished_at: '2026-12-24T12:00:00Z' })] })
 
-    expect(await screen.findByText(`Closing was last tried on 24 Dec 2026: ${words}`)).toBeInTheDocument()
+    expect(await screen.findByText(`Last attempt · 24 Dec 2026: ${words}`)).toBeInTheDocument()
   })
 })

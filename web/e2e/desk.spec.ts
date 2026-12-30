@@ -96,7 +96,7 @@ for (const width of [320, 393, 820, 1024, 1440]) {
     } else {
       await assistant.getByText('Actions', { exact: true }).click()
     }
-    await expect(assistant.getByRole('button', { name: 'Research this company' })).toBeVisible()
+    await expect(assistant.getByRole('button', { name: 'Start research' })).toBeVisible()
     await expect(assistant.getByRole('button', { name: 'Propose again' })).toBeVisible()
     if (width <= 760) {
       await assistant.getByRole('button', { name: /NKE Actions/ }).click()

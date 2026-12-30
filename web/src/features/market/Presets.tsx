@@ -63,8 +63,8 @@ export function Presets({ averages, figures, available, apply }: Props) {
         <Field label="Preset name" className="flex-1" maxLength={50} value={input} onChange={(e) => setInput(e.target.value)} />
         <Button type="submit" unavailable={!name || !(averages.length || figures.length)}>{exists ? 'Update' : 'Save'}</Button>
       </form>
-      <p className="text-caption text-quiet">Save selected indicators for any company in this browser.</p>
-      {error && <p role="alert">Could not save changes in this browser.</p>}
+      <p className="text-caption text-quiet">Presets stay in this browser.</p>
+      {error && <p role="alert">Couldn’t save preset.</p>}
     </div>
   )
 }

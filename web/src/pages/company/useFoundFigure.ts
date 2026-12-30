@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router'
 
-import type { Panel, PanelLine, PeriodType, Tab } from '../../api/panels.ts'
+import type { Panel, PanelLine, Tab } from '../../api/panels.ts'
 import { keepInView } from '../../features/company/keepInView.ts'
+import { setPeriod } from './usePeriodType.ts'
 
 type Found = { line: PanelLine; inTable: boolean }
 
@@ -12,7 +13,6 @@ type Found = { line: PanelLine; inTable: boolean }
  */
 export function useFoundFigure(
   panels: Panel[] | undefined,
-  periodType: PeriodType,
   chooseTab: (tab: Tab, search?: string, panelId?: number) => void,
 ) {
   const { search } = useLocation()
@@ -30,14 +30,17 @@ export function useFoundFigure(
   )
 
   function choose(line: PanelLine) {
-    const isTable = panels?.find((panel) => panel.id === line.panel_id)?.type === 'table'
+    const panel = panels?.find((panel) => panel.id === line.panel_id)
+    const isTable = panel?.type === 'table'
     // A breakdown's member is a series keyed `breakdown/member`, with a row of its own at All data.
     const inTable = line.kind === 'row' || (line.kind === 'series' && (isTable || !!line.key?.includes('/')))
     if (inTable) setAtAllData((ids) => new Set(ids).add(line.panel_id))
     setFound({ line, inTable })
 
     const params = new URLSearchParams(search)
-    if (line.annual_only && periodType === 'Q') params.delete('period')
+    if (line.annual_only && panel?.basis === 'switches') {
+      setPeriod(params, line.panel_id, 'FY')
+    }
     chooseTab(line.tab, params.size ? `?${params}` : '', line.tab === 'statements' ? line.panel_id : undefined)
   }
 

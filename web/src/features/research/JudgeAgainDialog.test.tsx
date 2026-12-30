@@ -57,7 +57,7 @@ describe('JudgeAgainDialog', () => {
     renderWithClient(<JudgeAgainDialog ticker="NKE" items={items} />)
     const button = screen.getByRole('button', { name: 'Judge again' })
 
-    await vi.waitFor(() => expect(button).toHaveAccessibleDescription('A run is working for this company'))
+    await vi.waitFor(() => expect(button).toHaveAccessibleDescription('Run in progress'))
     await userEvent.click(button)
 
     expect(screen.queryByRole('dialog')).toBeNull()

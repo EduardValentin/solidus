@@ -107,7 +107,7 @@ export function PricePlot({
         </div>
       )}
       {layers.units > 1 && <p className="mb-4 text-caption text-secondary">Each indicator unit has its own scale.</p>}
-      {!values.length && !layers.units && <p role="status">No values in this range.</p>}
+      {!values.length && !layers.units && <p role="status">No data in range.</p>}
       <div className={'@container mt-3 mb-10 ' + (values.length ? 'mr-16 ' : '') +
         (layers.axis ? (values.length ? 'medium:ml-16 ' : 'ml-16 ') : '') +
         (expanded ? 'h-[max(16rem,calc(100dvh-22rem))]' : 'h-56 medium:h-80')}>

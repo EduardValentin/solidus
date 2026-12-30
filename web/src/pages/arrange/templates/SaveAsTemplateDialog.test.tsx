@@ -17,8 +17,8 @@ function open(save: () => unknown = () => ({ ...retail(), not_copied: NOT_COPIED
 }
 
 async function openDialog() {
-  await userEvent.click(await screen.findByRole('button', { name: 'Save this page as a template' }))
-  return within(screen.getByRole('dialog', { name: 'Save this page as a template' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Save as template' }))
+  return within(screen.getByRole('dialog', { name: 'Save as template' }))
 }
 
 describe('SaveAsTemplateDialog', () => {
@@ -49,14 +49,14 @@ describe('SaveAsTemplateDialog', () => {
     await userEvent.click(dialog.getByRole('button', { name: 'Use this template for NKE' }))
     await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Move Inventory' })).toBeVisible())
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Save this page as a template' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Save as template' })).toHaveFocus()
     expect(writes().at(-1)).toEqual(['PUT', '/companies/NKE/layout-template', { template_id: 2 }])
   })
 
   it('says that the hidden panel is left out, before and after saving', async () => {
     open(() => ({ ...retail(), not_copied: [] }))
     const dialog = await openDialog()
-    expect(dialog.getByText('1 hidden panel is left out of the template. To include it, restore it and press Done first.')).toBeVisible()
+    expect(dialog.getByText('1 hidden panel excluded.')).toBeVisible()
 
     await userEvent.type(dialog.getByRole('textbox', { name: 'Name' }), 'Retail{Enter}')
 
@@ -81,10 +81,10 @@ describe('SaveAsTemplateDialog', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Move Returns up' }))
     const dialog = await openDialog()
 
-    expect(dialog.getByText(/^The unsaved changes are not in the template/)).toBeVisible()
+    expect(dialog.getByText(/^Only saved changes are included/)).toBeVisible()
     await userEvent.type(dialog.getByRole('textbox', { name: 'Name' }), 'Retail{Enter}')
     await dialog.findByRole('button', { name: 'Use this template for NKE' })
-    expect(dialog.getByText('Using it discards the unsaved changes on this page.')).toBeVisible()
+    expect(dialog.getByText('Applying this template discards unsaved changes.')).toBeVisible()
   })
 
   it('says the count is of the saved page while there are unsaved changes', async () => {

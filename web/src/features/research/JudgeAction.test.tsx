@@ -42,8 +42,8 @@ describe('JudgeAction', () => {
     renderWithClient(<JudgeAction ticker="NKE" target="panel:7" exists={false} />)
     const button = screen.getByRole('button', { name: 'Judge this' })
 
-    await vi.waitFor(() => expect(button).toHaveAccessibleDescription('A run is working for this company'))
-    expect(screen.getByText('A run is working for this company')).toBeVisible()
+    await vi.waitFor(() => expect(button).toHaveAccessibleDescription('Run in progress'))
+    expect(screen.getByText('Run in progress')).toBeVisible()
     await userEvent.click(button)
 
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -54,9 +54,9 @@ describe('JudgeAction', () => {
     renderWithClient(<JudgeAction ticker="NKE" target="panel:7" exists={false} plain />)
     const button = screen.getByRole('button', { name: 'Judge this' })
 
-    await vi.waitFor(() => expect(button).toHaveAccessibleDescription('A run is working for this company'))
+    await vi.waitFor(() => expect(button).toHaveAccessibleDescription('Run in progress'))
 
-    expect(screen.getByText('A run is working for this company')).not.toBeVisible()
+    expect(screen.getByText('Run in progress')).not.toBeVisible()
   })
 
   it("shows the service's reasons when the start is refused", async () => {

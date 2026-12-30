@@ -23,9 +23,9 @@ import {
 import { CompanyNotes } from './CompanyNotes.tsx'
 import { NO_FILTER, matches } from './filter.ts'
 import { Filters } from './Filters.tsx'
-import { LoadProgress } from './LoadProgress.tsx'
+import { LoadProgress } from '../../features/companies/LoadProgress.tsx'
 import { useKeptFilter } from './useKeptFilter.ts'
-import type { Loads } from './useLoads.ts'
+import type { Loads } from '../../features/companies/useLoads.ts'
 
 type Key = 'favourite' | 'company' | 'trend' | 'revenue' | 'growth' | 'depth' | 'status' | 'base' | 'open'
 
@@ -114,7 +114,7 @@ export function CompanyTable({ companies, projections = [], loads, onFollow }: P
       </VisuallyHidden>
       {shown.length === 0 ? (
         <State kind="unmatched" action={<Button onClick={() => setFilter(NO_FILTER)}>Clear filters</Button>}>
-          No company matches these filters.
+          No matching companies.
         </State>
       ) : (
         <RowTable

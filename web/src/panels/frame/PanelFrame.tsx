@@ -24,6 +24,8 @@ type Props = BodyProps & {
   ticker: string
   onLevel: (level: Level) => void
   saveError?: string | null
+  controls?: ReactNode
+  heading?: ReactNode
   mark?: string | null
   actions?: MenuItem[]
   markers?: ReactNode
@@ -32,7 +34,7 @@ type Props = BodyProps & {
 }
 
 export function PanelFrame(props: Props) {
-  const { ticker, mark, actions = [], markers, renewal, onLevel, saveError, arrange, ...body } = props
+  const { ticker, mark, heading, controls, actions = [], markers, renewal, onLevel, saveError, arrange, ...body } = props
   const { panel, level, data } = body
   const [dialog, setDialog] = useState<'larger' | 'explain' | 'detail'>()
   const [chartActions, setChartActions] = useState<HTMLDivElement | null>(null)
@@ -84,7 +86,8 @@ export function PanelFrame(props: Props) {
           id={id}
           tabIndex={-1}
           as="h3"
-          title={title}
+          title={heading ?? title}
+          controls={controls}
           meta={
             renewal ? (
               <>
@@ -170,6 +173,7 @@ export function PanelFrame(props: Props) {
         >
           <div className="grid gap-3">
             {detail(close)}
+            {controls}
             <DetailBody {...body} />
             {notes && <NotesList notes={notes} />}
           </div>
@@ -187,7 +191,8 @@ export function PanelFrame(props: Props) {
 function DetailBody(props: BodyProps) {
   const { panel, data, level } = props
   const trend = <PanelBody {...props} level="trend" />
-  if (!data || data.unavailable || panel.broken)
+  if (!data) return trend
+  if (data.unavailable || panel.broken)
     return <NotAvailable reason={panel.broken ?? data?.unavailable ?? 'Not available for this company'} />
   const period = rangeWords(periodsAt(level, data.periods))
   const missing = data.headline?.value === null

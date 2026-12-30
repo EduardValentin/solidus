@@ -26,9 +26,9 @@ export function TemplateChooser({ layout, templates, arrangement, unsaved, choos
 
   const lost = [
     ...(!arrangement || changedByCompany(layout, arrangement)
-      ? [`What ${company} changed in ${current.name}’s order, tabs, levels, titles and hidden panels is dropped.`]
+      ? [`${company} customizations to ${current.name} will be lost.`]
       : []),
-    ...(unsaved ? ['The unsaved changes on this page are discarded.'] : []),
+    ...(unsaved ? ['Unsaved changes will be lost.'] : []),
   ]
 
   function choose(id: number) {

@@ -89,7 +89,7 @@ describe('QuarterUpdateChecklist', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Start the update' }))
     const dialog = screen.getByRole('dialog', { name: 'Update for FY2027Q1' })
     expect(dialog).toHaveTextContent(
-      'The service refreshes NKE, reads the KPIs it can by rule, and starts agents only for what is checked.',
+      'Refresh NKE and its KPIs. Run agents only for selected items.',
     )
     await waitFor(() => expect(within(dialog).getByRole('spinbutton')).toHaveValue(5))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Start' }))

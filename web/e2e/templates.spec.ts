@@ -140,9 +140,9 @@ for (const width of [1440, 390]) {
     const { unmocked } = await answerFromTheMocks(page)
 
     await page.goto('/companies/NKE/arrange')
-    await tabTo(page, page.getByRole('button', { name: 'Save this page as a template' }), 40)
+    await tabTo(page, page.getByRole('button', { name: 'Save as template' }), 40)
     await page.keyboard.press('Enter')
-    const dialog = page.getByRole('dialog', { name: 'Save this page as a template' })
+    const dialog = page.getByRole('dialog', { name: 'Save as template' })
     await dialog.getByLabel('Name').press('R')
     await page.keyboard.type('etail')
     await page.keyboard.press('Enter')

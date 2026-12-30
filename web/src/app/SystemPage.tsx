@@ -50,7 +50,6 @@ import {
   CompanyLayout,
   SubjectPicker,
   PanelRow,
-  PeriodControls,
 } from '../features/company/CompanyLayout.tsx'
 import { Panel, SectionHeading } from '../ui/Panel.tsx'
 import { SegmentedControl } from '../ui/SegmentedControl.tsx'
@@ -152,7 +151,7 @@ function Actions() {
         </div>
         <div className={actions}>
           <IconButton icon={Star} label="Favourite" pressed={pressed} onClick={() => setPressed(!pressed)} />
-          <IconButton icon={Search} label="Find a figure" onClick={() => setOpen(true)} />
+          <IconButton icon={Search} label="Search" onClick={() => setOpen(true)} />
           <IconButton icon={Trash2} label="Remove example" variant="destructive" onClick={() => toast('Removed')} />
           <IconButton icon={Star} label="Unavailable" disabled />
           <Menu
@@ -641,7 +640,7 @@ function LongForms() {
           />
         </PinnedControls>
       </Panel>
-      <State framed kind="empty" action={<Button variant="primary">Propose a projection</Button>}>
+      <State framed kind="empty" action={<Button variant="primary">Propose projection</Button>}>
         No projection yet.
       </State>
     </div>
@@ -808,17 +807,12 @@ function Gallery() {
         <CompanyLayout
           current={view === 'growth' ? 'Growth & returns' : 'Overview'}
           subjects={subjects}
-          controls={
-            <PeriodControls date="FY2025 · Year ended 31 Dec 2025">
-              <Status status="fine" />
-            </PeriodControls>
-          }
           onSearch={() => setSearch(true)}
         >
           <PriceExample />
           <Charts />
         </CompanyLayout>
-        <Dialog open={search} title="Find a figure" onClose={() => setSearch(false)}>
+        <Dialog open={search} title="Search" onClose={() => setSearch(false)}>
           <Field label="Figure" type="search" />
         </Dialog>
       </Page>

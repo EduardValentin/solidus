@@ -68,7 +68,7 @@ describe('ResearchOverview', () => {
     ]
     open(items, 'loaded')
 
-    expect(await screen.findByRole('button', { name: 'Research this company' })).toBeVisible()
+    expect(await screen.findByRole('button', { name: 'Start research' })).toBeVisible()
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
@@ -76,7 +76,7 @@ describe('ResearchOverview', () => {
   it('offers a first research to a company that only has a projection', async () => {
     open([section('business', { state: 'missing', text: null })], 'projected')
 
-    expect(await screen.findByRole('button', { name: 'Research this company' })).toBeVisible()
+    expect(await screen.findByRole('button', { name: 'Start research' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Research again' })).not.toBeInTheDocument()
   })
 
@@ -86,7 +86,7 @@ describe('ResearchOverview', () => {
   ])('keeps the request when the only item of a loaded company is a withheld %s', async (_kind, withheld) => {
     open([withheld, section('risks', { state: 'missing', text: null })], 'loaded')
 
-    expect(await screen.findByRole('button', { name: 'Research this company' })).toBeVisible()
+    expect(await screen.findByRole('button', { name: 'Start research' })).toBeVisible()
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Read research' })).toHaveAttribute('href', PAGE)
   })

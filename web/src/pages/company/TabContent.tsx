@@ -1,8 +1,7 @@
-import type { ReactNode } from 'react'
+import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 import type { CompanyStatus } from '../../api/companies.ts'
-import type { PeriodType } from '../../api/panels.ts'
 import type { Run } from '../../api/runs.ts'
 import type { JudgmentLookup } from '../../features/research/judgmentLookup.ts'
 import { MarketOverview } from '../../features/market/MarketOverview.tsx'
@@ -10,50 +9,61 @@ import { ResearchOverview } from '../../features/research/ResearchOverview.tsx'
 import { AskQuestion } from '../../features/thread/AskQuestion.tsx'
 import { LatestQuestions } from '../../features/thread/LatestQuestions.tsx'
 import type { PageTab } from '../../features/company/pageTabs.ts'
-import { NavList } from '../../ui/NavList.tsx'
+import { Dialog } from '../../ui/Dialog.tsx'
+import { useIsPhone } from '../../ui/useIsPhone.ts'
+import { NavList, NavTrigger } from '../../ui/NavList.tsx'
 import { PanelGrid } from './PanelGrid.tsx'
 import { PeersEditor } from './PeersEditor.tsx'
 
 type Props = {
   ticker: string
   company: CompanyStatus | undefined
-  financialControls?: ReactNode
   tab: PageTab
-  periodType: PeriodType
   judgments: JudgmentLookup
   onRunStarted: (run: Run) => void
 }
 
-export function TabContent({ ticker, company, tab, financialControls, periodType, judgments, onRunStarted }: Props) {
+export function TabContent({ ticker, company, tab, judgments, onRunStarted }: Props) {
   const { hash, search } = useLocation()
   const statements = tab.key === 'statements' ? tab.panels : []
   const current = statements.find((panel) => hash === '#panel-' + panel.id) ?? statements[0]
+  const phone = useIsPhone()
+  const [picking, setPicking] = useState(false)
+  const picker = phone && statements.length > 1 && current.level !== 'glance'
+  const items = statements.map(({ id, title }) => ({
+    key: String(id), label: title, to: { search, hash: 'panel-' + id },
+  }))
   const panels = current ? [current] : tab.panels
 
   return (
     <div className="grid min-w-0 gap-4">
       {tab.key === 'overview' && company?.loaded_at && <MarketOverview ticker={ticker} />}
-      {financialControls && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-section font-semibold">Financials</h2>
-          {financialControls}
-        </div>
-      )}
-      {statements.length > 1 && (
+      {statements.length > 1 && !picker && (
         <NavList
           label="Statements"
           location="page"
           horizontal="compact"
           current={String(current.id)}
-          items={statements.map(({ id, title }) => ({
-            key: String(id), label: title, to: { search, hash: 'panel-' + id },
-          }))}
+          items={items}
         />
+      )}
+      {picker && picking && (
+        <Dialog open title="Statements" onClose={() => setPicking(false)}>
+          <NavList
+            label="Statements"
+            location="page"
+            current={String(current.id)}
+            onChoose={() => setPicking(false)}
+            items={items}
+          />
+        </Dialog>
       )}
       <PanelGrid
         ticker={ticker}
         panels={panels}
-        periodType={periodType}
+        heading={picker && current ? (
+          <NavTrigger current={current.title} open={picking} onOpen={() => setPicking(true)} />
+        ) : undefined}
         judgments={judgments}
         onRunStarted={onRunStarted}
       />

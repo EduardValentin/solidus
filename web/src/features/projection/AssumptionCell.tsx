@@ -25,7 +25,7 @@ const uncover = (event: FocusEvent) => event.currentTarget.scrollIntoView({ bloc
 const NOT_A_NUMBER = 'Enter a number.'
 
 const failureWords = (error: Error) =>
-  isRefusal(error) ? `This value is not allowed: ${error.reasons.join('; ')}` : 'This could not be saved. Try again.'
+  isRefusal(error) ? `Invalid value · ${error.reasons.join('; ')}` : 'Couldn’t save. Try again.'
 
 /**
  * One assumption in one year: a button that opens into a field, in place or in a sheet on a phone, saved with Enter

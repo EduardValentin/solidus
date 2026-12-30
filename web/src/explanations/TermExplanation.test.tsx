@@ -24,6 +24,6 @@ describe('TermExplanation', () => {
 
     renderWithClient(<TermExplanation entryKind="panel_type" entryKey="radar" />)
 
-    expect(await screen.findByText('There is no explanation of this yet.')).toBeInTheDocument()
+    expect(await screen.findByText('No explanation yet.')).toBeInTheDocument()
   })
 })

@@ -19,12 +19,13 @@ export function Gaps({ open, setOpen, company, onStarted }: Props) {
   return (
     <>
       <Button
+        aria-label={count}
         variant="plain"
         icon={entries ? TriangleAlert : BookOpen}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        {count}
+        {entries ? <>{entries}<span className="max-medium:hidden"> data gap{entries === 1 ? '' : 's'}</span></> : count}
       </Button>
       {open && <GapsDialog count={count} company={company} setOpen={setOpen} onStarted={onStarted} />}
     </>

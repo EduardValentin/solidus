@@ -16,7 +16,7 @@ export function VerdictSummary({ verdict }: { verdict: Verdict }) {
     <div className="grid min-w-0 justify-items-start gap-3 text-control">
       {state === 'missing' && <p>No verdict yet.</p>}
       {state === 'has_findings' && (
-        <Notice tone="warn">This verdict has findings and is not shown as passed.</Notice>
+        <Notice tone="warn">Verdict has unresolved findings.</Notice>
       )}
       {state === 'passed' && <Conclusion verdict={verdict} />}
       {needs_renewal && (
@@ -25,7 +25,7 @@ export function VerdictSummary({ verdict }: { verdict: Verdict }) {
           <span className="text-secondary">Rests on {rests_on}</span>
         </p>
       )}
-      {projection_changed_since && <Notice tone="warn">The projection changed after this verdict.</Notice>}
+      {projection_changed_since && <Notice tone="warn">Projection changed since this verdict.</Notice>}
       <Text kind="note" as="p">
         {returns_note}
       </Text>
@@ -36,7 +36,7 @@ export function VerdictSummary({ verdict }: { verdict: Verdict }) {
           trailing={ArrowRight}
           className="-ml-3"
         >
-          Read the verdict
+          View verdict
         </ButtonLink>
       )}
     </div>

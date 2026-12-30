@@ -28,13 +28,13 @@ export function ScopeSelect({ scope, unsaved, onScope }: Props) {
       </Select>
       {asked && (
         <ConfirmDialog
-          title="Discard the unsaved changes?"
-          action="Discard the changes"
+          title="Discard changes?"
+          action="Discard changes"
           destructive
           onConfirm={discard}
           onClose={() => setAsked(undefined)}
         >
-          <p>Changing what you arrange starts again from what is saved.</p>
+          <p>Switching restores the saved layout.</p>
         </ConfirmDialog>
       )}
     </>

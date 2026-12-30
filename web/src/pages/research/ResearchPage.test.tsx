@@ -173,7 +173,7 @@ describe('ResearchPage', () => {
     const items = [section('business', { state: 'missing', text: null }), judgment('statement:balance_sheet', { state: 'missing', level: null })]
     open({ items, status: {} })
 
-    expect(await screen.findByRole('button', { name: 'Research this company' })).toBeVisible()
+    expect(await screen.findByRole('button', { name: 'Start research' })).toBeVisible()
     expect(screen.queryByRole('article')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Judge again' })).not.toBeInTheDocument()
   })

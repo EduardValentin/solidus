@@ -15,7 +15,7 @@ describe('Explanation', () => {
       'What it means',
       'Why it matters',
       'Watch out',
-      'How it was worked out for NKE, FY2026',
+      'Calculation · NKE, FY2026',
       "In NKE's own history",
       'Peers',
     ])

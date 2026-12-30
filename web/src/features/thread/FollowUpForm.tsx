@@ -50,7 +50,7 @@ export function FollowUpForm({ ticker, questionId, questionTextId, quote, onRemo
           }} />
         </div>
       )}
-      {tooLong && <p id={busyId} role="alert" className="text-control text-loss">Shorten the selection or question to fit 4,000 characters together.</p>}
+      {tooLong && <p id={busyId} role="alert" className="text-control text-loss">Selection and question exceed 4,000 characters.</p>}
       <Composer
         label="Ask a follow-up to this question"
         contextId={questionTextId}

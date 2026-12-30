@@ -92,7 +92,7 @@ describe('ProjectionsPage', () => {
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tracking' }), 'Ahead')
 
-    expect(await screen.findByText('No projection matches these filters.')).toBeVisible()
+    expect(await screen.findByText('No matching projections.')).toBeVisible()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 

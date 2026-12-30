@@ -93,7 +93,7 @@ describe('QuestionHistory', () => {
     expect(sends.map((each) => each.textContent)).toEqual(['Send', 'Send again', 'Send follow-up'])
     for (const send of sends) {
       expect(send).toHaveAttribute('aria-disabled', 'true')
-      expect(send).toHaveAccessibleDescription('A reply is in progress. Your draft will stay here.')
+      expect(send).toHaveAccessibleDescription('Reply in progress…')
     }
     expect(followUp).toHaveValue('a follow-up')
     expect(box).toHaveValue('a question')

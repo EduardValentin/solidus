@@ -22,7 +22,7 @@ export function QuarterUpdateOffer({ ticker, open, onToggle, ref }: Props) {
         </Button>
       }
     >
-      The research can be brought up to {update.quarter ?? update.period_end}.
+      New quarter · {update.quarter ?? update.period_end}.
     </Notice>
   )
 }

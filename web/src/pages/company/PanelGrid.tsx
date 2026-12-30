@@ -1,6 +1,6 @@
-import { useContext, useEffect, useRef } from 'react'
+import { type ReactNode, useContext, useEffect, useRef } from 'react'
 
-import type { Panel, PeriodType } from '../../api/panels.ts'
+import type { Panel } from '../../api/panels.ts'
 import type { Run } from '../../api/runs.ts'
 import type { JudgmentLookup } from '../../features/research/judgmentLookup.ts'
 import { PanelRow } from '../../features/company/CompanyLayout.tsx'
@@ -9,13 +9,12 @@ import { AllDataVisit } from './allDataVisit.ts'
 import { panelRows } from './gridPlace.ts'
 import { keepInView } from '../../features/company/keepInView.ts'
 import { PanelSlot } from './PanelSlot.tsx'
-import { followsSwitch } from './tabPeriods.ts'
 import { usePanelLevels } from './usePanelLevels.ts'
 
 type Props = {
   ticker: string
   panels: Panel[]
-  periodType: PeriodType
+  heading?: ReactNode
   judgments: JudgmentLookup
   onRunStarted: (run: Run) => void
 }
@@ -29,7 +28,6 @@ export function PanelGrid({ panels, ...props }: Props) {
     stop.current?.()
     stop.current = followPanel(id)
   }
-  const amongQuarters = props.periodType === 'Q' && followsSwitch(panels)
   return (
     <div className="@container grid min-w-0 gap-6 medium:gap-8">
       {panelRows(shown, visit.panels).map(({ kind, panels }) => {
@@ -38,7 +36,6 @@ export function PanelGrid({ panels, ...props }: Props) {
             key={panel.id}
             {...props}
             panel={panel}
-            amongQuarters={amongQuarters}
             level={visit.panels.has(panel.id) ? 'all_data' : panel.level}
             saveError={changes[panel.id]?.error}
             onLevel={(next) => {

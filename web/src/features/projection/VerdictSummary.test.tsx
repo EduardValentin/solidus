@@ -6,7 +6,7 @@ import { renderWithRouter } from '../../testing.tsx'
 import { noVerdict, verdict } from './testing.ts'
 import { VerdictSummary } from './VerdictSummary.tsx'
 
-const CHANGED = 'The projection changed after this verdict.'
+const CHANGED = 'Projection changed since this verdict.'
 
 const show = (changes: Partial<Verdict> = {}) => renderWithRouter(<VerdictSummary verdict={verdict(changes)} />)
 
@@ -17,7 +17,7 @@ describe('VerdictSummary', () => {
     expect(screen.getByText('Investable')).toBeVisible()
     expect(screen.getByText('Business fundamentals: passes')).toBeVisible()
     expect(screen.getByText('Management: passes')).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Read the verdict' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'View verdict' })).toHaveAttribute(
       'href',
       '/companies/NKE/research#section-verdict',
     )
@@ -36,10 +36,10 @@ describe('VerdictSummary', () => {
   it('shows neither the conclusion nor the judgments of a verdict with findings', () => {
     show({ state: 'has_findings' })
 
-    expect(screen.getByText('This verdict has findings and is not shown as passed.')).toBeVisible()
+    expect(screen.getByText('Verdict has unresolved findings.')).toBeVisible()
     expect(screen.queryByText('Investable')).toBeNull()
     expect(screen.queryByText(/^(Business fundamentals|Management):/)).toBeNull()
-    expect(screen.getByRole('link', { name: 'Read the verdict' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'View verdict' })).toBeVisible()
   })
 
   it('says that there is no verdict yet, and offers nothing to read', () => {

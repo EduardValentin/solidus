@@ -32,7 +32,6 @@ export function BuiltTable({ data, level, rowMarkers, rowActions }: PanelProps) 
         rowHeading={statements.includes(table.name) && newest === 1 ? (index) => (
           <StatementHistory
             columns={ordered.columns}
-            notes={ordered.notes}
             row={ordered.rows[level === 'trend' ? table.preview_rows[index] : index]}
           />
         ) : undefined}

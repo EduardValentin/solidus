@@ -103,7 +103,7 @@ function RowExplanation({ row }: { row: ProjectionRow }) {
       <Dialog open={open} title={row.label} onClose={() => setOpen(false)} finalFocus={() => chosen.current ?? true}>
         <div className="grid justify-items-start gap-2 text-control wrap-anywhere">
           <p className="text-secondary">{rowUnitWords(row.unit)}</p>
-          {row.computed && <p>Computed from other figures</p>}
+          {row.computed && <p>Calculated</p>}
           {row.formula !== null && (
             <>
               <Equation text={row.formula} />

@@ -3,10 +3,12 @@ import { hasPlot } from '../../panels/registry.ts'
 
 type Row = { kind: 'stats' | 'pair' | 'single'; panels: Panel[] }
 
+export const hasBridge = (panel: Panel) => ['revenue_and_margins', 'cash_and_long_term_debt'].includes(panel.key)
+
 export function panelRows(panels: Panel[], allData: ReadonlySet<number>): Row[] {
   const rows: Row[] = []
   const trend = (p: Panel) => p.level === 'trend' && !allData.has(p.id)
-  const pairable = (p: Panel) => trend(p) && hasPlot(p.type) && !['revenue_and_margins', 'cash_and_long_term_debt'].includes(p.key)
+  const pairable = (p: Panel) => trend(p) && hasPlot(p.type) && !hasBridge(p)
   for (const panel of panels) {
     const last = rows.at(-1)
     if (panel.level === 'glance' && !allData.has(panel.id)) {
