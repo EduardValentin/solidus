@@ -1,13 +1,17 @@
 import { Search, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 
 import { IconButton } from '../../ui/Button.tsx'
 import { Field } from '../../ui/Field.tsx'
 import { SectionHeading } from '../../ui/Panel.tsx'
 
+export const SearchSlot = createContext<HTMLElement | null>(null)
+
 type Props = { value: string; onChange: (value: string) => void; compact?: boolean }
 
 export function HistoryFilter({ value, onChange, compact }: Props) {
+  const slot = useContext(SearchSlot)
   const [expanded, setExpanded] = useState(false)
   const field = useRef<HTMLInputElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -21,21 +25,21 @@ export function HistoryFilter({ value, onChange, compact }: Props) {
     button.current?.focus()
   }
 
+  const toggle = compact && (
+    <IconButton
+      ref={button}
+      label={expanded ? 'Close search' : 'Search questions'}
+      icon={expanded && !slot ? X : Search}
+      pressed={slot ? expanded : undefined}
+      aria-expanded={expanded}
+      onClick={() => expanded ? close() : setExpanded(true)}
+    />
+  )
   return (
     <div className="grid min-w-0 gap-2">
-      <SectionHeading
-        title="Question history"
-        size={compact ? 'group' : 'panel'}
-        actions={compact && (
-          <IconButton
-            ref={button}
-            label={expanded ? 'Close search' : 'Search questions'}
-            icon={expanded ? X : Search}
-            aria-expanded={expanded}
-            onClick={() => expanded ? close() : setExpanded(true)}
-          />
-        )}
-      />
+      {slot ? createPortal(toggle, slot) : (
+        <SectionHeading title="Question history" size={compact ? 'group' : 'panel'} actions={toggle} />
+      )}
       {(!compact || expanded) && (
         <Field
           ref={field}

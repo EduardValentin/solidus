@@ -4,7 +4,7 @@ import { noVerdict, projection, tracked, tracking } from '../src/features/projec
 import { group, message, thread } from '../src/features/thread/testing.ts'
 import { answerFromTheMocks, LOADED, NO_UPDATE, NO_RESEARCH, sidewaysScroll } from './support.ts'
 
-for (const width of [320, 1024, 1440]) {
+for (const width of [320, 393, 820, 1024, 1440]) {
   test(`ask beside a projection and keep the draft across company views at ${width}px`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width, height: 900 })
     const { unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, {
@@ -32,14 +32,20 @@ for (const width of [320, 1024, 1440]) {
     const draft = assistant.getByRole('textbox', { name: /Ask a new/ })
     await expect(draft).toBeInViewport({ ratio: 1 })
     await page.evaluate(() => document.fonts.ready)
-    const centers = await assistant.locator('header > svg, header > h2, header > span, header button:visible svg').evaluateAll(
-      (elements) => elements.map((element) => {
-        const { top, height } = element.getBoundingClientRect()
-        return top + height / 2
-      }),
-    )
-    expect(centers.length).toBeGreaterThanOrEqual(4)
-    expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1)
+    if (width <= 760) {
+      expect(await assistant.boundingBox()).toEqual({ x: 0, y: 0, width, height: 900 })
+      await expect(page.getByRole('main')).toHaveCount(0)
+      await expect(assistant.getByRole('button', { name: 'Expand assistant' })).toHaveCount(0)
+    } else {
+      const centers = await assistant.locator('header > svg, header > h2, header > span, header button:visible svg').evaluateAll(
+        (elements) => elements.map((element) => {
+          const { top, height } = element.getBoundingClientRect()
+          return top + height / 2
+        }),
+      )
+      expect(centers.length).toBeGreaterThanOrEqual(4)
+      expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1)
+    }
     const send = assistant.getByRole('button', { name: 'Send', exact: true })
     await expect(send).toHaveAttribute('aria-disabled', 'true')
     await draft.fill('How does this compare with last year?')
@@ -53,6 +59,12 @@ for (const width of [320, 1024, 1440]) {
     const before = (await draft.boundingBox())!.y
     await assistant.getByRole('button', { name: 'Search questions' }).click()
     await expect(assistant.getByRole('searchbox')).toBeFocused()
+    if (width <= 760) {
+      await page.setViewportSize({ width: 844, height: 393 })
+      await expect(assistant.getByRole('searchbox')).toBeFocused()
+      await expect(draft).toBeInViewport({ ratio: 1 })
+      await page.setViewportSize({ width, height: 900 })
+    }
     await page.keyboard.press('Escape')
     await expect(assistant.getByRole('searchbox')).toBeHidden()
     await assistant.getByRole('button', { name: 'Follow up', exact: true }).scrollIntoViewIfNeeded()
@@ -61,6 +73,12 @@ for (const width of [320, 1024, 1440]) {
     const followUp = assistant.getByRole('textbox', { name: /Ask a follow-up/ })
     await expect(followUp).toBeFocused()
     await followUp.fill('And next year?')
+    if (width <= 760) {
+      await page.setViewportSize({ width, height: 390 })
+      await expect(followUp).toBeInViewport({ ratio: 1 })
+      await expect(assistant.getByRole('button', { name: 'Close assistant' })).toBeInViewport({ ratio: 1 })
+      await page.setViewportSize({ width, height: 900 })
+    }
     if (width > 1000) {
       await page.getByRole('link', { name: 'Questions', exact: true }).click()
       await expect(assistant).toBeHidden()
@@ -69,10 +87,23 @@ for (const width of [320, 1024, 1440]) {
     }
     await assistant.getByRole('button', { name: 'Cancel follow-up' }).click()
     await expect(draft).toHaveValue('How does this compare with last year?')
-    await assistant.getByText('Actions', { exact: true }).click()
+    if (width <= 760) {
+      await assistant.getByRole('button', { name: /NKE Company/ }).click()
+      await page.getByRole('button', { name: 'Projection', exact: true }).click()
+      await expect(assistant.getByPlaceholder('Ask about the NKE projection…')).toHaveValue('')
+      await assistant.getByRole('button', { name: /NKE Projection/ }).click()
+      await page.getByRole('button', { name: 'Actions', exact: true }).click()
+    } else {
+      await assistant.getByText('Actions', { exact: true }).click()
+    }
     await expect(assistant.getByRole('button', { name: 'Research this company' })).toBeVisible()
     await expect(assistant.getByRole('button', { name: 'Propose again' })).toBeVisible()
-    await assistant.getByText('Ask', { exact: true }).click()
+    if (width <= 760) {
+      await assistant.getByRole('button', { name: /NKE Actions/ }).click()
+      await page.getByRole('button', { name: 'Company', exact: true }).click()
+    } else {
+      await assistant.getByText('Ask', { exact: true }).click()
+    }
     await expect(draft).toHaveValue('How does this compare with last year?')
     if (width > 1000) {
       await page.getByRole('button', { name: 'Bear', exact: true }).click()

@@ -4,3 +4,5 @@ import { useMediaQuery } from './useMediaQuery.ts'
 export const useIsPhone = () => useMediaQuery('(max-width: 760px)')
 
 export const useIsWide = () => useMediaQuery('(min-width: 1001px)')
+
+export const useFullScreenAssistant = () => useMediaQuery('(width <= 760px), (width < 1001px) and (height <= 480px)')

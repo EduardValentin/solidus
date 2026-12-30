@@ -50,6 +50,52 @@ function focusInput(field?: RefObject<HTMLElement | null>) {
   field?.current?.focus()
 }
 
+function useDialogViewport(popup: RefObject<HTMLElement | null>, open: boolean) {
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport
+    if (!open || !viewport) return
+    const resize = () => {
+      const element = popup.current
+      if (!element || viewport.scale !== 1) return
+      const bottom = Math.max(0, window.innerHeight - viewport.offsetTop - viewport.height)
+      element.style.setProperty('--keyboard', bottom + 'px')
+      element.style.setProperty('--visible-height', viewport.height + 'px')
+    }
+    resize()
+    viewport.addEventListener('resize', resize)
+    viewport.addEventListener('scroll', resize)
+    return () => {
+      viewport.removeEventListener('resize', resize)
+      viewport.removeEventListener('scroll', resize)
+    }
+  }, [open, popup])
+}
+
+export function FullScreenDialog({ enabled, open, label, onClose, children }: {
+  enabled: boolean
+  label: string
+  open: boolean
+  onClose: () => void
+  children: ReactNode
+}) {
+  const popup = useRef<HTMLDivElement>(null)
+  useDialogViewport(popup, enabled && open)
+  if (!enabled) return children
+  return (
+    <Base.Root open={open} onOpenChange={(next) => { if (!next) onClose() }}>
+      <Base.Portal keepMounted>
+        <Base.Popup
+          ref={popup}
+          aria-label={label}
+          className="fixed inset-x-0 bottom-[var(--keyboard,0px)] z-50 h-[var(--visible-height,100dvh)] bg-surface pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
+        >
+          {children}
+        </Base.Popup>
+      </Base.Portal>
+    </Base.Root>
+  )
+}
+
 export function Dialog({
   trigger,
   open,
@@ -81,24 +127,7 @@ export function Dialog({
   const dismiss = () => {
     if (!pending) onClose()
   }
-  useLayoutEffect(() => {
-    const viewport = window.visualViewport
-    if (!open || !viewport) return
-    const resize = () => {
-      const element = popup.current
-      if (!element || viewport.scale !== 1) return
-      const bottom = Math.max(0, window.innerHeight - viewport.offsetTop - viewport.height)
-      element.style.setProperty('--keyboard', bottom + 'px')
-      element.style.setProperty('--visible-height', viewport.height + 'px')
-    }
-    resize()
-    viewport.addEventListener('resize', resize)
-    viewport.addEventListener('scroll', resize)
-    return () => {
-      viewport.removeEventListener('resize', resize)
-      viewport.removeEventListener('scroll', resize)
-    }
-  }, [open])
+  useDialogViewport(popup, open)
   return (
     <Base.Root disablePointerDismissal open={open} onOpenChange={(next) => (next ? onOpen?.() : dismiss())}>
       {trigger && <Base.Trigger render={trigger} />}

@@ -191,11 +191,14 @@ test('start closing gaps, see a step work and end, see the count of gaps fall', 
   await page.keyboard.press('Enter')
 
   await expect(page).toHaveURL(/\/companies\/NKE\?run=7$/)
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(dialog).toHaveCount(0)
+  await expect(gapList).toHaveCount(0)
   const view = page.getByRole('region', { name: 'NKE · Close gaps' })
   await expect(view.getByRole('heading', { level: 2 })).toBeFocused()
   await expect(view.getByRole('log', { name: 'Events of Collect NKE' })).toContainText('Reading the income statement.')
   await expect(view.getByText('Running')).toBeVisible()
+  const closeAssistant = page.getByRole('button', { name: 'Close assistant' })
+  await closeAssistant.click()
   const marked = page.getByRole('button', { name: 'Menu, Run in progress' })
   await expect(marked).toBeVisible()
   await marked.click()
@@ -203,10 +206,13 @@ test('start closing gaps, see a step work and end, see the count of gaps fall', 
   await page.keyboard.press('Escape')
   expect(await overflow(page), 'sideways scroll while the run works').toBeLessThanOrEqual(0)
 
+  const activity = page.getByRole('button', { name: /Close gaps ·/ })
+  await activity.click()
   finish()
 
   await expect(view.getByText('Closed operating income. Still open: channels.')).toBeVisible()
   await expect(view.getByRole('button', { name: 'Stop run' })).toBeHidden()
+  await closeAssistant.click()
   await expect(marked).toBeHidden()
   await page.getByRole('button', { name: '1 data gap' }).click()
   await expect(gapList.getByText('1 revenue breakdown is missing')).toBeVisible()
@@ -223,11 +229,13 @@ test('start closing gaps, see a step work and end, see the count of gaps fall', 
   await expect(page.getByRole('button', { name: '1 data gap' })).toBeFocused()
   // The browser connects again by itself to the same address. Interception hides its Last-Event-ID header.
   expect(streams.slice(0, 2), 'the broken stream is taken up').toEqual(['?after=0', '?after=0'])
+  await activity.click()
   await view.locator('summary', { hasText: 'Collect NKE' }).click()
   const events = view.getByRole('log', { name: 'Events of Collect NKE' }).getByRole('listitem')
   await expect(events).toHaveCount(2)
   await expect(events).toContainText(['Reading the income statement.', 'Resolve gap'])
 
+  await closeAssistant.click()
   await tabTo(page, page.getByRole('button', { name: 'Menu' }), 'Shift+Tab')
   await page.keyboard.press('Enter')
   await tabTo(page, page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Runs' }))
