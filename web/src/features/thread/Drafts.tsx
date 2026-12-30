@@ -6,7 +6,8 @@ function useDraftState() {
   const question = useState('')
   const followUps = useState<Record<number, string>>({})
   const reply = useState<{ id: number; question: string }>()
-  return { question, followUps, reply }
+  const quotes = useState<Record<number, string | undefined>>({})
+  return { question, followUps, reply, quotes }
 }
 
 const Drafts = createContext<Record<QuestionScope, ReturnType<typeof useDraftState>> | null>(null)

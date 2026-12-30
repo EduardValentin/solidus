@@ -159,3 +159,57 @@ for (const width of [1440, 390]) {
     expect(await filter.evaluate((input) => input.scrollWidth - input.clientWidth)).toBe(0)
   })
 }
+
+for (const width of [320, 1440]) {
+  test.describe(`quote an answer at ${width}px`, () => {
+    test.use({ hasTouch: width === 320, viewport: { width, height: 780 } })
+
+    test('attaches a passage to its own conversation and preserves the draft', async ({ page, baseURL }) => {
+      const { sent } = await answerFromTheMocks(page, new URL(baseURL!).origin)
+      await page.goto('/companies/NKE')
+      await page.getByRole('button', { name: 'Ask', exact: true }).click()
+      const assistant = page.getByRole('complementary', { name: 'Research assistant' })
+      const answer = assistant.getByText(/It pays/)
+      const ask = assistant.getByRole('button', { name: 'Ask about selection' })
+      const field = assistant.getByRole('textbox', { name: /Ask a follow-up/ })
+      async function quote() {
+        await answer.evaluate((element) => {
+          const text = element.firstChild!
+          document.getSelection()!.setBaseAndExtent(text, 8, text, 23)
+        })
+        if (width === 320) await ask.tap()
+        else await ask.click()
+      }
+
+      await quote()
+      await expect(field).toBeFocused()
+      await field.fill('How often?')
+      await assistant.getByRole('button', { name: 'Remove quote' }).click()
+      await expect(assistant.locator('blockquote')).toHaveCount(0)
+      await quote()
+      await expect(field).toHaveValue('How often?')
+      await expect(assistant.locator('blockquote')).toHaveText('$1.57 per share')
+      await assistant.getByRole('button', { name: 'Send follow-up' }).click()
+
+      await expect(assistant.getByRole('heading', { name: 'How often?' })).toBeFocused()
+      await expect(assistant.locator('blockquote')).toHaveText('$1.57 per share')
+      expect(sent).toEqual([{ text: '> $1.57 per share\n\nHow often?', follow_up_to: 2 }])
+    })
+  })
+}
+
+test('quotes a passage from an older question in the full history', async ({ page, baseURL }) => {
+  const { sent } = await answerFromTheMocks(page, new URL(baseURL!).origin)
+  await page.goto('/companies/NKE/questions')
+  const older = page.locator('#question-1')
+  await older.locator('summary').click()
+  await older.getByText(/runs it/).selectText()
+  await page.getByRole('button', { name: 'Ask about selection' }).click()
+  const draft = older.getByRole('textbox')
+  await expect(draft).toBeFocused()
+  await draft.fill('Why?')
+  await older.getByRole('button', { name: 'Send follow-up' }).click()
+
+  await expect(older.getByRole('heading', { name: 'Why?' })).toBeFocused()
+  expect(sent).toEqual([{ text: '> Elliott Hill runs it (management).\n\nWhy?', follow_up_to: 1 }])
+})

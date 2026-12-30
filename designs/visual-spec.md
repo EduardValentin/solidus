@@ -189,6 +189,8 @@ Show subjects with content, always Overview and Peers. Keep the default links, p
 
 Ask opens a company-scoped workspace. At wide widths the assistant occupies a separate, independently scrolling column. On tablets it docks below the data and can expand. On phones it fills the visible viewport, including when the keyboard opens. Keep the underlying page inert. Use one header with the ticker and current topic or view as a menu, search and Close. Group the date and state above each question and tint the question and follow-ups to distinguish them from answers. Centre the icon, title, ticker and close control on one axis. Keep the question and its send arrow inside a single border. Grow the field with the draft and preserve drafts across views of the same company. In the assistant, open the latest answer, reveal search on request and pin the composer below the independently scrolling history. Follow up names the question in the composer until cancelled or sent.
 
+Selecting text within one answer offers “Ask about selection” above the composer. Leave the native selection menu available. Show the passage as a two-line preview with an accent rule and a remove button. Removing it keeps the draft. Send the full passage as a block quote with the follow-up and show it above the question in history.
+
 Actions reuses the existing research, judgment, projection and verdict confirmations. Activity holds the full run including stop, budget and steps. Keep the current step or outcome in the company toolbar when the assistant is closed. Opening a judgment from a wide panel keeps the chart interactive beside the reason and sources. In a dialog or on a phone keep the judgment in a dialog.
 
 ### Research and Questions

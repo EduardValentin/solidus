@@ -8,6 +8,7 @@ import { AnalysisText } from '../research/AnalysisText.tsx'
 import { Refusal } from '../../ui/Refusal.tsx'
 import { Status } from '../../ui/Status.tsx'
 import { Text } from '../../ui/Text.tsx'
+import { splitFollowUp } from './passage.ts'
 import { BusyNote } from './BusyNote.tsx'
 
 type Props = {
@@ -23,6 +24,7 @@ type Props = {
 const SENT_AGAIN = ['failed', 'cancelled', 'budget_reached']
 
 export function Exchange({ ticker, message, position, busy, onSent, action }: Props) {
+  const { question, quote } = splitFollowUp(message.text)
   const desk = useContext(Workspace)
   const retry = useRetryMessage(ticker)
   const busyId = useId()
@@ -36,9 +38,14 @@ export function Exchange({ ticker, message, position, busy, onSent, action }: Pr
         </Text>
         <Status status={state} />
       </div>
+      {position > 0 && quote && (
+        <blockquote className="border-l-2 border-accent pl-3 text-control whitespace-pre-wrap text-secondary wrap-anywhere">
+          {quote}
+        </blockquote>
+      )}
       {position > 0 && (
         <h3 id={`message-${message.id}`} tabIndex={-1} className="follow-up-question text-body text-ink">
-          {message.text}
+          {question}
         </h3>
       )}
       <Outcome reply={message.reply} />
@@ -88,12 +95,12 @@ export function Exchange({ ticker, message, position, busy, onSent, action }: Pr
 function Outcome({ reply }: { reply: Message['reply'] }) {
   const { state, text, error } = reply
 
-  if (state === 'done') return <Answer text={text} />
+  if (state === 'done') return <Answer text={text} selectable />
   if (state === 'budget_reached')
     return (
       <>
         <Answer text="The run reached its spending limit." />
-        <Answer text={text} />
+        <Answer text={text} selectable />
       </>
     )
   if (state === 'failed') return <Answer text={error ?? 'The run ended before it returned an answer.'} />
@@ -101,6 +108,6 @@ function Outcome({ reply }: { reply: Message['reply'] }) {
   return <Answer text="The reply is being written." />
 }
 
-function Answer({ text }: { text: string | null }) {
-  return text ? <AnalysisText text={text} /> : null
+function Answer({ text, selectable }: { text: string | null; selectable?: boolean }) {
+  return text ? <div data-answer={selectable}><AnalysisText text={text} /></div> : null
 }
