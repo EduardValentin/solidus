@@ -156,8 +156,8 @@ export function QuestionHistory({ ticker, docked, scope = 'company' }: { ticker:
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col justify-between">
       {historyView}
+      {selection}
       <div id="ask" ref={composer} className="max-h-1/2 shrink-0 overflow-y-auto border-t border-rule p-3 medium:p-4">
-        {selection}
         {reply ? (
           <>
             <div className={quotes[reply.id] ? 'hidden' : 'flex items-center justify-between gap-2 text-control text-secondary'}>

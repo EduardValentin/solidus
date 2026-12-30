@@ -170,13 +170,25 @@ for (const width of [320, 1440]) {
       await page.getByRole('button', { name: 'Ask', exact: true }).click()
       const assistant = page.getByRole('complementary', { name: 'Research assistant' })
       const answer = assistant.getByText(/It pays/)
-      const ask = assistant.getByRole('button', { name: 'Ask about selection' })
+      const ask = assistant.getByRole('button', { name: 'Ask in side chat' })
       const field = assistant.getByRole('textbox', { name: /Ask a follow-up/ })
       async function quote() {
-        await answer.evaluate((element) => {
+        if (width === 320) await answer.tap()
+        const highlight = await answer.evaluate((element) => {
           const text = element.firstChild!
-          document.getSelection()!.setBaseAndExtent(text, 8, text, 23)
+          const selection = document.getSelection()!
+          selection.setBaseAndExtent(text, 8, text, 23)
+          return selection.getRangeAt(0).getBoundingClientRect().toJSON()
         })
+        if (width === 320) {
+          await expect(ask).toBeHidden()
+          await page.touchscreen.tap(highlight.x + highlight.width / 2, highlight.y + highlight.height / 2)
+        }
+        await expect(ask).toBeInViewport({ ratio: 1 })
+        const menu = (await ask.boundingBox())!
+        expect(menu.y - highlight.bottom).toBeCloseTo(8, 0)
+        expect(menu.x).toBeLessThan(highlight.right)
+        expect(menu.x + menu.width).toBeGreaterThan(highlight.left)
         if (width === 320) await ask.tap()
         else await ask.click()
       }
@@ -212,4 +224,26 @@ test('quotes a passage from an older question in the full history', async ({ pag
 
   await expect(older.getByRole('heading', { name: 'Why?' })).toBeFocused()
   expect(sent).toEqual([{ text: 'Quoted from the answer\n> Elliott Hill runs it (management).\n\nWhy?', follow_up_to: 1 }])
+})
+
+test('opens the selection action on mouse release and dismisses it without closing chat', async ({ page, baseURL }) => {
+  await answerFromTheMocks(page, new URL(baseURL!).origin)
+  await page.goto('/companies/NKE')
+  await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  const assistant = page.getByRole('complementary', { name: 'Research assistant' })
+  const menu = assistant.getByRole('button', { name: 'Ask in side chat' })
+  const answer = assistant.getByText(/It pays/)
+  await expect(answer).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const { x, y, height } = (await answer.boundingBox())!
+  await page.mouse.move(x, y + height / 2)
+  await page.mouse.down()
+  await page.mouse.move(x + 95, y + height / 2, { steps: 6 })
+  await expect(menu).toBeHidden()
+  await page.mouse.up()
+  await expect(menu).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await expect(menu).toBeHidden()
+  await expect(assistant).toBeVisible()
 })
