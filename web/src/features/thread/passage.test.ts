@@ -8,11 +8,11 @@ it('keeps every paragraph of the selection separate from the question', () => {
 
   const text = followUpText(question, quote)
 
-  expect(text).toBe('> First line.\n> Next line.\n> \n> Another paragraph.\n\nWhat changed?\n\nWhy?')
+  expect(text).toBe('Quoted from the answer\n> First line.\n> Next line.\n> \n> Another paragraph.\n\nWhat changed?\n\nWhy?')
   expect(splitFollowUp(text)).toEqual({ quote, question })
 })
 
-it.each(['A question?\n\nMore detail.', '> 10% growth?', '> 10%\nper year?\n\nWhy?'])(
+it.each(['A question?\n\nMore detail.', '> 10% growth?\n\nIs that realistic?', '> 10%\nper year?\n\nWhy?'])(
   'keeps the original question intact for %s',
   (question) => {
     expect(splitFollowUp(followUpText(question))).toEqual({ question })

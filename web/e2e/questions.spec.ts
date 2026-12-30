@@ -193,7 +193,7 @@ for (const width of [320, 1440]) {
 
       await expect(assistant.getByRole('heading', { name: 'How often?' })).toBeFocused()
       await expect(assistant.locator('blockquote')).toHaveText('$1.57 per share')
-      expect(sent).toEqual([{ text: '> $1.57 per share\n\nHow often?', follow_up_to: 2 }])
+      expect(sent).toEqual([{ text: 'Quoted from the answer\n> $1.57 per share\n\nHow often?', follow_up_to: 2 }])
     })
   })
 }
@@ -211,5 +211,5 @@ test('quotes a passage from an older question in the full history', async ({ pag
   await older.getByRole('button', { name: 'Send follow-up' }).click()
 
   await expect(older.getByRole('heading', { name: 'Why?' })).toBeFocused()
-  expect(sent).toEqual([{ text: '> Elliott Hill runs it (management).\n\nWhy?', follow_up_to: 1 }])
+  expect(sent).toEqual([{ text: 'Quoted from the answer\n> Elliott Hill runs it (management).\n\nWhy?', follow_up_to: 1 }])
 })
