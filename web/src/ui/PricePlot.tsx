@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 
+import { useAxisPopup } from './useAxisPopup.ts'
 import { IconButton } from './Button.tsx'
 import { overlayLines, type Overlay } from './priceOverlays.ts'
 import { chartKeys, ChartWindow, type Navigation } from './ChartWindow.tsx'
@@ -28,6 +29,7 @@ export function PricePlot({
   history, view, averages, expanded, overlays = [], removeOverlay, removeAverage, hidden = [], onHidden,
 }: Props) {
   const keys = useId()
+  const popup = useAxisPopup()
   const gradient = useId()
   const [cursor, setCursor] = useState<number | null>(null)
   const { start, size } = view
@@ -148,6 +150,7 @@ export function PricePlot({
               const box = event.currentTarget.getBoundingClientRect()
               setCursor(Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)))
             }}
+            onPointerCancel={() => setCursor(null)}
             onPointerLeave={(event) => event.pointerType !== 'touch' && setCursor(null)}
             onBlur={() => setCursor(null)}
           >
@@ -203,6 +206,7 @@ export function PricePlot({
             </svg>
             {cursor !== null && (
               <div
+                data-inspected
                 className="pointer-events-none absolute inset-y-0 border-l border-edge"
                 style={{ left: x(index) + '%' }}
               />
@@ -222,12 +226,7 @@ export function PricePlot({
               style={{ left: x(index) + '%', top: y(history.close[index]) + '%' }}
             />}
             {cursor !== null && (
-              <div
-                className={
-                  'pointer-events-none absolute top-2 grid max-w-full rounded-control border border-rule bg-raised p-2 shadow-floating ' +
-                  (x(index) > 50 ? 'left-0' : 'right-0')
-                }
-              >
+              <div ref={popup} className="axis-popup grid rounded-control bg-raised p-2 text-control shadow-floating">
                 {[...details, ...legend].map((text, i) => (
                   <span key={i} style={{ color: i >= details.length ? visible[i - details.length].color : averageColor(active[i - 1 - Number(price)]) }}>
                     {text}

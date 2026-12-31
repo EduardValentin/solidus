@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 
+import { useAxisPopup } from '../../ui/useAxisPopup.ts'
 import { chartKeys } from '../../ui/ChartWindow.tsx'
 import { ChartTooltip } from '../../ui/ChartFrame.tsx'
 import { chartSeries } from './Legend.tsx'
@@ -24,11 +25,14 @@ type Props = {
   title: string
   chart: Pick<Chart, 'shown' | 'drawn'>
   children: ReactNode
+  frame?: (plot: ReactNode, period: number, visible: boolean) => ReactNode
 }
 
 /** The plot, which shows and speaks the exact values of one period: under the mouse, tapped or by arrow keys. */
-export function Inspect({ title, chart, children }: Props) {
+export function Inspect({ title, chart, children, frame }: Props) {
   const keys = useId()
+  const popup = useAxisPopup()
+  const scrub = useRef(false)
   const { periods } = chart.shown
   const range = rangeWords(periods)
   const missing = missingWords(periods)
@@ -72,7 +76,7 @@ export function Inspect({ title, chart, children }: Props) {
     Math.hypot(clientX - pressedAt.current.x, clientY - pressedAt.current.y) > FARTHEST_TAP
 
   function onPointerMove(event: PointerEvent) {
-    if (event.pointerType !== 'touch' && event.buttons === 0) showUnder(event.clientX)
+    if (scrub.current || (event.pointerType !== 'touch' && event.buttons === 0)) showUnder(event.clientX)
     else if (visible && isFarFromPress(event)) hide()
   }
 
@@ -94,7 +98,7 @@ export function Inspect({ title, chart, children }: Props) {
     event.preventDefault()
   }
 
-  return (
+  const slider = (
     <div
       ref={plot}
       data-chart=""
@@ -110,9 +114,24 @@ export function Inspect({ title, chart, children }: Props) {
       onFocus={(event) => !pressedAt.current && event.currentTarget.matches(':focus-visible') && show(last)}
       onBlur={hide}
       onKeyDown={onKeyDown}
-      onPointerDown={({ clientX: x, clientY: y }) => (pressedAt.current = { x, y })}
+      onPointerDown={(event) => {
+        pressedAt.current = { x: event.clientX, y: event.clientY }
+        if (event.pointerType !== 'touch' || !event.isPrimary) return
+        const axis = plot.current?.querySelector('[data-plot-area]')?.getBoundingClientRect().bottom
+        if (axis === undefined || event.clientY < axis - 16) return
+        event.stopPropagation()
+        event.currentTarget.setPointerCapture?.(event.pointerId)
+        scrub.current = true
+        pressedAt.current = null
+        showUnder(event.clientX)
+      }}
+      onPointerUp={() => (scrub.current = false)}
       onPointerMove={onPointerMove}
-      onPointerCancel={() => (pressedAt.current = null)}
+      onPointerCancel={() => {
+        scrub.current = false
+        pressedAt.current = null
+        hide()
+      }}
       onPointerLeave={(event) => event.pointerType !== 'touch' && hide()}
       onClick={onClick}
     >
@@ -125,15 +144,17 @@ export function Inspect({ title, chart, children }: Props) {
       </span>
       {visible && (
         <div
+          ref={popup}
           data-exact-values
           aria-hidden="true"
-          className={'pointer-events-none absolute top-0 z-10 max-w-5/6 ' + (period > last / 2 ? 'left-0' : 'right-0')}
+          className={frame ? 'axis-badge' : 'axis-popup'}
         >
-          <ChartTooltip period={periods[period].label} values={values} />
+          {frame ? periods[period].label : <ChartTooltip period={periods[period].label} values={values} />}
         </div>
       )}
     </div>
   )
+  return frame ? frame(slider, period, visible) : slider
 }
 
 /** What each series that is on has in a period, as the service writes it; words such as "not reported" take no unit. */
