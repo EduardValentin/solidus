@@ -392,6 +392,7 @@ describe('ArrangePage with tabs', () => {
     expect(arrangeTab()).toHaveValue('cash-debt')
     expect(titles()).toEqual(['Returns', 'balance'])
     expect(button('Move balance')).toHaveFocus()
+    expect(await screen.findByRole('radio', { name: 'Glance' })).toBeChecked()
     await userEvent.click(button('Done'))
     expect(await screen.findByTestId('company')).toHaveTextContent('#cash-debt')
     expect(writes()).toEqual([

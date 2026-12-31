@@ -254,6 +254,9 @@ test('settle an assumption with the agent on a small phone', async ({ page, base
   await expect(field).toBeFocused()
   await expect(field).toHaveValue(/Help me settle/)
   await expect(page.getByText('Base case · Growth · FY2027–FY2031')).toBeVisible()
+  await page.getByRole('button', { name: 'Remove figures' }).click()
+  await expect(field).toHaveValue('')
+  await expect(field).toBeFocused()
   await page.getByRole('button', { name: 'Close assistant' }).click()
   await expect(name).toBeFocused()
 

@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useEffect, useId, useRef, type FormEvent } from 'react'
+import { useId, useRef, type FormEvent } from 'react'
 
 import { useCompanies } from '../../api/companies.ts'
 import { useSendMessage, type QuestionScope } from '../../api/thread.ts'
@@ -9,7 +9,7 @@ import { Disclosure } from '../../ui/Disclosure.tsx'
 import { Refusal } from '../../ui/Refusal.tsx'
 import { useDrafts } from './Drafts.tsx'
 import { BusyNote } from './BusyNote.tsx'
-import { aboutText } from './passage.ts'
+import { aboutText, SETTLEMENT_QUESTION } from './passage.ts'
 import { ReplyAnnouncer } from './ReplyAnnouncer.tsx'
 import { useWorkingReply } from './useWorkingReply.ts'
 
@@ -18,9 +18,6 @@ export function AskQuestion({ ticker, scope = 'company', onSent }: { ticker: str
   const [draft, setDraft] = drafts.question
   const [subject, setSubject] = drafts.subject
   const form = useRef<HTMLFormElement>(null)
-  useEffect(() => {
-    if (subject) form.current?.querySelector('textarea')?.focus()
-  }, [subject])
   const name = useCompanies().data?.find((company) => company.ticker === ticker)?.name ?? ticker
   const send = useSendMessage(ticker, scope === 'projection' ? scope : undefined)
   const working = useWorkingReply(ticker, scope)
@@ -55,6 +52,7 @@ export function AskQuestion({ ticker, scope = 'company', onSent }: { ticker: str
             icon={X}
             onClick={() => {
               setSubject(undefined)
+              if (draft === SETTLEMENT_QUESTION) setDraft('')
               form.current?.querySelector('textarea')?.focus()
             }}
           />

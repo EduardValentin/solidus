@@ -56,7 +56,7 @@ export const standard = (): Template => ({
     panel({ id: 1, key: 'revenue', type: 'figure', title: 'Revenue' }),
     panel({ id: 2, key: 'cash', type: 'figure', title: 'Free cash flow' }),
     panel({ id: 3, key: 'returns', type: 'figure', title: 'Returns' }),
-    panel({ id: 4, key: 'balance', title: 'Balance' }),
+    panel({ id: 4, key: 'balance', type: 'figure', title: 'Balance' }),
   ],
 })
 

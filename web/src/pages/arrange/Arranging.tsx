@@ -24,6 +24,7 @@ import { useSaveArrangement } from './useSaveArrangement.ts'
 
 type Props = {
   ticker: string
+  templatePanels?: Template['panels']
   start: DraftStart
   /** The template being arranged, when it is not the company's page. */
   template?: Pick<Template, 'id' | 'name' | 'companies'>
@@ -36,7 +37,7 @@ type Props = {
  * The arranging of one company's page or of its template, from the panels it was opened with. It stands in the
  * page's two columns: the list in the first, the picked panel's editor in the second.
  */
-export function Arranging({ ticker, start, template, onUnsaved, actions }: Props) {
+export function Arranging({ ticker, start, templatePanels, template, onUnsaved, actions }: Props) {
   const draft = useArrangementDraft(start)
   const save = useSaveArrangement(ticker, template?.id)
   const done = template ? `Save for ${counted(template.companies.length, 'company', 'companies')}` : 'Done'
@@ -128,7 +129,7 @@ export function Arranging({ ticker, start, template, onUnsaved, actions }: Props
   const editor = selected && (
     <PanelEditor
       key={selected.id}
-      panel={selected}
+      panel={{ ...selected, type: selected.type ?? templatePanels?.find((panel) => panel.id === selected.id)?.type }}
       tabs={start.tabs}
       onTab={(to) => moveToTab(selected, to)}
       removal={removalOf(selected)}

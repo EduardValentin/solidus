@@ -41,6 +41,12 @@ describe('SectionProse', () => {
     expect(screen.queryByText(/\[\[panel/)).not.toBeInTheDocument()
   })
 
+  it('leaves sources without a filing reference as text', () => {
+    show('News. [Reuters, company update, 2026]')
+    expect(screen.getByText(/Reuters/)).toBeVisible()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
   it('says when a referred panel is gone', async () => {
     show('[[panel:99]]')
 

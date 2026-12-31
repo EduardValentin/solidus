@@ -28,7 +28,9 @@ describe('askSubject', () => {
     const { context } = askSubject(stored, 'bull', 'growth')
     expect(context.length).toBeLessThanOrEqual(3000)
     expect(context).toContain('until I explicitly confirm')
-    expect(askSubject(stored, 'bull', 'share_price').context).toContain('cases.bull.share_price (calculated)')
+    const price = askSubject(stored, 'bull', 'share_price').context
+    expect(price).not.toContain('Reported base')
+    expect(price).toContain('cases.bull.share_price (calculated)')
   })
 
   it('narrows to one year and gives the assumptions a calculated figure rests on', () => {

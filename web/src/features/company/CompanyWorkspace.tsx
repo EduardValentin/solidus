@@ -17,6 +17,7 @@ import { useTitledResearch } from '../research/useTitledResearch.ts'
 import { namedRunId } from '../runs/namedRunId.ts'
 import { kindName } from '../runs/runTitle.ts'
 import { stepName } from '../runs/stepName.ts'
+import { SETTLEMENT_QUESTION } from '../thread/passage.ts'
 import { CompanyDrafts, useDrafts } from '../thread/Drafts.tsx'
 import { Questions, topics } from '../thread/Questions.tsx'
 import { AssistantActions } from './AssistantActions.tsx'
@@ -124,7 +125,8 @@ function Desk({ ticker }: { ticker: string }) {
         opener.current = about.from
         projectionDrafts.reply[1](undefined)
         projectionDrafts.subject[1](about.subject)
-        projectionDrafts.question[1]((draft) => draft || 'Help me settle these figures. What does the evidence support?')
+        projectionDrafts.question[1]((draft) => draft || SETTLEMENT_QUESTION)
+        requestAnimationFrame(() => panel.current?.querySelector('textarea')?.focus())
       },
       activity: () => show('activity'),
       inspect: (item) => {

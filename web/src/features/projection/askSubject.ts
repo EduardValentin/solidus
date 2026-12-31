@@ -46,13 +46,13 @@ export function askSubject(
     'Do not change or settle anything until I explicitly confirm.',
     `KPI: ${described(row)}`,
     `Value path: ${path}`,
-    `Reported base FY${projection.base_fiscal_year}: ${formatFigure(row.values[0], row.unit)}`,
+    row.values[0] != null && `Reported base FY${projection.base_fiscal_year}: ${formatFigure(row.values[0], row.unit)}`,
     row.formula && `Formula: ${name} = ${row.formula}`,
     basis(name) && `Saved basis: ${basis(name)}`,
     tracked?.completed &&
       `Tracking FY${tracked.completed.fiscal_year}: assumed ${formatFigure(tracked.completed.assumed, row.unit)}, ` +
         `reported ${formatFigure(tracked.completed.reported, row.unit)}`,
-    ...readers.map((each) => `Used by: ${each.name} = ${each.formula}`),
+    ...readers.filter((each) => each.formula).map((each) => `Used by: ${each.name} = ${each.formula}`),
     ...related.map((each) => `Related assumption: ${described(each)}${basis(each.name) ? `. Basis: ${basis(each.name)}` : ''}`),
   ].filter((line): line is string => !!line)
 

@@ -29,7 +29,7 @@ function Source({ ticker, bracketed }: { ticker: string; bracketed: string }) {
       {citationsIn(bracketed.slice(1, -1), ticker).map((citation, place) => (
         <Fragment key={place}>
           {place > 0 && '; '}
-          <SourceReader citation={citation} />
+          {citation.file ? <SourceReader citation={citation} /> : citation.text}
         </Fragment>
       ))}
       ]

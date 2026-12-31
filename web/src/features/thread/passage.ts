@@ -7,6 +7,8 @@ export function followUpText(draft: string, quote?: string) {
 /** The figures a question is about, shown by their title and sent in words ahead of the question. */
 export type Subject = { title: string; context: string }
 
+export const SETTLEMENT_QUESTION = 'Help me settle these figures. What does the evidence support?'
+
 const aboutHeader = 'About: '
 
 const quoted = (text: string) => `> ${text.replaceAll('\n', '\n> ')}`
