@@ -20,6 +20,17 @@ class ThreadService:
         # A company has one reply at a time, and this process serves every send
         self._sending = threading.Lock()
 
+    def notebook(self, *, company: str) -> dict:
+        return {"edits": self._store.edits(_ticker(company, []))}
+
+    def save_edit(self, *, company: str, revision: int, change: dict) -> dict:
+        ticker = _ticker(company, [])
+        if self._ports.company_header(ticker) is None:
+            raise ThreadRefused(["Load the company before saving an edit."])
+        if not self._store.append_edit(ticker, revision, change):
+            raise ThreadRefused(["Your notebook changed. Reopen the passage and try again."])
+        return {"revision": revision + 1}
+
     def send_message(self, *, company: str, text: str, follow_up_to: int | None = None,
                      scope: QuestionScope | None = None) -> dict:
         text = text.strip()

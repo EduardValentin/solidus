@@ -1,3 +1,5 @@
+import { Notebook, NotebookButton } from '../reading/Notebook.tsx'
+import { SelectionAction } from '../thread/SelectionAction.tsx'
 import { Activity, ChevronDown, ArrowRight, Maximize2, Minimize2, Orbit, X } from 'lucide-react'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Outlet, useMatch, useParams, useSearchParams } from 'react-router'
@@ -26,11 +28,13 @@ import { Workspace, type AssistantView } from './workspace.ts'
 
 export function CompanyWorkspace() {
   const ticker = useParams().ticker!.toUpperCase()
-  return <CompanyDrafts key={ticker}><Desk ticker={ticker} /></CompanyDrafts>
+  return <CompanyDrafts key={ticker}><Notebook ticker={ticker}><Desk ticker={ticker} /></Notebook></CompanyDrafts>
 }
 
 function Desk({ ticker }: { ticker: string }) {
   const phone = useFullScreenAssistant()
+  const reading = useRef<HTMLDivElement>(null)
+  const companyDrafts = useDrafts('company')
   const projectionDrafts = useDrafts('projection')
   const [searchSlot, setSearchSlot] = useState<HTMLDivElement | null>(null)
   const [params] = useSearchParams()
@@ -123,9 +127,10 @@ function Desk({ ticker }: { ticker: string }) {
         show('ask')
         if (!about) return
         opener.current = about.from
-        projectionDrafts.reply[1](undefined)
-        projectionDrafts.subject[1](about.subject)
-        projectionDrafts.question[1]((draft) => draft || SETTLEMENT_QUESTION)
+        const drafts = target === 'company' ? companyDrafts : projectionDrafts
+        drafts.reply[1](undefined)
+        drafts.subject[1](about.subject)
+        if (target === 'projection' && !about.passage) drafts.question[1]((draft) => draft || SETTLEMENT_QUESTION)
         requestAnimationFrame(() => panel.current?.querySelector('textarea')?.focus())
       },
       activity: () => show('activity'),
@@ -140,8 +145,8 @@ function Desk({ ticker }: { ticker: string }) {
       },
       runId,
     }}>
-      <div className={current && !phone ? 'agent-split' : undefined}>
-        <div className="min-w-0"><Outlet /></div>
+      <div ref={reading} className={current && !phone ? 'agent-split' : undefined}>
+        <SelectionAction list={reading} /><div className="min-w-0"><Outlet /></div>
         <FullScreenDialog
           enabled={phone}
           open={!!current}
@@ -252,6 +257,7 @@ export function AssistantControls() {
   const activity = run ? `${kindName(run.kind)} · ${isActive(run) && step ? stepName(step) : run.status_label}` : 'Activity'
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <NotebookButton />
       {(run || questions) && (
         <Button data-agent aria-label={activity} aria-expanded={desk.view === 'activity'} variant="plain" icon={Activity} onClick={desk.activity}>
           <span role="status">{activity}</span>

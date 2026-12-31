@@ -243,3 +243,19 @@ def test_an_older_reply_that_is_continued_is_the_working_one(world):
         "question_id": 1, "message_id": 1, "run_id": first["run_id"]}
     with pytest.raises(ThreadRefused, match="a reply is still being written for NKE"):
         world.send("And the debt?")
+
+
+def test_notebook_is_personal_and_keeps_the_canonical_answer(world):
+    world.ask("What happened?", "Original")
+    change = {"action": "Simplify", "copies": [{"text": "Personal"}]}
+    saved = world.service.save_edit(company="nke", revision=0, change=change)
+    assert saved == {"revision": 1}
+    assert world.service.notebook(company="NKE") == {"edits": [change]}
+    assert world.service.notebook(company="LULU") == {"edits": []}
+    assert messages(world)[0]["reply"]["text"] == "Original"
+
+
+def test_an_outdated_notebook_cannot_overwrite_a_newer_edit(world):
+    world.service.save_edit(company="NKE", revision=0, change={"action": "Pin"})
+    assert refusals(world.service.save_edit, revision=0, change={"action": "Undo"})
+    assert world.service.notebook(company="NKE") == {"edits": [{"action": "Pin"}]}

@@ -1,28 +1,33 @@
-import { MessagesSquare } from 'lucide-react'
+import { readers } from '../reading/selection.ts'
+import { MessagesSquare, PenLine } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
 import { Button } from '../../ui/Button.tsx'
 
 type Passage = { questionId: number; text: string }
 type Props = {
-  list: RefObject<HTMLUListElement | null>
+  list: RefObject<HTMLElement | null>
   docked?: boolean
-  onAsk: (passage: Passage) => void
+  onAsk?: (passage: Passage) => void
 }
 
-function selectedAnswer(list: HTMLUListElement | null) {
+function selectedAnswer(list: HTMLElement | null, research: boolean) {
   const selection = document.getSelection()
   if (!selection || selection.rangeCount !== 1 || selection.isCollapsed) return
   const range = selection.getRangeAt(0)
   const node = range.commonAncestorContainer
   const answer = (node instanceof Element ? node : node.parentElement)?.closest('[data-answer]')
+  const reader = (node instanceof Element ? node : node.parentElement)?.closest('[data-reading]')
+  const edit = reader && readers.get(reader)
+  if (research === !!answer || !list?.contains(node)) return
   const question = answer?.closest<HTMLElement>('[data-question]')
-  if (!question || !list?.contains(question)) return
+  if (!question && !edit) return
   const text = selection.toString().trim()
-  if (text) return { range, passage: { questionId: Number(question.dataset.question), text } }
+  if (text) return { range, edit, passage: { questionId: Number(question?.dataset.question), text } }
 }
 
 export function SelectionAction({ list, docked, onAsk }: Props) {
+  const research = !onAsk
   const button = useRef<HTMLDivElement>(null)
   const [active, setActive] = useState<ReturnType<typeof selectedAnswer>>()
 
@@ -41,7 +46,7 @@ export function SelectionAction({ list, docked, onAsk }: Props) {
       touch = event.pointerType === 'touch'
       dragging = !touch
       if (!touch) return
-      const selection = selectedAnswer(list.current)
+      const selection = selectedAnswer(list.current, research)
       tapping = !!selection && Array.from(selection.range.getClientRects()).some((rect) =>
         event.clientX >= rect.left && event.clientX <= rect.right &&
         event.clientY >= rect.top && event.clientY <= rect.bottom)
@@ -49,13 +54,13 @@ export function SelectionAction({ list, docked, onAsk }: Props) {
     function end(event: TouchEvent) {
       if (!tapping) return
       tapping = false
-      const selection = selectedAnswer(list.current)
+      const selection = selectedAnswer(list.current, research)
       if (!selection) return
       event.preventDefault()
       setActive(selection)
     }
     function changed() {
-      setActive(touch || dragging ? undefined : selectedAnswer(list.current))
+      setActive(touch || dragging ? undefined : selectedAnswer(list.current, research))
     }
     function finishDrag() {
       if (!dragging) return
@@ -89,7 +94,7 @@ export function SelectionAction({ list, docked, onAsk }: Props) {
       document.removeEventListener('scroll', dismiss, true)
       window.removeEventListener('resize', dismiss)
     }
-  }, [list])
+  }, [list, research])
 
   useLayoutEffect(() => {
     const menu = button.current
@@ -109,8 +114,10 @@ export function SelectionAction({ list, docked, onAsk }: Props) {
 
   if (!active) return null
   return (
-    <div ref={button} className="fixed z-50 w-max rounded-control text-ink shadow-floating">
+    <div ref={button} className="fixed z-50 flex w-max max-w-full flex-wrap rounded-control bg-raised text-ink shadow-floating">
+      {onAsk && active.passage.questionId > 0 && (
       <Button
+        size="compact"
         icon={MessagesSquare}
         onPointerDown={(event) => event.preventDefault()}
         onClick={() => {
@@ -120,7 +127,16 @@ export function SelectionAction({ list, docked, onAsk }: Props) {
         }}
       >
         {docked ? 'Ask in side chat' : 'Ask about selection'}
-      </Button>
+      </Button>)}
+      {active.edit && (onAsk ? ['Edit'] : ['Summarise', 'Elaborate', 'Edit']).map((action) => (
+        <Button key={action} className={action === 'Edit' ? undefined : 'hidden medium:inline-flex'}
+          variant={action === 'Edit' ? 'accent' : 'plain'} icon={!onAsk && action === 'Edit' ? PenLine : undefined}
+          onPointerDown={(event) => event.preventDefault()} onClick={() => {
+            active.edit?.(active.range, action)
+            document.getSelection()?.removeAllRanges()
+            setActive(undefined)
+          }}>{action}</Button>
+      ))}
     </div>
   )
 }

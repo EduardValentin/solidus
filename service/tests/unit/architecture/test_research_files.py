@@ -24,7 +24,7 @@ from solidus.research_items.usecases.facade import (
 REPO = Path(__file__).parents[4]
 SKILLS = REPO / ".agents" / "skills"
 SERVICE_AGENTS = REPO / "service" / "agents"
-SERVICE_AGENT_NAMES = {"data-collector", "kpi-reader", "company-assistant", "projection-assistant",
+SERVICE_AGENT_NAMES = {"prose-editor", "research-editor", "data-collector", "kpi-reader", "company-assistant", "projection-assistant",
                        "business-analyst", "competitor-analyst", "management-analyst", "call-analyst",
                        "call-trend-analyst", "judgment-analyst", "projection-analyst",
                        "verdict-analyst", "prose-reviewer", "fact-checker", "coherence-reviewer"}

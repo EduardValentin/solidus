@@ -129,6 +129,7 @@ async function openNike(page: Page) {
     '/api/companies': [COMPANY],
     '/api/companies/NKE': COMPANY,
     '/api/companies/NKE/research': NO_RESEARCH,
+    '/api/companies/NKE/notebook': { edits: [] },
     '/api/companies/NKE/thread': NO_QUESTIONS,
     '/api/companies/NKE/quarter-update': NO_UPDATE,
     '/api/companies/NKE/layout': {

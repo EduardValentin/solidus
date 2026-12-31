@@ -1,5 +1,7 @@
 import { useContext, useId, type ReactNode } from 'react'
 
+import type { Copy } from '../../api/notebook.ts'
+import { Reading } from '../reading/Reading.tsx'
 import { useRetryMessage, type Message } from '../../api/thread.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Workspace } from '../company/workspace.ts'
@@ -11,6 +13,7 @@ import { BusyNote } from './BusyNote.tsx'
 
 type Props = {
   ticker: string
+  conversation?: Copy[]
   message: Message
   /** 0 for the original question, whose text stands in the group's summary. */
   position: number
@@ -21,13 +24,14 @@ type Props = {
 
 const SENT_AGAIN = ['failed', 'cancelled', 'budget_reached']
 
-export function Exchange({ ticker, message, position, busy, onSent, action }: Props) {
+export function Exchange({ ticker, conversation, message, position, busy, onSent, action }: Props) {
   const { question, quote } = splitFollowUp(message.text)
   const retry = useRetryMessage(ticker)
   const busyId = useId()
   const { state, started_runs } = message.reply
   const retryable = SENT_AGAIN.includes(state)
 
+  const base = conversation?.find((copy) => copy.key.endsWith(':' + message.id))
   return (
     <div className="grid min-w-0 gap-3 not-first:pt-5">
       {position > 0 && quote && (
@@ -40,7 +44,8 @@ export function Exchange({ ticker, message, position, busy, onSent, action }: Pr
           {question}
         </h3>
       )}
-      <Outcome reply={message.reply} />
+      <Outcome reply={message.reply} edited={base &&
+        <div data-answer><Reading ticker={ticker} base={base} conversation={conversation} /></div>} />
       {started_runs.map((run) => (
         <p key={run.run_id} className="text-caption">
           Started run {run.run_id}: {run.kind}, {run.status_label}
@@ -74,16 +79,16 @@ export function Exchange({ ticker, message, position, busy, onSent, action }: Pr
   )
 }
 
-function Outcome({ reply }: { reply: Message['reply'] }) {
+function Outcome({ reply, edited }: { reply: Message['reply']; edited?: ReactNode }) {
   const desk = useContext(Workspace)
   const { state, text, error } = reply
 
-  if (state === 'done') return <Answer text={text} selectable />
+  if (state === 'done') return edited ?? <Answer text={text} selectable />
   if (state === 'budget_reached')
     return (
       <>
         <Answer text="Spending limit reached." />
-        <Answer text={text} selectable />
+        {edited ?? <Answer text={text} selectable />}
       </>
     )
   if (state === 'failed') return <Answer text={error ?? 'Run ended without a reply.'} />

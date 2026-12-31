@@ -22,3 +22,13 @@ def thread_store(connection):
 def run_id(connection):
     runs = PostgresRunStore(OneConnection(connection))
     return lambda company: runs.create("single_agent", company, {}, 1.0).id
+
+
+def test_reading_edits_are_ordered_and_reject_stale_or_skipped_revisions(thread_store):
+    first, second = COMPANIES[:2]
+    assert thread_store.append_edit(first, 0, {"action": "Pin"})
+    assert not thread_store.append_edit(first, 0, {"action": "Stale"})
+    assert not thread_store.append_edit(first, 2, {"action": "Skipped"})
+    assert thread_store.append_edit(first, 1, {"action": "Undo"})
+    assert thread_store.edits(first) == [{"action": "Pin"}, {"action": "Undo"}]
+    assert thread_store.edits(second) == []

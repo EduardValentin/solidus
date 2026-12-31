@@ -1430,6 +1430,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{ticker}/notebook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read personal revisions and notes in order.
+         * @description Read personal revisions and notes in order.
+         */
+        get: operations["notebook_api_companies__ticker__notebook_get"];
+        put?: never;
+        /**
+         * Save one personal edit against the last revision read.
+         * @description Save one personal edit against the last revision read.
+         */
+        post: operations["save_edit_api_companies__ticker__notebook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/usage": {
         parameters: {
             query?: never;
@@ -1907,6 +1931,21 @@ export interface components {
             url: string | null;
             /** Fiscal Year */
             fiscal_year: number | null;
+        };
+        /** EditRequest */
+        EditRequest: {
+            /**
+             * Revision
+             * @description Number of edits already read.
+             */
+            revision: number;
+            /** @description Personal copies to save together. */
+            change: components["schemas"]["ReadingEdit"];
+        };
+        /** EditSaved */
+        EditSaved: {
+            /** Revision */
+            revision: number;
         };
         /** EntryText */
         EntryText: {
@@ -2633,6 +2672,11 @@ export interface components {
              */
             fiscal_year_to?: number | null;
         };
+        /** Notebook */
+        Notebook: {
+            /** Edits */
+            edits: components["schemas"]["ReadingEdit"][];
+        };
         /** PanelAnswer */
         PanelAnswer: {
             /** Id */
@@ -2951,6 +2995,33 @@ export interface components {
             value: number;
             /** Document */
             document: string;
+        };
+        /** ReadingCopy */
+        ReadingCopy: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Original */
+            original: string;
+            /** Text */
+            text: string;
+            /** Folds */
+            folds: components["schemas"]["Takeaway"][];
+            /** Detail */
+            detail: string;
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+        };
+        /** ReadingEdit */
+        ReadingEdit: {
+            /** Action */
+            action: string;
+            /** Copies */
+            copies: components["schemas"]["ReadingCopy"][];
         };
         /** ReasoningChanges */
         ReasoningChanges: {
@@ -3536,6 +3607,15 @@ export interface components {
             preview_rows: number[];
             /** Notes */
             notes: string[];
+        };
+        /** Takeaway */
+        Takeaway: {
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Label */
+            label: string;
         };
         /** Template */
         Template: {
@@ -6537,6 +6617,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SentMessage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notebook_api_companies__ticker__notebook_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company's ticker, such as NKE. */
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notebook"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_edit_api_companies__ticker__notebook_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The company's ticker, such as NKE. */
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditSaved"];
                 };
             };
             /** @description Validation Error */

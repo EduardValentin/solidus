@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { Book } from '../reading/Notebook.tsx'
 import { ArrowRight } from 'lucide-react'
 
 import { useThread } from '../../api/thread.ts'
@@ -18,7 +20,8 @@ export function LatestQuestions({ ticker }: { ticker: string }) {
   const history = useThread(ticker)
   useWorkingReply(ticker)
   const page = `/companies/${encodeURIComponent(ticker)}/questions`
-  const groups = history.data?.pages[0].groups.slice(0, LATEST)
+  const book = useContext(Book)
+  const groups = history.data?.pages[0].groups.filter((group) => !book?.copies.get('archive:' + group.question_id)?.text).slice(0, LATEST)
 
   return (
     <Panel
@@ -46,7 +49,7 @@ export function LatestQuestions({ ticker }: { ticker: string }) {
           {groups.map((group) => (
             <ListRow
               key={group.question_id}
-              title={group.question}
+              title={book?.copies.get('title:' + group.question_id)?.text || group.question}
               to={`${page}#question-${group.question_id}`}
               trailing={<Status status={group.state} />}
               note={

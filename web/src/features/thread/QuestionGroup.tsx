@@ -1,4 +1,6 @@
 import { useContext } from 'react'
+import { Book } from '../reading/Notebook.tsx'
+import { answers, current } from '../reading/revisions.ts'
 import { Reply } from 'lucide-react'
 
 import { Button } from '../../ui/Button.tsx'
@@ -14,6 +16,7 @@ import { FollowUpForm } from './FollowUpForm.tsx'
 import { Text } from '../../ui/Text.tsx'
 
 type Props = {
+  scope?: 'company' | 'projection'
   ticker: string
   group: Group
   open: boolean
@@ -30,7 +33,9 @@ type Props = {
 
 export const followUps = (count: number) => (count === 1 ? '1 follow-up' : `${count} follow-ups`)
 
-export function QuestionGroup({ ticker, group, open, onOpenChange, quote, onRemoveQuote, draft, onDraft, busy, onSent, onReply }: Props) {
+export function QuestionGroup({ ticker, scope = 'company', group, open, onOpenChange, quote, onRemoveQuote, draft, onDraft, busy, onSent, onReply }: Props) {
+  const book = useContext(Book)
+  const conversation = answers(group, scope)
   const phone = useContext(SearchSlot)
   const pending = group.messages.some(({ reply }) => reply.state === 'working' || reply.state === 'waiting')
   const status = !open && group.state !== 'done' && <Status status={group.state} />
@@ -41,7 +46,8 @@ export function QuestionGroup({ ticker, group, open, onOpenChange, quote, onRemo
     </Text>
   )
   const id = `question-${group.question_id}`
-  const { question, about } = splitAbout(group.question)
+  const { question: askedText, about } = splitAbout(group.question)
+  const question = book?.copies.get('title:' + group.question_id)?.text || askedText
   const asked = about ? (
     <>
       <span className="block text-caption font-normal text-secondary">{about.title}</span>
@@ -81,10 +87,15 @@ export function QuestionGroup({ ticker, group, open, onOpenChange, quote, onRemo
         />
       )}
     >
-      {group.messages.map((message, position) => (
+      {question !== askedText && <p className="text-control text-secondary">{askedText}</p>}
+      {group.messages.map((message, position) => {
+        const base = conversation.find((answer) => answer.key.endsWith(':' + message.id))
+        const folded = base && book && !current(book.copies, base).text.trim()
+        const exchange = (
         <Exchange
           key={message.id}
           ticker={ticker}
+          conversation={conversation}
           message={message}
           position={position}
           busy={busy}
@@ -93,7 +104,9 @@ export function QuestionGroup({ ticker, group, open, onOpenChange, quote, onRemo
             <Button variant="plain" icon={Reply} onClick={onReply}>Follow up</Button>
           )}
         />
-      ))}
+        )
+        return folded ? <Disclosure key={message.id} title="Folded answer">{exchange}</Disclosure> : exchange
+      })}
       {group.can_follow_up && !onReply && (
         <div className="pt-4">
           <FollowUpForm

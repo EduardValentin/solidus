@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Query
 
 from solidus.interfaces.http.answers import answer, described, Result
-from solidus.interfaces.http.thread_models import MessageSend, SentMessage, Thread
+from solidus.interfaces.http.thread_models import EditRequest, EditSaved, Notebook, MessageSend, SentMessage, Thread
 from solidus.interfaces.wire.facade import descriptions
 from solidus.threads.ports.facade import QuestionScope, ThreadOperations
 
@@ -35,5 +35,16 @@ def build_router(operations: ThreadOperations) -> APIRouter:
     ) -> Result:
         return answer("thread", lambda: operations.thread(company=ticker, search=search, limit=limit,
                                                           offset=offset, scope=scope))
+
+    @router.get("/companies/{ticker}/notebook", response_model=Notebook,
+                **described("Read personal revisions and notes in order."))
+    def notebook(ticker: Company) -> Result:
+        return answer("notebook", lambda: operations.notebook(company=ticker))
+
+    @router.post("/companies/{ticker}/notebook", response_model=EditSaved,
+                 **described("Save one personal edit against the last revision read."))
+    def save_edit(ticker: Company, request: EditRequest) -> Result:
+        return answer("save_edit", lambda: operations.save_edit(
+            company=ticker, revision=request.revision, change=request.change.model_dump()))
 
     return router

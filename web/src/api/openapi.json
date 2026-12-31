@@ -4193,6 +4193,98 @@
         }
       }
     },
+    "/api/companies/{ticker}/notebook": {
+      "get": {
+        "summary": "Read personal revisions and notes in order.",
+        "description": "Read personal revisions and notes in order.",
+        "operationId": "notebook_api_companies__ticker__notebook_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The company's ticker, such as NKE.",
+              "title": "Ticker"
+            },
+            "description": "The company's ticker, such as NKE."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notebook"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Save one personal edit against the last revision read.",
+        "description": "Save one personal edit against the last revision read.",
+        "operationId": "save_edit_api_companies__ticker__notebook_post",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The company's ticker, such as NKE.",
+              "title": "Ticker"
+            },
+            "description": "The company's ticker, such as NKE."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditSaved"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/usage": {
       "get": {
         "summary": "Lists agent runs with the tokens and the estimated price of each, and totals per company and per kind of work.",
@@ -5585,6 +5677,39 @@
           "fiscal_year"
         ],
         "title": "DocumentView"
+      },
+      "EditRequest": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision",
+            "description": "Number of edits already read."
+          },
+          "change": {
+            "$ref": "#/components/schemas/ReadingEdit",
+            "description": "Personal copies to save together."
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "change"
+        ],
+        "title": "EditRequest"
+      },
+      "EditSaved": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision"
+        ],
+        "title": "EditSaved"
       },
       "EntryText": {
         "properties": {
@@ -7620,6 +7745,22 @@
         ],
         "title": "NotReportedClaim"
       },
+      "Notebook": {
+        "properties": {
+          "edits": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingEdit"
+            },
+            "type": "array",
+            "title": "Edits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "edits"
+        ],
+        "title": "Notebook"
+      },
       "PanelAnswer": {
         "properties": {
           "id": {
@@ -8638,6 +8779,79 @@
           "document"
         ],
         "title": "ReadKpiValue"
+      },
+      "ReadingCopy": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "original": {
+            "type": "string",
+            "title": "Original"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "folds": {
+            "items": {
+              "$ref": "#/components/schemas/Takeaway"
+            },
+            "type": "array",
+            "title": "Folds"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "original",
+          "text",
+          "folds",
+          "detail"
+        ],
+        "title": "ReadingCopy"
+      },
+      "ReadingEdit": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Action"
+          },
+          "copies": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingCopy"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Copies"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action",
+          "copies"
+        ],
+        "title": "ReadingEdit"
       },
       "ReasoningChanges": {
         "properties": {
@@ -10359,6 +10573,31 @@
           "notes"
         ],
         "title": "Table"
+      },
+      "Takeaway": {
+        "properties": {
+          "start": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "End"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "label"
+        ],
+        "title": "Takeaway"
       },
       "Template": {
         "properties": {

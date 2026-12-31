@@ -93,6 +93,7 @@ async function answerFromTheMocks(page: Page) {
     if (pathname === '/api/tables/peer_links') return route.fulfill({ json: { rows: [] } })
     if (part === 'research') return route.fulfill({ json: NO_RESEARCH })
     if (part === 'quarter-update') return route.fulfill({ json: { ...NO_UPDATE, company } })
+    if (part === 'notebook') return route.fulfill({ json: { edits: [] } })
     if (part === 'thread') return route.fulfill({ json: { ...NO_QUESTIONS, company } })
     if (pathname === '/api/companies') return route.fulfill({ json: [] })
     unmocked.push(pathname)

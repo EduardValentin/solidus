@@ -99,6 +99,7 @@ async function answerFromTheMocks(page: Page, origin: string, keepWorking = fals
     'GET /api/runs/103': () => run(103, 'completed'),
     'GET /api/runs/104': () => run(104, 'completed'),
     'GET /api/companies/NKE/quarter-update': () => NO_UPDATE,
+    'GET /api/companies/NKE/notebook': () => ({ edits: [] }),
     'GET /api/companies/NKE/thread': thread,
     'POST /api/companies/NKE/thread': (body) => send(body as Schemas['MessageSend']),
   }

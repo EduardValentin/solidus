@@ -12,7 +12,7 @@ export const Workspace = createContext<{
   view: AssistantView | null
   viewRun: (id: number) => void
   /** `from` takes the focus back when the assistant closes. */
-  ask: (scope: QuestionScope, about?: { subject: Subject; from: HTMLElement | null }) => void
+  ask: (scope: QuestionScope, about?: { subject: Subject; passage?: boolean; from: HTMLElement | null }) => void
   inspect: (item: JudgmentItem) => void
   follow: (run: Run) => void
   activity: () => void

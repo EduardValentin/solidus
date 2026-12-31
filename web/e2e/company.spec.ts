@@ -151,6 +151,7 @@ async function answerFromTheMocks(
     'GET /api/runs': () => ({ runs: [], more: 0 }),
     'GET /api/companies/NKE/research': () => NO_RESEARCH,
     'GET /api/companies/NKE/quarter-update': () => NO_UPDATE,
+    'GET /api/companies/NKE/notebook': () => ({ edits: [] }),
     'GET /api/companies/NKE/thread': () => NO_QUESTIONS,
     'GET /api/companies/NKE/layout': () => layout(level, more),
     'PUT /api/companies/NKE/layout': () => layout(level, more),
