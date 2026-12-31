@@ -2,6 +2,8 @@ from typing import Protocol
 
 
 class DocumentOperations(Protocol):
+    def view_document(self, *, company: str, path: str) -> dict: ...
+
     def list_documents(self, *, company: str, kind: str | None, limit: int, offset: int) -> dict: ...
 
     def search_documents(self, *, company: str, query: str, kind: str | None, path: str | None,

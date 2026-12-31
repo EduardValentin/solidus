@@ -1,9 +1,10 @@
 from typing import Annotated
+from urllib.parse import quote
 
-from fastapi import APIRouter, Path, Query
+from fastapi import APIRouter, Path, Query, Response
 
 from solidus.interfaces.http.answers import answer, described, Result
-from solidus.interfaces.http.document_models import DocumentLines, DocumentList, DocumentPassages
+from solidus.interfaces.http.document_models import DocumentLines, DocumentList, DocumentPassages, DocumentView
 from solidus.interfaces.wire.facade import descriptions
 from solidus.research_items.ports.facade import DocumentOperations
 
@@ -48,5 +49,17 @@ def build_router(operations: DocumentOperations) -> APIRouter:
     ) -> Result:
         return answer("read_document", lambda: operations.read_document(
             company=ticker, path=path, from_line=from_line, to_line=to_line))
+
+    @router.get("/companies/{ticker}/documents/view", response_model=DocumentView,
+                responses={200: {"content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}}}},
+                **described("Opens a listed source with its filing layout and statement year when available."))
+    def view_document(ticker: Company, path: Annotated[str, Query(description=descriptions.DOCUMENT_PATH)]) -> Result:
+        view = answer("view_document", lambda: operations.view_document(company=ticker, path=path))
+        if isinstance(view, dict) and "pdf" in view:
+            return Response(view["pdf"], media_type="application/pdf", headers={
+                "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline",
+                "X-Document-URL": quote(view["url"]), "Cache-Control": "private, no-store",
+            })
+        return view
 
     return router

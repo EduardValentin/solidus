@@ -271,7 +271,7 @@ class InMemoryReader:
     def documents(self, ticker: str) -> list[StoredDocument]:
         entries = sorted(self._database.documents.get(ticker, []), key=lambda entry: entry.path)
         entries.sort(key=lambda entry: entry.period_end or date.min, reverse=True)
-        return [StoredDocument(entry.kind, entry.period_end, entry.path, entry.url, entry.saved_at)
+        return [StoredDocument(entry.kind, entry.period_end, entry.path, entry.url, entry.saved_at, entry.accession)
                 for entry in entries]
 
     def rows(self, table: str, ticker: str | None = None, /, **filters) -> list[dict]:

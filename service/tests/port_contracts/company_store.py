@@ -418,9 +418,9 @@ def test_a_companys_documents_are_listed_newest_period_first(store):
     store.add_document("NKE", "press_release", "acc-2", date(2026, 5, 31), "NKE/b.md")
     store.add_document("NKE", "10-K", "acc-3", date(2026, 5, 31), "NKE/a.md")
     assert store.documents("NKE") == [
-        StoredDocument("10-K", date(2026, 5, 31), "NKE/a.md"),
-        StoredDocument("press_release", date(2026, 5, 31), "NKE/b.md"),
-        StoredDocument("10-K", date(2025, 5, 31), "NKE/old.md"),
+        StoredDocument("10-K", date(2026, 5, 31), "NKE/a.md", accession="acc-3"),
+        StoredDocument("press_release", date(2026, 5, 31), "NKE/b.md", accession="acc-2"),
+        StoredDocument("10-K", date(2025, 5, 31), "NKE/old.md", accession="acc-1"),
         StoredDocument("web", None, "NKE/web/call.md", "https://investor.example.com/call", COLLECTED_AT)]
 
 

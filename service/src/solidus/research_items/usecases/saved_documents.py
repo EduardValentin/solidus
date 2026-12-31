@@ -2,9 +2,10 @@ from collections.abc import Iterator, Sequence
 from contextlib import closing
 from dataclasses import asdict
 
-from solidus.collection.ports.facade import Storage, WorkspaceFiles
-from solidus.collection.usecases.facade import documents_folder
-from solidus.kernel.facade import StoredDocument, ticker_symbol
+from solidus.collection.ports.facade import SecParsing, SecSource, SecUnavailable, Storage, WebSource, WebUnavailable, WorkspaceFiles
+from solidus.collection.usecases.facade import documents_folder, is_file_name, PRESS_RELEASE_TYPE
+from solidus.figures.facade import ANNUAL
+from solidus.kernel.facade import MalformedPayload, StoredDocument, ticker_symbol
 from solidus.research_items.ports.facade import DocumentRefused
 from solidus.research_items.usecases.passages import (
     bounded,
@@ -19,9 +20,59 @@ LIST_LIMIT_RANGE = range(1, 201)
 
 
 class SavedDocumentService:
-    def __init__(self, storage: Storage, files: WorkspaceFiles) -> None:
+    def __init__(self, storage: Storage, files: WorkspaceFiles,
+                 sec: SecSource | None = None, parser: SecParsing | None = None,
+                 web: WebSource | None = None) -> None:
+        self._web = web
+        self._parser = parser
+        self._sec = sec
         self._storage = storage
         self._files = files
+
+    def view_document(self, *, company: str, path: str) -> dict:
+        company = ticker_symbol(company)
+        documents = self._documents(company)
+        _refuse(_unlisted_path(company, documents, path))
+        document = next(each for each in documents if each.path == path)
+        result = {"url": document.url, "html": None, "fiscal_year": None}
+        if document.kind == "web" and document.url and self._web:
+            try:
+                content = self._web.fetch(document.url).content
+            except WebUnavailable:
+                return result
+            if content.startswith(b"%PDF-"):
+                result["pdf"] = content
+            return result
+        annual = document.kind.startswith("annual_report_")
+        form = {"press_release": PRESS_RELEASE_TYPE, "executive_change": "8-K", "proxy_statement": "DEF 14A"}
+        if not is_file_name(document.accession) or not (annual or document.kind in form):
+            return result
+        with closing(self._storage.open_read_only()) as reader, reader.transaction():
+            cik = reader.known_company(company).company.cik
+            filing = next((f for f in reader.filings(company) if f.accession == document.accession), None)
+            if annual:
+                result["fiscal_year"] = next((v.fiscal_year for v in reader.line_item_values(company)
+                                              if v.period_type == ANNUAL and v.period_end == document.period_end), None)
+        if self._sec is None or self._parser is None:
+            return result
+        try:
+            if filing and document.kind != "press_release":
+                name = filing.primary_document
+            else:
+                index = self._sec.filing_file(cik, document.accession, f"{document.accession}-index.html")
+                expected = "10-K" if annual else form[document.kind]
+                name = next((d.name for d in self._parser.parse_document_list(index) if d.type == expected), "")
+            if is_file_name(name):
+                result["url"] = self._sec.filing_url(cik, document.accession, name)
+                if name.lower().endswith(".pdf"):
+                    content = self._sec.filing_file(cik, document.accession, name)
+                    if content.startswith(b"%PDF-"):
+                        result["pdf"] = content
+                elif name.lower().endswith((".htm", ".html")):
+                    result["html"] = self._parser.filing_html(self._sec.filing_file(cik, document.accession, name))
+        except (SecUnavailable, MalformedPayload):
+            pass
+        return result
 
     def list_documents(self, *, company: str, kind: str | None, limit: int, offset: int) -> dict:
         company = ticker_symbol(company)

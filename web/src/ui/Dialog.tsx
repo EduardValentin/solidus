@@ -24,7 +24,7 @@ type Props = {
   headerContent?: ReactNode
   onOpen?: () => void
   onClose: () => void
-  wide?: boolean | 'screen'
+  wide?: boolean | 'screen' | 'viewer'
   pending?: boolean
   initialFocus?: RefObject<HTMLElement | null>
   finalFocus?: ComponentProps<typeof Base.Popup>['finalFocus']
@@ -158,7 +158,7 @@ export function Dialog({
           }}
           className={cx(
             'data-nested-dialog-open:invisible fixed inset-x-0 bottom-[var(--keyboard,0px)] z-50 mx-auto flex flex-col pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] text-ink',
-            wide === 'screen'
+            wide === 'screen' || wide === 'viewer'
               ? 'h-[var(--visible-height,100dvh)] bg-canvas'
               : 'max-h-[min(88dvh,var(--visible-height,100dvh))] rounded-t-sheet border border-rule bg-surface shadow-floating medium:inset-x-4 medium:bottom-auto medium:top-[calc(50%-var(--keyboard,0px)/2)] medium:max-h-[min(80dvh,var(--visible-height,100dvh))] medium:-translate-y-1/2 medium:rounded-panel',
             wide === true && 'medium:max-w-[67.5rem]',
@@ -172,7 +172,7 @@ export function Dialog({
             {headerContent}
             <IconButton icon={X} label={closeBesideTitle ?? 'Close'} unavailable={pending} onClick={dismiss} />
           </header>
-          <div data-dialog-body="" className="inset-panel min-h-0 overflow-auto overscroll-contain py-4 medium:py-5">
+          <div data-dialog-body="" className={wide === 'viewer' ? 'min-h-0 flex-1 overflow-hidden' : 'inset-panel min-h-0 overflow-auto overscroll-contain py-4 medium:py-5'}>
             <InDialog.Provider value>{children}</InDialog.Provider>
           </div>
           {footer && (

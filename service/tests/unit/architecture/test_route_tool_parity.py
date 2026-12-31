@@ -6,7 +6,7 @@ from mcp import Client
 
 from fakes import operations_with, tool_server
 from solidus.interfaces.http.app import build_app
-from solidus.interfaces.wire.tool_names import TOOL_ONLY
+from solidus.interfaces.wire.tool_names import HTTP_ONLY, TOOL_ONLY
 from solidus.collection.ports import operations as collection_operations
 from solidus.companies.ports import operations as company_operations
 from solidus.explanations.ports import operations as explanation_operations
@@ -68,14 +68,15 @@ def tool_arguments() -> dict[str, set[str]]:
 
 def test_every_operation_has_a_route_and_a_tool():
     names = set(operation_signatures())
-    assert len(names) == 74
+    assert len(names) == 75
     assert "JobOperations" in {protocol.__name__ for protocol in protocols()}
     assert not names & {"recover_interrupted", "work_next"}
     assert not (route_names() | set(tool_arguments())) & {"recover_interrupted", "work_next"}
     assert route_names() == names
     assert TOOL_ONLY == {"report_findings"}
     assert not route_names() & TOOL_ONLY
-    assert set(tool_arguments()) == names | TOOL_ONLY
+    assert HTTP_ONLY == {"view_document"}
+    assert set(tool_arguments()) == (names - HTTP_ONLY) | TOOL_ONLY
 
 
 def test_no_projection_operation_takes_a_status():
@@ -93,4 +94,6 @@ def test_no_operation_takes_a_conclusion():
 def test_every_tool_takes_the_arguments_of_its_operation():
     offered = tool_arguments()
     for name, signature in operation_signatures().items():
+        if name in HTTP_ONLY:
+            continue
         assert offered[name] == set(signature.parameters) - {"self"}, name

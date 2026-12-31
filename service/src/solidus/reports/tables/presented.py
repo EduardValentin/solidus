@@ -52,10 +52,6 @@ def _heading(statement: str, end: date) -> str:
     return date_text(end) if statement == "balance" else f"Year ended {date_text(end)}"
 
 
-def _shown_value(row: FiledRow) -> float:
-    return -row.value if row.negated else row.value
-
-
 def statement_as_presented(statement: str, rows: Sequence[FiledRow], company: str) -> BuiltTable:
     shown = [row for row in rows if row.unit in TABLE_UNITS]
     ends = _column_ends(statement, shown)
@@ -72,7 +68,7 @@ def statement_as_presented(statement: str, rows: Sequence[FiledRow], company: st
     for first, line in lines:
         unit = TABLE_UNITS[first.unit]
         units.add(unit)
-        cells = [figure_cell(_shown_value(line[end]), unit) if end in line and _fills_a_column(statement, line[end])
+        cells = [figure_cell(line[end].presented_value, unit) if end in line and _fills_a_column(statement, line[end])
                  else figure_cell(None, unit) for end in ends]
         table_rows.append((Cell(INDENT * (first.depth - shallowest) + first.label), *cells))
 

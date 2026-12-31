@@ -56,6 +56,7 @@ COMPOSE = Path(__file__).parents[5] / "compose.yaml"
 ROUTES = {
     ("get", "/api/companies/{ticker}/documents"),
     ("get", "/api/companies/{ticker}/documents/search"),
+    ("get", "/api/companies/{ticker}/documents/view"),
     ("get", "/api/companies/{ticker}/documents/lines"),
     ("get", "/api/health"),
     ("post", "/api/companies/{ticker}/collect"),
@@ -804,6 +805,8 @@ STUB_ROUTES = [
      {"company": "MINI", "kind": "web", "limit": 3, "offset": 2}),
     ("get", f"{COMPANY}/documents/search", {"params": {"query": "debt", "path": "MINI/a.md"}}, "search_documents",
      {"company": "MINI", "query": "debt", "kind": None, "path": "MINI/a.md", "limit": 20, "offset": 0}),
+    ("get", f"{COMPANY}/documents/view", {"params": {"path": "MINI/a.md"}},
+     "view_document", {"company": "MINI", "path": "MINI/a.md"}),
     ("get", f"{COMPANY}/documents/lines", {"params": {"path": "MINI/a.md", "from_line": 3, "to_line": 9}},
      "read_document", {"company": "MINI", "path": "MINI/a.md", "from_line": 3, "to_line": 9}),
     ("put", f"{COMPANY}/projection", {"json": {"nodes": STUB_NODES}}, "save_projection_tree",

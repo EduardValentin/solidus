@@ -44,7 +44,7 @@ describe('SourceReader', () => {
     filing()
     const dialog = await open('annual report 2025, business and risk factors')
 
-    await userEvent.click(await within(dialog).findByRole('radio', { name: 'Risk factors 2025' }))
+    await userEvent.selectOptions(await within(dialog).findByRole('combobox', { name: 'Contents' }), 'Risk factors 2025')
     expect(await within(dialog).findByText('Risk line 1')).toBeVisible()
   })
 
@@ -61,4 +61,42 @@ describe('SourceReader', () => {
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('DECK is not loaded')
   })
+})
+
+it.each([
+  ['income', 'Income statement'],
+  ['balance', 'Balance sheet'],
+  ['cash_flow', 'Cash flow statement'],
+])('opens the %s table for the stored fiscal year with units and displayed signs', async (key, label) => {
+  serve((_method, url) => {
+    if (url.includes('/view?')) return { fiscal_year: 2026, url: null, html: null }
+    if (url.includes('/lines')) return { lines: [], total_lines: 0, to_line: 0 }
+    if (url.endsWith(`/statements/${key}/2026/as-filed`)) return {
+      rows: [
+        { position: 1, depth: 0, label: 'Total', is_total: true, presented_value: -1500, unit: 'USD' },
+        { position: 2, depth: 1, label: 'Per share', is_total: false, presented_value: 1.2, unit: 'USD/shares' },
+      ],
+    }
+    return { documents: paths, more: 0 }
+  })
+  const dialog = await open('annual report 2025, business')
+  await userEvent.selectOptions(await within(dialog).findByRole('combobox'), await screen.findByRole('option', { name: label }))
+
+  const table = await within(dialog).findByRole('table')
+  expect(within(table).getByRole('columnheader', { name: 'FY2026' })).toBeVisible()
+  expect(within(table).getByText('-$1,500').tagName).toBe('STRONG')
+  expect(within(table).getByText('$1.20 / share')).toBeVisible()
+})
+
+it('opens a named balance sheet directly without an unknown section warning', async () => {
+  serve((_method, url) => {
+    if (url.includes('/view?')) return { fiscal_year: 2025, url: null, html: null }
+    if (url.endsWith('/statements/balance/2025/as-filed')) return { rows: [] }
+    return { documents: paths, more: 0 }
+  })
+
+  const dialog = await open('annual report 2025, balance sheet')
+
+  expect(await within(dialog).findByText('No balance sheet is available for FY2025.')).toBeVisible()
+  expect(within(dialog).queryByText(/No saved section/)).not.toBeInTheDocument()
 })

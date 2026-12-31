@@ -59,6 +59,7 @@ RUN_ANSWERS = {
 }
 
 DOCUMENT_ANSWERS = {
+    "view_document": {"html": None, "url": None, "fiscal_year": None},
     "list_documents": {"documents": [], "more": 0},
     "search_documents": {"passages": [], "more": "at least 1000"},
     "read_document": {"path": "MINI/a.md", "from_line": 1, "to_line": 1, "total_lines": 1,
@@ -325,6 +326,9 @@ class RecordingOperations:
 
     def preview_quarter_update(self, *, ticker):
         return self._call("preview_quarter_update", ticker=ticker)
+
+    def view_document(self, *, company, path):
+        return self._call("view_document", company=company, path=path)
 
     def list_documents(self, *, company, kind, limit, offset):
         return self._call("list_documents", company=company, kind=kind, limit=limit, offset=offset)
