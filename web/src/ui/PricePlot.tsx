@@ -18,6 +18,7 @@ type Props = {
   view: Navigation
   averages: string[]
   expanded: boolean
+  stacked?: boolean
   overlays?: Overlay[]
   hidden?: string[]
   onHidden?: (keys: string[]) => void
@@ -25,18 +26,59 @@ type Props = {
   removeOverlay?: (index: number) => void
 }
 
-export function PricePlot({
+type Pane = { key: string; label: string; overlay?: number; bottom?: boolean; count?: number }
+
+export function PricePlot(props: Props) {
+  const [cursor, setCursor] = useState<number | null>(null)
+  const { averages, overlays = [], hidden = [] } = props
+  const shared = { ...props, cursor, setCursor }
+  if (!props.stacked) return <PricePane {...shared} />
+
+  const panes: Pane[] = [
+    { key: 'price', label: 'Daily closing price' },
+    ...averages.map((key) => ({ key, label: key + '-day moving average' })),
+    ...overlays.map((item, overlay) => ({ key: item.key ?? item.label, label: item.label, overlay })),
+  ]
+  const visible = panes.filter((pane) => !hidden.includes(pane.key))
+  return (
+    <div
+      className="flex min-h-[calc(100dvh-16rem)] flex-col divide-y divide-rule"
+      onPointerLeave={(event) => event.pointerType !== 'touch' && setCursor(null)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget) || !event.relatedTarget?.matches('[role="slider"]')) {
+          setCursor(null)
+        }
+      }}
+    >
+      {panes.map((pane) => (
+        <div key={pane.key} className={hidden.includes(pane.key) ? undefined :
+          (pane.key === 'price' ? 'flex grow-2 flex-col' : 'flex grow flex-col')}>
+          <PricePane {...shared} pane={{ ...pane, bottom: pane === visible.at(-1), count: visible.length }} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+type PaneProps = Props & {
+  pane?: Pane
+  cursor: number | null
+  setCursor: (cursor: number | null) => void
+}
+
+function PricePane({
   history, view, averages, expanded, overlays = [], removeOverlay, removeAverage, hidden = [], onHidden,
-}: Props) {
+  pane, cursor, setCursor,
+}: PaneProps) {
   const keys = useId()
   const popup = useAxisPopup()
   const gradient = useId()
-  const [cursor, setCursor] = useState<number | null>(null)
   const { start, size } = view
   const end = start + size - 1
   const index = start + Math.round((cursor ?? 1) * (size - 1))
-  const price = !hidden.includes('price')
-  const active = averages.filter((key) => !hidden.includes(key))
+  const includes = (key: string) => !pane || pane.key === key
+  const price = includes('price') && !hidden.includes('price')
+  const active = averages.filter((key) => includes(key) && !hidden.includes(key))
   const lines = [price ? history.close : [], ...active.map((key) => history.averages[key])]
   const values = lines.flatMap((line) => line.slice(start, end + 1)).filter((v) => v !== null)
   const min = values.length ? Math.min(...values) : 0
@@ -53,11 +95,15 @@ export function PricePlot({
       )
       .join(''),
   )
-  const layers = useMemo(() => overlayLines(overlays, history.days, start, end, hidden),
-    [overlays, history.days, start, end, hidden])
+  const stacked = !!pane
+  const offset = pane?.overlay
+  const layers = useMemo(() => overlayLines(
+    !stacked ? overlays : offset === undefined ? [] : [overlays[offset]], history.days, start, end, hidden, offset,
+  ), [stacked, offset, overlays, history.days, start, end, hidden])
   const visible = layers.paths.filter((line) => !line.off)
   const averageColor = (key: string) => colors[averages.indexOf(key)]
-  const last = Number(price) + active.length + visible.length === 1
+  const last = (pane?.count ?? (Number(price) + active.length + visible.length)) === 1
+  const bottom = !pane || pane.bottom
   const reading = (line: typeof layers.paths[number], at: number) => {
     const point = line.visible.findLast((p) => p.at <= at)
     return point?.value == null ? line.status ?? '—' : shortFigure(point.value, line.unit)
@@ -77,10 +123,11 @@ export function PricePlot({
   function control(key: string, label: string, color: string, dash?: string, value?: string, remove?: () => void) {
     const on = key === 'price' ? price : !hidden.includes(key)
     return (
-      <div key={key} className="flex min-w-0 items-center">
+      <div key={key} className={pane ? 'flex w-full items-center' : 'flex min-w-0 items-center'}>
         <button
           type="button"
-          className="hit flex min-w-0 items-center gap-2 text-left text-caption text-secondary hover:text-ink aria-[pressed=false]:text-quiet aria-[pressed=false]:line-through"
+          className={'hit flex min-w-0 items-center gap-2 text-left text-secondary hover:text-ink aria-[pressed=false]:text-quiet aria-[pressed=false]:line-through ' +
+            (pane ? 'flex-1 text-control font-medium' : 'text-caption')}
           aria-pressed={on}
           aria-disabled={on && last}
           onClick={() => {
@@ -91,32 +138,41 @@ export function PricePlot({
           <svg aria-hidden width="24" height="8" className="shrink-0">
             <path d="M0 4H24" stroke={on ? color : 'currentColor'} strokeWidth="2" strokeDasharray={dash} />
           </svg>
-          <span>{label}{on && value && <strong className="ml-2 font-medium text-ink"> {value}</strong>}</span>
+          <span>{label}</span>
+          {on && value && <strong className={pane ? 'ml-auto shrink-0 font-semibold text-ink' : 'font-medium text-ink'}>{value}</strong>}
         </button>
         {remove && <IconButton label={'Remove ' + label} icon={X} onClick={remove} />}
       </div>
     )
   }
+  const controls = (pane || averages.length > 0 || layers.paths.length > 0) && (
+    <div className={pane ? 'flex' : 'mb-4 flex flex-wrap gap-x-4 tabular-nums'}>
+      {includes('price') && control('price', 'Price', 'var(--color-accent)', undefined, pane && money(history.close[index]))}
+      {averages.filter(includes).map((key) => {
+        const value = history.averages[key][index]
+        return control(key, key + '-day moving average', averageColor(key), '8 4',
+          pane && (value === null ? '—' : money(value)), () => removeAverage?.(key))
+      })}
+      {layers.paths.map((line) => control(line.key ?? line.label, line.label, line.color, line.dash,
+        reading(line, pane ? index : end), () => removeOverlay?.(line.index)))}
+    </div>
+  )
+  if (pane && hidden.includes(pane.key)) return controls
+  const height = pane
+    ? (price ? 'h-36 grow' : 'h-20 grow')
+    : expanded ? 'h-[max(16rem,calc(100dvh-22rem))]' : 'h-56 medium:h-80'
+  const margins = pane ? (bottom ? 'mr-20 mb-10 ' : 'mr-20 mb-4 ') :
+    'mb-10 ' + (values.length ? 'mr-16 ' : '') + (layers.axis ? (values.length ? 'medium:ml-16 ' : 'ml-16 ') : '')
   return (
     <>
-      {(averages.length > 0 || layers.paths.length > 0) && (
-        <div className="mb-4 flex flex-wrap gap-x-4 tabular-nums">
-          {control('price', 'Price', 'var(--color-accent)')}
-          {averages.map((key) => control(key, key + '-day moving average', averageColor(key), '8 4',
-            undefined, () => removeAverage?.(key)))}
-          {layers.paths.map((line) => control(line.key ?? line.label, line.label, line.color, line.dash,
-            reading(line, end), () => removeOverlay?.(line.index)))}
-        </div>
-      )}
+      {controls}
       {layers.units > 1 && <p className="mb-4 text-caption text-secondary">Each indicator unit has its own scale.</p>}
       {!values.length && !layers.units && <p role="status">No data in range.</p>}
-      <div className={'@container mt-3 mb-10 ' + (values.length ? 'mr-16 ' : '') +
-        (layers.axis ? (values.length ? 'medium:ml-16 ' : 'ml-16 ') : '') +
-        (expanded ? 'h-[max(16rem,calc(100dvh-22rem))]' : 'h-56 medium:h-80')}>
+      <div className={'@container mt-3 ' + margins + height}>
         <ChartWindow view={view}>
           <div
             role="slider"
-            aria-label={price ? 'Daily closing price' : 'Indicators'}
+            aria-label={pane?.label ?? (price ? 'Daily closing price' : 'Indicators')}
             aria-describedby={keys}
             tabIndex={0}
             aria-valuemin={1}
@@ -151,21 +207,21 @@ export function PricePlot({
               setCursor(Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)))
             }}
             onPointerCancel={() => setCursor(null)}
-            onPointerLeave={(event) => event.pointerType !== 'touch' && setCursor(null)}
-            onBlur={() => setCursor(null)}
+            onPointerLeave={(event) => !pane && event.pointerType !== 'touch' && setCursor(null)}
+            onBlur={() => !pane && setCursor(null)}
           >
             <span id={keys} className="sr-only">
               {chartKeys}
             </span>
-            {[0, 25, 50, 75, 100].map((tick) => (
+            {(pane && !price ? [0, 50, 100] : [0, 25, 50, 75, 100]).map((tick) => (
               <div
                 key={tick}
                 className="absolute inset-x-0 border-t border-dashed border-rule"
                 style={{ top: tick + '%' }}
               >
                 {layers.axis && (
-                  <span className={'absolute right-full mr-2 -translate-y-1/2 whitespace-nowrap text-secondary ' +
-                    (values.length ? 'hidden medium:block' : '')}>
+                  <span className={'absolute -translate-y-1/2 whitespace-nowrap text-secondary ' +
+                    (pane ? 'left-full ml-2' : 'right-full mr-2 ' + (values.length ? 'hidden medium:block' : ''))}>
                     {shortFigure(layers.axis.top - layers.axis.span * tick / 100, layers.axis.unit)}
                   </span>
                 )}
@@ -225,7 +281,7 @@ export function PricePlot({
               className="pointer-events-none absolute size-2 -translate-1/2 rounded-full bg-accent ring-2 ring-canvas"
               style={{ left: x(index) + '%', top: y(history.close[index]) + '%' }}
             />}
-            {cursor !== null && (
+            {cursor !== null && !pane && (
               <div ref={popup} className="axis-popup grid rounded-control bg-raised p-2 text-control shadow-floating">
                 {[...details, ...legend].map((text, i) => (
                   <span key={i} style={{ color: i >= details.length ? visible[i - details.length].color : averageColor(active[i - 1 - Number(price)]) }}>
@@ -234,21 +290,28 @@ export function PricePlot({
                 ))}
               </div>
             )}
-            {size >= 5 &&
-              [0.25, 0.5, 0.75].map((at) => (
-                <span
-                  key={at}
-                  className="absolute top-full mt-2 hidden -translate-x-1/2 whitespace-nowrap text-quiet @plot:block"
-                  style={{ left: at * 100 + '%' }}
-                >
-                  {dayLabel(history.days[start + Math.round(at * (size - 1))])}
-                </span>
-              ))}
-            <span className="absolute top-full mt-2 whitespace-nowrap text-quiet">{dayLabel(history.days[start])}</span>
-            {size > 1 && (
-              <span className="absolute top-full right-0 mt-2 whitespace-nowrap text-quiet">
-                {dayLabel(history.days[end])}
-              </span>
+            {bottom && pane && cursor !== null && (
+              <div ref={popup} className="axis-badge">{details[0]}</div>
+            )}
+            {bottom && (!pane || cursor === null) && (
+              <>
+                {size >= 5 &&
+                  [0.25, 0.5, 0.75].map((at) => (
+                    <span
+                      key={at}
+                      className="absolute top-full mt-2 hidden -translate-x-1/2 whitespace-nowrap text-quiet @plot:block"
+                      style={{ left: at * 100 + '%' }}
+                    >
+                      {dayLabel(history.days[start + Math.round(at * (size - 1))])}
+                    </span>
+                  ))}
+                <span className="absolute top-full mt-2 whitespace-nowrap text-quiet">{dayLabel(history.days[start])}</span>
+                {size > 1 && (
+                  <span className="absolute top-full right-0 mt-2 whitespace-nowrap text-quiet">
+                    {dayLabel(history.days[end])}
+                  </span>
+                )}
+              </>
             )}
           </div>
         </ChartWindow>

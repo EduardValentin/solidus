@@ -3,9 +3,10 @@ export type Overlay = { key?: string; label: string; unit: string; points: Point
 
 const palette = ['blue', 'warn', 'gain', 'loss', 'ink', 'teal']
 
-export function overlayLines(overlays: Overlay[], days: string[], start: number, end: number, hidden: string[] = []) {
+export function overlayLines(overlays: Overlay[], days: string[], start: number, end: number, hidden: string[] = [], offset = 0) {
   const values = new Map<string, number[]>()
-  const lines = overlays.map((series, index) => {
+  const lines = overlays.map((series, position) => {
+    const index = offset + position
     const off = hidden.includes(series.key ?? series.label)
     const points = series.points.filter((p) => p.period_end && p.period_end <= days[end])
     const first = points.findLastIndex((p) => p.period_end! <= days[start])

@@ -10,6 +10,7 @@ import { Indicators, keyOf, nameOf } from './Indicators.tsx'
 import { dayLabel, money, PricePlot } from '../../ui/PricePlot.tsx'
 import { shortFigure } from '../../ui/format.ts'
 import { PricePerformance } from '../../ui/PricePerformance.tsx'
+import { SegmentedControl } from '../../ui/SegmentedControl.tsx'
 import { Facts } from '../../ui/Facts.tsx'
 
 export function MarketOverview({ ticker }: { ticker: string }) {
@@ -56,6 +57,7 @@ function TrailingStat({ ticker, name, label }: { ticker: string; name: string; l
 
 function Market({ ticker, history, source }: { ticker: string; history: PriceHistory; source: string }) {
   const [expanded, setExpanded] = useState(false)
+  const [layout, setLayout] = useState<'overlay' | 'stacked'>('overlay')
   const [choosing, setChoosing] = useState(false)
   const [range, change] = useState<WindowBounds | string>('1y')
   const [averages, setAverages] = useState<string[]>([])
@@ -105,10 +107,19 @@ function Market({ ticker, history, source }: { ticker: string; history: PriceHis
       </span>
     </div>
   )
+  const hasIndicators = averages.length + selected.length > 0
   const chart = (full: boolean) => (
     <>
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-1">
-        {quote}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-1">
+        {!(full && hasIndicators) && quote}
+        {full && hasIndicators && (
+          <SegmentedControl
+            label="Indicator layout"
+            options={[{ label: 'Overlay', value: 'overlay' }, { label: 'Stacked', value: 'stacked' }]}
+            value={layout}
+            onChange={setLayout}
+          />
+        )}
         <Button variant="plain" icon={ChartNoAxesCombined} aria-haspopup="dialog" onClick={() => setChoosing(true)}>
           Indicators
         </Button>
@@ -123,6 +134,7 @@ function Market({ ticker, history, source }: { ticker: string; history: PriceHis
         view={view}
         averages={averages}
         expanded={full}
+        stacked={full && hasIndicators && layout === 'stacked'}
         overlays={overlays}
         hidden={hidden}
         onHidden={setHidden}
