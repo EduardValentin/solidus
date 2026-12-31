@@ -1,3 +1,4 @@
+import { useRevision } from './useRevision.ts'
 import { BookMarked, Undo2 } from 'lucide-react'
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 
@@ -15,7 +16,7 @@ function useBook(ticker: string) {
   const { read, save } = useNotebook(ticker)
   const edits = read.data?.edits ?? empty
   const copies = useMemo(() => latest(edits), [edits])
-  return { ticker, read, save, edits, copies }
+  return { ticker, read, save, edits, copies, editor: useRevision(ticker) }
 }
 
 export const Book = createContext<ReturnType<typeof useBook> | null>(null)

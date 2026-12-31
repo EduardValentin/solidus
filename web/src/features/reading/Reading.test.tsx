@@ -12,6 +12,7 @@ function show(result: string) {
   const edits: Edit[] = []
   const agents: string[] = []
   serve((method, url, body) => {
+    if (url.includes('/research/item')) return { state: 'passed', text: base.text }
     if (url.endsWith('/notebook')) {
       if (method === 'GET') return { edits }
       edits.push(JSON.parse(body!).change)
@@ -57,6 +58,7 @@ it('rejects invented figures from an elaboration', async () => {
 it('saves a personal note with its source without starting an agent', async () => {
   const { edits, agents } = show('')
   await click('Edit section')
+  await userEvent.click(screen.getByRole('radio', { name: 'Save' }))
   await click('Personal note')
   await userEvent.type(screen.getByRole('textbox'), 'Check the next filing.')
   await click('Save')
@@ -69,10 +71,38 @@ it('saves a personal note with its source without starting an agent', async () =
 it('collapses an answer with a handwritten takeaway and reveals the full text without a run', async () => {
   const { agents } = show('')
   await click('Edit section')
+  await userEvent.click(screen.getByRole('radio', { name: 'Structure' }))
   await click('Collapse into takeaway')
   await userEvent.type(screen.getByRole('textbox'), 'Cost trend')
   await click('Collapse without an agent')
   await userEvent.click(await screen.findByText('Cost trend'))
   expect(screen.getByText('Costs fell.')).toBeVisible()
   expect(agents).toEqual([])
+})
+
+it('chooses a fold destination on the page and updates the reading copy after review', async () => {
+  const { edits, agents } = show('Sales were $2 million and costs fell.')
+  await userEvent.click((await screen.findAllByRole('button', { name: 'Edit paragraph' }))[0])
+  await click('Fold into…')
+
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getAllByRole('button', { name: /^Fold into / })).toHaveLength(1)
+  await click('Fold into Costs fell.')
+  expect(await screen.findByText('Sales were $2 million and costs fell.')).toBeVisible()
+  expect(agents).toEqual(['research-editor'])
+  expect(edits).toHaveLength(0)
+  await click('Accept')
+  await screen.findByRole('button', { name: 'Personal revision' })
+  expect(screen.getByText('Sales were $2 million and costs fell.')).toBeVisible()
+  expect(screen.queryByText('Costs fell.')).toBeNull()
+})
+
+it('leaves the page unchanged when cancelling destination selection with Escape', async () => {
+  const { edits, agents } = show('')
+  await userEvent.click((await screen.findAllByRole('button', { name: 'Edit paragraph' }))[0])
+  await click('Fold into…')
+  await userEvent.keyboard('{Escape}')
+  expect(screen.getAllByRole('button', { name: 'Edit paragraph' })).toHaveLength(2)
+  expect(agents).toEqual([])
+  expect(edits).toEqual([])
 })
