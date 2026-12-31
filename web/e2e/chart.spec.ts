@@ -277,7 +277,7 @@ for (const width of [390, 1440]) {
         const found: string[] = []
 
         for (const off of [null, ...series.map((each) => each.label)]) {
-          const entry = off && panel.getByRole('button', { name: new RegExp(`^${off}(?: [(]|$)`) })
+          const entry = off && panel.locator('.chart-frame').getByRole('button', { name: new RegExp(`^${off}(?: |$)`) })
           if (entry) await entry.click()
           for (const action of ['f', '=', '=', '=', '-']) {
             const before = Number(await plotOf(panel).getAttribute('aria-valuemax'))
@@ -287,7 +287,9 @@ for (const width of [390, 1440]) {
             await expect(plotOf(panel)).toHaveAttribute('aria-valuemax', String(periodsShown))
             const where = `without ${off ?? 'none'}, ${action}`
             found.push(...(await overlaps(plotOf(panel))).map((pair) => `${where}: ${pair}`))
-            if ((await latestLabels(plotOf(panel))) === 0) found.push(`${where}: no latest label`)
+            if (width === 390) {
+              await expect(panel.locator('[data-series-value]')).toHaveCount(series.length - Number(!!off))
+            } else if ((await latestLabels(plotOf(panel))) === 0) found.push(`${where}: no latest label`)
           }
           if (entry) await entry.click()
         }
@@ -367,8 +369,74 @@ test('the larger view shares the settings, and a drag never changes the level', 
   await expect(panel.locator('[data-exact-values]')).toHaveCount(0)
 })
 
+test('hover keeps the popup inside the chart and its pointer on the period', async ({ page, baseURL }) => {
+  await openCompany(page, baseURL!)
+  const plot = plotOf(region(page, 'Revenue and margin'))
+  await plot.scrollIntoViewIfNeeded()
+  const bounds = (await plot.boundingBox())!
+  const area = (await plot.locator('[data-plot-area]').boundingBox())!
+  for (const index of [0, 2, 4]) {
+    const x = area.x + area.width * (index + 0.5) / 5
+    await page.mouse.move(x, area.y + 30)
+    const popup = plot.locator('[data-exact-values]')
+    await expect(popup).toContainText('FY' + (2022 + index))
+    const box = (await popup.boundingBox())!
+    const pointer = await popup.evaluate((node) => parseFloat(getComputedStyle(node, '::after').left))
+    expect(Math.abs(box.x + pointer - x)).toBeLessThan(2)
+    expect(box.x).toBeGreaterThanOrEqual(bounds.x)
+    expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1)
+    expect(Math.abs(box.y + box.height + 8 - area.y - area.height)).toBeLessThan(2)
+  }
+  await page.mouse.move(0, 0)
+  await expect(plot.locator('[data-exact-values]')).toHaveCount(0)
+})
+
 test.describe('by touch', () => {
   test.use({ hasTouch: true, isMobile: true })
+
+  test('sliding along the axis inspects each year without moving the range', async ({ page, baseURL }) => {
+    await openCompany(page, baseURL!, { width: 390 })
+    const plot = plotOf(region(page, 'Revenue and margin'))
+    await plot.scrollIntoViewIfNeeded()
+    const area = (await plot.locator('[data-plot-area]').boundingBox())!
+    const touch = await page.context().newCDPSession(page)
+    for (const index of [0, 2, 4]) {
+      const x = area.x + area.width * (index + 0.5) / 5
+      await touch.send('Input.dispatchTouchEvent', {
+        type: index === 0 ? 'touchStart' : 'touchMove',
+        touchPoints: [{ x, y: area.y + area.height + 10 }],
+      })
+      const badge = plot.locator('[data-exact-values]')
+      await expect(badge).toHaveText('FY' + (2022 + index))
+      const box = (await badge.boundingBox())!
+      expect(Math.abs(box.x + box.width / 2 - x)).toBeLessThan(2)
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(plot).toHaveAccessibleName(/FY2022 – FY2026/)
+  })
+
+  test('the legend follows a tap without obscuring the plot, then resets with the range', async ({ page, baseURL }) => {
+    await openCompany(page, baseURL!, { width: 320 })
+    const panel = region(page, 'Revenue and margin')
+    const plot = plotOf(panel)
+    const revenue = panel.getByRole('button', { name: /^Revenue [$]/ })
+
+    await expect(revenue).toContainText('$46,500M')
+    await expect(plot.locator('[data-period-tick]')).toHaveText(['2022', '2023', '2024', '2025', '2026'])
+    await plot.locator('[data-plot-area]').evaluate((node) => node.scrollIntoView({ block: 'center' }))
+    const box = (await plot.locator('[data-plot-area]').boundingBox())!
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+
+    const readout = panel.locator('[data-exact-values]')
+    await expect(readout).toContainText('FY2024')
+    await expect(revenue).toContainText('$43,100M')
+    expect((await readout.boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height)
+    await panel.getByRole('button', { name: '3Y' }).tap()
+    await expect(plot).toHaveAttribute('aria-valuemax', '3')
+    await expect(revenue).toContainText('$46,500M')
+    await panel.getByRole('button', { name: 'All', exact: true }).tap()
+    await expect(plot).toHaveAttribute('aria-valuemax', '12')
+  })
 
   test('a tap shows a period, and a vertical swipe scrolls the page', async ({ page, baseURL }) => {
     await openCompany(page, baseURL!, { width: 390 })

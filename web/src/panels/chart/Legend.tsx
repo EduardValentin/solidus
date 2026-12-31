@@ -4,18 +4,24 @@ import { Legend as SeriesLegend, type ChartSeries } from '../../ui/ChartFrame.ts
 import type { LegendEntry } from './drawn.ts'
 import { SHAPES } from './shapes.tsx'
 
-type Props = { entries: LegendEntry[]; onToggle: (seriesKey: string) => void; onShowAll: () => void }
+type Props = {
+  values?: ReadonlyMap<string, string>
+  entries: LegendEntry[]
+  onToggle: (seriesKey: string) => void
+  onShowAll: () => void
+}
 
-export function Legend({ entries, onToggle, onShowAll }: Props) {
+export function Legend({ entries, onToggle, onShowAll, values }: Props) {
   const hidden = entries.filter((entry) => !entry.on).map((entry) => entry.seriesKey)
   return (
     <SeriesLegend
+      values={values}
       series={entries.map((entry) => ({
         ...chartSeries(entry),
-        label: withUnit(entry)
+        label: (values ? entry.label : withUnit(entry))
           .replace(' growth against the prior year', ' growth')
           .replace('Earnings per diluted share growth', 'Diluted EPS growth'),
-        fullLabel: withUnit(entry),
+        fullLabel: values ? undefined : withUnit(entry),
       }))}
       hidden={hidden}
       onChange={(next) => {

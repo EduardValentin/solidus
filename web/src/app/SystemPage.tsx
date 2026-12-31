@@ -32,6 +32,7 @@ import { Text, TextLink } from '../ui/Text.tsx'
 import { VisuallyHidden } from '../ui/VisuallyHidden.tsx'
 import { Composer } from '../ui/Composer.tsx'
 import { Button, ButtonLink, IconButton } from '../ui/Button.tsx'
+import { ChartRanges } from '../ui/ChartRanges.tsx'
 import { ChartTooltip, PanelSkeleton, type ChartSeries } from '../ui/ChartFrame.tsx'
 import { Check, Choices } from '../ui/Check.tsx'
 import { CellWords, DataTable } from '../ui/DataTable.tsx'
@@ -721,6 +722,7 @@ function Workflows() {
 }
 
 function States() {
+  const [range, setRange] = useState<number | null>(5)
   return (
     <div className={split}>
       <Panel title="Loading">
@@ -730,6 +732,7 @@ function States() {
           <PanelSkeleton plot rows={2} series={2} caption={false} />
         </Disclosure>
         <SectionHeading size="group" title="Inspection" />
+        <ChartRanges years={[3, 5, 10]} active={range} choose={setRange} />
         <ChartTooltip
           period="FY2025"
           values={[

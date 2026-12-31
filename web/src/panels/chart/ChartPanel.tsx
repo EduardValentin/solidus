@@ -10,6 +10,8 @@ import { notesFor, PanelNotes, TableNotes } from '../frame/PanelNotes.tsx'
 import type { PanelProps } from '../registry.ts'
 import { ChartDialogs } from './chartDialogs.ts'
 import { Inspect } from './Inspect.tsx'
+import { useIsPhone } from '../../ui/useIsPhone.ts'
+import { PhoneLegend } from './PhoneLegend.tsx'
 import { Legend } from './Legend.tsx'
 import { PlotArea } from './Plot.tsx'
 import { ChartWindow, type Navigation } from '../../ui/ChartWindow.tsx'
@@ -54,6 +56,7 @@ export function ChartPanel(props: Props) {
 }
 
 function ChartView({ chart, data, stacked, enlarged, rowActions, rowMarkers, level }: Props & { enlarged?: boolean }) {
+  const phone = useIsPhone()
   const canToggle = enlarged || level !== 'all_data'
   const showTable = canToggle && chart.tableOpen
   const [start] = periodsIn(chart.range, data.periods, chart.perYear)
@@ -95,17 +98,35 @@ function ChartView({ chart, data, stacked, enlarged, rowActions, rowMarkers, lev
       {!enlarged && actions !== undefined ? actions && createPortal(controls, actions) : (
         <div className="flex justify-end gap-2">{controls}</div>
       )}
-      <ChartFrame
-        enlarged={enlarged}
-        tableOpen={showTable}
-        legend={<Legend entries={chart.legend} onToggle={chart.toggle} onShowAll={chart.showAll} />}
-      >
-        <ChartWindow view={view}>
-          <Inspect title={data.title} chart={chart}>
-            <PlotArea periods={chart.shown.periods} drawn={chart.drawn} stacked={stacked} />
-          </Inspect>
-        </ChartWindow>
-      </ChartFrame>
+      {phone ? (
+        <Inspect
+          title={data.title}
+          chart={chart}
+          frame={(plot, period, visible) => (
+            <ChartFrame
+              compact
+              enlarged={enlarged}
+              legend={<PhoneLegend chart={chart} view={view} period={period} inspecting={visible} />}
+            >
+              <ChartWindow view={view}>{plot}</ChartWindow>
+            </ChartFrame>
+          )}
+        >
+          <PlotArea periods={chart.shown.periods} drawn={chart.drawn} stacked={stacked} compact />
+        </Inspect>
+      ) : (
+        <ChartFrame
+          enlarged={enlarged}
+          tableOpen={showTable}
+          legend={<Legend entries={chart.legend} onToggle={chart.toggle} onShowAll={chart.showAll} />}
+        >
+          <ChartWindow view={view}>
+            <Inspect title={data.title} chart={chart}>
+              <PlotArea periods={chart.shown.periods} drawn={chart.drawn} stacked={stacked} />
+            </Inspect>
+          </ChartWindow>
+        </ChartFrame>
+      )}
       {showTable && (
         <SeriesTable
           title={caption}
