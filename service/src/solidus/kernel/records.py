@@ -72,6 +72,7 @@ class StoredDocument:
     path: str
     url: str | None = None
     saved_at: datetime | None = None
+    accession: str = ""
 
 
 @dataclass(frozen=True)
@@ -135,6 +136,10 @@ class FiledRow:
     value: float
     negated: bool = False
     unit: str | None = None
+
+    @property
+    def presented_value(self) -> float:
+        return -self.value if self.negated else self.value
 
 
 @dataclass(frozen=True)

@@ -3273,6 +3273,65 @@
         }
       }
     },
+    "/api/companies/{ticker}/documents/view": {
+      "get": {
+        "summary": "Opens a listed source with its filing layout and statement year when available.",
+        "description": "Opens a listed source with its filing layout and statement year when available.",
+        "operationId": "view_document_api_companies__ticker__documents_view_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The company's ticker, such as NKE.",
+              "title": "Ticker"
+            },
+            "description": "The company's ticker, such as NKE."
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document's path, as list_documents names it.",
+              "title": "Path"
+            },
+            "description": "The document's path, as list_documents names it."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentView"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/runs": {
       "post": {
         "summary": "Starts agent work on one company and answers at once with the queued run.",
@@ -5482,6 +5541,50 @@
           "more"
         ],
         "title": "DocumentPassages"
+      },
+      "DocumentView": {
+        "properties": {
+          "html": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Html"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "fiscal_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fiscal Year"
+          }
+        },
+        "type": "object",
+        "required": [
+          "html",
+          "url",
+          "fiscal_year"
+        ],
+        "title": "DocumentView"
       },
       "EntryText": {
         "properties": {

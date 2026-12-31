@@ -62,6 +62,7 @@ def statement_rows(store: StoreReader, wanted: "StatementOfYear") -> list[dict]:
             "concept": row.concept,
             "is_total": row.is_total,
             "negated": row.negated,
+            "presented_value": row.presented_value,
             "value": row.value,
             "unit": row.unit,
             "assigned_to": assigned_line_item(

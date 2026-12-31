@@ -1,30 +1,36 @@
-import { useRef, useState } from 'react'
+import { ExternalLink } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 
-import { useDocuments, useDocumentText } from '../../api/documents.ts'
+import { useDocuments, useDocumentText, useDocumentView } from '../../api/documents.ts'
 import { calendarDay, sentence } from '../../ui/format.ts'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { CiteButton, Prose } from '../../ui/Prose.tsx'
 import { ReadFailure, ReadState } from '../../ui/ReadState.tsx'
-import { SegmentedControl } from '../../ui/SegmentedControl.tsx'
+import { Select } from '../../ui/Field.tsx'
 import { ShowMore } from '../../ui/ShowMore.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { documentsFor, type Citation } from './citations.ts'
+import { FiledStatement, statements } from './FiledStatement.tsx'
 
-/** A citation that opens the filing text saved for it. */
 export function SourceReader({ citation, path }: { citation: Citation; path?: string }) {
   const [open, setOpen] = useState(false)
   return (
     <Dialog
-      wide
+      wide="viewer"
       trigger={<CiteButton>{citation.text}</CiteButton>}
       open={open}
       title={sentence(citation.text)}
+      headerContent={
+        <span className="truncate text-heading font-semibold">
+          {citation.company} · {sentence(citation.text.replace(/^annual reports? (\d{4}),.*$/i, 'Annual report $1'))}
+        </span>
+      }
       onOpen={() => setOpen(true)}
       onClose={() => setOpen(false)}
     >
       {path ? (
-        <FilingText company={citation.company} path={path} />
+        <Viewer company={citation.company} paths={[path]} />
       ) : citation.file ? <Saved citation={citation} /> : <Unavailable />}
     </Dialog>
   )
@@ -44,35 +50,101 @@ function documentName(path: string) {
 
 function Saved({ citation }: { citation: Citation }) {
   const read = useDocuments(citation.company)
+  if (read.data) {
+    const matches = documentsFor(citation, read.data)
+    if (!matches.length) return <Unavailable />
+    const folders = matches.map(({ path }) => path.slice(0, path.lastIndexOf('/')))
+    const others = read.data.filter(({ path }) => path.includes('/annual-report-') &&
+      folders.includes(path.slice(0, path.lastIndexOf('/'))) && !matches.some((match) => match.path === path))
+    return (
+      <Viewer
+        company={citation.company}
+        paths={[...matches, ...others].map(({ path }) => path)}
+        unknown={citation.unknownSections}
+      />
+    )
+  }
+  return <ReadState read={read} what="The saved filings">{() => null}</ReadState>
+}
+
+function FilingFrame({ file, section, title }: { file: string | Blob; section: string; title: string }) {
+  const frame = useRef<HTMLIFrameElement>(null)
+  useEffect(() => {
+    const node = frame.current!
+    const blob = typeof file === 'string' ? new Blob([file], { type: 'text/html;charset=utf-8' }) : file
+    const url = URL.createObjectURL(blob)
+    node.src = url + node.dataset.anchor
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+  useEffect(() => {
+    const node = frame.current!
+    const next = node.src.split('#')[0] + node.dataset.anchor
+    if (node.src !== next) node.src = next
+  }, [section])
   return (
-    <ReadState read={read} what="The saved filings">
-      {(documents) => <Matched citation={citation} paths={documentsFor(citation, documents).map(({ path }) => path)} />}
-    </ReadState>
+    <iframe
+      ref={frame}
+      title={title}
+      sandbox={typeof file === 'string' ? '' : undefined}
+      data-anchor={section ? '#section-' + section : ''}
+      className="min-h-0 w-full flex-1 border-0"
+    />
   )
 }
 
-function Matched({ citation: { company, unknownSections }, paths }: { citation: Citation; paths: string[] }) {
-  const [chosen, setChosen] = useState<string | null>(null)
-  const path = chosen ?? paths[0]
-  if (!path) return <Unavailable />
+function Viewer({ company, paths, unknown = [] }: { company: string; paths: string[]; unknown?: string[] }) {
+  const [chosen, setChosen] = useState(paths[0]!)
+  const [mode, setMode] = useState('document')
+  const folder = chosen.slice(0, chosen.lastIndexOf('/'))
+  const annual = /\/annual-report-\d{4}$/.test(folder)
+  const source = annual ? paths.find((path) => path.startsWith(folder + '/'))! : chosen
+  const read = useDocumentView(company, source)
+  const year = read.data?.fiscal_year
+  const html = read.data?.html
+  const url = read.data?.url?.match(/^https:\/\//i) ? read.data.url : null
+  const pdf = read.data?.pdf
+  const section = annual ? chosen.split('/').at(-1)!.replace(/\.md$/, '') : ''
+  const original = html || pdf
+  const statement = mode in statements ? mode as keyof typeof statements : null
   return (
-    <div className="grid min-w-0 gap-4">
-      {unknownSections.length > 0 && (
-        <Text kind="support" as="p">
-          No saved section is named “{unknownSections.join('”, “')}”. These are the sections saved from that report.
-        </Text>
-      )}
-      {paths.length > 1 ? (
-        <div className="min-w-0 overflow-x-auto">
-          <SegmentedControl
-            label="Saved text"
-            options={paths.map((value) => ({ value, label: documentName(value) }))}
-            value={path}
-            onChange={setChosen}
-          />
+    <div className="flex h-full flex-col">
+      {(paths.length > 1 || url || year || original) && (
+        <div className="inset-panel flex shrink-0 items-center gap-2 border-b border-rule bg-surface py-2">
+          <Select label="Contents" hideLabel className="flex-1 medium:max-w-sm"
+            value={mode === 'document' ? chosen : mode}
+            onChange={(event) => {
+              const next = event.target.value
+              if (paths.includes(next)) {
+                setChosen(next)
+                setMode('document')
+              } else setMode(next)
+            }}>
+            {paths.map((path) => <option key={path} value={path}>{annual || paths.length > 1 ? documentName(path) : pdf ? 'PDF' : 'Document'}</option>)}
+            {year && <optgroup label={`Financial statements · FY${year}`}>
+              {Object.entries(statements).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </optgroup>}
+            {original && <option value="text">Saved text</option>}
+          </Select>
+          {url && <a className="hit inline-flex items-center gap-2 rounded-control px-2 py-2 text-control text-accent over:bg-hover"
+            href={url} target="_blank" rel="noopener noreferrer">
+            Original <ExternalLink size={16} aria-hidden />
+          </a>}
         </div>
-      ) : null}
-      <FilingText key={path} company={company} path={path} />
+      )}
+      {unknown.length > 0 && (
+        <div className="inset-panel py-2">
+          <Text kind="support" as="p">No saved section is named “{unknown.join('”, “')}”.</Text>
+        </div>
+      )}
+      {read.isPending ? <Skeleton label="Loading the document" /> :
+        statement && year ? <FiledStatement company={company} statement={statement} year={year} /> :
+        mode === 'document' && original ? (
+          <FilingFrame file={original} section={section} title={pdf ? 'PDF document' : documentName(chosen)} />
+        ) :
+        <div key={chosen} className="inset-panel mx-auto w-full max-w-3xl overflow-auto overscroll-contain py-4">
+          {!original && <Text kind="support" as="p">Original unavailable. Showing saved text.</Text>}
+          <FilingText company={company} path={chosen} />
+        </div>}
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 
+import { apiUrl } from './basePath.ts'
 import { request } from './client.ts'
 import type { components } from './schema'
 
@@ -36,5 +37,45 @@ export function useDocumentText(company: string, path: string) {
       ),
     initialPageParam: 1,
     getNextPageParam: ({ to_line, total_lines }) => (to_line < total_lines ? to_line + 1 : undefined),
+  })
+}
+
+export function useDocumentView(company: string, path: string) {
+  return useQuery({
+    queryKey: ['document-view', company, path],
+    queryFn: async ({ signal }): Promise<Schemas['DocumentView'] & { pdf?: Blob }> => {
+      const response = await fetch(apiUrl(`${documentsPath(company)}/view?path=${encodeURIComponent(path)}`), { signal })
+      if (!response.ok) throw new Error('Original unavailable')
+      if (response.headers.get('Content-Type') === 'application/pdf') {
+        return {
+          pdf: await response.blob(),
+          url: decodeURIComponent(response.headers.get('X-Document-URL') ?? ''),
+          html: null,
+          fiscal_year: null,
+        }
+      }
+      return response.json()
+    },
+    retry: false,
+    staleTime: 60_000,
+    gcTime: 60_000,
+  })
+}
+
+type FiledRow = {
+  position: number
+  depth: number
+  label: string
+  is_total: boolean
+  presented_value: number
+  unit: string | null
+}
+
+export function useFiledStatement(company: string, year: number, statement: string) {
+  return useQuery({
+    queryKey: ['filed-statement', company, year, statement],
+    queryFn: () => request<{ rows: FiledRow[] }>(
+      'GET', `/companies/${encodeURIComponent(company)}/statements/${statement}/${year}/as-filed`,
+    ),
   })
 }

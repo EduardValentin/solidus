@@ -217,3 +217,29 @@ def test_a_company_that_is_not_loaded_has_nothing_to_search_or_read(service):
                                                   limit=20, offset=0)):
         with pytest.raises(NotFound):
             call()
+
+
+def test_view_uses_the_listed_accession_and_preserves_the_filing_table(storage, files, tmp_path):
+    from fakes.sources import FakeSecSource
+    from solidus.kernel.facade import Filing
+    from solidus.sources.sec.parse.facade import SecParser
+
+    end = date(2026, 5, 31)
+    with closing(storage.open()) as store, store.transaction():
+        store.replace_filings("NKE", [Filing("acc-1", "10-K", end, end, "report.htm", "")])
+        store.add_document("NKE", "annual_report_business", "acc-1", end, "NKE/business.md")
+    folder = tmp_path / "acc-1"
+    folder.mkdir()
+    (folder / "report.htm").write_text("<h2>Item 1. Business</h2><table><tr><td>Sales</td></tr></table>")
+    viewer = SavedDocumentService(storage, files, FakeSecSource(tmp_path), SecParser())
+
+    view = viewer.view_document(company="NKE", path="NKE/business.md")
+
+    assert view["url"].endswith("/acc-1/report.htm")
+    assert 'id="section-business"' in view["html"]
+    assert "<td>Sales</td>" in view["html"]
+
+
+def test_view_refuses_a_document_from_another_company(service):
+    with pytest.raises(DocumentRefused):
+        service.view_document(company="NKE", path="LULU/10-K/risks.md")

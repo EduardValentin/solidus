@@ -1129,6 +1129,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{ticker}/documents/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Opens a listed source with its filing layout and statement year when available.
+         * @description Opens a listed source with its filing layout and statement year when available.
+         */
+        get: operations["view_document_api_companies__ticker__documents_view_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs": {
         parameters: {
             query?: never;
@@ -1878,6 +1898,15 @@ export interface components {
             passages: components["schemas"]["FoundPassage"][];
             /** More */
             more: number | string;
+        };
+        /** DocumentView */
+        DocumentView: {
+            /** Html */
+            html: string | null;
+            /** Url */
+            url: string | null;
+            /** Fiscal Year */
+            fiscal_year: number | null;
         };
         /** EntryText */
         EntryText: {
@@ -5951,6 +5980,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentLines"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    view_document_api_companies__ticker__documents_view_get: {
+        parameters: {
+            query: {
+                /** @description The document's path, as list_documents names it. */
+                path: string;
+            };
+            header?: never;
+            path: {
+                /** @description The company's ticker, such as NKE. */
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentView"];
+                    "application/pdf": string;
                 };
             };
             /** @description Validation Error */

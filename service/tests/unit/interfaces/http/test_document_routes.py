@@ -39,3 +39,30 @@ def test_each_route_declares_its_answer():
                ["application/json"]["schema"] for end in ("", "/search", "/lines")]
     assert [schema["$ref"].rsplit("/", 1)[1] for schema in schemas] == [
         "DocumentList", "DocumentPassages", "DocumentLines"]
+
+
+def test_pdf_is_served_inline_only_for_the_saved_web_source():
+    from contextlib import closing
+    from datetime import UTC, datetime
+
+    from fakes import InMemoryStorage, InMemoryWorkspaceFiles
+    from fakes.sources import FakeWebSource
+    from solidus.collection.ports.facade import WebPage
+    from solidus.kernel.facade import Company
+    from solidus.research_items.usecases.facade import SavedDocumentService
+
+    storage = InMemoryStorage()
+    web = FakeWebSource()
+    url = "https://example.org/report.PDF?year=2025"
+    web.pages[url] = WebPage(url, "application/pdf", b"%PDF-1.7\n")
+    path = "MINI/web/report.md"
+    with closing(storage.open()) as store, store.transaction():
+        store.upsert_company(Company("MINI", "0000000002", "Mini", "1231"), datetime.now(UTC))
+        store.add_document("MINI", "web", "", None, path, url=url)
+    client = client_of(SavedDocumentService(storage, InMemoryWorkspaceFiles(), web=web))
+
+    response = client.get(f"{DOCUMENTS}/view", params={"path": path})
+
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"] == "inline"
+    assert response.content == web.pages[url].content

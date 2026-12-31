@@ -56,7 +56,7 @@ const item = (changes: Partial<Schemas['ResearchItem']>): Schemas['ResearchItem'
   words: 9,
   saved_at: '2026-12-26T12:00:00Z',
   run_id: 5,
-  text: 'NIKE sells footwear.',
+  text: 'NIKE sells footwear. [annual report 2025, business]',
   sources: [],
   findings: [],
   fields: {},
@@ -92,6 +92,19 @@ async function openNike(page: Page, baseURL: string) {
     'GET /api/companies/NKE': () => ({ ...COMPANY, gaps: { groups: [] }, waiting: [], year_end_changes: [] }),
     'GET /api/companies/NKE/quarter-update': () => NO_UPDATE,
     'GET /api/companies/NKE/thread': () => NO_QUESTIONS,
+    'GET /api/companies/NKE/documents': () => ({
+      documents: ['business', 'risk_factors'].map((name) => ({ path: `NKE/annual-report-2025/${name}.md` })),
+      more: 0,
+    }),
+    'GET /api/companies/NKE/documents/view': () => ({
+      html: '<div style="height:1500px"></div><h2 id="section-business">Business</h2>' +
+        '<div style="height:1500px"></div><h2 id="section-risk_factors">Risk factors</h2><div style="height:1500px"></div>',
+      fiscal_year: 2025,
+      url: 'https://example.org/report.htm',
+    }),
+    'GET /api/companies/NKE/statements/income/2025/as-filed': () => ({
+      rows: [{ position: 1, depth: 0, label: 'Net income', is_total: true, presented_value: 1250000, unit: 'USD' }],
+    }),
     'GET /api/companies/NKE/research': () => ({
       latest: null,
       items: judged() ? [...WRITTEN, judgment('panel:1', '1', 'fine')] : WRITTEN,
@@ -187,3 +200,45 @@ for (const width of [390, 1440]) {
     expect(unmocked, 'api calls without a mock').toEqual([])
   })
 }
+
+test('open a cited filing at its section and read the filed figures on a phone', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { unmocked } = await openNike(page, baseURL!)
+  await page.goto('/companies/NKE/research#section-business')
+  const citation = page.getByRole('button', { name: 'annual report 2025, business' })
+  await citation.click()
+  const dialog = page.getByRole('dialog')
+  const frame = dialog.frameLocator('iframe')
+  await expect(dialog).toHaveCSS('height', '844px')
+  await expect(dialog.locator('iframe')).toHaveAttribute('sandbox', '')
+  await expect(frame.getByText('Business')).toBeInViewport()
+
+  const contents = dialog.getByRole('combobox', { name: 'Contents' })
+  await contents.selectOption({ label: 'Risk factors 2025' })
+  await expect(frame.getByText('Risk factors')).toBeInViewport()
+  await contents.selectOption({ label: 'Income statement' })
+  await expect(dialog.getByRole('row', { name: 'Net income $1,250,000' })).toBeVisible()
+  expect(await sidewaysScroll(page)).toBe(0)
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(citation).toBeFocused()
+  expect(unmocked).toEqual([])
+})
+
+test('a PDF fills the viewer and keeps the original file available', async ({ page, baseURL }) => {
+  await page.setContent('<h1>Annual report</h1>')
+  const pdf = await page.pdf()
+  await openNike(page, baseURL!)
+  await page.route('**/documents/view?*', (route) => route.fulfill({
+    contentType: 'application/pdf',
+    headers: { 'X-Document-URL': encodeURIComponent('https://example.org/report.pdf') },
+    body: pdf,
+  }))
+  await page.goto('/companies/NKE/research#section-business')
+  await page.getByRole('button', { name: 'annual report 2025, business' }).click()
+
+  const dialog = page.getByRole('dialog')
+  const frame = dialog.getByTitle('PDF document')
+  await expect(frame).toHaveAttribute('src', /^blob:/)
+  await expect(dialog.getByRole('link', { name: 'Original' })).toHaveAttribute('href', 'https://example.org/report.pdf')
+  expect((await frame.boundingBox())!.height).toBeGreaterThan(page.viewportSize()!.height * 0.75)
+})

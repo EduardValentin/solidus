@@ -212,7 +212,7 @@ def build_operations() -> ServiceOperations:
         ports.panels,
         research,
         build_projection_service(ports.projections, ports.reported_sources_of, context.now, ports.research),
-        SavedDocumentService(context.storage, context.files),
+        SavedDocumentService(context.storage, context.files, context.sec, context.parser, context.web),
         runs,
         KpiService(ports.kpis),
         build_thread_service(PostgresThreadStore(PooledConnections(config.database_url())), context.storage, companies,

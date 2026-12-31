@@ -12,6 +12,9 @@ class FakeSecSource:
         self.fixtures = fixtures
         self.fail_on: set[str] = set()
 
+    def filing_url(self, cik: str, accession: str, name: str) -> str:
+        return f"https://example.org/{cik}/{accession}/{name}"
+
     def company_tickers(self) -> dict:
         return json.loads(self._read(self.fixtures, "company_tickers.json"))
 

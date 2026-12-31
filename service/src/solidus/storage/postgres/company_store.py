@@ -385,7 +385,7 @@ class PostgresReader:
 
     def documents(self, ticker: str) -> list[StoredDocument]:
         cursor = self._connection.execute(
-            "SELECT kind, period_end, path, url, saved_at FROM document WHERE ticker = %s "
+            "SELECT kind, period_end, path, url, saved_at, accession FROM document WHERE ticker = %s "
             "ORDER BY period_end DESC NULLS LAST, path", (ticker,))
         return [StoredDocument(*row) for row in cursor]
 

@@ -1,6 +1,12 @@
 from pydantic import BaseModel
 
 
+class DocumentView(BaseModel):
+    html: str | None
+    url: str | None
+    fiscal_year: int | None
+
+
 class ListedDocument(BaseModel):
     path: str
     kind: str

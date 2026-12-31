@@ -11,7 +11,13 @@ def _filing_folder(cik: str, accession: str) -> str:
     return f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{accession.replace('-', '')}"
 
 
+def filing_url(cik: str, accession: str, name: str) -> str:
+    return f"{_filing_folder(cik, accession)}/{name}"
+
+
 class HttpSecSource:
+    filing_url = staticmethod(filing_url)
+
     def __init__(self, http: SecHttp) -> None:
         self._http = http
 
@@ -31,7 +37,7 @@ class HttpSecSource:
         return self._json(f"{_filing_folder(cik, accession)}/index.json", None, "filing index")
 
     def filing_file(self, cik: str, accession: str, name: str) -> bytes:
-        return self._http.get(f"{_filing_folder(cik, accession)}/{name}", None)
+        return self._http.get(filing_url(cik, accession, name), None)
 
     def _json(self, url: str, max_age: timedelta | None, endpoint: str) -> dict:
         try:
