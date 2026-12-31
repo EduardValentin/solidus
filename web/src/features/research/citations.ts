@@ -5,7 +5,22 @@ export type Citation = {
   /** Matches a saved document's path below its company folder. */
   file: RegExp | null
   unknownSections: string[]
+  statement?: Statement
 }
+
+export const statements = {
+  income: 'Income statement',
+  balance: 'Balance sheet',
+  cash_flow: 'Cash flow statement',
+}
+
+type Statement = keyof typeof statements
+
+const statementNames: [RegExp, Statement][] = [
+  [/^(?:consolidated )?(?:income statements?|statements? of (?:income|operations|earnings))$/, 'income'],
+  [/^(?:consolidated )?balance sheets?$/, 'balance'],
+  [/^(?:consolidated )?(?:cash flows?(?: statements?)?|statements? of cash flows?)$/, 'cash_flow'],
+]
 
 type Report = { company: string; years: string[] }
 
@@ -44,13 +59,19 @@ function sectionsNamed(words: string) {
     .filter(Boolean)
   const known: string[] = []
   const unknown: string[] = []
+  let statement: Statement | undefined
   for (const name of named) {
     const plain = name.replace('quantitative & qualitative', 'quantitative and qualitative')
+    const table = statementNames.find(([pattern]) => pattern.test(plain))
+    if (table) {
+      statement ??= table[1]
+      continue
+    }
     const section = SECTIONS.find(([pattern]) => pattern.test(plain))
     if (section) known.push(section[1])
     else unknown.push(name)
   }
-  return { known, unknown }
+  return { known, unknown, statement }
 }
 
 const annualFile = (years: string[], sections: string[]) =>
@@ -83,12 +104,12 @@ export function citationsIn(inside: string, ticker: string): Citation[] {
     const annual = ANNUAL.exec(words)
     if (annual) {
       report = { company: citation.company, years: annual[1]!.match(/\d{4}/g)! }
-      const { known, unknown } = sectionsNamed(annual[2]!)
-      return { ...citation, file: annualFile(report.years, known), unknownSections: unknown }
+      const { known, unknown, statement } = sectionsNamed(annual[2]!)
+      return { ...citation, statement, file: annualFile(report.years, known), unknownSections: unknown }
     }
-    const { known, unknown } = sectionsNamed(words)
-    if (report && !named && known.length && !unknown.length) {
-      return { ...citation, company: report.company, file: annualFile(report.years, known) }
+    const { known, unknown, statement } = sectionsNamed(words)
+    if (report && !named && (known.length || statement) && !unknown.length) {
+      return { ...citation, statement, company: report.company, file: annualFile(report.years, known) }
     }
     report = null
     return citation

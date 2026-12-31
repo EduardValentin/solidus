@@ -10,8 +10,8 @@ import { Select } from '../../ui/Field.tsx'
 import { ShowMore } from '../../ui/ShowMore.tsx'
 import { Skeleton, State } from '../../ui/State.tsx'
 import { Text } from '../../ui/Text.tsx'
-import { documentsFor, type Citation } from './citations.ts'
-import { FiledStatement, statements } from './FiledStatement.tsx'
+import { documentsFor, statements, type Citation } from './citations.ts'
+import { FiledStatement } from './FiledStatement.tsx'
 
 export function SourceReader({ citation, path }: { citation: Citation; path?: string }) {
   const [open, setOpen] = useState(false)
@@ -61,6 +61,7 @@ function Saved({ citation }: { citation: Citation }) {
         company={citation.company}
         paths={[...matches, ...others].map(({ path }) => path)}
         unknown={citation.unknownSections}
+        initialStatement={citation.statement}
       />
     )
   }
@@ -92,14 +93,22 @@ function FilingFrame({ file, section, title }: { file: string | Blob; section: s
   )
 }
 
-function Viewer({ company, paths, unknown = [] }: { company: string; paths: string[]; unknown?: string[] }) {
+type ViewerProps = {
+  company: string
+  paths: string[]
+  unknown?: string[]
+  initialStatement?: keyof typeof statements
+}
+
+function Viewer({ company, paths, unknown = [], initialStatement }: ViewerProps) {
   const [chosen, setChosen] = useState(paths[0]!)
-  const [mode, setMode] = useState('document')
+  const [selection, setMode] = useState<string>()
   const folder = chosen.slice(0, chosen.lastIndexOf('/'))
   const annual = /\/annual-report-\d{4}$/.test(folder)
   const source = annual ? paths.find((path) => path.startsWith(folder + '/'))! : chosen
   const read = useDocumentView(company, source)
   const year = read.data?.fiscal_year
+  const mode = selection ?? (year && initialStatement ? initialStatement : 'document')
   const html = read.data?.html
   const url = read.data?.url?.match(/^https:\/\//i) ? read.data.url : null
   const pdf = read.data?.pdf

@@ -2,12 +2,7 @@ import { useFiledStatement } from '../../api/documents.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { ReadState } from '../../ui/ReadState.tsx'
 import { State } from '../../ui/State.tsx'
-
-export const statements = {
-  income: 'Income statement',
-  balance: 'Balance sheet',
-  cash_flow: 'Cash flow statement',
-}
+import { statements } from './citations.ts'
 
 type Props = { company: string; year: number; statement: keyof typeof statements }
 

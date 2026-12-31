@@ -87,3 +87,16 @@ it.each([
   expect(within(table).getByText('-$1,500').tagName).toBe('STRONG')
   expect(within(table).getByText('$1.20 / share')).toBeVisible()
 })
+
+it('opens a named balance sheet directly without an unknown section warning', async () => {
+  serve((_method, url) => {
+    if (url.includes('/view?')) return { fiscal_year: 2025, url: null, html: null }
+    if (url.endsWith('/statements/balance/2025/as-filed')) return { rows: [] }
+    return { documents: paths, more: 0 }
+  })
+
+  const dialog = await open('annual report 2025, balance sheet')
+
+  expect(await within(dialog).findByText('No balance sheet is available for FY2025.')).toBeVisible()
+  expect(within(dialog).queryByText(/No saved section/)).not.toBeInTheDocument()
+})

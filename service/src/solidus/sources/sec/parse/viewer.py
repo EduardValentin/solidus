@@ -69,6 +69,8 @@ def _mark_sections(body: html.HtmlElement) -> None:
         if NOTES_HEADING.fullmatch(text):
             section = "notes"
         if section and section not in found:
+            if any(row.find(".//a[@href]") is not None for row in node.iterancestors("tr")):
+                continue
             found.add(section)
             if node.get("id"):
                 node.addprevious(html.Element("span", id=f"section-{section}"))

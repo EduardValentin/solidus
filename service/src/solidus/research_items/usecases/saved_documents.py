@@ -1,7 +1,6 @@
 from collections.abc import Iterator, Sequence
 from contextlib import closing
 from dataclasses import asdict
-from urllib.parse import urlsplit
 
 from solidus.collection.ports.facade import SecParsing, SecSource, SecUnavailable, Storage, WebSource, WebUnavailable, WorkspaceFiles
 from solidus.collection.usecases.facade import documents_folder, is_file_name, PRESS_RELEASE_TYPE
@@ -37,13 +36,12 @@ class SavedDocumentService:
         document = next(each for each in documents if each.path == path)
         result = {"url": document.url, "html": None, "fiscal_year": None}
         if document.kind == "web" and document.url and self._web:
-            if urlsplit(document.url).path.lower().endswith(".pdf"):
-                try:
-                    content = self._web.fetch(document.url).content
-                except WebUnavailable:
-                    return result
-                if content.startswith(b"%PDF-"):
-                    result["pdf"] = content
+            try:
+                content = self._web.fetch(document.url).content
+            except WebUnavailable:
+                return result
+            if content.startswith(b"%PDF-"):
+                result["pdf"] = content
             return result
         annual = document.kind.startswith("annual_report_")
         form = {"press_release": PRESS_RELEASE_TYPE, "executive_change": "8-K", "proxy_statement": "DEF 14A"}
