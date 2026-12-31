@@ -138,7 +138,7 @@ export function CompanyLayout({ subjects, current, name, onSearch, searchRef, co
         ) : (
           <MastheadAction label="Search" icon={Search} ref={searchRef} onClick={onSearch} />
         ))}
-      <div ref={toolbar} className={`top-0 z-40 mb-1 border-b border-rule bg-canvas medium:mb-3 wide:border-b-0 tall:sticky ${controls ? '' : 'company-toolbar'}`}>
+      <div ref={toolbar} className={`top-0 z-40 mb-3 border-b border-rule bg-canvas medium:mb-4 wide:border-b-0 tall:sticky ${controls ? '' : 'company-toolbar'}`}>
         <div className="max-wide:hidden">
           <CompanyIndex {...{ subjects, current }} />
         </div>

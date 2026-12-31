@@ -194,7 +194,7 @@ for (const { width, height } of [
     await page.keyboard.press('Escape')
     await expect(trigger).toBeFocused()
     await page.getByRole('button', { name: 'Income statement actions' }).click()
-    await expect(page.getByRole('radio', { name: 'All data' })).toBeChecked()
+    await expect(page.getByRole('radio', { name: 'All data' })).toHaveCount(0)
     await page.keyboard.press('Escape')
 
     const again = await search(page, 'total debt')

@@ -23,7 +23,7 @@ const gapped: CompanyStatus = {
 const completed = run({
   status: 'completed',
   status_label: 'completed',
-  result: 'Regions are not reported.',
+  result: 'OTHER: left current_debt, net_income',
   finished_at: '2026-12-24T12:00:00Z',
 })
 
@@ -79,20 +79,21 @@ describe('CloseGapsAction', () => {
     expect(fetched).not.toHaveBeenCalled()
   })
 
-  it('shows when closing was last tried and its result', async () => {
+  it('keeps raw peer logs out of the gap list', async () => {
     show({ last: [completed] })
 
     expect(
-      await screen.findByText('Last attempt · 24 Dec 2026: Regions are not reported.'),
+      await screen.findByText('Last attempt · 24 Dec 2026 · completed'),
     ).toBeInTheDocument()
+    expect(screen.queryByText(/current_debt/)).toBeNull()
   })
 
   it.each([
-    [{ status: 'failed', error: 'interrupted by a restart' } as const, 'interrupted by a restart'],
+    [{ status: 'failed', status_label: 'failed', error: 'interrupted by a restart' } as const, 'failed'],
     [{ status: 'cancelled', status_label: 'cancelled' } as const, 'cancelled'],
   ])('says how a run without a result ended', async (ending, words) => {
     show({ last: [run({ ...ending, finished_at: '2026-12-24T12:00:00Z' })] })
 
-    expect(await screen.findByText(`Last attempt · 24 Dec 2026: ${words}`)).toBeInTheDocument()
+    expect(await screen.findByText(`Last attempt · 24 Dec 2026 · ${words}`)).toBeInTheDocument()
   })
 })

@@ -23,16 +23,21 @@ type Props = {
   onRunStarted: (run: Run) => void
 }
 
+const subjectWords = (name: string) =>
+  name.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word && word !== 'and').sort().join(' ')
+
 export function TabContent({ ticker, company, tab, judgments, onRunStarted }: Props) {
   const { hash, search } = useLocation()
   const statements = tab.key === 'statements' ? tab.panels : []
   const current = statements.find((panel) => hash === '#panel-' + panel.id) ?? statements[0]
   const phone = useIsPhone()
   const [picking, setPicking] = useState(false)
-  const picker = phone && statements.length > 1 && current.level !== 'glance'
+  const picker = phone && statements.length > 1
   const items = statements.map(({ id, title }) => ({
     key: String(id), label: title, to: { search, hash: 'panel-' + id },
   }))
+  const first = tab.panels[0]
+  const repeatsSubject = phone && !current && first && subjectWords(first.title) === subjectWords(tab.label)
   const panels = current ? [current] : tab.panels
 
   return (
@@ -61,6 +66,7 @@ export function TabContent({ ticker, company, tab, judgments, onRunStarted }: Pr
       <PanelGrid
         ticker={ticker}
         panels={panels}
+        hideFirstTitle={repeatsSubject}
         heading={picker && current ? (
           <NavTrigger current={current.title} open={picking} onOpen={() => setPicking(true)} />
         ) : undefined}

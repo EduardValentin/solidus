@@ -14,12 +14,9 @@ export function useCloseGaps(ticker: string, onStarted: (run: Run) => void) {
 
   return {
     history: last && !isActive(last) && (
-      <div className="my-4 whitespace-pre-line">
-        <Text kind="support" as="p">
-        Last attempt · {day(last.finished_at ?? last.created_at)}:{' '}
-        {last.result ?? last.error ?? last.status_label}
-        </Text>
-      </div>
+      <Text kind="note" as="p" className="mt-3">
+        Last attempt · {day(last.finished_at ?? last.created_at)} · {last.status_label}
+      </Text>
     ),
     action: offered && (
       <Button

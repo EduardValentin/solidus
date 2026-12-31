@@ -1,3 +1,4 @@
+import { Orbit } from 'lucide-react'
 import { useCallback, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
 
 import { isRefusal, useSetProjectionValue, type CaseName } from '../../api/projections.ts'
@@ -17,6 +18,7 @@ type Props = {
   fiscalYear: number
   /** The stored number, in the unit itself: the field holds it unscaled, so that an edit sends it exactly. */
   value: number
+  onAsk?: (from: HTMLElement | null) => void
 }
 
 // A browser leaves a focused cell where it is when only the label column covers it.
@@ -31,7 +33,7 @@ const failureWords = (error: Error) =>
  * One assumption in one year: a button that opens into a field, in place or in a sheet on a phone, saved with Enter
  * and left with Escape.
  */
-export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalYear, value }: Props) {
+export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalYear, value, onAsk }: Props) {
   const save = useSetProjectionValue(ticker)
   const phone = useIsPhone()
   const [draft, setDraft] = useState<string | null>(null)
@@ -40,6 +42,7 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
   const field = useRef<HTMLInputElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const returnFocus = useRef(false)
+  const asking = useRef(false)
   const name = `${label}, FY${fiscalYear}`
 
   const focusButton = useCallback((button: HTMLButtonElement | null) => {
@@ -65,7 +68,14 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
         variant="plain"
         aria-label={`${name}: ${shownValue}`}
         onFocus={uncover}
-        onClick={() => setDraft(String(value))}
+        onClick={() => {
+          asking.current = false
+          setDraft(String(value))
+        }}
+        onContextMenu={onAsk && ((event) => {
+          event.preventDefault()
+          onAsk(event.currentTarget)
+        })}
       >
         {shownValue}
       </Button>
@@ -84,6 +94,14 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
     returnFocus.current = !phone && (cell.current?.contains(document.activeElement) ?? false)
     clear()
     setDraft(null)
+  }
+
+  const ask = () => {
+    asking.current = true
+    returnFocus.current = false
+    clear()
+    setDraft(null)
+    onAsk!(trigger.current ?? cell.current!.closest('tr')!.querySelector('button'))
   }
 
   const commit = () => {
@@ -147,6 +165,11 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
           <Text kind="note">{save.isPending ? 'saving' : ''}</Text>
         </span>
         {save.error && <Text kind="note">Stored: {value}</Text>}
+        {onAsk && (
+          <Button variant="plain" icon={Orbit} unavailable={save.isPending} onClick={ask}>
+            Ask the agent
+          </Button>
+        )}
       </div>
     )
   }
@@ -164,7 +187,7 @@ export function AssumptionCell({ ticker, case: shown, node, label, unit, fiscalY
         onSubmit={commit}
         onClose={() => !save.isPending && close()}
         initialFocus={field}
-        finalFocus={trigger}
+        finalFocus={() => (asking.current ? false : trigger.current)}
       >
         {draft !== null && editor()}
       </FormDialog>

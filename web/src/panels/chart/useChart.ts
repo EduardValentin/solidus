@@ -1,6 +1,6 @@
 import type { PanelData } from '../../api/panels.ts'
 import { periodsIn, periodsPerYear, type ChartRange } from './chartRange.ts'
-import { chartViewKey, chooseRange, showAllSeries, toggleSeries, toggleTable, useChartView } from './chartViews.ts'
+import { chartViewKey, chooseRange, showAllSeries, toggleSeries, useChartView } from './chartViews.ts'
 import { legendEntries, type Drawn, type LegendEntry, type LookOf } from './drawn.ts'
 
 export type Chart = {
@@ -13,15 +13,13 @@ export type Chart = {
   perYear: number
   toggle: (seriesKey: string) => void
   showAll: () => void
-  tableOpen: boolean
-  toggleTable: () => void
   chooseRange: (range: ChartRange) => void
 }
 
 /** What a chart of any type draws: its series that are on, over the range chosen, and the ways to change both. */
 export function useChart(data: PanelData, look: LookOf): Chart {
   const key = chartViewKey(data)
-  const { off, range, tableOpen = false } = useChartView(key)
+  const { off, range } = useChartView(key)
   const perYear = periodsPerYear(data)
   const [first, last] = periodsIn(range, data.periods, perYear)
   const inRange = <T>(byPeriod: T[]) => byPeriod.slice(first, last + 1)
@@ -32,8 +30,6 @@ export function useChart(data: PanelData, look: LookOf): Chart {
 
   return {
     legend,
-    tableOpen,
-    toggleTable: () => toggleTable(key),
     drawn: legend.filter((each) => each.on),
     shown: {
       periods: inRange(data.periods),

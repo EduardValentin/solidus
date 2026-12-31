@@ -9,6 +9,7 @@ import { Status } from '../../ui/Status.tsx'
 import { SearchSlot } from './HistoryFilter.tsx'
 import { TitleWithState } from '../../ui/TitleWithState.tsx'
 import { Exchange } from './Exchange.tsx'
+import { splitAbout } from './passage.ts'
 import { FollowUpForm } from './FollowUpForm.tsx'
 import { Text } from '../../ui/Text.tsx'
 
@@ -40,6 +41,13 @@ export function QuestionGroup({ ticker, group, open, onOpenChange, quote, onRemo
     </Text>
   )
   const id = `question-${group.question_id}`
+  const { question, about } = splitAbout(group.question)
+  const asked = about ? (
+    <>
+      <span className="block text-caption font-normal text-secondary">{about.title}</span>
+      {question}
+    </>
+  ) : question
 
   return (
     <Disclosure
@@ -56,7 +64,7 @@ export function QuestionGroup({ ticker, group, open, onOpenChange, quote, onRemo
             {status}
           </span>
           <span id={`${id}-text`} className="rounded-panel bg-tint px-3 py-2 text-body text-ink">
-            {group.question}
+            {asked}
           </span>
         </span>
       ) : (
@@ -66,7 +74,7 @@ export function QuestionGroup({ ticker, group, open, onOpenChange, quote, onRemo
             <span className="block">
               {date}
               <b id={`${id}-text`} className="text-body font-semibold">
-                {group.question}
+                {asked}
               </b>
             </span>
           }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 
 import type { Panel, PanelLine, Tab } from '../../api/panels.ts'
@@ -21,14 +21,6 @@ export function useFoundFigure(
 
   useEffect(() => (found ? reveal(found) : undefined), [found])
 
-  const allData = useMemo(
-    () => ({
-      panels: atAllData,
-      end: (panelId: number) => setAtAllData((ids) => new Set([...ids].filter((id) => id !== panelId))),
-    }),
-    [atAllData],
-  )
-
   function choose(line: PanelLine) {
     const panel = panels?.find((panel) => panel.id === line.panel_id)
     const isTable = panel?.type === 'table'
@@ -44,7 +36,7 @@ export function useFoundFigure(
     chooseTab(line.tab, params.size ? `?${params}` : '', line.tab === 'statements' ? line.panel_id : undefined)
   }
 
-  return { choose, allData }
+  return { choose, allData: atAllData }
 }
 
 /** Shows the panel, then marks its row once the table has arrived. */

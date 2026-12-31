@@ -1,4 +1,4 @@
-import { type ReactNode, useContext, useEffect, useRef } from 'react'
+import { type ReactNode, useContext } from 'react'
 
 import type { Panel } from '../../api/panels.ts'
 import type { Run } from '../../api/runs.ts'
@@ -7,42 +7,31 @@ import { PanelRow } from '../../features/company/CompanyLayout.tsx'
 import { StatStrip } from '../../ui/Stat.tsx'
 import { AllDataVisit } from './allDataVisit.ts'
 import { panelRows } from './gridPlace.ts'
-import { keepInView } from '../../features/company/keepInView.ts'
 import { PanelSlot } from './PanelSlot.tsx'
-import { usePanelLevels } from './usePanelLevels.ts'
+import { readingLevel } from '../../panels/frame/levels.ts'
 
 type Props = {
   ticker: string
   panels: Panel[]
   heading?: ReactNode
+  hideFirstTitle?: boolean
   judgments: JudgmentLookup
   onRunStarted: (run: Run) => void
 }
 
-export function PanelGrid({ panels, ...props }: Props) {
+export function PanelGrid({ panels, hideFirstTitle, ...props }: Props) {
   const visit = useContext(AllDataVisit)
-  const { shown, choose, changes } = usePanelLevels(props.ticker, panels)
-  const stop = useRef<() => void>(undefined)
-  useEffect(() => () => stop.current?.(), [])
-  function follow(id: number) {
-    stop.current?.()
-    stop.current = followPanel(id)
-  }
+  const shown = panels.map((panel) => ({ ...panel, level: readingLevel(panel) }))
   return (
     <div className="@container grid min-w-0 gap-6 medium:gap-8">
-      {panelRows(shown, visit.panels).map(({ kind, panels }) => {
+      {panelRows(shown, visit).map(({ kind, panels }) => {
         const content = panels.map((panel) => (
           <PanelSlot
             key={panel.id}
             {...props}
+            subjectTitle={hideFirstTitle && panel.id === shown[0]?.id}
             panel={panel}
-            level={visit.panels.has(panel.id) ? 'all_data' : panel.level}
-            saveError={changes[panel.id]?.error}
-            onLevel={(next) => {
-              follow(panel.id)
-              visit.end(panel.id)
-              if (next !== panel.level) choose(panel.id, next)
-            }}
+            level={visit.has(panel.id) ? 'all_data' : panel.level}
           />
         ))
         return kind === 'stats' ? (
@@ -55,20 +44,4 @@ export function PanelGrid({ panels, ...props }: Props) {
       })}
     </div>
   )
-}
-
-/** The saved level can move the panel to a different row, replacing the focused control. */
-function followPanel(id: number) {
-  const find = () => document.getElementById('panel-' + id)
-  let frame = find()!
-  const inset = parseFloat(document.documentElement.style.scrollPaddingTop) || 0
-  const top = Math.max(inset, frame.getBoundingClientRect().top)
-  return keepInView(find, (next) => {
-    if (frame !== next) {
-      frame = next
-      frame.querySelector<HTMLElement>(':scope > button, [data-panel-actions]')?.focus({ preventScroll: true })
-    }
-    const moved = frame.getBoundingClientRect().top - top
-    if (Math.abs(moved) >= 1) window.scrollBy(0, moved)
-  })
 }

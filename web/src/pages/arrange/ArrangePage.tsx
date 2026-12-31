@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useParams } from 'react-router'
 
 import { useLayout, type Layout } from '../../api/panels.ts'
+import { useLayoutTemplate } from '../../api/templates.ts'
 import { ButtonLink } from '../../ui/Button.tsx'
 import { Page } from '../../ui/Page.tsx'
 import { ReadFailure } from '../../ui/ReadState.tsx'
@@ -46,7 +47,7 @@ function Arrange({ ticker }: { ticker: string }) {
               actions={actions}
             />
           ) : (
-            <Arranging
+            <CompanyArranging
               key={opened.number}
               ticker={ticker}
               start={opened.layout}
@@ -77,4 +78,9 @@ function Arrange({ ticker }: { ticker: string }) {
       )}
     </Page>
   )
+}
+
+function CompanyArranging(props: React.ComponentProps<typeof Arranging> & { start: Layout }) {
+  const { data } = useLayoutTemplate(props.start.template.id)
+  return <Arranging {...props} templatePanels={data?.panels} />
 }

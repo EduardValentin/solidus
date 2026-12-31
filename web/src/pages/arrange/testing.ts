@@ -21,9 +21,9 @@ export const layout = (): Layout => ({
     { key: 'insiders', label: 'Insiders' },
   ],
   panels: [
-    panel({ id: 2, key: 'cash', title: 'Free cash flow' }),
-    panel({ id: 1, key: 'revenue', title: 'Revenue', level: 'all_data' }),
-    panel({ id: 3, key: 'returns', title: 'Returns' }),
+    panel({ id: 2, key: 'cash', type: 'figure', title: 'Free cash flow' }),
+    panel({ id: 1, key: 'revenue', type: 'figure', title: 'Revenue', level: 'all_data' }),
+    panel({ id: 3, key: 'returns', type: 'figure', title: 'Returns' }),
     panel({ id: 9, key: 'stores', title: 'Stores', origin: 'company' }),
   ],
   hidden: [{ id: 4, key: 'balance', title: null, level: 'glance', tab: 'overview' }],
@@ -53,10 +53,10 @@ export const standard = (): Template => ({
   companies: ['DECK', 'LULU', 'NKE'],
   grid: { columns: 12 },
   panels: [
-    panel({ id: 1, key: 'revenue', title: 'Revenue' }),
-    panel({ id: 2, key: 'cash', title: 'Free cash flow' }),
-    panel({ id: 3, key: 'returns', title: 'Returns' }),
-    panel({ id: 4, key: 'balance', title: 'Balance' }),
+    panel({ id: 1, key: 'revenue', type: 'figure', title: 'Revenue' }),
+    panel({ id: 2, key: 'cash', type: 'figure', title: 'Free cash flow' }),
+    panel({ id: 3, key: 'returns', type: 'figure', title: 'Returns' }),
+    panel({ id: 4, key: 'balance', type: 'figure', title: 'Balance' }),
   ],
 })
 

@@ -1,4 +1,11 @@
-import type { Level, PanelData } from '../../api/panels.ts'
+import type { Level, Panel, PanelData } from '../../api/panels.ts'
+
+import { hasPlot } from '../registry.ts'
+
+export function readingLevel({ type, level }: Pick<Panel, 'type' | 'level'>): Level {
+  if (type === 'figure' && level === 'glance') return level
+  return hasPlot(type) ? 'trend' : level === 'glance' ? 'all_data' : level
+}
 
 export const LEVELS: { level: Level; name: string }[] = [
   { level: 'glance', name: 'Glance' },

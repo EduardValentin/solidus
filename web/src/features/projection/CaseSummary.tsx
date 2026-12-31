@@ -22,7 +22,7 @@ export function CaseSummary({ projection, shown, onChange }: {
     found?.years.find((year) => year.fiscal_year === last)?.figures[name] ?? null
 
   return (
-    <Panel title="Annual return" meta={`To FY${last}`}>
+    <Panel title="Case comparison" meta={`To FY${last}`}>
       <div className="grid min-w-0 gap-3">
         <Comparison
           caption="The three cases"

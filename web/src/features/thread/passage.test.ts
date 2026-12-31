@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { followUpText, splitFollowUp } from './passage.ts'
+import { aboutText, followUpText, splitAbout, splitFollowUp } from './passage.ts'
 
 it('keeps every paragraph of the selection separate from the question', () => {
   const quote = 'First line.\nNext line.\n\nAnother paragraph.'
@@ -18,3 +18,11 @@ it.each(['A question?\n\nMore detail.', '> 10% growth?\n\nIs that realistic?', '
     expect(splitFollowUp(followUpText(question))).toEqual({ question })
   },
 )
+
+it('sends the figures a question is about ahead of it and reads them back apart', () => {
+  const subject = { title: 'Base case · Growth · FY2027', context: 'Company: NKE\nFY2027 3.0%' }
+
+  expect(splitAbout(aboutText('Is it right?', subject))).toEqual({ about: subject, question: 'Is it right?' })
+  expect(splitAbout('About: us\n\nplain words')).toEqual({ question: 'About: us\n\nplain words' })
+  expect(splitAbout('About time')).toEqual({ question: 'About time' })
+})

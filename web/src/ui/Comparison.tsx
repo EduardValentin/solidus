@@ -12,6 +12,7 @@ type Props = {
 /** A few things side by side, one named row for each measure; it fits a phone without scrolling. */
 export function Comparison({ caption, columns, rows }: Props) {
   const interactive = columns.some((column) => column.selected !== undefined)
+  const align = interactive ? 'text-center' : 'text-right'
   return (
     <table className={cx('w-full table-fixed text-control', interactive && 'scenario-comparison')}>
       <caption className="sr-only">{caption}</caption>
@@ -19,7 +20,7 @@ export function Comparison({ caption, columns, rows }: Props) {
         <tr>
           <td className="w-[28%]" />
           {columns.map((column) => (
-            <th key={column.key} scope="col" data-selected={column.selected || undefined} className="pb-1 text-right font-medium text-secondary">
+            <th key={column.key} scope="col" data-selected={column.selected || undefined} className={cx('pb-1 font-medium text-secondary', align)}>
               {column.label}
             </th>
           ))}
@@ -36,7 +37,8 @@ export function Comparison({ caption, columns, rows }: Props) {
                 key={column.key}
                 data-selected={column.selected || undefined}
                 className={cx(
-                  'py-2 text-right wrap-anywhere',
+                  'py-2 wrap-anywhere',
+                  align,
                   index === 0 && 'text-heading font-semibold wide:text-section',
                   index === 0 && column.tone === 'gain' && 'text-gain',
                   index === 0 && column.tone === 'loss' && 'text-loss',

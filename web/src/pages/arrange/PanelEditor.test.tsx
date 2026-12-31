@@ -56,11 +56,16 @@ describe('PanelEditor', () => {
   })
 
   it('changes its level', async () => {
-    const { onLevel } = edit()
+    const { onLevel } = edit({ type: 'table' })
 
     await userEvent.click(screen.getByRole('radio', { name: 'All data' }))
 
     expect(onLevel).toHaveBeenCalledWith('all_data')
+  })
+
+  it('keeps detail controls off multi-series charts', () => {
+    edit({ type: 'bar_line' })
+    expect(screen.queryByRole('radio')).toBeNull()
   })
 
   it("hides a template's panel", async () => {

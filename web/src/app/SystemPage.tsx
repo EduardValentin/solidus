@@ -29,6 +29,7 @@ import { ReadState, ReadFailure } from '../ui/ReadState.tsx'
 import { Refusal } from '../ui/Refusal.tsx'
 import { ShowMore } from '../ui/ShowMore.tsx'
 import { Text, TextLink } from '../ui/Text.tsx'
+import { WordButton } from '../ui/WordButton.tsx'
 import { VisuallyHidden } from '../ui/VisuallyHidden.tsx'
 import { Composer } from '../ui/Composer.tsx'
 import { Button, ButtonLink, IconButton } from '../ui/Button.tsx'
@@ -66,7 +67,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog.tsx'
 import { NavList } from '../ui/NavList.tsx'
 import { PinnedControls } from '../ui/PinnedControls.tsx'
 import { TitleWithState } from '../ui/TitleWithState.tsx'
-import { Cite, Prose } from '../ui/Prose.tsx'
+import { Cite, CiteButton, Prose } from '../ui/Prose.tsx'
 import { SortableList, SortableRow } from '../ui/SortableRow.tsx'
 import { useReturnFocus } from '../ui/useReturnFocus.ts'
 
@@ -549,7 +550,10 @@ function Rows() {
             title="Financial statements"
             detail="FY2025"
             trailing={
-              <TextLink to="?view=company">View</TextLink>
+              <>
+                <WordButton>Brand revenue growth</WordButton>
+                <TextLink to="?view=company">View</TextLink>
+              </>
             }
           />
         </RecordList>
@@ -611,7 +615,7 @@ function LongForms() {
           />
           <Prose>
             <p>
-              Sales rose while margins held. <Cite>[Annual report]</Cite>
+              Sales rose while margins held. <Cite>[<CiteButton>Annual report</CiteButton>]</Cite>
             </p>
           </Prose>
         </div>

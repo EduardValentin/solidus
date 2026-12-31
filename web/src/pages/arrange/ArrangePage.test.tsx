@@ -56,8 +56,8 @@ describe('ArrangePage', () => {
     await rename('Cash')
     expect(screen.getByText('Renamed to Cash')).toBeInTheDocument()
 
-    await chooseLevel('All data')
-    expect(screen.getByText('Cash · All data')).toBeInTheDocument()
+    await chooseLevel('Glance')
+    expect(screen.getByText('Cash · Glance')).toBeInTheDocument()
 
     await userEvent.click(button('Reset'))
     expect(screen.getByText('Default tabs, order and detail levels restored')).toBeInTheDocument()
@@ -68,12 +68,12 @@ describe('ArrangePage', () => {
     await ready()
 
     await rename('Cash')
-    await chooseLevel('All data')
+    await chooseLevel('Glance')
     await userEvent.click(button('Done'))
 
     expect(await screen.findByTestId('company')).toBeInTheDocument()
     expect(writes()).toEqual([
-      ['PUT', '/companies/NKE/layout', { panels: [{ panel_id: 2, level: 'all_data', title: 'Cash' }] }],
+      ['PUT', '/companies/NKE/layout', { panels: [{ panel_id: 2, level: 'glance', title: 'Cash' }] }],
     ])
   })
 
@@ -86,7 +86,7 @@ describe('ArrangePage', () => {
     await userEvent.click(button('Reset'))
     expect(screen.getByRole('radio', { name: 'Trend' })).toBeChecked()
     await userEvent.click(button('Move Returns'))
-    await chooseLevel('All data')
+    await chooseLevel('Glance')
     await userEvent.click(button('Done'))
 
     expect(await screen.findByTestId('company')).toBeInTheDocument()
@@ -98,7 +98,7 @@ describe('ArrangePage', () => {
           reset: true,
           panels: [
             { panel_id: 2, title: 'Cash' },
-            { panel_id: 3, level: 'all_data' }, { panel_id: 4, hidden: false },
+            { panel_id: 3, level: 'glance' }, { panel_id: 4, hidden: false },
           ],
         },
       ],
@@ -392,6 +392,7 @@ describe('ArrangePage with tabs', () => {
     expect(arrangeTab()).toHaveValue('cash-debt')
     expect(titles()).toEqual(['Returns', 'balance'])
     expect(button('Move balance')).toHaveFocus()
+    expect(await screen.findByRole('radio', { name: 'Glance' })).toBeChecked()
     await userEvent.click(button('Done'))
     expect(await screen.findByTestId('company')).toHaveTextContent('#cash-debt')
     expect(writes()).toEqual([

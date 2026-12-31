@@ -19,7 +19,6 @@ describe('registry', () => {
         data: panelData({ type: 'pie' }),
         error: null,
         onRetry: () => {},
-        onLevel: () => {},
       }),
     )
 

@@ -110,7 +110,7 @@ describe('Search', () => {
     expect(row).toHaveAttribute('data-found')
     expect(address()).toBe('#panel-5')
     await userEvent.click(screen.getByRole('button', { name: 'Balance sheet actions' }))
-    expect(screen.getByRole('radio', { name: 'All data' })).toBeChecked()
+    expect(screen.queryByRole('radio', { name: 'All data' })).toBeNull()
     expect(fetched.mock.calls.filter(([, init]) => init?.method === 'PUT')).toEqual([])
   })
 

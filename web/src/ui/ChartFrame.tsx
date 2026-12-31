@@ -99,7 +99,7 @@ type Props = {
 function plotHeight({ compact, enlarged, tableOpen }: Props) {
   if (compact) return enlarged ? 'h-[max(14rem,calc(100dvh-22rem))]' : 'h-[clamp(14rem,65vw,18rem)]'
   if (!enlarged) return 'h-80 @pair:h-[26rem]'
-  return tableOpen ? 'h-[max(16rem,44dvh)]' : 'h-[max(16rem,calc(100dvh-14rem))]'
+  return tableOpen ? 'h-[max(16rem,44dvh)] large:h-[max(16rem,calc(100dvh-14rem))]' : 'h-[max(16rem,calc(100dvh-14rem))]'
 }
 
 export function ChartFrame(props: Props) {

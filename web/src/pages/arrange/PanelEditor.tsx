@@ -2,7 +2,8 @@ import { EyeOff, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
 import type { Layout, Level, Tab } from '../../api/panels.ts'
-import { LEVELS } from '../../panels/frame/levels.ts'
+import { hasPlot } from '../../panels/registry.ts'
+import { LEVELS, readingLevel } from '../../panels/frame/levels.ts'
 import { Button } from '../../ui/Button.tsx'
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx'
 import { Field, Select } from '../../ui/Field.tsx'
@@ -22,10 +23,11 @@ type Props = {
   onDelete: () => void
 }
 
-const LEVEL_OPTIONS = LEVELS.map(({ level, name }) => ({ value: level, label: name }))
-
 /** The selected panel's title, level of detail, subject, and the way off the page. Give it the panel's id as its key. */
 export function PanelEditor({ panel, tabs, removal, onRename, onLevel, onTab, onHide, onDelete }: Props) {
+  const options = LEVELS.filter(({ level }) =>
+    panel.type === 'figure' ? level !== 'all_data' : panel.type && !hasPlot(panel.type) && level !== 'glance',
+  ).map(({ level, name }) => ({ value: level, label: name }))
   const [text, setText] = useState(panel.title)
   const [asking, setAsking] = useState(false)
 
@@ -42,14 +44,16 @@ export function PanelEditor({ panel, tabs, removal, onRename, onLevel, onTab, on
         <Field label="Title" className="flex-1" value={text} onChange={(event) => setText(event.target.value)} />
         <Button type="submit">Rename</Button>
       </form>
-      <SegmentedControl
-        label="Detail"
-        showLabel
-        equal
-        options={LEVEL_OPTIONS}
-        value={panel.level}
-        onChange={onLevel}
-      />
+      {panel.type && options.length > 1 && (
+        <SegmentedControl
+          label="Detail"
+          showLabel
+          equal
+          options={options}
+          value={readingLevel({ type: panel.type, level: panel.level })}
+          onChange={onLevel}
+        />
+      )}
       <Select label="Move to subject" value={panel.tab} onChange={(event) => onTab(event.target.value as Tab)}>
         <TabOptions tabs={tabs} />
       </Select>
