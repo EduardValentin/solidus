@@ -26,3 +26,15 @@ def test_a_link_in_the_next_cell_marks_a_contents_entry_not_the_section():
     result = filing_html(content)
 
     assert result.index('id="section-market_risk"') > result.index("</table>")
+
+
+def test_print_layout_keeps_text_and_wraps_only_outer_tables():
+    content = b"""<div style="width:8.5in"><img style="float:right;width:2in" src="portrait.jpg">
+        <p>Letter</p><table><tr><td><table><tr><td>Amount</td></tr></table></td></tr></table>After</div>"""
+
+    result = filing_html(content)
+
+    assert "float:right" not in result
+    assert result.count('class="filing-table"') == 1
+    assert '<p>Letter</p><div class="filing-table"><table>' in result
+    assert "<td>Amount</td></tr></table></td></tr></table></div>After" in result

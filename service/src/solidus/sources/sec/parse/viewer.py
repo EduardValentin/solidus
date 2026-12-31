@@ -8,9 +8,14 @@ PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <style>
 body { margin: auto; max-width: 62rem; padding: 1rem; color: #171717; background: white; overflow-wrap: anywhere }
 table { max-width: 100%; overflow-wrap: normal }
+body :is(div, p, section, article, header, footer, center, pre):not(table *) {
+    box-sizing: border-box; max-width: 100% !important; min-width: 0 !important;
+}
+.filing-table { overflow-x: auto }
 :target { scroll-margin-top: 1rem }
 @media (max-width: 40rem) {
-    body { padding: .75rem }
+    body { padding: .75rem; -webkit-text-size-adjust: 100%; text-size-adjust: 100% }
+    p:not(table *) { margin-inline: 0 !important }
     :is(p, div, span):not(table *) { font-size: max(1rem, 1em) !important; line-height: 1.5 !important; text-align: start !important }
 }
 </style></head>"""
@@ -23,7 +28,7 @@ ATTRIBUTES = frozenset("""
     id class style colspan rowspan align valign width height cellpadding cellspacing border
     face size color bgcolor scope title
 """.split())
-DROP = frozenset("script style ix:header ix:hidden iframe object embed form svg math template noscript".split())
+DROP = frozenset("script style ix:header ix:hidden iframe object embed img form svg math template noscript".split())
 
 
 def filing_html(content: bytes) -> str | None:
@@ -53,6 +58,11 @@ def filing_html(content: bytes) -> str | None:
     if not body.text_content().strip():
         return None
     _mark_sections(body)
+    for table in body.xpath(".//table[not(ancestor::table)]"):
+        wrapper = html.Element("div", {"class": "filing-table"})
+        table.addprevious(wrapper)
+        wrapper.append(table)
+        wrapper.tail, table.tail = table.tail, None
     body.attrib.clear()
     return PAGE + html.tostring(body, encoding="unicode") + "</html>"
 
