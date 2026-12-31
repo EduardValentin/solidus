@@ -671,3 +671,67 @@ test('switching a paired overview chart keeps keyboard focus through loading', a
   await expect(page.getByRole('region', { name: 'Revenue to net income' })).toBeVisible()
   await expect(quarterly).toBeFocused()
 })
+
+for (const width of [320, 390, 1440]) {
+  test('stacked indicators share the price timeline at ' + width, async ({ page, baseURL }) => {
+    await openCompany(page, baseURL!, { width, market: true })
+    await page.getByRole('button', { name: 'Full chart' }).click()
+    const full = page.getByRole('dialog', { name: 'NKE · Full chart' })
+    await expect(full.getByRole('group', { name: 'Indicator layout' })).toHaveCount(0)
+    await full.getByRole('button', { name: 'Indicators' }).click()
+    await page.getByLabel('20-day moving average').check()
+    await page.getByText('Income statement', { exact: true }).click()
+    await page.getByLabel('Revenue · Quarterly · USD').check()
+    await page.getByRole('dialog', { name: 'Indicators' }).getByRole('button', { name: 'Close' }).click()
+
+    const panes = full.getByRole('slider')
+    await expect(panes).toHaveCount(1)
+    const color = await full.locator('path[data-indicator]').getAttribute('stroke')
+    await full.getByText('Stacked', { exact: true }).click()
+    await expect(panes).toHaveCount(3)
+    const widths = await panes.evaluateAll((plots) => plots.map((plot) => {
+      const { x, width } = plot.getBoundingClientRect()
+      return [x, width]
+    }))
+    expect(widths).toEqual([widths[0], widths[0], widths[0]])
+    await expect(panes.last().locator('path[data-indicator]')).toHaveAttribute('stroke', color!)
+    await panes.nth(1).press('Home')
+    for (const pane of await panes.all()) await expect(pane).toHaveAttribute('aria-valuenow', '1')
+    await panes.last().press('End')
+    await expect(panes.last()).toHaveAttribute('aria-valuetext', /123M/)
+    await panes.last().press('+')
+    for (const pane of await panes.all()) await expect(pane).toHaveAttribute('aria-valuemax', '126')
+    await panes.nth(1).hover()
+    const guides = await full.locator('[data-inspected]').evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().x))
+    expect(guides).toEqual([guides[0], guides[0], guides[0]])
+    expect(await full.locator('[data-dialog-body]').evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0)
+    await full.getByRole('button', { name: /^20-day moving average/ }).click()
+    await expect(panes).toHaveCount(2)
+    await full.getByText('Overlay', { exact: true }).click()
+    await expect(panes).toHaveCount(1)
+    await expect(panes).toHaveAttribute('aria-valuemax', '126')
+    await expect(full.getByRole('button', { name: '20-day moving average', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  })
+}
+
+test.describe('stacked charts by touch', () => {
+  test.use({ hasTouch: true, isMobile: true })
+
+  test('tapping different panes updates one shared date', async ({ page, baseURL }) => {
+    await openCompany(page, baseURL!, { width: 390, market: true })
+    await page.getByRole('button', { name: 'Indicators' }).tap()
+    await page.getByLabel('20-day moving average').check()
+    await page.getByRole('dialog', { name: 'Indicators' }).getByRole('button', { name: 'Close' }).tap()
+    await page.getByRole('button', { name: 'Full chart' }).tap()
+    const full = page.getByRole('dialog', { name: 'NKE · Full chart' })
+    await full.getByText('Stacked', { exact: true }).tap()
+    const panes = full.getByRole('slider')
+
+    for (const i of [0, 1]) {
+      const box = (await panes.nth(i).boundingBox())!
+      await page.touchscreen.tap(box.x + box.width * (i ? 0.75 : 0.25), box.y + box.height / 2)
+      await expect(full.locator('[data-inspected]')).toHaveCount(2)
+      for (const plot of await panes.all()) await expect(plot).toHaveAttribute('aria-valuenow', i ? '189' : '64')
+    }
+  })
+})
