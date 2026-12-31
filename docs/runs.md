@@ -64,3 +64,9 @@ Each message starts a `single_agent` run with a budget of 1 estimated dollar. A 
 Each new question starts a conversation. A follow-up resumes the latest completed reply in that question when its transcript is available to the worker. It sends the current header, a fresh projection snapshot when applicable and the new message. The transcript retains prior exchanges and tool results.
 
 The service also prepares a standalone prompt with the question’s earlier messages and answers. The worker uses it when the transcript is missing, the preceding reply did not complete, an older message was retried, or this reply is being retried. A successful fresh reply supplies the session for the next turn. No tool results are copied into the standalone prompt. The runtime records cache reads and writes reported by the provider. Run totals do not identify which messages supplied a cache hit.
+
+## Personal revisions
+
+The company notebook is available only over HTTP. Its ordered edits are separate from thread messages and canonical research. A save supplies the number of edits already read and appends all affected copies together. A concurrent change makes the save fail. Reopen the passage after refreshing the notebook.
+
+The two editing definitions use the existing single-agent plan without tools or web search. Only a requested preview starts a run. Accepting, undoing, restoring, pinning and writing a personal note use no agent.

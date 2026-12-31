@@ -1,3 +1,5 @@
+import { Notebook } from '../reading/Notebook.tsx'
+import { original } from '../reading/revisions.ts'
 import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -111,4 +113,21 @@ describe('QuestionGroup', () => {
     const second = screen.getByRole('textbox', { name: `${FOLLOW_UP} Second?` })
     expect(within(second.closest('form')!).getByRole('button', { name: 'Send follow-up' })).toBeEnabled()
   })
+})
+
+it('keeps the docked follow-up available after consolidating the last exchange', async () => {
+  const first = message(1, 'Growth?')
+  const last = message(2, 'Drivers?')
+  const onReply = vi.fn()
+  const folded = { ...original('answer:company:1:2', last.text, last.reply.text!), text: '' }
+  serve(() => ({ edits: [{ action: 'Consolidate conversation', copies: [folded] }] }))
+  renderWithRouter(
+    <Notebook ticker="ALFA">
+      <QuestionGroup ticker="ALFA" group={group(first, last)} open onOpenChange={() => {}} draft=""
+        onDraft={() => {}} busy={false} onSent={() => {}} onReply={onReply} />
+    </Notebook>,
+  )
+  await screen.findByText('Folded answer')
+  await userEvent.click(screen.getByRole('button', { name: 'Follow up' }))
+  expect(onReply).toHaveBeenCalledOnce()
 })

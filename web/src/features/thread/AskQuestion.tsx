@@ -48,7 +48,7 @@ export function AskQuestion({ ticker, scope = 'company', onSent }: { ticker: str
             <p className="max-h-40 overflow-auto whitespace-pre-wrap wrap-anywhere">{subject.context}</p>
           </Disclosure>
           <IconButton
-            label="Remove figures"
+            label={scope === 'company' ? 'Remove passage' : 'Remove figures'}
             icon={X}
             onClick={() => {
               setSubject(undefined)
@@ -58,7 +58,7 @@ export function AskQuestion({ ticker, scope = 'company', onSent }: { ticker: str
           />
         </div>
       )}
-      {tooLong && <p role="alert" className="text-control text-loss">Figures and question exceed 4,000 characters.</p>}
+      {tooLong && <p role="alert" className="text-control text-loss">{scope === 'company' ? 'Passage' : 'Figures'} and question exceed 4,000 characters.</p>}
       <Composer
         label={scope === 'projection' ? `Ask about the ${ticker} projection` : `Ask a new question about ${name}`}
         placeholder={scope === 'projection' ? `Ask about the ${ticker} projection…` : `Ask about ${ticker}…`}

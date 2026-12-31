@@ -103,6 +103,7 @@ async function answerFromTheMocks(page: Page) {
     }
     if (asked === `GET /api/companies/${company}/research`) return route.fulfill({ json: NO_RESEARCH })
     if (asked === `GET /api/companies/${company}/quarter-update`) return route.fulfill({ json: NO_UPDATE })
+    if (asked === `GET /api/companies/${company}/notebook`) return route.fulfill({ json: { edits: [] } })
     if (asked === `GET /api/companies/${company}/thread`) return route.fulfill({ json: { ...NO_QUESTIONS, company } })
     if (asked === 'GET /api/companies') return route.fulfill({ json: [] })
     if (asked === `GET /api/companies/${company}/layout`) return route.fulfill({ json: layout(company) })

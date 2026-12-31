@@ -18,7 +18,7 @@ TABLES = {"company", "peer_link", "year_end_change", "filing", "fact", "filed_ro
           "no_breakdown_declaration", "breakdown", "breakdown_figure", "line_item_value", "metric_value",
           "check_result", "insider_transaction", "document", "text_figure", "price", "price_history", "split", "job", "layout_template", "panel", "company_layout", "panel_override", "seeded_panel",
           "section", "judgment", "projection_tree", "projection_node", "projection_value", "projected_year",
-          "run", "run_event", "kpi", "kpi_value", "run_step", "thread_message", "schema_migrations"}
+          "run", "run_event", "kpi", "kpi_value", "run_step", "thread_message", "reading_edit", "schema_migrations"}
 VIEWS = {"income_statement", "balance_sheet", "cash_flow", "quarters"}
 STANDARD_KEYS = {
     "cash_and_long_term_debt",
@@ -56,7 +56,7 @@ def test_an_empty_database_gets_every_table(empty_database):
         "0012_panel_tabs.sql", "0013_projection_reasoning.sql",
         "0014_drop_ten_assumption_projections.sql",
         "0015_year_end_changes.sql", "0016_price_history.sql", "0017_overview_chart.sql", "0018_overview_balances_and_statements.sql",
-        "0019_gap_evidence.sql", "0020_company_rules.sql", "0021_question_scope.sql"]
+        "0019_gap_evidence.sql", "0020_company_rules.sql", "0021_question_scope.sql", "0022_reading_edits.sql"]
     assert relations(empty_database, "BASE TABLE") == TABLES
     assert relations(empty_database, "VIEW") == VIEWS
     assert applied(empty_database) == migration_names()

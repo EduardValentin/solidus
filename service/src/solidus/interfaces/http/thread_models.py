@@ -58,3 +58,38 @@ class Thread(BaseModel):
     working: WorkingReply | None
     groups: list[QuestionGroup]
     more: int
+
+
+class Takeaway(BaseModel):
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+    label: str
+    destination: str | None = None
+
+
+class ReadingCopy(BaseModel):
+    key: str = Field(min_length=1, max_length=500)
+    title: str
+    original: str
+    text: str
+    folds: list[Takeaway]
+    detail: str
+    source: str = ""
+
+
+class ReadingEdit(BaseModel):
+    action: str = Field(min_length=1, max_length=100)
+    copies: list[ReadingCopy] = Field(min_length=1, max_length=500)
+
+
+class EditRequest(BaseModel):
+    revision: int = Field(ge=0, description="Number of edits already read.")
+    change: ReadingEdit = Field(description="Personal copies to save together.")
+
+
+class EditSaved(BaseModel):
+    revision: int
+
+
+class Notebook(BaseModel):
+    edits: list[ReadingEdit]

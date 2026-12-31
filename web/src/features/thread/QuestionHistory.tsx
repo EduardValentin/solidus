@@ -1,10 +1,12 @@
 import { ArrowUp, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Book } from '../reading/Notebook.tsx'
+import { Refusal } from '../../ui/Refusal.tsx'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useLocation } from 'react-router'
 
 import { useThread, type QuestionScope } from '../../api/thread.ts'
-import { ButtonLink, IconButton } from '../../ui/Button.tsx'
+import { Button, ButtonLink, IconButton } from '../../ui/Button.tsx'
 import { RecordList } from '../../ui/ListRow.tsx'
 import { ReadFailure } from '../../ui/ReadState.tsx'
 import { ShowMore } from '../../ui/ShowMore.tsx'
@@ -16,7 +18,7 @@ import { FollowUpForm } from './FollowUpForm.tsx'
 import { HistoryFilter } from './HistoryFilter.tsx'
 import { QuestionGroup } from './QuestionGroup.tsx'
 import { splitAbout } from './passage.ts'
-import { SelectionAction } from './SelectionAction.tsx'
+import { QuoteAnswer, SelectionAction } from './SelectionAction.tsx'
 import { useAddressedGroup } from './useAddressedGroup.ts'
 import { useArrival } from './useArrival.ts'
 import { useDisclosures } from './useDisclosures.ts'
@@ -37,11 +39,16 @@ export function QuestionHistory({ ticker, docked, scope = 'company' }: { ticker:
   // An emptied filter counts at once; only typing waits for a pause.
   const history = useThread(ticker, typed && paused, scope)
   const pages = history.data?.pages ?? []
-  const groups = [...new Map(pages.flatMap((page) => page.groups).map((group) => [group.question_id, group])).values()]
+  const book = useContext(Book)
+  const [archived, setArchived] = useState(false)
+  const allGroups = [...new Map(pages.flatMap((page) => page.groups).map((group) => [group.question_id, group])).values()]
+  const { hash } = useLocation()
+  const isArchived = (id: number) => !!book?.copies.get('archive:' + id)?.text
+  const groups = allGroups.filter(({ question_id: id }) => archived || !isArchived(id) || hash === '#question-' + id)
   const searched = pages[0]?.search ?? ''
   const disclosures = useDisclosures(searched, docked && !searched ? groups[0]?.question_id : undefined)
   // Before the first question there is no history to head or filter.
-  const hasHistory = groups.length > 0 || typed !== '' || searched !== ''
+  const hasHistory = allGroups.length > 0 || typed !== '' || searched !== ''
 
   useAddressedGroup(
     groups.map((group) => group.question_id),
@@ -68,18 +75,17 @@ export function QuestionHistory({ ticker, docked, scope = 'company' }: { ticker:
     setDrafts((all) => (all[id] === sent ? { ...all, [id]: '' } : all))
 
   const removeQuote = (id: number) => setQuotes((all) => all[id] === quotes[id] ? { ...all, [id]: undefined } : all)
-  const selection = (
-    <SelectionAction list={list} docked={docked} onAsk={({ questionId, text }) => {
-      const group = groups.find((item) => item.question_id === questionId)
-      if (!group?.can_follow_up) return
-      flushSync(() => {
-        setQuotes((all) => ({ ...all, [questionId]: text }))
-        if (docked) setReply({ id: questionId, question: group.question })
-      })
-      const target = docked ? composer.current : list.current?.querySelector(`[data-question="${questionId}"]`)
-      target?.querySelector('textarea')?.focus()
-    }} />
-  )
+  function quoteAnswer({ questionId, text }: { questionId: number; text: string }) {
+    const group = groups.find((item) => item.question_id === questionId)
+    if (!group?.can_follow_up) return
+    flushSync(() => {
+      setQuotes((all) => ({ ...all, [questionId]: text }))
+      if (docked) setReply({ id: questionId, question: group.question })
+    })
+    const target = docked ? composer.current : list.current?.querySelector(`[data-question="${questionId}"]`)
+    target?.querySelector('textarea')?.focus()
+  }
+  const selection = <SelectionAction list={list} docked={docked} onAsk={quoteAnswer} />
 
   const ask = <AskQuestion ticker={ticker} scope={scope} onSent={(id) => showSent(id, id)} />
   const historyView = (
@@ -87,6 +93,10 @@ export function QuestionHistory({ ticker, docked, scope = 'company' }: { ticker:
       {!docked && <div id="ask">{ask}</div>}
       <div className={docked ? 'grid min-w-0 gap-1' : 'grid min-w-0 gap-3'}>
         {hasHistory && <HistoryFilter compact={docked} value={filter} onChange={setFilter} />}
+        {book && (archived || [...book.copies.values()].some((copy) => copy.key.startsWith('archive:') && copy.text)) && (
+          <Button variant="plain" onClick={() => setArchived(!archived)}>{archived ? 'Hide archived' : 'Show archived'}</Button>
+        )}
+        <Refusal error={book?.save.error ?? null} />
         {history.error && (
           <ReadFailure
             what="The questions"
@@ -101,33 +111,39 @@ export function QuestionHistory({ ticker, docked, scope = 'company' }: { ticker:
         )}
         {groups.length > 0 && (
           <RecordList frame={docked ? 'plain' : 'panel'} ref={list} aria-label="Questions" tabIndex={-1}>
-            {groups.map((group) => (
-              <li key={group.question_id} data-question={group.can_follow_up ? group.question_id : undefined}>
-                <QuestionGroup
-                  ticker={ticker}
-                  group={group}
-                  open={disclosures.isOpen(group.question_id)}
-                  onOpenChange={(open) => disclosures.setOpen(group.question_id, open)}
-                  quote={quotes[group.question_id]}
-                  onRemoveQuote={() => removeQuote(group.question_id)}
-                  draft={draftOf(group.question_id)}
-                  onDraft={(draft) => setDraft(group.question_id, draft)}
-                  busy={busy}
-                  onReply={docked ? () => setReply({ id: group.question_id, question: group.question }) : undefined}
-                  onSent={(messageId, sent) => {
-                    if (sent !== undefined) {
-                      clearSent(group.question_id, sent)
-                      removeQuote(group.question_id)
-                    }
-                    showSent(group.question_id, messageId)
-                  }}
-                />
-              </li>
-            ))}
+            <QuoteAnswer value={quoteAnswer}>
+              {groups.map((group) => (
+                <li key={group.question_id} data-question={group.can_follow_up ? group.question_id : undefined}>
+                  {book && isArchived(group.question_id) && <Button variant="plain" pending={book.save.isPending}
+                    onClick={() => book.save.mutate({ revision: book.edits.length, change: { action: 'Unarchive',
+                      copies: [{ ...book.copies.get('archive:' + group.question_id)!, text: '' }] } })}>Unarchive</Button>}
+                  <QuestionGroup
+                    scope={scope}
+                    ticker={ticker}
+                    group={group}
+                    open={disclosures.isOpen(group.question_id)}
+                    onOpenChange={(open) => disclosures.setOpen(group.question_id, open)}
+                    quote={quotes[group.question_id]}
+                    onRemoveQuote={() => removeQuote(group.question_id)}
+                    draft={draftOf(group.question_id)}
+                    onDraft={(draft) => setDraft(group.question_id, draft)}
+                    busy={busy}
+                    onReply={docked ? () => setReply({ id: group.question_id, question: group.question }) : undefined}
+                    onSent={(messageId, sent) => {
+                      if (sent !== undefined) {
+                        clearSent(group.question_id, sent)
+                        removeQuote(group.question_id)
+                      }
+                      showSent(group.question_id, messageId)
+                    }}
+                  />
+                </li>
+              ))}
+            </QuoteAnswer>
           </RecordList>
         )}
       </div>
-      {groups.length > 0 && (
+      {allGroups.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {!docked && <ButtonLink
             variant="plain"

@@ -20,6 +20,26 @@ class ThreadService:
         # A company has one reply at a time, and this process serves every send
         self._sending = threading.Lock()
 
+    def notebook(self, *, company: str) -> dict:
+        return {"edits": self._store.edits(_ticker(company, []))}
+
+    def save_edit(self, *, company: str, revision: int, change: dict) -> dict:
+        ticker = _ticker(company, [])
+        if not self._ports.is_loaded(ticker):
+            raise ThreadRefused(["Load the company before saving an edit."])
+        answers = {copy["key"]: copy["original"] for copy in change.get("copies", [])
+                   if copy["key"].startswith("answer:")}
+        if answers and change["action"] != "Undo":
+            for message in self._store.messages(ticker):
+                key = f"answer:{message.scope}:{question_id_of(message)}:{message.id}"
+                if key in answers and answers.pop(key) != reply_text(self._ports.run_of(message.run_id)):
+                    raise ThreadRefused(["An answer changed. Refresh and review the new text."])
+            if answers:
+                raise ThreadRefused(["A selected answer no longer exists."])
+        if not self._store.append_edit(ticker, revision, change):
+            raise ThreadRefused(["Your notebook changed. Reopen the passage and try again."])
+        return {"revision": revision + 1}
+
     def send_message(self, *, company: str, text: str, follow_up_to: int | None = None,
                      scope: QuestionScope | None = None) -> dict:
         text = text.strip()
@@ -76,7 +96,9 @@ class ThreadService:
         messages = self._store.messages(ticker)
         working = self._being_written(ticker, messages)
         selected = [group for group in grouped(messages) if group.question.scope == scope]
-        groups = matching(selected, search, lambda message: reply_text(run_of(message.run_id)))
+        titles = {copy["key"]: copy["text"] for edit in self._store.edits(ticker)
+                  for copy in edit["copies"] if copy["key"].startswith("title:")} if search else {}
+        groups = matching(selected, search, lambda message: reply_text(run_of(message.run_id)), titles)
         shown = groups[offset:offset + limit]
         return {
             "company": ticker,

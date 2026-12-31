@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from psycopg.types.json import Jsonb
 from psycopg.rows import class_row
 
 from solidus.storage.postgres.connection import ConnectionSource
@@ -32,3 +33,22 @@ class PostgresThreadStore:
 
     def messages(self, company: str) -> list[Message]:
         return self._rows(MESSAGES, (company,))
+
+    def edits(self, company: str) -> list[dict]:
+        connection = self._connections.checkout()
+        try:
+            rows = connection.execute("SELECT change FROM reading_edit WHERE company = %s ORDER BY revision",
+                                      (company,)).fetchall()
+            return [row[0] for row in rows]
+        finally:
+            self._connections.give_back(connection)
+
+    def append_edit(self, company: str, revision: int, change: dict) -> bool:
+        connection = self._connections.checkout()
+        try:
+            return connection.execute(
+                "INSERT INTO reading_edit (company, revision, change) SELECT %s, %s, %s "
+                "WHERE (SELECT coalesce(max(revision), 0) FROM reading_edit WHERE company = %s) = %s "
+                "ON CONFLICT DO NOTHING", (company, revision + 1, Jsonb(change), company, revision)).rowcount == 1
+        finally:
+            self._connections.give_back(connection)

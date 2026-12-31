@@ -3,7 +3,7 @@ from typing import get_type_hints
 
 from solidus.interfaces.wire.operations import Operations
 
-HTTP_ONLY = frozenset({"view_document"})
+HTTP_ONLY = frozenset({"view_document", "notebook", "save_edit"})
 TOOL_ONLY = frozenset({"report_findings"})
 
 

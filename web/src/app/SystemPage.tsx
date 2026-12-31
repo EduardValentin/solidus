@@ -1,3 +1,4 @@
+import { ReadingTable } from '../ui/ReadingTable.tsx'
 import {
   ArrowRight,
   BookOpen,
@@ -618,6 +619,7 @@ function LongForms() {
               Sales rose while margins held. <Cite>[<CiteButton>Annual report</CiteButton>]</Cite>
             </p>
           </Prose>
+          <ReadingTable rows={[['Period', 'Note'], ['Annual', 'Reported']]} cell={(text) => text} />
         </div>
       </Panel>
       <Panel title="Side by side">

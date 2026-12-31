@@ -3,7 +3,8 @@ import { Text } from '../../ui/Text.tsx'
 import { SectionHeading } from '../../ui/Panel.tsx'
 import { sectionAnchor } from './anchors.ts'
 import { RenewalMark } from './RenewalMark.tsx'
-import { SectionProse } from './SectionProse.tsx'
+import { Reading } from '../reading/Reading.tsx'
+import { original } from '../reading/revisions.ts'
 import { sectionKey } from './sections.ts'
 import { StateMark } from './StateMark.tsx'
 import { WithheldSection } from './WithheldSection.tsx'
@@ -22,7 +23,7 @@ export function SectionView({ ticker, section }: { ticker: string; section: Sect
           {needs_renewal && <RenewalMark restsOn={rests_on} />}
         </div>
       </div>
-      {state === 'passed' && text && <SectionProse ticker={ticker} text={text} />}
+      {state === 'passed' && text && <Reading key={section.item} ticker={ticker} base={original(section.item, title, text)} />}
       {state === 'has_findings' && <WithheldSection section={section} />}
     </div>
   )

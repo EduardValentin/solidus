@@ -27,3 +27,7 @@ class ThreadStore(Protocol):
 
     def messages(self, company: str) -> list[Message]:
         """Oldest id first."""
+
+    def edits(self, company: str) -> list[dict]: ...
+
+    def append_edit(self, company: str, revision: int, change: dict) -> bool: ...
