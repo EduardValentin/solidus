@@ -15,6 +15,8 @@ export type Revision = {
   conversation?: Copy[]
 }
 
+export const isBlock = (action: string) => ['Table', 'Bullets', 'Short paragraphs'].includes(action)
+
 export function changes({ action, passage, target, group }: Revision, value: string) {
   const { copy, start, end } = passage
   if (action === 'Glossary') return [{ ...original('mark:' + crypto.randomUUID(), copy.title, excerpt(passage), copy.key), detail: action, text: value }]
@@ -24,8 +26,7 @@ export function changes({ action, passage, target, group }: Revision, value: str
   }
   if (group) return group.map((answer, index) => ({ ...answer, folds: [], text: index === 0 ? value : '' }))
   if (target) return integrate(passage, target, value, action === 'Promote to research')
-  const block = ['Table', 'Bullets', 'Short paragraphs'].includes(action)
-  return [replace(passage, block ? '\n\n' + value + '\n\n' : value)]
+  return [replace(passage, isBlock(action) ? '\n\n' + value + '\n\n' : value)]
 }
 
 function sources({ passage, target, group }: Revision) {

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 
@@ -7,6 +7,7 @@ import { renderWithRouter, serve } from '../../testing.tsx'
 import { Notebook, NotebookButton } from './Notebook.tsx'
 import { Reading } from './Reading.tsx'
 import { original } from './revisions.ts'
+import { readers } from './selection.ts'
 
 function show(result: string) {
   const edits: Edit[] = []
@@ -105,4 +106,19 @@ it('leaves the page unchanged when cancelling destination selection with Escape'
   expect(screen.getAllByRole('button', { name: 'Edit paragraph' })).toHaveLength(2)
   expect(agents).toEqual([])
   expect(edits).toEqual([])
+})
+
+it('renders a table draft separately from the rest of the selected paragraph', async () => {
+  const { edits } = show('| Metric | Amount |\n| --- | --- |\n| Sales | $2 million |')
+  const text = (await screen.findByText('Sales were $2 million.')).firstChild!
+  const range = document.createRange()
+  range.setStart(text, 0)
+  range.setEnd(text, text.textContent!.length - 1)
+  const reader = text.parentElement!.closest('[data-reading]')!
+  await act(() => readers.get(reader)!(range, 'Edit'))
+  await userEvent.click(screen.getByRole('radio', { name: 'Structure' }))
+  await click('Table')
+  await click('Preview revision')
+  expect(await screen.findByRole('table')).toHaveTextContent('$2 million')
+  expect(edits).toHaveLength(0)
 })

@@ -161,6 +161,21 @@ for (const width of [1440, 390]) {
   })
 }
 
+test('closing the assistant exits fold mode before the next tap', async ({ page, baseURL }) => {
+  await answerFromTheMocks(page, new URL(baseURL!).origin, false, '\n\nPaid quarterly.')
+  await page.goto('/companies/NKE')
+  const ask = page.getByRole('button', { name: 'Ask', exact: true })
+  await ask.click()
+  const assistant = page.getByRole('complementary', { name: 'Research assistant' })
+  const menu = assistant.getByRole('button', { name: 'Edit paragraph' }).first()
+  await menu.click()
+  await page.getByRole('button', { name: 'Fold into…' }).click()
+  await assistant.getByRole('button', { name: 'Close assistant' }).click()
+  await ask.click()
+  await expect(menu).toBeVisible()
+  await expect(assistant.getByRole('button', { name: 'Fold into Paid quarterly.' })).toHaveCount(0)
+})
+
 for (const width of [320, 1440]) {
   test.describe(`quote an answer at ${width}px`, () => {
     test.use({ hasTouch: width === 320, viewport: { width, height: 780 } })

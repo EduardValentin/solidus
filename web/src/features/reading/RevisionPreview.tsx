@@ -7,12 +7,28 @@ import { Refusal } from '../../ui/Refusal.tsx'
 import type { Book } from './Notebook.tsx'
 import { RenderText } from './RenderText.tsx'
 import { excerpt } from './revisions.ts'
-import { changes } from './useRevision.ts'
+import { changes, isBlock } from './useRevision.ts'
 
 type Library = NonNullable<ContextType<typeof Book>>
 
-export function FoldPrompt({ cancel }: { cancel: () => void }) {
+function useVisiblePanel(dismiss: () => void) {
   const panel = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const node = panel.current
+    if (!node) return
+    const observer = new MutationObserver(() => {
+      if (node.closest('[hidden], details:not([open])')) dismiss()
+    })
+    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+      observer.observe(parent, { attributeFilter: ['hidden', 'open'] })
+    }
+    return () => observer.disconnect()
+  }, [dismiss])
+  return panel
+}
+
+export function FoldPrompt({ cancel }: { cancel: () => void }) {
+  const panel = useVisiblePanel(cancel)
   useLayoutEffect(() => {
     function escape(event: KeyboardEvent) {
       if (event.key === 'Escape') {
@@ -24,7 +40,7 @@ export function FoldPrompt({ cancel }: { cancel: () => void }) {
     panel.current?.querySelector('button')?.focus({ preventScroll: true })
     window.addEventListener('keydown', escape, true)
     return () => window.removeEventListener('keydown', escape, true)
-  }, [cancel])
+  }, [cancel, panel])
   return <div ref={panel} className="fixed inset-x-3 bottom-6 z-50 mx-auto flex max-w-pinned items-center gap-3 rounded-panel border border-accent bg-surface p-3 text-control shadow-floating">
     <Combine aria-hidden size={20} className="shrink-0 text-accent" />
     <p role="status" className="flex-1">Choose a paragraph to preview the merge</p>
@@ -36,15 +52,17 @@ export function RevisionPreview({ book, before = '', after = '' }: { book: Libra
   const { editor, ticker, save, read } = book
   const { job, pending, result, failed, warning, evidence, error, dismiss, begin } = editor
   const [compare, setCompare] = useState(false)
-  const panel = useRef<HTMLDivElement>(null)
+  const panel = useVisiblePanel(dismiss)
   useLayoutEffect(() => {
     panel.current?.focus({ preventScroll: true })
     panel.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [])
+  }, [panel])
   if (!job) return null
   const { action, passage, revision } = job
   const blocked = revision !== book.edits.length || !read.data
   const original = excerpt(job.destination && job.target ? job.target : passage)
+  const section = (job.target ?? passage).copy.key.startsWith('section:')
+  const standalone = job.target || job.group || action === 'Glossary' || action === 'Takeaway'
   const ready = result && !warning && !blocked && !pending
   return <div ref={panel} tabIndex={-1} className="grid min-w-0 scroll-my-24 gap-3 rounded-panel border border-accent/40 bg-surface p-4 wrap-anywhere">
     <div role="status" className="flex items-center gap-2 text-control font-semibold text-accent">
@@ -57,7 +75,11 @@ export function RevisionPreview({ book, before = '', after = '' }: { book: Libra
     {blocked && <Notice tone="warn">The notebook or source changed. Reopen the passage.</Notice>}
     {(warning || failed) && <Notice tone="loss">{warning || failed}</Notice>}
     {ready && <>
-      <RenderText ticker={ticker} text={before + result + after} section={passage.copy.key.startsWith('section:') || job.target?.copy.key.startsWith('section:')} />
+      {isBlock(action) ? <>
+        {before.trim() && <RenderText ticker={ticker} text={before} section={section} />}
+        <RenderText ticker={ticker} text={result} section={section} />
+        {after.trim() && <RenderText ticker={ticker} text={after} section={section} />}
+      </> : <RenderText ticker={ticker} text={standalone ? result : before + result + after} section={section} />}
       <p className="text-caption text-secondary">{job.target || job.group ? 'Check both passages for conflicting claims, periods and estimates.' : 'Check the meaning and sources before accepting.'}</p>
       {compare && <blockquote className="border-l-2 border-edge pl-3 text-control whitespace-pre-wrap text-secondary">{evidence}</blockquote>}
     </>}
