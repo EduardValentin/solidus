@@ -11,6 +11,7 @@ import {
   type Projection,
 } from '../../api/projections.ts'
 import { CaseSummary } from '../../features/projection/CaseSummary.tsx'
+import { askSubject } from '../../features/projection/askSubject.ts'
 import { CaseSwitch } from '../../features/projection/CaseSwitch.tsx'
 import { ProposeAction } from '../../features/projection/ProposeAction.tsx'
 import { ProjectionState } from '../../features/projection/ProjectionState.tsx'
@@ -53,19 +54,19 @@ function CompanyProjection({ ticker }: { ticker: string }) {
                 {data.state !== 'settled' && (
                   <ButtonLink
                     to={`/companies/${ticker}/questions?scope=projection`}
-                    variant="plain"
+                    variant="accent"
                     onClick={(event) => {
                       if (!workspace || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
                       event.preventDefault()
                       workspace.ask('projection')
                     }}
                   >
-                    Settle it by asking
+                    Discuss
                   </ButtonLink>
                 )}
                 {propose}
               </>}
-              <ButtonLink className="ml-auto" to="/projections" variant="plain" trailing={ArrowRight}>
+              <ButtonLink className="ml-auto max-medium:hidden" to="/projections" variant="plain" trailing={ArrowRight}>
                 All projections
               </ButtonLink>
             </div>
@@ -86,6 +87,7 @@ function CompanyProjection({ ticker }: { ticker: string }) {
 
 function Stored({ ticker, projection }: { ticker: string; projection: Projection }) {
   const tracking = useProjectionTracking(ticker)
+  const workspace = useContext(Workspace)
   const [shown, setShown] = useState<CaseName>('base')
 
   const summary = useRef<HTMLDivElement>(null)
@@ -112,19 +114,31 @@ function Stored({ ticker, projection }: { ticker: string; projection: Projection
         <CaseSummary projection={projection} shown={shown} onChange={setShown} />
       </div>
       <PinnedControls controls={
-        <div className="flex w-full flex-wrap items-center justify-between gap-2 border-y border-rule py-1">
-          <nav aria-label="Projection sections" className="flex flex-wrap gap-x-3 text-control font-medium text-secondary medium:gap-x-5">
-            <a className="hit inline-flex items-center hover:text-accent hover:underline" href={here + '#model'}>Projection</a>
+        <div className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1 border-y border-rule py-1">
+          <nav aria-label="Projection sections" className="flex w-full flex-wrap justify-between gap-x-3 text-control font-medium text-secondary medium:w-auto medium:justify-start medium:gap-x-5">
+            <a className="hit inline-flex items-center hover:text-accent hover:underline" href={here + '#model'}>Figures</a>
             {tracked && <a className="hit inline-flex items-center hover:text-accent hover:underline" href={here + '#tracking'}>Tracking</a>}
             <a className="hit inline-flex items-center hover:text-accent hover:underline" href={here + '#verdict'}>Verdict</a>
             {hasReasoning && <a className="hit inline-flex items-center hover:text-accent hover:underline" href={here + '#reasoning'}>Reasoning</a>}
           </nav>
-          {compact && <CaseSwitch value={shown} onChange={setShown} />}
+          {compact && (
+            <div className="w-full medium:w-auto">
+              <CaseSwitch value={shown} onChange={setShown} />
+            </div>
+          )}
         </div>
       }>
-        <Panel id="model" tabIndex={-1} className="scroll-mt-32 medium:scroll-mt-16" title="Projection" inset="flush">
-          <ProjectionTable projection={projection} case={shown} />
-        </Panel>
+        <section id="model" tabIndex={-1} className="min-w-0 scroll-mt-32 medium:scroll-mt-16">
+          <h2 className="sr-only">Figures</h2>
+          <ProjectionTable
+            projection={projection}
+            case={shown}
+            onAsk={workspace ? (node, fiscalYear, from) => workspace.ask('projection', {
+              subject: askSubject(projection, shown, node, fiscalYear, tracking.data),
+              from,
+            }) : undefined}
+          />
+        </section>
         {tracking.data ? (
           <TrackingStatus projection={projection} tracking={tracking.data} case={shown} />
         ) : (

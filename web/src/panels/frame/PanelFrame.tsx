@@ -2,18 +2,16 @@ import { Ellipsis, Info, Maximize2, PanelsTopLeft } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { To } from 'react-router'
 
-import type { Level, Panel as Definition, PanelData } from '../../api/panels.ts'
+import type { Panel as Definition, PanelData } from '../../api/panels.ts'
 import { ExplanationContent, type ExplainTarget } from '../../explanations/ExplainControl.tsx'
 import { descriptionOf, shownPeriodType } from '../../explanations/shownPeriodType.ts'
 import { Button, ButtonLink, IconButton } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { Menu, type MenuItem } from '../../ui/Menu.tsx'
-import { Notice } from '../../ui/Notice.tsx'
 import { Panel } from '../../ui/Panel.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { ChartDialogs } from '../chart/chartDialogs.ts'
 import { rangeWords } from '../chart/chartRange.ts'
-import { DetailChoice } from './DetailChoice.tsx'
 import { AllGaps, NotesList, notesFor } from './PanelNotes.tsx'
 import { Glance, GlanceSkeleton } from './Glance.tsx'
 import { Headline } from './Headline.tsx'
@@ -22,10 +20,9 @@ import { drawsPlot, NotAvailable, PanelBody, type BodyProps } from './PanelBody.
 
 type Props = BodyProps & {
   ticker: string
-  onLevel: (level: Level) => void
-  saveError?: string | null
   controls?: ReactNode
   heading?: ReactNode
+  subjectTitle?: boolean
   mark?: string | null
   actions?: MenuItem[]
   markers?: ReactNode
@@ -34,7 +31,7 @@ type Props = BodyProps & {
 }
 
 export function PanelFrame(props: Props) {
-  const { ticker, mark, heading, controls, actions = [], markers, renewal, onLevel, saveError, arrange, ...body } = props
+  const { ticker, mark, heading, subjectTitle, controls, actions = [], markers, renewal, arrange, ...body } = props
   const { panel, level, data } = body
   const [dialog, setDialog] = useState<'larger' | 'explain' | 'detail'>()
   const [chartActions, setChartActions] = useState<HTMLDivElement | null>(null)
@@ -42,16 +39,6 @@ export function PanelFrame(props: Props) {
   const close = () => setDialog(undefined)
   const id = 'panel-' + panel.id
   const title = panel.title
-  const detail = (dismiss: () => void) => (
-    <DetailChoice
-      label={title + ' detail'}
-      level={level}
-      onChoose={(next) => {
-        dismiss()
-        if (next !== level) onLevel(next)
-      }}
-    />
-  )
   const notes =
     dialog === 'detail' && data && (data.unavailable || panel.broken || data.headline?.value === null)
       ? notesFor(data, level)
@@ -62,7 +49,6 @@ export function PanelFrame(props: Props) {
   items.push(...actions)
   const compact = level === 'glance' && (data || panel.broken || !body.error)
   const status = mark && <Text kind="quiet">{mark}</Text>
-  const error = saveError && <Notice tone="loss">{saveError}</Notice>
   return (
     <>
       {compact ? (
@@ -79,29 +65,29 @@ export function PanelFrame(props: Props) {
           )}
           {markers && <div className="inset-panel flex flex-wrap gap-1 pb-2">{markers}</div>}
           {renewal}
-          {error}
         </section>
       ) : (
         <Panel
           id={id}
           tabIndex={-1}
           as="h3"
-          title={heading ?? title}
-          controls={controls}
-          meta={
-            renewal ? (
-              <>
-                {mark}
-                {renewal}
-              </>
-            ) : (
-              mark
-            )
-          }
+          title={subjectTitle ? <span className="sr-only">{title}</span> : heading ?? title}
+          controls={((!subjectTitle && controls) || markers) && (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-1">
+              {!subjectTitle && controls}
+              {markers}
+            </div>
+          )}
+          meta={(subjectTitle || renewal || mark) && (
+            <>
+              {subjectTitle && controls}
+              {mark}
+              {renewal}
+            </>
+          )}
           inset="flush"
           actions={
             <>
-              {markers}
               {plot && <div ref={setChartActions} className="contents" />}
               {plot && (
                 <IconButton
@@ -114,13 +100,11 @@ export function PanelFrame(props: Props) {
               <Menu
                 title={title + ' actions'}
                 trigger={<IconButton data-panel-actions="" label={title + ' actions'} icon={Ellipsis} />}
-                header={(dismiss) => <div className="mb-2">{detail(dismiss)}</div>}
                 items={items}
               />
             </>
           }
         >
-          {error}
           <ChartDialogs
             value={{
               actions: chartActions,
@@ -172,7 +156,6 @@ export function PanelFrame(props: Props) {
           }
         >
           <div className="grid gap-3">
-            {detail(close)}
             {controls}
             <DetailBody {...body} />
             {notes && <NotesList notes={notes} />}

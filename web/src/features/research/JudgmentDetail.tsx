@@ -12,6 +12,7 @@ import { targetOf } from './anchors.ts'
 import { JudgeAction } from './JudgeAction.tsx'
 import { LEVEL_WORDS } from './levels.ts'
 import { RenewalMark } from './RenewalMark.tsx'
+import { SourceReader } from './SourceReader.tsx'
 import { sourceName } from './sourceName.ts'
 import { Text } from '../../ui/Text.tsx'
 
@@ -37,21 +38,24 @@ export function JudgmentDetail({ ticker, judgment, onStarted }: Props) {
 
   return (
     <div className="grid min-w-0 gap-3">
-      {level && (
-        <div className="flex flex-wrap items-center gap-x-2 rounded-control bg-raised px-3 py-1">
-          <Status status={level} />
-          <ExplainControl label={LEVEL_WORDS[level]} target={{ kind: 'term', entryKind: 'judgment_level', key: level }} />
-          {needs_renewal ? (
-            <RenewalMark restsOn={rests_on} />
-          ) : (
-            rests_on && (
-              <Text kind="quiet" as="p">
-                Rests on {rests_on}
-              </Text>
-            )
-          )}
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {level && (
+          <div className="flex flex-wrap items-center gap-x-2 rounded-control bg-raised px-3 py-1">
+            <Status status={level} />
+            <ExplainControl label={LEVEL_WORDS[level]} target={{ kind: 'term', entryKind: 'judgment_level', key: level }} />
+            {needs_renewal ? (
+              <RenewalMark restsOn={rests_on} />
+            ) : (
+              rests_on && (
+                <Text kind="quiet" as="p">
+                  Rests on {rests_on}
+                </Text>
+              )
+            )}
+          </div>
+        )}
+        <JudgeAction ticker={ticker} target={target} title={title} exists onStarted={onStarted} />
+      </div>
       <div ref={reason} tabIndex={-1} className="grid min-w-0 gap-3">
         {text && <AnalysisText text={text} />}
         {sources.length > 0 && (
@@ -60,12 +64,18 @@ export function JudgmentDetail({ ticker, judgment, onStarted }: Props) {
             <ul aria-label="Sources" className="divide-y divide-rule text-control text-secondary">
               {sources.map((source, place) => {
                 const Icon = icons[source.kind]
+                const text = sourceName(source, labels)
+                const company = source.ref.split('/')[0]
                 return (
                   <li className="flex gap-3 py-2 wrap-anywhere" key={place}>
                     <Icon aria-hidden size={16} className="mt-0.5 shrink-0 text-quiet" />
                     <div className="min-w-0">
                       <span className="sr-only">{SOURCE_KINDS[source.kind]}: </span>
-                      <span className="font-medium text-ink">{sourceName(source, labels)}</span>
+                      {source.kind === 'document' && company && source.ref.includes('/') ? (
+                        <SourceReader citation={{ company, text, file: null, unknownSections: [] }} path={source.ref} />
+                      ) : (
+                        <span className="font-medium text-ink">{text}</span>
+                      )}
                       {source.note && <p className="mt-0.5 text-caption text-secondary"><span className="sr-only">, </span>{source.note}</p>}
                     </div>
                   </li>
@@ -75,14 +85,13 @@ export function JudgmentDetail({ ticker, judgment, onStarted }: Props) {
           </div>
         )}
       </div>
-      <div className="flex flex-wrap items-start gap-2">
-        <JudgeAction ticker={ticker} target={target} title={title} exists onStarted={onStarted} />
-        {needs_renewal && (
+      {needs_renewal && (
+        <div>
           <Button pending={confirmation.isPending} onClick={confirm}>
             Confirm unchanged
           </Button>
-        )}
-      </div>
+        </div>
+      )}
       <Refusal error={confirmation.error} />
     </div>
   )

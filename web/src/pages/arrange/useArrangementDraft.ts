@@ -1,8 +1,8 @@
 import { useState } from 'react'
 
-import type { Arrangement, Layout, Level, PanelChange, Tab } from '../../api/panels.ts'
+import type { Arrangement, Layout, Level, Panel, PanelChange, Tab } from '../../api/panels.ts'
 
-export type DraftPanel = { id: number; title: string; level: Level; tab: Tab; own: boolean }
+export type DraftPanel = { id: number; title: string; level: Level; tab: Tab; own: boolean; type?: Panel['type'] }
 export type ArrangementChanges = { arrangement: Arrangement | null; removed: number[] }
 export type ArrangementDraft = ReturnType<typeof useArrangementDraft>
 
@@ -52,7 +52,8 @@ const without = (panels: DraftPanel[], id: number) => panels.filter((panel) => p
 
 function draftOf(start: DraftStart): Draft {
   return {
-    shown: start.panels.map(({ id, title, level, tab, origin }) => ({
+    shown: start.panels.map(({ id, title, level, tab, origin, type }) => ({
+      type,
       id,
       title,
       level,

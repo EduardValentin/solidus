@@ -72,8 +72,9 @@ function useDialogViewport(popup: RefObject<HTMLElement | null>, open: boolean) 
   }, [open, popup])
 }
 
-export function FullScreenDialog({ enabled, open, label, onClose, children }: {
+export function FullScreenDialog({ enabled, open, label, onClose, children, initialFocus }: {
   enabled: boolean
+  initialFocus?: ComponentProps<typeof Base.Popup>['initialFocus']
   label: string
   open: boolean
   onClose: () => void
@@ -88,6 +89,7 @@ export function FullScreenDialog({ enabled, open, label, onClose, children }: {
         <Base.Popup
           ref={popup}
           aria-label={label}
+          initialFocus={initialFocus}
           className="fixed inset-x-0 bottom-[var(--keyboard,0px)] z-50 h-[var(--visible-height,100dvh)] bg-surface pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
         >
           {children}

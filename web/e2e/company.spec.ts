@@ -202,44 +202,17 @@ async function tabTo(page: Page, target: Locator, key = 'Tab') {
   throw new Error(`${key} never reached ${target}`)
 }
 
-test('focus follows a panel into the headline strip and back to its chart', async ({ page, baseURL }) => {
-  let saved!: () => void
-  const saving = new Promise<void>((resolve) => (saved = resolve))
-  await answerFromTheMocks(page, new URL(baseURL!).origin, { headline: true, saving })
-  await page.goto('/companies/NKE')
-  const actions = page.getByRole('button', { name: 'Revenue actions' })
-  await actions.click()
-  await page.getByRole('radio', { name: 'Trend' }).press('ArrowLeft')
-  await page.keyboard.press('Enter')
-  const stat = page.getByRole('button', { name: /^Revenue [$]/ })
-  await expect(stat).toBeFocused()
-  await page.keyboard.press('Enter')
-  const detail = page.getByRole('radio', { name: 'Glance' })
-  await expect(detail).toBeChecked()
-  const response = page.waitForResponse((response) => response.request().method() === 'PUT')
-  saved()
-  await response
-  await detail.press('ArrowRight')
-  await page.keyboard.press('Enter')
-  await expect(actions).toBeFocused()
-  const chart = page.getByRole('region', { name: 'Revenue', exact: true })
-  await chart.getByRole('button', { name: 'Data table' }).press('Enter')
-  await expect(chart.getByRole('table', { name: 'Revenue, exact values' })).toBeVisible()
-  await chart.getByRole('button', { name: 'Hide table' }).click()
-  await expect(chart.getByRole('table')).toHaveCount(0)
-})
-
-test('Space takes the detail an arrow key moved to', async ({ page, baseURL }) => {
+test('full-screen table is temporary and closing restores keyboard focus', async ({ page, baseURL }) => {
   const { asked } = await answerFromTheMocks(page, new URL(baseURL!).origin)
   await page.goto('/companies/NKE')
-
-  await page.getByRole('button', { name: 'Revenue actions' }).press('Enter')
-  await expect(page.getByRole('radio', { name: 'Trend' })).toBeFocused()
-  await page.keyboard.press('ArrowRight')
-  await page.keyboard.press('Space')
-
+  const expand = page.getByRole('button', { name: 'Larger view of Revenue' })
+  await expand.press('Enter')
+  await page.getByRole('button', { name: 'Data table' }).press('Enter')
   await expect(page.getByRole('table', { name: 'Revenue, exact values' })).toBeVisible()
-  expect(asked.filter((each) => each === 'PUT /api/companies/NKE/layout')).toHaveLength(1)
+  await page.keyboard.press('Escape')
+  await expect(expand).toBeFocused()
+  await expect(page.getByRole('table')).toHaveCount(0)
+  expect(asked).not.toContain('PUT /api/companies/NKE/layout')
 })
 
 test('the insiders table shows a figure beside each name on a phone', async ({ page, baseURL }) => {
@@ -284,7 +257,7 @@ test('the insiders table shows a figure beside each name on a phone', async ({ p
   await expect(row.getByText('12,500')).toBeInViewport({ ratio: 1 })
 })
 
-test("open NKE from the home list, change a panel's level, switch to quarterly, add a peer", async ({
+test("open NKE from the home list, open panel actions, switch to quarterly, add a peer", async ({
   page,
   baseURL,
 }) => {
@@ -308,11 +281,8 @@ test("open NKE from the home list, change a panel's level, switch to quarterly, 
 
   await tabTo(page, actions)
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('radio', { name: 'Trend' })).toBeFocused()
-  await page.keyboard.press('ArrowRight')
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('table', { name: 'Revenue, exact values' })).toBeVisible()
-  await expect.poll(() => asked).toContain('PUT /api/companies/NKE/layout')
+  await expect(page.getByRole('button', { name: 'Explain', exact: true })).toBeFocused()
+  await page.keyboard.press('Escape')
   await expect(actions).toBeFocused()
 
   await tabTo(page, page.getByRole('link', { name: 'Overview' }), 'Shift+Tab')
@@ -377,10 +347,7 @@ test("a panel's size follows its level, and a phone shows one column", async ({ 
   expect(second.y).toBeGreaterThanOrEqual(first.y + first.height)
 
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.getByRole('button', { name: 'Revenue actions' }).click()
-  await page.getByText('All data', { exact: true }).click()
-  await expect.poll(async () => (await box('Revenue')).width).toBeGreaterThan(trend.width * 1.9)
-  expect((await box('Revenue')).height).toBeGreaterThan(trend.height)
+  await expect.poll(async () => (await box('Revenue')).width).toBe(trend.width)
 })
 
 test('a tab is opened by its address, by back and by reload, and only its panels are asked for', async ({

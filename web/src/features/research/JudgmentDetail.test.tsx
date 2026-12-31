@@ -69,6 +69,7 @@ describe('JudgmentDetail', () => {
       { kind: 'document' as const, ref: 'NKE/press-release-2026-12-17.md', note: '' },
     ]
     serve((_method, url) => {
+      if (url.includes('/documents/lines')) return { lines: [{ line: 1, text: 'Reported sales.' }], total_lines: 1, to_line: 1 }
       if (url.endsWith('/figures')) {
         return [{ address: { company: 'NKE', source: 'metric', name: 'fcf', period_type: 'FY' }, label: 'Free cash flow', unit: 'USD' }]
       }
@@ -79,7 +80,8 @@ describe('JudgmentDetail', () => {
 
     expect(await screen.findByText('Free cash flow')).toBeVisible()
     expect(screen.getByText('FY2024 and FY2026')).toBeVisible()
-    expect(screen.getByText('Press release, 17 Dec 2026')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Press release, 17 Dec 2026' }))
+    expect(await screen.findByText('Reported sales.')).toBeVisible()
   })
 
   it('offers the explain control for the level', async () => {

@@ -5,7 +5,7 @@ import { panel, panelData, series, years } from '../../panels/testing.ts'
 import { renderWithRouter, serve } from '../../testing.tsx'
 import { SectionProse } from './SectionProse.tsx'
 
-function show(text: string, panels = [panel({ id: 4, title: 'Free cash flow' })]) {
+function show(text: string, panels = [panel({ id: 4, type: 'figure', level: 'glance', title: 'Free cash flow' })]) {
   serve((_method, url) =>
     url.includes('/layout')
       ? { panels }
@@ -63,9 +63,7 @@ describe('SectionProse', () => {
     expect(container.querySelector('em')).toHaveTextContent('NIKE')
     expect(container.querySelector('li')).toHaveTextContent('One')
     expect(container.querySelector('blockquote')).toHaveTextContent('Quoted')
-    // Found only while it is an element of its own inside the sentence, which is what lets it stand back.
-    expect(screen.getByText('[annual report 2026, business]').parentElement).toHaveTextContent(
-      'Who pays NIKE? [annual report 2026, business]',
-    )
+    const citation = screen.getByRole('button', { name: 'annual report 2026, business' })
+    expect(citation.closest('p')).toHaveTextContent('Who pays NIKE? [annual report 2026, business]')
   })
 })

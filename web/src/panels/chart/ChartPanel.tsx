@@ -1,5 +1,5 @@
 import { Table2 } from 'lucide-react'
-import { useContext, type ReactNode } from 'react'
+import { useContext, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 import { IconButton } from '../../ui/Button.tsx'
@@ -57,8 +57,7 @@ export function ChartPanel(props: Props) {
 
 function ChartView({ chart, data, stacked, enlarged, rowActions, rowMarkers, level }: Props & { enlarged?: boolean }) {
   const phone = useIsPhone()
-  const canToggle = enlarged || level !== 'all_data'
-  const showTable = canToggle && chart.tableOpen
+  const [showTable, setShowTable] = useState(false)
   const [start] = periodsIn(chart.range, data.periods, chart.perYear)
   const view: Navigation = {
     start,
@@ -82,59 +81,62 @@ function ChartView({ chart, data, stacked, enlarged, rowActions, rowMarkers, lev
   const controls = (
     <>
       {notes && <PanelNotes compact title={data.title} notes={notes} />}
-      {canToggle && (
+      {enlarged && (
         <IconButton
           icon={Table2}
           label={showTable ? 'Hide table' : 'Data table'}
           aria-expanded={showTable}
           pressed={showTable}
-          onClick={chart.toggleTable}
+          onClick={() => setShowTable(!showTable)}
         />
       )}
     </>
+  )
+  const plot = phone ? (
+    <Inspect
+      title={data.title}
+      chart={chart}
+      frame={(plot, period, visible) => (
+        <ChartFrame
+          compact
+          enlarged={enlarged}
+          legend={<PhoneLegend chart={chart} view={view} period={period} inspecting={visible} />}
+        >
+          <ChartWindow view={view}>{plot}</ChartWindow>
+        </ChartFrame>
+      )}
+    >
+      <PlotArea periods={chart.shown.periods} drawn={chart.drawn} stacked={stacked} compact />
+    </Inspect>
+  ) : (
+    <ChartFrame
+      enlarged={enlarged}
+      tableOpen={showTable}
+      legend={<Legend entries={chart.legend} onToggle={chart.toggle} onShowAll={chart.showAll} />}
+    >
+      <ChartWindow view={view}>
+        <Inspect title={data.title} chart={chart}>
+          <PlotArea periods={chart.shown.periods} drawn={chart.drawn} stacked={stacked} />
+        </Inspect>
+      </ChartWindow>
+    </ChartFrame>
   )
   return (
     <>
       {!enlarged && actions !== undefined ? actions && createPortal(controls, actions) : (
         <div className="flex justify-end gap-2">{controls}</div>
       )}
-      {phone ? (
-        <Inspect
-          title={data.title}
-          chart={chart}
-          frame={(plot, period, visible) => (
-            <ChartFrame
-              compact
-              enlarged={enlarged}
-              legend={<PhoneLegend chart={chart} view={view} period={period} inspecting={visible} />}
-            >
-              <ChartWindow view={view}>{plot}</ChartWindow>
-            </ChartFrame>
-          )}
-        >
-          <PlotArea periods={chart.shown.periods} drawn={chart.drawn} stacked={stacked} compact />
-        </Inspect>
-      ) : (
-        <ChartFrame
-          enlarged={enlarged}
-          tableOpen={showTable}
-          legend={<Legend entries={chart.legend} onToggle={chart.toggle} onShowAll={chart.showAll} />}
-        >
-          <ChartWindow view={view}>
-            <Inspect title={data.title} chart={chart}>
-              <PlotArea periods={chart.shown.periods} drawn={chart.drawn} stacked={stacked} />
-            </Inspect>
-          </ChartWindow>
-        </ChartFrame>
-      )}
-      {showTable && (
-        <SeriesTable
-          title={caption}
-          data={{ ...data, ...chart.shown }}
-          rowActions={rowActions}
-          rowMarkers={rowMarkers}
-        />
-      )}
+      {showTable ? (
+        <div className="grid min-w-0 items-start gap-5 large:grid-cols-2">
+          {plot}
+          <SeriesTable
+            title={caption}
+            data={{ ...data, ...chart.shown }}
+            rowActions={rowActions}
+            rowMarkers={rowMarkers}
+          />
+        </div>
+      ) : plot}
     </>
   )
 }

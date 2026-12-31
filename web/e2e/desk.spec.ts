@@ -109,7 +109,7 @@ for (const width of [320, 393, 820, 1024, 1440]) {
       await page.getByRole('button', { name: 'Bear', exact: true }).click()
       await expect(page.getByRole('radio', { name: 'Bear' })).toBeHidden()
       await page.getByRole('link', { name: 'Projection', exact: true }).last().click()
-      await expect(page.getByRole('radio', { name: 'Bear' })).toBeChecked()
+      await expect(page.getByRole('button', { name: 'Bear', exact: true })).toHaveAttribute('aria-pressed', 'true')
       const table = page.getByRole('table', { name: 'The three cases' })
       const bounds = (await table.boundingBox())!
       expect(bounds.x + bounds.width).toBeLessThanOrEqual((await assistant.boundingBox())!.x)

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { Panel, PanelData } from '../../api/panels.ts'
 import type { JudgmentItem } from '../../api/research.ts'
 import type { Run } from '../../api/runs.ts'
+import { targetOf } from '../../features/research/anchors.ts'
 import { JudgeAction } from '../../features/research/JudgeAction.tsx'
 import type { JudgmentLookup } from '../../features/research/judgmentLookup.ts'
 import { JudgmentMarker } from '../../features/research/JudgmentMarker.tsx'
@@ -58,9 +59,21 @@ export function usePanelJudgments({ ticker, panel, data, judgments, onRunStarted
 
   const outdated = new Set(frame.filter((each) => each.needs_renewal).map((each) => each.rests_on))
 
+  const judged = frame.some((entry) => targetOf(entry.item) === target)
   return {
-    markers: frame.length > 0 ? frame.map(markerOf) : null,
-    actions: panel.broken === null ? [item] : [],
+    markers: frame.length > 0 && (
+      <div className="flex flex-wrap items-center gap-x-1">
+        {frame.map((entry) => (
+          <div key={entry.item} className="flex items-center">
+            {markerOf(entry)}
+            {panel.broken === null && (
+              <JudgeAction plain ticker={ticker} target={targetOf(entry.item)} title={entry.title} exists onStarted={onRunStarted} />
+            )}
+          </div>
+        ))}
+      </div>
+    ),
+    actions: panel.broken === null && !judged ? [item] : [],
     dialog,
     renewal: outdated.size > 0 && [...outdated].map((restsOn) => <RenewalMark key={restsOn} restsOn={restsOn} />),
     rowMarkers,

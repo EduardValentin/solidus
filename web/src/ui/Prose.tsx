@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 
 /** Running text at a comfortable measure. */
 export function Prose({ children, compact }: { children: ReactNode; compact?: boolean }) {
@@ -15,4 +15,15 @@ export function Prose({ children, compact }: { children: ReactNode; compact?: bo
 /** A source named beside the sentence it supports. */
 export function Cite({ children }: { children: ReactNode }) {
   return <span className="text-control text-quiet">{children}</span>
+}
+
+/** A source that can be opened, set within the sentence like any other. */
+export function CiteButton(props: ComponentProps<'button'>) {
+  return (
+    <button
+      type="button"
+      className="rounded-inner text-left underline decoration-dotted underline-offset-2 hover:text-accent active:bg-tint"
+      {...props}
+    />
+  )
 }

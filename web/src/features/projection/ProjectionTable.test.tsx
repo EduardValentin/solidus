@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { CaseName, Projection } from '../../api/projections.ts'
 import { renderWithRouter } from '../../testing.tsx'
@@ -71,6 +71,23 @@ describe('ProjectionTable', () => {
     expect(dialog).toHaveTextContent('US dollars per share')
     expect(within(dialog).getAllByText('Calculated')).toHaveLength(1)
     expect(within(dialog).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('asks the agent about a row by keyboard, and about one year by right-click', async () => {
+    const asked = vi.fn()
+    renderWithRouter(<ProjectionTable projection={projection()} case="base" onAsk={asked} />, {
+      at: '/companies/NKE/projection',
+    })
+
+    screen.getByRole('button', { name: 'Growth: ask the agent' }).focus()
+    await userEvent.keyboard('{Enter}')
+    expect(asked).toHaveBeenLastCalledWith('growth', undefined, expect.any(HTMLElement))
+
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'Growth, FY2028: 3.0%' }))
+    expect(asked).toHaveBeenLastCalledWith('growth', 2028, expect.any(HTMLElement))
+
+    await userEvent.click(within(row('revenue')).getByText('49,000'))
+    expect(asked).toHaveBeenLastCalledWith('revenue', 2028, expect.any(HTMLElement))
   })
 
   it('a case without values says so', () => {

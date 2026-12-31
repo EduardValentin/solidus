@@ -50,7 +50,7 @@ describe('ProjectionPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'NKE' })).toHaveFocus()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Propose projection' })).toBeVisible()
-    expect(screen.queryByRole('link', { name: 'Settle it by asking' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Discuss' })).toBeNull()
     expect(fetched).not.toHaveBeenCalledWith(expect.stringContaining('/tracking'), expect.anything())
   })
 
@@ -59,21 +59,21 @@ describe('ProjectionPage', () => {
     openPage()
 
     expect(await screen.findByRole('button', { name: 'Propose again' })).toBeVisible()
-    expect(screen.queryByRole('link', { name: 'Settle it by asking' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Discuss' })).toBeNull()
   })
 
   it('a projection changed since it was settled is settled by asking again', async () => {
     answerWith({ state: 'changed_since_settled', settled_at: '2026-12-20T12:00:00+00:00' })
     openPage()
 
-    expect(await screen.findByRole('link', { name: 'Settle it by asking' })).toBeVisible()
+    expect(await screen.findByRole('link', { name: 'Discuss' })).toBeVisible()
   })
 
   it('a projection is settled by asking and can be proposed again', async () => {
     answerWith({ lens: 'value', rationale: 'Cash is returned.' })
     openPage()
 
-    expect(await screen.findByRole('link', { name: 'Settle it by asking' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Discuss' })).toHaveAttribute(
       'href',
       '/companies/NKE/questions?scope=projection',
     )
@@ -129,7 +129,7 @@ describe('ProjectionPage', () => {
     expect(await screen.findByText('Investable')).toBeVisible()
     expect(await screen.findByRole('button', { name: 'Get verdict' })).not.toHaveAttribute('aria-disabled')
     const order = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
-    expect(order.slice(-5)).toEqual(['Annual return', 'Projection', 'Tracking', 'Verdict', 'Reasoning'])
+    expect(order.slice(-5)).toEqual(['Case comparison', 'Figures', 'Tracking', 'Verdict', 'Reasoning'])
   })
 
   it('says why the verdict could not be read, and shows the rest', async () => {

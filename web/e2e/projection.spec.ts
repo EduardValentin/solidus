@@ -132,7 +132,7 @@ test('have a projection proposed at phone width', async ({ page, baseURL }) => {
   await expect(progress).toBeVisible()
   await page.getByRole('button', { name: 'Close assistant' }).click()
   await expect(page.getByRole('button', { name: 'Propose again' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Settle it by asking' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'Discuss' })).toHaveAttribute(
     'href',
     '/companies/NKE/questions?scope=projection',
   )
@@ -216,7 +216,7 @@ test('settling opens projection questions and keeps company drafts separate', as
   await expect(page.getByText('Who runs the company?')).toBeVisible()
   await page.getByRole('button', { name: 'Close assistant' }).click()
 
-  await page.getByRole('link', { name: 'Settle it by asking' }).click()
+  await page.getByRole('link', { name: 'Discuss' }).click()
 
   await expect(page.getByRole('radio', { name: 'Projection', exact: true })).toBeChecked()
   await expect(page.getByText('Why this exit multiple?')).toBeVisible()
@@ -229,5 +229,45 @@ test('settling opens projection questions and keeps company drafts separate', as
   expect((await sent).postDataJSON()).toEqual({ text: 'Why this growth?', scope: 'projection' })
   await page.getByText('Company', { exact: true }).click()
   await expect(company).toHaveValue('Keep this draft')
+  expect(unmocked).toEqual([])
+})
+
+test('settle an assumption with the agent on a small phone', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  const { unmocked } = await answerFromTheMocks(page, new URL(baseURL!).origin, {
+    ...COMPANY,
+    'GET /api/companies': () => [],
+    'GET /api/runs': () => ({ runs: [], more: 0 }),
+    'GET /api/companies/NKE/projection': () => projection(),
+    'GET /api/companies/NKE/projection/tracking': () => tracking([tracked('growth')]),
+    'GET /api/companies/NKE/verdict': noVerdict,
+    'GET /api/companies/NKE/thread': () => thread([]),
+    'POST /api/companies/NKE/thread': () => ({ question_id: 3, message: message(3, 'Help'), run_id: 103 }),
+  })
+  await page.goto('/companies/NKE/projection')
+  await expect(page.getByRole('table', { name: 'The three cases' })).toBeVisible()
+  expect(await sidewaysScroll(page)).toBe(0)
+
+  const name = page.getByRole('button', { name: 'Growth: ask the agent' })
+  await name.click()
+  const field = page.getByPlaceholder('Ask about the NKE projection…')
+  await expect(field).toBeFocused()
+  await expect(field).toHaveValue(/Help me settle/)
+  await expect(page.getByText('Base case · Growth · FY2027–FY2031')).toBeVisible()
+  await page.getByRole('button', { name: 'Close assistant' }).click()
+  await expect(name).toBeFocused()
+
+  await page.getByRole('button', { name: 'Growth, FY2028: 3.0%' }).click()
+  await page.getByRole('button', { name: 'Ask the agent' }).click()
+  await expect(field).toBeFocused()
+  await expect(field).toHaveValue(/Help me settle/)
+  await expect(page.getByText('Base case · Growth · FY2028')).toBeVisible()
+
+  const sent = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/thread'))
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  const body = (await sent).postDataJSON()
+  expect(body.scope).toBe('projection')
+  expect(body.text).toContain('cases.base.values.growth')
+  expect(body.text).toContain('until I explicitly confirm')
   expect(unmocked).toEqual([])
 })

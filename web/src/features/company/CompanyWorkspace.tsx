@@ -17,7 +17,7 @@ import { useTitledResearch } from '../research/useTitledResearch.ts'
 import { namedRunId } from '../runs/namedRunId.ts'
 import { kindName } from '../runs/runTitle.ts'
 import { stepName } from '../runs/stepName.ts'
-import { CompanyDrafts } from '../thread/Drafts.tsx'
+import { CompanyDrafts, useDrafts } from '../thread/Drafts.tsx'
 import { Questions, topics } from '../thread/Questions.tsx'
 import { AssistantActions } from './AssistantActions.tsx'
 import { useRunViews } from './useRunViews.tsx'
@@ -30,6 +30,7 @@ export function CompanyWorkspace() {
 
 function Desk({ ticker }: { ticker: string }) {
   const phone = useFullScreenAssistant()
+  const projectionDrafts = useDrafts('projection')
   const [searchSlot, setSearchSlot] = useState<HTMLDivElement | null>(null)
   const [params] = useSearchParams()
   const questions = useMatch('/companies/:ticker/questions')
@@ -116,9 +117,14 @@ function Desk({ ticker }: { ticker: string }) {
   return (
     <Workspace value={{
       view: current,
-      ask: (target) => {
+      ask: (target, about) => {
         setScope(target)
         show('ask')
+        if (!about) return
+        opener.current = about.from
+        projectionDrafts.reply[1](undefined)
+        projectionDrafts.subject[1](about.subject)
+        projectionDrafts.question[1]((draft) => draft || 'Help me settle these figures. What does the evidence support?')
       },
       activity: () => show('activity'),
       inspect: (item) => {
@@ -134,7 +140,15 @@ function Desk({ ticker }: { ticker: string }) {
     }}>
       <div className={current && !phone ? 'agent-split' : undefined}>
         <div className="min-w-0"><Outlet /></div>
-        <FullScreenDialog enabled={phone} open={!!current} label="Research assistant" onClose={close}>
+        <FullScreenDialog
+          enabled={phone}
+          open={!!current}
+          label="Research assistant"
+          onClose={close}
+          initialFocus={current === 'ask' && scope === 'projection' && projectionDrafts.subject[0]
+            ? () => panel.current?.querySelector('textarea')
+            : undefined}
+        >
           <aside
             ref={panel}
             hidden={!current}

@@ -15,6 +15,7 @@ import { useDrafts } from './Drafts.tsx'
 import { FollowUpForm } from './FollowUpForm.tsx'
 import { HistoryFilter } from './HistoryFilter.tsx'
 import { QuestionGroup } from './QuestionGroup.tsx'
+import { splitAbout } from './passage.ts'
 import { SelectionAction } from './SelectionAction.tsx'
 import { useAddressedGroup } from './useAddressedGroup.ts'
 import { useArrival } from './useArrival.ts'
@@ -161,7 +162,7 @@ export function QuestionHistory({ ticker, docked, scope = 'company' }: { ticker:
         {reply ? (
           <>
             <div className={quotes[reply.id] ? 'hidden' : 'flex items-center justify-between gap-2 text-control text-secondary'}>
-              <span id="reply-context" className="truncate">{reply.question}</span>
+              <span id="reply-context" className="truncate">{splitAbout(reply.question).question}</span>
               <IconButton label="Cancel follow-up" icon={X} onClick={() => {
                 setReply(undefined)
                 requestAnimationFrame(() => composer.current?.querySelector('textarea')?.focus())

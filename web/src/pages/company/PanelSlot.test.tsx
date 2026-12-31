@@ -43,7 +43,6 @@ function draw(shown: Panel, items: ResearchItem[] = [], data: Partial<PanelData>
         ticker="NKE"
         panel={shown}
         level={shown.level}
-        onLevel={vi.fn()}
         judgments={judgmentLookup(items, [shown])}
         onRunStarted={onRunStarted}
       />
@@ -66,7 +65,6 @@ describe('PanelSlot', () => {
     draw(table(), [judgment('panel:7', { level: 'watch', title: 'Per share' })])
 
     expect(await screen.findByRole('button', { name: 'Watch judgment of Per share' })).toBeVisible()
-    await userEvent.click(screen.getByRole('button', { name: 'Per share actions' }))
     expect(screen.getByRole('button', { name: 'Judge again' })).toBeVisible()
   })
 

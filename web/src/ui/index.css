@@ -175,12 +175,16 @@
     @apply px-1 medium:px-5;
   }
 
+  .scenario-comparison tr > :first-child {
+    @apply pl-3 medium:pl-5;
+  }
+
   .scenario-comparison [data-selected] {
-    @apply bg-tint/55;
+    @apply bg-tint;
   }
 
   .scenario-comparison thead th {
-    @apply pt-1 pb-0;
+    @apply py-1;
   }
 
   .scenario-comparison thead [data-selected] {
@@ -188,16 +192,11 @@
   }
 
   .scenario-comparison button {
-    @apply -mr-1 px-1! text-secondary! aria-pressed:text-accent!;
-  }
-
-  .scenario-comparison button[aria-pressed=true]::before {
-    content: '';
-    @apply size-1.5 rounded-full bg-accent max-small:hidden;
+    @apply w-full max-w-24 text-secondary! aria-pressed:bg-accent! aria-pressed:text-canvas!;
   }
 
   .scenario-comparison tbody tr:first-child td {
-    @apply pt-0! pb-3! font-semibold tracking-tight medium:text-display!;
+    @apply py-3! font-semibold tracking-tight max-small:text-control! medium:text-display!;
   }
 
   .scenario-comparison tbody tr + tr > * {

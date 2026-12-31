@@ -15,7 +15,6 @@ const history = panelData({
 })
 
 function draw({ type = 'line', level = 'trend' as Level, data = history } = {}) {
-  const onLevel = vi.fn()
   renderWithClient(
     <PanelFrame
       ticker="NKE"
@@ -24,10 +23,8 @@ function draw({ type = 'line', level = 'trend' as Level, data = history } = {}) 
       data={{ ...data, type }}
       error={null}
       onRetry={vi.fn()}
-      onLevel={onLevel}
     />,
   )
-  return { onLevel }
 }
 
 const opener = () => screen.getByRole('button', { name: 'Larger view of Revenue' })
@@ -78,14 +75,14 @@ describe('the larger view', () => {
     expect(screen.getByRole('slider', { name: /FY2024 – FY2026/ })).toBeInTheDocument()
   })
 
-  it('does not change the level when its plot is dragged', async () => {
-    const { onLevel } = draw()
-    const plot = within(await open()).getByRole('slider')
-    const from = { pointerId: 1, isPrimary: true, button: 0, clientX: 100, clientY: 100 }
-
-    fireEvent.pointerDown(plot, from)
-    fireEvent.pointerUp(plot, { ...from, clientX: 200 })
-
-    expect(onLevel).not.toHaveBeenCalled()
+  it('keeps the table in the current full-screen session', async () => {
+    draw()
+    expect(screen.queryByRole('button', { name: 'Data table' })).toBeNull()
+    const dialog = within(await open())
+    await userEvent.click(dialog.getByRole('button', { name: 'Data table' }))
+    expect(dialog.getByRole('table')).toBeVisible()
+    await userEvent.click(dialog.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(within(await open()).queryByRole('table')).toBeNull()
   })
 })

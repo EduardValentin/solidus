@@ -24,11 +24,10 @@ const PANELS = [
 type Answers = {
   status?: CompanyStatus | Response | Promise<CompanyStatus>
   data?: (id: number) => unknown
-  save?: () => unknown
   path?: string | { pathname: string; state: unknown }
 }
 
-function open({ status = calm, data = () => panelData(), save = () => ({}), path = '/companies/nke' }: Answers = {}) {
+function open({ status = calm, data = () => panelData(), path = '/companies/nke' }: Answers = {}) {
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -36,8 +35,7 @@ function open({ status = calm, data = () => panelData(), save = () => ({}), path
       disconnect() {}
     },
   )
-  const fetched = serve((method, url) => {
-    if (method === 'PUT') return save()
+  const fetched = serve((_method, url) => {
     if (url.endsWith('/api/companies/NKE')) return status instanceof Response ? status.clone() : status
     if (url.includes('/price_history')) return { rows: [] }
     if (url.includes('/peer_links')) return { rows: [] }
@@ -62,10 +60,6 @@ function open({ status = calm, data = () => panelData(), save = () => ({}), path
 
 const panelMenu = (title: string) => screen.getByRole('button', { name: title + ' actions' })
 const companyMenu = () => panelMenu('Company')
-async function choose(title: string, level: string) {
-  await userEvent.click(panelMenu(title))
-  await userEvent.click(screen.getByRole('radio', { name: level }))
-}
 
 describe('CompanyPage', () => {
   it('links to the projection', () => {
@@ -132,35 +126,10 @@ describe('CompanyPage', () => {
     expect(banner).toHaveTextContent('A bank does not fit the standard rows.')
   })
 
-  it('saves a chosen level for this company', async () => {
-    const fetched = open({
-      save: () => layoutOf([{ ...PANELS[0], level: 'all_data' }, ...PANELS.slice(1)]),
-    })
-    await screen.findByRole('region', { name: 'Revenue' })
-
-    await choose('Revenue', 'All data')
-
-    await vi.waitFor(() =>
-      expect(fetched).toHaveBeenCalledWith(
-        '/api/companies/NKE/layout',
-        expect.objectContaining({
-          method: 'PUT',
-          body: JSON.stringify({ panels: [{ panel_id: 1, level: 'all_data' }] }),
-        }),
-      ),
-    )
-    await userEvent.click(panelMenu('Revenue'))
-    expect(screen.getByRole('radio', { name: 'All data' })).toBeChecked()
-  })
-
-  it('sizes a panel by its level', async () => {
-    open({ save: () => layoutOf([{ ...PANELS[0], level: 'all_data' }, ...PANELS.slice(1)]) })
-    const slot = (await screen.findByRole('region', { name: 'Revenue' })).parentElement!
-    expect(slot.children).toHaveLength(2)
-    await choose('Revenue', 'All data')
-    await vi.waitFor(() =>
-      expect(screen.getByRole('region', { name: 'Revenue' }).parentElement!.children).toHaveLength(1),
-    )
+  it('shows a chart for legacy multi-series glance settings', async () => {
+    open()
+    const growth = await screen.findByRole('region', { name: 'Growth' })
+    expect(await within(growth).findByRole('slider')).toBeVisible()
   })
 
   it("leaves the focus where the owner put it when the company's name arrives late", async () => {
@@ -175,17 +144,6 @@ describe('CompanyPage', () => {
     expect(await screen.findByText('NIKE, Inc.')).toBeInTheDocument()
     expect(document.title).toBe('NKE · Solidus')
     expect(panelMenu('Revenue')).toHaveFocus()
-  })
-
-  it('returns to the stored level when the save fails', async () => {
-    open({ save: () => new Response('{"error":"the database is down"}', { status: 503 }) })
-    await screen.findByRole('region', { name: 'Revenue' })
-
-    await choose('Revenue', 'Glance')
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('The level was not saved')
-    await userEvent.click(panelMenu('Revenue'))
-    expect(screen.getByRole('radio', { name: 'Trend' })).toBeChecked()
   })
 
   it('says that a company is unknown and links to the list', async () => {

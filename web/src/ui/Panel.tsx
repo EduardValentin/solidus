@@ -61,7 +61,7 @@ export function Panel({ title, as, id, meta, actions, controls, children, footer
       aria-labelledby={label}
       className={cx('min-w-0', className)}
     >
-      <header className="grid min-h-12 items-center py-1">
+      <header className="grid min-h-12 items-center gap-2 py-1">
         <SectionHeading id={label} {...{ title, as, meta, actions, headingRef }} />
         {controls}
       </header>

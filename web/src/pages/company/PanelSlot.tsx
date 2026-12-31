@@ -7,7 +7,6 @@ import type { JudgmentLookup } from '../../features/research/judgmentLookup.ts'
 import { PanelRow } from '../../features/company/CompanyLayout.tsx'
 import { ValuationRatios, ValuationSummary, Waterfall } from './OverviewCharts.tsx'
 import { PanelFrame } from '../../panels/frame/PanelFrame.tsx'
-import { calendarDay } from '../../ui/format.ts'
 import { hasBridge } from './gridPlace.ts'
 import { PeriodSwitch } from './PeriodSwitch.tsx'
 import { usePeriodType } from './usePeriodType.ts'
@@ -17,21 +16,19 @@ type Props = {
   ticker: string
   panel: Panel
   heading?: ReactNode
+  subjectTitle?: boolean
   judgments: JudgmentLookup
   onRunStarted: (run: Run) => void
   level: Level
-  saveError?: string
-  onLevel: (next: Level) => void
 }
 
 export function PanelSlot(props: Props) {
-  const { ticker, panel, heading, judgments, onRunStarted, level, onLevel, saveError } = props
+  const { ticker, panel, heading, judgments, onRunStarted, level } = props
   const [periodType, changePeriod] = usePeriodType(panel.id)
   const { data, error, refetch } = usePanelData(ticker, panel, periodType)
   const { search } = useLocation()
 
   const { dialog, ...details } = usePanelJudgments({ ticker, panel, data, judgments, onRunStarted })
-  const latest = data?.periods.at(-1)
   const frame = (
     <PanelFrame
       ticker={ticker}
@@ -40,20 +37,13 @@ export function PanelSlot(props: Props) {
       data={data}
       error={error}
       onRetry={() => refetch()}
-      onLevel={onLevel}
-      saveError={saveError}
       arrange={{ pathname: '/companies/' + ticker + '/arrange', search, hash: 'panel-' + panel.id }}
       {...details}
       mark={panel.basis === 'annual' && panel.tab !== 'statements' ? 'Annual' : null}
       heading={heading}
+      subjectTitle={props.subjectTitle}
       controls={panel.basis === 'switches' && (
-        <div className="flex flex-wrap items-center justify-between gap-1 pb-1">
-          <PeriodSwitch title={panel.title} periodType={periodType} onChange={changePeriod} />
-          <span className="text-right text-caption text-secondary">
-            {latest?.label}
-            {latest?.period_end && <span className="block">{calendarDay(latest.period_end)}</span>}
-          </span>
-        </div>
+        <PeriodSwitch title={panel.title} periodType={periodType} onChange={changePeriod} />
       )}
     />
   )
