@@ -10589,6 +10589,17 @@
           "label": {
             "type": "string",
             "title": "Label"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination"
           }
         },
         "type": "object",

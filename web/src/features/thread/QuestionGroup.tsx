@@ -92,21 +92,23 @@ export function QuestionGroup({ ticker, scope = 'company', group, open, onOpenCh
         const base = conversation.find((answer) => answer.key.endsWith(':' + message.id))
         const folded = base && book && !current(book.copies, base).text.trim()
         const exchange = (
-        <Exchange
-          key={message.id}
-          ticker={ticker}
-          conversation={conversation}
-          message={message}
-          position={position}
-          busy={busy}
-          onSent={onSent}
-          action={onReply && group.can_follow_up && !pending && position === group.messages.length - 1 && (
-            <Button variant="plain" icon={Reply} onClick={onReply}>Follow up</Button>
-          )}
-        />
+          <Exchange
+            key={message.id}
+            ticker={ticker}
+            conversation={conversation}
+            message={message}
+            position={position}
+            busy={busy}
+            onSent={onSent}
+          />
         )
         return folded ? <Disclosure key={message.id} title="Folded answer">{exchange}</Disclosure> : exchange
       })}
+      {onReply && group.can_follow_up && !pending && (
+        <div className="flex justify-end">
+          <Button variant="plain" icon={Reply} onClick={onReply}>Follow up</Button>
+        </div>
+      )}
       {group.can_follow_up && !onReply && (
         <div className="pt-4">
           <FollowUpForm

@@ -64,6 +64,7 @@ class Takeaway(BaseModel):
     start: int = Field(ge=0)
     end: int = Field(gt=0)
     label: str
+    destination: str | None = None
 
 
 class ReadingCopy(BaseModel):

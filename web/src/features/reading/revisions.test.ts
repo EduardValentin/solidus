@@ -55,3 +55,23 @@ describe('fact checks', () => {
 it('rejects swapping the two years of a comparison', () => {
   expect(refusal('Summarise', 'FY2025 $1. FY2026 $2.', 'FY2025 $2. FY2026 $1.')).toBeTruthy()
 })
+
+it.each([
+  ['Elaborate', 'FY2025 $1. FY2026 $2.', 'FY2025 $2. FY2026 $1.'],
+  ['Simplify', '$1, $2, $1', '$1, $2, $2'],
+  ['Consolidate conversation', 'Growth [A]. Costs [B].', 'Growth [B]. Costs [A].'],
+])('preserves ordered evidence during %s', (action, evidence, result) => {
+  expect(refusal(action, evidence, result)).toBeTruthy()
+})
+
+it('keeps the folded source accessible when a destination is renewed', () => {
+  const answer = original('answer:company:1:1', 'Growth?', 'New stores opened.')
+  const copies = integrate(whole(answer), paragraphs(base)[0], 'Sales rose as new stores opened.', false)
+  const book = latest([{ action: 'Fold into', copies }])
+  const renewed = original(base.key, base.title, 'Renewed')
+  expect(current(book, renewed)).toBe(renewed)
+  expect(current(book, answer)).toMatchObject({
+    text: answer.text,
+    folds: [{ start: 0, end: answer.text.length, destination: base.key }],
+  })
+})

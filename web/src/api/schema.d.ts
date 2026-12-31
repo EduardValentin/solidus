@@ -3616,6 +3616,8 @@ export interface components {
             end: number;
             /** Label */
             label: string;
+            /** Destination */
+            destination?: string | null;
         };
         /** Template */
         Template: {

@@ -50,7 +50,11 @@ export function replace({ copy, start, end }: Passage, replacement: string): Cop
 export function integrate(from: Passage, to: Passage, result: string, keep: boolean): Copy[] {
   if (from.copy.key !== to.copy.key) {
     const target = replace(to, result)
-    return keep ? [target] : [target, replace(from, '')]
+    if (keep) return [target]
+    const { copy, start, end } = from
+    const folds = copy.folds.filter((fold) => fold.end <= start || fold.start >= end)
+    folds.push({ start, end, label: 'Folded into ' + target.title, destination: target.key })
+    return [target, { ...copy, folds: folds.sort((a, b) => a.start - b.start) }]
   }
   const [first, last] = from.start < to.start ? [from, to] : [to, from]
   if (first.end > last.start) throw new Error('Choose a different paragraph.')
@@ -72,13 +76,15 @@ export function refusal(action: string, evidence: string, result: string) {
   if (hasPanel(result) || /\]\(|<\/?[a-z]|^```/im.test(result)) return 'Unexpected formatting. Try again.'
   if (/\b(no|not|never|cannot|unlikely|without)\b/i.test(evidence) !== /\b(no|not|never|cannot|unlikely|without)\b/i.test(result))
     return 'The revision changes a negative qualification. Check the original.'
-  const before = new Set(protectedTokens(evidence).map((token) => token[0]))
-  const after = new Set(protectedTokens(result).map((token) => token[0]))
-  const added = [...after].filter((fact) => !before.has(fact))
-  const lost = ['Takeaway', 'Glossary'].includes(action) ? [] : [...before].filter((fact) => !after.has(fact))
-  if (added.length || lost.length) return 'Figures, units or sources changed. Check ' + [...added, ...lost].join(', ')
-  if (!complex.includes(action) && action !== 'Takeaway' && [...before].join(' ') !== [...after].join(' '))
-    return 'The revision reordered figures or sources. Check their attribution.'
+  const before = protectedTokens(evidence).map((token) => token[0])
+  const after = protectedTokens(result).map((token) => token[0])
+  if (action === 'Takeaway' || action === 'Glossary') {
+    let next = 0
+    for (const token of before) if (token === after[next]) next++
+    if (next !== after.length) return 'Figures, units or sources changed in the heading or definition.'
+  } else if (before.length !== after.length || before.some((token, index) => token !== after[index])) {
+    return 'Figures, units or sources changed. Keep each occurrence in its original order.'
+  }
   if (action === 'Table' && !tableRows(result)) return 'The table could not be read. Try again.'
 }
 

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 
@@ -61,7 +61,7 @@ it('saves a personal note with its source without starting an agent', async () =
   await userEvent.type(screen.getByRole('textbox'), 'Check the next filing.')
   await click('Save')
   await click('Company notebook')
-  expect(await screen.findByText('Check the next filing.')).toBeVisible()
+  expect(await within(screen.getByRole('dialog')).findByText('Check the next filing.')).toBeVisible()
   expect(edits[0].copies[0].source).toBe('section:business')
   expect(agents).toEqual([])
 })

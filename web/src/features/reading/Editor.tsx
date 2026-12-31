@@ -9,6 +9,7 @@ import { Disclosure } from '../../ui/Disclosure.tsx'
 import { Field } from '../../ui/Field.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { Refusal } from '../../ui/Refusal.tsx'
+import { QuoteAnswer } from '../thread/SelectionAction.tsx'
 import { Workspace } from '../company/workspace.ts'
 import { Book } from './Notebook.tsx'
 import { RenderText } from './RenderText.tsx'
@@ -28,6 +29,7 @@ type Props = {
 export function Editor({ book, base, conversation, passage, action: initial, revision, close }: Props) {
   const { ticker, copies, edits, save, read } = book
   const desk = useContext(Workspace)
+  const quote = useContext(QuoteAnswer)
   const { copy, start, end } = passage
   const [snapshot] = useState(conversation)
   const [action, setAction] = useState(initial)
@@ -113,6 +115,10 @@ export function Editor({ book, base, conversation, passage, action: initial, rev
               {direct('Remove repetition')}
               {direct('Give an example')}
               {conversation && direct('Promote to research', NotebookPen)}
+              {conversation && quote && <Button variant="plain" icon={MessageCircle} onClick={() => {
+                close()
+                quote({ questionId: Number(question), text })
+              }}>Ask about passage</Button>}
               {desk && !conversation && <Button variant="plain" icon={MessageCircle} onClick={(event) => {
                 const from = event.currentTarget
                 close()
@@ -153,7 +159,7 @@ export function Editor({ book, base, conversation, passage, action: initial, rev
             {target && <div className="grid gap-1 rounded-control bg-tint p-3">
               <strong>{target.copy.title}</strong>
               <p className="line-clamp-4 text-control">{excerpt(target)}</p>
-              <p className="text-caption">{promote ? 'Integrate into your personal research copy. Keep the answer.' : 'Move this passage into the destination.'}</p>
+              <p className="text-caption">{promote ? 'Integrate into your personal research copy. Keep the answer.' : 'Combine the passages and fold the source.'}</p>
             </div>}
             {consolidate && <p>Combine {group.length} answers under the first question. Original exchanges stay in history.</p>}
             {(consolidate || target) && <Notice tone="warn">Check both sides for conflicting claims, periods and estimates. Discard the revision if it resolves a disagreement without evidence.</Notice>}

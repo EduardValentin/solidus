@@ -18,7 +18,7 @@ import { FollowUpForm } from './FollowUpForm.tsx'
 import { HistoryFilter } from './HistoryFilter.tsx'
 import { QuestionGroup } from './QuestionGroup.tsx'
 import { splitAbout } from './passage.ts'
-import { SelectionAction } from './SelectionAction.tsx'
+import { QuoteAnswer, SelectionAction } from './SelectionAction.tsx'
 import { useAddressedGroup } from './useAddressedGroup.ts'
 import { useArrival } from './useArrival.ts'
 import { useDisclosures } from './useDisclosures.ts'
@@ -75,18 +75,17 @@ export function QuestionHistory({ ticker, docked, scope = 'company' }: { ticker:
     setDrafts((all) => (all[id] === sent ? { ...all, [id]: '' } : all))
 
   const removeQuote = (id: number) => setQuotes((all) => all[id] === quotes[id] ? { ...all, [id]: undefined } : all)
-  const selection = (
-    <SelectionAction list={list} docked={docked} onAsk={({ questionId, text }) => {
-      const group = groups.find((item) => item.question_id === questionId)
-      if (!group?.can_follow_up) return
-      flushSync(() => {
-        setQuotes((all) => ({ ...all, [questionId]: text }))
-        if (docked) setReply({ id: questionId, question: group.question })
-      })
-      const target = docked ? composer.current : list.current?.querySelector(`[data-question="${questionId}"]`)
-      target?.querySelector('textarea')?.focus()
-    }} />
-  )
+  function quoteAnswer({ questionId, text }: { questionId: number; text: string }) {
+    const group = groups.find((item) => item.question_id === questionId)
+    if (!group?.can_follow_up) return
+    flushSync(() => {
+      setQuotes((all) => ({ ...all, [questionId]: text }))
+      if (docked) setReply({ id: questionId, question: group.question })
+    })
+    const target = docked ? composer.current : list.current?.querySelector(`[data-question="${questionId}"]`)
+    target?.querySelector('textarea')?.focus()
+  }
+  const selection = <SelectionAction list={list} docked={docked} onAsk={quoteAnswer} />
 
   const ask = <AskQuestion ticker={ticker} scope={scope} onSent={(id) => showSent(id, id)} />
   const historyView = (
@@ -112,33 +111,35 @@ export function QuestionHistory({ ticker, docked, scope = 'company' }: { ticker:
         )}
         {groups.length > 0 && (
           <RecordList frame={docked ? 'plain' : 'panel'} ref={list} aria-label="Questions" tabIndex={-1}>
-            {groups.map((group) => (
-              <li key={group.question_id} data-question={group.can_follow_up ? group.question_id : undefined}>
-                {book && isArchived(group.question_id) && <Button variant="plain" pending={book.save.isPending}
-                  onClick={() => book.save.mutate({ revision: book.edits.length, change: { action: 'Unarchive',
-                    copies: [{ ...book.copies.get('archive:' + group.question_id)!, text: '' }] } })}>Unarchive</Button>}
-                <QuestionGroup
-                  scope={scope}
-                  ticker={ticker}
-                  group={group}
-                  open={disclosures.isOpen(group.question_id)}
-                  onOpenChange={(open) => disclosures.setOpen(group.question_id, open)}
-                  quote={quotes[group.question_id]}
-                  onRemoveQuote={() => removeQuote(group.question_id)}
-                  draft={draftOf(group.question_id)}
-                  onDraft={(draft) => setDraft(group.question_id, draft)}
-                  busy={busy}
-                  onReply={docked ? () => setReply({ id: group.question_id, question: group.question }) : undefined}
-                  onSent={(messageId, sent) => {
-                    if (sent !== undefined) {
-                      clearSent(group.question_id, sent)
-                      removeQuote(group.question_id)
-                    }
-                    showSent(group.question_id, messageId)
-                  }}
-                />
-              </li>
-            ))}
+            <QuoteAnswer value={quoteAnswer}>
+              {groups.map((group) => (
+                <li key={group.question_id} data-question={group.can_follow_up ? group.question_id : undefined}>
+                  {book && isArchived(group.question_id) && <Button variant="plain" pending={book.save.isPending}
+                    onClick={() => book.save.mutate({ revision: book.edits.length, change: { action: 'Unarchive',
+                      copies: [{ ...book.copies.get('archive:' + group.question_id)!, text: '' }] } })}>Unarchive</Button>}
+                  <QuestionGroup
+                    scope={scope}
+                    ticker={ticker}
+                    group={group}
+                    open={disclosures.isOpen(group.question_id)}
+                    onOpenChange={(open) => disclosures.setOpen(group.question_id, open)}
+                    quote={quotes[group.question_id]}
+                    onRemoveQuote={() => removeQuote(group.question_id)}
+                    draft={draftOf(group.question_id)}
+                    onDraft={(draft) => setDraft(group.question_id, draft)}
+                    busy={busy}
+                    onReply={docked ? () => setReply({ id: group.question_id, question: group.question }) : undefined}
+                    onSent={(messageId, sent) => {
+                      if (sent !== undefined) {
+                        clearSent(group.question_id, sent)
+                        removeQuote(group.question_id)
+                      }
+                      showSent(group.question_id, messageId)
+                    }}
+                  />
+                </li>
+              ))}
+            </QuoteAnswer>
           </RecordList>
         )}
       </div>

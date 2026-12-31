@@ -2,14 +2,14 @@ import { Ellipsis, History, PenLine } from 'lucide-react'
 import { useContext, useLayoutEffect, useRef, useState } from 'react'
 
 import type { Copy } from '../../api/notebook.ts'
-import { Button, IconButton } from '../../ui/Button.tsx'
+import { Button, ButtonLink, IconButton } from '../../ui/Button.tsx'
 import { Disclosure } from '../../ui/Disclosure.tsx'
 import { Notice } from '../../ui/Notice.tsx'
 import { AnalysisText } from '../research/AnalysisText.tsx'
 import { RenderText } from './RenderText.tsx'
 import { Book } from './Notebook.tsx'
 import { Editor } from './Editor.tsx'
-import { current, excerpt, hasPanel, paragraphs, whole, type Passage } from './revisions.ts'
+import { current, destination, excerpt, hasPanel, paragraphs, whole, type Passage } from './revisions.ts'
 import { locate, readers } from './selection.ts'
 
 type Props = { base: Copy; conversation?: Copy[]; ticker: string }
@@ -51,14 +51,15 @@ export function Reading({ base, conversation, ticker }: Props) {
       </div>
     })
   }
-  const content = copy.folds.flatMap(({ start, end, label }, index) => {
+  const content = copy.folds.flatMap(({ start, end, label, destination: linked }, index) => {
     const prefix = body(copy.folds[index - 1]?.end ?? 0, start)
     return [...prefix, <div key={'fold' + start} className="border-l-2 border-accent pl-3">
-      <Disclosure title={label}
-      meta={paragraphs({ ...copy, text: copy.text.slice(start, end) }).length + ' ¶'}>
-      <div className="grid gap-3">{body(start, end)}</div>
-      <Button variant="plain" onClick={() => open({ copy, start, end }, 'Expand permanently')}>Expand permanently</Button>
-    </Disclosure></div>]
+      <Disclosure title={label} meta={paragraphs({ ...copy, text: copy.text.slice(start, end) }).length + ' ¶'}>
+        <div className="grid gap-3">{body(start, end)}</div>
+        {linked && <ButtonLink to={destination(ticker, linked)}>Open destination</ButtonLink>}
+        <Button variant="plain" onClick={() => open({ copy, start, end }, 'Expand permanently')}>Expand permanently</Button>
+      </Disclosure>
+    </div>]
   })
   return <div className="grid min-w-0 gap-2">
     {stale && <Notice tone="warn">The source changed. Your earlier revision is in Notebook history.</Notice>}

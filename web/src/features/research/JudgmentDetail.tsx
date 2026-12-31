@@ -1,5 +1,7 @@
 import { ChartColumn, FileText, Table2 } from 'lucide-react'
-import { useRef } from 'react'
+import { InDialog } from '../../ui/Dialog.tsx'
+import { SelectionAction } from '../thread/SelectionAction.tsx'
+import { useContext, useRef } from 'react'
 
 import { useConfirmJudgment, useFigureLabels, type JudgmentItem } from '../../api/research.ts'
 import type { Run } from '../../api/runs.ts'
@@ -28,6 +30,7 @@ type Props = { ticker: string; judgment: JudgmentItem; onStarted?: (run: Run) =>
 export function JudgmentDetail({ ticker, judgment, onStarted }: Props) {
   const { title, level, text, sources = [], needs_renewal, rests_on } = judgment
   const target = targetOf(judgment.item)
+  const inDialog = useContext(InDialog)
   const reason = useRef<HTMLDivElement>(null)
   const confirmation = useConfirmJudgment()
   const cited = sources.some((source) => source.kind === 'figure')
@@ -58,6 +61,7 @@ export function JudgmentDetail({ ticker, judgment, onStarted }: Props) {
         <JudgeAction ticker={ticker} target={target} title={title} exists onStarted={onStarted} />
       </div>
       <div ref={reason} tabIndex={-1} className="grid min-w-0 gap-3">
+        {inDialog && <SelectionAction list={reason} />}
         {text && <Reading key={judgment.item} ticker={ticker} base={original(judgment.item, title, text)} />}
         {sources.length > 0 && (
           <div className="mt-2 border-t border-rule pt-4">

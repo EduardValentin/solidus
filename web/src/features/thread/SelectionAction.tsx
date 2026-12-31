@@ -1,10 +1,12 @@
 import { readers } from '../reading/selection.ts'
 import { MessagesSquare, PenLine } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { createContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
 import { Button } from '../../ui/Button.tsx'
 
 type Passage = { questionId: number; text: string }
+export const QuoteAnswer = createContext<((passage: Passage) => void) | null>(null)
+
 type Props = {
   list: RefObject<HTMLElement | null>
   docked?: boolean

@@ -18,13 +18,12 @@ type Props = {
   /** 0 for the original question, whose text stands in the group's summary. */
   position: number
   busy: boolean
-  action?: ReactNode
   onSent: (messageId: number) => void
 }
 
 const SENT_AGAIN = ['failed', 'cancelled', 'budget_reached']
 
-export function Exchange({ ticker, conversation, message, position, busy, onSent, action }: Props) {
+export function Exchange({ ticker, conversation, message, position, busy, onSent }: Props) {
   const { question, quote } = splitFollowUp(message.text)
   const retry = useRetryMessage(ticker)
   const busyId = useId()
@@ -51,27 +50,22 @@ export function Exchange({ ticker, conversation, message, position, busy, onSent
           Started run {run.run_id}: {run.kind}, {run.status_label}
         </p>
       ))}
-      {(action || retryable) && (
+      {retryable && (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {action}
-          {retryable && (
-            <>
-              {busy && <BusyNote unseen id={busyId} />}
-              <Button
-                aria-describedby={busy ? busyId : undefined}
-                pending={retry.isPending}
-                unavailable={busy}
-                onClick={() =>
-                  retry.mutateAsync(message.id).then(
-                    (sent) => onSent(sent.message.id),
-                    () => {},
-                  )
-                }
-              >
-                Send again
-              </Button>
-            </>
-          )}
+          {busy && <BusyNote unseen id={busyId} />}
+          <Button
+            aria-describedby={busy ? busyId : undefined}
+            pending={retry.isPending}
+            unavailable={busy}
+            onClick={() =>
+              retry.mutateAsync(message.id).then(
+                (sent) => onSent(sent.message.id),
+                () => {},
+              )
+            }
+          >
+            Send again
+          </Button>
         </div>
       )}
       <Refusal error={retry.error} />

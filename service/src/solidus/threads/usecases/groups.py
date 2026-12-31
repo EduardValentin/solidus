@@ -1,4 +1,4 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -44,13 +44,15 @@ def last_sent(messages: Sequence[Message]) -> Message:
     return max(messages, key=_sent_order)
 
 
-def matching(groups: Sequence[Group], search: str | None, reply_text: Callable[[Message], str | None]) -> list[Group]:
+def matching(groups: Sequence[Group], search: str | None, reply_text: Callable[[Message], str | None],
+             titles: Mapping[str, str] | None = None) -> list[Group]:
     """The groups in which a question or a reply holds `search`, whatever its case and spacing."""
     wanted = _normal(search)
     if not wanted:
         return list(groups)
     return [group for group in groups
-            if any(wanted in _normal(message.text) or wanted in _normal(reply_text(message))
+            if wanted in _normal((titles or {}).get(f"title:{group.question.id}"))
+            or any(wanted in _normal(message.text) or wanted in _normal(reply_text(message))
                    for message in group.messages)]
 
 

@@ -19,7 +19,7 @@ type Props = {
 export function Targets({ ticker, copies, from, promote, choose }: Props) {
   const [query, setQuery] = useState('')
   const research = useResearch(ticker)
-  const scope = from.copy.key.split(':')[1] === 'projection' ? 'projection' : 'company'
+  const scope = from.copy.key.startsWith('projection:') || from.copy.key.startsWith('answer:projection:') ? 'projection' : 'company'
   const thread = useThread(ticker, '', scope)
   const sections = (research.data?.items ?? []).flatMap((item) =>
     item.kind === 'section' && item.state === 'passed' && item.text && !item.needs_renewal

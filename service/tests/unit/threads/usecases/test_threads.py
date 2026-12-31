@@ -246,8 +246,9 @@ def test_an_older_reply_that_is_continued_is_the_working_one(world):
 
 
 def test_notebook_is_personal_and_keeps_the_canonical_answer(world):
-    world.ask("What happened?", "Original")
-    change = {"action": "Simplify", "copies": [{"text": "Personal"}]}
+    question = world.ask("What happened?", "Original")
+    change = {"action": "Simplify", "copies": [
+        {"key": f"answer:company:{question}:{question}", "original": "Original", "text": "Personal"}]}
     saved = world.service.save_edit(company="nke", revision=0, change=change)
     assert saved == {"revision": 1}
     assert world.service.notebook(company="NKE") == {"edits": [change]}
@@ -259,3 +260,21 @@ def test_an_outdated_notebook_cannot_overwrite_a_newer_edit(world):
     world.service.save_edit(company="NKE", revision=0, change={"action": "Pin"})
     assert refusals(world.service.save_edit, revision=0, change={"action": "Undo"})
     assert world.service.notebook(company="NKE") == {"edits": [{"action": "Pin"}]}
+
+
+def test_search_finds_the_current_personal_title_and_preserves_the_original_question(world):
+    question = world.ask("What happened?", "Original")
+    for revision, name in enumerate(("Old title", "Margin trend")):
+        change = {"copies": [{"key": f"title:{question}", "text": name}]}
+        world.service.save_edit(company="NKE", revision=revision, change=change)
+    found = world.service.thread(company="NKE", search="margin TREND")
+    assert found["groups"][0]["question"] == "What happened?"
+    assert not world.service.thread(company="NKE", search="old title")["groups"]
+
+
+def test_a_fold_cannot_replace_an_answer_that_changed_while_previewing(world):
+    question = world.ask("What happened?", "Newer answer")
+    change = {"action": "Fold into", "copies": [
+        {"key": f"answer:company:{question}:{question}", "original": "Older answer", "text": "Merged"}]}
+    assert refusals(world.service.save_edit, revision=0, change=change)
+    assert world.service.notebook(company="NKE") == {"edits": []}
