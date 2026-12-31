@@ -631,6 +631,9 @@ test('paired plots stay aligned when a legend wraps or a table opens', async ({ 
   await expect(left.getByRole('table')).toBeVisible()
   await aligned()
   await page.setViewportSize({ width: 390, height: 844 })
+  for (const panel of [left, right]) {
+    await expect(panel.getByRole('group', { name: 'Chart range' })).toBeVisible()
+  }
   const a = (await plotOf(left).boundingBox())!
   const b = (await plotOf(right).boundingBox())!
   expect(b.x).toBe(a.x)
