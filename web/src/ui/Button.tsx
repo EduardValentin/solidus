@@ -105,7 +105,7 @@ export function ButtonLink({
 type IconProps = Omit<Control, 'children'> & {
   label: string
   icon: LucideIcon
-  variant?: 'quiet' | 'destructive'
+  variant?: 'quiet' | 'destructive' | 'target'
   pressed?: boolean
 }
 
@@ -116,12 +116,14 @@ export function IconButton({ label, icon: Icon, variant = 'quiet', pressed, clas
       <button
         type="button"
         aria-label={label}
-        title={label}
+        title={variant === 'target' ? undefined : label}
         aria-pressed={pressed}
         {...button}
         className={cx(
           'hit inline-grid shrink-0 place-items-center rounded-control over:bg-hover pressing:bg-tint aria-pressed:bg-tint aria-pressed:text-accent aria-disabled:cursor-default aria-disabled:opacity-50 aria-busy:opacity-100',
-          variant === 'quiet' ? 'text-secondary over:text-ink' : 'text-loss',
+          variant === 'target'
+            ? 'absolute inset-0 w-full cursor-pointer scroll-my-28 justify-items-end bg-accent/5 pr-2 text-accent ring-1 ring-accent/50 over:bg-accent/15 over:ring-2 over:ring-accent focus-visible:bg-accent/15'
+            : variant === 'quiet' ? 'text-secondary over:text-ink' : 'text-loss',
           className,
         )}
       >

@@ -40,12 +40,12 @@ const group = (...messages: Message[]): Schemas['QuestionGroup'] => {
   }
 }
 
-async function answerFromTheMocks(page: Page, origin: string, keepWorking = false) {
+async function answerFromTheMocks(page: Page, origin: string, keepWorking = false, extra = '') {
   const elsewhere: string[] = []
   const unmocked: string[] = []
   const sent: Schemas['MessageSend'][] = []
   const older = [message(1, 'Who runs the company?', 'done', 'Elliott Hill runs it (management).')]
-  const groups = [older, [message(2, 'What is the dividend?', 'done', 'It pays $1.57 per share (metrics, FY2026).')]]
+  const groups = [older, [message(2, 'What is the dividend?', 'done', 'It pays $1.57 per share (metrics, FY2026).' + extra)]]
   let writing: Message | null = null
 
   const thread = (): Schemas['Thread'] => {
@@ -161,9 +161,57 @@ for (const width of [1440, 390]) {
   })
 }
 
+test('closing the assistant exits fold mode before the next tap', async ({ page, baseURL }) => {
+  await answerFromTheMocks(page, new URL(baseURL!).origin, false, '\n\nPaid quarterly.')
+  await page.goto('/companies/NKE')
+  const ask = page.getByRole('button', { name: 'Ask', exact: true })
+  await ask.click()
+  const assistant = page.getByRole('complementary', { name: 'Research assistant' })
+  const menu = assistant.getByRole('button', { name: 'Edit paragraph' }).first()
+  await menu.click()
+  await page.getByRole('button', { name: 'Fold into…' }).click()
+  await assistant.getByRole('button', { name: 'Close assistant' }).click()
+  await ask.click()
+  await expect(menu).toBeVisible()
+  await expect(assistant.getByRole('button', { name: 'Fold into Paid quarterly.' })).toHaveCount(0)
+})
+
 for (const width of [320, 1440]) {
   test.describe(`quote an answer at ${width}px`, () => {
     test.use({ hasTouch: width === 320, viewport: { width, height: 780 } })
+
+    test('folds a paragraph in place and shows the draft when the run finishes', async ({ page, baseURL }) => {
+      await answerFromTheMocks(page, new URL(baseURL!).origin, false, '\n\nPaid quarterly.')
+      const result = 'It pays $1.57 per share each quarter (metrics, FY2026).'
+      let complete = false
+      await page.route('**/api/runs', route => route.request().method() === 'POST'
+        ? route.fulfill({ json: run(109, 'running') }) : route.fallback())
+      await page.route('**/api/runs/109', route => route.fulfill({
+        json: complete ? { ...run(109, 'completed'), result } : run(109, 'running'),
+      }))
+      await page.goto('/companies/NKE')
+      await page.getByRole('button', { name: 'Ask', exact: true }).click()
+      const assistant = page.getByRole('complementary', { name: 'Research assistant' })
+      if (width === 320) await assistant.getByRole('button', { name: 'Edit paragraph' }).first().tap()
+      else {
+        await assistant.getByText(/It pays/).evaluate(element => {
+          const text = element.firstChild!
+          document.getSelection()!.setBaseAndExtent(text, 8, text, text.textContent!.length)
+        })
+        await page.getByRole('button', { name: 'Edit', exact: true }).click()
+      }
+      await expect(page.getByRole('dialog', { name: 'Selected passage' })).toBeVisible()
+      await page.getByRole('button', { name: 'Fold into…' }).click()
+      const destination = assistant.getByRole('button', { name: 'Fold into Paid quarterly.' })
+      await expect(destination).toBeVisible()
+      if (width === 320) await destination.tap()
+      else await destination.press('Enter')
+      await expect(assistant.getByText(/Agent working/)).toBeVisible()
+      complete = true
+      await expect(assistant.getByText(result)).toBeVisible()
+      await assistant.getByRole('button', { name: 'Discard' }).click()
+      await expect(assistant.getByText('Paid quarterly.')).toBeVisible()
+    })
 
     test('attaches a passage to its own conversation and preserves the draft', async ({ page, baseURL }) => {
       const { sent } = await answerFromTheMocks(page, new URL(baseURL!).origin, true)

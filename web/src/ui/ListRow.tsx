@@ -52,7 +52,7 @@ export function ListRow({ density, leading, title, detail, to, onChoose, trailin
             {identity}
           </Link>
         ) : onChoose ? (
-          <button type="button" className="text-left after:absolute after:inset-0" onClick={onChoose}>
+          <button type="button" className="w-full text-left after:absolute after:inset-0" onClick={onChoose}>
             {identity}
           </button>
         ) : (
